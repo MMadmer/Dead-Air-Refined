@@ -5,22 +5,21 @@
 // how fast it carries the body, what the landing costs with it.
 #pragma once
 
-#include "xrCore/xrCore.h"
+#include "xrCore/Tuning.h"
 
 struct LandingRoll
 {
-    float time{1.2f};
-    // A roll takes 43 % off the peak force of a stiff landing from 0.75 m (Puddle and Maulder 2013); the higher the fall, the
-    // less of that is left.
-    float damage_reduction{0.43f};
-    // By how much the speed grows that a landing costs nothing at.
-    float threshold_raise{0.1f};
-    // Metres a second. The half of their sum is the mean speed of the roll, some two metres of way; how it goes from one
-    // moment to the next is the motion's (RollMotion.h).
-    float speed_start{2.6f};
-    float speed_end{1.f};
-    float yaw_sensitivity{0.25f};
+    float time{};
+    float damage_reduction{};
+    float threshold_raise{};
+    // How the speed goes from the one to the other is the motion's (RollMotion.h).
+    float speed_start{};
+    float speed_end{};
+    float yaw_sensitivity{};
 
+    // What an actor's section does not say: configs\engine\body_motions.ltx.
+    static const LandingRoll& Usual();
+    void Read(const Tuning::Section& in);
     void Load(pcstr section);
 
     float MeanSpeed() const { return _max((speed_start + speed_end) * 0.5f, 0.f); }

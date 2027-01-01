@@ -23,6 +23,7 @@
 #include "object/visual_memory_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "creature/movement_manager.h"
+#include "creature/movement_tuning.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrEngine/game_object_space.h"
 #include "base/ai_space.h"
@@ -504,7 +505,7 @@ bool CScriptEntity::bfAssignMovement(CScriptEntityAction* tpEntityAction)
             (m_monster->movement()
                     .detail()
                     .path()[m_monster->movement().detail().path().size() - 1]
-                    .position.distance_to(l_tMovementAction.m_tDestinationPosition) > .1f))
+                    .position.distance_to(l_tMovementAction.m_tDestinationPosition) > g_movement_tuning->script_same_place))
         {
             m_monster->movement().detail().m_path.resize(2);
             m_monster->movement().detail().m_path[0].position = object().Position();
@@ -512,7 +513,7 @@ bool CScriptEntity::bfAssignMovement(CScriptEntityAction* tpEntityAction)
             m_monster->movement().detail().m_current_travel_point = 0;
         }
 
-        if (m_monster->movement().detail().m_path[1].position.similar(object().Position(), .2f))
+        if (m_monster->movement().detail().m_path[1].position.similar(object().Position(), g_movement_tuning->script_there))
             l_tMovementAction.m_bCompleted = true;
 
         break;

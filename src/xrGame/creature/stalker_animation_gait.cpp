@@ -4,6 +4,7 @@
 #include "StdAfx.h"
 
 #include "creature/stalker_animation_gait.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <cmath>
@@ -14,16 +15,33 @@ using namespace MonsterSpace;
 
 namespace
 {
-constexpr float direction_margin = PI / 18.f;
-constexpr float farthest_offset = PI * 80.f / 180.f; // from the axis of the direction
+// configs\engine\stalker_gait.ltx; angles in radians
+struct GaitData
+{
+    float kept_over, across_from;
+    float begins_before_step, begins_after_step; // of a step
+    float turn_begins, turn_ends, turn_behind;
+    float too_late, turn_measured_over; // seconds
+    float turn_least_of_mean, turn_slowest;
 
-// Of a step before it and after it, where a gait may begin.
-constexpr float before_step = 0.1f, after_step = 0.25f;
-
-constexpr float turn_begins = PI * 25.f / 180.f, turn_ends = PI * 5.f / 180.f;
-constexpr float turn_behind = PI * 150.f / 180.f; // what is farther may be on either side
-
-constexpr float too_late = 0.1f; // seconds in which a step can no longer be helped
+    void Read(const Tuning::Section& in)
+    {
+        in(kept_over, "kept_over");
+        in(across_from, "across_from");
+        in(begins_before_step, "begins_before_step");
+        in(begins_after_step, "begins_after_step");
+        in(turn_begins, "turn_begins");
+        in(turn_ends, "turn_ends");
+        in(turn_behind, "turn_behind");
+        in(too_late, "too_late", EPS);
+        in(turn_measured_over, "turn_measured_over", EPS);
+        in(turn_least_of_mean, "turn_least_of_mean");
+        in(turn_slowest, "turn_slowest");
+        for (float* const angle : {&kept_over, &across_from, &turn_begins, &turn_ends, &turn_behind})
+            *angle = deg2rad(*angle);
+    }
+};
+const Tuning::Table<GaitData> g_gait{"engine_stalker_gait"};
 
 float off_axis(const float offset, const Direction direction)
 {
@@ -44,7 +62,7 @@ float body_turn(const Direction direction)
 
 Direction direction_by(const float offset, const Direction now)
 {
-    if (off_axis(offset, now) <= PI_DIV_4 + direction_margin)
+    if (off_axis(offset, now) <= PI_DIV_4 + g_gait->kept_over)
         return now;
     Direction best = now;
     for (const Direction direction :
@@ -54,7 +72,7 @@ Direction direction_by(const float offset, const Direction now)
     return best;
 }
 
-bool is_across(const float offset, const Direction now) { return off_axis(offset, now) > farthest_offset; }
+bool is_across(const float offset, const Direction now) { return off_axis(offset, now) > g_gait->across_from; }
 
 std::optional<u32> last_foot(const gait::Gait& clip, const float seconds)
 {
@@ -88,7 +106,7 @@ std::optional<Span> first_step(const gait::Gait& clip, const u32 stands_on)
     // A turn of a loop may have several steps of a foot: they are alike.
     const xr_vector<float>& strikes = clip.feet[stands_on].strikes;
     const float strike = strikes.front(), step = clip.seconds / float(strikes.size());
-    const Span span{strike - before_step * step, strike + after_step * step};
+    const Span span{strike - g_gait->begins_before_step * step, strike + g_gait->begins_after_step * step};
     return clip.loops ? span : Span{std::max(span.from, 0.f), std::min(span.to, clip.seconds)};
 }
 
@@ -105,7 +123,7 @@ float seconds_to_stop(const float left, const float speed, const float falls)
 
 float rate_to_land(const gait::Gait& clip, const float seconds, const float arrives, const float rate)
 {
-    if (arrives < too_late)
+    if (arrives < g_gait->too_late)
         return rate;
     float best = rate, least = FLT_MAX;
     const auto consider = [&](const float until) {
@@ -131,43 +149,42 @@ float rate_to_land(const gait::Gait& clip, const float seconds, const float arri
                 continue;
             if (until <= 0.f)
                 until += clip.seconds;
-            for (; until <= gait::most_rate * arrives + clip.seconds; until += clip.seconds)
+            for (; until <= gait::g_pace->most_rate * arrives + clip.seconds; until += clip.seconds)
                 consider(until);
         }
     }
-    return clampr(best, gait::least_rate, gait::most_rate);
+    return clampr(best, gait::g_pace->least_rate, gait::g_pace->most_rate);
 }
 
 Side side_of_turn(const float left, const Side now)
 {
     const Side side = left > 0.f ? Side::Right : Side::Left;
-    if (now == side && _abs(left) > turn_ends)
+    if (now == side && _abs(left) > g_gait->turn_ends)
         return now;
-    return _abs(left) > turn_begins ? side : Side::None;
+    return _abs(left) > g_gait->turn_begins ? side : Side::None;
 }
 
 float keep_side(const float left, const Side now)
 {
     const float side = float(now);
-    return left * side < 0.f && _abs(left) > turn_behind ? left + side * PI_MUL_2 : left;
+    return left * side < 0.f && _abs(left) > g_gait->turn_behind ? left + side * PI_MUL_2 : left;
 }
 
 float turn_of_clip(const gait::Gait& clip, const float seconds)
 {
-    constexpr float piece = 1.f / 15.f;
+    const float piece = g_gait->turn_measured_over;
     const float mean = _abs(clip.spin);
     if (clip.way.empty() || clip.seconds <= piece)
         return mean;
     const float from = std::clamp(seconds, 0.f, clip.seconds - piece);
     const float turned = angle_normalize_signed(clip.way_at(from + piece).heading - clip.way_at(from).heading);
     // Where the clip stands for a moment the body does not.
-    return std::max(_abs(turned) / piece, 0.5f * mean);
+    return std::max(_abs(turned) / piece, g_gait->turn_least_of_mean * mean);
 }
 
 float turn_speed(const float speed, const float left, const TurnPace& pace, const float seconds)
 {
-    constexpr float least = 0.3f;
     const float in_time = std::sqrt(2.f * pace.pull * _abs(left));
-    return std::max(std::min({speed + pace.pull * seconds, pace.most, in_time}), least);
+    return std::max(std::min({speed + pace.pull * seconds, pace.most, in_time}), g_gait->turn_slowest);
 }
 } // namespace footwork

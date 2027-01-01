@@ -404,7 +404,7 @@ using debris::Body;
 using debris::Plane;
 
 constexpr float frame = 1.f / 60.f;
-const Plane ground{Fvector{0.f, 0.f, 0.f}, Fvector{0.f, 1.f, 0.f}};
+const Plane ground{Fvector{0.f, 0.f, 0.f}, Fvector{0.f, 1.f, 0.f}, 0.6f};
 
 Body tilted(const Fvector& half, float mass, float height)
 {
@@ -442,6 +442,22 @@ TEST(fx, debris_comes_to_rest_on_its_side)
         const float flat = _max(_abs(axes.i.y), _max(_abs(axes.j.y), _abs(axes.k.y)));
         CHECK(flat > 0.99f, "%.2f %.2f %.2f: %f", half.x, half.y, half.z, flat);
         CHECK(fsimilar(axes.i.magnitude(), 1.f, 0.001f) && _abs(axes.i.dotproduct(axes.j)) < 0.001f);
+    }
+}
+
+TEST(fx, debris_falls_as_far_as_it_says)
+{
+    constexpr float seconds = 0.3f;
+    for (const float speed : {2.f, 0.f, -3.f})
+    {
+        Body body = tilted(Fvector{0.1f, 0.1f, 0.1f}, 1.f, 0.f);
+        body.velocity.set(1.f, speed, 0.f);
+        const float told = body.fall(seconds);
+        for (float time = 0.f; time < seconds - 0.5f * frame; time += frame)
+            body.step(frame, &ground, 0);
+        // (One that flies up first comes down less.)
+        const float fallen = -body.place.c.y;
+        CHECK(fallen < told + 0.05f && (speed > 0.f || fallen > told - 0.05f), "%f: %f, %f", speed, fallen, told);
     }
 }
 

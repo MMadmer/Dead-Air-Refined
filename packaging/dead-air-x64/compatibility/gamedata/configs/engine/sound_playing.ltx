@@ -1,0 +1,53 @@
+; One sound while it plays: when the world hears it, how it comes and goes, how wide it is, how late it is, and which of all
+; that play get a voice. What differs by the kind of a sound stands in dead_air_x64_sound_rules.ltx. docs/dead-air/SOUND.md.
+
+[engine_sound_playing]
+pulse = 0.5                   ; seconds between two times the world hears a sound that goes on
+pulse_spread = 0.03           ; of a second, either way
+fade_speed = 10               ; of the whole volume a second
+volume_settling = 0.158       ; seconds to 63 % of a change of the volume
+back_louder = 1.41            ; times the limit of hearing: what went under it comes back only when so loud, and does not come and go
+back_nearer = 0.97            ; of the distance it carries, for the same reason
+ahead = 0.1                   ; seconds: a sound that is to begin sooner is the mixer's to begin, to the sample
+hold = 0.15                   ; seconds a voice is not taken away for
+fading_importance = 0.5       ; how important a short sound is at its end, against its beginning
+part_fade = 0.1               ; seconds a piece of a recording goes out over at its end
+slowest = 0.01                ; of its speed: a slower sound stands still
+look_period = 0.08, 0.3       ; seconds between two looks for the way of a sound: of a near one, and of the farthest
+near_by = 15                  ; metres: a near one
+edge = 0.1                    ; of the distance a sound carries: it goes out over the last of it
+size_least = 0.12             ; metres: what goes past the ear does not jump from one to the other
+widest = 60                   ; degrees to either side: no wider the two channels of a sound are heard apart
+at_once = 10                  ; metres: nobody can tell how late a nearer sound is, and what he does is heard as he does it
+lag_most = 1.5                ; seconds a voice is kept for a sound that has stopped and is still on its way
+shift_from = 3                ; metres a second a thing moves at least for its pitch to shift: of a walk it does not
+shift_full = 12               ; metres a second: past it there is all of the shift
+shift_settling = 0.1          ; seconds to 63 % of a change of the speed
+jump = 120                    ; metres a second: nobody goes as fast, it was put there
+wet_through = 0.6             ; of what the way takes: a room hears a sound through all that is open
+room_importance = 0.02        ; of the volume: a quieter sound is heard in the room of the listener alone
+no_side = 0.01                ; metres from the head: a flat sound nearer to it names no side of its own
+flat_priority = 100           ; times as important as it is loud is what plays without a place in the world
+
+[engine_sound_reach]
+least = 0.1                   ; metres: what is heard no farther is not heard at all, by a player or a creature
+
+[engine_sound_selection]
+has_voice = 1.41              ; times as important: two sounds alike do not take the one voice from each other over and over
+
+; A voice of the mixer.
+[engine_sound_voices]
+fade = 0.03                   ; seconds it comes in and goes out over where nothing else is asked
+halfway = 0.02                ; seconds into a sound from which on its beginning is no beginning any more, and fades in
+loudest = 16                  ; times the full scale: what is quiet may be raised, and a sample may hold less
+turn = 0.01                   ; radians: a pair of channels that turns by less stays where it is
+step = 0.01                   ; of a volume, a size or a tone: what changes by less is not told to the mixer
+foresight = 0.03              ; seconds the mix hears a voice ahead
+range_settles = 0.3           ; seconds to 63 % of a change of what the dynamic range makes of it
+world_glide = 0.3             ; seconds the whole world goes from silence to its volume
+
+; The music of the menu and of the loading screens.
+[engine_sound_music]
+fade = 0.8                    ; seconds it goes out over
+aside = 0.5                   ; metres to the left and to the right of a pair of recordings
+ahead = 0.3                   ; metres before the head, of the same

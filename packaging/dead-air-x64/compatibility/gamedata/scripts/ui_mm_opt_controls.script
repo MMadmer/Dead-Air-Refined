@@ -14,10 +14,11 @@ end
 -- key_binding, like those of the stock list. An action of a module has an id of its own, and its texts come ready. The options window lays the rows on its pages. The stock nodes of this page
 -- (tab_controls in ui_mm_opt*.xml) stay for addons that ship the stock page script.
 local CONTROLS_LAYOUT = "dead_air_x64_controls_options.ltx"
+local PAGE = system_ini():r_vector("engine_options_window", "page")
 
 function opt_controls:InitControls(x, y, xml, handler)
 	self:SetWndPos(vector2():set(x,y))
-	self:SetWndSize(vector2():set(738,416))
+	self:SetWndSize(vector2():set(PAGE.x,PAGE.y))
 	self:SetAutoDelete(true)
 
 	self.apart = handler.lays_pages

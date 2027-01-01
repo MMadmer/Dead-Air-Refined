@@ -9,14 +9,14 @@
 
 #include "pch.hpp"
 #include "xrInterface/Views/Menu/UILoadingScreen.h"
-#include "xrInterface/Views/Menu/UILoadingScreenHardcoded.h"
 
 #include "xrInterface/Views/Kit/UIHelper.h"
-#include "xrUICore/XML/UITextureMaster.h"
 #include "xrUICore/ProgressBar/UIProgressBar.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/da_media.h"
 #include "xrEngine/da_loading_presenter.h"
 #include "xrEngine/GameFont.h"
+#include "xrEngine/Load/LoadingBar.h"
 #include "xrInterface/Views/Menu/UIXmsScreenLayers.h"
 #include "xrInterface/Model/xms_screens.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
@@ -25,6 +25,26 @@
 #include "xrUICore/ui_base.h"
 #include "xrUICore/XML/UIXmlInitBase.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
+
+namespace
+{
+// configs\engine\loading_screen.ltx
+struct LoadingPicture
+{
+    float level_size;
+    shared_str level_font;
+    int letters_margin, letters_under;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(level_size, "level_size");
+        in(level_font, "level_font");
+        in(letters_margin, "letters_margin", 0);
+        in(letters_under, "letters_under", 0);
+    }
+};
+const Tuning::Table<LoadingPicture> g_loading_picture{"engine_loading_picture"};
+} // namespace
 
 UILoadingScreen::UILoadingScreen()
     : CUIWindow("UILoadingScreen"),
@@ -45,18 +65,7 @@ void UILoadingScreen::Initialize()
     AttachChild(m_screen);
 
     CUIXml uiXml;
-    const bool loaded = uiXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_mm_loading_screen.xml", false);
-
-    // Without the screen's XML, the same layout written here:
-    if (!loaded) // then just use preset we have
-    {
-        // First, process textures description for loading screen (just in case)
-        uiXml.Set(GetLoadingScreenTexturesDescr());
-        CUITextureMaster::ParseShTexInfo(uiXml, false);
-
-        // And then, set loading screen itself
-        uiXml.Set(GetLoadingScreenXML());
-    }
+    uiXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_mm_loading_screen.xml");
 
     pcstr xmlNode = "background";
 
@@ -72,7 +81,7 @@ void UILoadingScreen::Initialize()
     };
 
     // The bar is the screen's one progress, its place, size and form the layout's (a shader of its own over the
-    // whole bar with <progress whole="1">); the built-in layouts put it under the background.
+    // whole bar with <progress whole="1">).
     if (uiXml.ReadAttribInt("loading_progress", 0, "under_background", 1))
     {
         loadingProgress = UIHelper::CreateProgressBar(uiXml, "loading_progress", this, false);
@@ -103,7 +112,7 @@ void UILoadingScreen::Initialize()
     if (loadingLevel)
     {
         m_level_face = uiXml.ReadAttrib("loading_level:text", 0, "face", "");
-        m_level_size = uiXml.ReadAttribFlt("loading_level:text", 0, "size", 32.f);
+        m_level_size = uiXml.ReadAttribFlt("loading_level:text", 0, "size", g_loading_picture->level_size);
         m_level_shader = uiXml.ReadAttrib("loading_level:text", 0, "shader", "");
     }
 
@@ -132,13 +141,12 @@ void UILoadingScreen::Draw()
 {
     ScopeLock scope(&loadingLock);
 
-    // The loading moves in steps; what shows it eases after them (half the way in about 0.1 s), in
-    // every frame drawn, between the steps too.
+    // The loading moves in steps; what shows it eases after them in every frame drawn, between the steps too.
     const u32 now = da_media_time();
-    const float dt = std::min(float(now - m_eased_at) * 0.001f, 0.25f);
+    const float dt = std::min(float(now - m_eased_at) * 0.001f, g_loading_bar->step);
     m_eased_at = now;
     float& eased = g_da_ui_shader.progress_eased;
-    eased += (g_da_ui_shader.progress - eased) * (1.f - std::exp(-dt * 7.f));
+    eased += (g_da_ui_shader.progress - eased) * (1.f - std::exp(-dt * g_loading_bar->ease));
     if (loadingProgress)
         loadingProgress->ForceSetProgressPos(eased * loadingProgress->GetRange_max());
     if (loadingProgressPercent)
@@ -180,7 +188,7 @@ void UILoadingScreen::ShowLevelName()
     if (m_level_face.size())
     {
         // made anew: the language and the size of the screen may have changed since
-        m_level_font = std::make_unique<CGameFont>("ui_font_letter_25");
+        m_level_font = std::make_unique<CGameFont>(g_loading_picture->level_font.c_str());
         m_level_font->SetInterval(1.f, 1.f);
         const float size = m_level_size * float(Device.dwHeight) / UI_BASE_HEIGHT;
         const float room = loadingLevel->GetWidth() * float(Device.dwWidth) / UI_BASE_WIDTH;
@@ -542,7 +550,11 @@ bool UILoadingScreen::Publish()
         Irect rect = to_screen(window);
         // a text may reach past its window: a margin round it, a few lines below
         if (head.text)
-            rect.set(rect.lt.x - 8, rect.lt.y - 8, rect.rb.x + 8, rect.rb.y + std::max(48, rect.height()));
+        {
+            const int margin = g_loading_picture->letters_margin;
+            rect.set(rect.lt.x - margin, rect.lt.y - margin, rect.rb.x + margin,
+                rect.rb.y + std::max(g_loading_picture->letters_under, rect.height()));
+        }
         rect = clamp_to_screen(rect);
         layer.rect = rect;
 

@@ -34,9 +34,6 @@ struct OpennessSource
 
 struct OpennessMap
 {
-    // The texels of a side at most, and the least metres of one: an eave stays an eave.
-    static constexpr int max_side = 2048;
-    static constexpr float min_texel = 0.5f;
     // A height as it is kept: 0 for nothing there, else base + (value - 1) * step.
     using Height = u16;
 
@@ -82,8 +79,10 @@ struct OpennessFrame
     // How much sky there is right over a point: 1 in the open, 0 under anything solid, a crown of leaves being no roof.
     // 0 without a level.
     float Sky(const Fvector& pos) const;
-    // How much of the wind reaches a point: the sky's share, less in the lee of a wall or a bank (0.35 close behind it)
-    // and under leaves. heading: where the wind blows to, WindFrame::dir.
+    // Whether the rain and the snow fall on a point.
+    bool UnderSky(const Fvector& pos) const;
+    // How much of the wind reaches a point: the sky's share, less in the lee of a wall or a bank and under leaves. heading:
+    // where the wind blows to, WindFrame::dir.
     float Wind(const Fvector& pos, float heading) const { return Wind(pos, heading, Sky(pos)); }
     // The same where Sky(pos) is known.
     float Wind(const Fvector& pos, float heading, float sky) const;
@@ -91,7 +90,7 @@ struct OpennessFrame
     // The lowest of what lies under the open sky over a square of that size about a place: its ground, whatever stands on
     // a part of it. With a level alone, as the next one.
     Fvector OpenGround(float x, float z, float size) const;
-    // How much of the sun reaches a point under the open sky: none behind what stands in its way, 0.4 through leaves.
+    // How much of the sun reaches a point under the open sky: none behind what stands in its way, a part through leaves.
     // to_sun: the way to it, a unit long.
     float Sun(const Fvector& pos, const Fvector& to_sun) const;
 };

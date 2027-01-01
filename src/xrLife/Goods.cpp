@@ -12,6 +12,55 @@ namespace
 {
 constexpr u32 no_store = ~0u;
 
+constexpr u32 of_artefact = PlaceState::of_artefact;
+
+// configs\engine\life_stores.ltx
+struct Stores
+{
+    s32 index_empty, index_part, artefact_price, at_once, paid_meets, robbed, robbed_by_greed;
+    Time no_caravans_at;
+    u32 carriers_asked;
+    s64 carrier_near;
+    Ivector2 sale_rank, robbed_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(index_empty, "index_empty", 0);
+        in(index_part, "index_part", 1);
+        in(artefact_price, "artefact_price", 1);
+        in(at_once, "at_once", 0);
+        read_time(in, no_caravans_at, "no_caravans_at", hour);
+        in(carriers_asked, "carriers_asked");
+        in(carrier_near, "carrier_near", 1);
+        in(sale_rank, "sale_rank", -100000, 100000);
+        in(paid_meets, "paid_meets", 0, 1000);
+        in(robbed, "robbed");
+        in(robbed_by_greed, "robbed_by_greed");
+        in(robbed_within, "robbed_within", 0, 1000);
+    }
+};
+const Tuning::Table<Stores> g_stores{"engine_life_stores"};
+
+struct Fields
+{
+    Ivector2 artefacts, calling, finds_within, worth, rank;
+    s32 spots_part, grown_part, finds, finds_by_step;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(artefacts, "artefacts", 0, 1000);
+        in(spots_part, "spots_part", 1);
+        in(grown_part, "grown_part", 1);
+        in(finds, "finds");
+        in(finds_by_step, "finds_by_step");
+        in(calling, "calling", 0, 1000000);
+        in(finds_within, "finds_within", 0, 1000);
+        in(worth, "worth", 0, 1000000);
+        in(rank, "rank", -100000, 100000);
+    }
+};
+const Tuning::Table<Fields> g_fields{"engine_life_fields"};
+
 [[nodiscard]] const StoreMeasures& measures(const Life& life) { return life.r.measures.stores; }
 
 // ---- a base ---------------------------------------------------------------------------------------------------------
@@ -83,7 +132,8 @@ void put(Life& life, const Base& base, const u32 good, const s32 change)
         std::clamp(store.days[good] + change, least, std::max(part(row.meant_days, measures(life).most_held), least));
     if (row.meant_days <= 0)
         return;
-    const s32 index = std::clamp(whole / 2 + ratio(store.days[good], row.meant_days) / 2, measures(life).least_index,
+    const s32 index = std::clamp(g_stores->index_empty +
+        ratio(store.days[good], row.meant_days) / g_stores->index_part, measures(life).least_index,
         measures(life).most_index);
     if (std::abs(index - store.index[good]) < measures(life).index_step)
         return;
@@ -228,7 +278,7 @@ void unload(Life& life, const Index company, const Base& base)
         expected_no_more(s, s.companies[company], good);
     const s64 brought = loads_of(days_in(loads), need(life, good, u32(life.r.limit.caravan_people)));
     put(life, base, good, days_of(brought, need(life, good, base.home.people)));
-    journal::write(life, {.kind = EntryKind::Delivered, .weight = 30, .place = base.place,
+    journal::write(life, {.kind = EntryKind::Delivered, .weight = g_weights->delivered, .place = base.place,
         .vertex = s.companies[company].vertex, .who = leader_of(s, company), .about = good,
         .amount = s32(brought / whole)});
 }
@@ -259,7 +309,8 @@ void count_the_coming(Life& life, const Base& base)
     const u32 lost = ordered & ~u32(coming);
     for (u32 good = 0; good < life.r.goods.size(); ++good)
         if (lost >> good & 1)
-            journal::write(life, {.kind = EntryKind::CaravanLost, .weight = 45, .place = base.place, .about = good});
+            journal::write(life, {.kind = EntryKind::CaravanLost, .weight = g_weights->caravan_lost,
+                .place = base.place, .about = good});
 }
 
 bool free_to_carry(const Life& life, const Company& company, const u8 caravan, const Index goal)
@@ -389,7 +440,7 @@ bool dispatch(Life& life, const Base& base, const Index first, const u8 caravan,
             put(life, giver, good, -days_of(loads, need(life, good, giver.home.people)));
         }
     }
-    journal::write(life, {.kind = EntryKind::Ordered, .weight = 25, .place = base.place,
+    journal::write(life, {.kind = EntryKind::Ordered, .weight = g_weights->caravan_ordered, .place = base.place,
         .vertex = s.companies[lead].vertex, .who = leader_of(s, lead), .about = told, .amount = loads_told});
     meetings::head_on(life, lead); // now that it is together
     return true;
@@ -439,13 +490,13 @@ void send_for(Life& life, const Base& base)
         const Index lead = companies::leader(s, company);
         const u8 calling = lead == none ? none8 : s.people[lead].calling;
         const s64 liking = calling < life.r.callings.size() ? life.r.callings[calling].outings[caravan] : whole;
-        if (const s64 fitness = liking * rich * 16 / (1000 + way); fitness > 0)
+        if (const s64 fitness = liking * rich * 16 / (g_stores->carrier_near + way); fitness > 0)
             carriers.push_back({fitness, Index(i)});
     }
     std::ranges::sort(carriers, [](const Carrier& a, const Carrier& b) {
         return a.fitness != b.fitness ? a.fitness > b.fitness : a.company < b.company;
     });
-    for (size_t i = 0; i < carriers.size() && i < 24; ++i)
+    for (size_t i = 0; i < carriers.size() && i < g_stores->carriers_asked; ++i)
         if (dispatch(life, base, carriers[i].company, caravan, wanted))
             return;
 }
@@ -459,7 +510,7 @@ u32 hour_of_day(const Life& life, const Index place)
     for (u32 clock = 0; clock < 24; ++clock)
         if (hours >> clock & 1 && !at--)
             return clock * hour + place * 7u % 60 * minute;
-    return 8 * hour;
+    return g_stores->no_caravans_at;
 }
 
 // ---- a person -------------------------------------------------------------------------------------------------------
@@ -507,16 +558,19 @@ void supply(Life& life, const Index person, const Base& base, const Load load, c
 s32 price_of_artefact(const Life& life)
 {
     const u32 row = artefacts_row(life);
-    return row < life.r.goods.size() && life.r.goods[row].price > 0 ? life.r.goods[row].price : 1000;
+    const s32 price = row < life.r.goods.size() ? life.r.goods[row].price : 0;
+    return price > 0 ? price : g_stores->artefact_price;
 }
 
-// What an emission brings to a field, tenths of an artefact.
+// What an emission brings to a field, as PlaceState::stock counts.
 void grow(Life& life, const Index field)
 {
     constexpr u32 question = 0x67726f77;
     const s32 spots = life.m.places[field].seats_of[u32(SeatKind::Field)];
-    const s32 most = part(10 * std::clamp(1 + spots / 2, 2, 6), zone::curve(life, Curves::Yield));
-    const s32 grown = life.dice(question, field).between(most / 2, most);
+    const s32 most = part(of_artefact *
+        std::clamp(1 + spots / g_fields->spots_part, g_fields->artefacts.x, g_fields->artefacts.y),
+        zone::curve(life, Curves::Yield));
+    const s32 grown = life.dice(question, field).between(most / g_fields->grown_part, most);
     u16& stock = life.s.places[field].stock;
     stock = u16(std::max<s32>(stock, std::min(stock + grown, most)));
 }
@@ -580,7 +634,8 @@ void day(Life& life, const u32 store)
     if (store >= s.stores.size())
         return;
     life.at(next_at(s.now, hour_of_day(life, s.stores[store].place)), EventKind::Stock, store);
-    const s32 share = s32(std::min<s64>(s64(since(s.now, s.stores[store].at)) * whole / life::day, 3 * whole));
+    const s32 share = s32(std::min<s64>(s64(since(s.now, s.stores[store].at)) * whole / life::day,
+        g_stores->at_once));
     s.stores[store].at = s.now;
 
     const Base base = look(life, store);
@@ -613,14 +668,14 @@ void trade(Life& life, const Index person, const Index place)
     if (const u32 valuables = carried(s.pasts[person], Load::Valuables))
     {
         carry(s.pasts[person], Load::Valuables, 0);
-        const s32 paid_for = s32(valuables * 10);
+        const s32 paid_for = s32(valuables * money_of_valuable);
         if (const u32 good = artefacts_row(life); good < life.r.goods.size())
         {
             const s64 loads = s64(paid_for) * whole / price_of_artefact(life);
             put(life, base, good, days_of(loads, need(life, good, base.home.people)));
         }
         people::earn(life, person, paid_for);
-        const s32 gained = life.dice(s.people[person]).between(20, 30);
+        const s32 gained = roll(life.dice(s.people[person]), g_stores->sale_rank);
         people::rise(life, person, gained);
         // (With what he was paid his dream may have come true.)
         if (!s.people[person].alive())
@@ -629,8 +684,8 @@ void trade(Life& life, const Index person, const Index place)
     const u32 dressings = measures(life).dressings + (s.people[person].wounded(s.now) ? 1 : 0);
     supply(life, person, base, Load::Meals, Goods::Meals, measures(life).meals, 1);
     supply(life, person, base, Load::Dressings, Goods::Dressings, dressings, 1);
-    supply(life, person, base, Load::Rounds, Goods::Rounds, measures(life).loads_of_rounds * rounds_of_load,
-        rounds_of_load);
+    supply(life, person, base, Load::Rounds, Goods::Rounds, measures(life).loads_of_rounds * g_loads->rounds,
+        g_loads->rounds);
 }
 
 void deliver(Life& life, const Index company, const Index place)
@@ -675,7 +730,8 @@ void rob(Life& life, const Index robbers, const Index robbed)
     s32 greed = 0;
     for (const Index taker : takers)
         greed += people::trait(s.people[taker], Trait::Greed);
-    const s32 share = std::clamp(whole / 2 + 2 * greed / s32(takers.size()), 300, 700);
+    const s32 share = std::clamp(g_stores->robbed + g_stores->robbed_by_greed * greed / s32(takers.size()),
+        g_stores->robbed_within.x, g_stores->robbed_within.y);
     const Serial by = leader_of(s, robbers), whom = leader_of(s, robbed);
     const u8 his = s.companies[robbers].community, theirs = s.companies[robbed].community;
     const Index place = s.companies[robbed].place, vertex = s.companies[robbed].vertex;
@@ -708,7 +764,8 @@ void rob(Life& life, const Index robbers, const Index robbed)
         if (good >= life.r.goods.size())
             continue;
         const s64 amount = loads_of(days_in(loads), need(life, good, u32(life.r.limit.caravan_people)));
-        valuables += amount * life.r.goods[good].price / whole * life.r.limit.robbed_share / whole / 10;
+        valuables += amount * life.r.goods[good].price / whole * life.r.limit.robbed_share / whole /
+            money_of_valuable;
         if (stolen == life.r.goods.size())
             stolen = good, stolen_loads = amount / whole;
     }
@@ -730,13 +787,14 @@ void rob(Life& life, const Index robbers, const Index robbed)
     {
         if (his != theirs && his < life.communities() && theirs < life.communities())
             factions::tension(life, his, theirs, life.r.limit.tension_robbed);
-        journal::write(life, {.kind = EntryKind::Robbed, .cause = Cause::Person, .weight = 55, .place = place,
-            .vertex = vertex, .who = whom, .whom = by, .about = stolen, .amount = s32(stolen_loads)});
+        journal::write(life, {.kind = EntryKind::Robbed, .cause = Cause::Person,
+            .weight = g_weights->caravan_robbed, .place = place, .vertex = vertex, .who = whom, .whom = by,
+            .about = stolen, .amount = s32(stolen_loads)});
     }
     else
-        journal::write(life, {.kind = EntryKind::Robbed, .cause = Cause::Person, .weight = 35, .place = place,
-            .vertex = vertex, .who = whom, .whom = by, .about = his, .flags = EntryFlags::Community,
-            .amount = s32(money)});
+        journal::write(life, {.kind = EntryKind::Robbed, .cause = Cause::Person,
+            .weight = g_weights->purse_robbed, .place = place, .vertex = vertex, .who = whom, .whom = by,
+            .about = his, .flags = EntryFlags::Community, .amount = s32(money)});
 }
 
 void search(Life& life, const Index company, const Index field)
@@ -746,7 +804,8 @@ void search(Life& life, const Index company, const Index field)
     if (company >= s.companies.size() || field >= s.places.size() || s.companies[company].flags & Flags::Online)
         return;
     const u8 row = life.r.outing(OutingKind::Search);
-    u32 left = s.places[field].stock / 10;
+    const Fields& m = *g_fields;
+    u32 left = s.places[field].stock / of_artefact;
     xr_vector<Index> finders;
     for (const Index i : members(s, company))
     {
@@ -759,26 +818,28 @@ void search(Life& life, const Index company, const Index field)
         if (liking <= 0)
             continue;
         Dice dice = life.dice(person);
-        if (!dice.chance(std::clamp(part(250 + 120 * person.step, std::clamp(liking, 500, 2500)), 50, 900)))
+        if (!dice.chance(std::clamp(part(m.finds + m.finds_by_step * person.step,
+                std::clamp(liking, m.calling.x, m.calling.y)), m.finds_within.x, m.finds_within.y)))
             continue;
         --left;
         Past& past = s.pasts[i];
-        const s32 worth = part(price_of_artefact(life), dice.between(whole / 2, 3 * whole / 2));
-        carry(past, Load::Valuables, carried(past, Load::Valuables) + u32(std::max(worth / 10, 1)));
+        const s32 worth = part(price_of_artefact(life), roll(dice, m.worth));
+        carry(past, Load::Valuables, carried(past, Load::Valuables) + u32(std::max(worth / money_of_valuable, 1)));
         past.artefacts = u16(std::min(past.artefacts + 1, 0xffff));
         finders.push_back(i);
     }
     if (finders.empty())
         return;
     PlaceState& state = s.places[field];
-    state.stock = u16(state.stock - 10 * finders.size());
-    life.intend(intent::Stocked{field, u16(state.stock / 10)});
-    const u8 weight = u8(15 + 5 * std::min<size_t>(finders.size(), 5));
+    state.stock = u16(state.stock - of_artefact * finders.size());
+    life.intend(intent::Stocked{field, u16(state.stock / of_artefact)});
+    const u8 weight = u8(g_weights->found + g_weights->found_for_each *
+        std::min<size_t>(finders.size(), g_weights->found_counted));
     journal::write(life, {.kind = EntryKind::Found, .weight = weight, .place = field,
         .vertex = s.companies[company].vertex, .who = s.people[finders.front()].serial, .amount = s32(finders.size())});
     for (const Index finder : finders)
     {
-        const s32 gained = life.dice(s.people[finder]).between(15, 25);
+        const s32 gained = roll(life.dice(s.people[finder]), m.rank);
         people::rise(life, finder, gained);
     }
 }
@@ -787,9 +848,9 @@ void fill(Life& life, const Index field)
 {
     if (field >= life.s.places.size() || !(life.m.places[field].kinds & Kinds::Field))
         return;
-    const u32 before = life.s.places[field].stock / 10;
+    const u32 before = life.s.places[field].stock / of_artefact;
     grow(life, field);
-    if (const u32 now = life.s.places[field].stock / 10; now != before)
+    if (const u32 now = life.s.places[field].stock / of_artefact; now != before)
         life.intend(intent::Stocked{field, u16(now)});
 }
 
@@ -812,18 +873,19 @@ void found(Life& life, const fact::Found& fact)
     if (fact.place < s.places.size())
     {
         u16& stock = s.places[fact.place].stock;
-        stock = u16(stock - std::min<u32>(stock, fact.artefacts * 10u));
+        stock = u16(stock - std::min<u32>(stock, fact.artefacts * of_artefact));
     }
     if (person != none)
         s.pasts[person].artefacts = u16(std::min<u32>(s.pasts[person].artefacts + fact.artefacts, 0xffff));
     if (player || person != none)
-        journal::write(life, {.kind = EntryKind::Found, .cause = player ? Cause::Player : Cause::Person, .weight = 20,
-            .place = fact.place, .vertex = fact.place < life.m.places.size() ? life.m.places[fact.place].vertex : none,
+        journal::write(life, {.kind = EntryKind::Found, .cause = player ? Cause::Player : Cause::Person,
+            .weight = g_weights->found_near, .place = fact.place,
+            .vertex = fact.place < life.m.places.size() ? life.m.places[fact.place].vertex : none,
             .who = player ? the_player : s.people[person].serial, .amount = fact.artefacts});
 }
 
-// `object` paid `squad`; the money has changed hands already, so nothing of it is said to the game. Without a squad it
-// is what he himself was given.
+// `object` paid `squad`; the money has changed hands already, and the purses have told of it (fact::Gained). Without a
+// squad it is what he himself was given.
 void paid(Life& life, const fact::Paid& fact)
 {
     State& s = life.s;
@@ -833,24 +895,13 @@ void paid(Life& life, const fact::Paid& fact)
     const u32 money = u32(std::max(fact.money, 0));
     if (company == none)
     {
-        if (payer == none)
-            return;
-        Person& person = s.people[payer];
-        person.purse = u32(std::clamp<s64>(s64(person.purse) + fact.money, 0, 0x7fffffff));
-        if (money)
-            people::satisfy(life, person, Need::Pay, whole / 2);
+        if (payer != none && money)
+            people::satisfy(life, s.people[payer], Need::Pay, g_stores->paid_meets);
         return;
-    }
-    if (payer != none)
-        s.people[payer].purse -= std::min(s.people[payer].purse, money);
-    if (const Index lead = companies::leader(s, s.companies[company]); lead != none && money)
-    {
-        Person& person = s.people[lead];
-        person.purse = u32(std::min<s64>(s64(person.purse) + money, 0x7fffffff));
     }
     for (const Index i : members(s, company))
         if (money)
-            people::satisfy(life, s.people[i], Need::Pay, whole / 2);
+            people::satisfy(life, s.people[i], Need::Pay, g_stores->paid_meets);
     if (who != nobody)
         std::erase_if(s.pursuits, [&](const Pursuit& pursuit) {
             return pursuit.company == s.companies[company].key && pursuit.whom == who;
@@ -859,9 +910,9 @@ void paid(Life& life, const fact::Paid& fact)
     {
         const Company& takers = s.companies[company];
         const Cause cause = player ? Cause::Player : Cause::Person;
-        journal::write(life, {.kind = EntryKind::PaidToll, .cause = cause, .weight = 20, .place = takers.place,
-            .vertex = takers.vertex, .who = who, .whom = leader_of(s, company), .about = takers.community,
-            .flags = EntryFlags::Community, .amount = s32(money)});
+        journal::write(life, {.kind = EntryKind::PaidToll, .cause = cause, .weight = g_weights->toll_paid,
+            .place = takers.place, .vertex = takers.vertex, .who = who, .whom = leader_of(s, company),
+            .about = takers.community, .flags = EntryFlags::Community, .amount = s32(money)});
         if (const Index robbed = payer != none ? s.people[payer].company : none; robbed < s.companies.size())
         {
             // The money has changed hands before the eyes of the player; what a caravan carries is no thing there.

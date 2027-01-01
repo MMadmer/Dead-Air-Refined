@@ -9,7 +9,8 @@
 --   * a story at a fire that was broken off goes on from its phrase in the same voice, and never in another one;
 --   * after a danger everybody stands ready for a time of his own before he returns to what he did.
 -- Base Dead Air scripts are wrapped and keep their originals, which run alone while the "social" AI feature is off
--- (console `ai_feature social 0`). Numbers live in configs\dead_air_x64_ai.ltx, [ai_social_script], [ai_social_voice].
+-- (console `ai_feature social 0`). Numbers live in configs\dead_air_x64_ai.ltx, [ai_social_script], [ai_social_voice],
+-- and in configs\engine\drawn_weapon.ltx.
 -- Nothing of this is saved here.
 --
 -- Mods: leave_alone(npc) leaves a person alone, leave_alone(npc, false) ends it; so does a scheme named in alone_schemes.
@@ -31,30 +32,10 @@ local SECTION, VOICE_SECTION = "ai_social_script", "ai_social_voice"
 local NOBODY = 65535
 local VOICE_ID = 0x00DA0300 -- first id of the phrases in a stalker's sound player, above those of the engine's comms
 local DIRECTOR = 2 -- npc_role.director of sr_camp
-local SHOVE = 5.5 -- xr_abuse strikes above 5 and caps the value here; it lowers the value before it compares
-
-local TICK_S = 0.1
-local RETRY_S = 0.5 -- a phrase that could not start is tried again
-local UNKNOWN_S = 10 -- the life hears of somebody new a moment after he is there
-local LOOK_ROUND_S = 6 -- while the weapon is in the hands: who is near enough for a remark
-local CIRCLE_LOOK_S = 0.5 -- while a story waits: is the circle quiet
-local GLANCE_S = 2
-local WALK_S = 8
-local START_S = 1.2
-local DEMAND_S = 2
-local ASIDE_M, RETREAT_M, LEAVE_M, WALK_OFF_M = 2, 6, 20, 15
-local GUARD_NEAR_M = 10
-local SHOVE_M = 2
-local HOSTILE = -1000 -- DA's goodwill of a sworn enemy
-local RETURN_M = 60 -- farther from the player nobody is seen to come back after a danger
-
 local AT_PLAYER = {look_object = 0}
-local BACKWARDS = {0, 40, -40, 80, -80}
-local SIDEWARDS = {90, -90, 60, -60, 120, -120}
 
--- The words that press go before every pause; the first two are the warnings the engine counts.
+-- The warnings the engine counts.
 local WARNINGS = {first = true, second = true}
-local PRESSING = {first = true, second = true, leave = true, fear = true}
 
 local cfg = {}
 local left_alone = {} -- id -> true, by the scripts of mods
@@ -97,6 +78,37 @@ local function split_list(value)
 		end
 	end
 	return list
+end
+
+-- The values of a section of configs\engine by their keys: a number, a name, or a list where there are commas. The keys
+-- named after it are lists with a single value too.
+local function values_of(section, ...)
+	local ini, values = system_ini(), {}
+	for i = 0, ini:line_count(section) - 1 do
+		local _, key, text = ini:r_line(section, i, "", "")
+		local list = split_list(text)
+		for at, part in ipairs(list) do
+			list[at] = tonumber(part) or part
+		end
+		values[key] = string.find(text, ",", 1, true) and list or list[1]
+	end
+	for _, key in ipairs({...}) do
+		if type(values[key]) ~= "table" then
+			values[key] = {values[key]}
+		end
+	end
+	return values
+end
+
+local RULES = values_of("engine_drawn_weapon", "pressing")
+local WAYS = values_of("engine_drawn_weapon_ways", "retreat_turns", "walk_off_turns")
+local POSES, TRADER = values_of("engine_drawn_weapon_poses"), values_of("engine_drawn_weapon_trader")
+local STORY = values_of("engine_broken_story")
+
+-- The words that press go before every pause.
+local PRESSING = {}
+for _, group in ipairs(RULES.pressing) do
+	PRESSING[group] = true
 end
 
 local function read_numbers(ini, key)
@@ -314,10 +326,10 @@ end
 local function vertex_away(npc, distance, turns)
 	local away = vector():set(npc:position()):sub(db.actor:position())
 	away.y = 0
-	local best, farthest = nil, 1
+	local best, farthest = nil, WAYS.shortest
 	for i = 1, #turns do
 		local vertex, metres = reach(npc, vector_rotate_y(away, turns[i]), distance)
-		if metres >= distance * 0.7 then
+		if metres >= distance * WAYS.room then
 			return vertex
 		end
 		if metres > farthest then
@@ -328,11 +340,11 @@ local function vertex_away(npc, distance, turns)
 end
 
 local function vertex_back(npc)
-	return vertex_away(npc, RETREAT_M, BACKWARDS)
+	return vertex_away(npc, WAYS.retreat, WAYS.retreat_turns)
 end
 
 local function vertex_off(npc)
-	return vertex_away(npc, WALK_OFF_M, SIDEWARDS)
+	return vertex_away(npc, WAYS.walk_off, WAYS.walk_off_turns)
 end
 
 -- Across the line of the weapon, first to the side he already stands on.
@@ -342,24 +354,24 @@ local function vertex_aside(npc)
 	local across = vector_rotate_y(line, 90)
 	local offset = vector():set(npc:position()):sub(device().cam_pos)
 	local side = offset:dotproduct(across) >= 0 and 1 or -1
-	local vertex, metres = reach(npc, vector_rotate_y(line, 90 * side), ASIDE_M)
-	if metres < 1 then
-		vertex, metres = reach(npc, vector_rotate_y(line, -90 * side), ASIDE_M)
+	local vertex, metres = reach(npc, vector_rotate_y(line, 90 * side), WAYS.aside)
+	if metres < WAYS.shortest then
+		vertex, metres = reach(npc, vector_rotate_y(line, -90 * side), WAYS.aside)
 	end
-	return metres >= 1 and vertex or nil
+	return metres >= WAYS.shortest and vertex or nil
 end
 
--- To the commander of his squad, unless that way leads to the player.
+-- To the leader of his squad, unless that way leads to the player.
 local function vertex_of_people(npc)
 	local squad = get_object_squad(npc)
-	local chief_id = squad and squad:commander_id()
+	local chief_id = squad and ai_squad_leader(squad.id)
 	local chief = chief_id ~= npc:id() and storage_object(chief_id)
-	if chief and chief:alive() and metres_to_player(chief) > metres_to_player(npc) + ASIDE_M then
+	if chief and chief:alive() and metres_to_player(chief) > metres_to_player(npc) + WAYS.aside then
 		local side = vector():set(npc:position()):sub(chief:position())
 		side.y = 0
-		return level.vertex_in_direction(chief:level_vertex_id(), side, ASIDE_M)
+		return level.vertex_in_direction(chief:level_vertex_id(), side, WAYS.aside)
 	end
-	return vertex_away(npc, LEAVE_M, BACKWARDS)
+	return vertex_away(npc, WAYS.leave, WAYS.retreat_turns)
 end
 
 local function vertex_of_caller(npc, person)
@@ -383,7 +395,7 @@ local function send(npc, person, vertex)
 		vertices[id] = vertex
 	end
 	person.goal = level.vertex_position(vertex)
-	person.stage_ends = now() + WALK_S
+	person.stage_ends = now() + RULES.walks_for
 end
 
 -- One walk to a place that is found once; true while he is on his way.
@@ -398,7 +410,7 @@ local function walks(npc, person, find, state, target)
 	if person.stage ~= "walk" then
 		return false
 	end
-	if now() >= person.stage_ends or npc:position():distance_to_sqr(person.goal) < 0.5 then
+	if now() >= person.stage_ends or npc:position():distance_to_sqr(person.goal) < WAYS.arrived then
 		person.stage = "there"
 		return false
 	end
@@ -432,22 +444,22 @@ end
 function PLAYS.aim(npc, person)
 	if person.cause == CAUSE.shot and not person.started_up then
 		person.started_up = true
-		person.stage, person.stage_ends = "start", now() + START_S
+		person.stage, person.stage_ends = "start", now() + RULES.starts_for
 	end
 	local starts = person.stage == "start" and now() < person.stage_ends
-	show(npc, starts and "da_social_start" or "threat_na")
+	show(npc, starts and "da_social_start" or POSES.aims)
 end
 
 function PLAYS.warn(npc)
-	show(npc, "threat")
+	show(npc, POSES.warns)
 end
 
 function PLAYS.yield(npc)
-	show(npc, "hands_up")
+	show(npc, POSES.yields)
 end
 
 function PLAYS.duck(npc)
-	show(npc, npc:best_weapon() and "hide_na" or "hide_no_wpn")
+	show(npc, npc:best_weapon() and POSES.ducks[1] or POSES.ducks[2])
 end
 
 function PLAYS.retreat(npc, person)
@@ -457,7 +469,7 @@ function PLAYS.retreat(npc, person)
 end
 
 function PLAYS.leave(npc, person)
-	if not walks(npc, person, vertex_of_people, "run") then
+	if not walks(npc, person, vertex_of_people, POSES.leaves) then
 		show(npc, "da_social_look")
 	end
 end
@@ -469,7 +481,7 @@ function PLAYS.stroll(npc, person)
 end
 
 function PLAYS.walk_off(npc, person)
-	if not walks(npc, person, vertex_off, "run") then
+	if not walks(npc, person, vertex_off, POSES.leaves) then
 		show(npc, "da_social_look")
 	end
 end
@@ -477,9 +489,9 @@ end
 -- Runs to the one who called and stops before him, on his own side: mostly the door.
 function PLAYS.go(npc, person)
 	local caller = storage_object(person.about)
-	local near = caller and npc:position():distance_to(caller:position()) <= GUARD_NEAR_M
+	local near = caller and npc:position():distance_to(caller:position()) <= WAYS.guard_near
 	local target = near and npc:see(db.actor) and AT_PLAYER or nil
-	if walks(npc, person, vertex_of_caller, near and "raid" or "rush", target) then
+	if walks(npc, person, vertex_of_caller, near and POSES.comes[2] or POSES.comes[1], target) then
 		return
 	end
 	state_mgr.set_state(npc, "da_social_look", nil, nil, target)
@@ -488,18 +500,19 @@ function PLAYS.go(npc, person)
 	end
 end
 
--- "claim" has no motion for empty hands.
+-- The first pose has no motion for empty hands.
 function PLAYS.demand(npc, person)
 	if not person.stage then
 		local item = npc:active_item()
-		person.stage = item and IsWeapon(item) and npc:weapon_unstrapped() and "claim" or "backoff"
-		person.stage_ends = now() + DEMAND_S
+		local armed = item and IsWeapon(item) and npc:weapon_unstrapped()
+		person.stage = armed and POSES.demands[1] or POSES.demands[2]
+		person.stage_ends = now() + RULES.demands_for
 	end
 	show(npc, now() < person.stage_ends and person.stage or "da_social_look")
 end
 
 function PLAYS.recover(npc, person)
-	state_mgr.set_state(npc, now() < person.ready_until and "guard" or "da_social_look")
+	state_mgr.set_state(npc, now() < person.ready_until and POSES.ready or "da_social_look")
 end
 
 -- What stands for a play that walks when he keeps his place; false = the body goes on with the job.
@@ -606,7 +619,7 @@ local function add_states()
 	if not animations.da_social_start then
 		animations.da_social_start = {
 			prop = {maxidle = 1, sumidle = 0, rnd = 100},
-			into = {[0] = {"ispug_0"}},
+			into = {[0] = {POSES.starts}},
 		}
 	end
 end
@@ -718,7 +731,7 @@ local function load_voice(npc, group)
 		for _, folder in ipairs({own, common}) do
 			if files:exist("$game_sounds$", folder .. path .. "1.ogg") then
 				npc:sound_prefix(folder)
-				local count = npc:add_sound(path, 64, snd_type.talk, 2, 1, row.id)
+				local count = npc:add_sound(path, RULES.recordings, snd_type.talk, RULES.voice_priority, 1, row.id)
 				npc:sound_prefix(own)
 				return count > 0 and {id = row.id, count = count, path = folder .. path}
 			end
@@ -843,13 +856,13 @@ local function speak(npc, id, person)
 		return
 	end
 	if not say(npc, group, person.role ~= ROLE.none) then
-		person.phrase_at = now() + RETRY_S
+		person.phrase_at = now() + RULES.word_again
 		return
 	end
 	person.phrase = nil
 	person.said[group] = true
 	if not (person.play or person.glances) then
-		npc:ai_glance(db.actor, GLANCE_S)
+		npc:ai_glance(db.actor, RULES.glance)
 	end
 	if WARNINGS[group] then
 		person.warnings, person.warned_at = person.warnings + 1, now()
@@ -947,7 +960,7 @@ end
 local function go_on(camp, story)
 	local manager = camp.sound_manager
 	set_circle(camp, story.state, story.teller)
-	camp.active_state_time, camp.timeout = time_global() + 10000, 0
+	camp.active_state_time, camp.timeout = time_global() + STORY.told_for, 0
 	manager.last_playing_npc = nil
 	if story.story then
 		story.story.next_phrase = story.at
@@ -962,7 +975,7 @@ end
 
 -- The circle talks on, no other story begins.
 local function hold_stories(camp)
-	camp.active_state_time = math.max(camp.active_state_time, time_global() + 2000 * CIRCLE_LOOK_S)
+	camp.active_state_time = math.max(camp.active_state_time, time_global() + STORY.circle_talks * STORY.looks_every)
 end
 
 local function keep_story(camp)
@@ -979,7 +992,7 @@ local function keep_story(camp)
 	end
 	local time = now()
 	if time >= story.look_at then
-		story.look_at = time + CIRCLE_LOOK_S
+		story.look_at = time + STORY.looks_every
 		local teller = storage_object(story.teller)
 		if time - story.since > cfg.story_keep_s or not (teller and teller:alive()) then
 			held[zone] = nil
@@ -1119,10 +1132,15 @@ local function aimed_trader()
 	end
 end
 
+local function talking_motion()
+	return TRADER.talks .. math.random(TRADER.talk_numbers[1], TRADER.talk_numbers[2])
+end
+
 -- These motions and words are Sidorovich's. Another trader of his scheme, as the Forester, has a model of his own: he
 -- only closes the talk.
 local function shows_anger(npc)
-	return npc:has_trader_anim("talk_angry_0") and npc:has_trader_anim("wonder") and npc:has_trader_anim("talk_1")
+	return npc:has_trader_anim(TRADER.angry) and npc:has_trader_anim(TRADER.wonders)
+		and npc:has_trader_anim(TRADER.talks .. TRADER.talk_numbers[1])
 end
 
 local function turn_angry(trader)
@@ -1132,7 +1150,7 @@ local function turn_angry(trader)
 	end
 	npc:disable_talk()
 	if shows_anger(npc) then
-		npc:set_trader_global_anim("talk_angry_0")
+		npc:set_trader_global_anim(TRADER.angry)
 	end
 end
 
@@ -1160,8 +1178,8 @@ local function watch_traders()
 	end
 	if angry and now() >= trader_word_at and shows_anger(traders[angry].object) then
 		trader_word_at = now() + cfg.trader_word_s
-		local phrase = mob_sound.pick_sound_from_set("trader_wait")
-		traders[angry].object:set_trader_sound(phrase, "talk_" .. math.random(1, 3))
+		local phrase = mob_sound.pick_sound_from_set(TRADER.says)
+		traders[angry].object:set_trader_sound(phrase, talking_motion())
 	end
 end
 
@@ -1178,7 +1196,7 @@ local function make_trader_body(original)
 			return original(self, ...)
 		end
 		angry_wonders = not angry_wonders
-		self.object:set_trader_global_anim(angry_wonders and "wonder" or "talk_angry_0")
+		self.object:set_trader_global_anim(angry_wonders and TRADER.wonders or TRADER.angry)
 	end
 end
 
@@ -1187,7 +1205,7 @@ local function make_trader_head(original)
 		if self.object:id() ~= angry or not shows_anger(self.object) then
 			return original(self, ...)
 		end
-		self.object:set_trader_head_anim("talk_" .. math.random(1, 3))
+		self.object:set_trader_head_anim(talking_motion())
 	end
 end
 
@@ -1203,13 +1221,13 @@ local function recover(npc, id)
 	if people[id] or not who or who.kind == PERSON.none or who.kind == PERSON.companion then
 		return
 	end
-	if not npc:alive() or npc:best_enemy() or metres_to_player(npc) > RETURN_M then
+	if not npc:alive() or npc:best_enemy() or metres_to_player(npc) > WAYS.return_within then
 		return
 	end
 	local ready_until = now() + own_share(cfg.ready_s, id)
 	people[id] = {
 		role = ROLE.none, step = STEP.calm, play = "recover", ready_until = ready_until,
-		ends_at = ready_until + own_share({1, 2}, id),
+		ends_at = ready_until + own_share(RULES.stands_after, id),
 	}
 	busy = true
 end
@@ -1279,7 +1297,7 @@ local function finish(npc, id, person, previous)
 	person.play, person.stage = "settle", nil
 	person.ends_at = now() + own_share(cfg.settle_s, id)
 	if was_threatened and math.random() < cfg.after_chance then
-		person.phrase, person.phrase_at = "after", now() + 1
+		person.phrase, person.phrase_at = "after", now() + RULES.parting_word_after
 	end
 end
 
@@ -1287,11 +1305,11 @@ local function shoves(npc, person)
 	if person.role ~= ROLE.followed or person.step ~= FOLLOW.answer or person.temper ~= TEMPER.bold then
 		return false
 	end
-	if person.shoved or metres_to_player(npc) > SHOVE_M then
+	if person.shoved or metres_to_player(npc) > WAYS.shove_within then
 		return false
 	end
 	person.shoved = true
-	xr_abuse.set_abuse(npc, SHOVE)
+	xr_abuse.set_abuse(npc, RULES.shove)
 	return true
 end
 
@@ -1360,7 +1378,7 @@ function on_player_posture(kind, tool, target_id, previous_kind)
 	end
 	busy = true
 	if kind == POSTURE.drawn and previous_kind == POSTURE.away then
-		remark_at = math.max(remark_at, now() + LOOK_ROUND_S)
+		remark_at = math.max(remark_at, now() + RULES.remarker_sought)
 	end
 	local npc = target_id ~= NOBODY and storage_object(target_id)
 	if npc and IsStalker(npc) then
@@ -1374,7 +1392,7 @@ local function eldest_of_camp(npc, id)
 		return false
 	end
 	local squad = get_object_squad(npc)
-	return squad ~= nil and squad:commander_id() == id
+	return squad ~= nil and ai_squad_leader(squad.id) == id
 end
 
 -- The nearest guard, trader or eldest of a fire who sees the weapon. In the open there is none of them.
@@ -1398,10 +1416,10 @@ end
 local function remark()
 	local npc = find_remarker()
 	if npc and say(npc, "turn_away") then
-		npc:ai_glance(db.actor, GLANCE_S)
+		npc:ai_glance(db.actor, RULES.glance)
 		remark_at = now() + math.random(cfg.remark_s[1], cfg.remark_s[2])
 	else
-		remark_at = now() + LOOK_ROUND_S
+		remark_at = now() + RULES.remarker_sought
 	end
 end
 
@@ -1411,7 +1429,7 @@ end
 local function tell_fresh(time)
 	for id, since in pairs(fresh) do
 		local npc = storage_object(id)
-		if not npc or tell(npc) or time - since > UNKNOWN_S then
+		if not npc or tell(npc) or time - since > RULES.life_waited then
 			fresh[id] = nil
 		end
 	end
@@ -1444,7 +1462,7 @@ local function tick()
 	if time < next_tick then
 		return
 	end
-	next_tick = time + TICK_S
+	next_tick = time + RULES.looks_every
 
 	tell_fresh(time)
 	if on() then
@@ -1484,7 +1502,7 @@ local function on_death(npc, who)
 	for id, person in pairs(people) do
 		local mate = person.role == ROLE.mate and person.about == dead and storage_object(id)
 		if mate and mate:alive() and mate:see(db.actor) then
-			mate:force_set_goodwill(HOSTILE, db.actor)
+			mate:force_set_goodwill(game_relations.ENEMIES, db.actor)
 		end
 	end
 end

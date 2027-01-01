@@ -650,8 +650,8 @@ TEST(gait, the_rate_follows_the_body)
     // The clip goes 1.8 m/s at the rate of its file. A part of the difference is left to the stride.
     CBlend blend = plays();
     CHECK_NEAR(after(blend, 2.f, 0.5f, 30), 1.2f * std::sqrt(2.f / 1.8f), 0.03f);
-    CHECK_NEAR(after(blend, 9.f, 0.5f, 30), 1.2f * gait::most_rate, 0.001f);
-    CHECK_NEAR(after(blend, 0.3f, 0.5f, 30), 1.2f * gait::least_rate, 0.001f);
+    CHECK_NEAR(after(blend, 9.f, 0.5f, 30), 1.2f * gait::g_pace->most_rate, 0.001f);
+    CHECK_NEAR(after(blend, 0.3f, 0.5f, 30), 1.2f * gait::g_pace->least_rate, 0.001f);
     const float kept = blend.speed;
     CHECK(after(blend, 0.f, 0.5f, 30) == kept, "who stands keeps his rate");
     CBlend slow = plays(), fast = plays();
@@ -670,5 +670,6 @@ TEST(gait, the_rate_follows_the_body)
 
     const gait::Pace same = gait::pace(1.8f, 1.8f), much = gait::pace(5.f, 1.8f), stands = gait::pace(0.f, 1.8f);
     CHECK_NEAR(same.rate * same.stride, 1.f, 1e-5f);
-    CHECK(much.rate == gait::most_rate && much.stride == gait::most_stride && stands.rate == 1.f && stands.stride == 1.f);
+    CHECK(much.rate == gait::g_pace->most_rate && much.stride == gait::g_pace->most_stride);
+    CHECK(stands.rate == 1.f && stands.stride == 1.f);
 }

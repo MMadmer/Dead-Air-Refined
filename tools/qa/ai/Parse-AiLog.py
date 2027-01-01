@@ -92,13 +92,25 @@ def number(value, default=None):
 # ------------------------------------------------------------------------------------------------------------------
 # AI data
 # ------------------------------------------------------------------------------------------------------------------
+# What a section of the file leaves out stands in configs/engine beside it.
+ENGINE = {
+    "ai_weapon_classes": "engine_npc_weapon_bands",
+    "ai_weapon_class_rules": "engine_npc_weapon_rules",
+    "ai_comms": "engine_npc_comms",
+}
+
+
 class Ltx:
     def __init__(self, path):
         self.sections = {}
         if not path or not Path(path).is_file():
             return
+        for file in [Path(path), *sorted((Path(path).parent / "engine").glob("npc_*.ltx"))]:
+            self.read(file)
+
+    def read(self, path):
         current = None
-        for raw in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+        for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
             line = raw.split(";", 1)[0].strip()
             head = re.match(r"^\[([^\]]+)\]", line)
             if head:
@@ -108,7 +120,8 @@ class Ltx:
                 current.setdefault(key.strip(), value.strip())
 
     def get(self, section, key):
-        return self.sections.get(section, {}).get(key)
+        value = self.sections.get(section, {}).get(key)
+        return self.sections.get(ENGINE.get(section), {}).get(key) if value is None else value
 
     def numbers(self, section, key):
         return [n for n in (number(v.strip()) for v in (self.get(section, key) or "").split(",")) if n is not None]

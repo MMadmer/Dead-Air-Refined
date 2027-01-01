@@ -6,6 +6,7 @@
 #include "xms_play_order.h"
 
 #include "xrCore/DiskFiles.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -25,8 +26,16 @@ struct Place
 std::mutex s_lock;
 bool s_read = false;
 string_path s_file{};
+// configs\engine\music_order.ltx
+struct KeptPlaces
+{
+    u32 lists;
+
+    void Read(const Tuning::Section& in) { in(lists, "lists", 1); }
+};
+const Tuning::Table<KeptPlaces> g_kept_places{"engine_music_order"};
+
 // The lists, the one that played last first: the file keeps the newest ones, so the lists of modules long gone drop out.
-constexpr size_t places_max = 64;
 xr_vector<std::pair<xr_string, Place>> s_places;
 
 // A list's place, moved to the front.
@@ -42,8 +51,8 @@ Place& place_of(const xr_string& key)
         s_places.erase(it);
     }
     s_places.insert(s_places.begin(), std::move(entry));
-    if (s_places.size() > places_max)
-        s_places.resize(places_max);
+    if (s_places.size() > g_kept_places->lists)
+        s_places.resize(g_kept_places->lists);
     return s_places.front().second;
 }
 
@@ -55,7 +64,7 @@ void read_places()
     xr_string text;
     if (ReadDiskFile(s_file, text) != DiskRead::Done)
         return;
-    for (size_t at = 0; at < text.size() && s_places.size() < places_max;)
+    for (size_t at = 0; at < text.size() && s_places.size() < g_kept_places->lists;)
     {
         size_t end = text.find('\n', at);
         if (end == xr_string::npos)

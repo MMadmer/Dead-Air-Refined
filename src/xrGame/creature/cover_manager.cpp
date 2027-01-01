@@ -20,7 +20,7 @@
 #include "creature/smart_cover_object.h"
 #include "object/GameObject.h"
 
-#define MIN_COVER_VALUE 16
+const Tuning::Table<CoverSearch> g_cover_search{"engine_cover"};
 
 CCoverManager::CCoverManager()
 {
@@ -35,14 +35,15 @@ CCoverManager::~CCoverManager()
 IC bool CCoverManager::edge_vertex(u32 index) const
 {
     CLevelGraph::CLevelVertex* v = ai().level_graph().vertex(index);
-    return ((!ai().level_graph().valid_vertex_id(v->link(0)) && (v->high_cover(0) < MIN_COVER_VALUE)) ||
-        (!ai().level_graph().valid_vertex_id(v->link(1)) && (v->high_cover(1) < MIN_COVER_VALUE)) ||
-        (!ai().level_graph().valid_vertex_id(v->link(2)) && (v->high_cover(2) < MIN_COVER_VALUE)) ||
-        (!ai().level_graph().valid_vertex_id(v->link(3)) && (v->high_cover(3) < MIN_COVER_VALUE)) ||
-        (!ai().level_graph().valid_vertex_id(v->link(0)) && (v->low_cover(0) < MIN_COVER_VALUE)) ||
-        (!ai().level_graph().valid_vertex_id(v->link(1)) && (v->low_cover(1) < MIN_COVER_VALUE)) ||
-        (!ai().level_graph().valid_vertex_id(v->link(2)) && (v->low_cover(2) < MIN_COVER_VALUE)) ||
-        (!ai().level_graph().valid_vertex_id(v->link(3)) && (v->low_cover(3) < MIN_COVER_VALUE)));
+    const u32 least = g_cover_search->edge_cover;
+    return ((!ai().level_graph().valid_vertex_id(v->link(0)) && (v->high_cover(0) < least)) ||
+        (!ai().level_graph().valid_vertex_id(v->link(1)) && (v->high_cover(1) < least)) ||
+        (!ai().level_graph().valid_vertex_id(v->link(2)) && (v->high_cover(2) < least)) ||
+        (!ai().level_graph().valid_vertex_id(v->link(3)) && (v->high_cover(3) < least)) ||
+        (!ai().level_graph().valid_vertex_id(v->link(0)) && (v->low_cover(0) < least)) ||
+        (!ai().level_graph().valid_vertex_id(v->link(1)) && (v->low_cover(1) < least)) ||
+        (!ai().level_graph().valid_vertex_id(v->link(2)) && (v->low_cover(2) < least)) ||
+        (!ai().level_graph().valid_vertex_id(v->link(3)) && (v->low_cover(3) < least)));
 }
 
 IC bool CCoverManager::cover(CLevelGraph::CLevelVertex* v, u32 index0, u32 index1) const

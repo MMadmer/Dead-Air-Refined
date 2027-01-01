@@ -7,6 +7,7 @@
 #include "xrInterface/Views/Hud/UIHudLook.h"
 #include "xrInterface/Views/Items/UICellItem.h"
 #include "xrInterface/Views/Items/UICellItemFactory.h"
+#include "xrInterface/Views/Kit/TunedLook.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrEngine/GameFont.h"
 #include "xrEngine/xr_input.h"
@@ -16,34 +17,71 @@
 
 namespace
 {
-using WheelKind = SUIShapeStyle::Kind;
-
-struct SWheelSign
+struct WheelLook
 {
-    pcstr title;
-    WheelKind kind;
-    bool always{}; // one thing alone lies there, so the place says what it is
-    bool drawn{}; // by its sign: the item is no thing of the bag and has no picture of its own
-};
-// What a place is called and what stands in it while it is empty, in the order of WheelSlot.
-constexpr SWheelSign wheel_signs[] = {
-    {"st_wheel_main", WheelKind::Rifle},
-    {"st_wheel_second", WheelKind::Rifle},
-    {"st_wheel_sidearm", WheelKind::Pistol},
-    {"st_wheel_grenade", WheelKind::Grenade},
-    {"st_wheel_bolt", WheelKind::Gear},
-    {"st_wheel_detector", WheelKind::Gauge},
-    {"st_wheel_pda", WheelKind::Radio, true},
-    {"st_wheel_night_vision", WheelKind::Goggles},
-    {"st_wheel_torch", WheelKind::Lamp, true, true},
-    {"st_wheel_binoculars", WheelKind::Binocular},
-    {"st_wheel_knife", WheelKind::Knife},
-};
-static_assert(std::size(wheel_signs) == size_t(ui::WheelSlot::Count));
+    // What a place is called and what stands in it while it is empty.
+    struct Place
+    {
+        shared_str title;
+        SUIShapeStyle::Kind sign{};
+        bool always{}; // one thing alone lies there, so the place says what it is
+        bool drawn{};  // by its sign: the item is no thing of the bag and has no picture of its own
+    };
+    std::array<Place, size_t(ui::WheelSlot::Count)> places;
+    float outer, inner, cell, dead, hold, slowest;
+    float fade, empty_side, held_inside, frame_apart, room_across, room_down, absent, hand, mouse;
+    float rumble, rumble_time, round_pitch, round_gap, stock_side, stock_pitch;
+    int rounds_most, stock_most;
+    shared_str sign_color, absent_color;
+    void Read(const Tuning::Section& in)
+    {
+        in(outer, "outer");
+        in(inner, "inner");
+        in(cell, "cell");
+        in(dead, "dead");
+        in(hold, "hold");
+        in(slowest, "slowest");
+        in(fade, "fade", 0.01f);
+        in(empty_side, "empty_side");
+        in(held_inside, "held_inside");
+        in(frame_apart, "frame_apart");
+        in(room_across, "room_across");
+        in(room_down, "room_down");
+        in(sign_color, "sign_color");
+        in(absent_color, "absent_color");
+        in(absent, "absent");
+        in(hand, "hand");
+        in(mouse, "mouse", 1.f);
+        in(rumble, "rumble", 0.f, 1.f);
+        in(rumble_time, "rumble_time");
+        in(rounds_most, "rounds_most", 1);
+        in(round_pitch, "round_pitch");
+        in(round_gap, "round_gap");
+        in(stock_most, "stock_most", 0, 100);
+        in(stock_side, "stock_side");
+        in(stock_pitch, "stock_pitch");
 
-constexpr float wheel_fade = 0.12f; // seconds
-constexpr float wheel_empty_side = 38.4f;
-constexpr float wheel_stock_side = 20.f;
+        // In the order of WheelSlot.
+        constexpr pcstr names[] = {"main", "second", "sidearm", "grenade", "bolt", "detector", "pda", "night_vision", "torch",
+            "binoculars", "knife"};
+        static_assert(std::size(names) == size_t(ui::WheelSlot::Count));
+        xr_vector<shared_str> always, drawn;
+        in(always, "always");
+        in(drawn, "drawn");
+        for (size_t i = 0; i < std::size(names); ++i)
+        {
+            const auto named = [name = names[i]](const shared_str& place) { return !xr_strcmp(place, name); };
+            std::array<shared_str, 2> look;
+            in(look, names[i]);
+            places[i].title = look[0];
+            ui::tuned::Sign(in, places[i].sign, names[i], look[1]);
+            places[i].always = std::ranges::any_of(always, named);
+            places[i].drawn = std::ranges::any_of(drawn, named);
+        }
+    }
+};
+const Tuning::Table<WheelLook> g_wheel_look{"engine_weapon_wheel"};
+
 const Fvector2 wheel_middle{UI_BASE_WIDTH * 0.5f, UI_BASE_HEIGHT * 0.5f};
 } // namespace
 
@@ -51,13 +89,15 @@ CUIWeaponWheel::CUIWeaponWheel(ui::Wheel& model) : CUIWindow("Weapon wheel"), m_
 {
     CUIXml xml;
     xml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_weapon_wheel.xml");
-    const auto number = [&](pcstr name, float& value) { value = xml.ReadAttribFlt("weapon_wheel", 0, name, value); };
-    number("outer", m_outer);
-    number("inner", m_inner);
-    number("cell", m_cell_side);
-    number("dead", m_dead);
-    number("hold", m_hold);
-    number("slowest", m_slowest);
+    const WheelLook& tuned = *g_wheel_look;
+    const auto number = [&](pcstr name, float& value, float otherwise)
+    { value = xml.ReadAttribFlt("weapon_wheel", 0, name, otherwise); };
+    number("outer", m_outer, tuned.outer);
+    number("inner", m_inner, tuned.inner);
+    number("cell", m_cell_side, tuned.cell);
+    number("dead", m_dead, tuned.dead);
+    number("hold", m_hold, tuned.hold);
+    number("slowest", m_slowest, tuned.slowest);
     m_slowest = std::clamp(m_slowest, 0.05f, 1.f);
 
     SetWndRect(Frect().set(0.f, 0.f, UI_BASE_WIDTH, UI_BASE_HEIGHT));
@@ -85,15 +125,14 @@ CUIWeaponWheel::CUIWeaponWheel(ui::Wheel& model) : CUIWindow("Weapon wheel"), m_
     for (size_t i = 0; i < Places; ++i)
     {
         m_empty[i] = Look("slot_glyph", 0.f);
-        m_empty[i]->style.Edit().kind = wheel_signs[i].kind;
-        Around(*m_empty[i], (m_outer + m_inner) * 0.5f, sector * float(i), {wheel_empty_side, wheel_empty_side});
+        m_empty[i]->style.Edit().kind = tuned.places[i].sign;
+        Around(*m_empty[i], (m_outer + m_inner) * 0.5f, sector * float(i), {tuned.empty_side, tuned.empty_side});
     }
 
-    m_held = Look("wheel_held", m_outer - m_ring - 8.f);
+    m_held = Look("wheel_held", m_outer - m_ring - tuned.held_inside);
     m_hand = Look("wheel_hand", 0.f);
 
-    // so far from the steel
-    constexpr float apart = 4.f;
+    const float apart = tuned.frame_apart;
     m_frame = Look("wheel_frame", inside - apart);
     SUIShapeStyle& frame = m_frame->style.Edit();
     frame.gap = sector;
@@ -182,18 +221,20 @@ void CUIWeaponWheel::Close()
 
 void CUIWeaponWheel::ShowPlaces()
 {
-    const Fvector2 room = {(m_outer - m_inner) * 0.85f, (m_outer - m_inner) * 0.575f};
+    const WheelLook& tuned = *g_wheel_look;
+    const Fvector2 room = {(m_outer - m_inner) * tuned.room_across, (m_outer - m_inner) * tuned.room_down};
     constexpr float sector = PI_MUL_2 / float(Places);
     int held = -1;
     for (int i = 0; i < int(Places); ++i)
     {
         const ui::WheelPlace* const place = At(i);
         const ui::ItemView* const item = place && place->item ? &*place->item : nullptr;
-        const ui::ItemView* const shown = wheel_signs[i].drawn ? nullptr : item;
+        const ui::ItemView* const shown = tuned.places[size_t(i)].drawn ? nullptr : item;
         m_empty[i]->SetVisible(!shown);
-        if (wheel_signs[i].drawn)
+        if (tuned.places[size_t(i)].drawn)
             m_empty[i]->style.Edit().fill =
-                item ? ui::hud_look::Color("text") : ui::hud_look::Faded(ui::hud_look::Color("text_muted"), 0.55f);
+                item ? ui::hud_look::Color(tuned.sign_color.c_str()) :
+                       ui::hud_look::Faded(ui::hud_look::Color(tuned.absent_color.c_str()), tuned.absent);
         if (item && place->held)
             held = i;
 
@@ -222,7 +263,7 @@ void CUIWeaponWheel::ShowPlaces()
     m_hand->SetVisible(held >= 0);
     if (held >= 0)
     {
-        constexpr float hand = 17.f;
+        const float hand = tuned.hand;
         const float angle = sector * float(held);
         m_held->style.Edit().fraction = angle;
         Around(*m_hand, m_outer - m_ring - hand * 0.5f, angle, {hand, hand});
@@ -235,7 +276,7 @@ void CUIWeaponWheel::Select(int place)
     if (place == m_selected)
         return;
     if (place >= 0)
-        pInput->Feedback(CInput::FeedbackController, 0.f, 0.18f, 0.03f);
+        pInput->Feedback(CInput::FeedbackController, 0.f, g_wheel_look->rumble, g_wheel_look->rumble_time);
     m_selected = place;
     ShowHub();
 }
@@ -251,10 +292,10 @@ void CUIWeaponWheel::ShowHub()
         m_chosen->style.Edit().fraction = m_frame->style.Edit().fraction = PI_MUL_2 / float(Places) * float(m_selected);
 
     shared_str called;
-    if (item && !wheel_signs[m_selected].always)
+    if (item && !g_wheel_look->places[size_t(m_selected)].always)
         called = item->name;
     else if (place)
-        called = StringTable().translate(wheel_signs[m_selected].title);
+        called = StringTable().translate(g_wheel_look->places[size_t(m_selected)].title);
     const pcstr name = called.size() ? called.c_str() : "";
     if (m_title)
     {
@@ -280,11 +321,11 @@ void CUIWeaponWheel::ShowHub()
 void CUIWeaponWheel::ShowRounds(const ui::WheelPlace& place)
 {
     const float unit = UI().ClientToScreenScaledY(1.f), across = UI().ClientToScreenScaledX(1.f);
-    const int count = std::min(place.magazine, Rounds);
+    const int count = std::min(place.magazine, g_wheel_look->rounds_most);
     const float room = m_rounds_room.width() * across;
-    // of the pixels of one: more than a quarter is the gap
-    const float pitch = std::max(2.f, std::floor(std::min(15.6f * unit, room / float(count))));
-    const float gap = std::max(1.f, std::round(pitch * 0.28f));
+    // of the pixels of one
+    const float pitch = std::max(2.f, std::floor(std::min(g_wheel_look->round_pitch * unit, room / float(count))));
+    const float gap = std::max(1.f, std::round(pitch * g_wheel_look->round_gap));
 
     SUIShapeStyle& ticks = m_rounds->style.Edit();
     ticks.segment = pitch / unit;
@@ -297,11 +338,12 @@ void CUIWeaponWheel::ShowRounds(const ui::WheelPlace& place)
 
 void CUIWeaponWheel::ShowStock(int count)
 {
-    count = std::min(count, 28);
+    const WheelLook& tuned = *g_wheel_look;
+    count = std::min(count, tuned.stock_most);
     while (int(m_stock.size()) < count)
         m_stock.push_back(Look("wheel_stock", 0.f));
     const float kx = UI().get_current_kx();
-    const float pitch = std::min(wheel_stock_side * 1.07f * kx, m_rounds_room.width() / float(std::max(count, 1)));
+    const float pitch = std::min(tuned.stock_side * tuned.stock_pitch * kx, m_rounds_room.width() / float(std::max(count, 1)));
     for (int i = 0; i < int(m_stock.size()); ++i)
     {
         CUIShape& sign = *m_stock[i];
@@ -310,7 +352,7 @@ void CUIWeaponWheel::ShowStock(int count)
             continue;
         const float aside = (float(i) - float(count - 1) * 0.5f) * pitch;
         const float middle = (m_rounds_room.lt.x + m_rounds_room.rb.x) * 0.5f + aside;
-        const float half = wheel_stock_side * 0.5f;
+        const float half = tuned.stock_side * 0.5f;
         const float down = (m_rounds_room.lt.y + m_rounds_room.rb.y) * 0.5f;
         sign.SetWndRect(Frect().set(middle - half * kx, down - half, middle + half * kx, down + half));
     }
@@ -327,7 +369,8 @@ void CUIWeaponWheel::Point(const ControllerAxisState& stick)
 
 void CUIWeaponWheel::Point(float dx, float dy)
 {
-    m_mouse.add({dx * psUICursorSens / 90.f, dy * psUICursorSens / 90.f});
+    const float whole = g_wheel_look->mouse;
+    m_mouse.add({dx * psUICursorSens / whole, dy * psUICursorSens / whole});
     const float length = m_mouse.magnitude();
     if (length > 1.f)
         m_mouse.div(length);
@@ -347,7 +390,7 @@ void CUIWeaponWheel::Step(int by)
 void CUIWeaponWheel::Update()
 {
     const float now = Device.ContinualSeconds();
-    const float step = (now - std::exchange(m_moved_at, now)) / wheel_fade;
+    const float step = (now - std::exchange(m_moved_at, now)) / g_wheel_look->fade;
     if (const float share = std::clamp(m_share + (Opened() ? step : -step), 0.f, 1.f); share != m_share)
     {
         m_share = share;

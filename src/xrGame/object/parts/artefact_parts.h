@@ -19,9 +19,9 @@ namespace Parts
 // Rolls about: now and then a small push along the ground.
 class Rolling final : public ObjectPart
 {
-    u32 m_period{1000};
-    float m_impulse_min{45.f};
-    float m_impulse_max{90.f};
+    u32 m_period{};
+    float m_impulse_min{};
+    float m_impulse_max{};
     u32 m_last{};
 
 public:
@@ -51,7 +51,7 @@ public:
 // until somebody takes it.
 class Discharge final : public ObjectPart
 {
-    float m_threshold{10.f};
+    float m_threshold{};
     shared_str m_effect;
     shared_str m_glow_name;
     CParticlesObject* m_glow{};
@@ -74,11 +74,11 @@ public:
 // the energy is spent, and nobody picks it up meanwhile.
 class Leaping final : public ObjectPart
 {
-    float m_threshold{10.f};
-    float m_radius{10.f};
-    float m_impulse{15.f};
-    float m_energy_max{1500.f};
-    float m_energy_loss{1.1f}; // a second
+    float m_threshold{};
+    float m_radius{};
+    float m_impulse{};
+    float m_energy_max{};
+    float m_energy_loss{}; // a second
     shared_str m_effect;
 
     float m_energy{};

@@ -7,6 +7,8 @@
 #include "xrEngine/EffectStage.h"
 #include "xrEngine/IGame_Persistent.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 #include <array>
 #include <format>
@@ -16,7 +18,25 @@ namespace xray::profile
 namespace
 {
 constexpr ImGuiTableFlags TableFlags = ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_Resizable;
-constexpr float PlayedAhead = 3.f; // metres
+
+struct EffectsLook
+{
+    Fvector2 window;
+    float ahead, fastest, list_share;
+    std::array<u32, 4> chosen_colour, resting_colour, other_colour;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(window, "window");
+        in(ahead, "ahead");
+        in(fastest, "fastest", EPS);
+        in(list_share, "list_share", 0.f, 1.f);
+        in(chosen_colour, "chosen_colour", 0, 255);
+        in(resting_colour, "resting_colour", 0, 255);
+        in(other_colour, "other_colour", 0, 255);
+    }
+};
+const Tuning::Table<EffectsLook> g_effects_look{"engine_effects_tool"};
 
 void columns(const std::initializer_list<pcstr> names)
 {
@@ -60,7 +80,7 @@ void EffectsTool::on_tool_frame()
     if (!is_open() || !g_pGamePersistent)
         return;
     EffectStage& stage = g_pGamePersistent->Effects();
-    ImGui::SetNextWindowSize({900.f, 640.f}, ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize({g_effects_look->window.x, g_effects_look->window.y}, ImGuiCond_FirstUseEver);
     if (ImGui::Begin(tool_name(), &get_open_state(), get_default_window_flags()))
     {
         draw_controls(stage);
@@ -82,7 +102,7 @@ void EffectsTool::draw_controls(EffectStage& stage)
         stage.show().milliseconds(), stage.player().pressure() * 100.f);
 
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10.f);
-    if (ImGui::SliderFloat("Pace", &m_pace, 0.f, 2.f, "%.2f"))
+    if (ImGui::SliderFloat("Pace", &m_pace, 0.f, g_effects_look->fastest, "%.2f"))
         stage.SetPace(m_pace);
     ImGui::SameLine();
     if (ImGui::Button("Step"))
@@ -98,7 +118,7 @@ void EffectsTool::draw_controls(EffectStage& stage)
     ImGui::SameLine();
     if ((ImGui::Button("Play ahead of the camera") || entered) && *m_to_play)
     {
-        const Fvector at = Fvector().mad(Device.vCameraPosition, Device.vCameraDirection, PlayedAhead);
+        const Fvector at = Fvector().mad(Device.vCameraPosition, Device.vCameraDirection, g_effects_look->ahead);
         m_handle = stage.player().play(m_to_play, {.place = {.position = at}});
         m_shown = m_handle ? m_to_play : "";
     }
@@ -108,7 +128,7 @@ void EffectsTool::draw_controls(EffectStage& stage)
 
 void EffectsTool::draw_list(const EffectStage& stage)
 {
-    const ImVec2 size(0.f, m_shown.empty() ? 0.f : ImGui::GetContentRegionAvail().y * 0.4f);
+    const ImVec2 size(0.f, m_shown.empty() ? 0.f : ImGui::GetContentRegionAvail().y * g_effects_look->list_share);
     if (!ImGui::BeginTable("playing", 7, TableFlags, size))
         return;
     columns({"Effect", "Instances", "In sight", "At rest", "Particles", "On the card", "ms"});
@@ -207,7 +227,9 @@ void EffectsTool::draw_bounds(const std::vector<effects::InstanceView>& instance
             ahead |= 1u << i;
             corners[i] = {(place.x / place.w * 0.5f + 0.5f) * screen.x, (0.5f - place.y / place.w * 0.5f) * screen.y};
         }
-        const ImU32 colour = one.handle == m_handle ? IM_COL32(255, 210, 90, 255) : one.asleep ? IM_COL32(130, 130, 130, 160) : IM_COL32(230, 230, 230, 190);
+        const EffectsLook& look = *g_effects_look;
+        const auto& [r, g, b, a] = one.handle == m_handle ? look.chosen_colour : one.asleep ? look.resting_colour : look.other_colour;
+        const ImU32 colour = IM_COL32(r, g, b, a);
         for (u32 i = 0; i < corners.size(); ++i)
             for (const u32 axis : {1u, 2u, 4u})
                 if (const u32 other = i | axis; other != i && (ahead >> i & 1) && (ahead >> other & 1))

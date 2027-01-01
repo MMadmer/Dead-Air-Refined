@@ -1,0 +1,16 @@
+; The smoke and the fire an effect draws as a volume: what one is whose settings say nothing, the rays through it and the
+; shadow it casts. A list of four goes by the quality of the effects (r__effects_quality), from the lowest to the highest.
+
+[engine_effect_volumes]
+detail_texture = da\da_cloud_detail ; the noise the volumes are torn by
+detail_size = 0.3             ; metres, the size of that noise, where the renderer has no detail_size
+lobe = 0.5                    ; how much of the light goes on ahead (-1 back .. 1 ahead), where it has no lobe
+edges = 3                     ; how much denser an edge is torn than the middle, where it has no edges
+ray_step = 1.6, 1.25, 1, 0.8  ; cells a ray goes on with each of its steps
+all_rays_below = 0, 60000, 150000, 350000 ; pixels: a volume as small on the screen has a ray for each, a greater one a ray for every four
+
+[engine_effect_volumes_shadow]
+casters = 0, 4, 8, 16         ; volumes that cast one at the most
+least_size = 1, 0.06, 0.04, 0.025 ; of the height of the picture: a smaller volume casts none
+map_side = 1, 256, 384, 512   ; texels of a side of the map
+kept = 600                    ; frames after the last caster its maps are kept

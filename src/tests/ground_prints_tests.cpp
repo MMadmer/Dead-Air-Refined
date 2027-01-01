@@ -10,34 +10,20 @@
 #include "xrEngine/env/GroundPrints.h"
 
 #include "check.h"
+#include "shader_text.h"
 
-#include <cstdlib>
-#include <fstream>
-#include <iterator>
 #include <string>
 
 using env::ground::Form;
 using env::ground::Print;
 using env::ground::Softness;
 using env::ground::Softnesses;
+using tests::number_of;
+using tests::shader_text;
 using xray::render::prints::Land;
 
 namespace
 {
-std::string shader_text(const std::string& name)
-{
-    std::ifstream file(GRIZZLY_TESTS_FOLDER "/../../packaging/dead-air-x64/compatibility/gamedata/shaders/r3/" + name, std::ios::binary);
-    return {std::istreambuf_iterator<char>(file), {}};
-}
-
-// The number after `#define <name>`.
-float number_of(const std::string& text, const std::string& name)
-{
-    const size_t at = text.find("#define " + name);
-    CHECK(at != std::string::npos, "%s", name.c_str());
-    return at == std::string::npos ? 0.f : std::strtof(text.c_str() + at + 8 + name.size(), nullptr);
-}
-
 // A man on one foot in the ground of a material.
 Print step_in(const Softnesses& table, const pcstr material)
 {
@@ -110,7 +96,7 @@ TEST(ground_prints, the_depth_follows_the_rain_and_the_frost)
     using namespace xray::render::prints;
     const Softnesses table;
     const Print earth = step_in(table, "materials\\earth");
-    CHECK(earth.depth(0.f, 1.f) < k_seen);
+    CHECK(earth.depth(0.f, 1.f) < g_ground->seen_depth);
     CHECK(earth.depth(1.f, 1.f) > 0.025f && earth.depth(1.f, 1.f) < 0.05f);
     CHECK(earth.depth(0.5f, 1.f) > earth.depth(0.2f, 1.f));
     CHECK_NEAR(earth.depth(1.f, 0.f), 0.f, 1e-6f);
@@ -164,7 +150,7 @@ TEST(ground_prints, a_list_for_a_frame)
 TEST(ground_prints, one_step_after_an_hour_or_many)
 {
     using namespace xray::render::prints;
-    CHECK_NEAR(left_after(k_half_life), 0.5f, 1e-4f);
+    CHECK_NEAR(left_after(g_ground->half_life), 0.5f, 1e-4f);
     CHECK_NEAR(left_after(40.f) * left_after(80.f), left_after(120.f), 1e-5f);
     CHECK_NEAR(left_after(-1.f), 1.f, 1e-6f);
     CHECK(run_after(1e6f) < 1.f && run_after(0.f) == 0.f);
@@ -226,17 +212,17 @@ TEST(ground_prints, a_far_tile_waits_and_is_made_up_for)
     land.press(home, 0.04f);
     CHECK(!land.settle(home, due));
     CHECK(!land.settle(home + 1, due));
-    land.advance(k_half_life, 1.f);
+    land.advance(g_ground->half_life, 1.f);
     land.step(nowhere, 32, dues);
     CHECK(dues.empty());
     CHECK(land.settle(home, due));
-    CHECK_NEAR(due.seconds, k_half_life, 0.01f);
+    CHECK_NEAR(due.seconds, g_ground->half_life, 0.01f);
     CHECK(!land.settle(home, due));
     // Two centimetres are left: after four more halves it is still told apart, after five it is gone.
-    land.advance(4.f * k_half_life, 1.f);
+    land.advance(4.f * g_ground->half_life, 1.f);
     land.step(nowhere, 32, dues);
     CHECK(dues.empty() && !land.empty());
-    land.advance(k_half_life, 1.f);
+    land.advance(g_ground->half_life, 1.f);
     land.step(nowhere, 32, dues);
     CHECK(dues.size() == 1 && dues[0].gone && dues[0].tile == home);
     CHECK(land.empty());
@@ -249,7 +235,7 @@ TEST(ground_prints, a_new_print_keeps_a_tile)
     Land land;
     xr_vector<Land::Due> dues;
     land.press(home, 0.04f);
-    land.advance(8.f * k_half_life, 1.f);
+    land.advance(8.f * g_ground->half_life, 1.f);
     // Pressed again before it was found gone: the new print starts from now.
     land.press(home, 0.03f);
     land.step(everywhere, 32, dues);
@@ -257,7 +243,7 @@ TEST(ground_prints, a_new_print_keeps_a_tile)
 
     for (u32 i = 0; i < 100; ++i)
         land.press(home + i, 0.04f);
-    land.advance(k_step, 1.f);
+    land.advance(g_ground->step, 1.f);
     land.step(everywhere, 32, dues);
     CHECK(dues.size() == 32);
     dues.clear();

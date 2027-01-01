@@ -59,7 +59,7 @@ blades grow a reed bed instead (`src/Layers/Vulkan/Render/da_reeds.{h,cpp}`, `de
   a tenth of reed, *Carex acuta*, *Glyceria maxima*, *Phalaris arundinacea*); the `kamysh` card a reed - `reed_bed`
   (*Phragmites australis* 73 %, the same company - the Pripyat floodplain's beds); the sedge cards `sedge_marsh`. (Grown
   as a reed bed, the cattail stands read as anything but cattail: the user's "rogoz".) A mod's reed model is added
-  here by its card.
+  here by its card. What makes a bed and the clumps of the rays stands in `configs\engine\reed_beds.ltx`.
 - At level load (after the vegetation core's census, before the bake) every such model
   is a bed: its footprint (`footprint` x its mean half width), the bed under it (the static ground past the water),
   the water over that bed. The models leave their sector hierarchies (every view, shadow and the ray
@@ -224,7 +224,7 @@ Per frame:
    (512², 12.5 cm) outwards and along its motion; the field springs back over a few seconds. A stamp pulls a texel
    toward its push over a tenth of a second (0.06 s), never overwrites it: the frame a standing foot's outward press
    outgrew the fading trail under it, the texel jumped from the trail's heading to the foot's and its blades spun.
-   `kPushRest` (17.5 s) after the last stamp the field is at rest: it is neither resolved nor read (`push_window`
+   `forgotten` seconds after the last stamp ([engine_grass_press] of `configs\engine\grass.ltx`) the field is at rest: it is neither resolved nor read (`push_window`
    places every point outside it) until the next stamp.
 5. **Occlusion** (1.6.2, compute, in the G-buffer stage): the HOM is the level's coarse occluder mesh - the
    terrain and the big buildings; walls, fences, barrels and the like are not in it. So the blades grow there, once
@@ -281,7 +281,7 @@ Per frame:
    (`da_sun_cascade_renders`, `r__sun_cache_ms`) takes no record, and its bins keep the counts of the frame that
    generated them; a tile's casters enter a cascade only where its shadow can fall into the view (`casts_into_view`:
    the tile's box swept along the light, at most 40 m; for the middle cascade's kept map, into the view turned
-   `da_sun_cache_turn` every way).
+   `turn` of `[engine_sky_maps_sun]` every way).
 7. **Arguments** (`da_grass_args.cs`): 32 blades per instance, the record count clamped to the bin's window.
    A lane needing several records (a culm and its cauline leaves) that runs past its bin's window fills the
    slots it reserved below the cap with void records (zero shape), and a head whose culm found no room with no
@@ -362,7 +362,7 @@ drooping at the tip, a sine bob phased by hash and wind strength. The vertex sha
 and the previous frame (shape, wind, motors, push and the season's growth all included) and applies the
 same screen-facing offset to both, so motion vectors are exact for TAA, FSR and DLSS. A far bin (past
 `d2`) that lies where the bob moves a blade's tip by under a quarter of a pixel this frame (`still_from` in
-`draw_bins`: `kBobAmp` x `kBobRate` x the tallest blade x the frame time) evaluates the shape once and takes it for
+`draw_bins`: `flutter` x `flutter_rate` of [engine_grass_motion] x the tallest blade x the frame time) evaluates the shape once and takes it for
 the previous frame too, at the previous view. Leaves are drawn
 at their projected width (edge-on leaves keep a quarter), culms as screen-facing cylinders emitted top-down
 (the far LOD is an inverted triangle whose top carries the folded seed head's area and colour). Morphs in
@@ -732,7 +732,7 @@ now than on the reference day of the latched terrain folder; under the near blad
   everywhere (the keep is `dens / lattice density` and the lattice itself scales with `S`), but the far field is
   cheap: the pixel floor widens its blades and the main view's occlusion takes what lies behind a hill, so past
   some 250 m a longer radius adds few records. Every tier keeps the same thinning, too slow to be seen (the cover
-  eases from 1 at `d2` to 0.85 at the detail radius and 0.7 at the reach, `kCoverAtRadius`), and differs by its
+  eases from 1 at `d2` to 0.85 at the detail radius and 0.7 at the reach, `cover_at_radius` of [engine_grass_reach]), and differs by its
   reach alone: 60 / 90 / 105 / 133 / 200 m (reach 90 / 135 / 157 / 200 / 300 m), each drawing about the records of
   its 1.6.1 density at the Extreme preset's 160 m (where any density row reached 240 m, the cover 0.38 at 160 m
   and 0.24 at 240 m). The first round of 1.6.2 had solved the thinning per tier for those records instead and kept
@@ -757,10 +757,10 @@ now than on the reference day of the latched terrain folder; under the near blad
   the last 15 % fades their height, the ground tint takes over.
 
 **Reach** (1.6.1): at full cover to the detail radius, the far edge of the grass read as a line from any hill.
-The blades now reach `kReach` = 1.5 times the detail radius (1.6.1 Extreme 240 m, 1.6.2 Maximum 300 m): past `d2` the
+The blades now reach `of_radius` = 1.5 times the detail radius (1.6.1 Extreme 240 m, 1.6.2 Maximum 300 m): past `d2` the
 cover thins as `1 / sqrt(1 + x^2)`, `x = (d - d2) / scale` (`grass_taper`, density thinning without widening:
 the view's lattice level, early out and keep; the casters keep the stand's full density, so a field's shadow is as
-deep as before). `blade_reach` sets the scale so that the cover is `kCoverAtRadius` (0.85) at the detail radius;
+deep as before). `blade_reach` sets the scale so that the cover is `cover_at_radius` (0.85) at the detail radius;
 1.6.1 solved it for the records of the stock reach at full cover (Extreme 0.38 of the cover at 160 m, 0.24 at
 240 m). The slope is at most 0.2 % a metre and nothing changes inside `d2`: running across a meadow the thinning
 cannot be seen. The ground tint takes the opening gaps over (`da_gtint2.zw`: the

@@ -23,9 +23,9 @@ struct Link
     Fvector away{}; // the unit vector away from what it lies against, across the arm; zero when it is free to all sides
     Fvector down{}; // the unit vector to the ground as the skeleton is bound
     Fmatrix bound{Fidentity}; // about its parent, as the skeleton is bound
-    float frequency{3.f}; // swings a second
-    float damping{0.35f}; // 1 does not swing back
-    float most{0.3f}; // no further than this from where the motions have it
+    float frequency{}; // swings a second
+    float damping{}; // 1 does not swing back
+    float most{}; // no further than this from where the motions have it
     float share{1.f}; // how much of what moves it is its own: the other links of a chain take the rest
 };
 

@@ -12,24 +12,14 @@
 // Every cluster's vertices are the input's (da_mesh_simplify.h). Pure geometry with no engine types.
 #pragma once
 
+#include "da_mesh_deviation.h"
+
 #include <cstdint>
 #include <functional>
 #include <vector>
 
 namespace da_mesh
 {
-// What an attribute is, for its weight in the simplifier: the production weights against a mean triangle a quarter of a
-// unit across - a normal 1, a tangent frame's 1/16, a colour's 1/16, a texture coordinate (the u and v of one set
-// adjacent) one over 128 of the set's mean triangle in texture space.
-enum AttrKind : uint8_t
-{
-    akNormal,
-    akTangent,
-    akColor,
-    akUV,
-    akIgnore,
-};
-
 struct DagInput
 {
     const float* positions{}; // three floats a vertex

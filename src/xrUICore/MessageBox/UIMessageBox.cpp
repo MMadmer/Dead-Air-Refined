@@ -23,8 +23,6 @@ CUIMessageBox::CUIMessageBox() : CUIStatic("CUIMessageBox")
 }
 
 CUIMessageBox::~CUIMessageBox() { Clear(); }
-#define BUTTON_UP_OFFSET 75
-#define BUTTON_WIDTH 140
 
 void CUIMessageBox::Clear()
 {

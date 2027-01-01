@@ -1,0 +1,8 @@
+; What the environment tells its services beside the weather.
+
+[engine_environment]
+clock_jump = 60000            ; milliseconds of the game between two frames that are a jump of its clock: a sleep, a load
+; The air that sounds go through: a dry one takes the high ones sooner.
+humidity_clear = 0.5          ; 0..1 on a clear day
+humidity_cloud = 0.3          ; more under a sky that is covered whole
+humidity_fall = 0.3           ; more in the heaviest rain or the thickest fog

@@ -13,15 +13,23 @@
 #include "Common/world/BodyFrame.h"
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-// How far above and under the bone of a foot its surface is looked for: water stands over the sole.
-constexpr float foot_reach = 0.5f;
+// configs\engine\footsteps.ltx
+struct FootstepsData
+{
+    float ground_within, whole_power_at, least_power;
 
-// How hard a foot comes down whose clip step_params do not name: as fast as the clip goes.
-constexpr float hardest_from = 4.f; // metres a second
-constexpr float softest = 0.2f;
+    void Read(const Tuning::Section& in)
+    {
+        in(ground_within, "ground_within", EPS);
+        in(whole_power_at, "whole_power_at", EPS);
+        in(least_power, "least_power", 0.f, 1.f);
+    }
+};
+const Tuning::Table<FootstepsData> g_footsteps{"engine_footsteps"};
 } // namespace
 
 CStepManager::CStepManager() { std::ranges::fill(m_foot_bones, BI_NONE); }
@@ -153,7 +161,7 @@ void CStepManager::ask_gait()
 void CStepManager::begin_by(const gait::Gait& gait)
 {
     const gait::Legs& legs = *m_object->Visual()->dcast_PKinematicsAnimated()->LL_Legs();
-    const float power = clampr(gait.speed() * m_blend->speed / hardest_from, softest, 1.f);
+    const float power = clampr(gait.speed() * m_blend->speed / g_footsteps->whole_power_at, g_footsteps->least_power, 1.f);
     const float last = _max(m_blend->last() - EPS_L, 0.f);
 
     const ScratchScope scratch;
@@ -276,6 +284,7 @@ SurfaceContact CStepManager::foot_contact(const Fvector& foot, float power, bool
     contact.point = foot;
 
     const Fvector up = m_object->up();
+    const float foot_reach = g_footsteps->ground_within;
     const Fvector from = Fvector().mad(contact.point, up, foot_reach);
     SurfaceHit hit;
     if (trace_surface(SurfaceTrace::Foot, from, Fvector().mul(up, -1.f), 2.f * foot_reach, m_object, hit))

@@ -1,0 +1,23 @@
+; What the people of the life write over the air, as the player meets with it: when a line comes before his eyes, and what
+; it is worth to him. A line that waits too long goes to the log of his PDA without a sound.
+
+[engine_life_air]
+turn_every = 500              ; milliseconds from one look at the lines that wait to the next
+quiet_after_news = 9000       ; milliseconds after any news the player was shown
+quiet_after_fight = 20000     ; milliseconds after he was last hurt
+hurt_by = 0.01                ; of his health, lost from one look to the next: he is in a fight
+waits_most = 150000           ; milliseconds, then a line goes to the log
+calm = 240000                 ; milliseconds without a line, after which the least worth is enough
+worth_now = 100               ; what a line must be worth right after another one
+worth_calm = 15               ; the same after the calm, and for the next line of what he is reading
+same_talk = 90000             ; milliseconds he waits for the next line of what he is reading
+remembered = 24               ; hours of the game: whoever wrote may be asked of it that long
+mark = dead_air_x64_life_call ; the spot of the map at whoever calls for help
+
+; Added to how loud a line is.
+[engine_life_air_worth]
+followed = 30                 ; of a talk he has seen a line of
+about_him = 40                ; said to him, or about him
+tied = 20                     ; by one who is a friend or an enemy of his own
+on_his_level = 20             ; by one on the level he is on
+asks = 10                     ; of a talk that asks for something

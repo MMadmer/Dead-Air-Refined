@@ -1,0 +1,30 @@
+; The grass of the cards a level was compiled with (its detail objects). The blade grass has files of its own.
+
+[engine_grass_cards]
+refresh = 15, 30              ; frames a cell of the grass keeps what is drawn of it: a roll, the upper end is not reached
+cheap_below = 16              ; times the size on the screen a thing is dropped at: a smaller card is drawn standing still
+fade_from = 1                 ; metres where the grass begins to shrink when r__grass_fade_start is 0
+fade_least = 12               ; metres the shrinking takes at the least, whatever that setting says
+season_ahead = 4              ; days ahead, at the least, a class has to stay away before its cards are left out
+season_ahead_frames = 32      ; the same in frames, while the season runs
+jitter = 1.7                  ; the step between two cards over this is how far one may stand from its place, either way
+scale = 0.5, 0.9              ; the ends of the roll of a card's scale: of the least and of the greatest scale of its model
+steepest = 0.5                ; the cosine of the steepest slope a card leans with
+full_meadow = 600             ; cards in view that are a whole meadow to the sound of the wind
+
+[engine_grass_cards_wind]
+bend_calm = 0.03              ; of the swing set of the level, in a dead calm
+bend_wind = 1.5               ; what the wind adds to it at its full strength
+pace_calm = 0.3               ; the pace of the waves in a dead calm
+pace_wind = 1.2               ; what the wind adds to it at its full strength
+split = 4                     ; degrees from the wind either way the two groups of the grass lean
+wave_first = 5, 7, 3          ; metres, how long a wave of the first group is along x, y, z
+wave_second = 3, 7, 5         ; the same of the second one
+
+; Grass that rustles under a step. Ground clutter (gravel, twigs, moss) is lower than the least height; a tuft counts that
+; stands across the height of the feet: one a storey down or overhead is not brushed.
+[engine_grass_rustle]
+reach = 0.55                  ; metres round the feet: a boot, as wide as the press that bends the grass
+shortest = 0.25               ; metres, the height of the lowest tuft that rustles
+below_feet = 0.5              ; metres the top of a tuft may lie under the feet
+above_feet = 0.5              ; metres its root may lie over them

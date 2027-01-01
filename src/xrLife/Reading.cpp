@@ -3,11 +3,24 @@
 
 #include "stdafx.h"
 #include "Reading.h"
+#include "Systems.h"
 
 namespace life::read
 {
 namespace
 {
+// configs\engine\life_meetings.ltx
+struct Wounds
+{
+    u16 lame_below;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(lame_below, "lame_below");
+    }
+};
+const Tuning::Table<Wounds> g_wounds{"engine_life_wounds"};
+
 constexpr s64 milliseconds_of_day = s64(day) * 1000;
 
 // Whoever goes with another company is where that one is.
@@ -19,6 +32,23 @@ const Company& walking(const State& s, const Company& company)
     return ahead.way == Way::Gone ? company : ahead;
 }
 } // namespace
+
+Index leader(const State& s, const Company& company) { return companies::leader(s, company); }
+
+s32 tally(const Past& past, const Tally which)
+{
+    switch (which)
+    {
+    case Tally::People: return past.people;
+    case Tally::Beasts: return past.beasts;
+    case Tally::Artefacts: return past.artefacts;
+    case Tally::Outings: return past.outings;
+    case Tally::Wounds: return past.wounds;
+    case Tally::Saved: return past.saved;
+    case Tally::Places: return past.places;
+    }
+    return 0;
+}
 
 // ---- where somebody is ----------------------------------------------------------------------------------------------
 
@@ -38,7 +68,7 @@ s32 pace(const State& s, const Rules& r, const Company& company)
     for (Index i = company.first; i < s.people.size(); i = s.people[i].next)
         if (s.people[i].wounded(s.now))
             slowest = r.measures.roads.wounded;
-    if (company.family != none8 && company.health < 500)
+    if (company.family != none8 && company.health < g_wounds->lame_below)
         slowest = r.measures.roads.wounded;
     if (company.loads)
         slowest = std::min(slowest, r.measures.roads.loaded);

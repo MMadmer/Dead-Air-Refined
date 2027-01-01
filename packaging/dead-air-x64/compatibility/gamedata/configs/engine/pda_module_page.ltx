@@ -1,0 +1,40 @@
+; The pages a module makes for the PDA (xms_pda.script): what an item that does not say it itself gets. Lengths of
+; [engine_pda_module] are units of the canvas of the layout.
+
+[engine_pda_module]
+words_every = 250             ; milliseconds from one look at the words in braces to the next
+hint_wait = 700               ; milliseconds the cursor rests on an item before its hint is shown
+canvas_width = 960            ; units: the canvas of a layout without a size
+canvas_height = 680           ; the same
+border = 2                    ; units: the outline of an item that has one
+border_least = 0.5            ; units: no outline is thinner
+icon = 24                     ; units: the side of an icon
+empty_height = 60             ; units: the line of a list with nothing in it, at its top
+
+; The live map as an item of such a page: the names of the levels and the card of a mark. Lengths are units of the screen,
+; 1024 by 768; a name with $ is a colour of the theme of the interface. A part is "x, y, width, height" on the card.
+[engine_pda_module_map]
+move_step = 11                ; units a step moves the map (steps_a_second of engine_map_window)
+name_look = pda_level_name    ; the look of the name of a level, in the theme
+name_width = 17               ; units before its words are known
+name_height = 21              ; units
+name_font = graffiti19        ; its font
+name_size = 17.07             ; the size of its letters, units
+name_colour = $screen_ink     ; their colour
+card_look = tooltip           ; the look of the card, in the theme
+card_width = 398              ; units
+card_height = 142             ; units
+card_margin = 11.4            ; units kept free under its words
+card_font = letterica18       ; the font of all its words
+card_colour = $text           ; the colour of its words
+card_colour_dim = $text_dim   ; of the time and of the time that is left
+words = 12.8, 11.4, 372, 28   ; the words of a mark that has nothing else to say
+words_size = 14.93            ; the size of their letters, units
+picture = 11.4, 11.4, 88, 62.6 ; the picture of a task
+caption = 112, 11.4, 273, 20  ; its name
+caption_size = 15.64          ; the size of its letters, units
+time = 112, 34, 273, 17       ; when it was given
+time_left = 112, 53, 273, 17  ; how long there is for it
+time_size = 14.22             ; the size of the letters of both, units
+about = 12.8, 82, 372, 43     ; what is to be done
+about_size = 14.93            ; the size of its letters, units

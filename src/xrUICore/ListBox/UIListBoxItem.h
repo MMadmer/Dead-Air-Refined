@@ -1,8 +1,25 @@
 #pragma once
 
+#include "xrUICore/TunedColor.h"
 #include "xrUICore/Windows/UIFrameLineWnd.h"
 
 class CUIStatic;
+
+struct WordList
+{
+    u32 words;
+    float words_left, row_short;
+    shared_str chosen_picture;
+
+    void Read(const Tuning::Section& in)
+    {
+        ui::tuned::Color(in, words, "words");
+        in(words_left, "words_left");
+        in(row_short, "row_short");
+        in(chosen_picture, "chosen_picture");
+    }
+};
+inline const Tuning::Table<WordList> g_word_list{"engine_word_list"};
 
 class CUIListBoxItem : public CUIFrameLineWnd, public CUISelectable
 {

@@ -197,7 +197,7 @@ struct SUIShapeStyle
 
     // Drawn over the shape: a bar of light at an edge and the sprayed frame of the cursor, `frameOut` outside it.
     Mark mark{Mark::None};
-    float markSize{3.f};
+    float markSize{-1.f}; // under 0: the usual one
     u32 markColor{};
     u32 frame{};
     float frameOut{};

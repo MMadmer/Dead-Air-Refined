@@ -8,8 +8,8 @@
 -- to sleep.
 --
 -- What the forecast is handed from here is what this layer knows and the engine cannot:
---   * ui_sleep_dialog.dream_callback feeds the sleeper before it jumps the clock - hours*0.05 of
---     satiety and hours*0.1 of psy - and the first step of the real jump takes both;
+--   * ui_sleep_dialog.dream_callback feeds the sleeper before it jumps the clock, by [engine_sleep]
+--     of configs\engine\condition.ltx, and the first step of the real jump takes both;
 --   * inventory_radiation.script sees the whole night go by in its first update after it and lands
 --     every carried artefact's dose for all of it at once, before the engine's own update of that
 --     frame: from the jump's first step the body carries the night's full dose. What comes through
@@ -28,29 +28,15 @@ local BY_CAUSE = {
 	[4] = "st_da_x64_sleep_lethal_zone",
 }
 
--- inventory_radiation.script's catch-up for a stretch of game seconds: every artefact carried,
--- its radiation clamped to [0, 1] a second, three tenths of it with the lead-lined backpack perk.
-local function carried_dose(seconds)
-	local rate = 0
-	db.actor:iterate_inventory(function(_, item)
-		local cls = item:clsid()
-		if cls == clsid.artefact or cls == clsid.artefact_s then
-			local r = item:get_artefact_radiation()
-			if r > 1 then r = 1 elseif r < 0 then r = 0 end
-			rate = rate + r
-		end
-	end, nil)
-	if has_alife_info("perk_lead_backpack") then
-		rate = rate * 0.3
-	end
-	return (rate + dead_air_x64_af_container.radiation_inside()) * seconds
-end
+local SATIETY = system_ini():r_float("engine_sleep", "satiety")
+local PSY_HEALTH = system_ini():r_float("engine_sleep", "psy_health")
+local REFUSED_FOR = system_ini():r_float("engine_message_times", "sleep_refused")
 
 -- The lowest health the night would leave and what took the most of it.
 function forecast(hours)
 	local seconds = hours * 3600
-	local dose = inventory_radiation and carried_dose(seconds) or 0
-	local health = db.actor:sleep_forecast(seconds, hours * 0.05, hours * 0.1, dose)
+	local dose = inventory_radiation and dead_air_x64_af_container.radiation_carried() * seconds or 0
+	local health = db.actor:sleep_forecast(seconds, hours * SATIETY, hours * PSY_HEALTH, dose)
 	return health, db.actor:sleep_forecast_cause()
 end
 
@@ -77,7 +63,7 @@ local function install()
 					if self:IsShown() then
 						self:HideDialog()
 					end
-					SetHudMsg(game.translate_string(BY_CAUSE[cause] or LETHAL), 6)
+					SetHudMsg(game.translate_string(BY_CAUSE[cause] or LETHAL), REFUSED_FOR)
 					return
 				end
 			end

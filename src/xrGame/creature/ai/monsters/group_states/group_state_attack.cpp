@@ -32,6 +32,36 @@
 #include "creature/ai/perception/beliefs.h"
 #include "object/Entity.h"
 #include "object/GameObject.h"
+#include "creature/ai/monsters/states/monster_attack.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct PackAttack
+{
+    Fvector2 each_own;
+    float falls_on_within, runs_up_to, runs_up_again, walks_up_to, walks_up_again, growls_up_to, growls_up_again,
+        drives_out_to, behind_from, behind_until;
+    u32 behind_for, runs_away_for;
+    void Read(const Tuning::Section& in)
+    {
+        in(each_own, "each_own", 0.f, 10000.f);
+        in(falls_on_within, "falls_on_within");
+        in(runs_up_to, "runs_up_to");
+        in(runs_up_again, "runs_up_again");
+        in(walks_up_to, "walks_up_to");
+        in(walks_up_again, "walks_up_again");
+        in(growls_up_to, "growls_up_to");
+        in(growls_up_again, "growls_up_again");
+        in(drives_out_to, "drives_out_to");
+        in(behind_from, "behind_from");
+        in(behind_until, "behind_until");
+        in(behind_for, "behind_for");
+        in(runs_away_for, "runs_away_for");
+    }
+};
+const Tuning::Table<PackAttack> g_pack_attack{"engine_pack_attack"};
+} // namespace
 
 std::span<const StateNode> CStateGroupAttack::tree()
 {
@@ -86,7 +116,7 @@ void CStateGroupAttack::initialize()
     m_time_next_run_away = 0;
     m_time_start_check_behinder = 0;
     m_time_start_behinder = 0;
-    m_delta_distance = Random.randF(0, 3);
+    m_delta_distance = Random.randF(g_pack_attack->each_own.x, g_pack_attack->each_own.y);
 }
 
 void CStateGroupAttack::finalize()
@@ -117,6 +147,7 @@ void CStateGroupAttack::execute()
 
     bool const enemy_is_actor = !!smart_cast<CActor*>(enemy);
 
+    const PackAttack& rules = *g_pack_attack;
     const Fvector3 enemy_pos = object->EnemyMan.known_position();
 
     const bool enemy_at_max_home = object->Home->at_home(enemy_pos);
@@ -156,7 +187,7 @@ void CStateGroupAttack::execute()
 
         if (enemy_at_max_home)
         {
-            if (object->Position().distance_to(enemy_pos) <= 6.f)
+            if (object->Position().distance_to(enemy_pos) <= rules.falls_on_within)
             {
                 aggressive = true;
             }
@@ -256,7 +287,7 @@ void CStateGroupAttack::execute()
                     }
                     else
                     {
-                        if (object->Position().distance_to(enemy_pos) > 17.f + m_delta_distance)
+                        if (object->Position().distance_to(enemy_pos) > rules.runs_up_again + m_delta_distance)
                         {
                             select_state(eStateAttack_Steal);
                         }
@@ -278,7 +309,7 @@ void CStateGroupAttack::execute()
                     }
                     else
                     {
-                        if (object->Position().distance_to(enemy_pos) > 11.f + m_delta_distance)
+                        if (object->Position().distance_to(enemy_pos) > rules.walks_up_again + m_delta_distance)
                         {
                             select_state(eStateAttack_AttackHidden);
                             m_drive_out = false;
@@ -287,7 +318,7 @@ void CStateGroupAttack::execute()
                     break;
 
                 case eStateAttack_ControlFire:
-                    if (object->Position().distance_to(enemy_pos) > 7.f + m_delta_distance ||
+                    if (object->Position().distance_to(enemy_pos) > rules.growls_up_again + m_delta_distance ||
                         Device.dwTimeGlobal - m_time_start_drive_out > scenes.drive_out_time)
                     {
                         if (scenes.playing())
@@ -376,7 +407,7 @@ void CStateGroupAttack::setup_substates()
         data.point = object->EnemyMan.known_position();
         data.action.action = ACT_RUN;
         data.action.time_out = 0; // do not use time out
-        data.completion_dist = 15.f + m_delta_distance; // get exactly to the point
+        data.completion_dist = g_pack_attack->runs_up_to + m_delta_distance;
         data.time_to_rebuild = object->get_attack_rebuild_time();
         data.accelerated = true;
         data.braking = false;
@@ -397,7 +428,7 @@ void CStateGroupAttack::setup_substates()
         data.point = object->EnemyMan.known_position();
         data.action.action = ACT_WALK_FWD;
         data.action.time_out = 0; // do not use time out
-        data.completion_dist = 10.f + m_delta_distance; // get exactly to the point
+        data.completion_dist = g_pack_attack->walks_up_to + m_delta_distance;
         data.time_to_rebuild = object->get_attack_rebuild_time();
         data.accelerated = true;
         data.braking = false;
@@ -421,11 +452,11 @@ void CStateGroupAttack::setup_substates()
 
         if (m_drive_out)
         {
-            data.completion_dist = 1.f; // get exactly to the point
+            data.completion_dist = g_pack_attack->drives_out_to;
         }
         else
         {
-            data.completion_dist = 6.f + m_delta_distance; // get exactly to the point
+            data.completion_dist = g_pack_attack->growls_up_to + m_delta_distance;
         }
         data.time_to_rebuild = object->get_attack_rebuild_time();
         data.accelerated = true;
@@ -446,22 +477,17 @@ void CStateGroupAttack::setup_substates()
         data.accelerated = true;
         data.braking = false;
         data.accel_type = eAT_Aggressive;
-        data.distance = 20.f;
+        data.distance = g_monster_attack->retreats;
         data.action.action = ACT_RUN;
         data.action.sound_type = MonsterSound::eMonsterSoundAggressive;
         data.action.sound_delay = object->db().m_dwAttackSndDelay;
-        data.action.time_out = 5000;
+        data.action.time_out = g_monster_attack->retreats_for;
 
         state->configure(data);
 
         return;
     }
 }
-
-static constexpr TTime behinder_check_time = 2000; // ms
-static constexpr TTime behinder_time = 3000; // ms
-static constexpr float behinder_angle = 2 * PI_DIV_3;
-static constexpr float behinder_angle_kept = PI_DIV_2;
 
 bool CStateGroupAttack::check_behinder()
 {
@@ -475,7 +501,7 @@ bool CStateGroupAttack::check_behinder()
         {
             // - check if object is behind
             if (!object->control().direction().is_face_target(
-                    object->EnemyMan.known_position(), behinder_angle))
+                    object->EnemyMan.known_position(), deg2rad(g_pack_attack->behind_from)))
             {
                 m_time_start_check_behinder = time();
             }
@@ -486,13 +512,13 @@ bool CStateGroupAttack::check_behinder()
 
             // - check if object is not behind (break checker)
             if (object->control().direction().is_face_target(
-                object->EnemyMan.get_enemy(), behinder_angle_kept))
+                object->EnemyMan.get_enemy(), deg2rad(g_pack_attack->behind_until)))
             {
                 m_time_start_check_behinder = 0;
             }
 
             // check if time is not out
-            if (m_time_start_check_behinder + behinder_check_time > time())
+            if (m_time_start_check_behinder + g_pack_attack->behind_for > time())
                 return false;
 
             m_time_start_behinder = time();
@@ -504,7 +530,7 @@ bool CStateGroupAttack::check_behinder()
 
     if (m_time_start_behinder != 0)
     {
-        if (m_time_start_behinder + behinder_time > time())
+        if (m_time_start_behinder + g_pack_attack->runs_away_for > time())
             return true;
         else
             m_time_start_behinder = 0;

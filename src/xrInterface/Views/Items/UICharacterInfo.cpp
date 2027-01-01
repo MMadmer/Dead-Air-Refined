@@ -3,6 +3,7 @@
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 
+#include "xrCore/Tuning.h"
 #include "xrUICore/ScrollView/UIScrollView.h"
 #include "xrUICore/Static/UIShape.h"
 #include "xrUICore/Static/UIStatic.h"
@@ -11,8 +12,18 @@
 
 namespace
 {
-// He may die or change his mind while he is looked at.
-constexpr u32 ASK_AGAIN = 800;
+// configs\engine\person_card.ltx
+struct PersonCard
+{
+    u32 asked_every, dead_picture;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(asked_every, "asked_every");
+        in(dead_picture, "dead_picture", 0, 255);
+    }
+};
+const Tuning::Table<PersonCard> g_person_card{"engine_person_card"};
 } // namespace
 
 void CUICharacterInfo::InitCharacterInfo(Fvector2 pos, Fvector2 size, CUIXml* xml_doc)
@@ -30,7 +41,8 @@ void CUICharacterInfo::InitCharacterInfo(Fvector2 pos, Fvector2 size, CUIXml* xm
     }
     if (m_icons[eIcon])
         m_original_color = m_icons[eIcon]->GetTextureColor();
-    m_deadbody_color = CUIXmlInit::GetColor(xml, "icon:deadbody", 0, color_argb(160, 160, 160, 160));
+    const u32 dim = g_person_card->dead_picture;
+    m_deadbody_color = CUIXmlInit::GetColor(xml, "icon:deadbody", 0, color_argb(dim, dim, dim, dim));
 
     constexpr std::pair<pcstr, UIItemType> parts[] = {
         {"icon_over", eIconOver},
@@ -177,7 +189,7 @@ void CUICharacterInfo::Update()
 {
     inherited::Update();
 
-    if (!m_shown || Device.dwTimeContinual - m_asked_at < ASK_AGAIN)
+    if (!m_shown || Device.dwTimeContinual - m_asked_at < g_person_card->asked_every)
         return;
     m_asked_at = Device.dwTimeContinual;
     // One who is gone stays shown as he was.

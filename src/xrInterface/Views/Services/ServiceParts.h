@@ -61,8 +61,8 @@ void SetPicture(CUIStatic* picture, CUIStatic* initial, const xr_string& texture
 
 // A scale of a work whose length nobody knows: a lit part runs along it. Called every frame.
 void RunScale(CUIProgressBar& scale);
-// The lit part of a scale in another colour: something went wrong.
-void SetScaleColor(CUIProgressBar& scale, u32 color);
+// The lit part of a scale has another colour when something went wrong.
+void SetScaleState(CUIProgressBar& scale, bool failed);
 
 // Lines of text one under another: those that are shown stand from `top` on, each as tall as its words. Returns where
 // the last one ends.

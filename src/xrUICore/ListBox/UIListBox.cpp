@@ -4,14 +4,15 @@
 #include "UIListBoxItem.h"
 #include "ScrollBar/UIScrollBar.h"
 #include "Static/UIStatic.h"
+#include "ControlDefaults.h"
 
 CUIListBox::CUIListBox()
 {
     m_pFont = nullptr;
     m_flags.set(eItemsSelectabe, TRUE);
 
-    m_def_item_height = 20;
-    m_text_color = 0xff000000;
+    m_def_item_height = ui::g_control_defaults->list_row;
+    m_text_color = g_word_list->words;
 
     m_bImmediateSelection = false;
 
@@ -51,7 +52,7 @@ CUIListBoxItem* CUIListBox::AddTextItem(LPCSTR text)
 CUIListBoxItem* CUIListBox::AddItem()
 {
     CUIListBoxItem* item = xr_new<CUIListBoxItem>(m_def_item_height);
-    item->SetWndSize({ GetDesiredChildWidth() - 5, m_def_item_height });
+    item->SetWndSize({ GetDesiredChildWidth() - g_word_list->row_short, m_def_item_height });
     item->GetTextItem()->SetWidth(GetDesiredChildWidth());
     item->SetWidth(GetDesiredChildWidth());
 
@@ -70,7 +71,7 @@ CUIListBoxItem* CUIListBox::AddItem()
 
 void CUIListBox::AddExistingItem(CUIListBoxItem* item)
 {
-    item->SetWndSize({ GetDesiredChildWidth() - 5, m_def_item_height });
+    item->SetWndSize({ GetDesiredChildWidth() - g_word_list->row_short, m_def_item_height });
     item->SetWidth(GetDesiredChildWidth());
 
     if (m_selection_texture.size())

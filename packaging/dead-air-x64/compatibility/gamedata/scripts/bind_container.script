@@ -1,8 +1,16 @@
+-- The box each backpack keeps its things in, by the name of the backpack: the one table that says so, whether the backpack
+-- is on the level or off it, and through the saves.
+local links = {}
+-- Those of them whose backpack is on the level, by its id, for the scripts that ask: containers[id].id is the box.
 containers = {}
+-- The backpack whose window is open: actor_menu takes it away with the window.
 curBoxID = nil
-
-local persisted_links = {}
+-- The one that is still to be weighed and closed after that.
 local active_container_id
+
+local BOX = system_ini():r_string("engine_backpacks", "box")
+local BOX_HEIGHT = system_ini():r_float("engine_backpacks", "box_height")
+local LOST_BOXES_AFTER = system_ini():r_float("engine_backpacks", "lost_boxes_after")
 
 function bind(obj)
 	obj:bind_object(container_binder(obj))
@@ -17,6 +25,48 @@ local function valid_box(link)
 		return nil
 	end
 	return box
+end
+
+-- The link of a backpack on the level, one without a box when it has none.
+local function link_of(object)
+	local id = object:id()
+	local name = object:name()
+	local link = links[name] or containers[id] or { container_name = name }
+	link.container_id = id
+	containers[id] = link
+	return link
+end
+
+local function forget_box(link)
+	links[link.container_name] = nil
+	link.id = nil
+	link.box_name = nil
+end
+
+local function release_empty(box)
+	if box and box.children_count == 0 then
+		safe_release_manager.release(box)
+		return true
+	end
+	return false
+end
+
+-- Under the level, where nobody sees a box.
+local function hidden_place()
+	local position = utils.vector_copy_by_val(level.get_bounding_volume().min)
+	position.y = position.y + BOX_HEIGHT
+	return position, level.vertex_id(position)
+end
+
+-- The box comes to the level of its backpack and stays on it until it is closed.
+local function call_box(box)
+	local sim = alife()
+	if game_graph():vertex(box.m_game_vertex_id):level_id() ~= sim:level_id() then
+		local position, vertex = hidden_place()
+		TeleportObject(box.id, position, vertex, sim:actor().m_game_vertex_id)
+	end
+	sim:set_switch_online(box.id, true)
+	sim:set_switch_offline(box.id, false)
 end
 
 local function set_box_offline(box)
@@ -107,33 +157,22 @@ end
 
 function access_inventory(obj)
 	local id = obj:id()
-	local link = containers[id] or {}
-	containers[id] = link
+	local link = link_of(obj)
 	local box = valid_box(link)
 	if not box then
-		local position = utils.vector_copy_by_val(level.get_bounding_volume().min)
-		position.y = position.y + 50
-		box = alife():create("hidden_box", position, level.vertex_id(position), db.actor:game_vertex_id())
+		local position, vertex = hidden_place()
+		box = alife():create(BOX, position, vertex, db.actor:game_vertex_id())
 	end
 	if not box or not IsInvbox(nil, box:clsid()) then
-		link.id = nil
-		link.box_name = nil
+		forget_box(link)
 		return
 	end
 
 	link.id = box.id
 	link.box_name = box:name()
-	link.container_name = obj:name()
-	persisted_links[link.container_name] = {
-		container_id = id,
-		container_name = link.container_name,
-		box_id = link.id,
-		box_name = link.box_name
-	}
+	links[link.container_name] = link
 
-	local sim = alife()
-	sim:set_switch_online(box.id, true)
-	sim:set_switch_offline(box.id, false)
+	call_box(box)
 	CreateTimeEvent(id, "container", 0, use_container, box.id, id)
 end
 
@@ -170,8 +209,17 @@ function container_binder:net_spawn(sobject)
 	if not object_binder.net_spawn(self, sobject) then
 		return false
 	end
-	containers[sobject.id] = containers[sobject.id] or {}
-	containers[sobject.id].container_name = sobject:name()
+
+	local link = link_of(self.object)
+	local box = valid_box(link)
+	if not box then
+		forget_box(link)
+		return true
+	end
+	link.box_name = box:name()
+	links[link.container_name] = link
+	call_box(box)
+	CreateTimeEvent(sobject.id, "container_weight_restore", 0, restore_container_weight, box.id, sobject.id)
 	return true
 end
 
@@ -181,13 +229,10 @@ function container_binder:net_destroy()
 	RemoveTimeEvent(id, "container_weight_restore")
 	close_container(id, self.object)
 
+	-- One that only leaves the level finds its things in the box when it is back.
 	local link = containers[id]
-	local box = valid_box(link)
-	if box and box.children_count == 0 then
-		safe_release_manager.release(box)
-	end
-	if link and link.container_name then
-		persisted_links[link.container_name] = nil
+	if link and release_empty(valid_box(link)) then
+		forget_box(link)
 	end
 	containers[id] = nil
 	object_binder.net_destroy(self)
@@ -205,71 +250,90 @@ end
 
 function container_binder:load(stpk)
 	object_binder.load(self, stpk)
-	local id = self.object:id()
-	local link = containers[id] or {}
-	containers[id] = link
-	link.id = tonumber(stpk:r_stringZ())
-	link.container_name = self.object:name()
-
-	local box = link.id and alife_object(link.id)
-	if box and IsInvbox(nil, box:clsid()) then
-		link.box_name = box:name()
-		persisted_links[link.container_name] = {
-			container_id = id,
-			container_name = link.container_name,
-			box_id = box.id,
-			box_name = link.box_name
-		}
-		local sim = alife()
-		sim:set_switch_online(box.id, true)
-		sim:set_switch_offline(box.id, false)
-		CreateTimeEvent(id, "container_weight_restore", 0, restore_container_weight, box.id, id)
-	else
-		link.id = nil
+	local box_id = tonumber(stpk:r_stringZ())
+	local link = link_of(self.object)
+	-- A save from before the table of the links.
+	if not link.id then
+		link.id = box_id
 	end
 end
 
 local function cleanup_orphan_boxes()
 	local sim = alife()
-	for container_name, saved in pairs(persisted_links) do
-		local container = sim:object(saved.container_id)
-		local valid_container = container and container:name() == saved.container_name
-		if not valid_container then
-			local box = sim:object(saved.box_id)
-			if box and box:name() == saved.box_name and IsInvbox(nil, box:clsid()) and box.children_count == 0 then
-				safe_release_manager.release(box)
-			end
-			persisted_links[container_name] = nil
+	for container_name, link in pairs(links) do
+		local container = sim:object(link.container_id)
+		if not container or container:name() ~= container_name then
+			release_empty(valid_box(link))
+			links[container_name] = nil
 		end
 	end
 	return true
+end
+
+local function close_orphan_box(link)
+	release_empty(valid_box(link))
+	return true
+end
+
+-- A backpack that is gone for good: its id and its name may be another one's soon.
+local function forget_container(id)
+	for container_name, link in pairs(links) do
+		if link.container_id == id then
+			links[container_name] = nil
+			CreateTimeEvent("bind_container", "orphan_" .. container_name, 0, close_orphan_box, link)
+		end
+	end
 end
 
 local function actor_on_reinit()
 	active_container_id = nil
 	curBoxID = nil
 	RemoveTimeEvent("bind_container", "orphan_cleanup")
-	CreateTimeEvent("bind_container", "orphan_cleanup", 10, cleanup_orphan_boxes)
+	CreateTimeEvent("bind_container", "orphan_cleanup", LOST_BOXES_AFTER, cleanup_orphan_boxes)
 end
 
 local function save_state(data)
-	data.dar_container_links = persisted_links
+	local saved = {}
+	for container_name, link in pairs(links) do
+		saved[container_name] = {
+			container_id = link.container_id,
+			container_name = container_name,
+			box_id = link.id,
+			box_name = link.box_name
+		}
+	end
+	data.dar_container_links = saved
 end
 
 local function load_state(data)
-	persisted_links = data.dar_container_links or {}
+	links = {}
+	for container_name, saved in pairs(data.dar_container_links or {}) do
+		links[container_name] = {
+			container_id = saved.container_id,
+			container_name = container_name,
+			id = saved.box_id,
+			box_name = saved.box_name
+		}
+	end
 	data.dar_container_links = nil
 end
 
 function pending_count()
 	local count = 0
-	for _ in pairs(persisted_links) do
+	for _ in pairs(links) do
 		count = count + 1
 	end
 	return count
 end
 
 function on_game_start()
+	local on_unregister = _G.CSE_ALifeDynamicObject_on_unregister
+	_G.CSE_ALifeDynamicObject_on_unregister = function(id)
+		forget_container(id)
+		if on_unregister then
+			on_unregister(id)
+		end
+	end
 	RegisterScriptCallback("actor_on_reinit", actor_on_reinit)
 	RegisterScriptCallback("save_state", save_state)
 	RegisterScriptCallback("load_state", load_state)

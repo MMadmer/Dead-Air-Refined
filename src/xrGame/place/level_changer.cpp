@@ -24,6 +24,19 @@
 #include "alife/xrServer_Object_Base.h"
 #include "xrCDB/ICollisionForm.h"
 #include "xrAICore/Navigation/ai_object_location_impl.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\level_crossing.ltx
+struct LevelCrossing
+{
+    float asks_again;
+
+    void Read(const Tuning::Section& in) { in(asks_again, "asks_again"); }
+};
+const Tuning::Table<LevelCrossing> g_level_crossing{"engine_level_crossing"};
+} // namespace
 
 // The changers of the level that is played: the world rules open and close them (xms_world.cpp).
 xr_vector<CLevelChanger*> g_lchangers;
@@ -153,7 +166,7 @@ void CLevelChanger::update_actor_invitation()
         if (!l_tpActor->g_Alive())
             continue;
 
-        if (m_entrance_time + 5.0f < Device.fTimeGlobal)
+        if (m_entrance_time + g_level_crossing->asks_again < Device.fTimeGlobal)
         {
             AskCrossing();
         }

@@ -19,6 +19,22 @@
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_ALife.h"
 #include "alife/xrServer_Objects_ALife_Items.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\character_choice.ltx
+struct NewPersonThings
+{
+    shared_str device;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(device, "device");
+    }
+};
+const Tuning::Table<NewPersonThings> g_new_person_things{"engine_new_person_things"};
+} // namespace
 
 void CSE_ALifeTraderAbstract::spawn_supplies()
 {
@@ -26,14 +42,15 @@ void CSE_ALifeTraderAbstract::spawn_supplies()
     if (!dynamic_object)
         return;
     CSE_Abstract* abstract = dynamic_object->alife().spawn_item(
-        "device_pda", base()->o_Position, dynamic_object->m_tNodeID, dynamic_object->m_tGraphID, base()->ID);
+        g_new_person_things->device.c_str(), base()->o_Position, dynamic_object->m_tNodeID,
+        dynamic_object->m_tGraphID, base()->ID);
     CSE_ALifeItemPDA* pda = smart_cast<CSE_ALifeItemPDA*>(abstract);
-    // spawn_item answers null when device_pda is missing or of another class - a mod can do that
+    // spawn_item answers null when the section is missing or of another class - a mod can do that
     // to the section, and every trader would then crash on spawn.
     if (!pda)
     {
-        Msg("! Trader [%s]: could not spawn its PDA (section device_pda), supplies skipped",
-            base() ? base()->name_replace() : "");
+        Msg("! Trader [%s]: could not spawn its PDA (section %s), supplies skipped",
+            base() ? base()->name_replace() : "", g_new_person_things->device.c_str());
         return;
     }
     pda->m_original_owner = base()->ID;

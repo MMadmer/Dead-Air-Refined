@@ -55,7 +55,7 @@ private:
     Objects update_snapshot;
     xr_vector<u16> m_last; // by id: the destroyed ones go before their turn
     Objects m_destroying;
-    FrameShare m_destroy_share{ 0.002f };
+    FrameShare m_destroy_share;
     ObjectUpdateStatistics stats;
     u32 statsFrame;
 

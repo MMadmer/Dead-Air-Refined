@@ -1,0 +1,35 @@
+; Things that are thrown, launched and dropped: how they fly and when they are gone.
+
+[engine_thrown_things]
+spin = 1, 1.5                ; turns a second about any axis, of one that is thrown by a hand; a roll from and to
+bolt_air_resistance = 0.0001 ; of a bolt
+density = 2000               ; kg/m3 of a thing whose model has no body of its own
+
+; What the section of a grenade does not say, by the names it has there.
+[engine_grenade]
+grenade_remove_time = 30000    ; milliseconds
+detonation_threshold_hit = 100 ; the blast of another charge that sets it off
+later_of_others = 1500         ; milliseconds a grenade of anybody but the player goes off later
+
+[engine_rocket]
+mass = 7          ; kg
+engine_behind = 2 ; metres behind its middle, where the engine pushes it back along its way
+aims_within = 300 ; metres: a launcher throws it in an arc onto what its line of fire meets so near
+
+; The wind takes a rocket or a grenade aside, never along its way.
+[engine_rocket_wind]
+push = 0.1        ; of the speed of the wind across its way, gained in a second
+felt_from = 0.5   ; m/s of wind
+across_from = 0.1 ; m/s of it across
+way_from = 1      ; m/s of the rocket: a slower one has no way and is taken along any
+
+; The flare in the hand.
+[engine_flare]
+dropped_before = 2  ; seconds before it is out
+flame = flare_point ; the bone of its model the flame stands at
+
+; The way of a thing, tried against the level before it is thrown.
+[engine_throw_path]
+step = 0.1   ; metres to which the ends of its straight pieces are told
+off = 0.1    ; metres the curve may leave such a piece
+at_end = 0.2 ; metres from where it is to fall, within which what it meets is no obstacle

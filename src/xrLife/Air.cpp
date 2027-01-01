@@ -15,9 +15,141 @@ namespace life::air
 namespace
 {
 constexpr u32 of_air = 0x200; // questions of Life::dice(what, who), apart from the kinds of events
-constexpr u32 castings = 12; // of one story before it is left for another time
-constexpr s32 worth_selling = 20; // tens of money
-constexpr u32 few = 2, kept = 3; // of one kind: whoever has less asks for more, and so many nobody sells
+
+// configs\engine\life_talks.ltx
+struct Talks
+{
+    u32 castings, role_weight, role_knows_player, role_on_his_level, role_tie_part, uncaused_tried, matters_tried,
+        matter_base, few, kept, asked, given_most, worth_selling, comrades, dressed_to, wound_part, death_heard,
+        slow_part, reaches, taken_waits, looks;
+    s32 tie_back_part, with_new_words, with_old_words, matter_weight, matter_by_weight, needs_first, rounded_to, cheats_from,
+        cheats_by, cheats_most, matter_spread, story_spread, fewest_left;
+    s64 pay_most;
+    Ivector2 first, again, first_matter, first_story, answer_first, look_again;
+    Time asleep, news_waits, mourned, urgent_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(castings, "castings", 1);
+        in(role_weight, "role_weight", 1);
+        in(role_knows_player, "role_knows_player");
+        in(role_on_his_level, "role_on_his_level");
+        in(role_tie_part, "role_tie_part", 1);
+        in(uncaused_tried, "uncaused_tried");
+        in(matters_tried, "matters_tried");
+        in(tie_back_part, "tie_back_part", 1);
+        in(with_new_words, "with_new_words", 0);
+        in(with_old_words, "with_old_words", 0);
+        in(matter_base, "matter_base", 1);
+        in(matter_weight, "matter_weight", 0);
+        in(matter_by_weight, "matter_by_weight", 0);
+        in(needs_first, "needs_first", 0, 1000);
+        in(few, "few");
+        in(kept, "kept");
+        in(asked, "asked", 0, 65535);
+        in(given_most, "given_most");
+        in(worth_selling, "worth_selling");
+        in(rounded_to, "rounded_to", 1);
+        in(pay_most, "pay_most", 0);
+        in(comrades, "comrades");
+        in(cheats_from, "cheats_from");
+        in(cheats_by, "cheats_by", 0);
+        in(cheats_most, "cheats_most", 0, 1000);
+        in(dressed_to, "dressed_to", 0, 100);
+        in(wound_part, "wound_part", 1);
+        in(death_heard, "death_heard", 0, 100);
+        read_time(in, first, "first", minute);
+        read_time(in, again, "again", minute);
+        read_time(in, first_matter, "first_matter", minute);
+        read_time(in, first_story, "first_story", hour);
+        in(matter_spread, "matter_spread", 0, 999);
+        in(story_spread, "story_spread", 0, 999);
+        in(fewest_left, "fewest_left", 1, 1000);
+        in(slow_part, "slow_part", 1);
+        read_time(in, answer_first, "answer_first", minute);
+        in(reaches, "reaches", 0, 100);
+        in(taken_waits, "taken_waits", 0, 100);
+        read_time(in, asleep, "asleep", hour);
+        in(looks, "looks", 1);
+        read_time(in, look_again, "look_again", minute);
+        read_time(in, news_waits, "news_waits", hour);
+        read_time(in, mourned, "mourned", day);
+        read_time(in, urgent_within, "urgent_within", hour);
+    }
+};
+const Tuning::Table<Talks> g_talks{"engine_life_talks"};
+
+struct Answers
+{
+    Ivector2 factor;
+    s32 hour_tires, safe, danger_counts, danger_by_courage, tired_from, tired, hungry_from, hungry, wounded,
+        no_rounds, too_few, danger_courage, danger_least, danger_hours, sale_worth, pay_most, pay_by_greed,
+        pay_least, by_tie, kind, kind_by_company, kind_by_loyalty, kind_by_greed, kind_most, duty, duty_by_loyalty,
+        duty_least, strongest, chance_most;
+    u32 fit_enough;
+    std::array<s32, Limits::steps> by_step;
+    s64 hour_costs, pay_base;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(factor, "factor", 0, 1000000);
+        in(hour_tires, "hour_tires", 0);
+        in(safe, "safe");
+        in(danger_counts, "danger_counts");
+        in(danger_by_courage, "danger_by_courage");
+        in(tired_from, "tired_from");
+        in(tired, "tired", 0);
+        in(hungry_from, "hungry_from");
+        in(hungry, "hungry", 0);
+        in(wounded, "wounded", 0);
+        in(no_rounds, "no_rounds", 0);
+        in(fit_enough, "fit_enough");
+        in(too_few, "too_few", 0);
+        in(by_step, "by_step", 0, 1000000);
+        in(danger_courage, "danger_courage");
+        in(danger_least, "danger_least", 0);
+        in(hour_costs, "hour_costs", 1);
+        in(danger_hours, "danger_hours", 0);
+        in(sale_worth, "sale_worth", 0);
+        in(pay_most, "pay_most", 0);
+        in(pay_by_greed, "pay_by_greed");
+        in(pay_least, "pay_least", 0);
+        in(pay_base, "pay_base", 0);
+        in(by_tie, "by_tie", 0);
+        in(kind, "kind");
+        in(kind_by_company, "kind_by_company");
+        in(kind_by_loyalty, "kind_by_loyalty");
+        in(kind_by_greed, "kind_by_greed");
+        in(kind_most, "kind_most", 0);
+        in(duty, "duty");
+        in(duty_by_loyalty, "duty_by_loyalty");
+        in(duty_least, "duty_least", 0);
+        in(strongest, "strongest", 0);
+        in(chance_most, "chance_most", 0, 1000);
+    }
+};
+const Tuning::Table<Answers> g_answers{"engine_life_answers"};
+
+struct Stirs
+{
+    s32 by_tie, avoids_by_courage, home_by_courage, joins_by_company, joins_over, pursues_by_loyalty,
+        waylays_by_character, goes_by_trait, least, chance_most;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(by_tie, "by_tie");
+        in(avoids_by_courage, "avoids_by_courage");
+        in(home_by_courage, "home_by_courage");
+        in(joins_by_company, "joins_by_company");
+        in(joins_over, "joins_over");
+        in(pursues_by_loyalty, "pursues_by_loyalty");
+        in(waylays_by_character, "waylays_by_character");
+        in(goes_by_trait, "goes_by_trait");
+        in(least, "least", 0);
+        in(chance_most, "chance_most", 0, 1000);
+    }
+};
+const Tuning::Table<Stirs> g_stirs{"engine_life_stirs"};
 
 [[nodiscard]] const AirMeasures& measures(const Life& life) { return life.r.measures.air; }
 
@@ -70,21 +202,6 @@ Talk* keyed(State& s, const u32 key)
 }
 
 // ---- terms ----------------------------------------------------------------------------------------------------------
-
-s32 tally(const Past& past, const Tally which)
-{
-    switch (which)
-    {
-    case Tally::People: return past.people;
-    case Tally::Beasts: return past.beasts;
-    case Tally::Artefacts: return past.artefacts;
-    case Tally::Outings: return past.outings;
-    case Tally::Wounds: return past.wounds;
-    case Tally::Saved: return past.saved;
-    case Tally::Places: return past.places;
-    }
-    return 0;
-}
 
 constexpr bool of_two(const Ask what)
 {
@@ -233,12 +350,12 @@ bool true_of(const Life& life, const Talk& talk, const Term& t, const Index i)
     case Ask::Wounded: return p.wounded(s.now);
     case Ask::DaysInZone: return among(since(s.now, past.entered) / day);
     case Ask::People: return among(company ? company->count : 1);
-    case Ask::Counted: return among(tally(past, Tally(t.row)));
+    case Ask::Counted: return among(read::tally(past, Tally(t.row)));
     case Ask::More:
     {
         const Index with = s.person(other);
-        return with != none && tally(past, Tally(t.row)) - talk.marks[t.a] >
-            tally(s.pasts[with], Tally(t.row)) - talk.marks[t.b];
+        return with != none && read::tally(past, Tally(t.row)) - talk.marks[t.a] >
+            read::tally(s.pasts[with], Tally(t.row)) - talk.marks[t.b];
     }
     case Ask::Carries: return among(carried(past, Load(t.row)));
     case Ask::Kind:
@@ -401,14 +518,14 @@ Index choose(const Life& life, Talk& talk, const std::span<const Index> people, 
         talk.cast[role] = serial;
         if (!fits(life, talk, terms, role) || !all_hold(life, talk, more))
             continue;
-        u32 weight = 2;
+        u32 weight = g_talks->role_weight;
         if (tie_between(s, i, the_player))
-            ++weight;
+            weight += g_talks->role_knows_player;
         if (const Index c = s.people[i].company;
             c < s.companies.size() && level_of(life, s.companies[c]) == s.player.level)
-            ++weight;
+            weight += g_talks->role_on_his_level;
         if (role)
-            weight += u32(std::abs(read::tie(s, i, talk.cast[0]))) / 8;
+            weight += u32(std::abs(read::tie(s, i, talk.cast[0]))) / g_talks->role_tie_part;
         total += weight;
         if (dice.below(total) < weight)
             chosen = i;
@@ -450,24 +567,26 @@ Load load_of(const u32 good)
 }
 
 // What the counts of a load are taken by: rounds by the magazine, everything else by the piece.
-constexpr u32 piece_of(const u32 good) { return good == Goods::Rounds ? rounds_of_load / 2 : 1; }
+u32 piece_of(const u32 good) { return good == Goods::Rounds ? g_loads->rounds / g_loads->magazines : 1; }
 
 u32 pieces(const Past& past, const u32 good) { return carried(past, load_of(good)) / piece_of(good); }
 
 // What he can do without: all of the artefacts, of the rest what is over his own needs.
 u32 for_sale(const Past& past, const u32 good)
 {
-    const u32 has = carried(past, load_of(good)), own = good == Goods::Artefacts ? 0 : kept * piece_of(good);
+    const u32 has = carried(past, load_of(good)), own = good == Goods::Artefacts ? 0 : g_talks->kept * piece_of(good);
     return has > own ? has - own : 0;
 }
 
 s32 worth_of(const Life& life, const u32 good, const u32 loads)
 {
     if (good == Goods::Artefacts)
-        return s32(loads * 10);
+        return s32(loads * money_of_valuable);
     return good < life.r.goods.size() ?
-        s32(s64(life.r.goods[good].price) * loads / (good == Goods::Rounds ? rounds_of_load : 1)) : 0;
+        s32(s64(life.r.goods[good].price) * loads / (good == Goods::Rounds ? g_loads->rounds : 1)) : 0;
 }
+
+s32 rounded(const s32 money) { return money / g_talks->rounded_to * g_talks->rounded_to; }
 
 // The nearest lair where beasts are now.
 Index lair_near(const Life& life, const Index place, const u32 within)
@@ -510,7 +629,7 @@ bool has_reason(const Life& life, const Story& story, Talk& talk)
         (c.way != Way::Stays && story.call != CallKind::Attacked))
         return false;
     talk.place = c.place;
-    talk.amount = s32(std::min<s64>(part(p.purse, story.pay) / 50 * 50, 50000));
+    talk.amount = s32(std::min<s64>(rounded(part(p.purse, story.pay)), g_talks->pay_most));
     switch (story.call)
     {
     case CallKind::Wounded:
@@ -528,7 +647,7 @@ bool has_reason(const Life& life, const Story& story, Talk& talk)
     }
     case CallKind::Goods:
     {
-        u32 least = few;
+        u32 least = g_talks->few;
         talk.is = EntryFlags::Good;
         for (const u8 good : {u8(Goods::Dressings), u8(Goods::Meals), u8(Goods::Rounds)})
         {
@@ -537,15 +656,16 @@ bool has_reason(const Life& life, const Story& story, Talk& talk)
             if (const u32 count = pieces(past, good); count < least)
                 least = count, talk.about = good;
         }
-        return least < few && !(life.m.places[c.place].kinds & Kinds::Base);
+        return least < g_talks->few && !(life.m.places[c.place].kinds & Kinds::Base);
     }
     case CallKind::Sale:
     {
         talk.about = story.good == none8 ? u32(Goods::Artefacts) : story.good;
         talk.is = EntryFlags::Good;
         const u32 loads = for_sale(past, talk.about);
-        talk.amount = part(worth_of(life, talk.about, loads), measures(life).price_by_word) / 50 * 50;
-        return talk.amount && loads >= (talk.about == Goods::Artefacts ? worth_selling : few * piece_of(talk.about));
+        talk.amount = rounded(part(worth_of(life, talk.about, loads), measures(life).price_by_word));
+        return talk.amount &&
+            loads >= (talk.about == Goods::Artefacts ? g_talks->worth_selling : g_talks->few * piece_of(talk.about));
     }
     case CallKind::Nest:
     {
@@ -570,7 +690,8 @@ bool has_reason(const Life& life, const Story& story, Talk& talk)
     case CallKind::Escort:
         return c.home < life.m.places.size() && c.home != c.place && !(c.flags & (Flags::Held | Flags::Online));
     case CallKind::Comrades:
-        return c.count <= 2 && !(c.flags & (Flags::Held | Flags::Asked | Flags::Protected | Flags::Resident));
+        return c.count <= g_talks->comrades &&
+            !(c.flags & (Flags::Held | Flags::Asked | Flags::Protected | Flags::Resident));
     case CallKind::Attacked:
     {
         const Foes foes = foes_of(s, p.company);
@@ -604,8 +725,8 @@ bool will_cheat(const Life& life, const Talk& talk)
         return false;
     const Person& p = life.s.people[caller];
     Dice dice{life.s.seed ^ 0x6368656174ull, talk.key, p.serial};
-    return dice.chance(
-        std::clamp((people::trait(p, Trait::Greed) - people::trait(p, Trait::Loyalty) - 40) * 5, 0, 500));
+    const s32 character = people::trait(p, Trait::Greed) - people::trait(p, Trait::Loyalty) - g_talks->cheats_from;
+    return dice.chance(std::clamp(character * g_talks->cheats_by, 0, g_talks->cheats_most));
 }
 
 // A call of his own, not one for his base.
@@ -634,7 +755,7 @@ void make_offer(Life& life, Talk& talk)
     case CallKind::Goods:
         offer.kind = OfferKind::Goods;
         offer.good = u8(talk.about);
-        offer.amount = 2;
+        offer.amount = u16(g_talks->asked);
         break;
     case CallKind::Nest:
         if (talk.place >= s.places.size())
@@ -766,20 +887,24 @@ s32 gladly(const Life& life, const Index company, const Index leader, const u8 o
         return 0;
 
     const Person& p = s.people[leader];
-    const auto by = [](const s32 value, const s32 factor) { return part(value, std::clamp(factor, 50, 5000)); };
-    s32 glad = s32(s64(whole) * whole / (whole + s64(way) * 500 / hour));
+    const Answers& m = *g_answers;
+    const auto by = [&m](const s32 value, const s32 factor) {
+        return part(value, std::clamp(factor, m.factor.x, m.factor.y));
+    };
+    s32 glad = s32(s64(whole) * whole / (whole + s64(way) * m.hour_tires / hour));
     const s32 danger = roads::danger(life, s.known[company], life.m.places[goal].level, goal);
-    glad = by(glad, 1200 - part(danger, 1000 - people::trait(p, Trait::Courage) * 7));
+    glad = by(glad,
+        m.safe - part(danger, m.danger_counts - people::trait(p, Trait::Courage) * m.danger_by_courage));
     if (p.calling < life.r.callings.size())
         glad = by(glad, life.r.callings[p.calling].outings[outing]);
     if (const u8 dream = s.pasts[leader].dream; dream < life.r.dreams.size())
         glad = by(glad, life.r.dreams[dream].outings[outing]);
-    if (people::need(life, p, Need::Rest, s.now) > 900)
-        glad = by(glad, 300);
-    if (people::need(life, p, Need::Food, s.now) > 900)
-        glad = by(glad, 600);
+    if (people::need(life, p, Need::Rest, s.now) > m.tired_from)
+        glad = by(glad, m.tired);
+    if (people::need(life, p, Need::Food, s.now) > m.hungry_from)
+        glad = by(glad, m.hungry);
     if (p.wounded(s.now))
-        glad = by(glad, 200);
+        glad = by(glad, m.wounded);
     return glad;
 }
 
@@ -798,7 +923,7 @@ Index answerer(const Life& life, const Talk& talk, const Story& story, Motive& m
         talk.call == CallKind::Missing || talk.call == CallKind::Escort;
     const u8 outing = life.r.outing(talk.call == CallKind::Nest ? OutingKind::Hunt :
         talk.call == CallKind::Missing ? OutingKind::Missing : OutingKind::Answer);
-    constexpr s32 by_step[Limits::steps]{300, 800, 1200, 1400};
+    const Answers& m = *g_answers;
 
     Index best = none;
     Time shortest = never;
@@ -827,7 +952,7 @@ Index answerer(const Life& life, const Talk& talk, const Story& story, Motive& m
                 continue;
             break;
         case CallKind::Goods:
-            if (pieces(past, talk.about) <= few)
+            if (pieces(past, talk.about) <= g_talks->few)
                 continue;
             break;
         case CallKind::Sale:
@@ -835,33 +960,34 @@ Index answerer(const Life& life, const Talk& talk, const Story& story, Motive& m
                 continue;
             break;
         case CallKind::Comrades:
-            if (c.community != asks.community || c.count > 2 || c.flags & Flags::Protected)
+            if (c.community != asks.community || c.count > g_talks->comrades || c.flags & Flags::Protected)
                 continue;
             break;
         case CallKind::Nest:
         case CallKind::Attacked:
-            glad = part(glad, carried(past, Load::Rounds) ? whole : 300);
-            if (companies::fit(life, c) < 2)
-                glad = part(glad, 500);
+            glad = part(glad, carried(past, Load::Rounds) ? whole : m.no_rounds);
+            if (companies::fit(life, c) < m.fit_enough)
+                glad = part(glad, m.too_few);
             break;
         default: break;
         }
         if (dangerous)
-            glad = part(part(glad, by_step[std::min<u32>(c.step, Limits::steps - 1)]),
-                std::max(whole + people::trait(p, Trait::Courage) * 6, 200));
+            glad = part(part(glad, m.by_step[std::min<u32>(c.step, Limits::steps - 1)]),
+                std::max(whole + people::trait(p, Trait::Courage) * m.danger_courage, m.danger_least));
 
         // Why: pay, a friend, kindness, his duty. The strongest reason is the one he has.
         const bool own = c.community == asks.community;
-        const s32 hours = s32(way / hour) + 1 + (dangerous ? 3 : 0);
-        const s32 worth = talk.call == CallKind::Sale ? part(talk.amount, 400) : talk.amount;
+        const s32 hours = s32(way / hour) + 1 + (dangerous ? m.danger_hours : 0);
+        const s32 worth = talk.call == CallKind::Sale ? part(talk.amount, m.sale_worth) : talk.amount;
         const s32 character[u32(Motive::Duty) + 1]{0,
-            part(std::min(ratio(worth, s64(hours) * 400), 1500),
-                std::max(whole + people::trait(p, Trait::Greed) * 7, 200) *
-                    s64(500 + people::need(life, p, Need::Pay, s.now)) / whole),
-            std::max(tie, 0) * 20,
-            std::clamp(250 + people::trait(p, Trait::Company) * 4 + people::trait(p, Trait::Loyalty) * 3 -
-                people::trait(p, Trait::Greed) * 4, 0, 900),
-            own ? std::max(500 + people::trait(p, Trait::Loyalty) * 5, 100) : 0};
+            part(std::min(ratio(worth, hours * m.hour_costs), m.pay_most),
+                std::max(whole + people::trait(p, Trait::Greed) * m.pay_by_greed, m.pay_least) *
+                    (m.pay_base + people::need(life, p, Need::Pay, s.now)) / whole),
+            std::max(tie, 0) * m.by_tie,
+            std::clamp(m.kind + people::trait(p, Trait::Company) * m.kind_by_company +
+                people::trait(p, Trait::Loyalty) * m.kind_by_loyalty -
+                people::trait(p, Trait::Greed) * m.kind_by_greed, 0, m.kind_most),
+            own ? std::max(m.duty + people::trait(p, Trait::Loyalty) * m.duty_by_loyalty, m.duty_least) : 0};
         u32 why = u32(Motive::Pay);
         s32 sum = 0;
         for (u32 k = u32(Motive::Pay); k <= u32(Motive::Duty); ++k)
@@ -870,9 +996,10 @@ Index answerer(const Life& life, const Talk& talk, const Story& story, Motive& m
             if (character[k] > character[why])
                 why = k;
         }
-        const s32 chance = part(part(glad, (character[why] * 3 + sum) / 4), life.r.limit.answer_chance);
+        const s32 chance =
+            part(part(glad, (character[why] * m.strongest + sum) / (m.strongest + 1)), life.r.limit.answer_chance);
         Dice dice{s.seed ^ 0x616e73776572ull, c.key, talk.key};
-        if (!dice.chance(std::min(chance, 950)))
+        if (!dice.chance(std::min(chance, m.chance_most)))
             continue;
         shortest = way;
         best = Index(i);
@@ -932,6 +1059,7 @@ void stir(Life& life, const u32 key, const Stir& row, const u8 channel, const Se
         u32 key = 0;
         Index company = none;
     };
+    const Stirs& m = *g_stirs;
     xr_vector<Ready> ready;
     for (size_t i = 0; i < s.companies.size(); ++i)
     {
@@ -944,7 +1072,7 @@ void stir(Life& life, const u32 key, const Stir& row, const u8 channel, const Se
             frame::hostile(life, c.community, community);
         const s32 tie = read::tie(s, leader, speaker);
         Time way = 0;
-        s32 chance = part(row.chance, std::max(whole + tie * 8, 100));
+        s32 chance = part(row.chance, std::max(whole + tie * m.by_tie, m.least));
         switch (row.what)
         {
         case Move::Avoid:
@@ -952,7 +1080,7 @@ void stir(Life& life, const u32 key, const Stir& row, const u8 channel, const Se
                 c.flags & (Flags::Held | Flags::Led | Flags::Player | Flags::Captive) || c.urgency < Urgency::Need ||
                 (enemies && tie <= 0))
                 continue;
-            chance = part(chance, std::max(whole - people::trait(p, Trait::Courage) * 7, 100));
+            chance = part(chance, std::max(whole - people::trait(p, Trait::Courage) * m.avoids_by_courage, m.least));
             break;
         case Move::Home:
         {
@@ -962,13 +1090,13 @@ void stir(Life& life, const u32 key, const Stir& row, const u8 channel, const Se
                 Flags::Captive;
             if (!out || c.flags & stays || enemies)
                 continue;
-            chance = part(chance, std::max(whole - people::trait(p, Trait::Courage) * 5, 100));
+            chance = part(chance, std::max(whole - people::trait(p, Trait::Courage) * m.home_by_courage, m.least));
             break;
         }
         case Move::Join:
         {
             if (c.community != community || theirs >= s.companies.size() || !free_to_go(life, c) ||
-                c.count + s.companies[theirs].count > life.r.communities[community].most + 2 ||
+                c.count + s.companies[theirs].count > life.r.communities[community].most + m.joins_over ||
                 (c.flags | s.companies[theirs].flags) & (Flags::Protected | Flags::Online | Flags::Asked | Flags::Held))
                 continue;
             // They meet at the home of the others (companies::merge).
@@ -976,13 +1104,13 @@ void stir(Life& life, const u32 key, const Stir& row, const u8 channel, const Se
                 chance = part(chance,
                     gladly(life, Index(i), leader, life.r.outing(OutingKind::Answer), s.companies[theirs].home,
                         row.reach, way));
-            chance = part(chance, std::max(whole + people::trait(p, Trait::Company) * 8, 100));
+            chance = part(chance, std::max(whole + people::trait(p, Trait::Company) * m.joins_by_company, m.least));
             break;
         }
         case Move::Pursue:
             if (!entry || !free_to_go(life, c) || tie <= 0)
                 continue;
-            chance = part(chance, std::max(whole + people::trait(p, Trait::Loyalty) * 8, 100));
+            chance = part(chance, std::max(whole + people::trait(p, Trait::Loyalty) * m.pursues_by_loyalty, m.least));
             break;
         default:
         {
@@ -996,21 +1124,21 @@ void stir(Life& life, const u32 key, const Stir& row, const u8 channel, const Se
                     continue;
                 const s32 bandit = people::trait(p, Trait::Greed) + people::trait(p, Trait::Courage) -
                     people::trait(p, Trait::Loyalty);
-                chance = part(row.chance, std::max(whole + bandit * 5, 100));
+                chance = part(row.chance, std::max(whole + bandit * m.waylays_by_character, m.least));
             }
             else if (enemies && row.what == Move::Trade)
                 continue;
             else
             {
                 const s32 drive = people::trait(p, row.what == Move::Hunt ? Trait::Courage : Trait::Greed);
-                chance = part(chance, std::max(whole + drive * 6, 100));
+                chance = part(chance, std::max(whole + drive * m.goes_by_trait, m.least));
             }
             chance = part(chance, gladly(life, Index(i), leader, outing, goal, row.reach, way));
             break;
         }
         }
         Dice dice{s.seed ^ 0x73746972ull, c.key, key ^ u32(&row - life.r.stirs.data()) << 16};
-        if (!dice.chance(std::min(chance, 950)))
+        if (!dice.chance(std::min(chance, m.chance_most)))
             continue;
         if (row.terms)
         {
@@ -1096,7 +1224,7 @@ void take_effect(Life& life, const u32 key, const Effect& effect)
     {
         for (u32 role = 0; role < Limits::roles; ++role)
             if (const Index i = s.person(talk->cast[role]); i != none)
-                talk->marks[role] = tally(s.pasts[i], Tally(effect.row));
+                talk->marks[role] = read::tally(s.pasts[i], Tally(effect.row));
         return;
     }
     const Serial one = talk->cast[effect.a], other = talk->cast[effect.b];
@@ -1113,11 +1241,12 @@ void take_effect(Life& life, const u32 key, const Effect& effect)
         const TieKind kind = effect.amount < 0 ? TieKind::Foe : TieKind::Friend;
         people::tie(life, a, other, kind, effect.amount);
         if (b != none)
-            people::tie(life, b, one, kind, effect.amount / 2);
+            people::tie(life, b, one, kind, effect.amount / g_talks->tie_back_part);
         break;
     }
     case Deed::Kind:
-        people::tie(life, a, other, TieKind(effect.row), TieKind(effect.row) == TieKind::Foe ? -5 : 5);
+        people::tie(life, a, other, TieKind(effect.row),
+            TieKind(effect.row) == TieKind::Foe ? -g_ties->story : g_ties->story);
         break;
     case Deed::Pay:
         if (b != none)
@@ -1154,8 +1283,8 @@ void take_effect(Life& life, const u32 key, const Effect& effect)
             people::join(life, a, s.people[a].community, s.people[b].company);
         break;
     case Deed::Remember:
-        journal::write(life, {.kind = EntryKind(effect.row), .weight = 25, .place = place_of(s, one), .who = one,
-            .whom = other, .amount = effect.amount});
+        journal::write(life, {.kind = EntryKind(effect.row), .weight = g_weights->story_told, .place = place_of(s, one),
+            .who = one, .whom = other, .amount = effect.amount});
         break;
     case Deed::Mark: break;
     }
@@ -1360,7 +1489,7 @@ bool next_line(Life& life, const u32 key)
         const bool ends = remark.ends;
         // What goes on for days takes its share of the stories of a day.
         if (story.slow)
-            s.air.story = std::max(s.air.story, s.now + life.r.limit.air_story / 2);
+            s.air.story = std::max(s.air.story, s.now + life.r.limit.air_story / g_talks->slow_part);
         say(life, key, i);
         if (ends)
             finish(life, key);
@@ -1374,10 +1503,11 @@ bool next_line(Life& life, const u32 key)
         return false;
     }
     if (!talk->until)
-        talk->until = s.now + std::max<Time>(patience, sleeps ? 12 * hour : 0);
+        talk->until = s.now + std::max<Time>(patience, sleeps ? g_talks->asleep : 0);
     if (s.now < talk->until)
     {
-        date(life, *talk, std::clamp<Time>((talk->until - s.now) / 12, 10 * minute, 4 * hour));
+        date(life, *talk,
+            std::clamp<Time>((talk->until - s.now) / g_talks->looks, g_talks->look_again.x, g_talks->look_again.y));
         return false;
     }
     // Nobody waits for ever: without what a line waited for the story is over, any other line is passed over.
@@ -1435,14 +1565,14 @@ void mourn(Life& life, const u32 key)
     if (!(talk->flags & TalkFlags::Mourns))
     {
         talk->flags |= TalkFlags::Mourns;
-        talk->until = s.now + (story.slow ? measures(life).mourned : day);
+        talk->until = s.now + (story.slow ? measures(life).mourned : g_talks->mourned);
     }
     if (say_one(Turns::Dead, knows))
         return finish(life, key);
     const bool anybody = std::ranges::any_of(talk->cast, [&](const Serial one) { return s.person(one) != none; });
     const bool has_word = lines_of(life, story, Turns::Dead).count || lines_of(life, story, Turns::Silence).count;
     if (anybody && has_word && s.now < talk->until)
-        return date(life, *talk, 6 * hour);
+        return date(life, *talk, g_talks->news_waits);
 
     // What anybody at all remembers of it has come to him by now.
     const Entry* word = nullptr;
@@ -1458,7 +1588,7 @@ void mourn(Life& life, const u32 key)
             if (const Index person = s.person(one); person != none)
             {
                 people::hear(life, person, told, Part::Told);
-                people::remember(life, person, told.number, Part::Told, 100);
+                people::remember(life, person, told.number, Part::Told, u8(g_talks->death_heard));
             }
         say_one(Turns::Dead, knows);
     }
@@ -1522,7 +1652,7 @@ bool begin(Life& life, const Index row, const u32 entry, const Serial writer, co
             offer->kind == OfferKind::Nest        ? EntryFlags::Beasts :
             offer->kind == OfferKind::Missing || offer->kind == OfferKind::Escort ? EntryFlags::Company :
                                                                                     0;
-        talk.amount = giver == none ? 0 : part(s.people[giver].purse, story.pay) / 50 * 50;
+        talk.amount = giver == none ? 0 : rounded(part(s.people[giver].purse, story.pay));
     }
     if (event)
     {
@@ -1561,7 +1691,7 @@ bool begin(Life& life, const Index row, const u32 entry, const Serial writer, co
     };
     const Talk known = talk;
     for (u32 tries = 1; !is_cast(); ++tries, talk = known)
-        if (tries == castings)
+        if (tries == g_talks->castings)
             return false;
     u32 first = ~0u;
     for (u32 i = lines.first; i < lines.first + lines.count && first == ~0u; ++i)
@@ -1574,7 +1704,8 @@ bool begin(Life& life, const Index row, const u32 entry, const Serial writer, co
     if (stays_open(talk))
     {
         talk.flags |= u16(TalkFlags::Asks | (will_cheat(life, talk) ? TalkFlags::Cheats : 0));
-        talk.until = s.now + std::clamp<Time>(story.reach * 2, measures(life).call_least, measures(life).call_most);
+        talk.until = s.now +
+            std::clamp<Time>(story.reach * g_talks->reaches, measures(life).call_least, measures(life).call_most);
         if (const Index company = company_of(s, talk.cast[0]); company < s.companies.size() && !need)
             s.companies[company].flags |= Flags::Awaits;
     }
@@ -1592,7 +1723,7 @@ bool begin(Life& life, const Index row, const u32 entry, const Serial writer, co
     if (Talk* const now = keyed(s, talk.key); now && now->call != CallKind::None && !now->need)
         make_offer(life, *now);
     if (Talk* const now = keyed(s, talk.key); now && stays_open(*now))
-        date(life, *now, Time(dice.between(3 * s32(minute), 12 * s32(minute))));
+        date(life, *now, Time(roll(dice, g_talks->answer_first)));
     else if (ends)
         finish(life, talk.key);
     else
@@ -1622,28 +1753,31 @@ void met(Life& life, const u32 key, const Serial by)
         return finish(life, key);
 
     const bool saved = call == CallKind::Wounded || call == CallKind::Attacked || call == CallKind::Missing;
+    // To the player the game has given it out of nothing; what he paid himself lies in the purse already.
     if (by == the_player && !owes)
-        people::earn(life, one, -amount); // (To the player the game has given it.)
+        people::earn(life, one, -std::max(amount, 0));
     else if (call != CallKind::Sale && other != none && !cheats)
         pay(life, one, other, amount);
-    people::tie(life, one, by, saved ? TieKind::Saviour : TieKind::Friend, saved ? 30 : 12);
+    people::tie(life, one, by, saved ? TieKind::Saviour : TieKind::Friend,
+        saved ? g_ties->call_saved : g_ties->call_met);
     if (saved && other != none)
         s.pasts[other].saved = u16(std::min<u32>(s.pasts[other].saved + 1, 0xffff));
     const Index place = place_of(s, caller);
     if (cheats && other != none)
     {
-        people::tie(life, other, caller, TieKind::Foe, -40);
-        journal::write(life, {.kind = EntryKind::Cheated, .cause = Cause::Person, .weight = 30, .place = place,
-            .who = caller, .whom = by, .amount = amount});
+        people::tie(life, other, caller, TieKind::Foe, g_ties->caller_cheated);
+        journal::write(life, {.kind = EntryKind::Cheated, .cause = Cause::Person,
+            .weight = g_weights->call_cheated, .place = place, .who = caller, .whom = by, .amount = amount});
     }
     else
     {
         if (other != none)
-            people::tie(life, other, caller, TieKind::Friend, 8);
+            people::tie(life, other, caller, TieKind::Friend, g_ties->caller_met);
         const bool trade = call == CallKind::Sale || call == CallKind::Goods;
         journal::write(life, {.kind = trade ? EntryKind::Dealt : EntryKind::Answered,
-            .cause = by == the_player ? Cause::Player : Cause::Person, .weight = u8(saved ? 40 : 20), .place = place,
-            .who = by, .whom = caller, .amount = amount});
+            .cause = by == the_player ? Cause::Player : Cause::Person,
+            .weight = saved ? g_weights->call_saved : g_weights->call_met, .place = place, .who = by, .whom = caller,
+            .amount = amount});
     }
     say_turn(life, key, by == the_player ? Turns::Stranger : cheats ? Turns::Cheated : Turns::Met);
     if (Talk* const still = keyed(s, key))
@@ -1765,7 +1899,8 @@ void call_on(Life& life, const u32 key)
         const Serial who = talk->cast[0];
         say_turn(life, key, Turns::Nobody);
         if (talk = keyed(s, key); talk && own_call(*talk) && talk->call != CallKind::Visit)
-            journal::write(life, {.kind = EntryKind::Unanswered, .weight = 15, .place = place_of(s, who), .who = who});
+            journal::write(life, {.kind = EntryKind::Unanswered, .weight = g_weights->call_unanswered,
+                .place = place_of(s, who), .who = who});
         return finish(life, key);
     }
     // Others may put in a word before somebody goes.
@@ -1799,7 +1934,7 @@ s32 fresh(const Life& life, const Index row)
     bool new_words = false;
     for (u32 i = lines.first; i < lines.first + lines.count; ++i)
         new_words |= std::popcount(life.s.words_used[i]) < life.r.remarks[i].words.count;
-    return part(story.weight, new_words ? 250 : 80);
+    return part(story.weight, new_words ? g_talks->with_new_words : g_talks->with_old_words);
 }
 
 // Told because people are what they are, not because something happened or is needed.
@@ -1826,7 +1961,7 @@ bool begin_uncaused(Life& life)
             uncaused(story) && !(story.slow && enough) && rested(life, Index(i)))
             rows.push_back(Index(i)), weights.push_back(fresh(life, Index(i)));
     Dice dice = life.dice(of_air | 1, 0);
-    for (u32 tries = 0; tries < 12; ++tries)
+    for (u32 tries = 0; tries < g_talks->uncaused_tried; ++tries)
     {
         const u32 drawn = dice.among(weights);
         if (drawn >= rows.size())
@@ -1927,11 +2062,12 @@ bool matter(Life& life)
                     !fits(life, talk, terms, 2) || !fits(life, talk, terms, 3) ||
                     (story.call != CallKind::None && !has_reason(life, story, talk)))
                     continue;
-                const u32 share = 10u + mind.entry->weight;
+                const u32 share = g_talks->matter_base + mind.entry->weight;
                 total += share;
                 if (dice.below(total) < share)
                     found.writer = talk.cast[0], found.entry = talk.entry,
-                    weight = part(fresh(life, Index(row)), 700 + mind.entry->weight * 10);
+                    weight = part(fresh(life, Index(row)),
+                            g_talks->matter_weight + mind.entry->weight * g_talks->matter_by_weight);
             }
         }
         else if (time_for(life, talk, terms))
@@ -1953,7 +2089,7 @@ bool matter(Life& life)
         matters.push_back(found);
         weights.push_back(std::max(weight, 1));
     }
-    for (u32 tries = 0; tries < 8; ++tries)
+    for (u32 tries = 0; tries < g_talks->matters_tried; ++tries)
     {
         const u32 drawn = dice.among(weights);
         if (drawn >= matters.size())
@@ -1975,8 +2111,8 @@ bool treat(Life& life, const Index company)
         if (!p.wounded(s.now))
             return;
         any = true;
-        p.health = std::max<u8>(p.health, 80);
-        p.well = std::min(p.well, s.now + life.r.limit.wound_treated / 2);
+        p.health = std::max(p.health, u8(g_talks->dressed_to));
+        p.well = std::min(p.well, s.now + life.r.limit.wound_treated / g_talks->wound_part);
         life.at(p.well, EventKind::Wound, p.serial);
         if (!(p.marks & Marks::Online))
             life.intend_person(i, intent::Hurt{p.health});
@@ -2086,9 +2222,9 @@ void compose(Life& life)
     s.air.seen = s.next_entry - 1;
     s.air.offers = s.next_offer - 1;
     Dice dice = life.dice(of_air | 2, 0);
-    s.air.matter = s.now + Time(dice.between(10 * s32(minute), 60 * s32(minute)));
-    s.air.story = s.now + Time(dice.between(4 * s32(hour), 12 * s32(hour)));
-    life.at(s.now + Time(dice.between(10 * s32(minute), 30 * s32(minute))), EventKind::Air, 0);
+    s.air.matter = s.now + Time(roll(dice, g_talks->first_matter));
+    s.air.story = s.now + Time(roll(dice, g_talks->first_story));
+    life.at(s.now + Time(roll(dice, g_talks->first)), EventKind::Air, 0);
 }
 
 void cry(Life& life, const Index company, const CallKind call)
@@ -2130,7 +2266,7 @@ void tick(Life& life)
     State& s = life.s;
     const Limit& limit = life.r.limit;
     Dice dice = life.dice(of_air | 3, 0);
-    life.at(s.now + Time(dice.between(15 * s32(minute), 30 * s32(minute))), EventKind::Air, 0);
+    life.at(s.now + Time(roll(dice, g_talks->again)), EventKind::Air, 0);
     if (life.r.stories.empty())
         return;
     for (size_t i = 0; i < s.companies.size(); ++i)
@@ -2147,15 +2283,15 @@ void tick(Life& life)
     s64 alive = 0, first = 0;
     for (const Population& population : s.populations)
         alive += population.alive, first += population.start;
-    const s64 left = first ? std::clamp<s64>(alive * whole / first, whole / 8, whole) : whole;
+    const s64 left = first ? std::clamp<s64>(alive * whole / first, g_talks->fewest_left, whole) : whole;
     const auto after = [&](const Time pause, const s32 spread) {
         return s.now + std::max<Time>(Time(part(pause * whole / left, whole + dice.between(-spread, spread))), minute);
     };
     if (s.now >= s.air.story && begin_uncaused(life))
-        s.air.story = after(limit.air_story, 250);
+        s.air.story = after(limit.air_story, g_talks->story_spread);
     else if (s.now >= s.air.matter &&
-        (dice.chance(500) ? need(life) || matter(life) : matter(life) || need(life)))
-        s.air.matter = after(limit.air_pause, 500);
+        (dice.chance(g_talks->needs_first) ? need(life) || matter(life) : matter(life) || need(life)))
+        s.air.matter = after(limit.air_pause, g_talks->matter_spread);
 }
 
 void follow(Life& life)
@@ -2176,7 +2312,7 @@ void follow(Life& life)
         s.air.seen = entry.number;
         if (!s.talks.empty())
             settle_calls(life, entry);
-        if (!any_urgent || since(s.now, entry.time) > hour)
+        if (!any_urgent || since(s.now, entry.time) > g_talks->urgent_within)
             continue;
         for (size_t row = 0; row < life.r.stories.size(); ++row)
         {
@@ -2250,7 +2386,8 @@ void arrived(Life& life, const Index company)
     case CallKind::Goods:
     {
         const u32 has = pieces(s.pasts[leader], about);
-        hand_over(s, leader, caller, load_of(about), std::min(has > few ? has - few : 0, 3u) * piece_of(about));
+        hand_over(s, leader, caller, load_of(about),
+            std::min(has > g_talks->few ? has - g_talks->few : 0, g_talks->given_most) * piece_of(about));
         break;
     }
     case CallKind::Sale:
@@ -2369,7 +2506,7 @@ void answered(Life& life, const fact::Answer& fact)
         // Whoever else is on his way comes too; nobody new sets out.
         if (!(talk->flags & TalkFlags::Coming))
             talk->flags = u16((talk->flags & ~TalkFlags::Asks) | TalkFlags::Taken);
-        talk->until = std::max(talk->until, s.now + measures(life).call_least * 2);
+        talk->until = std::max(talk->until, s.now + measures(life).call_least * g_talks->taken_waits);
         return;
     }
     talk->amount = fact.money;
@@ -2423,7 +2560,8 @@ void studied(Life& life, const Index company)
     for (size_t i = 0; i < s.hazards.size() && i < life.r.hazards.size(); ++i)
         if (life.r.hazards[i].emission && s.hazards[i].hour != never && s.hazards[i].hour > s.now)
             hours = s32((s.hazards[i].hour - s.now) / hour) + 1;
-    journal::write(life, {.kind = EntryKind::Studied, .weight = 25, .place = c.place, .vertex = c.vertex,
-        .who = s.people[leader].serial, .about = c.community, .flags = EntryFlags::Community, .amount = hours});
+    journal::write(life, {.kind = EntryKind::Studied, .weight = g_weights->studied, .place = c.place,
+        .vertex = c.vertex, .who = s.people[leader].serial, .about = c.community, .flags = EntryFlags::Community,
+        .amount = hours});
 }
 } // namespace life::air

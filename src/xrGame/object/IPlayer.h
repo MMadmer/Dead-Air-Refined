@@ -41,7 +41,12 @@ public:
 
     [[nodiscard]] virtual bool GetNightVisionStatus() const = 0;
     virtual void SwitchNightVision(bool on, bool sounds = true) = 0;
-    virtual void RestoreNightVision() = 0;
+    // A sight with a vision of its own takes the place of the one he has switched on, which comes back when that sight has
+    // gone. False: he has no device of night vision.
+    virtual bool CoverNightVision(u16 sight) = 0;
+    virtual void UncoverNightVision(u16 sight) = 0;
+    // It is switched on and this sight covers it.
+    [[nodiscard]] virtual bool HidesNightVision(u16 sight) const = 0;
 
     [[nodiscard]] virtual shared_str GetDefaultVisualOutfit() const = 0;
     virtual void ChangeVisual(shared_str visual) = 0;

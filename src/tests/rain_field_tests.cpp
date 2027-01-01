@@ -125,7 +125,7 @@ TEST(rain_field, a_storm_comes_from_where_its_front_comes_from)
     rain.front.way = {1.f, 0.f};
     rain.front.rain[8] = 0.8f;
     CHECK_NEAR(rain.At({100.f, 0.f, -200.f}), 0.8f, 1e-6f);
-    CHECK(rain.At({100.f + env::FrontFrame::reach, 0.f, -200.f}) == 0.f);
+    CHECK(rain.At({100.f + env::FrontFrame::Reach(), 0.f, -200.f}) == 0.f);
 
     rain.front.rain.fill(0.f);
     std::fill_n(rain.front.rain.begin(), 4, 1.f);

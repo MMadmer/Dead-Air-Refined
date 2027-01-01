@@ -20,6 +20,7 @@ struct GameEvent;
 
 class CSE_Abstract;
 class CSE_ALifeDynamicObject;
+class CSE_ALifeTraderAbstract;
 class CInventory;
 class CInventoryItem;
 class CPda;
@@ -184,6 +185,8 @@ public:
     void SetIcon(const shared_str& icon);
 
     void SetMonsterCommunity() const;
+    // By the record of this person, whose rank, reputation and community his character shows.
+    void LearnOf(const CSE_ALifeTraderAbstract& person, bool joined);
 
     //для работы с relation system
     u16 object_id() const;
@@ -192,6 +195,8 @@ public:
     CHARACTER_REPUTATION_VALUE Reputation() const { return CharacterInfo().Reputation().value(); };
     float Sympathy() const { return CharacterInfo().Sympathy(); }
 protected:
+    void ShowCommunity(CHARACTER_COMMUNITY_INDEX community);
+
     CCharacterInfo* m_pCharacterInfo;
     xr_string m_game_name;
 

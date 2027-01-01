@@ -54,10 +54,8 @@ private:
         { SHELL_POINT, "Shell Point" },
     };
 
-    bool paused{};
-
-    float _delta_pos{ 0.0005f };
-    float _delta_rot{ 0.05f };
+    float _delta_pos{ g_hands_tuner->position_step };
+    float _delta_rot{ g_hands_tuner->rotation_step };
 
     attachable_hud_item* current_hud_item{};
     hud_item_idx current_hud_idx{ MAIN_ITEM };

@@ -1,0 +1,21 @@
+; Help to a wounded mate, and what a wounded one does for himself (dead_air_x64_ai.script).
+
+; The keys of ai_tweaks\xr_help_wounded.ltx: what each is worth where that file is silent.
+[engine_wounded_help]
+use_new_anim = true           ; the motions of the two numbers below, or the old one
+anim_combat_type = 2          ; the number of the motion, help_victim_<number>, with a weapon in the hands
+anim_free_type = 1            ; the same without one
+always_help_distance = 900    ; square metres to the wounded: nearer than that an enemy does not stop him
+
+; Who goes to help; the states of his body are of state_lib.script.
+[engine_wounded_helper]
+rank = 10, 20                 ; points of rank he gains, whole ones
+comes = run                   ; on the way to the wounded
+comes_in_fight = assault      ; the same with an enemy about
+treats = help_victim_         ; the new motions, the number follows
+treats_old = help_wounded     ; the old one
+
+[engine_self_treatment]
+health = 0.9                  ; of the whole: with no more than that he takes something
+medkits = medkit, medkit_army, medkit_scientic, stimpack, stimpack_army, stimpack_scientic ; the first of these he has
+bandage = bandage             ; against bleeding

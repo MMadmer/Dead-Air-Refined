@@ -1,0 +1,20 @@
+; How a way over the ground is looked for (docs/dead-air/ENGINE_ARCHITECTURE.md).
+
+[engine_ground_ways]
+slice = 8192              ; nodes of a level a search sees in a frame, about two milliseconds of a worker; 65500 at the most
+plans = 4                 ; times a far way is planned, when parts of it are closed meanwhile, before it is given up
+
+; Over the points of the whole Zone, which join its levels.
+[engine_zone_ways]
+farthest = 6000           ; metres of a way, for whoever names no length of his own
+
+; How a place is brought to a node of a level's ground.
+[engine_ground_nodes]
+corner = 0.05             ; metres from a corner of a node, within which a line goes through the corner itself
+guess_around = 4          ; nodes each way, among which the nearest to a place that is on none is looked for
+guess_height = 3          ; metres over the place or under it, of the same
+floor_apart = 1           ; metres between the node left and the one under the place: past that it is another floor, and the nearest node is taken
+ahead = 4                 ; sides of a node to a place ahead: a neighbour nearer to it has to be there for a step that way
+link_height = 1           ; metres between an end of a link of a level and the floor it belongs to; farther off it leads nowhere
+patrol_lift = 0.15        ; metres over a point of a patrol way, from which the node under it is looked for
+edit_height = 2           ; metres between a node and the height an overlay of the AI map names it by (overlay.aiedit)

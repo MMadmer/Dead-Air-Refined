@@ -7,6 +7,7 @@
 #pragma once
 
 #include "Include/xrRender/animation_motion.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/xrCore.h"
 
 #include <algorithm>
@@ -28,10 +29,21 @@ class rq_results;
 
 namespace strike
 {
-constexpr float tolerance = .25f; // m between what strikes and the body it has struck all the same
-constexpr float spare = .12f; // s of the clip a strike lasts before its moment and after it
-constexpr float trunk = .22f; // m, half of a person across
 constexpr u32 most_ends = 5; // that strike at once
+
+// configs\engine\beast_blows.ltx
+struct Measure
+{
+    float tolerance; // m between what strikes and the body it has struck all the same
+    float trunk; // m, half of a person across
+
+    void Read(const Tuning::Section& in)
+    {
+        in(tolerance, "tolerance");
+        in(trunk, "trunk");
+    }
+};
+inline const Tuning::Table<Measure> measure{"engine_beast_blow"};
 
 // A part of a body, as thick everywhere.
 struct Limb

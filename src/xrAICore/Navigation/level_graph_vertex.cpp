@@ -478,7 +478,7 @@ bool CLevelGraph::neighbour_in_direction(const Fvector& direction, u32 start_ver
     dir = v2d(direction);
     dir.normalize_safe();
     dest = dir;
-    dest.mul(header().cell_size() * 4.f);
+    dest.mul(header().cell_size() * LevelGraph::g_node_rules->ahead);
     dest.add(start);
     Fvector2 temp;
     unpack_xz(vertex(start_vertex_id), temp.x, temp.y);

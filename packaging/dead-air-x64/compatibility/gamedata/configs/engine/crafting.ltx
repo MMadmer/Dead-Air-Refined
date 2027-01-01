@@ -1,0 +1,14 @@
+; What is made by the recipes of modules ([xms_craft]), and the window of the crafting when it shows one of them.
+
+[engine_crafting]
+made_most = 1000              ; things a recipe makes at once
+used_thing = toolkit_u_dummy  ; a section of things: the hands are shown using it after the work
+
+; Where the window of the game draws the parts, pixels of the window; a mod may bring a window of its own.
+[engine_crafting_window]
+part_rows = 90, 175, 260, 345 ; the upper side of the row of each of the four parts
+part_x = 120                  ; from the left side of the window to the picture of a part
+part_y = 25                   ; from the upper side of its row to the middle of the picture
+part_left = 3                 ; the picture stands to the left of part_x by its width divided by this
+part_scale = 0.7              ; the size of the picture, of its size in the sheet
+part_found = 200, 0, 255, 0   ; the opacity, the red, the green and the blue of the name of a part the actor has

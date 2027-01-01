@@ -32,11 +32,13 @@ CALifeHumanBrain::CALifeHumanBrain(object_type* object) : inherited(object)
             (iFloor(ai().ef_storage().m_pfMainWeaponType->ffGetMaxResultValue() + .5f) == 4),
         "Recompile Level Editor and xrAI and rebuild file \"game.spawn\"!");
 
+    const int equipment_degrees = iFloor(ai().ef_storage().m_pfEquipmentPreference->ffGetMaxResultValue() + .5f);
     for (int i = 0, n = m_cpEquipmentPreferences.size(); i < n; ++i)
-        m_cpEquipmentPreferences[i] = u8(::Random.randI(3));
+        m_cpEquipmentPreferences[i] = u8(::Random.randI(equipment_degrees));
 
+    const int weapon_degrees = iFloor(ai().ef_storage().m_pfMainWeaponPreference->ffGetMaxResultValue() + .5f);
     for (int i = 0, n = m_cpMainWeaponPreferences.size(); i < n; ++i)
-        m_cpMainWeaponPreferences[i] = u8(::Random.randI(3));
+        m_cpMainWeaponPreferences[i] = u8(::Random.randI(weapon_degrees));
 }
 
 void CALifeHumanBrain::on_state_write(NET_Packet& packet)

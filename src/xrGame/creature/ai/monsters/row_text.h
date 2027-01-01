@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The rows of words a monster's choices are written in: "<priority>, <word>, <word>...", the same in the tables of the
-// engine and in a config, and the lists such rows are kept in.
+// The rows of words a monster's choices are written in: "<priority>, <word>, <word>...", the same in the data of the
+// engine (configs\engine) and in a config of a module, and the lists such rows are kept in.
 #pragma once
 
+#include "xrCore/Tuning.h"
 #include "xrNet/Text.h"
 
 #include <algorithm>
@@ -18,6 +19,19 @@ struct Row
 {
     pcstr name;
     pcstr words;
+};
+
+// The rows of a section, in the order of their names. It holds what they point to.
+struct Written
+{
+    xr_vector<Row> rows;
+
+    pcstr keep(std::string_view text);
+    void add(pcstr name, pcstr words);
+    void Read(const Tuning::Section& in);
+
+private:
+    xr_vector<shared_str> m_kept;
 };
 
 // What a reader says of a row: it is not one of its rows, it was taken, or a mistake of its author stands in it.

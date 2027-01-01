@@ -4,8 +4,10 @@
 #pragma once
 
 #include "xrCore/_vector3d.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 // Decibels in three bands: around 250 Hz, 1250 Hz and 5 kHz.
@@ -35,12 +37,82 @@ struct SoundBands
 [[nodiscard]] inline float decibels_to_gain(float decibels) { return std::pow(10.f, decibels / 20.f); }
 [[nodiscard]] inline float decibels_to_energy(float decibels) { return std::pow(10.f, decibels / 10.f); }
 
+// "low, middle, high" of a table.
+inline void read_bands(const Tuning::Section& in, SoundBands& bands, pcstr key)
+{
+    std::array<float, 3> read{};
+    in(read, key);
+    bands = { read[0], read[1], read[2] };
+}
+
+// Seconds that are held against a clock, which counts in doubles.
+inline void read_seconds(const Tuning::Section& in, double& seconds, pcstr key)
+{
+    std::array<double, 1> read{};
+    in(read, key);
+    seconds = read[0];
+}
+
+// configs\engine\sound_air.ltx: this and the two tables after it.
+struct SoundAirData
+{
+    float temperature, humidity; // before the weather has told
+    float temperature_step, humidity_step;
+    float silence;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(temperature, "temperature");
+        in(humidity, "humidity");
+        in(temperature_step, "temperature_step");
+        in(humidity_step, "humidity_step");
+        in(silence, "silence", 1e-30f, 1.f);
+    }
+};
+inline const Tuning::Table<SoundAirData> g_sound_air{"engine_sound_air"};
+
+struct SoundBendData
+{
+    float steep, most;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(steep, "steep", 0.f);
+        in(most, "most");
+    }
+};
+inline const Tuning::Table<SoundBendData> g_sound_bend{"engine_sound_bend"};
+
+struct SoundWindData
+{
+    float height, heights, loudest;
+    float settling, calm, strong;
+    SoundBands with, against;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(height, "height", 0.f);
+        in(heights, "heights", 0.f);
+        in(loudest, "loudest");
+        in(settling, "settling", .001f);
+        in(calm, "calm");
+        in(strong, "strong", .001f);
+        read_bands(in, with, "with");
+        read_bands(in, against, "against");
+    }
+
+    // Metres under which it has no say in any way.
+    [[nodiscard]] float nearest() const { return height * heights; }
+};
+inline const Tuning::Table<SoundWindData> g_sound_wind{"engine_sound_wind"};
+
 // What a bend takes (after Maekawa) by its detour in metres.
 [[nodiscard]] inline SoundBands bend_loss(float detour)
 {
     constexpr SoundBands HALF_WAVES{ 1.46f, 7.3f, 29.f }; // in a metre
-    static constexpr float STEEP = 5.f, MOST = 24.f;
-    return SoundBands::each([](float turns, float) { return std::min(10.f * std::log10(1.f + STEEP * turns), MOST); },
+    const SoundBendData& bend = *g_sound_bend;
+    return SoundBands::each(
+        [&bend](float turns, float) { return std::min(10.f * std::log10(1.f + bend.steep * turns), bend.most); },
         HALF_WAVES * std::max(detour, 0.f), {});
 }
 
@@ -81,7 +153,7 @@ struct SoundTone
 // The air sound travels through: how fast, and what a metre of it takes (ISO 9613-1).
 class SoundAir
 {
-    float m_temperature{ 15.f }, m_humidity{ .6f };
+    float m_temperature{}, m_humidity{}; // until it is told there is none
     float m_speed{};
     SoundBands m_loss;
 
@@ -103,7 +175,8 @@ class SoundAir
     }
 
 public:
-    SoundAir() { set(m_temperature, m_humidity); }
+    // As it is before the weather has told.
+    void rest() { set(g_sound_air->temperature, g_sound_air->humidity); }
 
     // Degrees Celsius, and the share of the water the air could hold.
     void set(float temperature, float humidity)
@@ -115,7 +188,8 @@ public:
     }
     [[nodiscard]] bool is(float temperature, float humidity) const
     {
-        return std::abs(m_temperature - temperature) < .5f && std::abs(m_humidity - humidity) < .02f;
+        return std::abs(m_temperature - temperature) < g_sound_air->temperature_step &&
+            std::abs(m_humidity - humidity) < g_sound_air->humidity_step;
     }
 
     [[nodiscard]] float speed() const { return m_speed; } // metres a second
@@ -135,39 +209,31 @@ public:
         float height{}; // metres over the ground, of that share
     };
 
-    static constexpr float HEIGHT = 2.5f; // metres over the ground: of the lowest way there is, and of the wind it is told
-    static constexpr float HEIGHTS = 20.f; // of a way: so far it goes before the wind has a say in it
-    static constexpr float NEAREST = HEIGHT * HEIGHTS;
-    static constexpr float LOUDEST = 1.5f; // times as loud as in still air, and so as far, at the most
-
     void tell(const Fvector& velocity) { m_told = velocity; } // metres a second
     void follow(float dt)
     {
-        m_velocity.lerp(Fvector(m_velocity), m_told, 1.f - std::exp(-dt / SETTLING));
+        m_velocity.lerp(Fvector(m_velocity), m_told, 1.f - std::exp(-dt / g_sound_wind->settling));
     }
 
     // Hard enough for any sound to be heard otherwise.
-    [[nodiscard]] bool blows() const { return m_velocity.square_magnitude() > CALM * CALM; }
+    [[nodiscard]] bool blows() const { return m_velocity.square_magnitude() > _sqr(g_sound_wind->calm); }
 
     // What it takes of a sound, in decibels, below zero what it brings; `line` goes from the sound to the listener.
     [[nodiscard]] SoundBands loss(const Fvector& line, const Way& way) const
     {
+        const SoundWindData& wind = *g_sound_wind;
         const float length = line.magnitude();
-        const float open = length * way.share, nearest = HEIGHTS * std::max(way.height, HEIGHT);
+        const float open = length * way.share, nearest = wind.heights * std::max(way.height, wind.height);
         if (open <= nearest)
             return {};
         const float along = line.dotproduct(m_velocity) / length;
-        const float strength = std::abs(along) - CALM;
+        const float strength = std::abs(along) - wind.calm;
         if (strength <= 0.f)
             return {};
-        return (along > 0.f ? WITH : AGAINST) * ((1.f - nearest / open) * (1.f - std::exp(-strength / STRONG)));
+        return (along > 0.f ? wind.with : wind.against) *
+            ((1.f - nearest / open) * (1.f - std::exp(-strength / wind.strong)));
     }
 
 private:
-    static constexpr float SETTLING = 3.f; // seconds to 63 % of a change: a gust is heard, a flutter is not
-    static constexpr float CALM = .35f;    // metres a second along the way that change nothing
-    static constexpr float STRONG = 1.4f;  // and past them to 63 % of all there is
-    static constexpr SoundBands WITH{ -3.f, -4.f, -5.f }, AGAINST{ 6.f, 10.f, 12.f };
-
     Fvector m_told{}, m_velocity{};
 };

@@ -25,9 +25,9 @@ private:
     bool b_resived_damage;
     bool m_broken;
     float m_max_frame_damage;
-    float m_damage_threshold{5.f};
+    float m_damage_threshold{};
     float m_health_threshhold{};
-    float m_immunity_factor{0.1f};
+    float m_immunity_factor{};
     float m_remove_time{}; // of the shards, seconds
     Fvector m_contact_damage_pos;
     Fvector m_contact_damage_dir;

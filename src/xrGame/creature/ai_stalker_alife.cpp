@@ -29,9 +29,31 @@
 #include "object/Level.h"
 #include "base/inventory_space.h"
 #include "base/xrMessages.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
+// How he chooses a weapon for each of his slots. A kind is the ef_weapon_type of a weapon.
+struct WeaponChoice
+{
+    xr_vector<int> knife_kinds, secondary_kinds, primary_kinds, grenade_kinds;
+    float in_slot_bonus, same_condition;
+    u32 boxes_taken, boxes_enough;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(knife_kinds, "knife_kinds");
+        in(secondary_kinds, "secondary_kinds");
+        in(primary_kinds, "primary_kinds");
+        in(grenade_kinds, "grenade_kinds");
+        in(in_slot_bonus, "in_slot_bonus");
+        in(same_condition, "same_condition");
+        in(boxes_taken, "boxes_taken");
+        in(boxes_enough, "boxes_enough");
+    }
+};
+const Tuning::Table<WeaponChoice> g_weapon_choice{"engine_weapon_choice"};
+
 // A weapon's tier: the first of the rank_N lists of mp_ranks.ltx that names it. The lists are the multiplayer tables;
 // here they only order weapons for an NPC that picks one up. Asked from several threads.
 u32 weapon_rank(const shared_str& section)
@@ -65,12 +87,6 @@ u32 weapon_rank(const shared_str& section)
     return 0;
 }
 } // namespace
-
-namespace detail::stalker
-{
-static constexpr int MAX_AMMO_ATTACH_COUNT = 1;
-static constexpr int ENOUGH_AMMO_BOX_COUNT = 1;
-}
 
 IC bool CAI_Stalker::CTradeItem::operator<(const CTradeItem& trade_item) const
 {
@@ -139,7 +155,7 @@ void CAI_Stalker::attach_available_ammo(CWeapon* weapon)
         buy_item_virtual(tradeItem);
 
         ++count;
-        if (count >= ::detail::stalker::MAX_AMMO_ATTACH_COUNT)
+        if (count >= g_weapon_choice->boxes_taken)
             break;
     }
 }
@@ -163,39 +179,39 @@ void CAI_Stalker::choose_weapon(ALife::EWeaponPriorityType weapon_priority_type)
         {
         case ALife::eWeaponPriorityTypeKnife:
         {
-            if (1 != j)
+            if (!std::ranges::contains(g_weapon_choice->knife_kinds, j))
                 continue;
             current_value = ai().ef_storage().m_pfItemValue->ffGetValue();
             if (tradeItem.m_item->m_ItemCurrPlace.type == eItemPlaceSlot)
-                current_value += 10.0f;
+                current_value += g_weapon_choice->in_slot_bonus;
 
             break;
         }
         case ALife::eWeaponPriorityTypeSecondary:
         {
-            if (5 != j)
+            if (!std::ranges::contains(g_weapon_choice->secondary_kinds, j))
                 continue;
             current_value = ai().ef_storage().m_pfSmallWeaponValue->ffGetValue();
             if (tradeItem.m_item->m_ItemCurrPlace.type == eItemPlaceSlot)
-                current_value += 10.0f;
+                current_value += g_weapon_choice->in_slot_bonus;
             break;
         }
         case ALife::eWeaponPriorityTypePrimary:
         {
-            if ((6 != j) && (7 != j) && (8 != j) && (9 != j) && (11 != j) && (12 != j))
+            if (!std::ranges::contains(g_weapon_choice->primary_kinds, j))
                 continue;
             current_value = ai().ef_storage().m_pfMainWeaponValue->ffGetValue();
             if (tradeItem.m_item->m_ItemCurrPlace.type == eItemPlaceSlot)
-                current_value += 10.0f;
+                current_value += g_weapon_choice->in_slot_bonus;
             break;
         }
         case ALife::eWeaponPriorityTypeGrenade:
         {
-            if (4 != j)
+            if (!std::ranges::contains(g_weapon_choice->grenade_kinds, j))
                 continue;
             current_value = ai().ef_storage().m_pfItemValue->ffGetValue();
             if (tradeItem.m_item->m_ItemCurrPlace.type == eItemPlaceSlot)
-                current_value += 10.0f;
+                current_value += g_weapon_choice->in_slot_bonus;
             break;
         }
         default: NODEFAULT;
@@ -324,7 +340,7 @@ bool CAI_Stalker::non_conflicted(const CInventoryItem* item, const CWeapon* new_
 
 bool CAI_Stalker::enough_ammo(const CWeapon* new_weapon) const
 {
-    int ammo_box_count = 0;
+    u32 ammo_box_count = 0;
 
     for (const auto& item : inventory().m_all)
     {
@@ -333,7 +349,7 @@ bool CAI_Stalker::enough_ammo(const CWeapon* new_weapon) const
             continue;
 
         ++ammo_box_count;
-        if (ammo_box_count >= ::detail::stalker::ENOUGH_AMMO_BOX_COUNT)
+        if (ammo_box_count >= g_weapon_choice->boxes_enough)
             return (true);
     }
 
@@ -356,7 +372,7 @@ bool CAI_Stalker::conflicted(
     if (!current_weapon_enough_ammo && new_wepon_enough_ammo)
         return (false);
 
-    if (!fsimilar(weapon->GetCondition(), new_weapon->GetCondition(), .05f))
+    if (!fsimilar(weapon->GetCondition(), new_weapon->GetCondition(), g_weapon_choice->same_condition))
         return (weapon->GetCondition() >= new_weapon->GetCondition());
 
     if (weapon->ef_weapon_type() != new_weapon->ef_weapon_type())

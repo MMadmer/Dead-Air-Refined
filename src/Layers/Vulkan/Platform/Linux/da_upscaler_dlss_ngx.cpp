@@ -9,6 +9,7 @@
 #include "Layers/Vulkan/Core/gvk_commands.h"
 #include "Layers/Vulkan/Deferred/da_streamline.h"
 #include "Layers/Vulkan/Deferred/da_upscaler.h"
+#include "Layers/Vulkan/Deferred/DlssModels.h"
 #include "da_ngx.h"
 
 #include <atomic>
@@ -33,20 +34,15 @@ NVSDK_NGX_PerfQuality_Value dlss_mode(const int quality)
     }
 }
 
-// The neural network of a mode (r__dlss_model: 0 auto, 1 K, 2 L, 3 M). Auto is NVIDIA's default for the mode, but on the
-// GeForce RTX 20 and 30, where the two heaviest cost more than the lower resolution gives back.
 NVSDK_NGX_DLSS_Hint_Render_Preset dlss_model(const int quality)
 {
-    switch (ps_r__dlss_model)
+    switch (da_dlss_model(quality))
     {
     case 1: return NVSDK_NGX_DLSS_Hint_Render_Preset_K;
     case 2: return NVSDK_NGX_DLSS_Hint_Render_Preset_L;
     case 3: return NVSDK_NGX_DLSS_Hint_Render_Preset_M;
-    default: break;
+    default: return NVSDK_NGX_DLSS_Hint_Render_Preset_Default;
     }
-    if (quality >= 4 && da_streamline_rtx_20_or_30())
-        return quality == 4 ? NVSDK_NGX_DLSS_Hint_Render_Preset_K : NVSDK_NGX_DLSS_Hint_Render_Preset_M;
-    return NVSDK_NGX_DLSS_Hint_Render_Preset_Default;
 }
 
 NVSDK_NGX_Resource_VK ngx_texture(const gvk::NativeImage& image, const bool written, const VkImageAspectFlags aspect)

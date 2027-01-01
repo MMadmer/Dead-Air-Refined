@@ -23,6 +23,15 @@ void Switched(CSE_ALifeDynamicObject& object, bool online);
 // An online squad, or one a script leads: another vertex
 void Moved(CSE_ALifeOnlineOfflineGroup& squad);
 
+// ---- what CSE_ALifeTraderAbstract sees: the owner of a purse, a rank and a community --------------------------------
+
+// Told as a change, so that it stands beside what the life has decided meanwhile. What the life does itself it knows.
+void Paid(u16 object, u32 had, u32 has);
+void Ranked(u16 object, int was, int is);
+void Joined(u16 object, int community);
+// RELATION_REGISTRY: what one community thinks of another.
+void Related(int from, int to, int relation);
+
 // ---- of src/xrGame/run/life_births.cpp alone ------------------------------------------------------------------------
 
 // A birth the core asked for runs. Who is registered from Answering(intent) on is not told at once: Answering(0) ends

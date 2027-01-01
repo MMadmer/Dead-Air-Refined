@@ -11,27 +11,47 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/IGame_Level.h"
 
 namespace
 {
-// A foot steps onto what is as high as this over its sole, and down to what is as low.
-constexpr float foot_step_up = 0.5f, foot_step_down = 0.5f;
-// A ray gives up after so many things a foot goes through.
-constexpr int foot_passes_most = 16;
-// The ground is told again for a foot that has gone so far aside, or up or down, and after so many seconds in any case: a
-// lift may have come under it, a door may have closed.
-constexpr float foot_same_height = 0.2f;
-constexpr float foot_same_lean = 0.9995f;
-constexpr float foot_asks_level = 0.4f, foot_asks_level_more = 0.2f, foot_asks_object = 0.15f;
+// configs\engine\legs.ltx
+struct GroundUnderFoot
+{
+    float step_up, step_down;
+    u32 passes_most;
+    float same_height, same_lean;
+    float same_passing, same_foreseen, same_standing, same_standing_share;
+    float asks_level, asks_level_more, asks_object;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(step_up, "step_up");
+        in(step_down, "step_down");
+        in(passes_most, "passes_most");
+        in(same_height, "same_height");
+        in(same_lean, "same_lean");
+        in(same_passing, "same_passing");
+        in(same_foreseen, "same_foreseen");
+        in(same_standing, "same_standing");
+        in(same_standing_share, "same_standing_share");
+        in(asks_level, "asks_level");
+        in(asks_level_more, "asks_level_more");
+        in(asks_object, "asks_object");
+    }
+};
+const Tuning::Table<GroundUnderFoot> g_foot_ground{"engine_legs_ground"};
 
 float same_place(const limb_ground::Asks asks, const limbs::Footing& foot)
 {
     switch (asks)
     {
-    case limb_ground::Asks::Passes: return 0.15f;
-    case limb_ground::Asks::Foresees: return 0.12f;
-    default: return std::max(0.02f, 0.2f * foot.toe.distance_to(foot.heel));
+    case limb_ground::Asks::Passes: return g_foot_ground->same_passing;
+    case limb_ground::Asks::Foresees: return g_foot_ground->same_foreseen;
+    default:
+        return std::max(
+            g_foot_ground->same_standing, g_foot_ground->same_standing_share * foot.toe.distance_to(foot.heel));
     }
 }
 
@@ -56,10 +76,11 @@ bool foot_passes(const CDB::TRI& triangle)
 limbs::Contact ground_below(Fvector from, const Fvector& up, IGameObject* body)
 {
     const Fvector down = Fvector().invert(up);
-    float range = foot_step_up + foot_step_down;
-    from.mad(up, foot_step_up);
+    const GroundUnderFoot& how = *g_foot_ground;
+    float range = how.step_up + how.step_down;
+    from.mad(up, how.step_up);
     thread_local collide::rq_results hits;
-    for (int passed = 0; passed < foot_passes_most && range > EPS_L; ++passed)
+    for (u32 passed = 0; passed < how.passes_most && range > EPS_L; ++passed)
     {
         const collide::ray_defs ray(from, down, range, CDB::OPT_ONLYNEAREST | CDB::OPT_CULL, collide::rqtBoth);
         if (!Level().ObjectSpace.RayQuery(hits, ray, nullptr, nullptr, &underfoot, body))
@@ -104,7 +125,7 @@ limbs::Contact ground_below(Fvector from, const Fvector& up, IGameObject* body)
 bool limb_ground::serves(const limbs::Footing& foot, const Fvector& up, const Asks asks) const
 {
     if (!m_told || (m_rays == Asks::Passes && asks != Asks::Passes) || Device.fTimeGlobal > m_until ||
-        m_terrain != Level().ObjectSpace.GetStaticModel()->terrain_serial() || m_up.dotproduct(up) < foot_same_lean)
+        m_terrain != Level().ObjectSpace.GetStaticModel()->terrain_serial() || m_up.dotproduct(up) < g_foot_ground->same_lean)
         return false;
     const float same = same_place(asks, foot);
     const Fvector points[] = {foot.toe, foot.heel, foot.side};
@@ -112,7 +133,7 @@ bool limb_ground::serves(const limbs::Footing& foot, const Fvector& up, const As
     {
         const Fvector moved = Fvector().sub(points[i], m_asked[i]);
         const float height = moved.dotproduct(up);
-        if (_abs(height) > foot_same_height || moved.square_magnitude() - height * height > same * same)
+        if (_abs(height) > g_foot_ground->same_height || moved.square_magnitude() - height * height > same * same)
             return false;
     }
     return true;
@@ -157,6 +178,7 @@ const limbs::Contact& limb_ground::under(const limbs::Footing& foot, const Fvect
     }
     // Those who stand in one place do not all ask in the same frame.
     const float share = _abs(foot.toe.x * 7.f - floorf(foot.toe.x * 7.f));
-    m_until = Device.fTimeGlobal + (m_contact.ground ? foot_asks_object : foot_asks_level + foot_asks_level_more * share);
+    const GroundUnderFoot& how = *g_foot_ground;
+    m_until = Device.fTimeGlobal + (m_contact.ground ? how.asks_object : how.asks_level + how.asks_level_more * share);
     return m_contact;
 }

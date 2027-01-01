@@ -91,8 +91,10 @@ TEST(world, a_changed_setting_of_the_picture_is_named)
         for (CCC_Integer& command : commands)
             Console->AddCommand(&command);
 
+        const xr_vector<pcstr> of_renderer{"r__rtao", "r2_sun_quality"};
         PictureSettings settings;
-        settings.Remember();
+        CHECK(!settings.Changed().empty());
+        settings.Remember(of_renderer);
         CHECK(settings.Changed().empty());
 
         density = 4;
@@ -109,7 +111,7 @@ TEST(world, a_changed_setting_of_the_picture_is_named)
         CHECK(settings.Changed().empty());
 
         quality = 2;
-        settings.Remember();
+        settings.Remember(of_renderer);
         CHECK(settings.Changed().empty());
     }
     xr_delete(Console);

@@ -62,7 +62,7 @@ attribute, to the triangle's linear field of it (Hoppe's attribute quadric, its 
 triangle's area; a seam (a material, a texture set's mirroring) keeps its sides apart; a border line, open or a seam, is
 held to its line at twice its length (the cluster builder's weight); a degree over 24 costs 0.5 a triangle. Positions
 are scaled so the mean triangle is a quarter of a unit across, the weights read against that: a normal 1, a tangent frame
-1/16, a colour 1/16 (the hemisphere term), a texture set one over 128 of its mean triangle in texture space. The link
+1/16, a colour 1/16 (the hemisphere term), a texture set one over 8 of its mean triangle in texture space. The link
 condition (a position next to both ends of the edge is the far corner of one of its triangles) keeps the surface a
 manifold; a collapse that would turn a triangle over or move a locked position is never taken.
 
@@ -70,9 +70,26 @@ manifold; a collapse that would turn a triangle over or move a locked position i
 the cost picks the kept end. The level's vertices carry baked light - the hemisphere term in the normal's fourth byte, the
 lightmap's coordinates, the vertex colours - that a moved vertex would have to interpolate, and every level reuses the
 level's own vertex buffer: only its indices are new (the hierarchy of Cordon is 21.5 MB, with optimal placement it would
-have been over 100 MB of new vertices). The error of a simplification is measured, not estimated: each removed position's
-distance to the triangles round the position it went into (the one-sided Hausdorff distance over a neighbourhood, an
-upper bound of the true one), in metres.
+have been over 100 MB of new vertices).
+
+**The error of a level** (`da_mesh_deviation.h`). What the cut decides by is measured against the mesh itself, never
+against the level before and never by what the simplifier believes: a roof's sheet that has gone, a picture that has slid
+over a shutter are errors as a wall that has moved is. Both ways, in metres, the largest of:
+
+- how far the mesh's own points - the middle of every triangle and every vertex - are from the nearest triangle of the
+  level that faces their way: what is missing. A point counts no more than the width of the piece it belongs to (the
+  second of the three extents of what hangs together by position: a plank's width, a wire's thickness), for a piece that
+  has gone is no more than itself missing. Every level up keeps every second of the points;
+- how far seven places of each of the level's triangles are from the nearest triangle of the mesh that faces their way:
+  what is there and should not be;
+- at the same places, how far the picture there is from the picture of the mesh, as a length on the surface, at half its
+  value, and how much the normal has turned (a full turn a fifth of the triangle's size); neither more than the
+  triangle's own size, and of pieces that lie on each other the most alike counts.
+
+The group's error is never under its children's. Of every eighth visual of Jupiter, 2010 coarse clusters, none has
+geometry twice as far off as it says; before 1.7.1 the measure looked at the removed vertices alone, round the place they
+went to, and 28 were up to five metres worse than they said (a gate's panel, wires, a roof's sheets), 624 had their
+pictures metres away. The coarse cut is the dearer by 2% of its triangles at 3 cm and 5% at 10 cm.
 
 ## The level
 
@@ -149,7 +166,7 @@ up to eight levels, each half of the last, down to 24 triangles: past the fourth
 kept apart, as such a level is for a model of a few pixels. The effect chooses the level itself (`da_autolod_levels`).
 
 **Screen sizes.** The full level's is 2; a level's is where its deviation covers `r__autolod_px` pixels of a 1920 x 1080
-view of 90 degrees: 1.7778 R / max(0.01 m, 960 deviation / pixels + R), R the bounding sphere's radius, never over half
+view of 90 degrees ("The error of a level" is how it is measured): 1.7778 R / max(0.01 m, 960 deviation / pixels + R), R the bounding sphere's radius, never over half
 the last level's. A model's size on the screen is its sphere's diameter over the view's smaller extent; it takes the
 coarsest level whose size it still reaches (a coarser one only a twentieth under it: the dead band against a model
 standing on a threshold). The pixels are 2 by default: the shipped reducers set 8 to 12 against an estimate of the

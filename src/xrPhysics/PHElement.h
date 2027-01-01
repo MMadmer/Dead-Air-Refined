@@ -2,6 +2,7 @@
 
 #include <array>
 
+#include "Bearers.h"
 #include "ContactEvents.h"
 #include "PHDefs.h"
 #include "PHElementShape.h"
@@ -55,14 +56,13 @@ class CPHElement : public CPhysicsElement, public CPHSynchronize
         flAnimated = 1 << 5, // stands where its bone does, and its velocities are only told
         flLed = 1 << 6, // goes where Lead() tells it
         flStands = 1 << 7, // the body sleeps and mXFORM is where it stands
-        flWeightless = 1 << 8,
     };
 
     Solver::BodyId m_body{Solver::BodyId::none};
     Solver::Mass m_mass;
     Solver::Mass m_whole_mass; // of the body: with what it carries
     Solver::Air m_air;
-    SAllDDOParams m_rest{worldDisablingParams.objects_params};
+    SAllDDOParams m_rest{g_free_bodies_rest->usual};
     Kept m_kept;
     std::array<Pose, 2> m_poses{}; // the later one last
     SHAPE_STORAGE m_shapes;
@@ -74,6 +74,7 @@ class CPHElement : public CPhysicsElement, public CPHSynchronize
     CPHShell* m_shell{};
     CPHFracturesHolder* m_fractures_holder{};
     Flags16 m_flags{};
+    Bearers m_bearers;
     // Wind on the body: sampled from the environment a few times a second, applied every step.
     Fvector m_wind_ms{};
     float m_wind_stamp{-1.f};
@@ -156,10 +157,11 @@ public:
     void Update(); // called update CL visual influence
 
     // Dynamics
-    void SetAirResistance(float linear = default_k_l, float angular = default_k_w) override;
+    void SetAirResistance(float linear = g_free_bodies->air, float angular = g_free_bodies->turn_air) override;
     void GetAirResistance(float& linear, float& angular) override;
-    void set_DynamicLimits(float l_limit = default_l_limit, float w_limit = default_w_limit) override;
-    void set_DynamicScales(float l_scale = default_l_scale, float w_scale = default_w_scale) override;
+    void set_DynamicLimits(
+        float l_limit = g_free_bodies->fastest, float w_limit = g_free_bodies->fastest_turn) override;
+    void set_DynamicScales(float l_scale = g_free_bodies->slowed, float w_scale = g_free_bodies->turn_slowed) override;
     void applyImpact(const SPHImpact& impact);
     // `pos` is in the frame of the bone `id`.
     void applyImpulseTrace(const Fvector& pos, const Fvector& dir, float val, const u16 id) override;
@@ -190,8 +192,8 @@ public:
     void set_LinearVel(const Fvector& velocity) override;
     void set_AngularVel(const Fvector& velocity) override;
     void GetPointVel(Fvector& res_vel, const Fvector& point) const override;
-    void set_ApplyByGravity(bool flag) override;
-    bool get_ApplyByGravity() override { return !m_flags.test(flWeightless); }
+    void set_ApplyByGravity(bool flag, const void* by) override;
+    bool get_ApplyByGravity() override { return !m_bearers.any(); }
 
     // Net
     void get_State(SPHNetState& state) override;

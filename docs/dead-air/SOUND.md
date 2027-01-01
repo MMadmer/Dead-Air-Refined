@@ -96,7 +96,9 @@ emitter moves on, those that are due look for their ways side by side on the job
 rooms glide, the voices are given out, the mixer gets its frame, the sounds the NPCs hear are told.
 
 What plays is under one lock, `update_lock`: the NPCs' sound players start sounds from tasks that run side by side, and
-the main thread may pause them while the update runs. The update takes it twice, each time for as long as it goes through
+the main thread may pause them while the update runs. Who holds the clock of the game and its sounds stands in one list
+(`pauseMngr`, `xrCore/FTimer.h`): each claims them under a name of his own through `Device.Pause` and lets go of his own
+hold alone; a sound keeps nothing but when it began, and is held by whoever has come after. The update takes it twice, each time for as long as it goes through
 the sounds once. In between it casts its rays - by the places the sounds and the listener had at its beginning - under
 `world_lock`, which is of the scenes and what stands in them and is wanted by a level that loads, never by a sound that
 starts. Whoever hears a sound is told when both are free. Whoever needs both takes `world_lock` first.
@@ -180,7 +182,7 @@ from 12 m/s, so walking detunes nothing, and what is put somewhere else does not
 **Through the walls.** A ray from the listener to the source collects every face it meets; a wall takes what its
 material says of a sheet of it (`GameMtlLib.cpp`: absorption, transmission and scattering by the material's name), and
 6 dB more with every doubling of its thickness past a quarter of a metre. Of a large source several points are looked
-at, one more at every look. The game's constants bound the loss: however thick the walls, no more than two and a half
+at, one more at every look. `[engine_sound_walls]` of `configs\engine\sound_walls.ltx` bounds the loss: however thick the walls, no more than two and a half
 times the decibels of `[sound] occlusion_scale` and the highs of `snd_occlusion_hf` go, so that somebody behind a wall
 is still there. Passable materials - a crown, a bush, an invisible wall - are nothing. What the level's author drew to muffle (`level.som`) counts
 for the volume as before.
@@ -335,7 +337,8 @@ A sound of type `st_Music` is always on a bus of the music, any other never; wit
 **A volume** is the product of the table's (`volume`, decibels), the player's for this bus (`slider`) and those of the
 bus it belongs to. `snd_volume_eff`, `snd_volume_music` and `snd_volume_menu` stand at the three roots, so with the new
 volumes at their full, where they are at first, everything is as loud as it was; the volume of the menu is that of the
-music for a player who has not set it yet. A change is a glide of a tenth of a second. A bus says besides
+music for a player who has not set it yet. A script of the game that turns the effects or the music down holds them
+(`xrSound/VolumeHold.h`): the player's number stays what it is, in the options and in `user.ltx`. A change is a glide of a tenth of a second. A bus says besides
 how much of the rooms is heard on its sounds, in the world (`room`) and without a place in it (`flat_room`), and how much
 one playing may differ from the next in pitch and level (`vary_pitch`, `vary_level`): what is drawn goes by the number of
 the playing and is the same at every run of a scene. A looped sound does not vary.
@@ -370,12 +373,15 @@ ricochets, replies, the weather's random sounds, the music of a level - the next
 
 **The states.** What the game is in for a while changes the mix as a whole: `[state_<name>]` says how loud a bus is in it
 and how much is left of its tones above 5 kHz (`bus_<name> = share, highs`, `others` for the rest of the effects), and how
-long it comes and goes (`enter`, `leave`). `[mix] states` lists them, sixteen at most. The game goes into four by itself:
+long it comes and goes (`enter`, `leave`). `[mix] states` lists them, sixteen at most. The game goes into five by itself:
 `stunned` for as long as a blast close by has a hold of the player, `psi` as deep as the psi effect has got beyond the first
-30 %, which may last for days, `pause` while the world is held, and `talk`. The table of the game has none of them, so the standard mode sounds as it always has; the official module of the
-new mode brings all four (`sounds\dead_air_refined.sndmix`). Whoever turns a state on is its owner
+30 %, which may last for days, `pause` while the world is held, `talk`, and `breath` for as long as the player holds his
+for an aim. The table of the game has only the last of them, so the standard mode sounds as it always has; the official
+module of the new mode brings the other four (`sounds\dead_air_refined.sndmix`). The player tells the mix what he is in
+anew every frame, and the volume scripts turn (`level.set_snd_volume`) is nobody's but theirs: a script that reads it to
+give it back later reads what scripts have set, never a moment of a shock or of a held breath. Whoever turns a state on is its owner
 (`ISoundManager::set_state(state, owner, share)`): of several owners the one who wants the most of it has it, and several
-states at once are multiplied. A level takes its states with it when it is left. The filter of a bus is the filter of
+states at once are multiplied. A level takes its states with it when it is left, and what its scripts have turned down. The filter of a bus is the filter of
 each of its voices, on top of what the walls and the air took, so it costs what one voice's costs, once each, and nothing
 where a state has none.
 

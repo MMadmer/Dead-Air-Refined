@@ -5,24 +5,45 @@
 #include "xrInterface/Views/Pda/UIMapSpots.h"
 #include "xrInterface/Views/Pda/UIMap.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
+#include <array>
 
 namespace
 {
 constexpr u16 NoNode = ui::MarkLook::Nothing;
 
+struct MapPointersData
+{
+    std::array<float, 3> distances;
+    std::array<u32, 4> alphas; // one more than the distances: of everything farther
+    float places_of_unit;
+    void Read(const Tuning::Section& in)
+    {
+        in(distances, "distances");
+        in(alphas, "alphas", 0, 255);
+        in(places_of_unit, "places_of_unit", 1.f);
+    }
+};
+const Tuning::Table<MapPointersData> g_map_pointers{"engine_map_pointers"};
+
 // The closer the target is, the more solid is its pointer.
 u32 PointerAlpha(const float distance)
 {
-    if (distance < 10.f)
-        return 255;
-    if (distance < 50.f)
-        return 200;
-    return distance < 100.f ? 150 : 100;
+    const MapPointersData& look = *g_map_pointers;
+    for (size_t i = 0; i < look.distances.size(); ++i)
+        if (distance < look.distances[i])
+            return look.alphas[i];
+    return look.alphas.back();
 }
 
-// A quarter of a unit is no move: who walks on a map of the whole Zone does not have it drawn anew at every step.
-Fvector2 QuarterOf(const Fvector2& place) { return {floorf(place.x * 4.f + 0.5f) / 4.f, floorf(place.y * 4.f + 0.5f) / 4.f}; }
+// A small part of a unit is no move: who walks on a map of the whole Zone does not have it drawn anew at every step.
+Fvector2 NearestPlace(const Fvector2& place)
+{
+    const float parts = g_map_pointers->places_of_unit;
+    return {floorf(place.x * parts + 0.5f) / parts, floorf(place.y * parts + 0.5f) / parts};
+}
 } // namespace
 
 bool MapSpotsView::Seen::operator==(const Seen& other) const
@@ -109,7 +130,7 @@ void MapSpotsView::ShowHere(const ui::MarkView& mark, const ui::MarkLook& look)
 {
     // A map that turns is a circle until it is drawn: only then it takes the proportions of the screen.
     const Fvector2 place = m_map.ConvertRealToLocal(mark.at, false);
-    const Fvector2 drawn = m_map.Heading() ? m_map.ConvertRealToLocal(mark.at, true) : QuarterOf(place);
+    const Fvector2 drawn = m_map.Heading() ? m_map.ConvertRealToLocal(mark.at, true) : NearestPlace(place);
 
     Frect box;
     if (BoxOf(look.spot, place, box) && m_map.IsRectVisible(box))

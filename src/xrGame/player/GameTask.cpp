@@ -55,6 +55,12 @@ u16 ObjectOfStory(const shared_str& name)
     return u16(-1);
 }
 
+void FindFunction(const shared_str& name, luabind::functor<bool>& function)
+{
+    if (!GEnv.ScriptEngine->functor(name.c_str(), function))
+        Msg("! Cannot find script function described in task objective [%s]", name.size() ? name.c_str() : "");
+}
+
 // A script may make a task before it gives it, and where no level is up.
 void TellTasksChanged()
 {
@@ -230,6 +236,12 @@ MapLocationId CGameTask::LinkedMapLocation()
     return Objective(m_active_objective).LinkedMapLocation();
 }
 
+bool CGameTask::HasMark(const MapLocationId mark) const
+{
+    return m_linked_map_location == mark ||
+        std::ranges::any_of(m_Objectives, [mark](const SGameTaskObjective& step) { return step.m_linked_map_location == mark; });
+}
+
 void SGameTaskObjective::CreateMapLocation(bool on_load)
 {
     if (m_map_object_id == u16(-1) || m_map_location.size() == 0)
@@ -238,14 +250,11 @@ void SGameTaskObjective::CreateMapLocation(bool on_load)
     }
 
     CMapManager& maps = Level().MapManager();
-    CMapLocation* location;
-    if (on_load)
-    {
-        location = maps.Locations().FindOf(m_map_object_id, [&](const CMapLocation& other) {
-            return other.Type() == m_map_location && other.OwnerTask() == m_parent->m_ID;
-        });
-    }
-    else
+    // A save keeps the marks of the steps without the steps: one that is made again takes its mark over.
+    CMapLocation* location = !m_parent ? nullptr : maps.Locations().FindOf(m_map_object_id, [&](const CMapLocation& other) {
+        return other.Type() == m_map_location && other.OwnerTask() == m_parent->m_ID && !m_parent->HasMark(other.Id());
+    });
+    if (!location && !on_load)
     {
         location = maps.Find(maps.AddMapLocation(m_map_location, m_map_object_id));
         if (location && m_parent)
@@ -357,8 +366,9 @@ bool SGameTaskObjective::CheckInfo(const xr_vector<shared_str>& infos) const
 bool SGameTaskObjective::CheckFunctions(const task_state_functors& functions) const
 {
     bool over = false;
-    for (const luabind::functor<bool>& function : functions)
+    for (size_t i = 0; i < functions.size(); ++i) // a function may add another one
     {
+        const luabind::functor<bool>& function = functions[i];
         if (function.is_valid())
             over = function(m_parent->m_ID.c_str());
         if (!over)
@@ -369,8 +379,9 @@ bool SGameTaskObjective::CheckFunctions(const task_state_functors& functions) co
 
 void SGameTaskObjective::CallAllFuncs(const task_state_functors& functions)
 {
-    for (const luabind::functor<bool>& function : functions)
+    for (size_t i = 0; i < functions.size(); ++i) // a function may add another one
     {
+        const luabind::functor<bool>& function = functions[i];
         if (function.is_valid())
             function(m_parent->m_ID.c_str());
     }
@@ -429,30 +440,45 @@ void SGameTaskObjective::AddCompleteInfo_script(pcstr str)
     m_infos.complete.emplace_back(str);
     TellTasksChanged();
 }
-void SGameTaskObjective::AddCompleteFunc_script(pcstr str) { m_function_names.complete.emplace_back(str); }
+void SGameTaskObjective::AddCompleteFunc_script(pcstr str)
+{
+    AddFunction(m_function_names.complete, m_complete_functions, str);
+}
 
 void SGameTaskObjective::AddOnCompleteInfo_script(pcstr str) { m_infos.on_complete.emplace_back(str); }
-void SGameTaskObjective::AddOnCompleteFunc_script(pcstr str) { m_function_names.on_complete.emplace_back(str); }
+void SGameTaskObjective::AddOnCompleteFunc_script(pcstr str)
+{
+    AddFunction(m_function_names.on_complete, m_on_complete_functions, str);
+}
 
 void SGameTaskObjective::AddFailInfo_script(pcstr str)
 {
     m_infos.fail.emplace_back(str);
     TellTasksChanged();
 }
-void SGameTaskObjective::AddFailFunc_script(pcstr str) { m_function_names.fail.emplace_back(str); }
+void SGameTaskObjective::AddFailFunc_script(pcstr str)
+{
+    AddFunction(m_function_names.fail, m_fail_functions, str);
+}
 
 void SGameTaskObjective::AddOnFailInfo_script(pcstr str) { m_infos.on_fail.emplace_back(str); }
-void SGameTaskObjective::AddOnFailFunc_script(pcstr str) { m_function_names.on_fail.emplace_back(str); }
+void SGameTaskObjective::AddOnFailFunc_script(pcstr str)
+{
+    AddFunction(m_function_names.on_fail, m_on_fail_functions, str);
+}
+
+void SGameTaskObjective::AddFunction(xr_vector<shared_str>& names, task_state_functors& functions, pcstr name)
+{
+    FindFunction(names.emplace_back(name), functions.emplace_back());
+    TellTasksChanged();
+}
 
 void SGameTaskObjective::FindFunctions()
 {
     const auto find = [](const xr_vector<shared_str>& names, task_state_functors& functions) {
         functions.resize(names.size());
         for (size_t i = 0; i < names.size(); ++i)
-        {
-            if (!GEnv.ScriptEngine->functor(names[i].c_str(), functions[i]))
-                Msg("! Cannot find script function described in task objective [%s]", names[i].size() ? names[i].c_str() : "");
-        }
+            FindFunction(names[i], functions[i]);
     };
     find(m_function_names.complete, m_complete_functions);
     find(m_function_names.fail, m_fail_functions);
@@ -461,18 +487,18 @@ void SGameTaskObjective::FindFunctions()
     TellTasksChanged();
 }
 
+const TASK_ID& SGameTaskKey::task_id() const { return game_task->m_ID; }
+
 void SGameTaskKey::save(IWriter& stream)
 {
-    R_ASSERT(task_id == game_task->m_ID);
-    save_data(task_id, stream);
+    save_data(game_task->m_ID, stream);
     game_task->save(stream);
 }
 
 void SGameTaskKey::load(IReader& stream)
 {
     game_task = xr_new<CGameTask>();
-    load_data(task_id, stream);
-    game_task->m_ID = task_id;
+    load_data(game_task->m_ID, stream);
     game_task->load(stream);
 }
 

@@ -21,15 +21,35 @@
 #include "player/ParkourAct.h"
 #include "xrCDB/xr_area.h"
 #include "xrEngine/CameraBase.h"
+#include "xrCore/Tuning.h"
 
 extern float g_hud_mirror;
 extern int g_parkour_dbg;
 
 namespace
 {
-constexpr pcstr throat_bone = "bip01_neck", pelvis_bone = "bip01_pelvis";
-constexpr float walks_off_after = 0.2f; // seconds after the man is let go of
-constexpr float before_the_wound = 0.3f; // metres: from there the blade is followed into the body
+// configs\engine\knife_kill.ltx
+struct KnifeKillData
+{
+    u32 looks_every;
+    float looks_level, around;
+    shared_str throat, hips;
+    float ground_from, blade_from, walks_off_after, pulls_out;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(looks_every, "looks_every");
+        in(looks_level, "looks_level", EPS_L, 1.f);
+        in(around, "around", 0.f);
+        in(throat, "throat");
+        in(hips, "hips");
+        in(ground_from, "ground_from");
+        in(blade_from, "blade_from");
+        in(walks_off_after, "walks_off_after");
+        in(pulls_out, "pulls_out");
+    }
+};
+const Tuning::Table<KnifeKillData> g_knife_kill{"engine_knife_kill"};
 
 Fvector place_of(CEntityAlive& man, u16 bone)
 {
@@ -72,14 +92,14 @@ std::optional<CActor::Prey> CActor::LookForPrey()
 {
     const Fvector& eye = cam_FirstEye()->pose.position;
     Fvector ahead = flat(LookCamera().pose.forward());
-    if (ahead.magnitude() < 0.2f)
+    if (ahead.magnitude() < g_knife_kill->looks_level)
         return {};
     ahead.normalize();
 
     std::optional<Prey> best;
     float nearest = flt_max;
     xr_vector<IGameObject*> around;
-    Level().ObjectSpace.GetNearest(around, Position(), m_knife_kills.reach + 1.f, this);
+    Level().ObjectSpace.GetNearest(around, Position(), m_knife_kills.reach + g_knife_kill->around, this);
     for (IGameObject* object : around)
     {
         KnifePrey* const found = knife_prey(*object);
@@ -89,7 +109,7 @@ std::optional<CActor::Prey> CActor::LookForPrey()
         if (std::abs(man.Position().y - Position().y) > m_knife_kills.steps)
             continue;
         IKinematics& skeleton = *smart_cast<IKinematics*>(man.Visual());
-        const u16 neck = skeleton.LL_BoneID(throat_bone), hips = skeleton.LL_BoneID(pelvis_bone);
+        const u16 neck = skeleton.LL_BoneID(g_knife_kill->throat), hips = skeleton.LL_BoneID(g_knife_kill->hips);
         if (neck == BI_NONE || hips == BI_NONE)
             continue;
         const Fvector throat = place_of(man, neck);
@@ -158,12 +178,12 @@ std::optional<CActor::KillPlan> CActor::PlanKill(float chance, pcstr& why)
             if (plan.mirrored)
                 from_hips.x = -from_hips.x;
             plan.his.transform_dir(from_hips);
-            plan.his.c.sub(place_of(man, smart_cast<IKinematics*>(man.Visual())->LL_BoneID(pelvis_bone)), from_hips);
+            plan.his.c.sub(place_of(man, smart_cast<IKinematics*>(man.Visual())->LL_BoneID(g_knife_kill->hips)), from_hips);
         }
         Fvector there = plan.his.c;
         there.mad(prey->way, -kill->distance);
         there.y = man.Position().y;
-        constexpr float over = 0.8f;
+        const float over = g_knife_kill->ground_from;
         collide::rq_result ground;
         if (!Level().ObjectSpace.RayPick(Fvector{there.x, there.y + over, there.z}, {0.f, -1.f, 0.f},
                 over + m_knife_kills.steps, collide::rqtStatic, ground, this))
@@ -185,8 +205,7 @@ std::optional<CActor::KillPlan> CActor::PlanKill(float chance, pcstr& why)
 
 bool CActor::MayKillByKnife()
 {
-    constexpr u32 every = 100;
-    if (Device.dwTimeGlobal - m_kill_looked >= every)
+    if (Device.dwTimeGlobal - m_kill_looked >= g_knife_kill->looks_every)
     {
         m_kill_looked = Device.dwTimeGlobal;
         pcstr why;
@@ -244,7 +263,7 @@ bool CActor::KillByKnife(const CWeaponKnife* struck_with)
         g_player_hud->body_play(m_knife_kills.hands.c_str(), kill->hands.c_str(), m_act.seconds, 0.f, knife->HudSection());
     if (g_parkour_dbg)
         Msg("~ [knife] %s: [%s], neck %.2f, the ground %.2f higher", kill->name.c_str(), man.cName().c_str(),
-            place_of(man, smart_cast<IKinematics*>(man.Visual())->LL_BoneID(throat_bone)).y - man.Position().y, m_act.higher);
+            place_of(man, smart_cast<IKinematics*>(man.Visual())->LL_BoneID(g_knife_kill->throat)).y - man.Position().y, m_act.higher);
     AnswerMovement(m_movement.Follow(SenseMovement()));
     return true;
 }
@@ -271,7 +290,7 @@ void CActor::GoOnKilling(u32 wish)
     const bool lost = !prey && m_act.time < kill.lets_go;
     if (KnifePrey* const gone = lost ? prey_of(m_act.prey) : nullptr)
         PullKnifeOut(gone->body());
-    const bool walks_off = (wish & mcAnyMove) && m_act.time > kill.lets_go + walks_off_after;
+    const bool walks_off = (wish & mcAnyMove) && m_act.time > kill.lets_go + g_knife_kill->walks_off_after;
     Fvector feet;
     m_act.from.transform_tiny(feet, m_act.off * m_act.Late());
     if (lost || walks_off || m_act.Share() >= 1.f)
@@ -297,7 +316,7 @@ void CActor::StickKnife(KnifePrey& prey)
     way.normalize_safe();
     // The blade stops the wound it sits in: the blood comes as it leaves.
     const bool splash = Level().m_gore->rules().stab.empty();
-    knife->StickInto(Fvector(wound).mad(way, -before_the_wound), way, !m_act.heard, splash);
+    knife->StickInto(Fvector(wound).mad(way, -g_knife_kill->blade_from), way, !m_act.heard, splash);
     man.character_physics_support()->stabs()->strike(stab);
 }
 
@@ -313,7 +332,7 @@ void CActor::PullKnife(CEntityAlive& man)
     Fmatrix().mul_43(man.XFORM(), smart_cast<IKinematics*>(man.Visual())->LL_GetTransform(stab.bone)).transform_tiny(wound, stab.at);
     way.sub(wound).normalize_safe();
     man.character_physics_support()->stabs()->open(stab, way);
-    GamepadFeel::KnifeBlow(0.5f);
+    GamepadFeel::KnifeBlow(g_knife_kill->pulls_out);
 }
 
 void CActor::PullKnifeOut(CEntityAlive& man)

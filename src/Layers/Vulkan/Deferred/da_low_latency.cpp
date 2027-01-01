@@ -57,10 +57,10 @@ const struct da_low_latency_registrar
 
 da_low_latency_support da_low_latency_supported()
 {
-    if (da_streamline_reflex())
-        return da_low_latency_support::boost;
-    return HW.native.antiLag ? da_low_latency_support::on : da_low_latency_support::none;
+    return da_streamline_reflex() ? da_low_latency_support::boost : da_low_latency_support::on;
 }
+
+bool da_low_latency_ours() { return ps_r__low_latency && !HW.native.antiLag && !da_streamline_reflex(); }
 
 void da_low_latency_frame_marker(IRender::FrameMarker marker)
 {

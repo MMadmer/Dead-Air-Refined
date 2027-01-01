@@ -148,7 +148,7 @@ CSE_Abstract* CALifeSimulatorBase::spawn_item(LPCSTR section, const Fvector& pos
     CSE_ALifeItemWeapon* weapon = smart_cast<CSE_ALifeItemWeapon*>(dynamic_object);
     if (weapon)
     {
-        weapon->a_elapsed = weapon->get_ammo_magsize();
+        weapon->set_ammo_elapsed(weapon->get_ammo_magsize());
         weapon->m_condition_type = 0;
     }
 

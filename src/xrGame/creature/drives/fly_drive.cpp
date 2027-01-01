@@ -18,12 +18,71 @@
 #include "object/Entity.h"
 #include "object/GameObject.h"
 #include "xrNav/Path.h"
+#include "creature/drives/drives_data.h"
 
 namespace
 {
-constexpr float comes_to_end = .75f; // m
-constexpr float gap_of_ways = .3f; // s, without a way: another one may be on its way to it
-constexpr float perch_delay = 3.f; // s
+// configs\engine\creature_drives.ltx; metres, seconds and radians
+struct FlyData
+{
+    float thrust;
+    float thrust_least;
+    float speed;
+    float speed_least;
+    float turn;
+    float turn_least;
+    float low_height;
+    float height;
+    float weight;
+    float upkeep;
+    float lift;
+    float steepest_bank;
+    float turn_time;
+    float climb;
+    float steepest;
+    float slowest_most;
+    float dive;
+    float half_height;
+    float comes_to_end;
+    float way_lost_for;
+    float perch_delay;
+    float flies_high_from;
+    float hangs_under;
+    float hangs_within;
+    float seat_within;
+    float leans_at;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(thrust, "thrust");
+        in(thrust_least, "thrust_least", EPS_L);
+        in(speed, "speed");
+        in(speed_least, "speed_least", EPS_L);
+        in(turn, "turn");
+        in(turn_least, "turn_least", EPS_L);
+        in(low_height, "low_height");
+        in(height, "height");
+        in(weight, "weight");
+        in(upkeep, "upkeep");
+        in(lift, "lift");
+        in(steepest_bank, "steepest_bank");
+        in(turn_time, "turn_time");
+        in(climb, "climb");
+        in(steepest, "steepest");
+        in(slowest_most, "slowest_most");
+        in(dive, "dive");
+        in(half_height, "half_height");
+        in(comes_to_end, "comes_to_end");
+        in(way_lost_for, "way_lost_for");
+        in(perch_delay, "perch_delay");
+        in(flies_high_from, "flies_high_from");
+        in(hangs_under, "hangs_under");
+        in(hangs_within, "hangs_within");
+        in(seat_within, "seat_within");
+        in(leans_at, "leans_at", EPS_L);
+    }
+};
+const Tuning::Table<FlyData> g_fly{"engine_drives_fly"};
 } // namespace
 
 void FlyDrive::load(pcstr section)
@@ -31,27 +90,27 @@ void FlyDrive::load(pcstr section)
     const auto number = [section](pcstr key, const float usual) {
         return pSettings->read_if_exists<float>(section, key, usual);
     };
-    const float thrust = std::max(number("fly_thrust", 8.f), 1.f);
+    const float thrust = std::max(number("fly_thrust", g_fly->thrust), g_fly->thrust_least);
     m_flight.body.model = {
-        .fastest = std::max(number("fly_speed", 10.f), 1.f),
+        .fastest = std::max(number("fly_speed", g_fly->speed), g_fly->speed_least),
         .slowest = std::max(number("fly_slowest_speed", 0.f), 0.f),
         .thrust = thrust,
         .brake = thrust,
-        .weight = .5f * thrust,
-        .upkeep = .2f,
-        .turn = {.still = std::max(number("fly_turn", 2.5f), .1f)},
-        .lift = 2.f * Nav::FlightModel::gravity,
-        .steepest_bank = 1.f,
-        .turn_time = .15f,
-        .climb = {.still = 1.5f},
-        .steepest = .9f,
+        .weight = g_fly->weight * thrust,
+        .upkeep = g_fly->upkeep,
+        .turn = {.still = std::max(number("fly_turn", g_fly->turn), g_fly->turn_least)},
+        .lift = g_fly->lift * Nav::FlightModel::gravity,
+        .steepest_bank = g_fly->steepest_bank,
+        .turn_time = g_fly->turn_time,
+        .climb = {.still = g_fly->climb},
+        .steepest = g_fly->steepest,
     };
     Nav::FlightModel& model = m_flight.body.model;
-    model.slowest = std::min(model.slowest, .9f * model.fastest);
-    model.dive_speed = 1.5f * model.fastest;
+    model.slowest = std::min(model.slowest, g_fly->slowest_most * model.fastest);
+    model.dive_speed = g_fly->dive * model.fastest;
 
-    m_low = std::max(number("fly_low_height", 1.2f), 0.f);
-    m_height = std::max(number("fly_height", 6.f), m_low);
+    m_low = std::max(number("fly_low_height", g_fly->low_height), 0.f);
+    m_height = std::max(number("fly_height", g_fly->height), m_low);
     m_perch_range = number("perch_range", 0.f);
 
     if (pSettings->line_exist(section, "fly_sound"))
@@ -79,7 +138,7 @@ void FlyDrive::begin(const bool flies)
     float heading, pitch, bank;
     body.XFORM().getHPB(heading, pitch, bank);
     m_flight.body.place(place, heading, 0.f, flies ? m_flight.body.model.slowest : 0.f);
-    m_flight.begin({body.Radius(), body.Radius() / 2.f}, flies);
+    m_flight.begin({body.Radius(), body.Radius() * g_fly->half_height}, flies);
     m_comes_down = false;
     m_rests = false;
     m_rested = 0.f;
@@ -135,7 +194,7 @@ void FlyDrive::update()
         m_looks_for_perch = flt_max;
     }
     else
-        m_looks_for_perch = m_rested + perch_delay;
+        m_looks_for_perch = m_rested + g_fly->perch_delay;
 }
 
 Fvector FlyDrive::follow(const float dt)
@@ -165,7 +224,7 @@ void FlyDrive::lead(const float dt)
     if (!way.goes_along_path())
     {
         m_rested += dt;
-        if (m_rested > gap_of_ways)
+        if (m_rested > g_fly->way_lost_for)
             rest();
         return;
     }
@@ -176,7 +235,7 @@ void FlyDrive::lead(const float dt)
     const Nav::FlightModel& model = m_flight.body.model;
     const Fvector& end = line.path().back().position;
     const float left = m_flight.body.now().position.distance_to_xz(end);
-    if (left <= std::max(comes_to_end, can_hang() ? 0.f : model.turn_radius(model.slowest)))
+    if (left <= std::max(g_fly->comes_to_end, can_hang() ? 0.f : model.turn_radius(model.slowest)))
     {
         const u32 passed = line.passed_point();
         line.passed_point() = u32(line.path().size()) - 1;
@@ -184,7 +243,7 @@ void FlyDrive::lead(const float dt)
         return;
     }
 
-    const bool high = left > 2.f * (m_height - m_low);
+    const bool high = left > g_fly->flies_high_from * (m_height - m_low);
     const float pace = way.old_desirable_speed();
     // High over its end there may be no room where there is a way to the end itself.
     if (!high)
@@ -203,7 +262,7 @@ void FlyDrive::rest()
     if (!m_rests)
     {
         m_rests = true;
-        m_looks_for_perch = perch_delay;
+        m_looks_for_perch = g_fly->perch_delay;
         if (!m_flight.sits())
         {
             const float height = ground(now.position).y + m_low;
@@ -215,7 +274,7 @@ void FlyDrive::rest()
                 m_stop = place;
         }
     }
-    else if (m_stop && now.speed < .5f && now.position.distance_to(*m_stop) < .5f)
+    else if (m_stop && now.speed < g_fly->hangs_under && now.position.distance_to(*m_stop) < g_fly->hangs_within)
     {
         m_stop.reset();
         m_flight.rest();
@@ -233,7 +292,7 @@ void FlyDrive::come_down(const bool down)
 
     const Fvector& here = m_flight.body.now().position;
     const xr_vector<Nav::PathPoint>& line = body.movement().path();
-    const bool ends_here = !line.empty() && here.distance_to_xz(line.back().position) < 2.f * m_height;
+    const bool ends_here = !line.empty() && here.distance_to_xz(line.back().position) < g_fly->seat_within * m_height;
     const Fvector seat = ends_here ? line.back().position : ground(here);
     m_flight.land_at(seat, {seat.x, seat.y + std::max(m_low, body.Radius()), seat.z});
 }
@@ -257,9 +316,8 @@ void FlyDrive::sound()
 Fmatrix FlyDrive::looking(const float yaw, const float pitch) const
 {
     // The slower it goes, the more it is held by its wings alone, and level.
-    constexpr float leans_at = 2.f; // m/s
     const Fvector hpb = m_flight.pose().hpb;
-    const float share = std::min(m_flight.speed() / leans_at, 1.f);
+    const float share = std::min(m_flight.speed() / g_fly->leans_at, 1.f);
     Fmatrix axes;
     axes.setHPB(-yaw, hpb.y * share - pitch, hpb.z * share);
     return axes;

@@ -1,5 +1,6 @@
-; What a new game adds to the relations of creatures\game_relations.ltx before the player has done anything
-; (xr_actor.actor_on_first_update, ui_mm_faction_select). dead_air_x64_relations.reset() returns to both.
+; What a new game adds to the relations of creatures\game_relations.ltx before the player has done anything is said by
+; the scripts that begin it (xr_actor.actor_on_first_update), and its save remembers it: dead_air_x64_relations.reset()
+; returns to that. The first two sections are what the stock scripts add, for a save made before it was remembered.
 
 [relation_to_player]                ; of a faction to the faction of the player
 bandit   = -900
@@ -11,7 +12,7 @@ freedom  = 50
 ecolog   = 25
 bandit   = 10
 
-[goodwill_to_player_survival]       ; the same in the survival mode, over the lines above
+[goodwill_to_player_survival]       ; added in the survival mode as a new game begins (ui_mm_faction_select)
 zombied  = -5000
 monolith = -5000
 

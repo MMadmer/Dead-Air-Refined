@@ -4,7 +4,20 @@
 #include "player/CameraFirstEye.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/xr_object.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/_quaternion.h"
+
+namespace
+{
+// configs\engine\player_view.ltx
+struct PlayerPointedViewData
+{
+    Fvector2 turn_speed;
+
+    void Read(const Tuning::Section& in) { in(turn_speed, "turn_speed"); }
+};
+const Tuning::Table<PlayerPointedViewData> g_player_pointed_view{"engine_player_pointed_view"};
+} // namespace
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -29,9 +42,10 @@ void CCameraFirstEye::UpdateLookat()
     if (fsimilar(yaw, xyz.y, EPS) && fsimilar(pitch, xyz.x, EPS))
         lookat_active = false;
 
-    yaw = angle_inertion_var(yaw, xyz.y, 1.0f, PI, PI, Device.fTimeDelta);
+    const Fvector2& speed = g_player_pointed_view->turn_speed;
+    yaw = angle_inertion_var(yaw, xyz.y, speed.x, speed.y, PI, Device.fTimeDelta);
 
-    pitch = angle_inertion_var(pitch, xyz.x, 1.0f, PI, PI, Device.fTimeDelta);
+    pitch = angle_inertion_var(pitch, xyz.x, speed.x, speed.y, PI, Device.fTimeDelta);
 }
 
 void CCameraFirstEye::Update(const Fvector& point, Fvector& noise_dangle)

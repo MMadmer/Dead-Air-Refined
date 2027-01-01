@@ -66,11 +66,11 @@ public:
     // This frame's state for everybody else (env::frame()).
     void Publish();
     void ForgetWorld() override;
-    shared_str SwitchCycle(const shared_str& cycle) override;
+    void LayCycle(const shared_str& cycle) override { weather.LayCycle(cycle); }
     // The next frame is of another moment: what falls and lies is there at once.
     void Jump() { m_game_ms = 0; }
     const effects::World& EffectsWorld() const override { return effects_world; }
-    Fvector BreezeAt(const Fvector& point) const override { return env::frame().wind.BreezeAt(point, 1.5f); }
+    Fvector BreezeAt(const Fvector& point) const override { return env::frame().wind.BreezeAt(point); }
     OpenWind TellOpenWind() const override;
     Fvector SunlightWay() const override;
 

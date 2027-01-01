@@ -44,8 +44,6 @@ constexpr u32 GAMEMTL_NONE_ID             = u32(-1);
 constexpr u32 GAMEMTL_NONE_IDX            = u16(-1);
 
 constexpr pcstr GAMEMTL_FILENAME          = "gamemtl.xr";
-// What a foot in the season's snow treads on; a library or a mod may have its own of this name.
-constexpr pcstr GAMEMTL_SNOW              = "materials\\snow";
 
 enum EGameMtlVersion : s32
 {
@@ -279,6 +277,9 @@ public:
         const auto it = GetMaterialIt(name);
         return it == materials.end() ? GAMEMTL_NONE_ID : (*it)->ID;
     }
+
+    // What a foot in the season's snow treads on; a library or a mod may have its own of this name.
+    [[nodiscard]] static pcstr SnowMaterialName();
 
     [[nodiscard]] SGameMtl* GetMaterial(pcstr name)
     {

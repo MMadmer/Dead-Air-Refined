@@ -1,0 +1,38 @@
+; The rain where the player stands: how much of it comes to him and how it is heard. What is seen of it is in
+; rain_sheet.ltx.
+;
+; The cover is asked for by rays that stay overhead. Their axis leans with the wind as the drops do, but never past
+; cover_slant, so that it reaches well over the roof of a hangar; the rays round it pass over a fence or a hedge across
+; the yard. What is long enough to find a tree at the edge of a marsh takes the rain away under the open sky.
+
+[engine_rain]
+fall_speed = 9                ; metres a second, the fall of a large drop: the wind leans it by its speed against this
+cover_wind = 0.55, 0.45       ; of the speed of the wind in a lull, and what a full gust adds
+cover_slant = 30              ; degrees the axis leans at most
+cover_spread = 0.47           ; the tangent of the angle between the axis and the rays round it
+cover_range = 20              ; metres up which a roof is looked for
+cover_above = 0.2             ; metres over the eye the rays begin
+cover_axis = 2                ; what the axis counts for, in rays
+crowns = 4                    ; passable things a ray goes through; behind more of them the sky counts as open
+crown_step = 0.05             ; metres past the face of such a thing it goes on from
+flake_visor_share = 0.3       ; of what rain would do a visor gets wet from snow
+drift_density = 0.6           ; the density of the falling snow a full drift adds
+
+; The rain is heard from the open sides round the listener and from the roof over him. The decibels a roof takes from a
+; sound tell how it rings: a sheet of metal or slate drums, concrete hardly does, and of two storeys next to nothing is
+; left.
+[engine_rain_sound]
+outside = ambient\rain        ; the recording of the open sides
+on_roof = ambient\rainonroof  ; that of the drops on the roof
+away = 25                     ; metres to where a side is heard from
+rise = 0.35                   ; the sine of how high that is
+of_a_side = 0.82              ; of the volume for each of the six sides: together they are as loud as the recording
+fades_out = 4                 ; times that way a side is heard for at all
+lowest_roof = 1.5             ; metres: the drops on a lower roof are heard from there
+roof_nearby = 3               ; metres; under a nearer roof the drops are as loud as they get
+roof_heard = 60               ; metres they are heard for at all
+roof_gain = 2                 ; times the volume
+drums = 12                    ; decibels a roof takes that still rings in full
+deadens = 2                   ; decibels of the drops' own for every one more
+silent = 0.003                ; of the volume: fainter drops are not played
+begins = 2                    ; times that they begin from

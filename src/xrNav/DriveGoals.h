@@ -14,8 +14,6 @@ namespace Nav
 class DriveGoals
 {
 public:
-    static constexpr float Same = 1.f; // metres
-
     // He asks again no sooner than after so many milliseconds.
     explicit constexpr DriveGoals(const u32 again) : m_pursuit(again) {}
 
@@ -40,7 +38,7 @@ public:
     {
         m_goal = m_first && second ? *second : first;
         m_is_there = m_is_there && leads_there();
-        return m_pursuit.look(agent, at, m_goal, Same, now, holds);
+        return m_pursuit.look(agent, at, m_goal, g_way_goals->same_place, now, holds);
     }
 
     // What is asked for now: a way to the first place from where he is,
@@ -120,7 +118,10 @@ private:
     bool m_nowhere{};
     bool m_is_there{};
 
-    static bool are_same(const Fvector& one, const Fvector& other) { return one.distance_to(other) <= Same; }
+    static bool are_same(const Fvector& one, const Fvector& other)
+    {
+        return one.distance_to(other) <= g_way_goals->same_place;
+    }
     // Until another way is known he has the old one, which ends elsewhere.
     [[nodiscard]] bool leads_there() const { return are_same(m_leads_to, m_goal); }
 };

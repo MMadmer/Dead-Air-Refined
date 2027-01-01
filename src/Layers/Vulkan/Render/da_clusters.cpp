@@ -34,7 +34,7 @@ using da_veg::GpuBuffer;
 using da_veg::make_buffer;
 
 // Raise when the hierarchy's builder or what is kept of its work changes.
-constexpr u32 kVersion = 4;
+constexpr u32 kVersion = 5;
 // The level is built in shares of about so many triangles, 32 at most: a share is a loader's work and a piece of the store,
 // so what is done of a level that is left early stays done.
 constexpr u32 kShareTris = 32 * 1024;

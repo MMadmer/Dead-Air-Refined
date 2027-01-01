@@ -26,6 +26,26 @@
 #include "base/xrMessages.h"
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_ALife_Items.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// Upgrades that make the turns of the view slower, where their sums are evened out.
+struct TurnUpgrades
+{
+    Fvector2 strong, middle, weak; // what one takes, and what it is divided by
+    float least;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(strong, "strong");
+        in(middle, "middle");
+        in(weak, "weak");
+        in(least, "least", 0.f, 1.f);
+    }
+};
+const Tuning::Table<TurnUpgrades> g_turn_upgrades{"engine_turn_upgrades"};
+} // namespace
 
 extern int g_normalize_mouse_sens;
 extern int g_normalize_upgrade_mouse_sens;
@@ -172,15 +192,16 @@ bool CInventoryItem::install_upgrade_impl(LPCSTR section, bool test)
             if (m_fControlInertionFactor < 0.f)
             {
                 float upgr_factor = pSettings->read_if_exists<float>(section, "control_inertion_factor", 1.0f);
-                if (abs(upgr_factor) > 1)
-                    upgr_factor /= 4;
-                else if (abs(upgr_factor) >= 0.5)
-                    upgr_factor /= 3;
-                else if (abs(upgr_factor) > 0.1)
-                    upgr_factor /= 2;
+                const float takes = _abs(upgr_factor);
+                if (takes > g_turn_upgrades->strong.x)
+                    upgr_factor /= g_turn_upgrades->strong.y;
+                else if (takes >= g_turn_upgrades->middle.x)
+                    upgr_factor /= g_turn_upgrades->middle.y;
+                else if (takes >= g_turn_upgrades->weak.x)
+                    upgr_factor /= g_turn_upgrades->weak.y;
 
                 m_fControlInertionFactor = 1.f + upgr_factor;
-                clamp(m_fControlInertionFactor, 0.1f, 1.f);
+                clamp(m_fControlInertionFactor, g_turn_upgrades->least, 1.f);
             }
         }
     }

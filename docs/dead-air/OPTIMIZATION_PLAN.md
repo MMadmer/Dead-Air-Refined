@@ -733,7 +733,7 @@ hands one requirement to the main list. A path search looks up its worker's acce
 **The game's Lua binding.** A bound function's record went from a tree of heap objects to one block, and a call that
 throws nothing sets up nothing.
 
-**Long ways.** A way farther than a slice of a search sees (`Nav::Search::Slice`, 8192 nodes) used to be one piece of work of
+**Long ways.** A way farther than a slice of a search sees (8192 nodes) used to be one piece of work of
 its frame: up to 65,500 nodes, then the plan, then every leg. By the measured 0.24 us a node that is 16 ms before the plan
 begins, and the frame waited for it. It is a slice a frame now, the plan one of them, and what a restrictor's border makes
 of the clusters it crosses is cut once for every way that minds it instead of once a plan. `nav_bench.lookups_paths_and_covers`

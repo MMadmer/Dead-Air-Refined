@@ -1,0 +1,19 @@
+; The camera of demo_record and demo_play.
+
+; The free camera. Its speeds are of [demo_record].
+[engine_demo_camera]
+help_font = ui_font_letterica18_russian ; the section of the font of the help under F1
+map_weather = map             ; the weather cycle a picture of the level's map is taken under
+smoothing = 0.3               ; of the way to what the hand asks the camera goes in a frame
+roll = 2                      ; the keys of the roll, of those of a turn
+pitch = 0.75                  ; of the turn up and down, of that to the sides
+mouse = 0.5                   ; of its movement
+pad = 0.05                    ; of the stick that turns the camera
+pad_slowest = 0.45            ; of the stick: under it the slowest speed
+pad_fast = 0.75               ; from it on the fast one
+pad_fastest = 0.9             ; and the fastest
+pad_dead = 0.35               ; of the stick that moves the camera: less is nothing
+
+; The camera led along a recorded way.
+[engine_demo_play]
+speed = 1.3                   ; of a recording an event of the level asks for

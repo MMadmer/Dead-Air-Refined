@@ -7,6 +7,7 @@
 
 #include "xrCommon/xr_fnv.h"
 #include "xrCore/Cpu.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 
@@ -14,10 +15,41 @@ namespace xray::profile
 {
 namespace
 {
-constexpr size_t FramesShown = 600;
-constexpr u32 RefreshEvery = 15; // frames, while the recording runs
-constexpr float FramesHeight = 72.f;
-constexpr size_t FramesSaved = 60;
+struct ProfilerLook
+{
+    Fvector2 window;
+    u32 frames_shown, frames_saved, refreshed_every;
+    float slow;
+    float frames_height, highest, lowest_bar;
+    float long_from, late_from;
+    std::array<float, 2> lines;
+    std::array<u32, 4> good_colour, late_colour, long_colour, line_colour, frame_colour;
+    float names;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(window, "window");
+        in(frames_shown, "frames_shown", 1);
+        in(frames_saved, "frames_saved", 1);
+        in(refreshed_every, "refreshed_every", 1);
+        in(slow, "slow");
+        in(frames_height, "frames_height", 1.f);
+        in(highest, "highest", EPS);
+        in(lowest_bar, "lowest_bar", 0.f, 1.f);
+        in(long_from, "long_from");
+        in(late_from, "late_from");
+        in(lines, "lines");
+        in(good_colour, "good_colour", 0, 255);
+        in(late_colour, "late_colour", 0, 255);
+        in(long_colour, "long_colour", 0, 255);
+        in(line_colour, "line_colour", 0, 255);
+        in(frame_colour, "frame_colour", 0, 255);
+        in(names, "names", 1.f);
+    }
+};
+const Tuning::Table<ProfilerLook> g_profiler_look{"engine_profiler"};
+
+ImU32 drawn_in(const std::array<u32, 4>& colour) { return IM_COL32(colour[0], colour[1], colour[2], colour[3]); }
 
 double ms_of(const u64 ticks) { return double(ticks) * 1000.0 / double(CPU::qpc_freq); }
 double ms_between(const u64 from, const u64 to) { return double(s64(to - from)) * 1000.0 / double(CPU::qpc_freq); }
@@ -69,6 +101,8 @@ private:
 };
 } // namespace
 
+ProfilerTool::ProfilerTool() : m_slow_ms(g_profiler_look->slow) {}
+
 ProfilerTool::~ProfilerTool() { record(false); }
 
 void ProfilerTool::on_tool_hidden() { record(false); }
@@ -89,7 +123,7 @@ void ProfilerTool::on_tool_frame()
     if (m_recording)
         follow();
 
-    ImGui::SetNextWindowSize({1100.f, 640.f}, ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize({g_profiler_look->window.x, g_profiler_look->window.y}, ImGuiCond_FirstUseEver);
     if (ImGui::Begin(tool_name(), &get_open_state(), get_default_window_flags()))
     {
         draw_menu();
@@ -115,8 +149,8 @@ void ProfilerTool::on_tool_frame()
 void ProfilerTool::follow()
 {
     m_frames = Engine.History.frames();
-    if (m_frames.size() > FramesShown)
-        m_frames.erase(m_frames.begin(), m_frames.end() - FramesShown);
+    if (const size_t shown = g_profiler_look->frames_shown; m_frames.size() > shown)
+        m_frames.erase(m_frames.begin(), m_frames.end() - shown);
     if (m_frames.empty())
         return;
 
@@ -133,7 +167,7 @@ void ProfilerTool::follow()
     }
     m_seen = last.number;
 
-    if (last.number % RefreshEvery == 0 && m_frames.size() > History::CardDelay)
+    if (last.number % g_profiler_look->refreshed_every == 0 && m_frames.size() > History::CardDelay)
         show(m_frames[m_frames.size() - 1 - History::CardDelay].number);
 }
 
@@ -177,8 +211,9 @@ void ProfilerTool::draw_menu()
     {
         const auto shown = std::find_if(m_frames.begin(), m_frames.end(), [this](const Frame& it) { return it.from == m_shown.from; });
         const size_t index = shown != m_frames.end() ? size_t(shown - m_frames.begin()) : m_frames.size() - 1;
-        const size_t first = index > FramesSaved / 2 ? index - FramesSaved / 2 : 0;
-        save(capture(Engine.History, {m_frames.data() + first, std::min(FramesSaved, m_frames.size() - first)}));
+        const size_t saved = g_profiler_look->frames_saved;
+        const size_t first = index > saved / 2 ? index - saved / 2 : 0;
+        save(capture(Engine.History, {m_frames.data() + first, std::min(saved, m_frames.size() - first)}));
     }
     ImGui::SetItemTooltip("Writes the frames around this one among the logs, for chrome://tracing or Perfetto");
     ImGui::Separator();
@@ -190,37 +225,36 @@ void ProfilerTool::draw_menu()
 
 void ProfilerTool::draw_frames()
 {
+    const ProfilerLook& look = *g_profiler_look;
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     const float width = std::max(ImGui::GetContentRegionAvail().x, 1.f);
-    ImGui::InvisibleButton("frames", {width, FramesHeight});
+    ImGui::InvisibleButton("frames", {width, look.frames_height});
     const bool hovered = ImGui::IsItemHovered(), clicked = ImGui::IsItemClicked();
     ImDrawList* draw = ImGui::GetWindowDrawList();
-    draw->AddRectFilled(origin, {origin.x + width, origin.y + FramesHeight}, ImGui::GetColorU32(ImGuiCol_FrameBg));
+    draw->AddRectFilled(origin, {origin.x + width, origin.y + look.frames_height}, ImGui::GetColorU32(ImGuiCol_FrameBg));
 
-    constexpr float Highest = 50.f; // ms
-    const float bar = width / float(FramesShown), mouse = ImGui::GetMousePos().x;
+    const float bar = width / float(look.frames_shown), mouse = ImGui::GetMousePos().x;
     const float start = origin.x + width - bar * float(m_frames.size());
     for (size_t i = 0; i < m_frames.size(); ++i)
     {
         const Frame& frame = m_frames[i];
         const float ms = float(ms_between(frame.from, frame.to));
-        const float height = std::clamp(ms / Highest, 0.02f, 1.f) * FramesHeight;
+        const float height = std::clamp(ms / look.highest, look.lowest_bar, 1.f) * look.frames_height;
         const float x = start + bar * float(i);
         const bool shown = frame.from == m_shown.from, under = hovered && mouse >= x && mouse < x + bar;
         const ImU32 colour = shown || under ? IM_COL32(255, 255, 255, 255) :
-            ms > 33.4f ? IM_COL32(220, 90, 70, 255) :
-            ms > 16.7f ? IM_COL32(210, 170, 80, 255) : IM_COL32(110, 170, 110, 255);
-        draw->AddRectFilled({x, origin.y + FramesHeight - height}, {x + std::max(bar - 0.5f, 1.f), origin.y + FramesHeight}, colour);
+            drawn_in(ms > look.long_from ? look.long_colour : ms > look.late_from ? look.late_colour : look.good_colour);
+        draw->AddRectFilled({x, origin.y + look.frames_height - height}, {x + std::max(bar - 0.5f, 1.f), origin.y + look.frames_height}, colour);
         if (!under)
             continue;
         ImGui::SetTooltip("Frame %u: %.2f ms", frame.number, ms);
         if (clicked)
             open(frame.number);
     }
-    for (const float ms : {16.7f, 33.3f})
+    for (const float ms : look.lines)
     {
-        const float y = origin.y + FramesHeight * (1.f - ms / Highest);
-        draw->AddLine({origin.x, y}, {origin.x + width, y}, IM_COL32(255, 255, 255, 50));
+        const float y = origin.y + look.frames_height * (1.f - ms / look.highest);
+        draw->AddLine({origin.x, y}, {origin.x + width, y}, drawn_in(look.line_colour));
     }
 
     if (m_shown.to)
@@ -244,7 +278,7 @@ void ProfilerTool::draw_threads()
     }
 
     const float row = ImGui::GetTextLineHeight() + 2.f;
-    const float names = ImGui::GetFontSize() * 12.f;
+    const float names = ImGui::GetFontSize() * g_profiler_look->names;
     const float width = std::max(ImGui::GetContentRegionAvail().x - names, 64.f);
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     const float left = origin.x + names;
@@ -315,7 +349,7 @@ void ProfilerTool::draw_threads()
     {
         const double x = (at(frame.from) - m_view.from) / m_view.span;
         if (x >= 0.0 && x <= 1.0)
-            draw->AddLine({left + float(x) * width, origin.y}, {left + float(x) * width, y}, IM_COL32(255, 255, 255, 90));
+            draw->AddLine({left + float(x) * width, origin.y}, {left + float(x) * width, y}, drawn_in(g_profiler_look->frame_colour));
     }
 
     // A drag moves the view. The button lies over the whole of it: a drag of the bare window would move that.

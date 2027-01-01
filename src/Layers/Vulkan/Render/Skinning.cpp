@@ -22,8 +22,17 @@ constexpr u32 kNone = u32(-1);
 // A mesh's indices are sixteen bits wide, so the largest part fills half a chunk.
 constexpr u32 kChunkVertices = 128u << 10;
 constexpr u32 kMaxChunks = 32;
-constexpr u32 kIdleFrames = 120; // a chunk nobody used for as long is given back
 constexpr u32 kGroupVertices = 64; // da_skinning.hlsl numthreads
+
+// configs\engine\kept_memory.ltx.
+struct KeptBodies
+{
+    u32 after; // frames nobody uses a chunk before it is given back
+
+    // No fewer than the frames the graphics card may still be at.
+    void Read(const Tuning::Section& in) { in(after, "after", 16, 1'000'000); }
+};
+const Tuning::Table<KeptBodies> g_kept_bodies{"engine_kept_memory_bodies"};
 
 struct Chunk
 {
@@ -103,7 +112,7 @@ void begin_frame()
     g_skinning.chunk = 0;
     for (u32 i = 0; i < g_skinning.chunk_count; ++i)
         g_skinning.chunks[i].used = 0;
-    while (g_skinning.chunk_count && g_skinning.chunks[g_skinning.chunk_count - 1].last_frame + kIdleFrames < Device.dwFrame)
+    while (g_skinning.chunk_count && g_skinning.chunks[g_skinning.chunk_count - 1].last_frame + g_kept_bodies->after < Device.dwFrame)
         release(g_skinning.chunks[--g_skinning.chunk_count]);
 }
 

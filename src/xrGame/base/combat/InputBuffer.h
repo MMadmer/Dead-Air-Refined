@@ -13,7 +13,7 @@
 //         buffer.wait(now);
 #pragma once
 
-#include "xrCore/xr_types.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <array>
@@ -21,6 +21,15 @@
 
 namespace combat
 {
+// configs\engine\weapons.ltx.
+struct EarlyPress
+{
+    u32 patience; // milliseconds a press is kept
+
+    void Read(const Tuning::Section& in) { in(patience, "patience"); }
+};
+inline const Tuning::Table<EarlyPress> g_early_press{"engine_early_press"};
+
 class InputBuffer
 {
 public:
@@ -30,9 +39,6 @@ public:
         u16 action{};
         bool released{}; // let go of already
     };
-
-    // How long a press is kept, in milliseconds.
-    static constexpr u32 patience = 150;
 
     void press(u16 action, u32 now)
     {
@@ -59,7 +65,7 @@ public:
     // The item has been busy till then: what is too old is forgotten.
     void wait(u32 till)
     {
-        erase_if([till](const Press& press) { return s32(till - press.at) > s32(patience); });
+        erase_if([till, patience = s32(g_early_press->patience)](const Press& press) { return s32(till - press.at) > patience; });
     }
 
     // The first press, by time, whose action is `wanted`.

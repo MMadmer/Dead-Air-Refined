@@ -27,6 +27,7 @@
 #include "object/GameObject.h"
 #include "object/PhysicsShellHolder.h"
 #include "xrCDB/xr_collide_defs.h"
+#include "place/car_parts.h"
 
 class CEntityAlive;
 class CParticlesObject;
@@ -196,8 +197,8 @@ public:
             pcar = acar;
             joint = nullptr;
             state = closed;
-            torque = 500.f;
-            a_vel = M_PI;
+            torque = 0.f;
+            a_vel = g_car_doors->speed * M_PI / 180.f;
         }
     };
 

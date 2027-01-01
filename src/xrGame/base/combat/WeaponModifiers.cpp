@@ -9,7 +9,14 @@ namespace combat
 {
 namespace
 {
-constexpr float most_times = 100.f;
+// configs\engine\weapons.ltx.
+struct ModifierRules
+{
+    float times_most;
+
+    void Read(const Tuning::Section& in) { in(times_most, "times_most"); }
+};
+const Tuning::Table<ModifierRules> g_modifiers{"engine_weapon_changes"};
 
 // The whole text is one number.
 bool whole_number(const std::string_view text, float& number)
@@ -61,9 +68,11 @@ bool StatModifier::add(const pcstr name, const pcstr text, xr_string& why)
             why = "it is not multiplied";
             return false;
         }
-        if (!whole_number(value.substr(1), change.number) || change.number < 0.f || change.number > most_times)
+        if (!whole_number(value.substr(1), change.number) || change.number < 0.f || change.number > g_modifiers->times_most)
         {
-            why = "a factor is a number from 0 to 100";
+            string64 said;
+            xr_sprintf(said, "a factor is a number from 0 to %g", g_modifiers->times_most);
+            why = said;
             return false;
         }
     }
@@ -95,10 +104,11 @@ void StatModifier::apply(WeaponStats& stats) const
     for (const Change& change : m_changes)
     {
         const StatKey& key = *change.key;
+        const Fvector2 limits = key.limits();
         const auto changed = [&](const float own, const float number) {
             const float value = change.factor ? own * number :
                 key.change == StatKey::Change::Given ? number : own + number;
-            return std::clamp(value, std::min(key.least, own), std::max(key.most, own));
+            return std::clamp(value, std::min(limits.x, own), std::max(limits.y, own));
         };
 
         if (key.unit == StatKey::Unit::Power)
@@ -110,7 +120,7 @@ void StatModifier::apply(WeaponStats& stats) const
 
         const float own = key.of(stats);
         // What does not shoot gets no rate, and what holds no rounds no magazine.
-        if (key.least > 0.f && own <= 0.f)
+        if (limits.x > 0.f && own <= 0.f)
             continue;
         key.give(stats, key.change == StatKey::Change::Switch ? change.number : changed(own, change.number));
     }

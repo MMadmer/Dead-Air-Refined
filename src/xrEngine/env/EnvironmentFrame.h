@@ -44,15 +44,15 @@ struct EnvironmentFrame
     DirectLight KeyLight() const;
     // The fog's colour with the flash in it.
     Fvector3 FogColor() const { return Fvector3().add(weather.fog_color, lightning.fog); }
-    // How much of the wind reaches a point: 0 under a roof, 0.35 in the lee of a wall or a bank, 1 in the open.
+    // How much of the wind reaches a point: 0 under a roof, a part in the lee of a wall or a bank, 1 in the open.
     float WindExposure(const Fvector& pos) const { return openness.Wind(pos, wind.dir); }
     // Whether the rain and the snow fall on a point: a crown of leaves is no roof.
-    bool UnderSky(const Fvector& pos) const { return openness.Sky(pos) > 0.5f; }
+    bool UnderSky(const Fvector& pos) const { return openness.UnderSky(pos); }
     // The air as it moves at a point, m/s: the weather's wind as far as it reaches there, and what the local sources, the
     // walkers and the shots' wakes add to it.
-    Fvector AirAt(const Fvector& pos, float height_above_ground = 1.5f) const;
+    Fvector AirAt(const Fvector& pos, float height_above_ground = UsualHeight()) const;
     // The same without the walkers and the shots: what blows on a walker, whose own steps stir the air he stands in.
-    Fvector WindAt(const Fvector& pos, float height_above_ground = 1.5f) const;
+    Fvector WindAt(const Fvector& pos, float height_above_ground = UsualHeight()) const;
     // The local sources' part of it: each moves the air on its own side of a roof.
     Fvector StirAt(const Fvector& pos) const;
     // How much of a puddle there is at a point, 0..1: the mask of r3\da_puddles.h. ground_ny is the y of the ground's normal.
@@ -72,7 +72,7 @@ const EnvironmentFrame& previous_frame();
 // publications in one device frame leave the previous frame as it is.
 EnvironmentFrame& next_frame();
 void publish();
-// The environment goes: every frame is an empty one, with nothing of its services in it.
+// The environment comes or goes: every frame is an empty one, with nothing of its services in it.
 void forget_frames();
 
 // What the drawing tells the environment. Written by the renderer at any time, read by the services as they need it.

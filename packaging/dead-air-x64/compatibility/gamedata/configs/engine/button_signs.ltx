@@ -1,0 +1,84 @@
+; The signs of the buttons of a gamepad and of a mouse, and the strip of hints they make. They are drawn by the shader in the
+; colours of the theme (ui_theme.xml, pad_...).
+
+; A sign lies in a square; the sizes are parts of the square, the letters by their height.
+[engine_button_signs]
+rim = 0.12                    ; of half the square, the thickness of the edge
+letter = 0.56                 ; of one letter in a round button
+two_letters = 0.7             ; of two in it
+shape = 0.52                  ; of the figure of a PlayStation in it
+menu = 0.6                    ; of the lines of the button of the menu
+view = 0.66                   ; of the windows of the button of the view
+stick = 0.86                  ; of the stick in its ring
+stick_letter = 0.34
+shoulder = 0.95               ; of a bumper and of a trigger
+shoulder_rim = 1.08           ; of what shows round it
+shoulder_letter = 0.52
+shoulder_two_letters = 0.68
+cross = 0.94                  ; of the directional pad
+cross_rim = 1.06              ; of what shows round it
+
+; The mouse: left, top, right, bottom of a part from the middle of the square, in halves of it; the corners in the same.
+[engine_button_sign_mouse]
+body = -0.62, -0.96, 0.62, 0.96
+body_corner = 0.6
+middle = -0.52, 0, 0.52, 0.06 ; the line under the buttons
+left = -0.5, -0.84, -0.08, -0.08
+right = 0.08, -0.84, 0.5, -0.08
+button_corner = 0.36          ; of both
+wheel = -0.16, -0.8, 0.16, -0.1
+wheel_corner = 0.16
+
+; Red, green, blue, opacity of 255, where the theme has no colour of that name.
+[engine_button_sign_colours]
+fill = 26, 25, 24, 232        ; pad_fill, the button
+line = 226, 224, 218, 144     ; pad_line, its edge
+sign = 226, 224, 218, 255     ; pad_sign, what is written on it
+green = 134, 191, 98, 255
+red = 217, 98, 79, 255
+blue = 108, 159, 219, 255
+yellow = 221, 182, 76, 255
+pink = 203, 141, 184, 255
+
+; The words beside a sign, and the name of a key of the keyboard in its plate.
+[engine_button_sign_words]
+font = letterica18
+font_height = 14.22
+gap = 0.3                     ; of the sign, between it and the words
+key_edge = 0.3                ; of the sign, between the name of a key and the edge of its plate
+in_place = 19                 ; units of the interface, a sign that stands for the name of a key in a layout
+
+; The sign on a button of a window: by its caption, or in the corner of a button as large and as square as a key.
+[engine_button_sign_places]
+key_ratio = 2.5               ; of the height: a narrower button is a key
+key_height = 60               ; units of the interface: a lower key has no room for a sign
+key_sign = 20                 ; units of the interface, the sign on a key
+key_corner = 1.1              ; of the sign, from the corner of the key to its middle
+of_height = 0.72              ; of the height of a button, its sign
+least = 14                    ; units of the interface
+most = 26                     ; units of the interface
+from_end = 0.8                ; of the sign, from the end of the button to its middle
+left_free = 0.6               ; of the sign, what is left before one that stands before the words
+
+; The signs at the ends of a row of tabs.
+[engine_button_sign_tabs]
+sign = 22                     ; units of the interface
+aside = 0.7                   ; of the sign, from the tabs to its middle
+above = 0.9                   ; of the sign, from the tabs to its middle when they stand in a column
+in_column = 1.4               ; of the sign, from the left edge of such a column to its middle
+
+; The strip of hints.
+[engine_hint_strip]
+sign = 20                     ; units of the interface
+between = 3                   ; units of the interface, between two signs of one hint
+gap = 18                      ; units of the interface, between two hints
+edge = 11                     ; units of the interface, before the first and after the last
+shade = 6                     ; units of the interface, of the shade round the hints
+
+; What the strip says, and where it lies over a window that has no place for it.
+[engine_hint_strip_rows]
+most = 3                      ; hints, besides the pages, those at the left and the way back
+; The order of the hints, whatever the order of the rows of a window.
+order = ui_tab_prev, ui_accept, ui_action_1, ui_action_2, ui_click_2, ui_click_1, ui_move_up, ui_move_secondary, ui_move
+height = 28.4                 ; units of the interface
+from_edge = 10                ; units of the interface, from the right and the lower edge of the screen

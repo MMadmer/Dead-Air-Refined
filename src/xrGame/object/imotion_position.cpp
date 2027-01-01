@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "object/imotion_position.h"
+#include "object/motion_collision.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/MathUtils.h"
 #include "Include/xrRender/Kinematics.h"
@@ -9,11 +10,6 @@
 
 namespace detail::imotion_position
 {
-static constexpr float max_collide_timedelta = 0.02f; // 0.005f;
-static constexpr float end_delta = 0.5f * max_collide_timedelta;
-static constexpr float collide_adwance_delta = 2.f * max_collide_timedelta;
-static constexpr float depth_resolve = 0.01f;
-
 static float depth = 0;
 }
 
@@ -94,8 +90,9 @@ void imotion_position::state_end()
     shell->setForce(Fvector().set(0.f, 0.f, 0.f));
     shell->setTorque(Fvector().set(0.f, 0.f, 0.f));
 
-    shell->AnimToVelocityState(::detail::imotion_position::end_delta,
-        default_l_limit * 10, default_w_limit * 10);
+    shell->AnimToVelocityState(g_motion_collision->end_delta(),
+        g_free_bodies->fastest * g_motion_collision->let_go_speed,
+        g_free_bodies->fastest_turn * g_motion_collision->let_go_spin);
     IKinematics* K = shell->PKinematics();
     K->HoldPose(false);
     K->RemoveLayer(m_root_turn);
@@ -110,7 +107,7 @@ void imotion_position::state_end()
     {
         K->LL_GetTransform(0).set(Fidentity);
         K->LL_SetBoneVisible(0, FALSE, FALSE);
-        u16 bip01 = K->LL_BoneID("bip01");
+        u16 bip01 = K->LL_BoneID(g_motion_collision->people_root);
         if (bip01 != BI_NONE && bip01 != root)
         {
             K->LL_GetTransform(bip01).set(Fidentity);
@@ -179,18 +176,15 @@ float imotion_position::collide_animation(float dt, IKinematicsAnimated& k)
 
 void imotion_position::collide_not_move(IKinematicsAnimated& KA)
 {
-    using namespace ::detail::imotion_position;
-
-    motion_collide(0.5f * max_collide_timedelta, KA);
+    motion_collide(g_motion_collision->end_delta(), KA);
     m_ahead = 0.f;
 }
 
 // The body goes along its motions in small steps and looks at each what it runs into; the motions follow it at the end.
 void imotion_position::move(float dt, IKinematicsAnimated& KA)
 {
-    using namespace ::detail::imotion_position;
-
     VERIFY(shell);
+    const float max_collide_timedelta = g_motion_collision->step;
     float collide_dt = dt;
     u32 iterations = 1;
 
@@ -215,7 +209,7 @@ void imotion_position::move(float dt, IKinematicsAnimated& KA)
             force_calculate_bones(KA);
             shell->ToAnimBonesPositions();
 
-            advance_animation(end_delta, KA);
+            advance_animation(g_motion_collision->end_delta(), KA);
             break;
         }
     }
@@ -227,10 +221,12 @@ float imotion_position::motion_collide(float dt, IKinematicsAnimated& KA)
     using namespace ::detail::imotion_position;
 
     VERIFY(shell);
+    const float depth_resolve = g_motion_collision->deepest;
+    const float collide_adwance_delta = g_motion_collision->ahead_delta();
 
     float advance_time = collide_animation(dt, KA);
 
-    if (time_to_end < (max_collide_timedelta + end_delta))
+    if (time_to_end < (g_motion_collision->step + g_motion_collision->end_delta()))
     {
         interactive_motion_diagnostic(make_string("motion_collide 0: stoped: time out, time delta %f", dt).c_str());
         flags.set(fl_switch_dm_toragdoll, TRUE);

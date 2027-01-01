@@ -44,6 +44,8 @@ void show_hands(bool shown);
 void show_crosshair(bool shown);
 void spread_crosshair(float dispersion);
 void close_crosshair();
+// The player sees by the eyes of a creature, or by his own again.
+void lend_eyes(u16 creature, bool lent);
 // Where the harm came from is shown (dar_damage_indicator).
 [[nodiscard]] bool shows_damage();
 void mark_damage(const Fvector& from, float lost);
@@ -108,14 +110,4 @@ void hear_answer(const shared_str& text, pcstr speaker);
 // ---- the PDA
 void show_news(const GAME_NEWS_DATA& news);
 void show_contacts(bool with_sound);
-
-struct TaskMarks
-{
-    bool treasures{};
-    bool quest_people{};
-    bool secondary_tasks{};
-    bool primary_objects{};
-};
-[[nodiscard]] TaskMarks task_marks();
-void set_task_marks(const TaskMarks& marks);
 } // namespace screen

@@ -5,28 +5,47 @@
 
 #include "RainSound.h"
 
+#include "xrCore/Tuning.h"
 #include "xrSound/SoundTypes.h"
 
 namespace
 {
-constexpr float AWAY = 25.f;      // metres to where a side of the rain is heard from
-constexpr float RISE = .35f;      // the sine of how high that is
-constexpr float OF_A_SIDE = .82f; // six sides together are as loud as the recording played flat
+struct RainHeard
+{
+    shared_str outside, on_roof;
+    float away, rise, of_a_side, fades_out;
+    float lowest_roof, roof_nearby, roof_heard, roof_gain;
+    float drums, deadens;
+    float silent, begins;
 
-constexpr float LOWEST_ROOF = 1.5f, ROOF_NEARBY = 3.f; // metres; under a nearer roof the drops are as loud as they get
-// The decibels a roof takes from a sound tell how it rings: a sheet of metal or slate drums, concrete hardly does, and
-// of two storeys next to nothing is left.
-constexpr float DRUMS = 12.f, DEADENS = 2.f;
-constexpr float SILENT = .003f;
+    void Read(const Tuning::Section& in)
+    {
+        in(outside, "outside");
+        in(on_roof, "on_roof");
+        in(away, "away");
+        in(rise, "rise", -1.f, 1.f);
+        in(of_a_side, "of_a_side");
+        in(fades_out, "fades_out");
+        in(lowest_roof, "lowest_roof");
+        in(roof_nearby, "roof_nearby");
+        in(roof_heard, "roof_heard");
+        in(roof_gain, "roof_gain");
+        in(drums, "drums");
+        in(deadens, "deadens");
+        in(silent, "silent");
+        in(begins, "begins");
+    }
+};
+const Tuning::Table<RainHeard> g_rain_heard{"engine_rain_sound"};
 } // namespace
 
 void CRainSound::create()
 {
     for (ref_sound& side : m_outside)
-        side.create("ambient" DELIMITER "rain", st_Effect, sg_Undefined);
+        side.create(g_rain_heard->outside.c_str(), st_Effect, sg_Undefined);
     // The roof has let through what it does: nothing is to muffle it again.
     for (ref_sound& drop : m_on_roof)
-        drop.create("ambient" DELIMITER "rainonroof", st_Effect, SOUND_TYPE_WORLD_AMBIENT);
+        drop.create(g_rain_heard->on_roof.c_str(), st_Effect, SOUND_TYPE_WORLD_AMBIENT);
 }
 
 void CRainSound::destroy()
@@ -52,7 +71,7 @@ void CRainSound::play()
 {
     begin(m_outside, sm_OpenAir);
     for (ref_sound& side : m_outside)
-        side.set_range(AWAY, AWAY * 4.f);
+        side.set_range(g_rain_heard->away, g_rain_heard->away * g_rain_heard->fades_out);
 }
 
 void CRainSound::stop()
@@ -65,39 +84,40 @@ void CRainSound::stop()
 
 void CRainSound::update(float volume)
 {
+    const RainHeard& heard = *g_rain_heard;
     const Fvector& listener = GEnv.Sound->listener_position();
-    const float level = _sqrt(1.f - _sqr(RISE));
+    const float level = _sqrt(1.f - _sqr(heard.rise));
     for (u32 i = 0; i < SIDES; ++i)
     {
         const float turn = PI_MUL_2 * float(i) / float(SIDES);
         m_outside[i].set_position(
-            Fvector(listener).mad(Fvector{ _sin(turn) * level, RISE, _cos(turn) * level }, AWAY));
-        m_outside[i].set_volume(volume * OF_A_SIDE);
+            Fvector(listener).mad(Fvector{ _sin(turn) * level, heard.rise, _cos(turn) * level }, heard.away));
+        m_outside[i].set_volume(volume * heard.of_a_side);
     }
 
     const SoundRoof& roof = GEnv.Sound->roof();
     const float taken = -10.f * log10f(_max(roof.through, 1e-6f));
-    const float rings = powf(10.f, -_max(taken - DRUMS, 0.f) * DEADENS / 20.f);
+    const float rings = powf(10.f, -_max(taken - heard.drums, 0.f) * heard.deadens / 20.f);
     const float loudness = volume * roof.cover * rings;
     if (!m_on_roof[0]._feedback())
     {
-        if (loudness < SILENT * 2.f)
+        if (loudness < heard.silent * heard.begins)
             return;
         begin(m_on_roof, 0);
     }
-    else if (loudness < SILENT)
+    else if (loudness < heard.silent)
     {
         for (ref_sound& drop : m_on_roof)
             drop.stop_deferred();
         return;
     }
-    const float height = _max(roof.height, LOWEST_ROOF);
+    const float height = _max(roof.height, heard.lowest_roof);
     for (u32 i = 0; i < DROPS; ++i)
     {
         const float turn = PI_MUL_2 * float(i) / float(DROPS);
         m_on_roof[i].set_position(
             Fvector(listener).add(Fvector{ _sin(turn) * height, height, _cos(turn) * height }));
-        m_on_roof[i].set_range(ROOF_NEARBY, 60.f);
-        m_on_roof[i].set_volume(loudness * _sqrt(1.f / float(DROPS)) * 2.f);
+        m_on_roof[i].set_range(heard.roof_nearby, heard.roof_heard);
+        m_on_roof[i].set_volume(loudness * _sqrt(1.f / float(DROPS)) * heard.roof_gain);
     }
 }

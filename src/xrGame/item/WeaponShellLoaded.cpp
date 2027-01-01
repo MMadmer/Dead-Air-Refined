@@ -24,12 +24,9 @@ bool CWeaponShellLoaded<Base>::net_Spawn(CSE_Abstract* DC)
     const auto* server_weapon = smart_cast<CSE_ALifeItemWeaponShotGun*>(DC);
     R_ASSERT2(server_weapon, make_string("Invalid server entity for shotgun '%s'", this->cNameSect().c_str()));
 
-    // The per-cartridge list and the elapsed count travel in different parts of the server
-    // state and can disagree after an offline ammo change or a mod-side edit; the reference
-    // (CoC net_Import, Dead Air 1.0 net_Spawn) applies what both sides agree on and keeps
-    // the default cartridge for the rest instead of refusing the spawn.
-    const size_t count = std::min(server_weapon->m_AmmoIDs.size(), this->m_magazine.size());
-    for (size_t i = 0; i < count; ++i)
+    // The entity knows the kinds of its first rounds, the rest are of its one kind and lie in the magazine already.
+    VERIFY(server_weapon->m_AmmoIDs.size() <= this->m_magazine.size());
+    for (size_t i = 0; i < server_weapon->m_AmmoIDs.size(); ++i)
     {
         const u8 ammo_type = server_weapon->m_AmmoIDs[i];
         if (ammo_type < this->m_ammoTypes.size())
@@ -201,7 +198,7 @@ bool CWeaponShellLoaded<Base>::HaveCartridgeInInventory(u8 cnt)
             ac += this->GetAmmoCount(i);
             if (ac >= cnt)
             {
-                this->m_ammoType = i;
+                this->SetAmmoType(i);
                 break;
             }
         }
@@ -216,30 +213,23 @@ u8 CWeaponShellLoaded<Base>::AddCartridge(u8 cnt)
         this->bMisfire = false;
 
     if (this->m_set_next_ammoType_on_reload != CWeapon::undefined_ammo_type)
-        this->m_ammoType = std::exchange(this->m_set_next_ammoType_on_reload, CWeapon::undefined_ammo_type);
+        this->SetAmmoType(std::exchange(this->m_set_next_ammoType_on_reload, CWeapon::undefined_ammo_type));
 
     if (!HaveCartridgeInInventory(1))
         return 0;
 
     const u8 type = this->m_ammoType;
     CWeaponAmmo* ammo = this->GetAmmoForReload(this->m_ammoTypes[type]);
-    VERIFY(u32(this->iAmmoElapsed) == this->m_magazine.size());
-
-    if (this->m_DefaultCartridge.m_LocalAmmoType != type)
-        this->m_DefaultCartridge.Load(this->m_ammoTypes[type], type);
 
     CCartridge cartridge = this->m_DefaultCartridge;
     for (; cnt; --cnt)
     {
         if (!this->unlimited_ammo() && !ammo->Get(cartridge))
             break;
-        ++this->iAmmoElapsed;
         cartridge.m_LocalAmmoType = type;
         this->m_magazine.push_back(cartridge);
     }
     this->WeightChanged();
-
-    VERIFY(u32(this->iAmmoElapsed) == this->m_magazine.size());
 
     // An emptied box is thrown away.
     if (ammo && !ammo->m_boxCurr)

@@ -7,6 +7,7 @@
 
 #include "xrCore/DiskFiles.h"
 #include "xrCore/Text/CodePage.h"
+#include "xrCore/Tuning.h"
 #include "xrXms/xms_core.h"
 #include "xrXms/xms_luadata.h"
 #include "xrLocalization/StringTable.h"
@@ -27,7 +28,21 @@ using XMS::LuaValue;
 
 constexpr int version = 1;
 constexpr pcstr extension = ".storyasset";
-constexpr Time caused_rest = 12 * hour;
+
+// configs\engine\life_stories.ltx
+struct Unsaid
+{
+    Time caused_rest;
+    u32 after_longer_by;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(caused_rest, "caused_rest", 0, 100'000);
+        caused_rest *= hour;
+        in(after_longer_by, "after_longer_by", 1);
+    }
+};
+const Tuning::Table<Unsaid> g_unsaid{"engine_life_stories"};
 
 // ---- the texts ------------------------------------------------------------------------------------------------------
 
@@ -867,7 +882,7 @@ bool Reader::line(const LuaValue& value, const u8 step, const xr_string& label)
             {
                 if (!span(key, field, remark.least))
                     return false;
-                remark.most = remark.least + remark.least / 2;
+                remark.most = remark.least + remark.least / g_unsaid->after_longer_by;
             }
             if (remark.most < remark.least)
                 return fail("'after' goes from the shorter span to the longer one");
@@ -1133,7 +1148,7 @@ bool Reader::read(const LuaValue& file, const xr_string& name)
     // What happens again is told again. A story of its own, which nothing caused, is lived through once.
     const bool caused = std::ranges::any_of(
         std::initializer_list<pcstr>{"on", "event", "offer", "call"}, [&](const pcstr by) { return file.get(by); });
-    story.rest = caused && !file.flag("long", false) ? caused_rest : never;
+    story.rest = caused && !file.flag("long", false) ? g_unsaid->caused_rest : never;
     for (size_t i = 0; i < file.keys.size(); ++i)
         if (!head(file.keys[i], file.vals[i]))
             return false;

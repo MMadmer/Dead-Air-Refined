@@ -7,11 +7,21 @@
 #include "SoundAcoustics.h"
 
 #include "xrCore/Threading/ScopeLock.hpp"
+#include "xrCore/Tuning.h"
 
 #include <span>
 
 namespace
 {
+// configs\engine\sound_events.ltx
+struct SoundEventLayersData
+{
+    u32 at_once;
+
+    void Read(const Tuning::Section& in) { in(at_once, "at_once"); }
+};
+const Tuning::Table<SoundEventLayersData> g_sound_event_layers{"engine_sound_event_layers"};
+
 Lock running_events_lock; // creatures and machines start sounds side by side
 xr_vector<SoundEvent*> running_events;
 
@@ -51,8 +61,7 @@ u32 SoundEvent::number_of(const xr_string& name, const Form& form)
 {
     if (const u32 known = number(name.c_str()); known != NONE)
         return known;
-    const auto own = form.settle.find(name);
-    m_numbers.push_back({ .name = name, .settles = own != form.settle.end() ? own->second : form.settles });
+    m_numbers.push_back({ .name = name, .settles = form.Settles(name) });
     return u32(m_numbers.size() - 1);
 }
 
@@ -82,9 +91,10 @@ void SoundEvent::create(const Form& form, u32 game_type)
             sound.set_bus(form.bus.c_str());
         return sound;
     };
-    if (form.layers.size() > LAYERS)
-        Msg("! %s: %zu layers, the first %u are played", form.file.c_str(), form.layers.size(), LAYERS);
-    for (const Form::Layer& layer : std::span(form.layers).first(std::min(form.layers.size(), size_t(LAYERS))))
+    const u32 most = g_sound_event_layers->at_once;
+    if (form.layers.size() > most)
+        Msg("! %s: %zu layers, the first %u are played", form.file.c_str(), form.layers.size(), most);
+    for (const Form::Layer& layer : std::span(form.layers).first(std::min(form.layers.size(), size_t(most))))
         m_layers.push_back({ recording(layer.sound), shape_of(layer.shape, form), layer.random_start });
     for (const Form::Moment& one : form.moments)
     {

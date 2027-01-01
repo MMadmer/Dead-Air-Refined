@@ -2,9 +2,23 @@
 #include "item/EffectorFall.h"
 #include "item/CameraEffector.h"
 #include "level/GamePersistent.h"
+#include "xrCore/Tuning.h"
 
-#define FALL_SPEED 3.5f
-#define FALL_MAXDIST 0.15f
+namespace
+{
+// configs\engine\player_view.ltx
+struct PlayerLandingDipData
+{
+    float speed, depth;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(speed, "speed", 1.f);
+        in(depth, "depth");
+    }
+};
+const Tuning::Table<PlayerLandingDipData> g_player_landing_dip{"engine_player_landing_dip"};
+} // namespace
 
 CEffectorFall::CEffectorFall(float power, float life_time) : CEffectorCam(eCEFall, life_time)
 {
@@ -15,9 +29,9 @@ CEffectorFall::CEffectorFall(float power, float life_time) : CEffectorCam(eCEFal
 
 bool CEffectorFall::ProcessCam(CameraPose& view)
 {
-    fPhase += FALL_SPEED * Device.fTimeDelta;
+    fPhase += g_player_landing_dip->speed * Device.fTimeDelta;
     if (fPhase < 1)
-        view.lift(-FALL_MAXDIST * fPower * _sin(M_PI * fPhase + M_PI));
+        view.lift(-g_player_landing_dip->depth * fPower * _sin(M_PI * fPhase + M_PI));
     else
         fLifeTime = -1;
     return TRUE;

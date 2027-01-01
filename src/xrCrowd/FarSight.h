@@ -6,14 +6,29 @@
 // comes into the picture unknown is taken for seen, so that nobody appears out of nothing.
 #pragma once
 
-#include "xrCore/xrCore.h"
+#include "xrCore/Tuning.h"
 
 #include <array>
 #include <span>
 
 namespace crowd::far_life
 {
-constexpr float grace = 0.7f; // seconds
+// configs\engine\far_squads.ltx
+struct FarSight
+{
+    float grace, forgotten;                   // seconds
+    float above, above_by_distance, short_of; // metres
+
+    void Read(const Tuning::Section& in)
+    {
+        in(grace, "grace");
+        in(forgotten, "forgotten");
+        in(above, "above");
+        in(above_by_distance, "above_by_distance");
+        in(short_of, "short_of");
+    }
+};
+inline const Tuning::Table<FarSight> g_far_sight{"engine_far_squads_sight"};
 
 struct Verdict
 {

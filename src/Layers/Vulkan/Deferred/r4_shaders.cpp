@@ -158,37 +158,79 @@ static bool make_shader(const gs::Permutation& permutation, bool disasm, void*& 
 }
 
 // The macros and the values that a release brings compiled are gvk_shader_options.inl's.
+struct CRender::TakenOption
+{
+    gs::Option option;
+    pcstr setting; // the command of the console that says it; none where no setting does
+    bool of_post; // what the advanced post-process draws
+    u32 (*value)(const CRender& render);
+};
+
+std::span<const CRender::TakenOption> CRender::taken_options()
+{
+    using enum gs::Option;
+    static constexpr TakenOption options[] = {
+        {ShadowMap, "r2_smap_size", false, [](const CRender& r) -> u32 { return r.m_SMAPSize; }},
+        {StaticSun, nullptr, false, [](const CRender& r) -> u32 { return r.o.sunstatic; }},
+        {SoftWater, "r2_soft_water", true, [](const CRender&) -> u32 { return ps_r2_ls_flags.test(R2FLAG_SOFT_WATER); }},
+        {SoftParticles, "r2_soft_particles", true,
+            [](const CRender&) -> u32 { return ps_r2_ls_flags.test(R2FLAG_SOFT_PARTICLES); }},
+        {DepthOfField, "r2_dof_enable", true, [](const CRender&) -> u32 { return ps_r2_ls_flags.test(R2FLAG_DOF); }},
+        {LensDirt, nullptr, true, [](const CRender&) -> u32 { return 1; }},
+        {ScreenShafts, "r2_sss_enable", true, [](const CRender&) -> u32 { return ps_r2_sss_enable; }},
+        {SunShafts, "r2_sun_shafts", true, [](const CRender&) -> u32 { return ps_r_sun_shafts; }},
+        {SunQuality, "r2_sun_quality", true, [](const CRender&) -> u32 { return ps_r_sun_quality; }},
+        {SteepParallax, "r2_steep_parallax", true,
+            [](const CRender&) -> u32 { return ps_r2_ls_flags.test(R2FLAG_STEEP_PARALLAX); }},
+        {Technicolor, "r2_technicolor", false, [](const CRender&) -> u32 { return ps_r2_technicolor; }},
+        {Vignette, "r2_vignette", false, [](const CRender&) -> u32 { return ps_r2_vignette; }},
+        {FilmGrain, "r2_filmgrain", false, [](const CRender&) -> u32 { return ps_r2_filmgrain; }},
+        {LensWater, "r2_lenswater", false, [](const CRender&) -> u32 { return ps_r2_lenswater; }},
+        {Reflections, "r3_water_refl", false, [](const CRender&) -> u32 { return ps_r_water_reflection; }},
+        {ReflectionJitter, "r3_water_refl_jitter", false,
+            [](const CRender&) -> u32 { return ps_r_water_reflection && ps_r2_ls_flags_ext.test(R3FLAGEXT_SSR_JITTER); }},
+    };
+    return options;
+}
+
 xr_vector<CRender::ShaderOption> CRender::shader_options() const
 {
     xr_vector<ShaderOption> options;
-    const auto choose = [&options](gs::Option option, u32 value) { options.push_back({option, value}); };
-    choose(gs::Option::ShadowMap, m_SMAPSize);
-    choose(gs::Option::StaticSun, o.sunstatic);
-    // What the advanced post-process draws.
-    if (o.advancedpp)
+    for (const TakenOption& taken : taken_options())
     {
-        choose(gs::Option::SoftWater, ps_r2_ls_flags.test(R2FLAG_SOFT_WATER));
-        choose(gs::Option::SoftParticles, ps_r2_ls_flags.test(R2FLAG_SOFT_PARTICLES));
-        choose(gs::Option::DepthOfField, ps_r2_ls_flags.test(R2FLAG_DOF));
-        choose(gs::Option::LensDirt, 1);
-        choose(gs::Option::ScreenShafts, ps_r2_sss_enable);
-        choose(gs::Option::SunShafts, ps_r_sun_shafts);
-        choose(gs::Option::SunQuality, ps_r_sun_quality);
-        choose(gs::Option::SteepParallax, ps_r2_ls_flags.test(R2FLAG_STEEP_PARALLAX));
+        if (!taken.of_post || o.advancedpp)
+            options.push_back({taken.option, taken.value(*this)});
     }
-    choose(gs::Option::Technicolor, ps_r2_technicolor);
-    choose(gs::Option::Vignette, ps_r2_vignette);
-    choose(gs::Option::FilmGrain, ps_r2_filmgrain);
-    choose(gs::Option::LensWater, ps_r2_lenswater);
-    choose(gs::Option::Reflections, ps_r_water_reflection);
-    choose(gs::Option::ReflectionJitter, ps_r_water_reflection && ps_r2_ls_flags_ext.test(R3FLAGEXT_SSR_JITTER));
     return options;
+}
+
+// A setting that starts to size or to choose a target belongs here; what the shaders are made from is named above.
+xr_vector<pcstr> CRender::SettingsMadeFrom() const
+{
+    xr_vector<pcstr> names{
+        // the swap chain
+        "r__hdr_output", "r__framegen",
+        // the render size
+        "r__dlss", "r__dlss_model", "r__fsr", "r__xess",
+        // the traced effects
+        "r__rtao", "r__rt_gi", "r__rt_quality", "r__rt_reflections", "r__rt_shadows",
+        // the other targets
+        "r2_ssao_mode", "r3_dynamic_wet_surfaces_sm_res", "r__visor_drops", "r__water_ripple",
+    };
+    for (const TakenOption& taken : taken_options())
+    {
+        if (taken.setting)
+            names.push_back(taken.setting);
+    }
+    return names;
 }
 
 u64 CRender::shader_settings() const
 {
-    // Which of a model's textures its shader takes is a setting too (Blender_Recorder.cpp, TextureDescrManager.cpp).
-    const u32 taken[] = {ps_r2_ls_flags.test(R2FLAG_DETAIL_BUMP), u32(ps_r__parallax_force)};
+    // Which textures a model's shader takes and whether it is tessellated are settings too (Blender_Recorder.cpp,
+    // TextureDescrManager.cpp, uber_deffer.cpp).
+    const u32 taken[] = {ps_r2_ls_flags.test(R2FLAG_DETAIL_BUMP), u32(ps_r__parallax_force),
+        ps_r2_ls_flags_ext.test(R2FLAGEXT_ENABLE_TESSELLATION)};
     u64 key = gs::Digest(taken, sizeof(taken));
     for (const ShaderOption& one : shader_options())
         key = gs::Digest(&one.value, sizeof(one.value), key);

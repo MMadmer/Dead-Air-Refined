@@ -4,6 +4,7 @@
 #include "StdAfx.h"
 
 #include "object/SoundLayers.h"
+#include "xrCore/Tuning.h"
 
 #include <optional>
 
@@ -11,10 +12,20 @@ namespace
 {
 constexpr pcstr CONFIG = "dead_air_x64_sounds.ltx";
 
-constexpr float INDOORS = .2f; // of the sky; under less of it a place is closed
-constexpr float ECHO_PAUSE = .3f; // seconds between two answers to one weapon
-constexpr float SILENT = .01f;
-constexpr float DETUNED = .05f; // no two shots are the same
+// configs\engine\sound_layers.ltx
+struct LayersHeard
+{
+    float indoors, echo_pause, silent, detuned;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(indoors, "indoors");
+        in(echo_pause, "echo_pause");
+        in(silent, "silent");
+        in(detuned, "detuned", 0.f, 1.f);
+    }
+};
+const Tuning::Table<LayersHeard> g_layers_heard{"engine_sound_layers"};
 
 struct LayersTable
 {
@@ -107,7 +118,7 @@ CSoundLayers::Own CSoundLayers::own(const Place& place) const
 {
     Own own{ .gain = 1.f - rises(m_goes, place.distance) };
     // What an open place has answered to the recording is not heard in a closed one: that has an answer of its own.
-    if (place.open_sky < INDOORS && psSoundFlags.test(ss_EFX))
+    if (place.open_sky < g_layers_heard->indoors && psSoundFlags.test(ss_EFX))
         own.part.length = m_indoors;
     return own;
 }
@@ -119,18 +130,19 @@ void CSoundLayers::play(const Place& place, const Fvector& at, bool in_hands, fl
         float gain = layer.gain * rises(layer.comes, place.distance) * (1.f - rises(layer.goes, place.distance));
         if (layer.echo)
             gain *= place.open_sky * (1.f - rises(layer.instead_of, length));
-        if (gain < SILENT || layer.recordings.empty())
+        if (gain < g_layers_heard->silent || layer.recordings.empty())
             continue;
         if (layer.echo)
         {
-            if (Device.fTimeGlobal - echoed < ECHO_PAUSE && Device.fTimeGlobal >= echoed)
+            if (Device.fTimeGlobal - echoed < g_layers_heard->echo_pause && Device.fTimeGlobal >= echoed)
                 continue;
             echoed = Device.fTimeGlobal;
         }
         const Recording& recording = layer.recordings[layer.takes.next(u32(layer.recordings.size()))];
         Fvector position = at;
         Fvector2 range = layer.range;
-        float frequency = ::Random.randF(1.f - DETUNED, 1.f + DETUNED);
+        const float detuned = g_layers_heard->detuned;
+        float frequency = ::Random.randF(1.f - detuned, 1.f + detuned);
         const bool flat = in_hands && layer.echo;
         recording.sound.play_no_feedback(nullptr, (flat ? sm_2D : sm_Point) | (layer.echo ? sm_OpenAir : 0), 0.f,
             &position, nullptr, &frequency, range.y > 0.f ? &range : nullptr, gain, recording.part);

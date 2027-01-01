@@ -274,6 +274,7 @@ TEST(containers, the_kind_of_an_item)
     {
         const pcstr said = item_container::kind_of(section);
         CHECK(!xr_strcmp(said, kind), "[%s] is %s, not %s", section, said, kind);
+        CHECK(item_container::is_addon(section) == !xr_strcmp(kind, "addon"), "%s", section);
     }
 }
 

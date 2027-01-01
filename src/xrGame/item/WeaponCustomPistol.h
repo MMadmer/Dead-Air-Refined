@@ -8,7 +8,7 @@ class CWeaponCustomPistol : public CWeaponMagazined
 public:
     CWeaponCustomPistol();
     virtual ~CWeaponCustomPistol();
-    int GetCurrentFireMode() override { return 1; }
+    int GetCurrentFireMode() const override { return 1; }
 
 protected:
     void FireEnd() override;

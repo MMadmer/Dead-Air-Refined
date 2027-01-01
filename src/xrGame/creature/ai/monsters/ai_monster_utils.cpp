@@ -7,7 +7,21 @@
 #include "Include/xrRender/Kinematics.h"
 #include "creature/ai/monsters/basemonster/base_monster.h"
 #include "xrCore/PostProcess/PPInfo.hpp"
+#include "xrCore/Tuning.h"
 #include "object/GameObject.h"
+
+namespace
+{
+// configs\engine\monsters.ltx
+struct UsualHead
+{
+    shared_str head_bone;
+    void Read(const Tuning::Section& in) { in(head_bone, "head_bone"); }
+};
+const Tuning::Table<UsualHead> g_usual_head{"engine_monsters"};
+} // namespace
+
+pcstr usual_head_bone() { return g_usual_head->head_bone.c_str(); }
 
 // проверить, находится ли объект entity на ноде
 // возвращает позицию объекта, если он находится на ноде, или центр его ноды
@@ -47,7 +61,7 @@ Fvector get_bone_position(IGameObject* object, LPCSTR bone_name)
 
 Fvector get_head_position(IGameObject* object)
 {
-    pcstr bone_name = "bip01_head";
+    pcstr bone_name = usual_head_bone();
     if (CBaseMonster* monster = smart_cast<CBaseMonster*>(object))
     {
         bone_name = monster->get_head_bone_name();

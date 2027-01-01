@@ -26,6 +26,8 @@ public:
     u32 CalculateShare(float share) const { return Bytes(share * float(m_frames.size())); }
 
 private:
+    static constexpr float usual_fps = 15.f; // of a file that gives no pace
+
     struct Frame
     {
         u32 color;
@@ -38,7 +40,7 @@ private:
 
     xr_vector<Frame> m_frames{Frame{}};
     Fcolor m_steady{};
-    float m_fps{15.f};
+    float m_fps{usual_fps};
 };
 
 class ELightAnimLibrary

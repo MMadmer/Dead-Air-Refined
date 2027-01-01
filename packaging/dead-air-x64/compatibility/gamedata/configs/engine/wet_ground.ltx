@@ -1,0 +1,42 @@
+; The water on the ground (docs/dead-air/WEATHER.md, "The ground"): how the rain wets it and how it dries. How long a heavy
+; rain takes to soak it and how many times longer it dries are r__puddles_buildup and r__puddles_dry; the rest is told here
+; by those two.
+
+[engine_wet_ground]
+game_rate = 10                ; seconds of the game in one of the player's, which all of these are
+least_rain = 0.02             ; of the heaviest: less wets nothing
+step_every = 0.1              ; seconds while the ground changes
+still_every = 0.5             ; seconds while it does not
+exposed_part = 32             ; of the rows of cells one is asked anew for its wind and its sun every step
+look_unknown = 0.5            ; how wet what stands in the weather begins where no one knows the hours before
+dry_under = 0.01              ; of the wettest place in the level: everything looks dry
+
+; The time that passed at once, after a sleep or a load.
+[engine_wet_ground_past]
+from = 2                      ; seconds: more of them have a weather of their own
+by_step = 3600                ; seconds, the last of them, are worked step by step, what was before as one stretch
+step = 60                     ; seconds
+unknown = 1800                ; seconds a ground no save holds has had behind it
+
+; The cells over a level.
+[engine_wet_ground_cells]
+across = 128                  ; on the longer side of a level of the usual size
+size = 8, 16                  ; metres, the least and the most while there is room
+most = 256                    ; on a side
+
+[engine_wet_ground_wets]
+least = 0.25                  ; of the heaviest rain's work is done by the least
+by_rain = 0.75                ; of it is added by how heavy it is
+film = 18                     ; times as fast as it soaks the surfaces begin to shine
+pool = 0.5                    ; times as fast as it soaks the hollows fill
+
+[engine_wet_ground_dries]
+mild = 15                     ; C of a day that dries by the clock
+doubles_by = 20               ; C warmer, and it dries twice as fast
+warmth = 0.5, 2               ; times as fast as a mild day's at the least and at the most
+still = 0.4                   ; of the speed without wind and sun
+by_wind = 0.2                 ; of it is added by a wind of 1 m/s
+wind_most = 10                ; m/s: a stronger one dries no faster
+film = 6                      ; times as fast as the ground the surfaces dry
+pool = 0.6                    ; times as fast the hollows do
+look = 3.3333333              ; times as long as the ground what stands in the weather dries

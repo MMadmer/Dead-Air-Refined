@@ -26,6 +26,7 @@ target_sources_grouped(
     TARGET xrLife
     NAME "Tables"
     FILES
+    "Amounts.h"
     "Ids.h"
     "Map.cpp"
     "Map.h"

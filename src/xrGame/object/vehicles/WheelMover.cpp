@@ -16,16 +16,26 @@
 
 namespace
 {
-constexpr float spot_speed = 1.f; // m/s of the tracks against each other; what goes faster turns by an arc
-
 // What a careful driver counts on.
-constexpr float road_grip = 0.7f; // of the weight, before the wheels slip
-constexpr float road_brakes = 0.6f; // of what they can do: they take their time
-constexpr float road_sideways = 0.35f; // of the weight, in a turn
-constexpr float road_step = 0.35f; // of a wheel: what it rolls over
-constexpr float road_slope = 0.906f; // the cosine of 25 degrees
-constexpr float road_track_pace = 0.3f; // s until the tracks turn the other way
-constexpr float road_heights = 0.25f; // m: vehicles of about one height share the roads of a level
+struct VehicleRoad
+{
+    float grip, brakes, sideways;
+    float step, step_shares;
+    float steepest, track_pace, heights;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(grip, "grip");
+        in(brakes, "brakes");
+        in(sideways, "sideways");
+        in(step, "step");
+        in(step_shares, "step_shares", EPS_L);
+        in(steepest, "steepest");
+        in(track_pace, "track_pace");
+        in(heights, "heights", EPS_L);
+    }
+};
+const Tuning::Table<VehicleRoad> g_vehicle_road{"engine_vehicle_road"};
 } // namespace
 
 WheelMover::WheelMover(const ChassisDef& def, DriveTrain* const train, CPhysicsShell& shell, const Fmatrix& object)
@@ -45,7 +55,7 @@ WheelMover::WheelMover(const ChassisDef& def, DriveTrain* const train, CPhysicsS
             m_radius = vehicle.radius(i);
         // Those of the wheel that has come off and rolls away.
         CPhysicsElement& element = *shell.get_Joint(wheels[i].bone)->PSecond_element();
-        element.set_DynamicLimits(default_l_limit, default_w_limit * 100.f);
+        element.set_DynamicLimits(g_free_bodies->fastest, g_free_bodies->fastest_turn * g_vehicle_wheels->torn_off_spin);
         element.SetAirResistance(0.f, 0.f);
         SPHContactRules rules = element.contact_rules();
         rules.grip = wheels[i].grip;
@@ -64,7 +74,7 @@ void WheelMover::measure(const Fmatrix& object)
 {
     const CPHVehicle& vehicle = *m_shell.vehicle();
     const Fmatrix to_object = Fmatrix().invert(object);
-    constexpr float farthest = deg2rad(80.f);
+    const float farthest = deg2rad(g_vehicle_wheels->most_steered);
     float at = 0.f, at_squared = 0.f, tangents = 0.f, tangents_at = 0.f;
     float first = -flt_max, last = flt_max, lowest = flt_max, gauge = 0.f;
     u32 rolling = 0, tracked = 0;
@@ -226,7 +236,7 @@ void WheelMover::step(const float seconds)
     const DriveTrain::Work work = m_train ? m_train->step(meant, m_turns, seconds) : DriveTrain::Work{};
     const bool holds = m_hand_brake || m_parked;
     const bool by_tracks = m_half_gauge > 0.f && !fis_zero(m_wheel) && runs && m_train->runs();
-    const bool on_the_spot = !work.drives && meant.brakes <= 0.f && std::abs(m_speed) < spot_speed;
+    const bool on_the_spot = !work.drives && meant.brakes <= 0.f && std::abs(m_speed) < g_vehicle_wheels->on_the_spot;
     const float outer = by_tracks ? mean_turns(m_wheel > 0.f ? -1 : 1) : 0.f;
 
     for (u32 i = 0; i < m_sizes.size(); ++i)
@@ -266,7 +276,7 @@ void WheelMover::turn_track(Solver::WheelWork& told, const u32 wheel, const bool
     const bool inner = m_wheel * float(m_def.wheels[wheel].side) > 0.f;
     if (on_the_spot)
     {
-        const float rate = std::abs(m_wheel) * spot_speed / (m_radius * m_sizes[wheel]);
+        const float rate = std::abs(m_wheel) * g_vehicle_wheels->on_the_spot / (m_radius * m_sizes[wheel]);
         told.drive = {inner ? -rate : rate, torque};
         told.brake = 0.f;
     }
@@ -299,21 +309,22 @@ std::optional<Nav::Vehicle> WheelMover::on_road(const Fbox& form, const float we
     if (!driven)
         return {};
 
-    const float pushes = 1.f / (m_radius * m_shell.getMass()), held = road_grip * grip * weighs;
+    const VehicleRoad& road = *g_vehicle_road;
+    const float pushes = 1.f / (m_radius * m_shell.getMass()), held = road.grip * grip * weighs;
     Nav::Vehicle vehicle;
-    vehicle.body.height = std::ceil((form.vMax.y - m_place.y) / road_heights) * road_heights;
-    vehicle.body.step = std::round(road_step * m_radius * 20.f) / 20.f;
-    vehicle.body.steepest = road_slope;
+    vehicle.body.height = std::ceil((form.vMax.y - m_place.y) / road.heights) * road.heights;
+    vehicle.body.step = std::round(road.step * m_radius * road.step_shares) / road.step_shares;
+    vehicle.body.steepest = road.steepest;
     vehicle.width = form.vMax.x - form.vMin.x;
     vehicle.length = form.vMax.z - form.vMin.z;
     vehicle.behind = m_place.z - form.vMin.z;
     vehicle.base = m_base;
     vehicle.turn = m_turn;
-    vehicle.wheels = m_half_gauge > 0.f ? road_track_pace : 2.f * m_lock / std::max(m_def.steers_by, EPS_L);
+    vehicle.wheels = m_half_gauge > 0.f ? road.track_pace : 2.f * m_lock / std::max(m_def.steers_by, EPS_L);
     vehicle.fastest = m_train->fastest(u32(m_train->def().gears.size()) - 1) * m_radius;
     vehicle.backwards = std::abs(m_train->fastest(0)) * m_radius;
     vehicle.speeds_up = std::min(float(driven) * m_train->strongest() * pushes, held * float(driven) / float(count));
-    vehicle.slows_down = road_brakes * std::min(braked * pushes, held);
-    vehicle.sideways = road_sideways * weighs;
+    vehicle.slows_down = road.brakes * std::min(braked * pushes, held);
+    vehicle.sideways = road.sideways * weighs;
     return vehicle;
 }

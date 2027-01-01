@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Pda/UISecondTaskWnd.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrInterface/Views/Pda/UIPdaPage.h"
@@ -17,9 +18,36 @@
 
 namespace
 {
+struct PdaTasksData
+{
+    shared_str story_sign, side_sign;
+    shared_str done_colour, failed_colour, current_colour, ahead_colour;
+    shared_str words_colour, words_colour_current;
+    float step_height, step_indent, step_sign, step_sign_gap;
+    u32 hidden_alpha, hint_wait;
+    void Read(const Tuning::Section& in)
+    {
+        in(story_sign, "story_sign");
+        in(side_sign, "side_sign");
+        in(done_colour, "done_colour");
+        in(failed_colour, "failed_colour");
+        in(current_colour, "current_colour");
+        in(ahead_colour, "ahead_colour");
+        in(words_colour, "words_colour");
+        in(words_colour_current, "words_colour_current");
+        in(step_height, "step_height");
+        in(step_indent, "step_indent");
+        in(step_sign, "step_sign");
+        in(step_sign_gap, "step_sign_gap");
+        in(hidden_alpha, "hidden_alpha", 0, 255);
+        in(hint_wait, "hint_wait");
+    }
+};
+const Tuning::Table<PdaTasksData> g_pda_tasks{"engine_pda_tasks"};
+
 pcstr task_mark(const ui::TaskView& task)
 {
-    return task.story ? "ui_inGame2_PDA_icon_Primary_mission" : "ui_inGame2_PDA_icon_Secondary_mission";
+    return (task.story ? g_pda_tasks->story_sign : g_pda_tasks->side_sign).c_str();
 }
 } // namespace
 
@@ -58,7 +86,7 @@ void UITaskListWndItem::Init(CUIXml& xml, const pcstr path)
 
     if (xml.NavigateToNode(step))
     {
-        m_step_height = xml.ReadAttribFlt(step, 0, "height", 16.f);
+        m_step_height = xml.ReadAttribFlt(step, 0, "height", g_pda_tasks->step_height);
         m_sign = UIHelper::CreateShape(xml, of(step, "sign"), this);
         m_words = UIHelper::CreateStatic(xml, of(step, "words"), this);
         m_words_now = UIHelper::CreateStatic(xml, of(step, "words_now"), this, false);
@@ -67,12 +95,12 @@ void UITaskListWndItem::Init(CUIXml& xml, const pcstr path)
     else
     {
         // A layout older than the steps says nothing of them.
-        constexpr float indent = 32.f, side = 9.f;
-        m_step_height = 16.f;
+        const float indent = g_pda_tasks->step_indent, side = g_pda_tasks->step_sign;
+        m_step_height = g_pda_tasks->step_height;
         m_sign = xr_new<CUIShape>();
         m_sign->SetAutoDelete(true);
         AttachChild(m_sign);
-        m_sign->Place({indent - side - 4.f, (m_step_height - side) * 0.5f}, {side, side});
+        m_sign->Place({indent - side - g_pda_tasks->step_sign_gap, (m_step_height - side) * 0.5f}, {side, side});
         m_words = xr_new<CUIStatic>("Step");
         m_words->SetAutoDelete(true);
         AttachChild(m_words);
@@ -123,21 +151,25 @@ void UITaskListWndItem::ShowStep(const ui::TaskView& task, const ui::StepView& s
     using Kind = SUIShapeStyle::Kind;
     chosen = false;
     const bool now = step.state == ui::StepState::Current;
+    const auto sign = [this](const Kind kind, const shared_str& colour) {
+        pda::set_sign(m_sign, kind, pda::color(colour.c_str()));
+    };
     switch (step.state)
     {
-    case ui::StepState::Done: pda::set_sign(m_sign, Kind::Check, pda::color("$good")); break;
-    case ui::StepState::Failed: pda::set_sign(m_sign, Kind::Cross, pda::color("$bad")); break;
-    case ui::StepState::Current: pda::set_sign(m_sign, Kind::Box, pda::color("$accent")); break;
-    case ui::StepState::Ahead: pda::set_sign(m_sign, Kind::Box, pda::color("$screen_dim")); break;
+    case ui::StepState::Done: sign(Kind::Check, g_pda_tasks->done_colour); break;
+    case ui::StepState::Failed: sign(Kind::Cross, g_pda_tasks->failed_colour); break;
+    case ui::StepState::Current: sign(Kind::Box, g_pda_tasks->current_colour); break;
+    case ui::StepState::Ahead: sign(Kind::Box, g_pda_tasks->ahead_colour); break;
     }
     CUIStatic* const words = now && m_words_now ? m_words_now : m_words;
     words->SetText(step.words.c_str());
     if (words == m_words)
-        words->SetTextColor(pda::color(now ? "$screen_ink" : "$screen_dim"));
+        words->SetTextColor(
+            pda::color((now ? g_pda_tasks->words_colour_current : g_pda_tasks->words_colour).c_str()));
     if (!m_place || !step.placed)
         return;
     m_place->InitTexture(task_mark(task), false);
-    m_place->SetTextureColor(color_rgba(255, 255, 255, step.marked ? 255 : 115));
+    m_place->SetTextureColor(color_rgba(255, 255, 255, step.marked ? 255u : g_pda_tasks->hidden_alpha));
 }
 
 void UITaskListWndItem::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
@@ -172,8 +204,7 @@ void UITaskListWndItem::ForgetHint()
 void UITaskListWndItem::Update()
 {
     inherited::Update();
-    constexpr u32 wait = 700;
-    if (m_hinted || !CursorOverWindow() || Device.dwTimeContinual - m_over < wait || !hint)
+    if (m_hinted || !CursorOverWindow() || Device.dwTimeContinual - m_over < g_pda_tasks->hint_wait || !hint)
         return;
     m_hinted = true;
     hint(true);

@@ -45,7 +45,7 @@ private:
 
     void forget_places();
     bool belongs_to_a_free_squad() const;
-    float place_radius() const { return m_radius_middle - 5.f; }
+    float place_radius() const;
     // Whether a node is one to walk to within that radius.
     bool may_go_to(u32 node) const;
     Spots find_dens() const;

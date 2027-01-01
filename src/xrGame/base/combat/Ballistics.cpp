@@ -7,16 +7,7 @@ namespace combat
 {
 namespace
 {
-// The fall begins this much before the drag would have eaten the whole first speed, in seconds.
-constexpr float fall_margin = 0.1f;
-// The deviation of a shot's angle, as a share of the weapon's dispersion.
-constexpr float spread_deviation = 1.f / (3.f * 0.7975f);
 constexpr float shortest_step = 1e-6f;
-constexpr float bounce_spread = 10.f * PI / 180.f;
-constexpr float bounce_low = 0.5f;
-constexpr float bounce_high = 0.8f;
-// The widest bend, of a bullet that has lost all its speed.
-constexpr float bend_limit = 4.f * PI / 180.f;
 
 Fvector mad(const Fvector& a, const Fvector& b, float k) { return Fvector().mad(a, b, k); }
 } // namespace
@@ -25,7 +16,9 @@ Fvector scatter(const Fvector& ahead, float dispersion, RandomStream& random)
 {
     const float radius = _sqrt(-2.f * std::log(1.f - random.unit()));
     const float normal = radius * _cos(PI_MUL_2 * random.unit());
-    const float angle = clampr(normal * spread_deviation * dispersion, -dispersion, dispersion);
+    // The deviation of the angle, as a share of the dispersion.
+    const float deviation = 1.f / (g_flight->spread_deviations * g_flight->spread_narrowing);
+    const float angle = clampr(normal * deviation * dispersion, -dispersion, dispersion);
     const float around = PI * random.unit();
 
     Fvector up, right;
@@ -34,7 +27,7 @@ Fvector scatter(const Fvector& ahead, float dispersion, RandomStream& random)
     return mad(ahead, up, aside * _sin(around)).mad(right, aside * _cos(around)).normalize();
 }
 
-float Flight::fall_time() const { return drag > EPS ? _max(0.f, 1.f / drag - fall_margin) : flt_max; }
+float Flight::fall_time() const { return drag > EPS ? _max(0.f, 1.f / drag - g_flight->fall_margin) : flt_max; }
 
 Fvector Flight::acceleration(float time) const
 {
@@ -98,7 +91,8 @@ Chord chord(const Flight& flight, float begin, float end, float reach)
         const float across = mad(a, c.direction, -c.acceleration).magnitude(), time = c.end - c.begin;
         return across * time * time * .125f;
     };
-    while (error() > chord_error && c.end - c.begin > shortest_step)
+    const float most_error = g_flight->chord_error;
+    while (error() > most_error && c.end - c.begin > shortest_step)
         reach_to(c.begin + (c.end - c.begin) * .5f);
     if (c.length > reach)
         reach_to(c.time_at(reach));
@@ -129,8 +123,8 @@ Strike strike(const Bullet& bullet, const Fvector& direction, float speed, const
 
     if (bullet.may_bounce && surface.bounces)
     {
-        const Fvector away = scatter(Fvector().reflect(direction, normal), bounce_spread, random);
-        if (random.randF(bounce_low, bounce_high) < direction.dotproduct(away))
+        const Fvector away = scatter(Fvector().reflect(direction, normal), g_strikes->bounce_spread * PI / 180.f, random);
+        if (random.randF(g_strikes->bounce_along.x, g_strikes->bounce_along.y) < direction.dotproduct(away))
         {
             result.outcome = Outcome::bounced;
             result.direction = away;
@@ -165,7 +159,7 @@ Fvector bend(const Fvector& direction, float speed_before, float speed_after, Ra
     if (speed_before <= EPS)
         return direction;
     const float lost = clampr(1.f - speed_after / speed_before, 0.f, 1.f);
-    const float aside = std::tan(bend_limit * lost) * random.unit();
+    const float aside = std::tan(g_strikes->bend_most * PI / 180.f * lost) * random.unit();
     const float height = _cos(PI * random.unit()), around = PI_MUL_2 * random.unit();
     const float radius = _sqrt(1.f - height * height);
     return mad(direction, Fvector{radius * _cos(around), radius * _sin(around), height}, aside).normalize();

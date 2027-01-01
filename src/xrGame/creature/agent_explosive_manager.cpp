@@ -26,9 +26,6 @@
 #include "item/Missile.h"
 #include "xrEngine/ObjectRef.h"
 
-const float GRENADE_RADIUS = 10.f;
-const u32 AFTER_GRENADE_DESTROYED_INTERVAL = 1000;
-
 struct CRemoveExplosivesPredicate
 {
     IC bool operator()(CDangerExplosive& explosive) const { return (!!explosive.m_reactor); }
@@ -51,17 +48,18 @@ void CAgentExplosiveManager::register_explosive(const CExplosive* explosive, con
     m_explosives_to_remove.push_back(handle_of(game_object));
     m_explosives.push_back(CDangerExplosive(explosive, game_object, nullptr, Device.dwTimeGlobal));
 
-    u32 interval = AFTER_GRENADE_DESTROYED_INTERVAL;
+    u32 interval = g_squad_rules->grenade_danger_after_ms;
     const CMissile* missile = smart_cast<const CMissile*>(explosive);
     if (missile && (missile->destroy_time() > Device.dwTimeGlobal))
-        interval = missile->destroy_time() - Device.dwTimeGlobal + AFTER_GRENADE_DESTROYED_INTERVAL;
+        interval = missile->destroy_time() - Device.dwTimeGlobal + g_squad_rules->grenade_danger_after_ms;
 
     // H12: the grenade's danger area is known only to the members who saw the grenade or were warned of it; they add
     // their own bits (their item memory, a delivered warning), so the registration itself marks nobody.
     using mask_type = MemorySpace::squad_mask_type;
     const mask_type mask = DaAi::Tactics::grenade_danger_own_only() ? mask_type(0) : mask_type(-1);
     object().location().add(
-        xr_new<CDangerObjectLocation>(game_object, Device.dwTimeGlobal, interval, GRENADE_RADIUS, mask));
+        xr_new<CDangerObjectLocation>(
+            game_object, Device.dwTimeGlobal, interval, g_squad_rules->grenade_danger_m, mask));
 }
 
 bool CAgentExplosiveManager::process_explosive(CMemberOrder& member)

@@ -18,6 +18,7 @@
 #include "object/ShootingObject.h"
 #include "base/weapon_def.h"
 #include "xrCDB/xr_area.h"
+#include "xrCore/Tuning.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/env/Wind.h"
 #include "xrEngine/env/WindSources.h"
@@ -25,6 +26,32 @@
 #include "xrNav/FlightBody.h"
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_Abstract.h"
+
+namespace
+{
+// configs\engine\helicopter.ltx
+struct Helicopter
+{
+    float rotor_radius;
+    u32 rockets;
+    float gun_turns, engine_size;
+    float wash_seen, wash_height, wash_look, wash_strength, wash_change;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(rotor_radius, "rotor_radius");
+        in(rockets, "rockets");
+        in(gun_turns, "gun_turns");
+        in(engine_size, "engine_size");
+        in(wash_seen, "wash_seen");
+        in(wash_height, "wash_height");
+        in(wash_look, "wash_look");
+        in(wash_strength, "wash_strength");
+        in(wash_change, "wash_change");
+    }
+};
+const Tuning::Table<Helicopter> g_helicopter{"engine_helicopter"};
+} // namespace
 
 CHelicopter::CHelicopter()
 {
@@ -47,8 +74,8 @@ void CHelicopter::init()
     m_use_rocket_on_attack = TRUE;
     m_use_mgun_on_attack = TRUE;
     m_syncronize_rocket = TRUE;
-    m_min_rocket_dist = 20.0f;
-    m_max_rocket_dist = 200.0f;
+    m_min_rocket_dist = 0.f;
+    m_max_rocket_dist = 0.f;
     m_time_between_rocket_attack = 0;
     m_last_rocket_attack = Device.dwTimeGlobal;
 
@@ -77,7 +104,7 @@ void CHelicopter::Load(LPCSTR section)
     m_body.Load(section);
     m_enemy.Load(section);
 
-    m_rotor_radius = pSettings->read_if_exists<float>(section, "rotor_radius", 8.6f);
+    m_rotor_radius = pSettings->read_if_exists<float>(section, "rotor_radius", g_helicopter->rotor_radius);
     m_death_ang_vel = pSettings->r_fvector3(section, "death_angular_vel");
     m_death_lin_vel_k = pSettings->r_float(section, "death_lin_vel_koeff");
 
@@ -117,7 +144,6 @@ void CHelicopter::Load(LPCSTR section)
 void CHelicopter::reload(LPCSTR section) { inherited::reload(section); }
 bool CHelicopter::net_Spawn(CSE_Abstract* DC)
 {
-    SetfHealth(100.0f);
     setState(CHelicopter::eAlive);
     m_flame_started = false;
     m_exploded = false;
@@ -128,7 +154,7 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
         return (FALSE);
 
     CPHSkeleton::Spawn((CSE_Abstract*)(DC));
-    for (u32 i = 0; i < 4; ++i)
+    for (u32 i = 0; i < g_helicopter->rockets; ++i)
         CRocketLauncher::SpawnRocket(m_sRocketSection.c_str(), smart_cast<CGameObject*>(this));
 
     // assigning m_animator here
@@ -169,8 +195,9 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
         }
     }
 
+    const float gun_turns = deg2rad(g_helicopter->gun_turns);
     m_mount.attach(*this, {bone("wpn_rotate_x_bone"), bone("wpn_rotate_y_bone"), bone("wpn_fire_bone")},
-        {.slowest = PI, .fastest = PI});
+        {.slowest = gun_turns, .fastest = gun_turns});
     m_mount.hold();
 
     IKinematicsAnimated* A = smart_cast<IKinematicsAnimated*>(Visual());
@@ -186,7 +213,7 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
 
     m_engineSound.create(heli->engine_sound.c_str());
     m_engine_numbers = FlightNumbers(m_engineSound);
-    m_engineSound.set_size(Radius() * .5f); // of the rotor
+    m_engineSound.set_size(Radius() * g_helicopter->engine_size); // of the rotor
     m_engineSound.start(nullptr, XFORM().c);
     carry_sound(m_engineSound, *this);
 
@@ -296,12 +323,13 @@ void CHelicopter::UpdateCL()
 
 void CHelicopter::UpdateRotorWash()
 {
+    const Helicopter& air = *g_helicopter;
     const Fvector& pos = XFORM().c;
-    if (m_rotor_radius <= 0.f || pos.distance_to_sqr(Device.vCameraPosition) > _sqr(200.f))
+    if (m_rotor_radius <= 0.f || pos.distance_to_sqr(Device.vCameraPosition) > _sqr(air.wash_seen))
         return;
     // Past this height the wash has spread to a breeze.
-    const float highest = 8.f * m_rotor_radius;
-    if (m_rotor_stamp < 0.f || Device.fTimeGlobal - m_rotor_stamp > 0.25f)
+    const float highest = air.wash_height * m_rotor_radius;
+    if (m_rotor_stamp < 0.f || Device.fTimeGlobal - m_rotor_stamp > air.wash_look)
     {
         m_rotor_stamp = Device.fTimeGlobal;
         collide::rq_result ground;
@@ -315,8 +343,8 @@ void CHelicopter::UpdateRotorWash()
     wash.pos = pos;
     wash.radius = m_rotor_radius;
     wash.height = m_rotor_height;
-    wash.strength = 1.6f;
-    wash.rise = wash.fall = 0.5f;
+    wash.strength = air.wash_strength;
+    wash.rise = wash.fall = air.wash_change;
     env::services().wind.Hold(ID() + 1u, wash);
 }
 
@@ -333,7 +361,7 @@ void CHelicopter::shedule_Update(u32 time_delta)
 
     if (state() != CHelicopter::eDead)
     {
-        for (u32 i = getRocketCount(); i < 4; ++i)
+        for (u32 i = getRocketCount(); i < g_helicopter->rockets; ++i)
             CRocketLauncher::SpawnRocket(m_sRocketSection.c_str(), this);
     }
     if (m_ready_explode)

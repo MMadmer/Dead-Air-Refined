@@ -18,7 +18,9 @@
 #include "xrEngine/VoxelTerrain.h"
 #include "level/da_snow_bake.h"
 #include "xrXms/xms_level_things.h"
+#include "level/level_particles.h"
 #include "xrCore/Threading/ParallelFor.hpp"
+#include "xrCore/Tuning.h"
 #include "Common/LevelStructure.hpp"
 #include "xrSound/SoundRender_Environment.h"
 
@@ -44,11 +46,61 @@ constexpr u32 water_sweep_budget = 1u << 18;
 // finely two ponds can be told apart, which is why it is not the dozen it started at: a Zone
 // level is about a kilometre across, so this is a cell every thirty metres.
 constexpr int water_grid = 32;
-constexpr float water_probe_range = 60.f; // metres of bed to search for; past it the sample drops
-constexpr float water_probe_drop = 0.05f; // start the ray just under the surface, not on it
-// Depth reported when not one ray found a bed - water over a hole in the collision, or a bed out
-// of probe range. The same value the water's map falls back to, so the two never disagree.
-constexpr float water_depth_unknown = 1.5f;
+
+struct LevelWater
+{
+    float bed_within, bed_from, shore_most, deep, floor_from, floor_to, floor_above_bed;
+    int puddle_rounds;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(bed_within, "bed_within");
+        in(bed_from, "bed_from");
+        // The sweep to the banks only ever grows away from its seeds, so what is nearer than this comes out exact.
+        in(shore_most, "shore_most");
+        // A full relaxation over the grid is thousands of sweeps; some tens settle every basin small enough to hold a
+        // puddle, and keep this a load-time cost rather than a stall.
+        in(puddle_rounds, "puddle_rounds", 0, 10'000);
+        in(deep, "deep");
+        in(floor_from, "floor_from");
+        in(floor_to, "floor_to");
+        in(floor_above_bed, "floor_above_bed");
+    }
+};
+const Tuning::Table<LevelWater> g_level_water{"engine_level_water"};
+
+struct LevelWaterKinds
+{
+    float one_sheet, width_at, width_of_it, running_width, running_length;
+    float indoor_share, indoor_height, open_sky, wall_within;
+    u32 indoor_points;
+    int walls, looked_through;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(one_sheet, "one_sheet");
+        in(width_at, "width_at", 0.f, 1.f);
+        in(width_of_it, "width_of_it");
+        in(running_width, "running_width");
+        in(running_length, "running_length");
+        in(indoor_points, "indoor_points");
+        in(indoor_share, "indoor_share");
+        in(indoor_height, "indoor_height");
+        in(open_sky, "open_sky");
+        in(wall_within, "wall_within");
+        in(walls, "walls", 0, 4);
+        in(looked_through, "looked_through");
+    }
+};
+const Tuning::Table<LevelWaterKinds> g_level_water_kinds{"engine_level_water_kinds"};
+
+struct RandomSounds
+{
+    u32 first_after;
+
+    void Read(const Tuning::Section& in) { in(first_after, "first_after"); }
+};
+const Tuning::Table<RandomSounds> g_random_sounds{"engine_level_sounds_start"};
 
 struct water_cell
 {
@@ -206,12 +258,6 @@ bool is_liquid(const CDB::TRI& tri)
     return mtl && mtl->Flags.test(SGameMtl::flLiquid);
 }
 
-// ---- The baked water field -------------------------------------------------------------------
-// Metres of channel A, the clamp DESIGN2 puts on the distance to the nearest bank. It doubles as
-// the distance transform's infinity: the chamfer sweep only ever grows away from its seeds, so
-// everything that really is nearer than the clamp still comes out exact.
-constexpr float water_shore_max = 32.f;
-
 // ---- The puddle fill map ----------------------------------------------------------------------
 // Baked in the same sweep, from the same detail-slot heights the bed comes from: how deep rain
 // would stand at this texel once it has run downhill. Deeper than the cap reads as full - past a
@@ -222,10 +268,6 @@ constexpr float puddle_fill_max = env::WaterMap::fill_depth;
 // enough to leave the depth exact to the quantisation of the source heights and large enough
 // that a flat basin still slopes towards its outlet instead of sitting at one value.
 constexpr float puddle_fill_eps = .001f;
-// Two-directional sweeps. A full relaxation over a 1024 grid is thousands of them; forty settle
-// every basin small enough to hold a puddle, and the cap is what keeps this a load-time cost
-// rather than a stall.
-constexpr int puddle_fill_passes = 40;
 // Ground the detail grid never described. Neighbours drain into it, so a place the bake knows
 // nothing about grows no puddle rather than a guessed one.
 constexpr float puddle_no_ground = -1000.f;
@@ -336,7 +378,7 @@ float water_body_depth_at(const xr_vector<env::WaterBody>& bodies, float wx, flo
         if (wx >= e.vMin.x && wx <= e.vMax.x && wz >= e.vMin.z && wz <= e.vMax.z)
             return bodies[i].depth;
     }
-    return water_depth_unknown;
+    return env::WaterBody{}.depth;
 }
 
 // Lets a row of cells down along itself: none stays higher than `step` over the one before it, nor goes under its own floor.
@@ -398,7 +440,7 @@ void bake_puddle_fill(
     xr_vector<u8> may_move(dim, 1);
     xr_vector<float> held(dim);
     const __m128 eps = _mm_set1_ps(puddle_fill_eps);
-    for (int pass = 0; pass < puddle_fill_passes; ++pass)
+    for (int pass = 0, rounds = g_level_water->puddle_rounds; pass < rounds; ++pass)
     {
         bool changed = false;
         const bool forward = (pass & 1) == 0;
@@ -460,12 +502,13 @@ void bake_shore(xr_vector<env::WaterMap::Texel>& field, const float texel)
     for (int z = 0; z < stride; ++z)
         for (int x = 0; x < stride; ++x)
             wet[z * stride + x] = field[size_t(std::clamp(z - 1, 0, dim - 1)) * dim + std::clamp(x - 1, 0, dim - 1)].mask != 0;
+    const float farthest = g_level_water->shore_most;
     for (int z = 1; z <= dim; ++z)
         for (int x = 1; x <= dim; ++x)
         {
             const u8* const at = &wet[z * stride + x];
             const bool edge = (at[0] ^ at[-1]) | (at[0] ^ at[1]) | (at[0] ^ at[-stride]) | (at[0] ^ at[stride]);
-            shore[z * stride + x] = edge ? 0.f : water_shore_max;
+            shore[z * stride + x] = edge ? 0.f : farthest;
         }
 
     const xr_vector<float> floors(dim, 0.f);
@@ -660,7 +703,8 @@ void bake_water_field(CObjectSpace& space, const xr_vector<u8>& water, const env
     // the grid makes the water deeper than a wader stands, the first solid face under the surface is its bed; a real
     // pond's ray meets its own bottom, the bed the grid gave. The ray starts over the surface (a roof's puddle lies a
     // centimetre over the roof) and passes the liquid faces.
-    constexpr float deep_check = 1.5f;
+    const LevelWater& bed_rules = *g_level_water;
+    const float floor_ray = bed_rules.floor_from + bed_rules.floor_to;
     xr_parallel_for("water: beds", TaskRange<size_t>(0, size_t(dim)), [&](const TaskRange<size_t>& rows) {
         CDB::COLLIDER xrc;
         const Fvector down{ 0.f, -1.f, 0.f };
@@ -670,10 +714,10 @@ void bake_water_field(CObjectSpace& space, const xr_vector<u8>& water, const env
             for (int x = 0; x < dim; ++x)
             {
                 env::WaterMap::Texel& t = field[z * dim + size_t(x)];
-                if (!t.mask || t.surface - t.bed <= deep_check)
+                if (!t.mask || t.surface - t.bed <= bed_rules.deep)
                     continue;
-                const Fvector start{ bounds.vMin.x + (float(x) + .5f) * texel, t.surface + .05f, wz };
-                xrc.ray_query(0, model, start, down, t.surface - t.bed + .55f);
+                const Fvector start{ bounds.vMin.x + (float(x) + .5f) * texel, t.surface + bed_rules.floor_from, wz };
+                xrc.ray_query(0, model, start, down, t.surface - t.bed + floor_ray);
                 float nearest = flt_max;
                 for (size_t r = 0; r < xrc.r_count(); ++r)
                 {
@@ -681,7 +725,7 @@ void bake_water_field(CObjectSpace& space, const xr_vector<u8>& water, const env
                     if (hit.range < nearest && !is_liquid(tris[hit.id]))
                         nearest = hit.range;
                 }
-                if (nearest < flt_max && start.y - nearest > t.bed + .5f)
+                if (nearest < flt_max && start.y - nearest > t.bed + bed_rules.floor_above_bed)
                     t.bed = start.y - nearest;
             }
         }
@@ -696,15 +740,16 @@ void bake_water_field(CObjectSpace& space, const xr_vector<u8>& water, const env
     bake_puddle_fill(field, terrain, fill);
 
     // Running against standing water, for the ice of the season (water.ps, env::WaterMap::IceAt): every
-    // connected sheet (8-connected, surfaces within half a metre) is judged by its width - about twice
-    // the distance to the bank deep inside it - against its area. A channel narrower than 60 m and at
-    // least six widths long runs; it freezes later and keeps open lanes. A sheet inside a building (a
+    // connected sheet (8-connected, the surfaces of neighbours about level) is judged by its width - about
+    // twice the distance to the bank deep inside it - against its area. A narrow channel many widths long
+    // runs; it freezes later and keeps open lanes. A sheet inside a building (a
     // flooded cellar, a puddle on a factory floor: a roof over it and walls round it at most of its points)
     // never freezes - the ground keeps it above zero (env::WaterMap::class_indoor).
     // A solid hit within `range` along dir: passable faces (crowns, bushes, the water itself) are looked through.
-    const auto solid_hit = [&space](Fvector from, const Fvector& dir, float range) {
+    const LevelWaterKinds& kinds = *g_level_water_kinds;
+    const auto solid_hit = [&space, &kinds](Fvector from, const Fvector& dir, float range) {
         collide::rq_result rq;
-        for (int k = 0; k < 8 && range > 0.01f; ++k)
+        for (int k = 0; k < kinds.looked_through && range > 0.01f; ++k)
         {
             if (!space.RayPick(from, dir, range, collide::rqtStatic, rq, nullptr))
                 return false;
@@ -717,13 +762,13 @@ void bake_water_field(CObjectSpace& space, const xr_vector<u8>& water, const env
         return false;
     };
     const auto enclosed = [&](const Fvector& p) {
-        if (openness.Sky(p) > 0.5f)
+        if (openness.Sky(p) > kinds.open_sky)
             return false;
         constexpr Fvector sides[4] = {{1.f, 0.f, 0.f}, {-1.f, 0.f, 0.f}, {0.f, 0.f, 1.f}, {0.f, 0.f, -1.f}};
         int walls = 0;
         for (const Fvector& d : sides)
-            walls += solid_hit(p, d, 12.f) ? 1 : 0;
-        return walls >= 3;
+            walls += solid_hit(p, d, kinds.wall_within) ? 1 : 0;
+        return walls >= kinds.walls;
     };
     xr_vector<u8> flow(field.size(), 0);
     u32 indoor_sheets = 0;
@@ -754,32 +799,32 @@ void bake_water_field(CObjectSpace& space, const xr_vector<u8>& water, const env
                         if ((!dx && !dz) || xx < 0 || zz < 0 || xx >= dim || zz >= dim)
                             continue;
                         const size_t j = size_t(zz) * dim + size_t(xx);
-                        if (field[j].mask && !seen[j] && _abs(field[j].surface - field[i].surface) < 0.5f)
+                        if (field[j].mask && !seen[j] && _abs(field[j].surface - field[i].surface) < kinds.one_sheet)
                         {
                             seen[j] = 1;
                             stack.push_back(j);
                         }
                     }
             }
-            const size_t k = std::min(shores.size() - 1, size_t(float(shores.size()) * 0.95f));
+            const size_t k = std::min(shores.size() - 1, size_t(float(shores.size()) * kinds.width_at));
             std::nth_element(shores.begin(), shores.begin() + k, shores.end());
-            const float width = std::max(2.1f * shores[k], texel);
+            const float width = std::max(kinds.width_of_it * shores[k], texel);
             const float area = float(members.size()) * texel * texel;
-            if (width < 60.f && area >= 6.f * width * width)
+            if (width < kinds.running_width && area >= kinds.running_length * width * width)
                 for (const size_t i : members)
                     flow[i] = env::WaterMap::class_running;
-            // Indoors: at most 24 of its points, spread over it, half a hand over the surface.
-            const size_t samples = std::min<size_t>(members.size(), 24);
+            // Indoors: some of its points, spread over it, a little over the surface.
+            const size_t samples = std::min<size_t>(members.size(), kinds.indoor_points);
             u32 inside = 0;
             for (size_t s = 0; s < samples; ++s)
             {
                 const size_t i = members[s * members.size() / samples];
                 const int x = int(i % size_t(dim)), z = int(i / size_t(dim));
-                const Fvector p{bounds.vMin.x + (float(x) + 0.5f) * texel, field[i].surface + 0.15f,
+                const Fvector p{bounds.vMin.x + (float(x) + 0.5f) * texel, field[i].surface + kinds.indoor_height,
                     bounds.vMin.z + (float(z) + 0.5f) * texel};
                 inside += enclosed(p) ? 1 : 0;
             }
-            if (samples && float(inside) >= 0.7f * float(samples))
+            if (samples && float(inside) >= kinds.indoor_share * float(samples))
             {
                 for (const size_t i : members)
                     flow[i] = env::WaterMap::class_indoor;
@@ -905,9 +950,10 @@ void measure_water_body(CObjectSpace& space, const xr_vector<u8>& water, xr_vect
             // cell's centre: the extent of an L-shaped pond covers a lot of dry bank, and banks
             // would drag the mean depth to nothing.
             Fvector from = cell.top;
-            from.y -= water_probe_drop;
+            from.y -= g_level_water->bed_from;
             collide::rq_result bed;
-            if (space.RayPick(from, Fvector{0.f, -1.f, 0.f}, water_probe_range, collide::rqtStatic, bed, nullptr))
+            if (space.RayPick(
+                    from, Fvector{0.f, -1.f, 0.f}, g_level_water->bed_within, collide::rqtStatic, bed, nullptr))
             {
                 // Another liquid surface below is not the bed either (stacked water, sheets
                 // modelled two-sided).
@@ -943,7 +989,7 @@ void measure_water_body(CObjectSpace& space, const xr_vector<u8>& water, xr_vect
         if (bodies.size() >= env::WaterMap::max_bodies)
             break;
         if (sh.extent.is_valid())
-            bodies.push_back({sh.extent, sh.probes ? float(sh.depth_sum / sh.probes) : water_depth_unknown});
+            bodies.push_back({sh.extent, sh.probes ? float(sh.depth_sum / sh.probes) : env::WaterBody{}.depth});
     }
 }
 } // namespace
@@ -1015,7 +1061,7 @@ void CLevel::LoadThings()
             const u16 gametype_usage = ver > 0 ? OBJ->r_u16() : 0;
             OBJ->r_stringZ(ref_name, sizeof(ref_name));
             OBJ->r(&transform, sizeof(Fmatrix));
-            transform.c.y += 0.01f;
+            transform.c.y += g_level_particles->lift;
 
             if (ver == 0 || (gametype_usage & eGameIDSingle))
             {
@@ -1070,7 +1116,7 @@ void CLevel::LoadThings()
         {
             Sounds_Random.emplace_back().create(I.first.c_str(), st_Effect, sg_SourceType);
         }
-        Sounds_Random_dwNextTime = Device.TimerAsync() + 50000;
+        Sounds_Random_dwNextTime = Device.TimerAsync() + g_random_sounds->first_after;
         Sounds_Random_Enabled = FALSE;
     }
 

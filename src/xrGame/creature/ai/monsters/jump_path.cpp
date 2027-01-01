@@ -17,7 +17,25 @@
 #include "base/detail_path_manager_space.h"
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
+#include "xrCore/Tuning.h"
 #include "xrNav/Path.h"
+
+namespace
+{
+// configs\engine\beast_leap.ltx
+struct LeapAim
+{
+    float within; // degrees
+    float correction;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(within, "within");
+        in(correction, "correction");
+    }
+};
+const Tuning::Table<LeapAim> g_leap_aim{"engine_beast_leap_aim"};
+} // namespace
 
 bool CPHMovementControl::MakeJumpPath(
     xr_vector<DetailPathManager::STravelPathPoint>& out_path, u32& travel_point, Fvector& out_deviation)
@@ -48,7 +66,7 @@ bool CPHMovementControl::MakeJumpPath(
 
     Fvector const self_to_enemy = enemy_pos - self_pos;
 
-    if (angle_between_vectors(self_vel, self_to_enemy) > deg2rad(90.f))
+    if (angle_between_vectors(self_vel, self_to_enemy) > deg2rad(g_leap_aim->within))
         return false;
 
     Fvector const self_vel_normalized = normalize(self_vel);
@@ -58,7 +76,7 @@ bool CPHMovementControl::MakeJumpPath(
 
     float const factor = jump_control->relative_time();
 
-    out_deviation = Frame().flat(deviation * 8.f * factor);
+    out_deviation = Frame().flat(deviation * g_leap_aim->correction * factor);
 
     DetailPathManager::STravelPathPoint start_point, target_point;
     start_point.position = self_pos;

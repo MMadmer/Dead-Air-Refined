@@ -12,6 +12,7 @@
 #include "object/frame_systems.h"
 #include "level/level_path_manager.h"
 #include "creature/movement_manager.h"
+#include "creature/movement_tuning.h"
 #include "level/restricted_object.h"
 
 #include "xrAICore/Navigation/ai_object_location.h"
@@ -19,11 +20,6 @@
 #include "base/ai_monster_space.h"
 #include "object/GameObject.h"
 #include "xrNav/Profile.h"
-
-namespace
-{
-constexpr u32 VisitsAtOnce = 2048; // the game thread may see: half a millisecond
-}
 
 CGroundRoute::CGroundRoute(CMovementManager& movement, const Nav::Patience& patience)
     : Agent(GameFrame::paths, patience), m_movement(movement), m_search(movement.profile().space->make_search())
@@ -50,7 +46,7 @@ void CGroundRoute::start(const bool at_once)
 {
     if (at_once)
     {
-        m_visits = VisitsAtOnce;
+        m_visits = g_movement_tuning->visits_at_once;
         const Nav::Outcome outcome = find(true);
         if (outcome == Nav::Outcome::More)
         {
@@ -84,7 +80,7 @@ void CGroundRoute::forget_unreachable()
 
 Nav::Outcome CGroundRoute::solve(const bool begins)
 {
-    m_visits = Nav::Search::Slice;
+    m_visits = Nav::g_ground_ways->slice;
     return find(begins);
 }
 

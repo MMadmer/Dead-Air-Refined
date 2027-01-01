@@ -9,6 +9,7 @@
 #include "alife/alife_online_offline_group_brain.h"
 #include "alife/alife_simulator.h"
 #include "alife/alife_time_manager.h"
+#include "alife/game_sv_base.h"
 #include "alife/life_evidence.h"
 #include "alife/life_facts.h"
 #include "alife/life_map.h"
@@ -28,6 +29,7 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrCore/Prof.h"
 #include "xrCore/Threading/TaskManager.hpp"
+#include "xrCore/Tuning.h"
 #include "xrXms/xms_core.h"
 #include "xrEngine/device.h"
 
@@ -66,14 +68,25 @@ using std::chrono::milliseconds;
 constexpr u16 no_object = 0xffff;
 constexpr s64 day_long = 86'400'000; // milliseconds
 
-constexpr microseconds share{ 250 };             // of a frame
-constexpr microseconds share_of_intents{ 170 };  // the rest is left to LifeTurns
-constexpr microseconds share_unseen{ 10'000 };   // behind the loading screen
-constexpr microseconds share_after_leap{ 4'000 }; // the screen is dark then
-constexpr milliseconds dark_for{ 3'000 };
-constexpr milliseconds between_jobs{ 500 };
-constexpr milliseconds between_looks{ 500 };     // at the player and who goes with him
-constexpr u32 patience = 120'000;                // milliseconds of play until an intent that was put off is given up
+struct Pace
+{
+    u32 share, share_of_intents, share_loading, share_after_leap; // microseconds
+    u32 dark_for, between_jobs, between_jobs_idle, between_looks, patience; // milliseconds
+
+    void Read(const Tuning::Section& in)
+    {
+        in(share, "share");
+        in(share_of_intents, "share_of_intents");
+        in(share_loading, "share_loading");
+        in(share_after_leap, "share_after_leap");
+        in(dark_for, "dark_for");
+        in(between_jobs, "between_jobs");
+        in(between_jobs_idle, "between_jobs_idle");
+        in(between_looks, "between_looks");
+        in(patience, "patience");
+    }
+};
+const Tuning::Table<Pace> g_pace{"engine_life_pace"};
 
 // ---- the job --------------------------------------------------------------------------------------------------------
 
@@ -215,7 +228,7 @@ CSE_ALifeDynamicObject* object_now(const u16 id) { return ai().alife().objects()
 void begin_job(std::shared_ptr<Work> work)
 {
     s_session.work = work;
-    s_session.next_job = Moments::now() + between_jobs;
+    s_session.next_job = Moments::now() + milliseconds{g_pace->between_jobs};
     ++s_costs.jobs;
     s_session.job = TaskScheduler->AddJob(JobPriority::Normal, "life", [work = std::move(work)] { live(*work); });
 }
@@ -292,7 +305,7 @@ void look_at_player(const LifeView::World& world)
     const Moments::time_point now = Moments::now();
     if (now < s_session.next_look || !g_actor)
         return;
-    s_session.next_look = now + between_looks;
+    s_session.next_look = now + milliseconds{g_pace->between_looks};
     tell_who_goes_along();
     const life::fact::PlayerAt player = player_now(world);
     if (is_same(player, s_session.player))
@@ -476,6 +489,15 @@ Verdict judge(const Waiting& waiting, const LifeView::World& world, CSE_ALifeDyn
     return is_outdated(intent, state) ? Verdict::Outdated : Verdict::Holds;
 }
 
+// What a purse or a rank was to change by and did not.
+void take_back(const life::Intent& intent)
+{
+    if (const auto* const purse = std::get_if<life::intent::Purse>(&intent.what); purse && !purse->outright)
+        LifeFacts::Tell(life::fact::Gained{ .object = intent.object, .money = -purse->money });
+    if (const auto* const rise = std::get_if<life::intent::Rise>(&intent.what); rise && !rise->outright && !rise->kit)
+        LifeFacts::Tell(life::fact::Gained{ .object = intent.object, .rank = -rise->rank });
+}
+
 // He is still there although the core has let him go, so it meets him again.
 void tell_anew(const Waiting& waiting)
 {
@@ -518,13 +540,15 @@ bool carry(Waiting& waiting, const LifeView::World& world)
         const u32 now = std::max(Device.dwTimeGlobal, 1u);
         if (!waiting.put_off_since)
             waiting.put_off_since = now;
-        if (now - waiting.put_off_since < patience || is_promise(intent.what))
+        if (now - waiting.put_off_since < g_pace->patience || is_promise(intent.what))
         {
             if (plan)
                 s_session.put_off.push_back(intent.object);
             return false;
         }
     }
+    if (verdict == Verdict::Holds)
+        take_back(intent);
     if (verdict != Verdict::Outdated)
         LifeFacts::Tell(life::fact::Void{ intent.number, intent.serial, intent.key });
     if (is_last_word(intent.what))
@@ -702,6 +726,30 @@ void leave_out_the_dismissed(xr_vector<life::Fact>& census)
     });
 }
 
+// The census has the purses and the ranks of the game: what others changed is in them, and what the life has decided and
+// the game is still to carry out is not.
+void count_in_what_is_decided(xr_vector<life::Fact>& census)
+{
+    std::erase_if(s_session.pending,
+        [](const life::Fact& fact) { return std::holds_alternative<life::fact::Gained>(fact.what); });
+
+    xr_vector<life::fact::PersonHere*> people(0x10000);
+    for (life::Fact& fact : census)
+        if (auto* const person = person_in(fact))
+            people[person->object] = person;
+    for (const Waiting& waiting : s_session.queue)
+    {
+        life::fact::PersonHere* const person = people[waiting.intent.object];
+        if (!person)
+            continue;
+        if (const auto* const purse = std::get_if<life::intent::Purse>(&waiting.intent.what); purse && !purse->outright)
+            person->purse = u32(std::clamp<s64>(s64(person->purse) + purse->money, 0, life::most_money));
+        if (const auto* const rise = std::get_if<life::intent::Rise>(&waiting.intent.what);
+            rise && !rise->outright && !rise->kit)
+            person->rank = u16(std::clamp(person->rank + rise->rank, 0, 0xffff));
+    }
+}
+
 // Behind the loading screen: the settings, the ground and everybody who is there are read at once, the life itself is
 // made by a job.
 bool begin()
@@ -735,15 +783,6 @@ bool begin()
     const auto work = std::make_shared<Work>();
     work->kind = Kind::Compose;
     work->core = s_session.core;
-    const u64 started = alife.time_manager().start_game_time(), now = alife.time_manager().game_time();
-    life::Beginning& beginning = work->beginning;
-    beginning.start = s64(started);
-    beginning.origin = beginning.start - beginning.start % day_long - s64(life::origin_days) * day_long;
-    beginning.now = life::Time((s64(now) - beginning.origin) / 1000);
-    beginning.fresh = !s_loaded;
-    beginning.seed = mixed(started ^ mixed(u64(actor->m_tNodeID) << 16 | actor->m_tGraphID));
-    if (s_loaded)
-        beginning.seed = mixed(beginning.seed ^ now);
 
     if (s_loaded && !(s_loaded->zone.empty() && s_loaded->world.empty()))
     {
@@ -752,6 +791,8 @@ bool begin()
         xr_string why;
         if (life::record::read(*s_loaded, *world.rules, *world.map, *saved, pending, s_session.asleep, why))
         {
+            // When the game began is in the save here alone.
+            Level().Server->GetGameState()->alife().time_manager().set_start_game_time(u64(saved->clock.start));
             s_session.pending = std::move(pending.facts);
             give_new_bodies(*saved);
             work->kind = Kind::Resume;
@@ -766,6 +807,16 @@ bool begin()
             s_session.asleep.clear();
         }
     }
+
+    const u64 started = alife.time_manager().start_game_time(), now = alife.time_manager().game_time();
+    life::Beginning& beginning = work->beginning;
+    beginning.start = s64(started);
+    beginning.origin = beginning.start - beginning.start % day_long - s64(life::origin_days) * day_long;
+    beginning.now = life::Time((s64(now) - beginning.origin) / 1000);
+    beginning.fresh = !s_loaded;
+    beginning.seed = mixed(started ^ mixed(u64(actor->m_tNodeID) << 16 | actor->m_tGraphID));
+    if (s_loaded)
+        beginning.seed = mixed(beginning.seed ^ now);
     s_loaded.reset();
 
     tell_who_goes_along();
@@ -778,6 +829,7 @@ bool begin()
         count_in_the_fallen(*work->saved, work->facts);
         name_the_newborn(work->facts);
         leave_out_the_dismissed(work->facts);
+        count_in_what_is_decided(work->facts);
     }
     world.state.reset(); // the job takes it apart
 
@@ -825,7 +877,7 @@ void begin_due_job()
     const Timed timed(s_meter.facts);
     if (!s_session.leapt && s_session.pending.empty() && s_session.next_event > moment && LifeFacts::Waiting().empty())
     {
-        s_session.next_job = Moments::now() + between_jobs / 5;
+        s_session.next_job = Moments::now() + milliseconds{g_pace->between_jobs_idle};
         return;
     }
     s_session.leapt = false;
@@ -894,8 +946,9 @@ void Run()
     {
         const Moments::time_point now = Moments::now();
         const bool is_unseen = is_loading || now < s_session.dark_until;
-        const microseconds whole_share = is_loading ? share_unseen : is_unseen ? share_after_leap : share;
-        s_deadline = now + (is_unseen ? whole_share : share_of_intents);
+        const microseconds whole_share{
+            is_loading ? g_pace->share_loading : is_unseen ? g_pace->share_after_leap : g_pace->share};
+        s_deadline = now + (is_unseen ? whole_share : microseconds{g_pace->share_of_intents});
         carry_out(world);
         s_deadline = now + whole_share;
         take_turns(world);
@@ -927,7 +980,7 @@ void Leaped(const u64 passed)
     if (!s_session.begun || !passed)
         return;
     s_session.leapt = true;
-    s_session.dark_until = Moments::now() + dark_for;
+    s_session.dark_until = Moments::now() + milliseconds{g_pace->dark_for};
 }
 
 // ---- saves ----------------------------------------------------------------------------------------------------------

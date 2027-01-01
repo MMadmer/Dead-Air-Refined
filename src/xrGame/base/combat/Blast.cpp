@@ -14,9 +14,6 @@ namespace
 constexpr float two_nodes = 0.577350269f;
 constexpr float three_nodes = 0.707106781f;
 
-// A thing smaller than this from its middle to the farthest side is looked at in fewer points.
-constexpr float small_thing = 0.25f;
-
 // Four corners of a cube no two of which share an edge.
 constexpr float corners[4][3] = {{1.f, 1.f, 1.f}, {1.f, -1.f, -1.f}, {-1.f, 1.f, -1.f}, {-1.f, -1.f, 1.f}};
 } // namespace
@@ -61,7 +58,7 @@ BlastBody::BlastBody(const Fmatrix& place, const Fvector& centre, const Fvector&
 
     const float* sizes = &half.x;
     const u32 longest = u32(std::max_element(sizes, sizes + 3) - sizes);
-    if (sizes[longest] < small_thing)
+    if (sizes[longest] < g_blast_body->small_thing)
     {
         // The corners stand against those of the source, so that neither side leans towards the other.
         m_count = 4;

@@ -1,3 +1,5 @@
+local PAGE = system_ini():r_vector("engine_options_window", "page")
+
 class "opt_video_adv" (CUIWindow)
 function opt_video_adv:__init() super()
 end
@@ -15,7 +17,7 @@ end
 -- addon that ships the stock copy of this script finds all of them and gets the stock page.
 function opt_video_adv:InitControls(x, y, xml, handler)
 	self:SetWndPos(vector2():set(x,y))
-	self:SetWndSize(vector2():set(738,416))
+	self:SetWndSize(vector2():set(PAGE.x,PAGE.y))
 	self:SetAutoDelete(true)
 
 	self.scroll_v = xml:InitScrollView("video_adv:scroll_v", self)

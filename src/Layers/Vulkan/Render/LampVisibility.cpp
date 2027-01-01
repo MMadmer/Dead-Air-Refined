@@ -112,7 +112,7 @@ void LampVisibility::cull(light_Package& package, bool (*lights_air)(const light
         const LampVolume volume = lamp->volume();
         LampOutline outline;
         if (exempt || m_records.size() == Capacity ||
-            !lamp_outline(volume, Device.mView, Device.mProject, width, height, LampSight::Grow, outline))
+            !lamp_outline(volume, Device.mView, Device.mProject, width, height, g_lamp_sight->grow, outline))
         {
             lamp->sight.misses = 0;
             return false;
@@ -120,7 +120,7 @@ void LampVisibility::cull(light_Package& package, bool (*lights_air)(const light
         Fvector centre;
         Device.mView.transform_tiny(centre, volume.ball.P);
         m_records.push_back({ outline.x0 | outline.y0 << 16, outline.x1 | outline.y1 << 16, outline.nearest,
-            u32(lights_air(*lamp)), { centre.x, centre.y, centre.z, volume.ball.R + LampSight::Grow } });
+            u32(lights_air(*lamp)), { centre.x, centre.y, centre.z, volume.ball.R + g_lamp_sight->grow } });
         m_asked.push_back({ lamp, volume.ball });
         return lamp->sight.hidden(Device.vCameraPosition, volume.ball, Device.dwFrame);
     };

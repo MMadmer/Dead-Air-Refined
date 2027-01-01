@@ -56,7 +56,8 @@ public:
     virtual combat::BlastSource ExplosionSource();
     virtual void GetExplosionBox(Fvector& size);
     virtual void ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos);
-    void SetExplosionSize(const Fvector& new_size);
+    // The box the blast comes from, by the size of the thing that goes off.
+    void SetExplosionSize(const Fvector& thing);
     virtual bool Useful() const;
 
 protected:

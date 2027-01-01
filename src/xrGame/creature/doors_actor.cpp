@@ -20,10 +20,6 @@ using doors::door_state;
 
 namespace
 {
-// Through a narrow doorway a person goes past the open leaf as close as it takes: only a leaf that stands across the way
-// is in it. A door is let go when the whole body is clear of it.
-constexpr float body_that_comes = 0.1f;
-constexpr float body_that_leaves = 0.3f;
 constexpr float half_way = 0.5f;
 } // namespace
 
@@ -88,7 +84,7 @@ void actor::process_doors(float const average_speed, doors_type& processed_doors
 
         float const danger_distance = average_speed * door->open_time();
         for (float const phase : {door::phase(door_state_open), door::phase(door_state_closed), half_way})
-            if (goes_into(*door, phase, danger_distance, body_that_leaves))
+            if (goes_into(*door, phase, danger_distance, g_habits->leaving_body))
                 return false;
 
         door->change_state(this, stop_state);
@@ -134,7 +130,7 @@ bool actor::add_new_door(float const average_speed, door* const door, doors_type
     float const danger_distance = average_speed * door->open_time();
     bool in_the_way = false;
     for (float const phase : {door::phase(door_state_open), door::phase(door_state_closed), half_way})
-        in_the_way = in_the_way || goes_into(*door, phase, danger_distance, body_that_comes);
+        in_the_way = in_the_way || goes_into(*door, phase, danger_distance, g_habits->coming_body);
     if (!in_the_way)
         return true;
 
@@ -152,8 +148,8 @@ bool actor::update_doors(doors_type const& detected_doors, float const average_s
     for (door* const door : detected_doors)
     {
         float const check_distance = average_speed * door->open_time() + door->reach();
-        bool const through_doorway = goes_into(*door, door::phase(door_state_closed), check_distance, body_that_comes);
-        if (!through_doorway && !goes_into(*door, door::phase(door_state_open), check_distance, body_that_comes))
+        bool const through_doorway = goes_into(*door, door::phase(door_state_closed), check_distance, g_habits->coming_body);
+        if (!through_doorway && !goes_into(*door, door::phase(door_state_open), check_distance, g_habits->coming_body))
             continue;
 
         // Who goes through the doorway wants the door open, who only passes where its open leaf would stand wants it shut.

@@ -37,6 +37,7 @@ void Begin();
 void Settle();
 void End();
 
+[[nodiscard]] pcstr NameOf(Decision decision);
 [[nodiscard]] bool HeldByScript(Decision decision);
 // Where the function that holds it stands: "file:line", empty when the life decides.
 [[nodiscard]] pcstr Holder(Decision decision);

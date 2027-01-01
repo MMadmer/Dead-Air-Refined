@@ -39,7 +39,6 @@ class SoundMusic final : Noncopyable
 {
 public:
     static constexpr u32 VOICES = 4;
-    static constexpr float FADE = .8f; // seconds
 
     SoundMusic(const SoundDevice& device, SoundCache& cache, SoundEffects& effects)
         : m_device(device), m_cache(cache), m_decks{ { { cache, effects }, { cache, effects } } }

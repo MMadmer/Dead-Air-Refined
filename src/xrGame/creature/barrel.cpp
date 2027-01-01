@@ -9,6 +9,41 @@
 
 namespace barrel
 {
+const Tuning::Table<Hold> g_hold{"engine_barrel"};
+
+void Hold::Read(const Tuning::Section& in)
+{
+    const auto angle = [&in](float& value, pcstr key) {
+        in(value, key);
+        value *= degree;
+    };
+    angle(still_reach, "still_reach");
+    angle(moving_reach, "moving_reach");
+    angle(last_reach, "last_reach");
+    angle(most_laid, "most_laid");
+    angle(most_chest, "most_chest");
+    angle(most_neck, "most_neck");
+    most_look = most_chest + most_neck;
+    angle(most_pitch, "most_pitch");
+    angle(most_thrown, "most_thrown");
+    angle(most_aside, "most_aside");
+    in(least_way, "least_way");
+    in(half_width, "half_width");
+    angle(most_width, "most_width");
+    angle(forgiven_still, "forgiven_still");
+    angle(forgiven_moving, "forgiven_moving");
+    angle(most_error, "most_error");
+    in(laying_rate, "laying_rate");
+    in(most_share, "most_share");
+    in(relax_rate, "relax_rate");
+    in(lost_after, "lost_after");
+    in(reach_grows, "reach_grows", .001f);
+    in(over_after, "over_after");
+    in(shake_lasts, "shake_lasts", .001f);
+    in(throw_speed, "throw_speed");
+    in(throw_past, "throw_past");
+}
+
 Angles angles_of(const Fvector& direction)
 {
     Angles angles;
@@ -41,38 +76,35 @@ Fvector brought(const Fvector& from, const Fvector& to, const float most)
 
 Fvector origin(const Fvector& muzzle, const Fvector& grip, const Fvector& along, const Fvector& point)
 {
-    constexpr float least_way = .6f;
     const float length = _max(Fvector().sub(muzzle, grip).dotproduct(along), 0.f);
     const float ahead = Fvector().sub(point, muzzle).dotproduct(along);
-    return Fvector().mad(muzzle, along, -clampr(least_way - ahead, 0.f, length));
+    return Fvector().mad(muzzle, along, -clampr(g_hold->least_way - ahead, 0.f, length));
 }
 
 float cone(const float reach, const bool moves, const float distance)
 {
-    constexpr float half_width = .3f, most_width = 25.f * degree;
-    const float forgiven = (moves ? 3.f : 1.f) * degree;
-    return reach + forgiven + _min(atan2f(half_width, _max(distance, EPS_L)), most_width);
+    const Hold& hold = *g_hold;
+    const float forgiven = moves ? hold.forgiven_moving : hold.forgiven_still;
+    return reach + forgiven + _min(atan2f(hold.half_width, _max(distance, EPS_L)), hold.most_width);
 }
 
 void Laying::follow(const Angles& error, const float seconds)
 {
+    const Hold& hold = *g_hold;
     // Further than that the weapon is not held to aim at all.
-    constexpr float most_error = 45.f * degree;
-    if (_abs(error.heading) > most_error || _abs(error.pitch) > most_error)
+    if (_abs(error.heading) > hold.most_error || _abs(error.pitch) > hold.most_error)
     {
         relax(seconds);
         return;
     }
-    constexpr float rate = 8.f, most_share = .25f;
-    const float share = _min(springs::share(rate, seconds), most_share);
-    m_turn.heading = clampr(m_turn.heading + error.heading * share, -most_laid, most_laid);
-    m_turn.pitch = clampr(m_turn.pitch + error.pitch * share, -most_laid, most_laid);
+    const float share = _min(springs::share(hold.laying_rate, seconds), hold.most_share);
+    m_turn.heading = clampr(m_turn.heading + error.heading * share, -hold.most_laid, hold.most_laid);
+    m_turn.pitch = clampr(m_turn.pitch + error.pitch * share, -hold.most_laid, hold.most_laid);
 }
 
 void Laying::relax(const float seconds)
 {
-    constexpr float rate = 5.f;
-    const float left = 1.f - springs::share(rate, seconds);
+    const float left = 1.f - springs::share(g_hold->relax_rate, seconds);
     m_turn.heading *= left;
     m_turn.pitch *= left;
 }
@@ -87,19 +119,18 @@ void Patience::count(const bool settled, const bool held, const float seconds)
 
 float Patience::reach(const float usual) const
 {
-    constexpr float grows = 2.f; // seconds, from the first one on
-    return usual + (last_reach - usual) * clampr((m_seconds - 1.f) / grows, 0.f, 1.f);
+    const Hold& hold = *g_hold;
+    return usual + (hold.last_reach - usual) * clampr((m_seconds - hold.lost_after) / hold.reach_grows, 0.f, 1.f);
 }
 
 void Shake::pass(const float seconds)
 {
-    constexpr float lasts = 1.2f; // seconds after the hardest blow
-    m_share = _max(m_share - seconds / lasts, 0.f);
+    m_share = _max(m_share - seconds / g_hold->shake_lasts, 0.f);
 }
 
 Bend bend(const Angles& look, const float chest, const float neck, const Angles& laid, const Angles& lead)
 {
-    constexpr float most_pitch = 75.f * degree;
+    const float most_chest = g_hold->most_chest, most_neck = g_hold->most_neck, most_pitch = g_hold->most_pitch;
     const Angles asked{look.heading * chest, look.pitch * chest};
     const Angles taken{clampr(asked.heading, -most_chest, most_chest), clampr(asked.pitch, -most_pitch, most_pitch)};
 
@@ -115,6 +146,7 @@ Bend bend(const Angles& look, const float chest, const float neck, const Angles&
 
 float over_shoulder(float heading, const float before)
 {
+    const float most_look = g_hold->most_look;
     if (_abs(heading) > most_look && heading * before < 0.f)
         heading = -heading;
     return clampr(heading, -most_look, most_look);
@@ -128,10 +160,9 @@ bool Swing::passes(const float ahead, const float seconds)
         m_begun = true;
         return false;
     }
-    constexpr float least_speed = 3.f, past = .8f;
     const float speed = (ahead - m_ahead) / seconds;
     m_ahead = ahead;
     m_fastest = _max(m_fastest, speed);
-    return m_fastest > least_speed && speed < m_fastest * past;
+    return m_fastest > g_hold->throw_speed && speed < m_fastest * g_hold->throw_past;
 }
 } // namespace barrel

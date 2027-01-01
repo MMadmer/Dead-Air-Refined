@@ -64,7 +64,7 @@ struct Mind final : Skills::Chooser
     bool done() override { return facts.done; }
 };
 
-Skills::Table table_of(BrainRows::Rows rows)
+Skills::Table table_of(const auto& rows)
 {
     Skills::Table table;
     for (const Skills::Row& row : rows)
@@ -229,7 +229,7 @@ u32 dog(const Facts& f)
 }
 
 // The last three facts are asked for by those who are shy.
-void compare(pcstr species, BrainRows::Rows rows, u32 (*rules)(const Facts&), bool is_shy = false)
+void compare(pcstr species, const BrainRows::Rows& rows, u32 (*rules)(const Facts&), bool is_shy = false)
 {
     const Skills::Table table = table_of(rows);
     u32 wrong = 0;
@@ -273,7 +273,7 @@ struct Below final : Skills::Chooser
 
 TEST(brains, every_row_is_read)
 {
-    const auto check = [](pcstr choice, BrainRows::Rows rows) {
+    const auto check = [](pcstr choice, const BrainRows::Rows& rows) {
         std::set<std::string> names;
         for (const Skills::Row& row : rows)
         {
@@ -447,7 +447,7 @@ TEST(brains, rest_chooses_by_its_rules)
 // The hours of a day and of a night, with a home that has a place of every kind.
 TEST(brains, the_round_follows_the_hour)
 {
-    const auto at = [](BrainRows::Rows rows, float hour, std::initializer_list<u32> places) {
+    const auto at = [](const BrainRows::Rows& rows, float hour, std::initializer_list<u32> places) {
         const Skills::Table table = table_of(rows);
         Skills::Choice choice(table);
         Below mind;

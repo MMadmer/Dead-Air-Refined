@@ -70,7 +70,12 @@ public:
     LPCSTR CommunityName() const;
     CHARACTER_RANK_VALUE Rank();
     CHARACTER_REPUTATION_VALUE Reputation();
+    // What a person is stands here alone. These tell whoever makes something of it: his character, when he is online, and
+    // the life of the world.
     void SetRank(CHARACTER_RANK_VALUE val);
+    void SetReputation(CHARACTER_REPUTATION_VALUE reputation);
+    void SetCommunity(CHARACTER_COMMUNITY_INDEX community);
+    void SetMoney(u32 money);
 
     shared_str m_sCharacterProfile{""};
     shared_str m_SpecificCharacter{""};

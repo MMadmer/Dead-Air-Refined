@@ -9,6 +9,8 @@
 #include "xrCommon/xr_hash_map.h"
 #include "creature/ai/perception/beliefs.h"
 
+#include <array>
+
 class CEntityAlive;
 
 // What an NPC feels besides its eyes. The eyes and the ears are Dead Air's own (CVisualMemoryManager,
@@ -103,7 +105,8 @@ struct SenseState
 namespace Sense
 {
 // Tuning of the lane: [ai_noise], [ai_light] and the sources of [ai_errors] this lane produces. Read at the first use on
-// a level; the compiled-in values equal the shipped ltx.
+// a level; where they are silent, [engine_npc_noise], [engine_npc_light], [engine_npc_errors] and [engine_npc_hits]
+// hold.
 struct Linear
 {
     float e0{};
@@ -115,66 +118,66 @@ struct Linear
 struct Config
 {
     // [ai_noise]
-    u32 heard_repeat_ms{250};
-    float heard_repeat_m{2.f};
-    u32 heard_repeat_far_ms{1000};
-    float heard_repeat_far_m{6.f};
-    float detached_m{6.f};
-    float step_range{36.f}; // audible radius of a scripted noise per unit of loudness: steps and landings
-    float noise_range{40.f}; // the same for every other kind
-    float edge_power{.08f}; // power at that radius; inverse square inside it
-    float touch_m{2.5f};
-    u32 near_misses_max{8};
-    u32 near_miss_ttl_ms{1500};
-    float near_miss_suppression{.25f};
-    float near_miss_radius{1.5f};
-    float near_miss_min{.3f};
-    float suppression_decay{.3f};
-    u32 near_miss_estimate_ms{500};
-    u32 near_miss_hit_ms{300};
-    u32 near_miss_queue_max{256};
+    u32 heard_repeat_ms{};
+    float heard_repeat_m{};
+    u32 heard_repeat_far_ms{};
+    float heard_repeat_far_m{};
+    float detached_m{};
+    float step_range{}; // audible radius of a scripted noise per unit of loudness: steps and landings
+    float noise_range{}; // the same for every other kind
+    float edge_power{}; // power at that radius; inverse square inside it
+    float touch_m{};
+    u32 near_misses_max{};
+    u32 near_miss_ttl_ms{};
+    float near_miss_suppression{};
+    float near_miss_radius{};
+    float near_miss_min{};
+    float suppression_decay{};
+    u32 near_miss_estimate_ms{};
+    u32 near_miss_hit_ms{};
+    u32 near_miss_queue_max{};
 
     // [ai_light]
-    float opaque_below{.05f};
-    float fog_sight{.7f};
-    float ambient_day{.6f};
-    float ambient_night{.15f};
-    float night_hours[4]{19.5f, 21.f, 4.5f, 6.f}; // dusk begins, full dark, dawn begins, full light
-    u32 flash_period_ms{500};
-    u32 flash_ttl_ms{1500};
-    u32 flash_rays{2};
-    u32 flashes_max{8};
-    float muzzle_range_day{15.f};
-    float muzzle_range_night{50.f};
-    float muzzle_silenced{0.f};
-    float torch_range_day{15.f};
-    float torch_range_night{50.f};
-    float torch_strength_min{.3f};
-    float torch_strength_max{1.5f};
-    float torch_notice{.15f};
-    u32 torch_period_ms{500};
-    u32 torch_suspect_ms{1000};
-    u32 torch_scan_rays{4};
-    u32 torch_scan_checks{8};
-    float spot_darkness{.6f};
-    float spot_range{50.f};
-    float spot_err_k{.5f};
+    float opaque_below{};
+    float fog_sight{};
+    float ambient_day{};
+    float ambient_night{};
+    std::array<float, 4> night_hours{}; // dusk begins, full dark, dawn begins, full light
+    u32 flash_period_ms{};
+    u32 flash_ttl_ms{};
+    u32 flash_rays{};
+    u32 flashes_max{};
+    float muzzle_range_day{};
+    float muzzle_range_night{};
+    float muzzle_silenced{};
+    float torch_range_day{};
+    float torch_range_night{};
+    float torch_strength_min{};
+    float torch_strength_max{};
+    float torch_notice{};
+    u32 torch_period_ms{};
+    u32 torch_suspect_ms{};
+    u32 torch_scan_rays{};
+    u32 torch_scan_checks{};
+    float spot_darkness{};
+    float spot_range{};
+    float spot_err_k{};
 
     // [ai_errors]
-    Linear heard_shot{3.f, .08f};
-    Linear heard_step{2.f, .12f};
-    Linear heard_other{2.f, .1f};
-    float heard_silenced_mult{2.f};
-    float heard_skill_base{1.5f};
-    Linear hit_cone_deg{5.f, 20.f};
-    float hit_distance_err{.4f};
-    float hit_distance_prior_min{30.f};
-    float hit_distance_prior_max{60.f};
-    float near_miss_cone_deg{25.f};
-    float near_miss_distance_prior_min{20.f};
-    float near_miss_distance_prior_max{80.f};
-    Linear muzzle_flash{1.f, .02f};
-    Linear flashlight{2.f, .05f};
+    Linear heard_shot{};
+    Linear heard_step{};
+    Linear heard_other{};
+    float heard_silenced_mult{};
+    float heard_skill_base{};
+    Linear hit_cone_deg{};
+    float hit_distance_err{};
+    float hit_distance_prior_min{};
+    float hit_distance_prior_max{};
+    float near_miss_cone_deg{};
+    float near_miss_distance_prior_min{};
+    float near_miss_distance_prior_max{};
+    Linear muzzle_flash{};
+    Linear flashlight{};
 
     bool loaded{};
 };

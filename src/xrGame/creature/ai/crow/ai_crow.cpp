@@ -22,6 +22,62 @@
 #include "object/PhysicsShellHolder.h"
 #include "xrNav/FlightBody.h"
 #include "alife/xrServer_Object_Base.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\crow.ltx
+struct CrowData
+{
+    // A motion of the crow's own model and of another one that has no such.
+    using Motion = std::array<shared_str, 2>;
+
+    shared_str idle_sound;
+    Motion struck, falls, lands, flies, glides, sits;
+    float still_turn;
+    float full_turn_at; // radians
+    float turn_time, steepest, level_within, level_time, bank_by_turn;
+    float perch_range, perch_startle_distance;
+    int perches_once_in;
+    Fvector2 perches_for; // seconds
+    Fvector2 goal_wavers;
+    float falls_until, hit_lighter, half_height;
+    float fov, range;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(idle_sound, "idle_sound");
+        in(struck, "struck");
+        in(falls, "falls");
+        in(lands, "lands");
+        in(flies, "flies");
+        in(glides, "glides");
+        in(sits, "sits");
+        in(still_turn, "still_turn");
+        in(full_turn_at, "full_turn_at", EPS);
+        in(turn_time, "turn_time");
+        in(steepest, "steepest");
+        in(level_within, "level_within");
+        in(level_time, "level_time");
+        in(bank_by_turn, "bank_by_turn");
+        in(perch_range, "perch_range");
+        in(perch_startle_distance, "perch_startle_distance");
+        in(perches_once_in, "perches_once_in", 1);
+        in(perches_for, "perches_for", 0.f, type_max<float>);
+        in(goal_wavers, "goal_wavers", -1.f, 1.f);
+        in(falls_until, "falls_until");
+        in(hit_lighter, "hit_lighter", EPS);
+        in(half_height, "half_height");
+        in(fov, "fov");
+        in(range, "range");
+        full_turn_at = deg2rad(full_turn_at);
+    }
+};
+const Tuning::Table<CrowData> g_crow{"engine_crow"};
+} // namespace
+
+float CAI_Crow::ffGetFov() const { return g_crow->fov; }
+float CAI_Crow::ffGetRange() const { return g_crow->range; }
 
 bool CAI_Crow::SAnim::Load(IKinematicsAnimated* visual, cpcstr prefix, cpcstr prefix2)
 {
@@ -92,17 +148,12 @@ void CAI_Crow::init()
 {
     st_current = eUndef;
     st_target = eFlyIdle;
-    fGoalChangeDeltaMin = 10.f;
-    fGoalChangeDeltaMax = 20.f;
-    fGoalChangeTime = 0.f;
-    fMinHeight = 40.f;
-    fMaxHeight = 40.f;
-    vVarGoal.set(10.f, 10.f, 100.f);
-    vVarGoalMin.set(0.5f, 0.5f, 0.5f);
-    vVarGoalMax.set(1.f, 1.f, 1.f);
-    fIdleSoundDeltaMin = 10.f;
-    fIdleSoundDeltaMax = 20.f;
-    fIdleSoundTime = 30.f;
+    fGoalChangeDeltaMin = fGoalChangeDeltaMax = fGoalChangeTime = 0.f;
+    fMinHeight = fMaxHeight = 0.f;
+    vVarGoal.set(0.f, 0.f, 0.f);
+    vVarGoalMin.set(0.f, 0.f, 0.f);
+    vVarGoalMax.set(0.f, 0.f, 0.f);
+    fIdleSoundDeltaMin = fIdleSoundDeltaMax = fIdleSoundTime = 0.f;
     bPlayDeathIdle = false;
     o_workload_frame = 0;
     o_workload_rframe = 0;
@@ -121,7 +172,7 @@ void CAI_Crow::Load(LPCSTR section)
     //////////////////////////////////////////////////////////////////////////
 
     // sounds
-    m_Sounds.m_idle.Load("monsters" DELIMITER "crow" DELIMITER "idle");
+    m_Sounds.m_idle.Load(g_crow->idle_sound.c_str());
     // play defaut
 
     // It holds its height by wings that beat in a climb and glides down, always at its pace.
@@ -132,16 +183,16 @@ void CAI_Crow::Load(LPCSTR section)
     model.fastest = (slowest + pSettings->r_float(section, "speed_max")) / 2.f;
     model.slowest = slowest;
     model.thrust = model.brake = model.weight = Nav::FlightModel::gravity;
-    model.turn = {.still = 10.f * turns};
-    model.full_turn_at = PI;
-    model.turn_time = .16f;
+    model.turn = {.still = g_crow->still_turn * turns};
+    model.full_turn_at = g_crow->full_turn_at;
+    model.turn_time = g_crow->turn_time;
     model.climb = {.still = turns};
-    model.steepest = .8f;
-    model.level_within = 1.f;
-    model.level_time = .33f;
-    model.bank_by_turn = .15f;
-    m_perch_range = pSettings->read_if_exists<float>(section, "perch_range", 60.f);
-    m_startled_at = pSettings->read_if_exists<float>(section, "perch_startle_distance", 12.f);
+    model.steepest = g_crow->steepest;
+    model.level_within = g_crow->level_within;
+    model.level_time = g_crow->level_time;
+    model.bank_by_turn = g_crow->bank_by_turn;
+    m_perch_range = pSettings->read_if_exists<float>(section, "perch_range", g_crow->perch_range);
+    m_startled_at = pSettings->read_if_exists<float>(section, "perch_startle_distance", g_crow->perch_startle_distance);
     fGoalChangeDeltaMin = pSettings->r_float(section, "goal_change_delta_min");
     fGoalChangeDeltaMax = pSettings->r_float(section, "goal_change_delta_max");
     fMinHeight = pSettings->r_float(section, "min_height");
@@ -167,16 +218,16 @@ bool CAI_Crow::net_Spawn(CSE_Abstract* DC)
     // animations
     IKinematicsAnimated* M = smart_cast<IKinematicsAnimated*>(Visual());
     R_ASSERT(M);
-    const auto load = [M](SAnim& motions, pcstr name, pcstr other_name) {
-        const bool has = motions.Load(M, name, other_name);
-        R_ASSERT2(has, name);
+    const auto load = [M](SAnim& motions, const CrowData::Motion& names) {
+        const bool has = motions.Load(M, names[0].c_str(), names[1].c_str());
+        R_ASSERT2(has, names[0].c_str());
     };
-    load(m_Anims.m_death, "death", "norm_death");
-    load(m_Anims.m_death_dead, "death_drop", "norm_death_dead");
-    load(m_Anims.m_death_idle, "death_idle", "norm_death_idle");
-    load(m_Anims.m_fly, "fly_fwd", "norm_fly_fwd");
-    load(m_Anims.m_idle, "fly_idle", "norm_idle");
-    m_Anims.m_sit.Load(M, "sit_idle", "norm_sit_idle");
+    load(m_Anims.m_death, g_crow->struck);
+    load(m_Anims.m_death_dead, g_crow->lands);
+    load(m_Anims.m_death_idle, g_crow->falls);
+    load(m_Anims.m_fly, g_crow->flies);
+    load(m_Anims.m_idle, g_crow->glides);
+    m_Anims.m_sit.Load(M, g_crow->sits[0].c_str(), g_crow->sits[1].c_str());
 
     o_workload_frame = 0;
     o_workload_rframe = 0;
@@ -189,7 +240,7 @@ bool CAI_Crow::net_Spawn(CSE_Abstract* DC)
         float heading, pitch, bank;
         XFORM().getHPB(heading, pitch, bank);
         m_flight.body.place(Position(), heading, 0.f, m_flight.body.model.fastest);
-        m_flight.begin({Radius(), Radius() / 2.f}, true);
+        m_flight.begin({Radius(), Radius() * g_crow->half_height}, true);
         m_perch_time = 0.f;
         fGoalChangeTime = 0.f;
 
@@ -270,11 +321,13 @@ void CAI_Crow::choose_goal(const float dt)
     // At random times, change the direction (goal) of the plane
     if (fGoalChangeTime <= 0)
     {
-        fGoalChangeTime += Random.randF(-0.5f, 0.5f) * Random.randF(fGoalChangeDeltaMin, fGoalChangeDeltaMax);
+        fGoalChangeTime += Random.randF(g_crow->goal_wavers.x, g_crow->goal_wavers.y) *
+            Random.randF(fGoalChangeDeltaMin, fGoalChangeDeltaMax);
         Fvector vP = Actor()->Position();
-        if (!m_Anims.m_sit.m_Animations.empty() && !Random.randI(3) && m_flight.perch(vP, m_perch_range))
+        if (!m_Anims.m_sit.m_Animations.empty() && !Random.randI(g_crow->perches_once_in) &&
+            m_flight.perch(vP, m_perch_range))
         {
-            m_perch_time = Random.randF(30.f, 90.f);
+            m_perch_time = Random.randF(g_crow->perches_for.x, g_crow->perches_for.y);
             return;
         }
         vP.y += Random.randF(fMinHeight, fMaxHeight);
@@ -289,13 +342,11 @@ void CAI_Crow::choose_goal(const float dt)
 
 void CAI_Crow::state_DeathFall()
 {
-    Fvector tAcceleration;
-    tAcceleration.set(0, -10.f, 0);
     if (m_pPhysicsShell)
     {
         Fvector velocity;
         m_pPhysicsShell->get_LinearVel(velocity);
-        if (velocity.y > -0.001f)
+        if (velocity.y > g_crow->falls_until)
             st_target = eDeathDead;
     }
     else
@@ -451,7 +502,7 @@ void CAI_Crow::CreateSkeleton()
 void CAI_Crow::Hit(SHit* pHDS)
 {
     SHit HDS = *pHDS;
-    HDS.impulse /= 100.f;
+    HDS.impulse /= g_crow->hit_lighter;
     inherited::Hit(&HDS);
 
     const CGameObject* who_object = smart_cast<const CGameObject*>(pHDS->who);

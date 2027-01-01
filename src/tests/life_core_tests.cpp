@@ -270,7 +270,8 @@ TEST(life_core, facts_of_nobody_change_nothing)
         fact::Died{.object = no_person, .squad = no_squad, .killer = no_person, .cause = Cause::Person},
         fact::Pack{no_squad, 3}, fact::Held{.squad = no_squad, .goal = 0}, fact::At{no_squad, 0, true},
         fact::Arrived{no_squad, 0}, fact::Cannot{no_squad, 0}, fact::Chose{no_squad, 0},
-        fact::Body{.object = no_person, .health = 1}, fact::Seated{no_person, 0, 0}, fact::Member{no_person, no_squad},
+        fact::Body{.object = no_person, .health = 1}, fact::Gained{.object = no_person, .money = 500, .rank = 500},
+        fact::Seated{no_person, 0, 0}, fact::Member{no_person, no_squad},
         fact::Community{no_person, 0}, fact::Keep{.object = no_person, .freedom = Freedom::Fixed},
         fact::Lines{.admitted = {1, 1, 1}}, fact::Owner{none, 0}, fact::PlaceMark{none, 0xff, true},
         fact::Relations{none8, 0, -5000}, fact::Shot{no_squad, no_squad}, fact::Helped{.object = no_person},
@@ -292,6 +293,55 @@ TEST(life_core, facts_of_nobody_change_nothing)
         pass(world, hour, alone, {&told, 1});
         CHECK(likeness(*world.publish()) == sum, "the fact number %zu", one.index());
     }
+}
+
+// A purse, a rank and a relation are the game's: what it says of them stands beside what the life has decided meanwhile.
+TEST(life_core, what_the_game_owns_is_changed_by_the_difference)
+{
+    constexpr s32 paid = -300, risen = 40;
+    constexpr s16 thinks = -321, drifts = 7;
+    const Game& game = lived();
+    life::Alone alone;
+    const auto rich = std::ranges::find_if(game.state->people, [](const life::Person& person) {
+        return person.alive() && person.object != 0xffff && person.purse > 1000 && person.rank < 30000;
+    });
+    CHECK(rich != game.state->people.end(), "nobody has anything");
+    if (rich == game.state->people.end())
+        return;
+    const u16 object = rich->object;
+
+    State before(*game.state);
+    before.relations[1].untold = drifts;
+    const xr_vector<Fact> census = census_of(before);
+    World with(game.ground().rules, game.ground().map), without(game.ground().rules, game.ground().map);
+    with.resume(State(before), census, alone);
+    without.resume(State(before), census, alone);
+    const Fact told[]{{with.now(), fact::Gained{.object = object, .money = paid, .rank = risen}},
+        {with.now(), fact::Relations{0, 1, thinks}}};
+    pass(with, 1, alone, told);
+    pass(without, 1, alone);
+
+    const std::shared_ptr<const State> changed = with.publish(), same = without.publish();
+    const Index a = changed->person_of(object), b = same->person_of(object);
+    CHECK(a != none && b != none, "he is gone");
+    if (a == none || b == none)
+        return;
+    CHECK(s64(changed->people[a].purse) == s64(same->people[b].purse) + paid, "%u and %u", changed->people[a].purse,
+        same->people[b].purse);
+    CHECK(changed->people[a].rank == same->people[b].rank + risen, "%u and %u", u32(changed->people[a].rank),
+        u32(same->people[b].rank));
+    CHECK(changed->relations[1].value == thinks && changed->relations[1].untold == drifts, "%d and %d",
+        int(changed->relations[1].value), int(changed->relations[1].untold));
+
+    const auto told_of = [object](World& world) {
+        xr_vector<Intent> intents;
+        world.take(intents);
+        return std::ranges::count_if(intents, [object](const Intent& intent) {
+            return intent.object == object && (std::holds_alternative<life::intent::Purse>(intent.what) ||
+                std::holds_alternative<life::intent::Rise>(intent.what));
+        });
+    };
+    CHECK(told_of(with) == told_of(without), "the game is told of what it said itself");
 }
 
 // Near the player a death is known to those whose eyes were on it and to their company, whoever else stands at that place;

@@ -16,6 +16,7 @@
 #include "XR_IOConsole.h"
 #include "xr_ioc_cmd.h"
 
+#include <array>
 #include <atomic>
 #include <limits>
 #include <mutex>
@@ -23,13 +24,59 @@
 
 namespace
 {
-// The 15th of each month at noon, 0-based days (da_season.h).
-constexpr float month_day[12] = {14.5f, 45.5f, 73.5f, 104.5f, 134.5f, 165.5f, 195.5f, 226.5f, 257.5f, 287.5f,
-    318.5f, 348.5f};
-// Fresh snow density (kg/m3): what a millimetre of water equivalent turns into on the ground.
-constexpr float rho_fresh = 120.f;
-// Snowfall at full weather density, mm/h of water equivalent (winter rates run ~10x below rain's).
-constexpr float snow_we_full = 2.5f;
+// How the snow lies, changes and is drawn over what the keys of the season say (configs\engine\climate.ltx).
+struct SnowPicture
+{
+    float fullest_day, first_day, bare_day, melting_until;
+    std::array<float, da_snow_classes> fresh_share;
+    float fresh_whitens, soaking_melt, blizzard_fills, held_by_ice, drift_mean;
+    Fvector2 whole_cover, thaw;
+    float renewed_by, ages_in, crust_lasts, soaking_rain, soak_dries, longest_skip;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fullest_day, "fullest_day");
+        in(first_day, "first_day");
+        in(bare_day, "bare_day");
+        in(melting_until, "melting_until");
+        in(fresh_share, "fresh_share");
+        in(fresh_whitens, "fresh_whitens", EPS);
+        in(soaking_melt, "soaking_melt", EPS);
+        in(blizzard_fills, "blizzard_fills");
+        in(held_by_ice, "held_by_ice", EPS);
+        in(drift_mean, "drift_mean");
+        in(whole_cover, "whole_cover");
+        in(thaw, "thaw");
+        in(renewed_by, "renewed_by", EPS);
+        in(ages_in, "ages_in", EPS);
+        in(crust_lasts, "crust_lasts", EPS);
+        in(soaking_rain, "soaking_rain");
+        in(soak_dries, "soak_dries");
+        in(longest_skip, "longest_skip", 0.f);
+    }
+};
+const Tuning::Table<SnowPicture> g_snow_picture{"engine_climate_snow_picture"};
+
+// Hoarfrost and dew on what grows.
+struct FrostAndDew
+{
+    Fvector2 night, day;
+    float frost_from, frost_full, dew_full, frost_forms, frost_goes, dew_forms;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(night, "night");
+        in(day, "day");
+        in(frost_from, "frost_from");
+        in(frost_full, "frost_full", EPS);
+        in(dew_full, "dew_full", EPS);
+        in(frost_forms, "frost_forms", EPS);
+        in(frost_goes, "frost_goes", EPS);
+        in(dew_forms, "dew_forms", EPS);
+    }
+};
+const Tuning::Table<FrostAndDew> g_frost{"engine_climate_frost"};
+
 // Most stamps a frame keeps; past it the frame is a pathological crowd and the rest wait a frame.
 constexpr size_t stamps_max = 4096;
 
@@ -38,87 +85,108 @@ float srgb_to_linear(float c)
     return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
 }
 
-void set_months(DaSeasonCurve& c, const float (&v)[12])
+// Every curve of the keys with its section and its line in dead_air_x64_seasons.ltx.
+template <typename Action>
+void each_curve(SSnowKeys& k, const Action& action)
 {
-    c.clear();
-    for (int i = 0; i < 12; ++i)
-        c.add(month_day[i], v[i]);
+    action("snow_keys", "cover_open", k.targets.cover[da_snow_open]);
+    action("snow_keys", "cover_trees", k.targets.cover[da_snow_trees]);
+    action("snow_keys", "cover_road", k.targets.cover[da_snow_road]);
+    action("snow_keys", "cover_drift", k.targets.cover[da_snow_drift]);
+    action("snow_keys", "depth_open", k.targets.depth[da_snow_open]);
+    action("snow_keys", "depth_trees", k.targets.depth[da_snow_trees]);
+    action("snow_keys", "depth_road", k.targets.depth[da_snow_road]);
+    action("snow_keys", "depth_drift", k.targets.depth[da_snow_drift]);
+    action("snow_keys", "state_fresh", k.state[0]);
+    action("snow_keys", "state_settled", k.state[1]);
+    action("snow_keys", "state_old", k.state[2]);
+    action("snow_keys", "state_wet", k.state[3]);
+    action("snow_keys", "age", k.age);
+    action("snow_keys", "crust", k.crust);
+    action("snow_keys", "wet", k.wet);
+    action("snow_keys", "drift", k.drift);
+    action("snow_keys", "comp_road", k.comp_road);
+    action("snow_keys", "rho_open", k.rho_open);
+    action("snow_keys", "rho_road", k.rho_road);
+    action("snow_keys", "dirt_road", k.dirt_road);
+    action("snow_keys", "litter_trees", k.litter_trees);
+    action("precip_keys", "snow", k.p_snow);
+    action("precip_keys", "mixed", k.p_mixed);
+    action("precip_keys", "rain", k.p_rain);
+    action("precip_keys", "snowfall_share", k.snowfall_share);
+    action("precip_keys", "p_precip", k.p_precip);
+    action("precip_keys", "thunder_weight", k.thunder);
+    action("precip_keys", "glaze", k.glaze);
+    action("precip_keys", "frost_night", k.frost_night);
+    action("precip_keys", "t_mean", k.t_mean);
+    action("precip_keys", "t_sigma", k.t_sigma);
+    action("precip_keys", "t_range", k.t_range);
+    action("ice_keys", "still", k.ice_still);
+    action("ice_keys", "flowing", k.ice_flowing);
+    action("ice_keys", "snow_cover_on_ice", k.ice_snow_cover);
+    action("ice_keys", "snow_depth_on_ice", k.ice_snow_depth);
 }
 
-void set_colour(SColourCurve& c, const u32 (&rgb)[12])
+constexpr pcstr albedo_lines[3] = {"albedo_open", "albedo_road", "albedo_trees"};
+
+constexpr std::pair<pcstr, float SSnowKeys::*> precip_floats[] = {{"t_mean_a", &SSnowKeys::t_a},
+    {"t_mean_b", &SSnowKeys::t_b}, {"t_mean_phase", &SSnowKeys::t_phase}, {"ts", &SSnowKeys::ts}, {"tl", &SSnowKeys::tl},
+    {"w", &SSnowKeys::tw}, {"t_precip_bias", &SSnowKeys::t_precip_bias}, {"t_precip_sigma", &SSnowKeys::t_precip_sigma}};
+
+// "#RRGGBB" on the 15th of every month.
+void read_months(const Tuning::Section& in, pcstr line, SColourCurve& curve)
 {
+    std::array<xr_string, 12> values;
+    in(values, line);
     for (int ch = 0; ch < 3; ++ch)
     {
-        c.ch[ch].clear();
-        for (int i = 0; i < 12; ++i)
-            c.ch[ch].add(month_day[i], srgb_to_linear(float((rgb[i] >> (16 - 8 * ch)) & 0xff) / 255.f));
+        curve.ch[ch].clear();
+        for (size_t month = 0; month < values.size(); ++month)
+        {
+            const u32 rgb = values[month].empty() ? 0 : u32(strtoul(values[month].c_str() + 1, nullptr, 16));
+            curve.ch[ch].add(da_season_key_day[month], srgb_to_linear(float((rgb >> (16 - 8 * ch)) & 0xff) / 255.f));
+        }
     }
 }
 
-// Built-in keys: the brief's tables (T3 snow, precipitation phase, water ice) with decisions D1 (calendar
-// winter: open cover >= 0.9, roads covered from 1 Dec to 28 Feb) and D2 (no snow before 1 Nov). Used
-// key by key wherever dead_air_x64_seasons.ltx does not say otherwise.
-void set_defaults(SSnowKeys& k)
+// What stands for a line that dead_air_x64_seasons.ltx does not have (configs\engine\seasons.ltx).
+struct SilentKeys
 {
-    // The months without snow hold the November values of the look curves, so the first snow of a
-    // November is fresh rather than the slush the April keys would carry over.
-    set_months(k.targets.cover[da_snow_open], {1.f, 1.f, .45f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, .35f, 1.f});
-    set_months(k.targets.cover[da_snow_trees], {.95f, .95f, .72f, .05f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, .2f, .9f});
-    set_months(k.targets.cover[da_snow_road], {1.f, 1.f, .45f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, .35f, 1.f});
-    set_months(k.targets.cover[da_snow_drift], {1.f, 1.f, .9f, .1f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, .5f, 1.f});
-    set_months(k.targets.depth[da_snow_open], {.17f, .22f, .10f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, .03f, .10f});
-    set_months(k.targets.depth[da_snow_trees], {.11f, .14f, .10f, .05f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, .015f, .06f});
-    set_months(k.targets.depth[da_snow_road], {.084f, .12f, .04f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, .021f, .047f});
-    set_months(k.targets.depth[da_snow_drift], {.40f, .536f, .32f, .12f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, .06f, .24f});
+    SSnowKeys keys;
+    float no_snow_until;
+
+    void Read(const Tuning::Section& in)
+    {
+        each_curve(keys, [&](pcstr, const pcstr line, DaSeasonCurve& curve) { da_read_months(in, line, curve); });
+        for (size_t i = 0; i < std::size(albedo_lines); ++i)
+            read_months(in, albedo_lines[i], keys.albedo[i]);
+        for (const auto& [line, member] : precip_floats)
+            in(keys.*member, line);
+        in(keys.targets.cap, "cap");
+        Fvector2 snow_only{};
+        in(snow_only, "snow_only");
+        keys.snow_from = snow_only.x;
+        keys.snow_to = snow_only.y;
+        in(no_snow_until, "no_snow_until");
+    }
+};
+const Tuning::Table<SilentKeys> g_silent_keys{"engine_season_keys"};
+
+// The tables of a file without its own: no snow before the first of it, and a winter whole from its first day to its last.
+SSnowKeys silent_keys()
+{
+    SSnowKeys k = g_silent_keys->keys;
     for (u32 c = 0; c < da_snow_classes; ++c)
     {
-        k.targets.cover[c].add(304.f, 0.f);
-        k.targets.depth[c].add(304.f, 0.f);
+        k.targets.cover[c].add(g_silent_keys->no_snow_until, 0.f);
+        k.targets.depth[c].add(g_silent_keys->no_snow_until, 0.f);
     }
-    k.targets.cover[da_snow_open].add(334.f, .9f);
-    k.targets.cover[da_snow_open].add(58.5f, .9f);
-    k.targets.cover[da_snow_road].add(334.f, 1.f);
-    k.targets.cover[da_snow_road].add(58.5f, 1.f);
-    k.targets.cap = 0.536f;
-
-    set_months(k.state[0], {.35f, .25f, 0.f, 0.f, .5f, .5f, .5f, .5f, .5f, .5f, .5f, .5f});
-    set_months(k.state[1], {.40f, .35f, 0.f, 0.f, .1f, .1f, .1f, .1f, .1f, .1f, .1f, .35f});
-    set_months(k.state[2], {.20f, .30f, .20f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, .10f});
-    set_months(k.state[3], {.05f, .10f, .55f, .30f, .4f, .4f, .4f, .4f, .4f, .4f, .4f, .05f});
-    set_months(k.age, {.4f, .6f, .9f, 1.f, .15f, .15f, .15f, .15f, .15f, .15f, .15f, .25f});
-    set_months(k.crust, {.4f, .5f, .3f, .1f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, .25f});
-    set_months(k.wet, {.08f, .15f, .7f, .9f, .45f, .45f, .45f, .45f, .45f, .45f, .45f, .12f});
-    set_months(k.drift, {.45f, .5f, .15f, 0.f, .1f, .1f, .1f, .1f, .1f, .1f, .1f, .3f});
-    set_months(k.comp_road, {.85f, .9f, .95f, 1.f, .4f, .4f, .4f, .4f, .4f, .4f, .4f, .7f});
-    set_months(k.rho_open, {226.f, 260.f, 451.f, 546.f, 243.f, 243.f, 243.f, 243.f, 243.f, 243.f, 243.f, 194.f});
-    set_months(k.rho_road, {459.f, 476.f, 498.f, 500.f, 346.f, 346.f, 346.f, 346.f, 346.f, 346.f, 346.f, 408.f});
-    set_months(k.dirt_road, {.15f, .25f, .5f, .6f, .05f, .05f, .05f, .05f, .05f, .05f, .05f, .1f});
-    set_months(k.litter_trees, {.05f, .1f, .35f, .5f, .1f, .1f, .1f, .1f, .1f, .1f, .1f, .05f});
-    set_colour(k.albedo[0], {0xEAECF1, 0xE7E9EE, 0xCDCED0, 0xBEC0C1, 0xE3E5E9, 0xE3E5E9, 0xE3E5E9, 0xE3E5E9,
-        0xE3E5E9, 0xE3E5E9, 0xE3E5E9, 0xECEEF3});
-    set_colour(k.albedo[1], {0xD9DADD, 0xD4D5D7, 0xC3C2C1, 0xBBBAB8, 0xDBDCDF, 0xDBDCDF, 0xDBDCDF, 0xDBDCDF,
-        0xDBDCDF, 0xDBDCDF, 0xDBDCDF, 0xDCDDE0});
-    set_colour(k.albedo[2], {0xE9EBEF, 0xE5E6EA, 0xC5C4C4, 0xB3B3AF, 0xE1E2E5, 0xE1E2E5, 0xE1E2E5, 0xE1E2E5,
-        0xE1E2E5, 0xE1E2E5, 0xE1E2E5, 0xEBEDF1});
-
-    set_months(k.p_snow, {.674f, .696f, .416f, .076f, .007f, 0.f, 0.f, 0.f, 0.f, .103f, .419f, .662f});
-    set_months(k.p_mixed, {.129f, .141f, .192f, .104f, .007f, 0.f, 0.f, 0.f, .008f, .128f, .199f, .148f});
-    set_months(k.p_rain, {.197f, .163f, .392f, .821f, .986f, 1.f, 1.f, 1.f, .992f, .769f, .382f, .191f});
-    set_months(k.snowfall_share, {.739f, .766f, .512f, .128f, .011f, 0.f, 0.f, 0.f, .004f, .167f, .518f, .736f});
-    set_months(k.p_precip, {.261f, .318f, .261f, .25f, .281f, .34f, .297f, .229f, .29f, .239f, .29f, .294f});
-    set_months(k.thunder, {.024f, .007f, .016f, .176f, .68f, .902f, 1.f, .74f, .227f, .054f, .002f, .009f});
-    set_months(k.glaze, {.247f, .225f, .049f, .013f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, .115f, .22f});
-    set_months(k.frost_night, {.914f, .925f, .697f, .141f, .012f, .001f, 0.f, 0.f, .01f, .154f, .646f, .934f});
-    // Monthly means (NOAA Chornobyl 1981-2010), the day-to-day spread of the daily mean (Chornobyl 2017)
-    // and the diurnal range Tmax - Tmin (NOAA), C.
-    set_months(k.t_mean, {-3.5f, -3.4f, 1.5f, 8.9f, 14.9f, 17.9f, 19.9f, 18.8f, 13.4f, 7.7f, 1.4f, -2.8f});
-    set_months(k.t_sigma, {5.1f, 4.2f, 4.f, 3.6f, 3.8f, 3.3f, 3.4f, 3.8f, 3.9f, 3.5f, 3.8f, 4.3f});
-    set_months(k.t_range, {5.3f, 6.8f, 8.3f, 10.6f, 11.9f, 11.4f, 11.2f, 11.7f, 10.2f, 8.6f, 5.3f, 4.9f});
-
-    set_months(k.ice_still, {1.f, 1.f, .5f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, .05f, .85f});
-    set_months(k.ice_flowing, {.92f, .92f, .6f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, .6f});
-    set_months(k.ice_snow_cover, {1.f, 1.f, .27f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, .02f, .85f});
-    set_months(k.ice_snow_depth, {.136f, .176f, .08f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, .024f, .08f});
+    for (const float day : {k.snow_from, k.snow_to})
+    {
+        k.targets.cover[da_snow_open].add(day, g_da_winter->cover_open);
+        k.targets.cover[da_snow_road].add(day, 1.f);
+    }
+    return k;
 }
 
 // "day:value, day:value, ..." -> a curve. False (and the built-in kept) when the line is absent or holds no key.
@@ -185,18 +253,7 @@ void read_float(const CInifile& ini, pcstr sect, pcstr line, float& out)
 
 void build_all(SSnowKeys& k)
 {
-    for (u32 c = 0; c < da_snow_classes; ++c)
-    {
-        k.targets.cover[c].build();
-        k.targets.depth[c].build();
-    }
-    DaSeasonCurve* curves[] = {&k.state[0], &k.state[1], &k.state[2], &k.state[3], &k.age, &k.crust, &k.wet,
-        &k.drift, &k.comp_road, &k.rho_open, &k.rho_road, &k.dirt_road, &k.litter_trees, &k.p_snow, &k.p_mixed,
-        &k.p_rain, &k.snowfall_share, &k.p_precip, &k.thunder, &k.glaze, &k.frost_night, &k.t_mean, &k.t_sigma,
-        &k.t_range,
-        &k.ice_still, &k.ice_flowing, &k.ice_snow_cover, &k.ice_snow_depth};
-    for (DaSeasonCurve* c : curves)
-        c->build();
+    each_curve(k, [](pcstr, pcstr, DaSeasonCurve& curve) { curve.build(); });
     for (auto& a : k.albedo)
         for (auto& ch : a.ch)
             ch.build();
@@ -211,8 +268,7 @@ const SSnowKeys& keys()
         return g_keys;
     g_keys_loaded = true;
 
-    SSnowKeys k;
-    set_defaults(k);
+    SSnowKeys k = silent_keys();
 
     string_path path;
     FS.update_path(path, "$game_config$", "dead_air_x64_seasons.ltx");
@@ -220,80 +276,32 @@ const SSnowKeys& keys()
     {
         const CInifile ini(path, TRUE);
         u32 read = 0;
-        if (ini.section_exist("snow_keys"))
+        bool has_means = false;
+        each_curve(k, [&](const pcstr section, const pcstr line, DaSeasonCurve& curve) {
+            const bool known = read_curve(ini, section, line, curve);
+            read += known;
+            if (&curve == &k.t_mean)
+                has_means = known;
+        });
+        for (size_t i = 0; i < std::size(albedo_lines); ++i)
+            read += read_colour(ini, "snow_keys", albedo_lines[i], k.albedo[i]);
+        read_float(ini, "snow_keys", "cap", k.targets.cap);
+        k.targets.cap = clampr(k.targets.cap, 0.05f, 2.f);
+        // The monthly means when the data has them; a data file with only the annual fit gets the fit.
+        k.t_mean_keys = has_means || !ini.line_exist("precip_keys", "t_mean_a");
+        for (const auto& [line, member] : precip_floats)
+            read_float(ini, "precip_keys", line, k.*member);
+        k.tw = std::max(k.tw, 0.1f);
+        if (ini.line_exist("precip_keys", "snow_only"))
         {
-            static constexpr pcstr cls[da_snow_classes] = {"open", "trees", "road", "drift"};
-            for (u32 c = 0; c < da_snow_classes; ++c)
+            float from, to;
+            if (scan(ini.r_string("precip_keys", "snow_only"), from, " ,", to) == 2 && _valid(from) && _valid(to))
             {
-                string64 line;
-                xr_sprintf(line, "cover_%s", cls[c]);
-                read += read_curve(ini, "snow_keys", line, k.targets.cover[c]);
-                xr_sprintf(line, "depth_%s", cls[c]);
-                read += read_curve(ini, "snow_keys", line, k.targets.depth[c]);
+                k.snow_from = da_season_wrap(from);
+                k.snow_to = da_season_wrap(to);
             }
-            read += read_curve(ini, "snow_keys", "state_fresh", k.state[0]);
-            read += read_curve(ini, "snow_keys", "state_settled", k.state[1]);
-            read += read_curve(ini, "snow_keys", "state_old", k.state[2]);
-            read += read_curve(ini, "snow_keys", "state_wet", k.state[3]);
-            read += read_curve(ini, "snow_keys", "age", k.age);
-            read += read_curve(ini, "snow_keys", "crust", k.crust);
-            read += read_curve(ini, "snow_keys", "wet", k.wet);
-            read += read_curve(ini, "snow_keys", "drift", k.drift);
-            read += read_curve(ini, "snow_keys", "comp_road", k.comp_road);
-            read += read_curve(ini, "snow_keys", "rho_open", k.rho_open);
-            read += read_curve(ini, "snow_keys", "rho_road", k.rho_road);
-            read += read_curve(ini, "snow_keys", "dirt_road", k.dirt_road);
-            read += read_curve(ini, "snow_keys", "litter_trees", k.litter_trees);
-            read += read_colour(ini, "snow_keys", "albedo_open", k.albedo[0]);
-            read += read_colour(ini, "snow_keys", "albedo_road", k.albedo[1]);
-            read += read_colour(ini, "snow_keys", "albedo_trees", k.albedo[2]);
-            read_float(ini, "snow_keys", "cap", k.targets.cap);
-            k.targets.cap = clampr(k.targets.cap, 0.05f, 2.f);
-        }
-        if (ini.section_exist("precip_keys"))
-        {
-            read += read_curve(ini, "precip_keys", "snow", k.p_snow);
-            read += read_curve(ini, "precip_keys", "mixed", k.p_mixed);
-            read += read_curve(ini, "precip_keys", "rain", k.p_rain);
-            read += read_curve(ini, "precip_keys", "snowfall_share", k.snowfall_share);
-            read += read_curve(ini, "precip_keys", "p_precip", k.p_precip);
-            read += read_curve(ini, "precip_keys", "thunder_weight", k.thunder);
-            read += read_curve(ini, "precip_keys", "glaze", k.glaze);
-            read += read_curve(ini, "precip_keys", "frost_night", k.frost_night);
-            read += read_curve(ini, "precip_keys", "t_sigma", k.t_sigma);
-            // The monthly means when the data has them; a data file with only the annual fit gets the fit.
-            const bool t_curve = read_curve(ini, "precip_keys", "t_mean", k.t_mean);
-            read += t_curve;
-            k.t_mean_keys = t_curve || !ini.line_exist("precip_keys", "t_mean_a");
-            read += read_curve(ini, "precip_keys", "t_range", k.t_range);
-            read_float(ini, "precip_keys", "t_mean_a", k.t_a);
-            read_float(ini, "precip_keys", "t_mean_b", k.t_b);
-            read_float(ini, "precip_keys", "t_mean_phase", k.t_phase);
-            read_float(ini, "precip_keys", "ts", k.ts);
-            read_float(ini, "precip_keys", "tl", k.tl);
-            read_float(ini, "precip_keys", "w", k.tw);
-            k.tw = std::max(k.tw, 0.1f);
-            read_float(ini, "precip_keys", "t_precip_bias", k.t_precip_bias);
-            read_float(ini, "precip_keys", "t_precip_sigma", k.t_precip_sigma);
-            if (ini.line_exist("precip_keys", "snow_only"))
-            {
-                float from, to;
-                if (scan(ini.r_string("precip_keys", "snow_only"), from, " ,", to) == 2 && _valid(from) &&
-                    _valid(to))
-                {
-                    k.snow_from = da_season_wrap(from);
-                    k.snow_to = da_season_wrap(to);
-                }
-                else
-                    Msg("! [snow] [precip_keys] snow_only: expected 'from, to' (days)");
-            }
-        }
-        if (ini.section_exist("ice_keys"))
-        {
-            read += read_curve(ini, "ice_keys", "still", k.ice_still);
-            read += read_curve(ini, "ice_keys", "flowing", k.ice_flowing);
-            read += read_curve(ini, "ice_keys", "snow_cover_on_ice", k.ice_snow_cover);
-            read += read_curve(ini, "ice_keys", "snow_depth_on_ice", k.ice_snow_depth);
+            else
+                Msg("! [snow] [precip_keys] snow_only: expected 'from, to' (days)");
         }
         Msg("* [snow] season keys: %u curve(s) from dead_air_x64_seasons.ltx, the rest built in", read);
     }
@@ -360,17 +368,17 @@ SPrecipRuntime s_rt;
 int s_qa_phase = -1;
 float s_qa_air = flt_max;
 
-// What falls: the climate's six-hour draw while it drives the weather. With it off a cycle picked by hand snows all
-// winter (snow_only, WINTER.md D6) and otherwise rains or snows by the air, the climate's draw only between -1 and
-// +2.5 C where both fall: its phase, sampled for the air's sake, had an October storm come down as sleet - flakes in
-// place of the rain's streaks.
+// What falls: the climate's draw while it drives the weather. With it off a cycle picked by hand snows all winter
+// (snow_only, WINTER.md D6) and otherwise rains or snows by the air, the climate's draw only where both fall
+// (sleet_air): its phase, sampled for the air's sake, had an October storm come down as sleet - flakes in place of the
+// rain's streaks.
 int phase_by_air(const SDaClimateSample& w, bool climate, bool snow_only, float t_air)
 {
     if (climate)
         return w.phase;
     if (snow_only)
         return phase_snow;
-    return t_air >= 2.5f ? phase_rain : t_air <= -1.f ? phase_snow : w.phase;
+    return t_air >= g_da_fall->sleet_air.y ? phase_rain : t_air <= g_da_fall->sleet_air.x ? phase_snow : w.phase;
 }
 
 // Hermite step of x from a to b, 0..1.
@@ -396,14 +404,16 @@ void lut_at(const SSnowField& f, float day, Fvector4& S, Fvector4& Mc)
 
 float night_factor(float hour)
 {
-    // 1 from 21:00 to 06:00, ramps down to 0 by 09:30 and back up from 18:00.
+    // 1 through the night, down to 0 by the day's first hour and back up from its last.
+    const auto& [from, to] = g_frost->night;
+    const auto& [first, last] = g_frost->day;
     const float h = hour - 24.f * std::floor(hour / 24.f);
-    if (h >= 21.f || h <= 6.f)
+    if (h >= from || h <= to)
         return 1.f;
-    if (h < 9.5f)
-        return 1.f - (h - 6.f) / 3.5f;
-    if (h > 18.f)
-        return (h - 18.f) / 3.f;
+    if (h < first)
+        return 1.f - (h - to) / (first - to);
+    if (h > last)
+        return (h - last) / (from - last);
     return 0.f;
 }
 
@@ -441,8 +451,8 @@ const SPackBranch& pack_branch(bool melting)
     {
         built = true;
         const SSnowKeys& k = keys();
-        constexpr float in_from = 304.f, in_to = 45.5f + 365.f;
-        constexpr float out_from = 45.5f, out_to = 135.f;
+        const float in_from = g_snow_picture->first_day, in_to = g_snow_picture->fullest_day + 365.f;
+        const float out_from = g_snow_picture->fullest_day, out_to = g_snow_picture->bare_day;
         for (int i = 0; i < SPackBranch::n; ++i)
         {
             const float t = float(i) / float(SPackBranch::n - 1);
@@ -490,11 +500,6 @@ void pack_day(float old_depth, bool melting, float& day, float& ratio)
         return;
     }
 }
-
-// How much of a fresh fall each class keeps: the crowns catch some, the snow on a road settles faster.
-constexpr float fresh_share[da_snow_classes] = {1.f, 0.7f, 0.8f, 1.f};
-// A fresh fall of this many metres whitens the bare patches of the picture to a third.
-constexpr float fresh_whiten = 0.02f;
 
 // The last frame's dynamic S / Mc (motion vectors), and the field they belong to.
 Fvector4 s_last_S{}, s_last_Mc{};
@@ -611,6 +616,7 @@ const SSnowFrame& da_snow_frame() { return s_frame; }
 void da_snow_frame_update()
 {
     const SSnowKeys& k = keys();
+    const SnowPicture& look = *g_snow_picture;
     const float D = da_season_day();
     const float Dp = da_season_day_prev();
     const bool qa = da_season_qa();
@@ -635,7 +641,7 @@ void da_snow_frame_update()
         fresh = std::round(pack.fresh / q) * q;
         const float old = std::max(std::round(pack.depth / q) * q - fresh, 0.f);
         const float d = da_season_wrap(D);
-        if (d >= 45.5f && d < 150.f)
+        if (d >= look.fullest_day && d < look.melting_until)
             // The spring's: a pack melting out lies as a spring that melted that far.
             pack_day(old, true, pics[0].day, pics[0].ratio);
         else
@@ -645,7 +651,9 @@ void da_snow_frame_update()
             // ground melts them in patches) take the picture of a winter that has come that far. (A thin January pack
             // shown as the first snows lay half thawed, its bare patches ringed with see-through brown.)
             const float open_cal = open_mean(k, D);
-            const float w_cal = open_cal > 1e-3f ? smooth_step(0.6f, 0.9f, k.targets.cover_at(da_snow_open, D)) : 0.f;
+            const float w_cal = open_cal > 1e-3f ?
+                smooth_step(look.whole_cover.x, look.whole_cover.y, k.targets.cover_at(da_snow_open, D)) :
+                0.f;
             pack_day(old, false, pics[0].day, pics[0].ratio);
             pics[0].weight = 1.f - w_cal;
             pics[1] = {D, open_cal > 1e-3f ? old / open_cal : 1.f, w_cal};
@@ -653,14 +661,15 @@ void da_snow_frame_update()
             // a snowfall covers them.
             const float swe = pack.depth * pack.rho;
             const float melted = pack.peak > 0.1f ? clampr(1.f - swe / pack.peak, 0.f, 1.f) : 0.f;
-            const float w_melt = smooth_step(0.15f, 0.6f, melted);
+            const float w_melt = smooth_step(look.thaw.x, look.thaw.y, melted);
             pack_day(old, true, pics[2].day, pics[2].ratio);
             pics[2].weight = w_melt;
             pics[0].weight *= 1.f - w_melt;
             pics[1].weight *= 1.f - w_melt;
         }
     }
-    const float whiten = std::exp(-fresh / fresh_whiten);
+    const float whiten = std::exp(-fresh / look.fresh_whitens);
+    const std::array<float, da_snow_classes>& fresh_share = look.fresh_share;
 
     if (field)
     {
@@ -736,19 +745,19 @@ void da_snow_frame_update()
 
     const float crust = clampr(qa ? k.crust.at(D) : std::max(k.crust.at(D), s_rt.crust_evt), 0.f, 1.f);
     float wet = clampr(qa ? k.wet.at(D) : std::max(k.wet.at(D), s_rt.rain_on_snow), 0.f, 1.f);
-    // A thawing pack is wet whatever the month: half a millimetre of melt an hour soaks it.
+    // A thawing pack is wet whatever the month.
     if (dynamic)
-        wet = std::max(wet, clampr(pack.melt / 0.5f, 0.f, 1.f));
+        wet = std::max(wet, clampr(pack.melt / look.soaking_melt, 0.f, 1.f));
     // The wind's drift: the month's key, and the snow the wind carries now.
     const float drift = clampr(std::max(k.drift.at(D), dynamic ? pack.drift : 0.f), 0.f, 1.f);
     f.surf.set(age, crust, wet, drift);
     f.dirt.set(clampr(k.dirt_road.at(D), 0.f, 1.f), clampr(k.litter_trees.at(D), 0.f, 1.f),
         clampr(k.comp_road.at(D), 0.f, 1.f), k.targets.cap);
 
-    // Trails refill from fresh snow in game time, and from what a blizzard carries (4 cm an hour at full drift);
+    // Trails refill from fresh snow in game time, and from what a blizzard carries;
     // the renderer integrates over real seconds.
     const float time_factor = g_pGamePersistent ? std::max(env::services().weather.Factor(), 0.f) : 1.f;
-    const float fill_mh = s_rt.fresh_mh + (dynamic ? 0.04f * pack.drift : 0.f);
+    const float fill_mh = s_rt.fresh_mh + (dynamic ? look.blizzard_fills * pack.drift : 0.f);
     f.fall.set(s_rt.fresh_mh, fill_mh * time_factor * (1.f / 3600.f), s_precip.air_temp, 0.f);
 
     if (!field)
@@ -763,7 +772,7 @@ void da_snow_frame_update()
         const float still = pack.ice_cover[0];
         const float flowing = pack.ice_cover[1];
         const float snow_on = std::max(pack.ice_snow[0], pack.ice_snow[1]);
-        f.ice.set(still, flowing, clampr(snow_on / 0.02f, 0.f, 1.f) * std::max(still, flowing),
+        f.ice.set(still, flowing, clampr(snow_on / look.held_by_ice, 0.f, 1.f) * std::max(still, flowing),
             clampr(snow_on, 0.f, k.targets.cap));
     }
     else
@@ -775,16 +784,16 @@ void da_snow_frame_update()
     f.albedo_road.set(a_road.x, a_road.y, a_road.z, 0.f);
     f.albedo_trees.set(a_trees.x, a_trees.y, a_trees.z, 0.f);
 
-    f.grass_visible = clampr((0.9f - cover[da_snow_open]) / 0.6f, 0.f, 1.f);
+    f.grass_visible = clampr((g_da_winter->cover_open - cover[da_snow_open]) / g_da_winter->grass_fades, 0.f, 1.f);
 
     // Level mean depth: class share x covered share x depth of the covered part (the drift key is a 90th
-    // percentile; its mean runs at ~0.8 of it).
+    // percentile, its mean is less).
     float mean = 0.f, any_cover = 0.f;
     if (field)
     {
         for (u32 c = 0; c < da_snow_classes; ++c)
         {
-            mean += s_share[c] * cover[c] * depth[c] * (c == da_snow_drift ? 0.8f : 1.f);
+            mean += s_share[c] * cover[c] * depth[c] * (c == da_snow_drift ? look.drift_mean : 1.f);
             any_cover = std::max(any_cover, s_share[c] > 0.f ? cover[c] : 0.f);
         }
     }
@@ -928,13 +937,13 @@ const SPrecipState& da_precip() { return s_precip; }
 
 void da_precip_rate(float density, float liquid, float drift, float& rain_mmh, float& extinction)
 {
-    // A full density is heavy rain, 25 mm/h; as snow a tenth of that in water, which closes the view far sooner by the
+    // A full density is heavy rain; as snow a tenth of that in water, which closes the view far sooner by the
     // millimetre. A blizzard leaves a couple of hundred metres (docs/dead-air/WEATHER.md).
     const float d15 = powf(density, 1.5f);
-    rain_mmh = 25.f * d15 * liquid;
-    const float snow_mmh = 2.5f * d15 * (1.f - liquid);
+    rain_mmh = g_da_fall->rain_full * d15 * liquid;
+    const float snow_mmh = g_da_fall->snow_full * d15 * (1.f - liquid);
     extinction = (rain_mmh > 0.f ? 0.312f * powf(rain_mmh, 0.67f) : 0.f) +
-        (snow_mmh > 0.f ? 2.5f * powf(snow_mmh, 0.7f) : 0.f) + 10.f * drift * drift;
+        (snow_mmh > 0.f ? 2.5f * powf(snow_mmh, 0.7f) : 0.f) + g_da_fall->blowing_haze * drift * drift;
 }
 
 SPrecipState da_precip_of(float density)
@@ -962,7 +971,7 @@ void da_precip_tick(CEnvironment& env)
     double dt_game_s = s_rt.last_game_s < 0.0 ? 0.0 : game_s - s_rt.last_game_s;
     s_rt.last_game_s = game_s;
     // A sleep or a time skip advances the snow by the skip, a load backwards does nothing.
-    dt_game_s = std::clamp(dt_game_s, 0.0, 3.0 * 86400.0);
+    dt_game_s = std::clamp(dt_game_s, 0.0, double(g_snow_picture->longest_skip) * 86400.0);
 
     // Hour: the game's, frozen while a QA command drives the season (frost and dew stop strobing).
     float hour = env.weather.Clock() / 3600.f;
@@ -985,10 +994,11 @@ void da_precip_tick(CEnvironment& env)
     const float range = std::max(k.t_range.at(D), 0.f);
     s_rt.t_day = qa ? t_mean : w.t_day;
     float t_air = climate ? w.t_air :
-                            s_rt.t_day + 0.5f * range * (1.f - 0.6f * density) * std::cos(PI_MUL_2 * (hour - 15.f) / 24.f);
+                            s_rt.t_day + 0.5f * range * (1.f - g_da_fall->swing_flattens * density) *
+                                std::cos(PI_MUL_2 * (hour - g_da_fall->warmest_hour) / 24.f);
 
-    // ---- Phase: drawn once per six-hour block of game time (QA: every half second of wall time) ------
-    const s64 block = qa ? s64(std::floor(Device.fTimeGlobal / 0.5f)) : s64(std::floor(game_days * 4.0));
+    // ---- Phase: drawn once per block of hours of game time (QA: every half second of wall time) -------
+    const s64 block = qa ? s64(std::floor(Device.fTimeGlobal / 0.5f)) : s64(std::floor(game_days * da_fall_draws()));
     const bool first_tick = s_rt.block == std::numeric_limits<s64>::min();
     if (block != s_rt.block)
     {
@@ -996,7 +1006,7 @@ void da_precip_tick(CEnvironment& env)
         const u32 b = u32(u64(block) & 0xffffffffu) ^ u32(u64(block) >> 32);
         if (!qa)
         {
-            // The six-hour block's draw of the climate (the same one the snowpack's history took).
+            // The block's draw of the climate (the same one the snowpack's history took).
             s_rt.phase = phase_by_air(w, climate, k.snow_only(D), t_air);
             s_rt.glaze = w.glaze;
         }
@@ -1027,27 +1037,17 @@ void da_precip_tick(CEnvironment& env)
     const int phase = s_qa_phase >= 0 ? s_qa_phase : s_rt.phase;
     const bool glaze = s_qa_phase < 0 && s_rt.glaze;
 
-    // What falls keeps the air consistent with it while it falls: no snow at +8 C, no rain at -6 C.
     if (precipitating)
-    {
-        if (glaze)
-            t_air = std::min(t_air, -0.5f);
-        else if (phase == phase_snow)
-            t_air = std::min(t_air, 0.5f);
-        else if (phase == phase_rain)
-            t_air = std::max(t_air, 0.5f);
-        else
-            t_air = clampr(t_air, -1.f, 2.5f);
-    }
+        t_air = da_fall_air(t_air, phase, glaze);
     if (s_qa_air < flt_max)
         t_air = s_qa_air;
 
     // Liquid share eases over a few seconds: the sheet changes from streaks to flakes as items are reborn.
-    const float liquid_target = phase == phase_rain ? 1.f : phase == phase_sleet ? 0.5f : 0.f;
+    const float liquid_target = da_fall_liquid(phase);
     if (qa || first_tick)
         s_precip.liquid = liquid_target;
     else
-        s_precip.liquid += (liquid_target - s_precip.liquid) * (1.f - std::exp(-dt / 6.f));
+        s_precip.liquid += (liquid_target - s_precip.liquid) * (1.f - std::exp(-dt / g_da_fall->phase_eases));
     if (std::abs(s_precip.liquid - liquid_target) < 1e-3f)
         s_precip.liquid = liquid_target;
 
@@ -1070,8 +1070,9 @@ void da_precip_tick(CEnvironment& env)
     else
     {
         // Hoarfrost needs a freeze and no rain washing it off; dew needs a dry night above freezing.
-        frost_target = clampr((0.5f - t_air) / 3.f, 0.f, 1.f) * (1.f - density * s_precip.liquid);
-        dew_target = night * clampr(t_air / 2.f, 0.f, 1.f) * (1.f - clampr((0.5f - t_air) / 3.f, 0.f, 1.f)) * (1.f - density);
+        const float freezes = clampr((g_frost->frost_from - t_air) / g_frost->frost_full, 0.f, 1.f);
+        frost_target = freezes * (1.f - density * s_precip.liquid);
+        dew_target = night * clampr(t_air / g_frost->dew_full, 0.f, 1.f) * (1.f - freezes) * (1.f - density);
     }
     if (qa)
     {
@@ -1080,10 +1081,10 @@ void da_precip_tick(CEnvironment& env)
     }
     else
     {
-        // Frost forms over ~1.5 game hours and goes in ~45 min of sun; dew in about an hour either way.
         const float hours = float(dt_game_s) / 3600.f;
-        const float k_frost = 1.f - std::exp(-hours / (frost_target > s_precip.frost ? 1.5f : 0.75f));
-        const float k_dew = 1.f - std::exp(-hours / 1.f);
+        const float k_frost =
+            1.f - std::exp(-hours / (frost_target > s_precip.frost ? g_frost->frost_forms : g_frost->frost_goes));
+        const float k_dew = 1.f - std::exp(-hours / g_frost->dew_forms);
         s_precip.frost += (frost_target - s_precip.frost) * k_frost;
         s_precip.dew += (dew_target - s_precip.dew) * k_dew;
     }
@@ -1091,22 +1092,23 @@ void da_precip_tick(CEnvironment& env)
     s_precip.dew = clampr(s_precip.dew, 0.f, 1.f);
 
     // ---- Fresh snow and the snow surface between the keys -------------------------------------------
-    s_rt.fresh_mh = s_precip.snow_rate * snow_we_full / rho_fresh;
+    s_rt.fresh_mh = s_precip.snow_rate * g_da_fall->snow_full / g_da_fall->fresh_density;
     if (!qa)
     {
+        const SnowPicture& look = *g_snow_picture;
         const float days = float(dt_game_s / 86400.0);
         const float fresh_m = s_rt.fresh_mh * float(dt_game_s / 3600.0);
-        // Every 2 cm of new snow makes the surface fresh again; otherwise it ages on the key's 7-day scale.
+        // New snow makes the surface fresh again; otherwise it ages on the key's scale.
         if (fresh_m > 0.f)
-            s_rt.age_since = std::max(s_rt.age_since - fresh_m / 0.02f, 0.f);
+            s_rt.age_since = std::max(s_rt.age_since - fresh_m / look.renewed_by, 0.f);
         else
-            s_rt.age_since = std::min(s_rt.age_since + days / 7.f, 1.f);
-        s_rt.crust_evt = std::max(s_rt.crust_evt - days / 3.f, 0.f);
+            s_rt.age_since = std::min(s_rt.age_since + days / look.ages_in, 1.f);
+        s_rt.crust_evt = std::max(s_rt.crust_evt - days / look.crust_lasts, 0.f);
         if (precipitating && glaze)
             s_rt.crust_evt = 1.f;
-        const float soak = precipitating && s_precip.liquid > 0.25f && t_air > 0.f ? density * s_precip.liquid : 0.f;
+        const float soak = precipitating && s_precip.liquid > look.soaking_rain && t_air > 0.f ? density * s_precip.liquid : 0.f;
         s_rt.rain_on_snow = soak > s_rt.rain_on_snow ? soak :
-                                                       std::max(s_rt.rain_on_snow - days * 2.f, soak);
+                                                       std::max(s_rt.rain_on_snow - days * look.soak_dries, soak);
     }
 }
 

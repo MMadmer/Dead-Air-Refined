@@ -28,11 +28,24 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrEngine/xr_object_list.h"
+#include "xrCore/Tuning.h"
 
 using namespace StalkerSpace;
 using namespace MonsterSpace;
 
 #define SILENCE
+
+namespace
+{
+// configs\engine\stalker.ltx
+struct TouchData
+{
+    u32 rest_dropped; // ms
+
+    void Read(const Tuning::Section& in) { in(rest_dropped, "rest_dropped"); }
+};
+const Tuning::Table<TouchData> g_touch{"engine_stalker_touch"};
+} // namespace
 
 void CAI_Stalker::OnEvent(const GameEvent& event)
 {
@@ -108,7 +121,7 @@ void CAI_Stalker::on_ownership_reject(IGameObject* O, bool just_before_destroy)
     if (O->getDestroy())
         return;
 
-    feel_touch_deny(O, 2000);
+    feel_touch_deny(O, g_touch->rest_dropped);
 }
 
 void CAI_Stalker::generate_take_event(IGameObject const* const object) const

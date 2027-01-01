@@ -7,6 +7,7 @@
 #include "creature/ai/monsters/state_choice.h"
 #include "creature/ai/monsters/brain_flags.h"
 #include "creature/ai/monsters/brain_plan.h"
+#include "creature/ai/monsters/brain_rows.h"
 #include "creature/ai/monsters/row_text.h"
 #include "creature/ai/monsters/skills.h"
 #include "creature/ai/monsters/state.h"
@@ -21,9 +22,8 @@ struct BrainKind
 {
     pcstr name;
     StateNode::Tree tree;
-    std::span<const Skills::Row> rows;
+    const BrainRows::Rows& rows;
     bool jumps{}; // its states send the body to jump
-    std::span<const Skills::Row> round{}; // of its day, for one that rests at a home of its own
 };
 
 class CMonsterBrain : public CStateChoice

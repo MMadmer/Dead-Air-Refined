@@ -339,8 +339,26 @@ local function new_state()
 end
 
 -- ============================================================================ the data
+-- The sections of a table of the engine as it ships (configs\engine), put into `data`.
+local function engine_table(data, name)
+	local file = assert(io.open(REPO .. "\\packaging\\dead-air-x64\\compatibility\\gamedata\\configs\\engine\\" .. name, "r"))
+	local rows
+	for line in file:lines() do
+		line = string.gsub(line, ";.*$", "")
+		local header = string.match(line, "^%s*%[([^%]]+)%]")
+		local key, value = string.match(line, "^%s*([^=]-)%s*=%s*(.-)%s*$")
+		if (header) then
+			rows = {}
+			data[header] = rows
+		elseif (rows and key) then
+			rows[key] = value
+		end
+	end
+	file:close()
+end
+
 local function base_system()
-	return {
+	local data = {
 		-- items
 		jar = { inv_name = "st_jar", inv_grid_x = 1, inv_grid_y = 2, inv_grid_width = 1, inv_grid_height = 1 },
 		rope = { inv_name = "st_rope", inv_grid_x = 3, inv_grid_y = 2, inv_grid_width = 1, inv_grid_height = 1 },
@@ -376,6 +394,10 @@ local function base_system()
 		prop_test_mod = { name = "st_prop_test_mod" },
 		up_stock_a = { cost = 100, value = "+10" },
 	}
+	for _, name in ipairs({ "icon_sheets.ltx", "crafting.ltx", "new_game_window.ltx", "upgrade_costs.ltx", "window_lists.ltx" }) do
+		engine_table(data, name)
+	end
+	return data
 end
 
 FILES["item_upgrades.ltx"] = {

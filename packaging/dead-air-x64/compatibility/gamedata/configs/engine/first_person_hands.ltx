@@ -1,0 +1,82 @@
+; The hands of the first-person view and what they hold: their motions, how they come after the view and the body, and how a
+; weapon gives way to a wall.
+
+[engine_hands]
+usual = actor_hud_05          ; the section of the hands of one whose outfit names none
+first_motion = hand_idle_doun ; the motion the hands stand in until an item moves them
+item_motion = idle            ; the motion of an item that has none by the name of the motion of the hands
+motion_variants = 8           ; the highest number after the name of a motion: of those that are there one is rolled
+missing_motion = 100          ; milliseconds of a state whose motion is not there
+carry_time = 0.2              ; seconds in which the pose the hands were in goes over into a motion that is carried
+
+; The bones of the models of hands; of two names the first one that is there.
+[engine_hands_bones]
+right_clavicle = r_clavicle, bip01_r_clavicle ; the right arm hangs on it
+left_clavicle = l_clavicle, bip01_l_clavicle  ; the left arm
+right_arm = r_upperarm, r_forearm, r_hand     ; the shoulder, the elbow, the wrist
+left_arm = l_upperarm, l_forearm, l_hand      ; the same
+arm_beginning = bip01_                        ; what stands before these three in a model that has them under longer names
+
+; How the hands come after a turn of the view, for a hud section that does not say it; by the names it has there.
+[engine_hands_follow]
+pitch_offset_forward = 0.02        ; metres nearer to the eye for a radian up or down
+inertion_origin_offset = -0.05     ; metres for a whole length of delay, at the hip
+inertion_origin_aim_offset = -0.03 ; the same in the sights
+inertion_tendto_speed = 5          ; shares of the delay made up in a second, at the hip
+inertion_tendto_aim_speed = 8      ; the same in the sights
+
+; What the movement of the body does to the hands.
+[engine_hands_sway]
+least_speed = 0.5      ; shares of the delay made up in a second: a section that says less is not followed
+least_rate = 4         ; radians a second of the springs the hands hang on
+most_rate = 24         ; the same
+given_back = 0.5       ; of what a step does to the eyes: the hands do not go along with it
+hang = 0.0022          ; metres the hands stay behind for every m/s gained at once
+most_gained = 6        ; m/s in a frame: more is no movement of a body
+felt_landing = 2       ; m/s down, above which a landing takes the hands lower
+dip_per_speed = 0.0035 ; metres lower for every m/s above it
+most_dip = 0.02        ; metres
+nod = 0.5              ; radians for a metre of the dip
+sights_reach = 0.9     ; metres to the farthest front sight: what the sway moves there is less than what it moves in the hands
+
+; A weapon before a wall: the grip goes back, then the barrel turns up about it. The keys wall_* of a hud section say it for
+; one weapon.
+[engine_hands_obstacle]
+wall_turn = 65          ; degrees the barrel may turn, for a section that does not say it
+clearance = 0.05        ; metres left between the muzzle and the obstacle
+reach_limit = 1.5       ; metres: no weapon is looked at as longer
+barrel_min = 0.25       ; metres: a pistol turns with the wrists, not with its barrel alone
+silencer_max = 0.35     ; metres a silencer makes a weapon longer
+grip_near = 0.2         ; metres: the arms fold no closer to the eye
+grip_under = 0.05       ; metres under the muzzle, the grip of a model that has the hands in it
+grip_back = 0.45        ; of the way to the muzzle, the same grip
+push_share = 0.5        ; of the way from the grip to grip_near the weapon goes back
+push_min = 0.04         ; metres
+push_max = 0.18         ; metres
+least_depth = 0.0005    ; metres into the obstacle: less is none
+object_min = 0.25       ; metres, the radius of the smallest object that counts: not a bottle, not a can
+looks_within = 0.2      ; metres aside and up from the line of sight
+looks_between = 0.5     ; of the way from the line of sight to the barrel: where the middle of the probe is
+probe = 0.12, 0.1       ; metres aside and up from that middle to its four corners: a railing or the edge of a door is a gentle push
+probe_middle_weight = 2 ; times what the middle counts more than a corner
+rate_in = 16            ; radians a second of the spring that takes the weapon back
+rate_out = 8            ; the same that brings it forward again
+shot_hold = 1.2         ; seconds after a shot the weapon stays near the line of fire
+shot_share = 0.35       ; of its way it takes then
+
+; The tool that sets the hands by hand.
+[engine_hands_tuner]
+position_step = 0.0005 ; metres for a pixel of a drag
+rotation_step = 0.05   ; degrees for a pixel of a drag
+
+; The hands in the picture.
+[engine_hands_picture]
+sinks = 1.04                  ; times deeper than the surface they rest on the hands may lie before it hides them
+
+; The shadow they and what they hold cast on themselves.
+[engine_hands_shadow]
+extent = 1.5      ; metres, half the side of the square its map covers
+ahead = 0.5       ; metres before the eye, the middle of the square
+light_offset = 3  ; metres from there toward the sun a thing still casts
+bias = -0.0002    ; of the map's depth, what keeps a surface from its own shadow
+map_size = 1024   ; texels, the side of the map

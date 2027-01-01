@@ -13,9 +13,27 @@
 #include "object/GameObject.h"
 #include "creature/movement_manager.h"
 #include "level/restricted_object.h"
+#include "xrCore/Tuning.h"
 
-const float pmt_find_point_dist = 30.f;
-const u32 pmt_find_random_pos_attempts = 5;
+namespace
+{
+// configs\engine\monster_ways.ltx
+struct PlaceSearch
+{
+    float place_within;
+    u32 tries;
+    float tries_at, stands_there;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(place_within, "place_within");
+        in(tries, "tries");
+        in(tries_at, "tries_at");
+        in(stands_there, "stands_there");
+    }
+};
+const Tuning::Table<PlaceSearch> g_place_search{"engine_beast_path"};
+} // namespace
 
 //////////////////////////////////////////////////////////////////////////
 bool CControlPathBuilderBase::target_point_need_update()
@@ -89,7 +107,7 @@ void CControlPathBuilderBase::find_target_point_set()
             Fvector dir;
             dir.random_dir();
 
-            pos_random.mad(m_object->Position(), dir, pmt_find_point_dist);
+            pos_random.mad(m_object->Position(), dir, g_place_search->tries_at);
             set_target_accessible(m_target_found, pos_random);
 
             if (m_target_found.node() != u32(-1))
@@ -109,7 +127,7 @@ void CControlPathBuilderBase::find_target_point_set()
         dir.sub(m_object->Position(), m_target_found.position());
         dir.normalize_safe();
         m_target_found.set_position(
-            Fvector(m_target_found.position()).mad(m_object->Position(), dir, pmt_find_point_dist));
+            Fvector(m_target_found.position()).mad(m_object->Position(), dir, g_place_search->tries_at));
     }
 
     // проверить позицию на accessible
@@ -122,15 +140,15 @@ void CControlPathBuilderBase::find_target_point_set()
     }
 
     // если новая позиция = позиции монстра - выбрать рандомную валидную позицию
-    for (u32 i = 0; i < pmt_find_random_pos_attempts; i++)
+    for (u32 i = 0; i < g_place_search->tries; i++)
     {
-        if (m_target_found.position().similar(m_object->Position(), 0.5f))
+        if (m_target_found.position().similar(m_object->Position(), g_place_search->stands_there))
         {
             Fvector pos_random;
             Fvector dir;
             dir.random_dir();
 
-            pos_random.mad(m_object->Position(), dir, pmt_find_point_dist);
+            pos_random.mad(m_object->Position(), dir, g_place_search->tries_at);
             set_target_accessible(m_target_found, pos_random);
         }
         else
@@ -156,16 +174,16 @@ void CControlPathBuilderBase::find_target_point_set()
 void CControlPathBuilderBase::find_target_point_failed()
 {
     // если новая позиция = позиции монстра - выбрать рандомную валидную позицию
-    for (u32 i = 0; i < pmt_find_random_pos_attempts; i++)
+    for (u32 i = 0; i < g_place_search->tries; i++)
     {
         Fvector pos_random;
         Fvector dir;
         dir.random_dir();
 
-        pos_random.mad(m_object->Position(), dir, pmt_find_point_dist);
+        pos_random.mad(m_object->Position(), dir, g_place_search->tries_at);
         set_target_accessible(m_target_found, pos_random);
 
-        if (!m_target_found.position().similar(m_object->Position(), 0.5f))
+        if (!m_target_found.position().similar(m_object->Position(), g_place_search->stands_there))
             break;
     }
 
@@ -230,6 +248,6 @@ void CControlPathBuilderBase::find_node()
 
     // нода не найдена. на следующем этапе будет использован селектор
     m_target_found.set_node(m_man->path_builder().find_nearest_vertex(
-        m_object->ai_location().level_vertex_id(), m_target_found.position(), 30.f));
+        m_object->ai_location().level_vertex_id(), m_target_found.position(), g_place_search->place_within));
     m_target_found.set_position(ai().level_graph().vertex_position(m_target_found.node()));
 }

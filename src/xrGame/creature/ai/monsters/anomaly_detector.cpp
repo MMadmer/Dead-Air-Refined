@@ -11,13 +11,32 @@
 #include "creature/movement_manager.h"
 #include "xrEngine/Feel_Touch.h"
 #include "base/restriction_space.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\beast_senses.ltx
+struct AnomalySense
+{
+    float radius;
+    u32 remembers; // ms
+
+    void Read(const Tuning::Section& in)
+    {
+        in(radius, "radius");
+        in(remembers, "remembers");
+    }
+};
+const Tuning::Table<AnomalySense> g_anomaly_sense{"engine_beast_anomalies"};
+} // namespace
 
 CAnomalyDetector::CAnomalyDetector(CBaseMonster* monster) : m_object(monster) {}
 CAnomalyDetector::~CAnomalyDetector() {}
 void CAnomalyDetector::load(LPCSTR section)
 {
-    m_radius = READ_IF_EXISTS(pSettings, r_float, section, "Anomaly_Detect_Radius", 15.f);
-    m_time_to_rememeber = READ_IF_EXISTS(pSettings, r_u32, section, "Anomaly_Detect_Time_Remember", 30000);
+    m_radius = READ_IF_EXISTS(pSettings, r_float, section, "Anomaly_Detect_Radius", g_anomaly_sense->radius);
+    m_time_to_rememeber =
+        READ_IF_EXISTS(pSettings, r_u32, section, "Anomaly_Detect_Time_Remember", g_anomaly_sense->remembers);
 }
 
 void CAnomalyDetector::reinit()

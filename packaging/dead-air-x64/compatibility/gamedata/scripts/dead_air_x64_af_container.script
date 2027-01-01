@@ -9,8 +9,8 @@
 --     and the battery a container on the belt runs on.
 
 local rules = ini_file("dead_air_x64_af_container.ltx")
+local ARTEFACTS = "engine_container_artefacts"
 local COUNTERS = "counters"
-local LAST_SLOT = 28
 
 -- Whether an item asked for by its section is looked for in the containers.
 local LOOKS_INSIDE = rules:r_bool_ex("artefact_containers", "quest_visible", true)
@@ -39,7 +39,7 @@ end
 -- container comes before a filled one: who asks for a container is given an empty one while there is one.
 function each_item(owner, visit)
 	local in_slot = {}
-	for slot = 1, LAST_SLOT do
+	for slot = 1, owner:last_slot() do
 		local item = owner:item_in_slot(slot)
 		if item then in_slot[item:id()] = true end
 	end
@@ -108,8 +108,10 @@ function filled(container)
 	handle(container:section())
 end
 
+local EMPTIED = system_ini():r_string(ARTEFACTS, "emptied_effect")
+
 function emptied()
-	handle("container_tool")
+	handle(EMPTIED)
 end
 
 local function window_of_a_mod()
@@ -162,9 +164,10 @@ end
 -- The artefacts inside, and those worn in a container on the belt
 -- ---------------------------------------------------------------------------------------------
 
-local function shield_of(container)
-	local section = container:section()
-	return system_ini():r_float_ex(section, "antirad") or rules:r_float_ex(section, "antirad") or 0
+local LEAD_BACKPACK = system_ini():r_float("engine_carried_radiation", "lead_backpack")
+
+local function through_backpack(rate)
+	return has_alife_info("perk_lead_backpack") and rate * LEAD_BACKPACK or rate
 end
 
 -- A second, what comes through the walls of the containers from all the artefacts in them, as inventory_radiation.script
@@ -172,19 +175,26 @@ end
 function radiation_inside()
 	local rate = 0
 	each_item(db.actor, function(item)
-		local container = IsArtefact(item) and item:container()
-		if not container then return end
-		local radiation = item:get_artefact_radiation()
-		while container do
-			radiation = utils.clamp(radiation + shield_of(container), 0, 1)
-			container = container:container()
+		if IsArtefact(item) and item:container() then
+			rate = rate + item:get_artefact_shielded_radiation()
 		end
-		rate = rate + radiation
 	end)
-	return has_alife_info("perk_lead_backpack") and rate * 0.3 or rate
+	return through_backpack(rate)
 end
 
-local RADIATION_STEP = 10 -- seconds of the game
+-- A second, what comes from every artefact that is carried, loose or inside.
+function radiation_carried()
+	local loose = 0
+	db.actor:iterate_inventory(function(_, item)
+		local class = item:clsid()
+		if class == clsid.artefact or class == clsid.artefact_s then
+			loose = loose + utils.clamp(item:get_artefact_radiation(), 0, 1)
+		end
+	end, nil)
+	return through_backpack(loose) + radiation_inside()
+end
+
+local RADIATION_STEP = system_ini():r_float(ARTEFACTS, "radiates_every") -- seconds of the game
 local radiated
 local radiates = false -- the game does it for the loose ones; a mod that took inventory_radiation.script away wants none
 
@@ -206,18 +216,22 @@ local function each_worn(visit)
 	end, nil)
 end
 
+local CONDITION_LEAST = system_ini():r_float(ARTEFACTS, "condition_least")
+
 -- An artefact wears in a container as the pair did, where the game names one (af_medusa_lead_box).
 local function wear(artefact, container, loss)
 	if loss <= 0 then return end
 	local settings = system_ini()
 	local pair = artefact:section() .. "_" .. container:section()
 	local rate = settings:r_float_ex(settings:section_exist(pair) and pair or artefact:section(), "degrade_rate", 1)
-	if rate > 0 then artefact:set_condition(math.max(artefact:condition() - loss * rate, 0.01)) end
+	if rate > 0 then artefact:set_condition(math.max(artefact:condition() - loss * rate, CONDITION_LEAST)) end
 end
 
 -- As artefact_degradation.script has it for what hangs on the belt by itself.
-local WEAR_STEP = 2000
-local OF_WORK, OF_WEIGHT, OF_HIT = 0.2, 0.0001, 0.012
+local WEAR_STEP = system_ini():r_float(ARTEFACTS, "wears_every")
+local OF_WORK = system_ini():r_float(ARTEFACTS, "work_wear")
+local OF_WEIGHT = system_ini():r_float(ARTEFACTS, "weight_wear")
+local OF_HIT = system_ini():r_float(ARTEFACTS, "hit_wear")
 local worn_at = 0
 
 local function wear_by_work()
@@ -230,7 +244,7 @@ local function wear_by_work()
 			if needed and gives > 0 then work = work + gives end
 		end
 		works(actor.health < 1, artefact:get_artefact_health())
-		works(actor.satiety < 1, artefact:get_artefact_satiety())
+		-- What feeds wears by nothing: db.actor.satiety always answers 1, here and in artefact_degradation.script.
 		works(actor.power < 1, artefact:get_artefact_power())
 		works(actor.bleeding > 0, artefact:get_artefact_bleeding())
 		local loss = work * OF_WORK
@@ -238,7 +252,7 @@ local function wear_by_work()
 		if lifts > 0 then
 			local suit = actor:item_in_slot(7)
 			local over = actor:get_total_weight() - actor:get_actor_max_walk_weight()
-				- (suit and suit:get_additional_max_weight() or 0)
+				- (suit and suit:get_additional_max_walk_weight() or 0)
 			if over > 0 then loss = loss + over * OF_WEIGHT / lifts end
 		end
 		wear(artefact, container, loss)
@@ -268,6 +282,10 @@ local function wear_by_hit(shit)
 	end)
 end
 
+-- The number as it is written: in single precision a battery of exactly this charge would count as empty.
+local CHARGE_LEAST = tonumber(system_ini():r_string(ARTEFACTS, "charge_least"))
+local CHARGE_TOLD = system_ini():r_float(ARTEFACTS, "charge_told")
+
 -- The containers on the belt take their share of the charge (plugins\axr_battery.ltx, iam_drain_speed and its like, by
 -- the name of the container); without a charge one that needs it goes to the rucksack.
 local function drain(battery)
@@ -284,12 +302,12 @@ local function drain(battery)
 		end
 	end, nil)
 	if #powered == 0 then return end
-	if battery and battery:condition() > 0.05 then
+	if battery and battery:condition() > CHARGE_LEAST then
 		battery:set_condition(battery:condition() - taken)
 		return
 	end
 	for _, container in ipairs(powered) do db.actor:move_to_ruck(container) end
-	axr_battery.show_message(battery and "st_upd_low" or "st_upd_disconnected", 25)
+	axr_battery.show_message(battery and "st_upd_low" or "st_upd_disconnected", CHARGE_TOLD)
 end
 
 local function update()

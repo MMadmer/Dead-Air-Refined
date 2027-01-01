@@ -7,7 +7,6 @@
 #include "Common/math/Damp.h"
 #include "player/Actor.h"
 #include "creature/sound_player.h"
-#include "xrEngine/CustomHUD.h"
 #include "creature/ai/monsters/ai_monster_utils.h"
 #include "creature/ai/monsters/monster_enemy_manager.h"
 #include "creature/ai/monsters/monster_enemy_memory.h"
@@ -15,11 +14,36 @@
 #include "creature/ai/perception/beliefs.h"
 #include "creature/CustomMonster.h"
 #include "object/GameObject.h"
+#include "object/Screen.h"
 #include "item/HandsDirector.h"
 #include "xrEngine/EffectorPP.h"
+#include "creature/ai/monsters/monster_voice.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
+struct CreatureEyes
+{
+    Fvector2 strength;
+    float strength_speed;
+    Fvector sway;
+    float sway_speed;
+    Fvector2 view;
+    float view_speed, lag_distance, full_speed;
+    void Read(const Tuning::Section& in)
+    {
+        in(strength, "strength", 0.f, 1.f);
+        in(strength_speed, "strength_speed");
+        in(sway, "sway");
+        in(sway_speed, "sway_speed");
+        in(view, "view", 1.f, 179.f);
+        in(view_speed, "view_speed");
+        in(lag_distance, "lag_distance", 0.01f);
+        in(full_speed, "full_speed", 0.01f);
+    }
+};
+const Tuning::Table<CreatureEyes> g_creature_eyes{"engine_creature_eyes"};
+
 constexpr u32 sound_of_view = MonsterSound::eMonsterSoundCustom | 7;
 }
 
@@ -53,7 +77,6 @@ CAlienEffectorPP::CAlienEffectorPP(const SPPInfo& ppi, EEffectorPPType type) : C
 }
 
 CAlienEffectorPP::~CAlienEffectorPP() {}
-#define PERIOD_SPEED 0.3f
 
 bool CAlienEffectorPP::Process(SPPInfo& pp)
 {
@@ -61,10 +84,11 @@ bool CAlienEffectorPP::Process(SPPInfo& pp)
 
     if (fsimilar(factor, target_factor))
     {
-        target_factor = (target_factor > 0.5f) ? .3f : .6f;
+        const Fvector2& strength = g_creature_eyes->strength;
+        target_factor = target_factor > strength.x ? strength.x : strength.y;
     }
 
-    def_lerp(factor, target_factor, PERIOD_SPEED, Device.fTimeDelta);
+    def_lerp(factor, target_factor, g_creature_eyes->strength_speed, Device.fTimeDelta);
     pp.lerp(pp_identity, state, factor);
 
     return TRUE;
@@ -83,17 +107,6 @@ void CAlienEffectorPP::Destroy()
 
 class CAlienEffector final : public CEffectorCam
 {
-    static constexpr float DELTA_ANGLE_X = 10.f * PI / 180;
-    static constexpr float DELTA_ANGLE_Y = 10.f * PI / 180;
-    static constexpr float DELTA_ANGLE_Z = 10.f * PI / 180.f;
-    static constexpr float ANGLE_SPEED = 0.2f;
-
-    static constexpr float MIN_FOV = 70.f;
-    static constexpr float MAX_FOV = 175.f;
-    static constexpr float FOV_SPEED = 80.f;
-    static constexpr float MAX_CAMERA_DIST = 3.5f;
-
-private:
     using inherited = CEffectorCam;
 
     Fvector dangle_target;
@@ -105,6 +118,8 @@ private:
     Fmatrix m_prev_eye_matrix;
     float m_inertion;
 
+    static float any_sway(float most) { return angle_normalize(Random.randFs(deg2rad(most))); }
+
 public:
     CAlienEffector(ECamEffectorType type, CBaseMonster* obj);
     bool ProcessCam(CameraPose& view) override;
@@ -112,8 +127,8 @@ public:
 
 CAlienEffector::CAlienEffector(ECamEffectorType type, CBaseMonster* obj) : inherited(type, flt_max)
 {
-    dangle_target.set(angle_normalize(Random.randFs(DELTA_ANGLE_X)), angle_normalize(Random.randFs(DELTA_ANGLE_Y)),
-        angle_normalize(Random.randFs(DELTA_ANGLE_Z)));
+    const Fvector& sway = g_creature_eyes->sway;
+    dangle_target.set(any_sway(sway.x), any_sway(sway.y), any_sway(sway.z));
     dangle_current.set(0.f, 0.f, 0.f);
 
     monster = obj;
@@ -122,25 +137,27 @@ CAlienEffector::CAlienEffector(ECamEffectorType type, CBaseMonster* obj) : inher
     m_prev_eye_matrix.k = monster->Direction();
     Fvector::generate_orthonormal_basis(m_prev_eye_matrix.k, m_prev_eye_matrix.j, m_prev_eye_matrix.i);
     m_inertion = 1.f;
-    m_current_fov = MIN_FOV;
+    m_current_fov = g_creature_eyes->view.x;
 }
 
 bool CAlienEffector::ProcessCam(CameraPose& view)
 {
+    const CreatureEyes& eyes = *g_creature_eyes;
+
     // set angle
-    if (angle_lerp(dangle_current.x, dangle_target.x, ANGLE_SPEED, Device.fTimeDelta))
+    if (angle_lerp(dangle_current.x, dangle_target.x, eyes.sway_speed, Device.fTimeDelta))
     {
-        dangle_target.x = angle_normalize(Random.randFs(DELTA_ANGLE_X));
+        dangle_target.x = any_sway(eyes.sway.x);
     }
 
-    if (angle_lerp(dangle_current.y, dangle_target.y, ANGLE_SPEED, Device.fTimeDelta))
+    if (angle_lerp(dangle_current.y, dangle_target.y, eyes.sway_speed, Device.fTimeDelta))
     {
-        dangle_target.y = angle_normalize(Random.randFs(DELTA_ANGLE_Y));
+        dangle_target.y = any_sway(eyes.sway.y);
     }
 
-    if (angle_lerp(dangle_current.z, dangle_target.z, ANGLE_SPEED, Device.fTimeDelta))
+    if (angle_lerp(dangle_current.z, dangle_target.z, eyes.sway_speed, Device.fTimeDelta))
     {
-        dangle_target.z = angle_normalize(Random.randFs(DELTA_ANGLE_Z));
+        dangle_target.z = any_sway(eyes.sway.z);
     }
 
     // update inertion
@@ -148,7 +165,7 @@ bool CAlienEffector::ProcessCam(CameraPose& view)
     cur_matrix.k = monster->Direction();
     cur_matrix.c = get_head_position(monster);
 
-    float rel_dist = m_prev_eye_matrix.c.distance_to(cur_matrix.c) / MAX_CAMERA_DIST;
+    float rel_dist = m_prev_eye_matrix.c.distance_to(cur_matrix.c) / eyes.lag_distance;
     clamp(rel_dist, 0.f, 1.f);
 
     def_lerp(m_inertion, 1 - rel_dist, rel_dist, Device.fTimeDelta);
@@ -163,11 +180,11 @@ bool CAlienEffector::ProcessCam(CameraPose& view)
     view.position = m_prev_eye_matrix.c;
 
     // set fov
-    float rel_speed = monster->m_fCurSpeed / 15.f;
+    float rel_speed = monster->m_fCurSpeed / eyes.full_speed;
     clamp(rel_speed, 0.f, 1.f);
 
-    float m_target_fov = MIN_FOV + (MAX_FOV - MIN_FOV) * rel_speed;
-    def_lerp(m_current_fov, m_target_fov, FOV_SPEED, Device.fTimeDelta);
+    float m_target_fov = eyes.view.x + (eyes.view.y - eyes.view.x) * rel_speed;
+    def_lerp(m_current_fov, m_target_fov, eyes.view_speed, Device.fTimeDelta);
 
     view.fov = m_current_fov;
     //////////////////////////////////////////////////////////////////////////
@@ -182,14 +199,13 @@ void AlienView::load(pcstr section) { m_picture = read_picture(pSettings->r_stri
 
 void AlienView::reload()
 {
-    add_sound("Sound_Alien", MonsterSound::eCriticalPriority, u32(MonsterSound::eCaptureAllChannels), sound_of_view);
+    add_sound("Sound_Alien", g_monster_voice->alien_view, u32(MonsterSound::eCaptureAllChannels), sound_of_view);
 }
 
 void AlienView::reinit()
 {
     m_player.reinit();
     m_open = false;
-    m_crosshair = false;
 }
 
 void AlienView::update()
@@ -211,9 +227,7 @@ void AlienView::open()
 
     m_hands.take({.owner = hands::Owner::Beast});
 
-    m_crosshair = !!psHUD_Flags.is(HUD_CROSSHAIR_RT);
-    if (m_crosshair)
-        psHUD_Flags.set(HUD_CROSSHAIR_RT, FALSE);
+    screen::lend_eyes(body.ID(), true);
 
     CameraRig& cameras = Actor()->Cameras();
     m_picture_id = cameras.RequestPPEffectorId();
@@ -236,8 +250,7 @@ void AlienView::close()
     if (m_player.is_controlling())
         m_player.release();
     m_hands.give_back();
-    if (m_crosshair)
-        psHUD_Flags.set(HUD_CROSSHAIR_RT, TRUE);
+    screen::lend_eyes(body.ID(), false);
 
     // Without the actor the rest is still to be done.
     if (Actor())

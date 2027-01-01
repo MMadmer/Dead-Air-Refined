@@ -1,0 +1,49 @@
+; What a mutant remembers and takes for danger, whom it can get at, and what else its body heeds.
+
+; How long it remembers.
+[engine_beast_memory]
+sounds = 20000                ; ms a sound it heard
+corpses = 20000               ; ms a corpse it saw
+hits = 50000                  ; ms a hit it took
+
+; What it believes of an enemy. The newest word counts.
+[engine_beast_belief]
+fresh_hit = 1000              ; ms: who has hit it no longer ago is felt
+fresh_sound = 2000            ; ms: who was heard no longer ago is known of
+feel_height = 10              ; metres above or below it: farther up or down nobody is felt
+reacquire = 1000              ; ms out of sight: after a longer gap his speed is not told by where he was before
+age_growth = 1                ; metres a second an estimate of his place gets worse by
+foresight = 1500              ; ms an enemy that has left its sight goes on as he went
+standing_speed = 1.5          ; metres a second the distance to him changes by: slower he stands
+fast_speed = 3                ; metres a second: faster he comes or goes fast
+weighed_within = 30           ; metres: the members of its group that count when it weighs the enemy
+
+; What a sound is worth: the one that is worth the most is what it goes by. Whole numbers.
+[engine_beast_sound]
+by_kind = 8                   ; for every kind the sound is more dangerous than the least dangerous one
+by_metre = 1                  ; less for every metre to it
+by_second = 2                 ; less for every second since it was heard
+by_power = 50                 ; for its power
+
+; Whether an enemy can be got at.
+[engine_beast_reached]
+aside = 0.5                   ; metres across from his place on the map of the level
+height = 3                    ; metres up or down, which with the former make him out of reach
+far_aside = 1.2               ; metres across alone: he stands off the map
+spare = 1.5                   ; metres round him a place that no restrictor closes is looked for within
+given_up = 3000               ; ms out of reach before it takes him for one that cannot be got at
+reached_again = 3000          ; ms within reach before it goes for him anew
+left_home = 4000              ; ms away from its home before it is not at home
+
+[engine_beast_body_heeds]
+push_longest = 0.1            ; seconds: a longer frame moves it no further aside from others of its group
+push_fastest = 0.3            ; metres a second: a faster push is a stronger one, and the body begins to tremble
+bumps_lightly = 300           ; ms after a leap in which it slides into the one it missed and does not hurt him
+voices_within = 20            ; metres: so near the others of its squad make it speak less often
+dropped = 2000                ; ms it does not take back what it has let go of
+eyes_shown = 0.05             ; of the height of the picture: the eyes of a smaller one are not drawn while it lives
+
+; The anomalies it learns of and goes round, where its section does not say it.
+[engine_beast_anomalies]
+radius = 15                   ; metres (Anomaly_Detect_Radius)
+remembers = 30000             ; ms (Anomaly_Detect_Time_Remember)

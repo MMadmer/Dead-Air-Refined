@@ -54,6 +54,9 @@ private:
     void SetupStates();
 
 public:
+    // Seconds a frame counts for at most, however long it took.
+    static constexpr float LongestFrame = 0.25f;
+
     // Main window
     SDL_Window* m_sdlWnd{};
 
@@ -182,8 +185,16 @@ public:
         Timer.Start();
     }
 
-    void Pause(bool bOn, bool bTimer, bool bSound, pcstr reason);
+    // Who stops the clock or the sounds does so under the name of his reason and lets go of his own hold alone
+    // (pauseMngr); `of` tells one of a kind from another.
+    void Pause(bool bOn, bool bTimer, bool bSound, pcstr reason, const void* of = nullptr);
+    // They go on over whoever holds them, until this one is through: Pause(false, ...) of the same reason.
+    void Run(bool bTimer, bool bSound, pcstr reason, const void* of = nullptr);
+    // The world goes on, whoever has stopped it.
+    void Resume();
+    void TogglePause(pcstr reason);
     bool Paused();
+    static constexpr pcstr OutOfFocus = "out of focus"; // the window, while nobody plays in it
 
 public:
     // Scene control

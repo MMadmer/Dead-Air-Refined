@@ -78,7 +78,12 @@ void publish()
 void forget_frames()
 {
     for (EnvironmentFrame& f : frames)
+    {
         f = {};
+        f.weather = NoWeather();
+        f.wind = StillAir();
+        f.water = StillWater();
+    }
 }
 
 Feedback& feedback() { return renderer_feedback; }

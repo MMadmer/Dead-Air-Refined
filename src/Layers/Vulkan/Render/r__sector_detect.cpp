@@ -18,7 +18,7 @@ IRender_Sector::sector_id_t R_dsgraph_structure::detect_sector(const Fvector& P,
 
     // Portals model
     int id1 = -1;
-    float range1 = 500.f;
+    float range1 = g_level_sectors->look;
     if (RImplementation.rmPortals)
     {
         Sectors_xrc.ray_query(CDB::OPT_ONLYNEAREST, RImplementation.rmPortals, P, dir, range1);
@@ -80,7 +80,7 @@ void R_dsgraph_structure::find_place(ISpatial& thing) const
 {
     // A thing that moved less than this and met no portal stands where it did; one that moved more in a frame did not
     // walk there.
-    constexpr float still = 0.25f, step = 4.f;
+    const float still = g_level_sectors->still, step = g_level_sectors->step;
 
     // Those of a sector's portals that the sphere may reach.
     const auto portals_within = [this](const Fsphere& reach) {
@@ -113,7 +113,7 @@ void R_dsgraph_structure::find_place(ISpatial& thing) const
     else if (way > 0.f)
     {
         // Every portal the way passes through lies within its length of where it began.
-        const auto portals_of = portals_within({place.point, way + 2.f * PORTAL_FRAME});
+        const auto portals_of = portals_within({place.point, way + 2.f * g_level_sectors->portal_frame});
         const auto beyond = sector_after(u16(place.under), place.point, point, portals_of);
         const auto entered =
             place.entered == place.under ? beyond : sector_after(u16(place.entered), place.point, point, portals_of);
@@ -154,10 +154,10 @@ void R_dsgraph_structure::refresh_sectors()
 {
     if (Sectors.empty())
         return;
-    // Twice the far plane: the corners of the view and the casters behind them lie past it.
+    // Past the far plane: the corners of the view and the casters behind them lie there.
     auto& moved = lstRenderables;
     g_pGamePersistent->SpatialSpace.q_sphere(moved, STYPE_RENDERABLE | STYPE_LIGHTSOURCE, Device.vCameraPosition,
-        2.f * env::frame().weather.far_plane);
+        g_level_sectors->things_within * env::frame().weather.far_plane);
     std::erase_if(moved, [](ISpatial* spatial) { return !spatial->GetSpatialData().place.outdated; });
     xr_parallel_for("objects: sectors", TaskRange<size_t>(0, moved.size(), 16), [&](const TaskRange<size_t>& range)
     {

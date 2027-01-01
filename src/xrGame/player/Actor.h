@@ -241,13 +241,8 @@ public:
 
     virtual void OnItemTake(CInventoryItem* inventory_item) override;
 
-    virtual void OnItemRuck(CInventoryItem* inventory_item, const SInvItemPlace& previous_place) override;
-    virtual void OnItemBelt(CInventoryItem* inventory_item, const SInvItemPlace& previous_place) override;
-
     virtual void OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy) override;
     virtual void OnItemDropUpdate() override;
-
-    void MoveArtefactBelt(const CArtefact* artefact, bool on_belt);
 
     virtual void Die(IGameObject* who) override;
     virtual void Hit(SHit* pHDS) override;
@@ -287,7 +282,6 @@ protected:
     ref_sound m_BloodSnd;
     ref_sound m_DangerSnd;
 
-    xr_vector<const CArtefact*> m_ArtefactsOnBelt;
 protected:
     // Death
     float m_hit_probability;
@@ -310,7 +304,7 @@ protected:
     // random seed для Weapon Effector Shot
     s32 m_ShotRndSeed;
 
-    bool m_bOutBorder;
+    bool m_told_out_border; // what the listeners have been told of the level's border
     //сохраняет счетчик объектов в feel_touch, для которых необходимо обновлять размер колижена с актером
     u32 m_feel_touch_characters;
 
@@ -335,6 +329,8 @@ public:
     void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity) override;
     void seat_view_changed(Seat& seat) override;
     virtual bool can_attach(const CInventoryItem* inventory_item) const override;
+    // While it is down, the key of use carries away what he points at, and no seat is taken.
+    static constexpr int CarryKey = SDL_SCANCODE_LSHIFT;
 
 protected:
     // What he needs his hands for himself: a seat that leaves him none for a weapon, a ladder, a roll, a load.
@@ -435,8 +431,8 @@ public:
     BOOL HUDview() const override;
 
     // visiblity
-    virtual float ffGetFov() const override { return 90.f; }
-    virtual float ffGetRange() const override { return 500.f; }
+    virtual float ffGetFov() const override;
+    virtual float ffGetRange() const override;
 public:
     // The view of the world he is in: his effects lie over it.
     CameraRig& Cameras() override;
@@ -473,7 +469,6 @@ protected:
     float fPrevCamPos;
     Fvector vPrevCamDir;
     float fCurAVelocity;
-    static float f_Ladder_cam_limit;
 
 public:
     virtual void feel_touch_new(IGameObject* O) override;
@@ -672,7 +667,7 @@ public:
     float m_crash_worn_share{};
     float WornShareOf(const ICollisionDamageInfo& blow) const;
     void RenewCrashSpeeds();
-    float m_fBreath{0.2f};
+    float m_fBreath{};
     float m_landing_speed{}; // metres a second he came down with, until his hands have heard of it
     float m_fRecoilCoeff{1.0f};
     float m_fZoomInertion{};
@@ -697,8 +692,8 @@ public:
     void IR_OnControllerAttitudeChange(Fvector change) override;
 
     virtual float GetLookFactor();
-    // A frame with something held to the eye. The breath held for it takes strength.
-    void SteadyAim();
+    // A frame with something held to the eye, and whether the breath is held for it: that takes strength.
+    bool SteadyAim();
     // What he does in this frame, for the hands of the first person.
     hud_body MovesOfHands();
     // Nothing else can be taken into them.
@@ -894,7 +889,9 @@ public:
     void OnPrevWeaponSlot() override;
     void SwitchNightVision();
     void SwitchNightVision(bool visionOn, bool useSounds = true) override;
-    void RestoreNightVision() override;
+    bool CoverNightVision(u16 sight) override;
+    void UncoverNightVision(u16 sight) override;
+    bool HidesNightVision(u16 sight) const override;
     bool GetNightVisionStatus() const override;
     void SwitchTorch();
     // A script lets the body play its kick.

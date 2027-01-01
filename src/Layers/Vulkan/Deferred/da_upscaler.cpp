@@ -4,6 +4,8 @@
 #include "stdafx.h"
 
 #include "da_upscaler.h"
+#include "Base/GatheredFrames.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
@@ -156,16 +158,32 @@ UpscalerCaps da_upscaler_caps()
     return caps;
 }
 
+namespace
+{
+// How many times the picture drawn is smaller than the display's. Index = the token value: off/native (or DLAA), quality,
+// balanced, performance, ultra performance; XeSS has ultra quality plus and ultra quality before its quality (XeSS 1.3
+// and later).
+struct UpscaleRatios
+{
+    std::array<float, 6> fsr{}, dlss{};
+    std::array<float, 8> xess{};
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fsr, "fsr", 1.f, 8.f);
+        in(dlss, "dlss", 1.f, 8.f);
+        in(xess, "xess", 1.f, 8.f);
+    }
+};
+const Tuning::Table<UpscaleRatios> g_upscale_ratios{"engine_upscaling"};
+} // namespace
+
 void da_upscaler_default_render_size(UpscalerKind kind, int quality, u32 displayW, u32 displayH, u32& renderW,
     u32& renderH)
 {
-    // Index = the token value: off/native (or DLAA), quality, balanced, performance, ultra performance; XeSS has ultra
-    // quality plus and ultra quality before its quality (XeSS 1.3 and later).
-    static constexpr float fsr_ratio[] = { 1.f, 1.f, 1.5f, 1.7f, 2.f, 3.f };
-    static constexpr float dlss_ratio[] = { 1.f, 1.f, 1.5f, 1.72f, 2.f, 3.f };
-    static constexpr float xess_ratio[] = { 1.f, 1.f, 1.3f, 1.5f, 1.7f, 2.f, 2.3f, 3.f };
-    const float ratio = kind == UpscalerKind::XeSS ? xess_ratio[std::clamp(quality, 0, 7)] :
-        kind == UpscalerKind::DLSS ? dlss_ratio[std::clamp(quality, 0, 5)] : fsr_ratio[std::clamp(quality, 0, 5)];
+    const UpscaleRatios& ratios = *g_upscale_ratios;
+    const float ratio = kind == UpscalerKind::XeSS ? ratios.xess[std::clamp(quality, 0, 7)] :
+        kind == UpscalerKind::DLSS ? ratios.dlss[std::clamp(quality, 0, 5)] : ratios.fsr[std::clamp(quality, 0, 5)];
 
     // Even: the half-resolution passes (AO, clouds) halve it.
     const auto scaled = [ratio](u32 display)
@@ -278,9 +296,9 @@ bool da_upscaler_create()
     up.initialised = true;
     // The scene is sampled at the render size and resolved at the display size: textures take
     // the mip the display would pick (AMD's log2(render/display) - 1). A negative bias shimmers
-    // on the ground without anisotropy, so the scene samplers get at least 8x while it runs.
+    // on the ground without anisotropy, so the scene samplers get more of it while it runs.
     const float bias = da_upscaler_mip_bias();
-    SSManager.SetSceneMipBias(bias, bias < 0.f ? 8u : 0u);
+    SSManager.SetSceneMipBias(bias, bias < 0.f ? g_gathered_frames->anisotropy : 0u);
     da_history_request_reset("upscaler started");
     return true;
 }

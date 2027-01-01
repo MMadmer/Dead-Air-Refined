@@ -1,0 +1,13 @@
+; How large a thing is on the screen, by which the picture leaves things out and changes their models, and how far the relief
+; of a surface is drawn.
+
+[engine_size_on_screen]
+view_angle = 90           ; degrees, the angle of view at which a thing is as large as its pixels say; a narrower one shows more
+widest_angle = 75         ; degrees: a wider view leaves out no more than this one
+relief_range = 75         ; metres the surfaces show their relief on the screen of relief_screen, and as much farther as the
+                          ; screen is larger
+relief_screen = 1024, 768 ; pixels
+
+; Before the first picture is measured.
+[engine_size_on_screen_start]
+relief_range = 50         ; metres

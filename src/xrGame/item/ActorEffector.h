@@ -1,5 +1,7 @@
 #pragma once
 
+#include "xrCore/Tuning.h"
+
 class CActor;
 class CEffectorPP;
 
@@ -113,7 +115,6 @@ protected:
 public:
     float m_snd_length; // ms
     float m_cur_length; // ms
-    float m_stored_volume;
     float m_end_time;
     float m_life_time;
     CActor* m_actor;
@@ -133,12 +134,22 @@ private:
 };
 
 //////////////////////////////////////////////////////////////////////////
+struct PsyStrikeView
+{
+    float sway; // degrees about each axis
+    float sway_speed; // radians a second
+
+    void Read(const Tuning::Section& in)
+    {
+        in(sway, "sway");
+        in(sway_speed, "sway_speed");
+    }
+};
+inline const Tuning::Table<PsyStrikeView> g_psy_strike_view{"engine_psy_strike_view"};
+
 class CControllerPsyHitCamEffector final : public CEffectorCam
 {
-    static constexpr float DELTA_ANGLE_X = 0.5f * PI / 180.f;
-    static constexpr float DELTA_ANGLE_Y = 0.5f * PI / 180.f;
-    static constexpr float DELTA_ANGLE_Z = 0.5f * PI / 180.f;
-    static constexpr float ANGLE_SPEED = 1.5f;
+    static float SwayAngle() { return g_psy_strike_view->sway * PI / 180.f; }
 
 protected:
     using inherited = CEffectorCam;

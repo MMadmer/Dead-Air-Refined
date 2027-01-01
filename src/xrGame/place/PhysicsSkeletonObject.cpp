@@ -103,8 +103,8 @@ void CPhysicsSkeletonObject::PHHit(SHit& hit)
 {
     // The impulse of a hit is meant for a whole body.
     if (m_gore->flesh() && m_pPhysicsShell)
-        hit.impulse =
-            std::min({hit.impulse, hit.power * gore::MOMENTUM, m_pPhysicsShell->getMass() * gore::THROWN});
+        hit.impulse = std::min({hit.impulse, hit.power * gore::g_tearing->momentum,
+            m_pPhysicsShell->getMass() * gore::g_tearing->thrown});
     inherited::PHHit(hit);
 }
 

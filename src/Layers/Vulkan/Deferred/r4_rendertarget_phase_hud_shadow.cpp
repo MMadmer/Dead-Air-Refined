@@ -5,9 +5,38 @@
 
 #include "xrEngine/CustomHUD.h"
 #include "xrEngine/IGame_Level.h"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
+namespace
+{
+struct HandsShadow
+{
+    // A tight box around the eye. The hands start at the camera and the longest item reaches
+    // about a metre ahead, so this covers every weapon and every aim pose while keeping the
+    // map at roughly three millimetres per texel - the resolution self-shadowing
+    // at arm's length actually needs, and one a 20 m world cascade could never give.
+    float extent{};
+    float ahead{}; // of the eye, its middle
+    float light_offset{}; // from the middle toward the sun
+    // Far smaller than the sun's: this map spans three metres instead of twenty, and the sun's slope bias would
+    // peter-pan the contact shadow of a trigger guard clean off the receiver.
+    float bias{};
+    u32 map_size{};
+
+    void Read(const Tuning::Section& in)
+    {
+        in(extent, "extent", 0.1f);
+        in(ahead, "ahead");
+        in(light_offset, "light_offset", 0.1f);
+        in(bias, "bias");
+        in(map_size, "map_size", 16u, 8192u);
+    }
+};
+const Tuning::Table<HandsShadow> g_hands_shadow{"engine_hands_shadow"};
+} // namespace
+
 void CRender::render_hud_shadow()
 {
     if (!Target || !frame_target()->hold_smap_hud(ps_r__hud_shadow != 0))
@@ -27,15 +56,10 @@ void CRender::render_hud_shadow()
     if (context_id == R_dsgraph_structure::INVALID_CONTEXT_ID)
         return;
 
-    // A tight box around the eye. The hands start at the camera and the longest item reaches
-    // about a metre ahead, so this covers every weapon and every aim pose while keeping the
-    // 1024-texel map at roughly three millimetres per texel - the resolution self-shadowing
-    // at arm's length actually needs, and one a 20 m world cascade could never give.
-    constexpr float hud_extent = 1.5f;
-    constexpr float light_offset = 3.f;
+    const HandsShadow& look = *g_hands_shadow;
 
     Fvector center;
-    center.mad(Device.vCameraPosition, Device.vCameraDirection, 0.5f);
+    center.mad(Device.vCameraPosition, Device.vCameraDirection, look.ahead);
 
     Fvector L_dir = sun->direction;
     L_dir.normalize();
@@ -48,24 +72,21 @@ void CRender::render_hud_shadow()
     L_up.crossproduct(L_dir, L_right).normalize();
 
     Fvector L_pos;
-    L_pos.mad(center, L_dir, -light_offset);
+    L_pos.mad(center, L_dir, -look.light_offset);
 
     Fmatrix mdir_View, mdir_Project, combine;
     mdir_View.build_camera_dir(L_pos, L_dir, L_up);
-    mdir_Project.build_projection_ortho(2.f * hud_extent, 2.f * hud_extent, 0.1f, light_offset + 2.f * hud_extent);
+    mdir_Project.build_projection_ortho(2.f * look.extent, 2.f * look.extent, 0.1f, look.light_offset + 2.f * look.extent);
     combine.mul(mdir_Project, mdir_View);
 
     // Same texel adjust the sun accumulation uses, so the shader can transform an eye-space
-    // point straight into map texels. The bias is far smaller than the sun's: this map spans
-    // three metres instead of twenty, and the sun's slope bias would peter-pan the contact
-    // shadow of a trigger guard clean off the receiver.
-    constexpr float fBias = -0.0002f;
+    // point straight into map texels.
     Fmatrix m_TexelAdjust =
     {
         {0.5f, 0.0f, 0.0f}, 0.0f,
         {0.0f, -0.5f, 0.0f}, 0.0f,
         {0.0f, 0.0f, 1.0f}, 0.0f,
-        {0.5f, 0.5f, fBias}, 1.0f
+        {0.5f, 0.5f, look.bias}, 1.0f
     };
 
     Fmatrix xf_project, hud_shadow_xform;
@@ -126,7 +147,7 @@ bool CRenderTarget::hold_smap_hud(bool wanted)
         rt_smap_hud.destroy();
     else if (s_hud_shadow && !rt_smap_hud)
     {
-        constexpr u32 side = 1024;
+        const u32 side = g_hands_shadow->map_size;
         rt_smap_hud.create(r2_RT_smap_hud, side, side, RImplementation.o.smap_format);
     }
     return s_hud_shadow && rt_smap_hud;

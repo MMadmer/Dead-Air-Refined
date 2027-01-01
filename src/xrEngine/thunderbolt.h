@@ -99,7 +99,6 @@ class CEffect_Thunderbolt
     CInifile* m_thunderbolts_config{};
 
     // params
-    static constexpr float MAX_DIST_FACTOR = 0.95f;
     Fvector2 p_var_alt;
     float p_min_dist;
     float p_tilt;

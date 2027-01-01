@@ -1,0 +1,50 @@
+; Where a stalker looks and how his look moves: the head, the shoulders and the spine share every turn of it.
+
+[engine_stalker_sight]
+aiming_shares = 0, 0.5, 0.5   ; of a turn of the look: the head, the shoulders, the spine, while he looks with his whole body
+free_shares = 0.25, 0.25, 0.5 ; the same while he only turns his head
+shares_rate = 1               ; of a share a second, as he goes from one of them to the other
+far_away = 1000               ; metres: what a look in a direction rests on
+aims_far_away = 10000         ; metres: what a shot in a direction goes to
+most_left = 90                ; degrees the look may be from his body before he turns his feet (max_left_torso_angle)
+most_right = 60               ; the same to the right (max_right_torso_angle)
+aims_before_end = 5           ; degrees before the end of his chest's turn he turns his feet when he aims
+faces_from = 10               ; degrees from which he turns them when he has to face a thing whole
+faces_for = 500               ; milliseconds such a wish holds, longer than two updates of whoever has it
+swings_at = 720               ; degrees a second of his look at most
+leads_most = 40               ; degrees the head goes ahead of the weapon
+leads_rate = 10               ; how fast it does: of the way left, in a second, an exponent
+scene_speed = 0.1             ; radians a second the look comes back with while a movement of a scene begins or ends
+slows_from = 5                ; degrees left, where a turn of the look grows slower; a turn slower than so many a second does not
+slowest = 1                   ; degrees a second
+behind_within = 30            ; degrees from right behind him: he looks over the shoulder he has begun with
+
+; A glance aside at somebody, what a key of [ai_social_glance] is worth where that section has none.
+[engine_stalker_glance]
+yaw_deg = 75                  ; degrees to either side, at most
+pitch_deg = 25                ; degrees up and down, at most
+speed_deg = 220               ; degrees a second
+spine = 0.1                   ; shares of the turn
+shoulder = 0.25
+head = 0.65
+far_m = 30                    ; metres from the camera: farther away nobody sees it
+
+; What he looks for a cover with: the best of so many ways he can turn his head to.
+[engine_stalker_cover_look]
+ways_a_side = 18              ; from before him to the farthest, to either side
+ways_on_path = 60             ; over the whole of it, when he judges by where he goes
+aims_right_by = 0.2           ; metres from the middle of his body, where his eye is
+
+; He looks out over the edge of his cover.
+[engine_stalker_look_over]
+pitch = 45                    ; degrees down, where no cover is before him
+rests = 3500                  ; milliseconds he looks one way
+aside = 22.5                  ; degrees he looks to either side of it, at most
+speed = 11.25                 ; degrees a second of his head
+
+; He looks at an enemy he fires at, and at the place where the enemy was while nothing moves.
+[engine_stalker_fire_look]
+moves_within = 300            ; milliseconds: the enemy has gone on since he was last seen to move
+near = 5                      ; metres: a nearer enemy is always looked at himself
+rests_for = 1500              ; milliseconds he looks at the place at least
+moved_by = 0.05               ; metres one of them has gone: he looks at the enemy again

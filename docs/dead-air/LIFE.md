@@ -9,8 +9,8 @@ other in [`STORIES.md`](STORIES.md); the chunks of a save in [`SAVE_COMPATIBILIT
 stalker sees, hears and fights near the player in [`NPC_AI.md`](NPC_AI.md); how those beyond the online radius are
 drawn in [`EFFECTS.md`](EFFECTS.md).
 
-The values in this document are those of `configs\dead_air_x64_life.ltx` where a key is named, and constants of the
-source where none is. Data win: a value that differs there is the true one.
+The values in this document are those of `configs\dead_air_x64_life.ltx` where a key is named, and those of
+`configs\engine\life_*.ltx` ([`DATA.md`](DATA.md)) where none is. Data win: a value that differs there is the true one.
 
 ## 1. What holds everywhere
 
@@ -65,7 +65,7 @@ floats, for positions that are shown. No string of the sources is a name of cont
 | `Numbers.h`, `Ids.h`, `Team.h` | time, thousandths, curves, dice; ids and limits; how work is split over threads |
 | `Map.h` | the ground: levels, vertices, edges, places with kinds and seats, regions; built once for a world |
 | `Rules.h` | the rows of the data as the core reads them |
-| `Measures.h` | the numbers of the systems, a structure for each; `[life_fights]` and the rest set them |
+| `Measures.h` | the numbers of the systems, a structure for each; `configs/engine/life_measures.ltx` holds them |
 | `State.h` | everything that changes and is saved |
 | `Facts.h`, `Intents.h` | the two languages between the core and the game |
 | `World.h` | the world: `compose`, `resume`, `step`, `take`, `publish`, `check`, `hash` |
@@ -136,6 +136,13 @@ decided anew since; or it is *void*, which is told to the core as `fact::Void`, 
 what its own step has outdated, so a leap of days hands over the last plans and not those of every day. One that cannot be
 done now is tried in later frames and is void after 120 seconds of play. An order that finds an order of a script does not
 overwrite it.
+
+**What the game owns.** A purse, a rank, a community and the relation of two communities are the game's. Whoever changes one
+there, a script included, changes it through its one owner (`CSE_ALifeTraderAbstract`, `RELATION_REGISTRY`), and that one
+tells the life. What both sides change goes by the difference, `fact::Gained` one way, `intent::Purse`, `intent::Rise` and
+`intent::Relate` the other, so neither undoes what the other did meanwhile. Who leads a squad and what somebody has done in
+his life are the life's: the AI and the scripts ask it (`LifeView::Leader`, `life_engine.word_tally`), and have a rule or a
+count of their own for those alone whom it does not know.
 
 | Share | Of |
 |---|---|
@@ -315,9 +322,9 @@ dressings, a greedy one takes the rest. His PDA tells what he remembered and whe
   `reach` says how far: its home's level, near ones, anywhere, and which outings lead one degree farther.
 - **The kind of squad** (`[life_squad_*]`): sentries, snipers, scientists with guards, elites go only where their kind
   goes, by order alone where data say so, and in no smaller number than it has.
-- **The step of rank** (`[life_rank]`, from 0, 1500, 5000 and 10500 points): which acts he may lead, whether alone and
-  at night, and how hard a level may be. A company goes by the step of who leads it, and no farther than one step
-  above its weakest.
+- **The step of rank** (`[life_rank]`, from the ranks novice, experienced, veteran and master of `[game_relations]`):
+  which acts he may lead, whether alone and at night, and how hard a level may be. A company goes by the step of who
+  leads it, and no farther than one step above its weakest.
 - **The place**: open to his faction by its lines, not claimed, not held by enemies unless the outing is about that;
   no way into a hazard that rages; no more guests than there is room for.
 
@@ -339,10 +346,10 @@ By day is from 5 to 22 h. A raid is open to the hired in a campaign of whoever p
 where the place was theirs first; to the people of a base against a place that is no base and has fewer people than
 they are.
 
-**Hostile** is a pair whose relation is below -999 from either side. `[life_pair_*]` says what that means: neutral,
-prey, war or blood. `enmity` is the tension that never leaves such a pair while they are hostile: an old war cools
-down to it and not to nothing. On neutral ground, under one roof in a hazard and during a treaty nobody attacks
-anybody. Neutral ground is the place and the point of the road that leads through it; it is closed to communities that
+**Hostile** is a pair whose relation is below the game's own border of an enemy (`attitude_neutal_threshold`) from
+either side. `[life_pair_*]` says what that means: neutral, prey, war or blood. `enmity` is the tension that never
+leaves such a pair while they are hostile: an old war cools down to it and not to nothing. On neutral ground, under one
+roof in a hazard and during a treaty nobody attacks anybody. Neutral ground is the place and the point of the road that leads through it; it is closed to communities that
 do not speak and to whoever is hostile to those who hold it, no pack that looks for a lair settles there, and no
 campaign musters there.
 
@@ -355,7 +362,7 @@ hands in the last two days, and is not the last place of a faction. A faction be
 ## 8. The choice
 
 The numbers of this chapter and of those after it are the defaults. The rows have theirs in their sections, and the
-systems in `[life_choice]`, `[life_companies]`, `[life_meetings]`, `[life_fights]`, `[life_places]`, `[life_shifts]`,
+systems in `configs/engine/life_measures.ltx`, where a module sets them under the names `[life_choice]`, `[life_companies]`, `[life_meetings]`, `[life_fights]`, `[life_places]`, `[life_shifts]`,
 `[life_beasts]`, `[life_hazards]`, `[life_factions]`, `[life_people]`, `[life_stores]`, `[life_journal]`, `[life_air]`
 and `[life_roads]`. They are read once with the rows, before a world is made or resumed, and no thread sees them change.
 
@@ -565,7 +572,9 @@ Below 0.4 of what is intended a base orders a caravan of another that has enough
 shelf is what the trade files say.
 
 **A person** has a purse and counts of meals, dressings and rounds. Near the player they are things in his bag; what
-he sells there is paid out of the trader's shelf and money. Whoever needs nothing (`needs = no`: the zombified, the
+he sells there is paid out of the trader's shelf and money. The food and the dressings in it are those the tables of
+the base game (`death_items_by_communities.ltx`) gave him: the life counts them and makes none, so a body bears as much
+of them as in the original game. Whoever needs nothing (`needs = no`: the zombified, the
 Monolith) gets no things of the life: he has and leaves what the base game gives him.
 
 ## 14. The word
@@ -577,6 +586,7 @@ frequency of his friends. Nobody tells what he cannot know.
 **What the player hears** are entries and offers: news over the radio by who was there, a talk about what somebody
 saw, does and lives for, needs that become tasks (`fact::Offered`, `intent::OfferMade`, `intent::OfferOver`), a price
 on who has killed. When somebody else saw to it meanwhile, the giver says so. No task is announced that nobody has.
+What a task is about is asked of its need. A life that was made anew (section 15) ends the tasks of the one before it.
 
 **The air** is what people write over their PDAs, in stories out of files: [`STORIES.md`](STORIES.md). The game has the
 situations of the original and tells one or two stories a day; the official module `dead_air_refined_stories` has
@@ -587,7 +597,8 @@ everything beyond them and a livelier pace, in the ordinary game alone.
 Three chunks, written by the save's own thread out of the published state, the facts that wait and the intents not
 carried out: `LFZ1` the Zone, `LFW1` everybody in it, `LFJ1` the journal
 ([`SAVE_COMPATIBILITY.md`](SAVE_COMPATIBILITY.md)). Relations of the communities are the game's, saved by name in
-`REL1`; at every start the life is told all of them and writes none back.
+`REL1`; at every start the life is told all of them and writes none back. What they have drifted by and the game has not
+been given yet is the life's, and is saved with it.
 
 - Everything is written by name, so a changed list of rows or modules moves nothing. Records of rows that are gone
   sleep, 512 at most, and wake when their data are back.

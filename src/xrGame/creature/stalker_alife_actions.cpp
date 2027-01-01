@@ -31,6 +31,7 @@
 #include "creature/sight_action.h"
 #include "base/sight_manager_space.h"
 #include "creature/stalker_movement_manager_base.h"
+#include "creature/stalker_data.h"
 
 using namespace StalkerSpace;
 
@@ -57,7 +58,8 @@ void CStalkerActionNoALife::initialize()
     m_stop_weapon_handling_time = Device.dwTimeGlobal;
     if (object().inventory().ActiveItem() && object().best_weapon() &&
         (object().inventory().ActiveItem()->object().ID() == object().best_weapon()->object().ID()))
-        m_stop_weapon_handling_time += Random.randI(30000) + 30000;
+        m_stop_weapon_handling_time +=
+            Random.randI(g_stalker_idle->weapon_ready_for.x, g_stalker_idle->weapon_ready_for.y);
 
 }
 
@@ -76,7 +78,8 @@ void CStalkerActionNoALife::finalize()
 void CStalkerActionNoALife::execute()
 {
     inherited::execute();
-    object().sound().play(eStalkerSoundHumming, 60000, 10000);
+    object().sound().play(
+        eStalkerSoundHumming, g_stalker_pauses->before_humming.most, g_stalker_pauses->before_humming.least);
     if (Device.dwTimeGlobal >= m_stop_weapon_handling_time)
         if (!object().best_weapon())
             object().CObjectHandler::set_goal(eObjectActionIdle);

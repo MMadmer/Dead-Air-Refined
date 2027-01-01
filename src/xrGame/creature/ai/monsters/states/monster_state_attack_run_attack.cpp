@@ -11,6 +11,7 @@
 #include "creature/ai/monsters/monster_enemy_manager.h"
 #include "creature/ai/monsters/monster_sound_defs.h"
 #include "object/GameObject.h"
+#include "creature/ai/monsters/states/monster_attack.h"
 
 void CStateMonsterAttackRunAttack::initialize()
 {
@@ -36,7 +37,8 @@ bool CStateMonsterAttackRunAttack::check_start_conditions()
         return false;
 
     // check angle
-    if (!object->control().direction().is_face_target(object->EnemyMan.known_position(), deg(30)))
+    if (!object->control().direction().is_face_target(
+            object->EnemyMan.known_position(), deg(g_monster_attack->run_attack_within)))
         return false;
 
     // try to build path

@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Services/UIModsWnd.h"
 
+#include "xrCore/Tuning.h"
 #include "xrXms/xms_core.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
@@ -27,6 +28,17 @@ static_assert(std::size(mods_wnd_orders) == size_t(ui::ModOrder::Count));
 // for the console, by the same order
 constexpr pcstr mods_wnd_order_names[]{"load", "relevance", "rating", "newest", "name"};
 constexpr size_t mods_wnd_key = 64; // characters of a key of VirusTotal
+
+struct ModsTabsData
+{
+    float key_size, key_aside;
+    void Read(const Tuning::Section& in)
+    {
+        in(key_size, "key_size");
+        in(key_aside, "key_aside");
+    }
+};
+const Tuning::Table<ModsTabsData> g_mods_tabs{"engine_mods_tabs"};
 
 xr_vector<xr_string>& mods_wnd_queue()
 {
@@ -274,8 +286,8 @@ void CUIModsWnd::Draw()
     m_signs = UIPadGlyph::InUse();
     if (!m_signs || !m_tabs[0] || !m_tabs[1])
         return;
-    constexpr float size = 22.f;
-    const float aside = size * 0.8f * UI().get_current_kx();
+    const float size = g_mods_tabs->key_size;
+    const float aside = size * g_mods_tabs->key_aside * UI().get_current_kx();
     Frect first, last;
     m_tabs[0]->GetAbsoluteRect(first);
     m_tabs[1]->GetAbsoluteRect(last);

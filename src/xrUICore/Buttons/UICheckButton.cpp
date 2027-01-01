@@ -7,6 +7,22 @@
 #include "Hint/UIHint.h"
 #include "xrEngine/xr_input.h"
 #include "Static/UIShape.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct TickBox
+{
+    float tick, words;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(tick, "tick");
+        in(words, "words");
+    }
+};
+const Tuning::Table<TickBox> g_tick_box{"engine_tick_box"};
+} // namespace
 
 CUICheckButton::CUICheckButton()
 {
@@ -29,7 +45,7 @@ void CUICheckButton::Draw()
     // the tick in the box at the left of the button, square on screen
     Frect rect;
     GetAbsoluteRect(rect);
-    const float side = rect.height() * 0.68f;
+    const float side = rect.height() * g_tick_box->tick;
     const float w = side * UI().get_current_kx();
     const float box = std::min(rect.width(), rect.height() * UI().get_current_kx());
     const float x = rect.lt.x + (box - w) * 0.5f;
@@ -95,7 +111,7 @@ void CUICheckButton::InitCheckButton(Fvector2 pos, Fvector2 size, LPCSTR texture
                 SetCheckMark(mark->looks[SUIShapeSkin::Normal]);
         // The words stand beside the box unless the layout gives them a place.
         if (const Fvector2 offset = TextItemControl()->GetTextOffset(); fis_zero(offset.x))
-            TextItemControl()->SetTextOffset({size.y * UI().get_current_kx() * 1.5f, offset.y});
+            TextItemControl()->SetTextOffset({size.y * UI().get_current_kx() * g_tick_box->words, offset.y});
         return;
     }
     InitTexture2(texture_name);

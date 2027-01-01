@@ -259,7 +259,7 @@ void CPHSkeleton::ClearUnsplited()
 
 void CPHSkeleton::SpawnCopy()
 {
-    CSE_Abstract* D = F_entity_Create("ph_skeleton_object"); //*cNameSect()
+    CSE_Abstract* D = F_entity_Create(g_struck_things->piece.c_str()); //*cNameSect()
     R_ASSERT(D);
     /////////////////////////////////////////////////////////////////////////////////////////////
     CSE_ALifePHSkeletonObject* l_tpALifePhysicObject = smart_cast<CSE_ALifePHSkeletonObject*>(D);
@@ -407,7 +407,7 @@ void CPHSkeleton::InitServerObject(CSE_Abstract* D)
 
     l_tpALifePhysicObject->source_id = u16(obj->ID());
     l_tpALifePhysicObject->startup_animation = m_startup_anim;
-    D->s_name = "ph_skeleton_object"; //*cNameSect()
+    D->s_name = g_struck_things->piece; //*cNameSect()
     D->set_name_replace("");
     D->s_RP = 0xff;
     D->ID = 0xffff;

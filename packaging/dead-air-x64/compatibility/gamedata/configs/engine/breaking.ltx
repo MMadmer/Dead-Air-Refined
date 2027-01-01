@@ -1,0 +1,13 @@
+; How bodies come apart. What the parts and the joints of one bear, its model says.
+
+[engine_breaking]
+felt = 0.01                   ; of the forces on a body, what they are to what its model says it bears
+hits = 1                      ; times its force, a hit on top of them
+turn_strength = 10000000      ; times what the model says it bears of a turn
+
+; A part that is cut off and has no form of its own gets a box out of its bones.
+[engine_cut_off]
+thinnest = 0.015              ; metres, half of the box at least
+density = 700                 ; kilograms of a cubic metre
+lightest = 0.05               ; kilograms
+whole_form = 2                ; times that box: a larger form is that of the whole hand, and not of its finger

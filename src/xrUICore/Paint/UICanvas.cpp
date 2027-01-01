@@ -37,14 +37,14 @@ void UICanvas::Begin()
 
     CGameFont::Begin();
 
-    static u32 refilled = 0, bindings = 0, language = u32(-1);
+    static u32 refilled = 0, bindings = 0, texts = u32(-1);
     static int device = -1;
     const int now = UIPadGlyph::InUse() ? int(pInput->GetGamepadFamily()) + 1 : 0;
     if (std::exchange(device, now) != now)
         Restyle();
     if (std::exchange(bindings, BindingsStamp()) != BindingsStamp())
         Restyle();
-    if (std::exchange(language, CStringTable::LanguageID) != CStringTable::LanguageID)
+    if (std::exchange(texts, CStringTable::Revision()) != CStringTable::Revision())
         Restyle();
     if (std::exchange(refilled, FontFaces::Refilled()) != FontFaces::Refilled())
         Restyle();

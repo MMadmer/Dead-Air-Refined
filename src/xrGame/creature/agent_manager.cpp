@@ -17,6 +17,8 @@
 #include "creature/agent_manager_planner.h"
 #include "creature/action_planner.h"
 
+const Tuning::Table<SquadRules> g_squad_rules{"engine_squad"};
+
 CAgentManager::CAgentManager()
 {
     init_scheduler();
@@ -32,7 +34,6 @@ CAgentManager::~CAgentManager()
 void CAgentManager::init_scheduler()
 {
     m_last_update_time = 0;
-    m_update_rate = 1000;
 }
 
 void CAgentManager::init_components()
@@ -76,7 +77,7 @@ void CAgentManager::update()
     if (Device.dwTimeGlobal <= m_last_update_time)
         return;
 
-    if (Device.dwTimeGlobal - m_last_update_time < m_update_rate)
+    if (Device.dwTimeGlobal - m_last_update_time < g_squad_rules->update_ms)
         return;
 
     m_last_update_time = Device.dwTimeGlobal;

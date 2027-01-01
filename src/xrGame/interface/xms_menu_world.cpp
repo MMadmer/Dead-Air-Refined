@@ -4,6 +4,7 @@
 #include "xrCore/Platform/System.h"
 #include "interface/xms_menu_world.h"
 #include "level/da_snow_bake.h"
+#include "level/level_particles.h"
 #include "object/da_snow_deformers.h"
 
 #include "object/Level.h"
@@ -11,6 +12,7 @@
 #include "level/xms_level_dress.h"
 #include "xrXms/xms_core.h"
 #include "xrXms/xms_level_things.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/CameraBase.h"
 #include "xrEngine/camera/CameraRig.h"
 #include "xrEngine/Environment.h"
@@ -31,6 +33,18 @@
 
 namespace
 {
+struct UnnamedCamera
+{
+    Fvector look;
+    float fov;
+    void Read(const Tuning::Section& in)
+    {
+        in(look, "look");
+        in(fov, "fov");
+    }
+};
+const Tuning::Table<UnnamedCamera> g_unnamed_camera{"engine_menu_world"};
+
 // Days from 1 January of year 1 to the given date, the clock the game counts its time in.
 u64 days_since_year_one(int year, int month, int day)
 {
@@ -118,7 +132,7 @@ public:
             m_rules.clock_speed, date.tm_year + 1900, date.tm_mon + 1, date.tm_mday, dates[m_rules.date],
             m_rules.date == XMS::ScreenDecl::DateFixed && !m_rules.days_run ? ", held" : "", da_season_day(),
             env::services().weather.Name().c_str(), u32(m_rules.weathers.size()),
-            m_rules.weather_hours, m_rules.weather_shuffle ? ", shuffled" : "",
+            m_rules.WeatherHours(), m_rules.weather_shuffle ? ", shuffled" : "",
             da_climate_enabled() ? "the climate" : "AtmosFear");
         Msg("* menu world: %u effect(s) of the level's own", u32(m_effects.size()));
         m_dress.Describe();
@@ -211,7 +225,7 @@ private:
             Effect& e = m_effect_list.emplace_back();
             e.name = name;
             it->r(&e.at, sizeof(Fmatrix));
-            e.at.c.y += 0.01f;
+            e.at.c.y += g_level_particles->lift;
         }
         FS.r_close(file);
         PlayEffects();
@@ -313,7 +327,7 @@ private:
             return;
         const u32 n = u32(list.size());
         const double run = Clock() - double(m_start_s);
-        const u32 step = n > 1 ? u32(run / (double(m_rules.weather_hours) * 3600.0)) : 0;
+        const u32 step = n > 1 ? u32(run / (double(m_rules.WeatherHours()) * 3600.0)) : 0;
         if (step == m_weather_step && !at_once)
             return;
         m_weather_step = step;
@@ -358,7 +372,7 @@ private:
         const Fbox& box = ObjectSpace.GetBoundingVolume();
         box.getcenter(m_eye);
         m_eye.y = box.vMax.y;
-        m_look.set(0.f, -0.5f, 1.f).normalize();
+        m_look.set(g_unnamed_camera->look).normalize();
         m_camera_label = "over the middle";
         Orient(0.f);
     }
@@ -389,7 +403,7 @@ private:
     Fvector m_eye{};
     Fvector m_look{0.f, 0.f, 1.f};
     Fvector m_up{0.f, 1.f, 0.f};
-    float m_fov{55.f};
+    float m_fov{g_unnamed_camera->fov};
     XmsLevelDress m_dress;
     xr_vector<CParticlesObject*> m_effects;
     struct Effect

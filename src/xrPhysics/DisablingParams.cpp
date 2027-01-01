@@ -1,16 +1,19 @@
 #include "StdAfx.h"
 #include "DisablingParams.h"
 
-SAllDDWParams worldDisablingParams =
+void FreeBodiesRest::Read(const Tuning::Section& in)
 {
-    // object
-    {
-        {0.001f, 0.1f}, // translational vel, accel
-        {0.005f, 0.05f}, // rotational vel, accel
-        64 // level2 frames 2^
-    },
-    1.5f // reanable factor
-};
+    const auto limits = [&](SOneDDOParams& of, const pcstr key) {
+        Fvector2 pair{};
+        in(pair, key);
+        of = {pair.x, pair.y};
+    };
+    limits(usual.translational, "going");
+    limits(usual.rotational, "turning");
+    in(usual.L2frames, "window", 1, 4096); // three doublings of it still fit
+    in(wakes, "wakes");
+    in(still, "still");
+}
 
 void SOneDDOParams::Mul(float v)
 {
@@ -18,7 +21,7 @@ void SOneDDOParams::Mul(float v)
     acceleration *= v;
 }
 
-void SAllDDOParams::Reset() { *this = worldDisablingParams.objects_params; }
+void SAllDDOParams::Reset() { *this = g_free_bodies_rest->usual; }
 void SAllDDOParams::Load(CInifile* ini)
 {
     Reset();

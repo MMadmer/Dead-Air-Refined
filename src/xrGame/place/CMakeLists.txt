@@ -4,10 +4,12 @@ xray_game_module(xrGamePlace
     ai_obstacle.cpp
     BreakableObject.cpp
     BreakableObject.h
+    broken_things.h
     Car.cpp
     Car.h
     car_memory.cpp
     car_memory.h
+    car_parts.h
     CarDamageParticles.cpp
     CarDamageParticles.h
     CarDoors.cpp
@@ -29,8 +31,10 @@ xray_game_module(xrGamePlace
     DestroyablePhysicsObject.cpp
     DestroyablePhysicsObject.h
     detect_list.cpp
+    detector_ranks.h
     EliteDetector.cpp
     EliteDetector.h
+    extra_light.h
     HangingLamp.cpp
     HangingLamp.h
     hazard_sense.cpp
@@ -43,6 +47,7 @@ xray_game_module(xrGamePlace
     level_changer.h
     loose_things.cpp
     MountedGun.cpp
+    mounted_guns.h
     movement_manager_movers.cpp
     movers.cpp
     PhysicObject.cpp
@@ -59,6 +64,7 @@ xray_game_module(xrGamePlace
     space_restriction_shape.cpp
     space_restrictor.cpp
     space_restrictor_script.cpp
+    standing_foot.h
     surface_fx.cpp
     TeleWhirlwind.cpp
     TeleWhirlwind.h
@@ -75,6 +81,7 @@ xray_game_module(xrGamePlace
     anomaly/Force.h
     anomaly/Kernels.cpp
     anomaly/Kernels.h
+    anomaly/Rules.h
     anomaly/Show.cpp
     anomaly/Show.h
     anomaly/Zones.cpp

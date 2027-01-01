@@ -104,8 +104,9 @@ TEST(mod_interface, the_time_of_a_booster_is_held_in_its_range)
         {"booster.calm", "boost_burn_immunity", "x"}});
     CHECK(rows.boosters.size() == 4);
     CHECK(rows.boosters[0].seconds == 90.f && rows.boosters[0].icon == "heart" && rows.boosters[0].gives.size() == 1);
-    CHECK(rows.boosters[1].seconds == XMS::BoosterRow::LeastSeconds && rows.boosters[2].seconds == XMS::BoosterRow::MostSeconds);
-    CHECK(rows.boosters[3].seconds == XMS::BoosterRow::UsualSeconds && rows.boosters[3].icon == "flask");
+    const Fvector2& limits = XMS::g_usual_booster->lasts_limits;
+    CHECK(rows.boosters[1].seconds == limits.x && rows.boosters[2].seconds == limits.y);
+    CHECK(rows.boosters[3].seconds == XMS::g_usual_booster->lasts && rows.boosters[3].icon == "flask");
 }
 
 TEST(mod_interface, a_name_and_a_slot_belong_to_the_first_module)
@@ -172,7 +173,7 @@ TEST(mod_interface, a_booster_gives_what_a_medicine_may)
     row.name = "calm";
     row.gives = {{"boost_burn_immunity", 5.f}, {"boost_max_weight", 20.f}, {"boost_luck", 1.f}, {"boost_health_restore", -1.f}};
     const vitals::NamedMedicine made = named_boosters::medicine(row, std::numeric_limits<float>::infinity());
-    CHECK(made.left == XMS::BoosterRow::UsualSeconds && made.whole == made.left && made.gives.size() == 3);
+    CHECK(made.left == XMS::g_usual_booster->lasts && made.whole == made.left && made.gives.size() == 3);
     CHECK(made.gives[0] == std::pair(eBoostBurnImmunity, 1.f) && made.gives[1] == std::pair(eBoostMaxWeight, 20.f));
     CHECK(made.gives[2].second == 0.f);
 }
@@ -180,15 +181,14 @@ TEST(mod_interface, a_booster_gives_what_a_medicine_may)
 TEST(mod_interface, a_booster_wears_off_and_takes_back_what_it_gave)
 {
     const vitals::Around around{.now = 5.f, .time_factor = 10.f};
-    vitals::State body;
     vitals::Needs needs;
     needs.named.push_back({"calm", 2.f, 2.f, {{eBoostBurnImmunity, 0.5f}, {eBoostMaxWeight, 20.f}}});
     needs.named.push_back({"long", 9.f, 9.f, {{eBoostBurnImmunity, 0.25f}}});
-    float& immunity = *vitals::boosted(body, needs, eBoostBurnImmunity);
-    immunity = 0.75f;
     // Game seconds: a real one and a half.
-    CHECK(vitals::wear_off(body, needs, around, 15.f) == 0.f && needs.named.size() == 2 && needs.ended.empty());
-    CHECK(vitals::wear_off(body, needs, around, 15.f) == -20.f);
+    vitals::wear_off(needs, around, 15.f);
+    CHECK(needs.named.size() == 2 && needs.ended.empty());
+    CHECK(vitals::boosted(needs, eBoostBurnImmunity) == 0.75f && vitals::boosted(needs, eBoostMaxWeight, 30.f) == 50.f);
+    vitals::wear_off(needs, around, 15.f);
     CHECK(needs.named.size() == 1 && needs.ended.size() == 1 && !xr_strcmp(needs.ended.front(), "calm"));
-    CHECK_NEAR(immunity, 0.25f, 1e-6f);
+    CHECK(vitals::boosted(needs, eBoostBurnImmunity) == 0.25f && vitals::boosted(needs, eBoostMaxWeight, 30.f) == 30.f);
 }

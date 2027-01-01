@@ -36,7 +36,6 @@ class Routes
 {
 public:
     static constexpr u32 most_growing = 2; // goals the ground is searched from at once
-    static constexpr size_t most_kept = 512;
 
     explicit Routes(const Ways& ways) : m_ways(ways) {}
 

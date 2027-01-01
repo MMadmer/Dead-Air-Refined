@@ -14,7 +14,6 @@ target_sources(xrInterface PRIVATE
     UIKeyBinding.h
     UILoadingScreen.cpp
     UILoadingScreen.h
-    UILoadingScreenHardcoded.h
     UIMMShniaga.cpp
     UIMMShniaga.h
     UIOptionRow.cpp

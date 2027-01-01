@@ -129,13 +129,44 @@ struct render_main : public i_render_phase
     void render() override;
 };
 
+// configs\engine\sky_maps.ltx: the maps of the rain, of a lightning and of the sun.
+struct SkyMapRain
+{
+    float above, depth;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(above, "above", 0.f);
+        in(depth, "depth", 1.f);
+    }
+};
+inline const Tuning::Table<SkyMapRain> g_sky_map_rain{"engine_sky_maps_rain"};
+
+struct SkyMapFlash
+{
+    float half, before, behind;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(half, "half", 1.f);
+        in(before, "before", 1.f);
+        in(behind, "behind", 0.f);
+    }
+};
+inline const Tuning::Table<SkyMapFlash> g_sky_map_flash{"engine_sky_maps_lightning"};
+
+struct SkyMapSun
+{
+    float turn;
+
+    void Read(const Tuning::Section& in) { in(turn, "turn", 0.f, 1.5f); }
+};
+inline const Tuning::Table<SkyMapSun> g_sky_map_sun{"engine_sky_maps_sun"};
+
 // What stands between the sky and the ground round the camera, seen from straight above. What stands still is drawn
 // when the square is laid and kept while the camera walks inside it; what moves and the crowns go over a copy of it.
 struct render_rain : public i_render_phase
 {
-    // The square is seen from this high over the eye, and this far down, metres.
-    static constexpr float above = 500.f, depth = 1000.f;
-
     render_rain() : i_render_phase("rain_render") {}
 
     void init() override;
@@ -170,10 +201,6 @@ private:
 // life: its map is drawn once, as it begins, and read until its light is gone.
 struct render_flash : public i_render_phase
 {
-    // Half the side of the square the map covers, how far toward the discharge a thing casts and how far past the camera
-    // a shadow falls, metres.
-    static constexpr float half = 80.f, before = 400.f, behind = 200.f;
-
     render_flash() : i_render_phase("flash_render") {}
 
     void init() override;
@@ -262,9 +289,8 @@ struct render_sun : public i_render_phase
 // nothing need be picked, generated or uploaded for the cascade. Valid from render_sun::init() on.
 bool da_sun_cascade_renders(u32 cascade);
 // The middle and far maps are kept between their draws this session. Whoever culls a kept cascade's casters by the
-// view takes the view turned da_sun_cache_turn radians every way: a later frame's view samples the map.
+// view takes the view turned g_sky_map_sun->turn radians every way: a later frame's view samples the map.
 bool da_sun_maps_kept();
-inline constexpr float da_sun_cache_turn = 0.21f;
 
 //----
 
@@ -293,8 +319,6 @@ public:
         u32 Tshadows : 1; // transluent shadows
         u32 disasm : 1;
         u32 advancedpp : 1; //	advanced post process (DOF, SSAO, volumetrics, etc.)
-
-        u32 tessellation : 1;
 
         u32 forcegloss : 1;
 
@@ -502,8 +526,8 @@ public:
 
         CROS_impl& LT = *(CROS_impl*)O->renderable_ROS();
         LT.update_smooth(O);
-        cmd_list.o_hemi = 0.75f * LT.get_hemi();
-        cmd_list.o_sun = 0.75f * LT.get_sun();
+        cmd_list.o_hemi = g_surface_light->thing_hemi * LT.get_hemi();
+        cmd_list.o_sun = g_surface_light->thing_sun * LT.get_sun();
         cmd_list.o_wet = LT.get_wet();
         memcpy(cmd_list.o_hemi_cube, LT.get_hemi_cube(), CROS_impl::NUM_FACES * sizeof(float));
     }
@@ -617,8 +641,13 @@ public:
 
     // What the settings make of the shaders: those made at another answer are others.
     u64 shader_settings() const;
+    xr_vector<pcstr> SettingsMadeFrom() const override;
 
 private:
+    // Where an option of the shaders is taken from (r4_shaders.cpp).
+    struct TakenOption;
+    static std::span<const TakenOption> taken_options();
+
     struct ShaderOption
     {
         gvk::shader::Option option;

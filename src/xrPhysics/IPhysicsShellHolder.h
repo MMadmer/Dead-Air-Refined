@@ -28,6 +28,8 @@ public:
     virtual LPCSTR ObjectNameVisual() const = 0;
     virtual LPCSTR ObjectNameSect() const = 0;
     virtual bool ObjectGetDestroy() const = 0;
+    // A motion or somebody's hands lead its body, which does nothing by itself and stays where they have it.
+    virtual bool ObjectIsLed() const { return false; }
     // What it runs into loses nothing by it.
     virtual bool ObjectBumpsLightly() const { return false; }
     virtual ICollisionHitCallback* ObjectGetCollisionHitCallback() = 0;

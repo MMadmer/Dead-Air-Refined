@@ -33,6 +33,7 @@
 #include "object/Level.h"
 #include "creature/stalker_movement_manager_base.h"
 #include "xrCDB/xr_area.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/env/WeatherFrame.h"
 #include "xrEngine/IGame_Level.h"
@@ -59,8 +60,17 @@ struct NearMiss
 std::mutex g_near_miss_lock;
 xr_vector<NearMiss> g_near_misses;
 xr_vector<NearMiss> g_near_miss_batch;
-// The queue cap the bullet thread reads; written by the main thread when the config loads.
-std::atomic<u32> g_near_miss_cap{256};
+// The queue cap the bullet thread reads; written by the main thread when the config loads, the default one until then.
+constexpr u32 cap_not_read = u32(-1);
+std::atomic<u32> g_near_miss_cap{cap_not_read};
+
+struct HitGuess
+{
+    float pitch_share;
+
+    void Read(const Tuning::Section& in) { in(pitch_share, "hit_pitch_share"); }
+};
+const Tuning::Table<HitGuess> g_hit_guess{"engine_npc_hits"};
 u32 g_drained_frame{u32(-1)};
 
 float environment_light()
@@ -88,82 +98,140 @@ void read(pcstr section, pcstr key, float& first, float& second)
 
 void read(pcstr section, pcstr key, Linear& value) { read(section, key, value.e0, value.k); }
 
-void read(pcstr section, pcstr key, float* values, size_t count)
+void read(pcstr section, pcstr key, std::array<float, 4>& values)
 {
     if (!pSettings->line_exist(section, key))
         return;
     pcstr text = pSettings->r_string(section, key);
-    if (_GetItemCount(text) != int(count))
+    if (_GetItemCount(text) != int(values.size()))
         return;
     string64 item;
-    for (size_t i = 0; i < count; ++i)
+    for (size_t i = 0; i < values.size(); ++i)
         values[i] = float(atof(_GetItem(text, int(i), item)));
 }
+
+// The keys of [ai_noise], of [ai_light] and of [ai_errors]; the engine keeps its own amounts of the last in two sections.
+template <typename F>
+void noise_keys(Config& c, F&& f)
+{
+    f("heard_repeat", c.heard_repeat_ms, c.heard_repeat_m);
+    f("heard_repeat_far", c.heard_repeat_far_ms, c.heard_repeat_far_m);
+    f("detached_m", c.detached_m);
+    f("step_range", c.step_range);
+    f("noise_range", c.noise_range);
+    f("edge_power", c.edge_power);
+    f("touch_m", c.touch_m);
+    f("near_misses_max", c.near_misses_max);
+    f("near_miss_ttl_ms", c.near_miss_ttl_ms);
+    f("near_miss_suppression", c.near_miss_suppression);
+    f("near_miss_radius", c.near_miss_radius, c.near_miss_min);
+    f("suppression_decay", c.suppression_decay);
+    f("near_miss_estimate_ms", c.near_miss_estimate_ms);
+    f("near_miss_hit_ms", c.near_miss_hit_ms);
+    f("near_miss_queue_max", c.near_miss_queue_max);
+}
+
+template <typename F>
+void light_keys(Config& c, F&& f)
+{
+    f("opaque_below", c.opaque_below);
+    f("fog_sight", c.fog_sight);
+    f("ambient", c.ambient_day, c.ambient_night);
+    f("night_hours", c.night_hours);
+    f("flash_period_ms", c.flash_period_ms);
+    f("flash_ttl_ms", c.flash_ttl_ms);
+    f("flash_rays", c.flash_rays);
+    f("flashes_max", c.flashes_max);
+    f("muzzle_range", c.muzzle_range_day, c.muzzle_range_night);
+    f("muzzle_silenced", c.muzzle_silenced);
+    f("torch_range", c.torch_range_day, c.torch_range_night);
+    f("torch_strength", c.torch_strength_min, c.torch_strength_max);
+    f("torch_notice", c.torch_notice);
+    f("torch_period_ms", c.torch_period_ms);
+    f("torch_suspect_ms", c.torch_suspect_ms);
+    f("torch_scan_rays", c.torch_scan_rays);
+    f("torch_scan_checks", c.torch_scan_checks);
+    f("spot_darkness", c.spot_darkness);
+    f("spot_range", c.spot_range);
+    f("spot_err_k", c.spot_err_k);
+}
+
+template <typename F>
+void error_keys(Config& c, F&& f)
+{
+    f("heard_shot", c.heard_shot);
+    f("heard_step", c.heard_step);
+    f("heard_other", c.heard_other);
+    f("hit_cone_deg", c.hit_cone_deg);
+    f("hit_distance_err", c.hit_distance_err);
+    f("near_miss_cone_deg", c.near_miss_cone_deg);
+    f("near_miss_distance_prior", c.near_miss_distance_prior_min, c.near_miss_distance_prior_max);
+    f("muzzle_flash", c.muzzle_flash);
+    f("flashlight", c.flashlight);
+}
+
+template <typename F>
+void hit_keys(Config& c, F&& f)
+{
+    f("heard_silenced_mult", c.heard_silenced_mult);
+    f("heard_skill_base", c.heard_skill_base);
+    f("hit_distance_prior", c.hit_distance_prior_min, c.hit_distance_prior_max);
+}
+
+// One key out of a section of the engine's data.
+struct DefaultKey
+{
+    Tuning::Section in;
+
+    void operator()(pcstr key, auto& value) const { in(value, key); }
+    template <typename T>
+    void operator()(pcstr key, T& first, float& second) const
+    {
+        Fvector2 pair{};
+        in(pair, key);
+        first = T(pair.x);
+        second = pair.y;
+    }
+    void operator()(pcstr key, Linear& value) const { (*this)(key, value.e0, value.k); }
+};
+
+// The same out of a section of dead_air_x64_ai.ltx, which may be silent.
+struct KeyOf
+{
+    pcstr section;
+
+    void operator()(pcstr key, auto& value) const { read(section, key, value); }
+    void operator()(pcstr key, float& first, float& second) const { read(section, key, first, second); }
+    void operator()(pcstr key, u32& first, float& second) const
+    {
+        float value = float(first);
+        read(section, key, value, second);
+        first = u32(_max(value, 0.f));
+    }
+};
+
+struct Defaults : Config
+{
+    void Read(const Tuning::Section& in)
+    {
+        noise_keys(*this, DefaultKey{in});
+        light_keys(*this, DefaultKey{in.beside("engine_npc_light")});
+        error_keys(*this, DefaultKey{in.beside("engine_npc_errors")});
+        hit_keys(*this, DefaultKey{in.beside("engine_npc_hits")});
+    }
+};
+const Tuning::Table<Defaults> g_defaults{"engine_npc_noise"};
 
 void load_config()
 {
     Config& c = g_config;
-    c = {};
-
-    constexpr pcstr noise = "ai_noise";
-    float repeat_ms = float(c.heard_repeat_ms);
-    read(noise, "heard_repeat", repeat_ms, c.heard_repeat_m);
-    c.heard_repeat_ms = u32(_max(repeat_ms, 0.f));
-    repeat_ms = float(c.heard_repeat_far_ms);
-    read(noise, "heard_repeat_far", repeat_ms, c.heard_repeat_far_m);
-    c.heard_repeat_far_ms = u32(_max(repeat_ms, 0.f));
-    read(noise, "detached_m", c.detached_m);
-    read(noise, "step_range", c.step_range);
-    read(noise, "noise_range", c.noise_range);
-    read(noise, "edge_power", c.edge_power);
-    read(noise, "touch_m", c.touch_m);
-    read(noise, "near_misses_max", c.near_misses_max);
-    read(noise, "near_miss_ttl_ms", c.near_miss_ttl_ms);
-    read(noise, "near_miss_suppression", c.near_miss_suppression);
-    read(noise, "near_miss_radius", c.near_miss_radius, c.near_miss_min);
-    read(noise, "suppression_decay", c.suppression_decay);
-    read(noise, "near_miss_estimate_ms", c.near_miss_estimate_ms);
-    read(noise, "near_miss_hit_ms", c.near_miss_hit_ms);
-    read(noise, "near_miss_queue_max", c.near_miss_queue_max);
+    c = *g_defaults;
+    noise_keys(c, KeyOf{"ai_noise"});
+    light_keys(c, KeyOf{"ai_light"});
+    error_keys(c, KeyOf{"ai_errors"});
+    hit_keys(c, KeyOf{"ai_errors"});
     c.near_misses_max = _max(c.near_misses_max, 1u);
     g_near_miss_cap = c.near_miss_queue_max;
-
-    constexpr pcstr light = "ai_light";
-    read(light, "opaque_below", c.opaque_below);
-    read(light, "fog_sight", c.fog_sight);
-    read(light, "ambient", c.ambient_day, c.ambient_night);
-    read(light, "night_hours", c.night_hours, 4);
-    read(light, "flash_period_ms", c.flash_period_ms);
-    read(light, "flash_ttl_ms", c.flash_ttl_ms);
-    read(light, "flash_rays", c.flash_rays);
-    read(light, "flashes_max", c.flashes_max);
-    read(light, "muzzle_range", c.muzzle_range_day, c.muzzle_range_night);
-    read(light, "muzzle_silenced", c.muzzle_silenced);
-    read(light, "torch_range", c.torch_range_day, c.torch_range_night);
-    read(light, "torch_strength", c.torch_strength_min, c.torch_strength_max);
-    read(light, "torch_notice", c.torch_notice);
-    read(light, "torch_period_ms", c.torch_period_ms);
-    read(light, "torch_suspect_ms", c.torch_suspect_ms);
-    read(light, "torch_scan_rays", c.torch_scan_rays);
-    read(light, "torch_scan_checks", c.torch_scan_checks);
-    read(light, "spot_darkness", c.spot_darkness);
-    read(light, "spot_range", c.spot_range);
-    read(light, "spot_err_k", c.spot_err_k);
-
-    constexpr pcstr errors = "ai_errors";
-    read(errors, "heard_shot", c.heard_shot);
-    read(errors, "heard_step", c.heard_step);
-    read(errors, "heard_other", c.heard_other);
-    read(errors, "heard_silenced_mult", c.heard_silenced_mult);
-    read(errors, "heard_skill_base", c.heard_skill_base);
-    read(errors, "hit_cone_deg", c.hit_cone_deg);
-    read(errors, "hit_distance_err", c.hit_distance_err);
-    read(errors, "hit_distance_prior", c.hit_distance_prior_min, c.hit_distance_prior_max);
-    read(errors, "near_miss_cone_deg", c.near_miss_cone_deg);
-    read(errors, "near_miss_distance_prior", c.near_miss_distance_prior_min, c.near_miss_distance_prior_max);
-    read(errors, "muzzle_flash", c.muzzle_flash);
-    read(errors, "flashlight", c.flashlight);
-
     c.loaded = true;
 }
 
@@ -486,12 +554,12 @@ Estimate direction_guess(const CAI_Stalker& npc, const CGameObject& shooter, con
 
     float yaw, pitch;
     back.getHP(yaw, pitch);
-    back.setHP(yaw + ::Random.randF(-cone, cone), pitch + ::Random.randF(-cone, cone) * .5f);
+    back.setHP(yaw + ::Random.randF(-cone, cone), pitch + ::Random.randF(-cone, cone) * g_hit_guess->pitch_share);
 
     Fvector spot;
     spot.mad(npc.Position(), back, guess);
     const float err = _sqrt(_sqr(guess * _sin(cone)) + _sqr(_max(guess * distance_err, spread)));
-    return estimate_at(npc, &shooter, spot, err, source, clampr(1.f - err / 60.f, .1f, 1.f));
+    return estimate_at(npc, &shooter, spot, err, source, Know::confidence_of(err));
 }
 
 void on_hit(CAI_Stalker& npc, const SHit& hit)
@@ -557,7 +625,9 @@ void da_ai_sense_queue_near_miss(u16 shooter, u16 victim, const Fvector& point, 
     // Any thread: only ids and vectors go in; the main thread resolves the objects when it drains the queue.
     if (shooter == victim || shooter == u16(-1) || !_valid(point) || !_valid(direction))
         return;
+    const u32 known = g_near_miss_cap;
+    const u32 cap = known == cap_not_read ? g_defaults->near_miss_queue_max : known;
     std::lock_guard lock(g_near_miss_lock);
-    if (g_near_misses.size() < g_near_miss_cap)
+    if (g_near_misses.size() < cap)
         g_near_misses.push_back({point, direction, Device.dwTimeGlobal, shooter, victim});
 }

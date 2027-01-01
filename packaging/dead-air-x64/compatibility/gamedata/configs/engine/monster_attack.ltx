@@ -1,0 +1,50 @@
+; How monsters attack: what they do about their enemy, from the first run to the last blow.
+
+[engine_monster_attack]
+retreats = 20                 ; metres it runs away from the enemy for a while
+retreats_for = 5000           ; milliseconds of that at most
+run_attack_within = 30        ; degrees either way from before it, where the enemy has to be for a blow on the run
+faces_within = 60             ; degrees either way, where he is well enough before it as it strikes
+turns_from = 30               ; degrees either way, from where one that has no way to the enemy turns to him
+turns_after = 800             ; milliseconds before it turns to him then
+turns_past = 15               ; degrees it turns past him when he is not
+
+; Lying in wait.
+[engine_monster_attack_ambush]
+farther_than = 20             ; metres to the enemy, for it to lie in wait
+given_up_within = 5           ; metres to him, where it does so no more
+waits = 10000                 ; milliseconds it lies
+steals_out = 8000             ; milliseconds it steals out to where it saw him last
+there_within = 2              ; metres from that place
+
+; Creeping up on one who does not know of it.
+[engine_monster_attack_stealing]
+distance = 4, 15              ; metres to the enemy
+
+; Striking on the run, over and over: it runs past the enemy, goes away, gets ready and comes again. The distances of the
+; monster itself stand in its section (aom_*).
+[engine_monster_attack_passing]
+leaps_within = 10             ; metres to the enemy, where it may turn with a leap
+far_times = 2                 ; times the far distance, beyond which it only runs at him, and no farther than which it goes away
+measured_every = 1            ; seconds between two looks at how fast he goes
+forgotten_after = 2           ; seconds after which the last look tells nothing
+level_height = 4              ; metres up or down a place to run to may lie
+passed_within = 3             ; metres to where he will be, where it comes again though it is not ready
+passed_after = 3000           ; milliseconds after which it does so
+leaves_beyond = 3             ; metres farther than the far distance, where it comes again
+behind_from = 140             ; degrees from before it, where he is behind it
+behind_within = 4             ; metres to where he will be, where it goes away then
+behind_after = 3000           ; milliseconds after which it does so
+there_within = 1              ; metres from the place beyond him it ran to
+there_after = 1000            ; milliseconds after which it takes another anyway
+aside = 5                     ; metres aside from where it came, where it gets ready
+aside_least = 30              ; degrees of that at least
+past = 3                      ; metres past him, where it runs as it strikes
+directions = 8                ; looked along for a place to get ready at
+min_time_kept = 3000, 6000    ; milliseconds it goes the fastest way, or does not, rolled
+reach = 0.9                   ; of the distance of a blow, as it is reckoned with
+nearest = 0.5                 ; of the least distance of a blow, nearer than which it cannot strike
+strikes_within = 30           ; degrees either way from before it, where he has to be for it to strike
+too_near_after = 3000         ; milliseconds after which it goes away from one too near to strike
+rebuild = 150                 ; milliseconds between two ways it looks for
+rebuild_striking = 20         ; the same as it strikes

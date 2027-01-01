@@ -70,12 +70,12 @@ struct Mass
 // What the air takes from a body's motion.
 struct Air
 {
-    float linear{default_k_l}; // N by the square of the speed
-    float angular{default_k_w}; // N m by the angular velocity
-    float linear_scale{default_l_scale}; // the velocities are divided by these every step ...
-    float angular_scale{default_w_scale};
-    float linear_limit{default_l_limit}; // ... and are never above these
-    float angular_limit{default_w_limit};
+    float linear{g_free_bodies->air}; // N by the square of the speed
+    float angular{g_free_bodies->turn_air}; // N m by the angular velocity
+    float linear_scale{g_free_bodies->slowed}; // the velocities are divided by these every step ...
+    float angular_scale{g_free_bodies->turn_slowed};
+    float linear_limit{g_free_bodies->fastest}; // ... and are never above these
+    float angular_limit{g_free_bodies->fastest_turn};
 };
 
 struct BodyDesc
@@ -88,7 +88,7 @@ struct BodyDesc
     CGID group{};
     SPHContactRules rules;
     Air air;
-    SAllDDOParams rest{worldDisablingParams.objects_params};
+    SAllDDOParams rest{g_free_bodies_rest->usual};
     bool falls{true}; // has weight
     bool turns{true}; // else the contacts move it, and only a call turns it
     void* owner{}; // whose it is; for the caller alone

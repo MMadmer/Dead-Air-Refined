@@ -717,7 +717,7 @@ void CTexture::Load()
     {
         // Normal texture: a world texture loads its tail, its whole chain once a pass binds it (da_texture_stream.h).
         u32 mem = 0;
-        DaTextureTail tail{da_texture_streams(cName.c_str()) ? da_texture_tail_top : 0u};
+        DaTextureTail tail{da_texture_streams(cName.c_str()) ? da_texture_tail_top() : 0u};
         tail.placeholder = true;
         pSurface = RImplementation.texture_load(cName.c_str(), mem, &tail);
 

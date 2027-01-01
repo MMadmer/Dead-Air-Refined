@@ -8,6 +8,7 @@
 #include "xrTheora_Surface.h"
 #include "xrCore/Platform/VideoFile.h"
 #include "xrCore/Threading/ThreadUtil.h"
+#include "xrCore/Tuning.h"
 #include "xrSound/Sound.h"
 #include "xrSound/SoundFeed.h"
 
@@ -20,6 +21,14 @@
 
 namespace
 {
+struct FilmRules
+{
+    float sound_fades;
+
+    void Read(const Tuning::Section& in) { in(sound_fades, "sound_fades", 0.f); }
+};
+const Tuning::Table<FilmRules> g_film{"engine_film"};
+
 struct Candidate
 {
     pcstr ext;
@@ -333,7 +342,6 @@ public:
 class FilmSound final : Noncopyable
 {
     static constexpr double SLIP = .02; // seconds its samples may be off before they are moved to where they are due
-    static constexpr float FADE = .25f; // seconds it goes out over with its film
 
     Platform::VideoSound m_track;
     std::shared_ptr<SoundFeed> m_feed;
@@ -359,7 +367,7 @@ public:
     ~FilmSound()
     {
         if (m_feed)
-            m_feed->leave(FADE);
+            m_feed->leave(g_film->sound_fades);
     }
 
     // None when the file has no sound, or nobody plays it.

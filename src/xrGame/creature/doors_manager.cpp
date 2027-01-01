@@ -62,7 +62,7 @@ void manager::on_door_is_built(door& door)
 bool manager::actualize_doors_state(actor& actor, float const average_speed)
 {
     Fvector const& position = actor.get_position();
-    m_doors.nearest(position, average_speed * g_door_common_open_time + g_door_common_length, m_nearest_doors);
+    m_doors.nearest(position, average_speed * g_habits->common_open_time + g_habits->common_reach, m_nearest_doors);
     m_nearest_doors.insert(m_nearest_doors.end(), m_uncommon_doors.begin(), m_uncommon_doors.end());
     std::erase_if(m_nearest_doors, [&](door const* const door) {
         return door->position().distance_to_xz_sqr(position) > _sqr(door->notice_distance(average_speed));

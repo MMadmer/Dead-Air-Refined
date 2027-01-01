@@ -6,7 +6,60 @@
 #pragma once
 
 #include "xrCommon/xr_vector.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/xrCore.h"
+
+// What stands for a line a section of a vehicle does not have (configs\engine\vehicles.ltx).
+struct VehicleEngine
+{
+    float watts, brakes, fuel;
+    float power_goes, turns_go, holds_back;
+    float brakes_after, steers_by;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(watts, "watts");
+        in(brakes, "brakes");
+        in(fuel, "fuel");
+        in(power_goes, "power_goes");
+        in(turns_go, "turns_go");
+        in(holds_back, "holds_back");
+        in(brakes_after, "brakes_after");
+        in(steers_by, "steers_by");
+    }
+};
+inline const Tuning::Table<VehicleEngine> g_vehicle_engine{"engine_vehicle_engine"};
+
+struct VehiclePedals
+{
+    float stands, rolls_away, slips_for, idle_kept, sets_off, hands_follow;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(stands, "stands");
+        in(rolls_away, "rolls_away");
+        in(slips_for, "slips_for");
+        in(idle_kept, "idle_kept");
+        in(sets_off, "sets_off");
+        in(hands_follow, "hands_follow", 0.f, 1.f);
+    }
+};
+inline const Tuning::Table<VehiclePedals> g_vehicle_pedals{"engine_vehicle_pedals"};
+
+struct VehicleWheels
+{
+    float on_the_spot, most_steered, torn_off_spin, lies_over, presses;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(on_the_spot, "on_the_spot");
+        in(most_steered, "most_steered", 1.f, 89.f);
+        in(torn_off_spin, "torn_off_spin");
+        in(lies_over, "lies_over");
+        in(presses, "presses");
+    }
+};
+inline const Tuning::Table<VehicleWheels> g_vehicle_wheels{"engine_vehicle_wheels"};
 
 // The pedals as their driver means them: the one drives the vehicle ahead, the other brakes it and, once it stands,
 // drives it back. What rolls away against the pedal it is driven by is braked by that one.
@@ -51,9 +104,9 @@ struct DriveTrainDef
     float idles{}, tops{}; // turns, rad/s: those it keeps by itself, and the most it makes
     float power_at{}, torque_at{}; // the turns of the greatest power and of the greatest torque
     // The part of the way to where they belong that the power and the turns go in a hundredth of a second.
-    float power_gains{0.5f}, power_loses{0.5f};
-    float turns_gain{0.5f}, turns_lose{0.5f};
-    float holds_back{0.25f}; // the share of its torque that slows the wheels while nobody asks it for any
+    float power_gains{g_vehicle_engine->power_goes}, power_loses{g_vehicle_engine->power_goes};
+    float turns_gain{g_vehicle_engine->turns_go}, turns_lose{g_vehicle_engine->turns_go};
+    float holds_back{g_vehicle_engine->holds_back}; // the share of its torque that slows the wheels while nobody asks it for any
     float tank{};
     float burns{}; // fuel for a radian of its turns
     bool shifts_itself{};

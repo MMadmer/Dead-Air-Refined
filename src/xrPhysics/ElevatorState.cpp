@@ -5,16 +5,42 @@
 #include "PHCharacter.h"
 #include "MathUtils.h"
 #include "PHWorld.h"
-static const float getting_on_dist = 0.3f;
-static const float stop_climbing_dist = 0.1f;
-static const float out_dist = 1.5f;
-static const float past_ladder = 0.15f; // so far behind its front he is off it
-static const float over_again = 0.2f; // seconds between two looks for the way over its end
-static const float longest_over = 2.f; // seconds
-static const float jump_over = 1.5f; // from the end of the ladder at most: who jumps there wants over it
 
-static const float look_angle_cosine = 0.9238795f; // 22.5
-static const float lookup_angle_sine = 0.34202014f; // 20
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\ladders.ltx
+struct LadderClimb
+{
+    float gets_on, gets_off, lets_go, behind, over_again, over_longest, jump_over;
+    float looks_at, looks_up, looks_down, foot_before, climbs_down, turns_away, jumps_aside;
+    float jumped_way;
+    u32 jumped_time;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(gets_on, "gets_on");
+        in(gets_off, "gets_off");
+        in(lets_go, "lets_go");
+        in(behind, "behind");
+        in(over_again, "over_again");
+        in(over_longest, "over_longest");
+        in(jump_over, "jump_over");
+        in(looks_at, "looks_at", -1.f, 1.f);
+        in(looks_up, "looks_up", -1.f, 1.f);
+        in(looks_down, "looks_down", -1.f, 1.f);
+        in(foot_before, "foot_before", 0.001f);
+        in(climbs_down, "climbs_down");
+        in(turns_away, "turns_away", 0.f, 1.f);
+        in(jumps_aside, "jumps_aside", 0.f, 1.f);
+        in(jumped_way, "jumped_way", 0.f);
+        in(jumped_time, "jumped_time");
+    }
+};
+const Tuning::Table<LadderClimb> g_ladder_climb{"engine_ladder_climb"};
+} // namespace
+
 CElevatorState::CElevatorState()
 {
     m_state = clbNoLadder;
@@ -53,7 +79,7 @@ IClimableObject::~IClimableObject()
 void CElevatorState::IsPut()
 {
     Fvector d;
-    if (m_ladder && m_ladder->DDToAxis(m_character, d) - m_character->FootRadius() > out_dist)
+    if (m_ladder && m_ladder->DDToAxis(m_character, d) - m_character->FootRadius() > g_ladder_climb->lets_go)
         LetGo();
 }
 
@@ -71,7 +97,7 @@ float CElevatorState::ClimbDirection()
     m_ladder->DToPlain(m_character, d);
     float dir = m_character->ControlAccel().dotproduct(d);
     if (dir > EPS_L)
-        dir *= m_character->Frame().height(m_character->CamDir()) + lookup_angle_sine;
+        dir *= m_character->Frame().height(m_character->CamDir()) + g_ladder_climb->looks_up;
     return dir;
 }
 
@@ -80,7 +106,7 @@ bool CElevatorState::LooksAlong(const Fvector& dir) const
     const BodyFrame& frame = m_character->Frame();
     const Fvector along = frame.flat(dir), look = frame.flat(m_character->CamDir());
     return along.dotproduct(look) >
-        look_angle_cosine * _sqrt(along.square_magnitude() * look.square_magnitude());
+        g_ladder_climb->looks_at * _sqrt(along.square_magnitude() * look.square_magnitude());
 }
 
 void CElevatorState::PhTune(float step)
@@ -121,7 +147,7 @@ void CElevatorState::SetElevator(IClimableObject* climable)
 {
     Fvector d;
     float dist = climable->DDToAxis(m_character, d);
-    if (m_ladder == climable || GettingOver() || dist > out_dist)
+    if (m_ladder == climable || GettingOver() || dist > g_ladder_climb->lets_go)
         return;
     if (m_ladder && m_ladder->DDToAxis(m_character, d) < dist)
         return;
@@ -138,9 +164,6 @@ void CElevatorState::SwitchState(Estate new_state)
     if (!StateSwitchInertion(new_state))
         return;
     VERIFY(m_character);
-    if (Holds(m_state) != Holds(new_state))
-        m_character->SetApplyGravity(Holds(m_state));
-
     m_start_time = ph_world->Times().dwTimeGlobal;
     m_character->GetFootCenter(m_start_position);
     m_state = new_state;
@@ -168,12 +191,12 @@ void CElevatorState::UpdateStNone()
         float d_to_lower = m_ladder->DDLowerP(m_character, temp), d_to_upper = m_ladder->DDUpperP(m_character, temp);
         if (d_to_lower < d_to_upper)
         {
-            if (getting_on_dist + m_character->FootRadius() > d_to_lower)
+            if (g_ladder_climb->gets_on + m_character->FootRadius() > d_to_lower)
                 SwitchState(clbNearDown);
         }
         else
         {
-            if (getting_on_dist + m_character->FootRadius() > d_to_upper)
+            if (g_ladder_climb->gets_on + m_character->FootRadius() > d_to_upper)
                 SwitchState(clbNearUp);
         }
     }
@@ -184,16 +207,17 @@ void CElevatorState::UpdateStNearUp(float step)
     VERIFY(m_ladder && m_character);
     Fvector d;
 
-    if (m_ladder->InTouch(m_character) && m_character->Frame().height(m_character->CamDir()) < -M_PI / 20.f &&
-        m_ladder->DDToPlain(m_character, d) > m_character->FootRadius() / 3.f &&
-        m_ladder->BeforeLadder(m_character, 0.1f))
+    if (m_ladder->InTouch(m_character) &&
+        m_character->Frame().height(m_character->CamDir()) < -g_ladder_climb->looks_down &&
+        m_ladder->DDToPlain(m_character, d) > m_character->FootRadius() / g_ladder_climb->foot_before &&
+        m_ladder->BeforeLadder(m_character, g_ladder_climb->climbs_down))
         SwitchState(clbClimbingDown);
     else if (m_ladder->InTouch(m_character) && m_ladder->BeforeLadder(m_character) &&
-        m_character->ControlAccel().dotproduct(m_ladder->Norm()) < 0.f && (m_over_asked += step) > over_again &&
-        GetsOver())
+        m_character->ControlAccel().dotproduct(m_ladder->Norm()) < 0.f &&
+        (m_over_asked += step) > g_ladder_climb->over_again && GetsOver())
         SwitchState(clbGettingOver);
     float dist = m_ladder->DDUpperP(m_character, d);
-    if (dist - m_character->FootRadius() > out_dist)
+    if (dist - m_character->FootRadius() > g_ladder_climb->lets_go)
         SwitchState((clbNoLadder));
 }
 
@@ -206,7 +230,7 @@ void CElevatorState::UpdateStNearDown()
     m_ladder->DToPlain(m_character, d);
     if (m_ladder->InTouch(m_character) && LooksAlong(d) && ClimbDirection() > 0.f && m_ladder->BeforeLadder(m_character))
         SwitchState(clbClimbingUp);
-    if (dist - m_character->FootRadius() > out_dist)
+    if (dist - m_character->FootRadius() > g_ladder_climb->lets_go)
         SwitchState((clbNoLadder));
 }
 
@@ -222,9 +246,9 @@ void CElevatorState::UpdateStClimbingDown()
     ca.set(m_character->ControlAccel());
     float control_a = to_mag_and_dir(ca);
     if (!fis_zero(to_ax) && !fis_zero(control_a) &&
-        abs(-ca.dotproduct(Fvector(m_ladder->Norm()).normalize())) < M_SQRT1_2)
+        abs(-ca.dotproduct(Fvector(m_ladder->Norm()).normalize())) < g_ladder_climb->turns_away)
         SwitchState(clbDepart);
-    if (m_ladder->AxDistToLowerP(m_character) - m_character->FootRadius() < stop_climbing_dist)
+    if (m_ladder->AxDistToLowerP(m_character) - m_character->FootRadius() < g_ladder_climb->gets_off)
         SwitchState(clbNearDown);
     UpdateClimbingCommon(d, to_ax, control_a);
 
@@ -249,9 +273,9 @@ void CElevatorState::UpdateStClimbingUp()
     ca.set(m_character->ControlAccel());
     float control_a = to_mag_and_dir(ca);
     if (!fis_zero(to_ax) && !fis_zero(control_a) &&
-        abs(-ca.dotproduct(Fvector(m_ladder->Norm()).normalize())) < M_SQRT1_2)
+        abs(-ca.dotproduct(Fvector(m_ladder->Norm()).normalize())) < g_ladder_climb->turns_away)
         SwitchState(clbDepart);
-    if (m_ladder->AxDistToUpperP(m_character) + m_character->FootRadius() < stop_climbing_dist)
+    if (m_ladder->AxDistToUpperP(m_character) + m_character->FootRadius() < g_ladder_climb->gets_off)
         SwitchState(GetsOver() ? clbGettingOver : clbNearUp);
 
     UpdateClimbingCommon(d, to_ax, control_a);
@@ -265,7 +289,7 @@ auto CElevatorState::FindWayOver(float below) const -> std::optional<Over>
     const Fvector ahead = m_character->Frame().flat(norm).normalize_safe().invert();
     const float radius = m_character->FootRadius();
     const auto over = m_character->FindWayOver(Fvector().mad(m_character->Frame().position, axis, below),
-        Fvector().mul(ahead, 2.f * (width + radius)), radius + past_ladder);
+        Fvector().mul(ahead, 2.f * (width + radius)), radius + g_ladder_climb->behind);
     if (!over)
         return std::nullopt;
     return Over{.ahead = ahead, .rise = over->rise, .way = over->ahead, .height = over->height};
@@ -285,7 +309,8 @@ bool CElevatorState::LeadsOver() const
     if (!ClimbingState() || GettingOver())
         return GettingOver();
     const float below = m_ladder->AxDistToUpperP(m_character) + m_character->FootRadius();
-    return below < jump_over && LooksAlong(Fvector().invert(m_ladder->Norm())) && FindWayOver(std::max(below, 0.f));
+    return below < g_ladder_climb->jump_over && LooksAlong(Fvector().invert(m_ladder->Norm())) &&
+        FindWayOver(std::max(below, 0.f));
 }
 
 float CElevatorState::Headroom() const { return GettingOver() ? m_over.height : 0.f; }
@@ -305,13 +330,14 @@ void CElevatorState::UpdateStGettingOver(float step)
     m_character->GetFootCenter(gone);
     gone.sub(m_start_position);
     const float ahead = gone.dotproduct(m_over.ahead);
-    if (ahead > m_over.way - EPS_L || (m_over.time += step) > longest_over || wants.dotproduct(m_over.ahead) <= 0.f)
+    if (ahead > m_over.way - EPS_L || (m_over.time += step) > g_ladder_climb->over_longest ||
+        wants.dotproduct(m_over.ahead) <= 0.f)
         SwitchState(clbNoLadder);
 }
 void CElevatorState::UpdateClimbingCommon(const Fvector& d_to_ax, float to_ax, float control_a)
 {
     VERIFY(m_ladder && m_character);
-    if (to_ax - m_character->FootRadius() > out_dist)
+    if (to_ax - m_character->FootRadius() > g_ladder_climb->lets_go)
         SwitchState((clbNoLadder));
     if (fis_zero(control_a) && d_to_ax.dotproduct(m_ladder->Norm()) < 0.f)
         m_character->ApplyForce(d_to_ax, m_character->Mass() * ph_world->Gravity());
@@ -373,8 +399,7 @@ bool CElevatorState::GetControlDir(Fvector& dir)
     }
     return ret;
 }
-static const float depart_dist = 2.f;
-static const u32 depart_time = 3000;
+
 void CElevatorState::UpdateDepart()
 {
     VERIFY(m_ladder && m_character);
@@ -382,12 +407,12 @@ void CElevatorState::UpdateDepart()
     float d_to_lower = m_ladder->DDLowerP(m_character, temp), d_to_upper = m_ladder->DDUpperP(m_character, temp);
     if (d_to_lower < d_to_upper)
     {
-        if (getting_on_dist + m_character->FootRadius() > d_to_lower)
+        if (g_ladder_climb->gets_on + m_character->FootRadius() > d_to_lower)
             SwitchState(clbNearDown);
     }
     else
     {
-        if (getting_on_dist + m_character->FootRadius() > d_to_upper)
+        if (g_ladder_climb->gets_on + m_character->FootRadius() > d_to_upper)
             SwitchState(clbNearUp);
     }
 
@@ -418,7 +443,7 @@ void CElevatorState::GetJumpDir(const Fvector& accel, Fvector& dir)
     ac.set(accel).normalize_safe();
     float side_component = ac.dotproduct(side);
     dir.set(norm);
-    if (_abs(side_component) > M_SQRT1_2)
+    if (_abs(side_component) > g_ladder_climb->jumps_aside)
     {
         if (side_component < 0.f)
             side.invert();
@@ -441,8 +466,8 @@ bool CElevatorState::StateSwitchInertion(Estate new_state) const
     const bool leaves = m_state == clbDepart && new_state == clbNoLadder;
     Fvector p;
     m_character->GetFootCenter(p);
-    return p.distance_to(m_start_position) > (leaves ? depart_dist : 0.f) ||
-        ph_world->Times().dwTimeGlobal - m_start_time > (leaves ? depart_time : 0);
+    return p.distance_to(m_start_position) > (leaves ? g_ladder_climb->jumped_way : 0.f) ||
+        ph_world->Times().dwTimeGlobal - m_start_time > (leaves ? g_ladder_climb->jumped_time : 0);
 }
 
 bool CElevatorState::UpdateMaterial(u16& materil_idx) const

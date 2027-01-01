@@ -208,7 +208,7 @@ TEST(mod_weapons, a_shot_stays_within_its_limits)
     shot.count = 1000;
     shot.confine();
     CHECK(shot.speed == 2000.f && shot.power == 0.f && shot.distance == 1.f);
-    CHECK(shot.spread == ScriptShot::widest_spread && shot.count == ScriptShot::most_bullets);
+    CHECK(shot.spread == g_script_bullets->spread_most && shot.count == g_script_bullets->bullets_most);
 
     std::string text = R"([test_round]
 k_dist = 1

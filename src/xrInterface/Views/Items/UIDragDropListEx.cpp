@@ -5,6 +5,7 @@
 
 #include "Common/object_broker.h"
 #include "xrCommon/xr_unordered_map.h"
+#include "xrCore/Tuning.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/ProgressBar/UIProgressBar.h"
 #include "xrUICore/ScrollBar/UIScrollBar.h"
@@ -23,11 +24,34 @@ xr_vector<CUIDragDropListEx*> CUIDragDropListEx::s_lists;
 
 namespace
 {
-// How long a thing that was put somewhere is waited for: the game moves it a few frames later.
-constexpr u32 EXPECTED_FOR = 3000;
-constexpr u32 DRAG_SCROLL_INTERVAL = 80;
-// Beyond so many places a gamepad steps over nothing would be gained.
-constexpr size_t MOST_PLACES = 600;
+// configs\engine\item_grid.ltx
+struct ItemGrid
+{
+    u32 arrival_patience, edge_scroll_every, pad_places;
+    float edge_scroll_zone;
+    int cell, scroll_part, wheel_steps;
+    float wear_steps, sign_share;
+    float tick, tick_margin, tick_inset;
+    shared_str cells;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(arrival_patience, "arrival_patience");
+        in(edge_scroll_every, "edge_scroll_every");
+        in(pad_places, "pad_places");
+        in(edge_scroll_zone, "edge_scroll_zone");
+        in(cell, "cell", 1);
+        in(scroll_part, "scroll_part", 1);
+        in(wheel_steps, "wheel_steps");
+        in(wear_steps, "wear_steps", 1.f);
+        in(sign_share, "sign_share");
+        in(tick, "tick");
+        in(tick_margin, "tick_margin");
+        in(tick_inset, "tick_inset");
+        in(cells, "cells");
+    }
+};
+const Tuning::Table<ItemGrid> g_item_grid{"engine_item_grid"};
 
 // A place a gamepad may put the carried thing in.
 class CUICarryPlace final : public CUIWindow
@@ -107,7 +131,7 @@ CUIDragDropListEx::CUIDragDropListEx() : CUIWindow(CUIDragDropListEx::GetDebugTy
     m_vScrollBar = xr_new<CUIScrollBar>();
     m_vScrollBar->SetAutoDelete(true);
 
-    SetCellSize(Ivector2().set(50, 50));
+    SetCellSize(Ivector2().set(g_item_grid->cell, g_item_grid->cell));
 
     AttachChild(m_container);
     AttachChild(m_vScrollBar);
@@ -245,7 +269,7 @@ void CUIDragDropListEx::ShowIndicator()
     const bool wears = view && view->condition >= 0.f;
     m_condition_indicator->Show(wears);
     if (wears)
-        CUICellItem::ShowWear(*m_condition_indicator, *view, m_indicator_width, 15.f);
+        CUICellItem::ShowWear(*m_condition_indicator, *view, m_indicator_width, g_item_grid->wear_steps);
 }
 
 Ivector2 CUIDragDropListEx::CalculateCapacity(int desiredCells)
@@ -360,7 +384,7 @@ void CUIDragDropListEx::MakePlaces(CUICellItem& cell)
     Fvector2 corner;
     m_container->GetAbsolutePos(corner);
     for (int y = 0; y < capacity.y; ++y)
-        for (int x = 0; x < capacity.x && m_places->GetChildNum() < MOST_PLACES; ++x)
+        for (int x = 0; x < capacity.x && m_places->GetChildNum() < g_item_grid->pad_places; ++x)
             if (const SCellArea area = AreaFor(cell, {x, y}); !area.Empty())
                 add(m_container->Span(area).add(-corner.x, -corner.y));
     for (const CUIWindow* w : m_container->GetChildWndList())
@@ -392,9 +416,9 @@ void CUIDragDropListEx::FollowDrag()
             m_drag_item->SetBackList(this);
 
         // Held at an edge, the list goes on; a gamepad scrolls it by its steps.
-        const float edge = std::min(float(CellSize().y), area.height() * 0.25f);
+        const float edge = std::min(float(CellSize().y), area.height() * g_item_grid->edge_scroll_zone);
         if (!m_drag_item->ByPad() && m_vScrollBar->IsShown() && edge > 0.0f &&
-            Device.dwTimeContinual - m_drag_scrolled >= DRAG_SCROLL_INTERVAL)
+            Device.dwTimeContinual - m_drag_scrolled >= g_item_grid->edge_scroll_every)
         {
             if (cursor.y >= area.rb.y - edge)
             {
@@ -680,7 +704,7 @@ CUICellItem* CUIDragDropListEx::Find(u16 id)
 void CUIDragDropListEx::Expect(u16 id, Ivector2 cell)
 {
     std::erase_if(m_expected, [id](const SExpected& e) { return e.id == id; });
-    m_expected.push_back({id, cell, Device.dwTimeContinual + EXPECTED_FOR});
+    m_expected.push_back({id, cell, Device.dwTimeContinual + g_item_grid->arrival_patience});
 }
 
 Ivector2 CUIDragDropListEx::TakeExpected(u16 id)
@@ -957,7 +981,7 @@ void CUIDragDropListEx::KeepScroll()
     m_vScrollBar->Show(shown);
     m_vScrollBar->Enable(shown);
     m_vScrollBar->SetRange(0, std::max(iFloor(beyond), 0));
-    m_vScrollBar->SetStepSize(CellSize().y / 3);
+    m_vScrollBar->SetStepSize(CellSize().y / g_item_grid->scroll_part);
     m_vScrollBar->SetPageSize(1);
     ScrollTo(ScrollPos());
 }
@@ -999,7 +1023,7 @@ bool CUIDragDropListEx::OnMouseAction(float x, float y, EUIMessages mouse_action
     if (!m_vScrollBar->IsShown() || (mouse_action != WINDOW_MOUSE_WHEEL_DOWN && mouse_action != WINDOW_MOUSE_WHEEL_UP))
         return taken;
 
-    for (u8 i = 0; i < 4; ++i)
+    for (int i = 0; i < g_item_grid->wheel_steps; ++i)
     {
         if (mouse_action == WINDOW_MOUSE_WHEEL_DOWN)
             m_vScrollBar->TryScrollInc();
@@ -1065,7 +1089,7 @@ CUICell& CUIDragDropListEx::GetCellAt(const Ivector2& pos) { return m_container-
 CUICellContainer::CUICellContainer(CUIDragDropListEx* parent)
     : CUIWindow(CUICellContainer::GetDebugType()), m_pParentDragDropList(parent)
 {
-    hShader->create("hud" DELIMITER "fog_of_war", "ui" DELIMITER "ui_grid");
+    hShader->create("hud" DELIMITER "fog_of_war", g_item_grid->cells.c_str());
 }
 
 Ivector2 CUICellContainer::Laid(const Ivector2& size) const
@@ -1476,7 +1500,7 @@ void CUICellContainer::DrawTexturedCells(const SCellArea& visible)
 void CUICellContainer::DrawShapeCells(const SCellArea& visible, const SUIGridLooks& looks)
 {
     const SUIShapeStyle& empty = looks.looks[SUIGridLooks::Empty];
-    const float share = is_sign(empty.kind) ? 0.62f : 1.f;
+    const float share = is_sign(empty.kind) ? g_item_grid->sign_share : 1.f;
     if (m_pParentDragDropList->GetVirtualCells())
     {
         // One place, whatever its capacity.
@@ -1552,7 +1576,7 @@ void CUICellContainer::DrawCellStates(const SUIGridLooks& looks)
         const SUIShapeSkin* sign = UITheme::Skin("cell_tick_sign");
         if (!box || !sign)
             continue;
-        constexpr float side = 15.6f, margin = 2.8f, inset = 2.1f;
+        const float side = g_item_grid->tick, margin = g_item_grid->tick_margin, inset = g_item_grid->tick_inset;
         const float kx = UI().get_current_kx();
         const float right = rect.rb.x - margin * kx, top = rect.lt.y + margin;
         UIShape::Draw(Frect().set(right - side * kx, top, right, top + side), box->looks[SUIShapeSkin::Normal]);

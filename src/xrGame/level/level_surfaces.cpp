@@ -19,25 +19,23 @@ namespace LevelSurfaces
 {
 namespace
 {
-constexpr u32 TilesInFrame = 16;
-
 // Nobody walks on water, and what crawls goes through leaves like everybody.
-CLevelTiles<Nav::SurfaceSpace> spaces(LevelFaces::Water::LetsThrough, TilesInFrame);
+CLevelTiles<Nav::SurfaceSpace> spaces(LevelFaces::Water::LetsThrough);
 } // namespace
 
 const Nav::SurfaceSpace& of(const float radius)
 {
     // Bodies of about one size share their surfaces.
-    const float size = std::ceil(radius * 10.f) / 10.f;
+    const float a_metre = g_level_ways->surface_sizes, size = std::ceil(radius * a_metre) / a_metre;
     return spaces.of([&](const Nav::SurfaceSpace& space) { return space.radius() == size; },
-        [&] { return std::make_unique<Nav::SurfaceSpace>(Level().ObjectSpace.GetBoundingVolume(), size, LevelTilesRoom); });
+        [&] { return std::make_unique<Nav::SurfaceSpace>(Level().ObjectSpace.GetBoundingVolume(), size, g_level_ways->room_in_bytes()); });
 }
 
 void changed(const Fbox& box) { spaces.changed(box); }
 
 void update()
 {
-    spaces.update([](const Nav::SurfaceSpace& space, const u32 tile) {
+    spaces.update(g_level_ways->surface_tiles, [](const Nav::SurfaceSpace& space, const u32 tile) {
         return [&space, tile](const auto& faces) { return space.make(tile, faces); };
     });
 }

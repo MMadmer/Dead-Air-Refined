@@ -1,0 +1,14 @@
+; How the body of a creature takes a blow, and how it dies.
+
+[engine_struck_body]
+lies_motion = death_init           ; the motion under a body of the physics, and before the first one of a creature
+dead_man_motion = waunded_1_idle_0 ; the same of a man who comes dead into the level
+shell_root = bip01_pelvis          ; the bone the body of the physics hangs on, but for a beast that bites
+shell_inertia = 0.3                ; how far the inertia of its parts is evened out, 0..1
+falls_at = 1                       ; m/s down, the first speed of one who falls without a blow
+blow_lasts = 1000                  ; ms in which a death is still the work of the last blow
+rests_after = 2000                 ; ms after the death a body lies as the motion of it left it; then blows move it again
+explosion_bursts = 70              ; the damage of a deadly explosion past which the body is replaced by its remains
+heavy_blow = 50                    ; N s, a blow whose motion is shown in full, above 0
+lightest_hint = 0.3                ; of it shown at least of a light one, 0..1
+moved_shell_lasts = 3000           ; ms a body moved by its motion keeps things off after the last call for it

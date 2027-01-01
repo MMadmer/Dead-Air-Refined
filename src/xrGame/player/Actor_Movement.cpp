@@ -32,6 +32,7 @@
 #include "item/HandsDirector.h"
 #include "item/HandsHold.h"
 #include "player/PlayerCommand.h"
+#include "player/PlayerData.h"
 #include "player/PlayerMovement.h"
 #include "object/Screen.h"
 #include "object/seats/SeatOccupant.h"
@@ -43,21 +44,54 @@
 
 namespace
 {
+// configs\engine\player_view.ltx
+struct PlayerStepShakeData
+{
+    shared_str sprint, left, right, forward, back;
+    float whole_at;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(sprint, "sprint");
+        in(left, "left");
+        in(right, "right");
+        in(forward, "forward");
+        in(back, "back");
+        in(whole_at, "whole_at", EPS);
+    }
+};
+const Tuning::Table<PlayerStepShakeData> g_player_step_shake{"engine_player_step_shake"};
+
 // The start the view gives with a step. The names are part of the content contract: the original game asks for sprint,
 // move_fwd and move_back, and its animations have none of them, so only the two of the strafes ever play. The files that
 // are there under other names (go_front, go_back) would make the camera and the hands lurch on every step.
 struct ShakingStep
 {
     u32 bit;
-    pcstr effect;
+    shared_str PlayerStepShakeData::* effect;
 };
 constexpr ShakingStep shaking_steps[]{
-    {mcSprint, "camera_effects" DELIMITER "actor_move" DELIMITER "sprint.anm"},
-    {mcLStrafe, "camera_effects" DELIMITER "actor_move" DELIMITER "strafe_left.anm"},
-    {mcRStrafe, "camera_effects" DELIMITER "actor_move" DELIMITER "strafe_right.anm"},
-    {mcFwd, "camera_effects" DELIMITER "actor_move" DELIMITER "move_fwd.anm"},
-    {mcBack, "camera_effects" DELIMITER "actor_move" DELIMITER "move_back.anm"},
+    {mcSprint, &PlayerStepShakeData::sprint},
+    {mcLStrafe, &PlayerStepShakeData::left},
+    {mcRStrafe, &PlayerStepShakeData::right},
+    {mcFwd, &PlayerStepShakeData::forward},
+    {mcBack, &PlayerStepShakeData::back},
 };
+
+struct PlayerLeanData
+{
+    float angle, speed, slows_from, way_speed, steep_ladder;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(angle, "angle", 0.1f);
+        in(speed, "speed");
+        in(slows_from, "slows_from", EPS);
+        in(way_speed, "way_speed");
+        in(steep_ladder, "steep_ladder");
+    }
+};
+const Tuning::Table<PlayerLeanData> g_player_lean{"engine_player_lean"};
 } // namespace
 
 IC static void generate_orthonormal_basis1(const Fvector& dir, Fvector& updir, Fvector& right)
@@ -77,9 +111,9 @@ MoveSense CActor::SenseMovement()
     MoveSense sense;
     switch (control.Environment())
     {
-    case CPHMovementControl::peOnGround: sense.support = SupportKind::Ground; break;
-    case CPHMovementControl::peAtWall: sense.support = SupportKind::Surface; break;
-    case CPHMovementControl::peInAir: sense.support = SupportKind::None; break;
+    case peOnGround: sense.support = SupportKind::Ground; break;
+    case peAtWall: sense.support = SupportKind::Surface; break;
+    case peInAir: sense.support = SupportKind::None; break;
     }
     sense.alive = g_Alive();
     sense.seated = bool(sitting());
@@ -159,7 +193,7 @@ void CActor::PlanMovement(u32 wish, Fvector& accel, float& jump, float dt)
     {
         const CBackpack* backpack = GetBackpack();
         const float carried = inventory().TotalWeight();
-        const float pace = control.Frame().flat(control.GetVelocity() - control.SupportVelocity()).magnitude();
+        const float pace = control.GetFlatVelocityActual();
         jump = m_gait.JumpSpeed(pace, carried, physics_world()->Gravity()) * (backpack ? backpack->m_fJumpSpeed : 1.f);
         control.SetJumpUpVelocity(jump);
         if (!GodMode())
@@ -194,7 +228,7 @@ void CActor::SettleMovement(u32 wish, float dt)
         // What bears him takes the place he rolls from along.
         m_roll_from.mad(control.SupportVelocity(), dt);
         const bool stands = !(wish & mcCrouch) && boxes.Fits(Stance::Upright);
-        m_roll_stands = Damp::follow(m_roll_stands, stands ? 1.f : 0.f, Damp::left(0.08f, dt));
+        m_roll_stands = Damp::follow(m_roll_stands, stands ? 1.f : 0.f, Damp::left(g_player_fall_roll->stands_in, dt));
     }
 }
 
@@ -246,7 +280,7 @@ void CActor::FindShakingSteps()
     string_path path;
     for (const ShakingStep& step : shaking_steps)
     {
-        if (FS.exist(path, "$game_anims$", step.effect))
+        if (FS.exist(path, "$game_anims$", ((*g_player_step_shake).*step.effect).c_str()))
             m_shaking_steps |= step.bit;
     }
 }
@@ -259,18 +293,15 @@ void CActor::ShakeStep(u32 begun, float scale)
         return;
 
     CAnimatorCamLerpEffectorConst* shake = xr_new<CAnimatorCamLerpEffectorConst>();
-    shake->SetFactor(scale / 70.f);
+    shake->SetFactor(scale / g_player_step_shake->whole_at);
     shake->SetType(eCEActorMoving);
     shake->SetHudAffect(false);
     shake->SetCyclic(false);
-    shake->Start(step->effect);
+    shake->Start(((*g_player_step_shake).*step->effect).c_str());
     Cameras().AddCamEffector(shake);
 }
 
 #define ACTOR_ANIM_SECT "actor_animation"
-
-#define ACTOR_LLOOKOUT_ANGLE PI_DIV_4
-#define ACTOR_RLOOKOUT_ANGLE PI_DIV_4
 
 void CActor::g_Orientate(u32 mstate_rl, float dt)
 {
@@ -297,7 +328,7 @@ void CActor::g_Orientate(u32 mstate_rl, float dt)
     }
 
     // lerp angle for "effect" and capture torso data from camera
-    angle_lerp(r_model_yaw_delta, calc_yaw, PI_MUL_4, dt);
+    angle_lerp(r_model_yaw_delta, calc_yaw, deg2rad(g_player_lean->way_speed), dt);
 
     // build matrix
     Fmatrix mXFORM;
@@ -311,7 +342,7 @@ void CActor::g_Orientate(u32 mstate_rl, float dt)
     float tgt_roll = 0.f;
     if (mstate_rl & mcLookout)
     {
-        tgt_roll = (mstate_rl & mcLLookout) ? -ACTOR_LLOOKOUT_ANGLE : ACTOR_RLOOKOUT_ANGLE;
+        tgt_roll = (mstate_rl & mcLLookout) ? -deg2rad(g_player_lean->angle) : deg2rad(g_player_lean->angle);
 
         if ((mstate_rl & mcLLookout) && (mstate_rl & mcRLookout))
             tgt_roll = 0.0f;
@@ -320,18 +351,19 @@ void CActor::g_Orientate(u32 mstate_rl, float dt)
     {
         const float actorHeight = CurrentHeight > 0.f ? CurrentHeight : CameraHeight();
         r_torso_tgt_roll =
-            angle_inertion_var(r_torso_tgt_roll, tgt_roll, 0.f, actorHeight * PI_MUL_2, PI_DIV_2, dt);
+            angle_inertion_var(r_torso_tgt_roll, tgt_roll, 0.f, actorHeight * deg2rad(g_player_lean->speed),
+                deg2rad(g_player_lean->slows_from), dt);
         r_torso_tgt_roll = angle_normalize_signed(r_torso_tgt_roll);
     }
 }
-float CActor::LookoutFactor() const { return clampr(r_torso.roll / ACTOR_RLOOKOUT_ANGLE, -1.f, 1.f); }
+float CActor::LookoutFactor() const { return clampr(r_torso.roll / deg2rad(g_player_lean->angle), -1.f, 1.f); }
 
 bool CActor::g_LadderOrient()
 {
     Fvector leader_norm;
     character_physics_support()->movement()->GroundNormal(leader_norm);
     const BodyFrame frame = WalkFrame();
-    if (_abs(frame.height(leader_norm)) > M_SQRT1_2)
+    if (_abs(frame.height(leader_norm)) > g_player_lean->steep_ladder)
         return false;
     float mag = leader_norm.magnitude();
     if (mag < EPS_L)
@@ -419,7 +451,7 @@ bool CActor::is_jump() const { return MovingState() & (mcJump | mcFall | mcLandi
 //максимальный переносимы вес
 float CActor::MaxCarryWeight() const
 {
-    float res = inventory().GetMaxWeight();
+    float res = conditions().Boosted(eBoostMaxWeight, inventory().GetMaxWeight());
     res += get_additional_weight();
     return res;
 }

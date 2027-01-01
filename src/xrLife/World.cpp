@@ -8,6 +8,29 @@
 
 namespace life
 {
+namespace
+{
+// configs\engine\life_world.ltx; of a told text, what life_scripts.ltx lets a module say
+struct Orders
+{
+    Ivector2 strangers_stay;
+    Time ordered_stay, waits_on;
+    s32 option_most;
+    u32 told_text;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(strangers_stay, "strangers_stay", 0, 100000);
+        read_time(in, ordered_stay, "ordered_stay", hour);
+        read_time(in, waits_on, "waits_on", minute);
+        in(option_most, "option_most", 0);
+        const Tuning::Section calls = in.beside("engine_life_calls");
+        calls(told_text, "told_text");
+    }
+};
+const Tuning::Table<Orders> g_orders{"engine_life_world"};
+} // namespace
+
 struct World::Inside
 {
     std::shared_ptr<const Rules> rules;
@@ -218,17 +241,23 @@ struct World::Inside
         Company& c = state.companies[company];
         if (c.flags & Flags::Foreign)
         {
-            const Time stays = Time(life.dice(c).between(4, 10)) * hour;
+            const Time stays = Time(roll(life.dice(c), g_orders->strangers_stay)) * hour;
             companies::set_out(life, company, chose.place, none8, Urgency::Need, stays);
         }
         else
-            companies::set_out(life, company, chose.place, none8, Urgency::Order, 12 * hour);
+            companies::set_out(life, company, chose.place, none8, Urgency::Order, g_orders->ordered_stay);
     }
 
     void on(Life& life, const fact::Body& body)
     {
         if (const Index person = state.person_of(body.object); person != none)
             people::body(life, person, body);
+    }
+
+    void on(Life& life, const fact::Gained& gained)
+    {
+        if (const Index person = state.person_of(gained.object); person != none)
+            people::gained(life, person, gained);
     }
 
     void on(Life&, const fact::Carries& carries)
@@ -329,12 +358,12 @@ struct World::Inside
             return;
         const Index by = helped.by == 0xffff || !helped.by ? none : state.person_of(helped.by);
         const Serial helper = by == none ? the_player : state.people[by].serial;
-        people::tie(life, person, helper, TieKind::Saviour, 40);
+        people::tie(life, person, helper, TieKind::Saviour, g_ties->saved);
         const Index company = state.people[person].company;
         journal::write(life,
             {.kind = EntryKind::Helped,
                 .cause = by == none ? Cause::Player : Cause::Person,
-                .weight = 60,
+                .weight = g_weights->helped,
                 .place = company == none ? none : state.companies[company].place,
                 .vertex = company == none ? none : state.companies[company].vertex,
                 .who = helper,
@@ -384,8 +413,8 @@ struct World::Inside
 
     void on(Life&, const fact::Options& options)
     {
-        state.people_option = std::clamp(options.people, 0, 4 * whole);
-        state.beasts_option = std::clamp(options.beasts, 0, 4 * whole);
+        state.people_option = std::clamp(options.people, 0, g_orders->option_most);
+        state.beasts_option = std::clamp(options.beasts, 0, g_orders->option_most);
     }
 
     void on(Life& life, const fact::Answer& answer) { air::answered(life, answer); }
@@ -406,7 +435,7 @@ struct World::Inside
 
     void on(Life& life, const fact::Told& told)
     {
-        if (told.text.size() > 256)
+        if (told.text.size() > g_orders->told_text)
             return;
         journal::write(life, {.kind = EntryKind::Told, .weight = told.weight, .place = told.place, .who = told.who,
             .about = entered(told.text), .amount = told.amount});
@@ -477,8 +506,8 @@ struct World::Inside
             // Who promised to wait for help waits a while longer.
             if (air::awaited(life, Index(event.who)))
             {
-                state.companies[event.who].until = state.now + 30 * minute;
-                life.at(state.now + 30 * minute, EventKind::Stay, event.who, event.generation);
+                state.companies[event.who].until = state.now + g_orders->waits_on;
+                life.at(state.now + g_orders->waits_on, EventKind::Stay, event.who, event.generation);
                 break;
             }
             // (Whoever had to fight for the place first is there only now.)

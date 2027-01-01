@@ -4,30 +4,42 @@
 
 #include "xrPhysics/PHCharacter.h"
 #include "xrPhysics/IPhysicsShellHolder.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-// What is only created is there already and makes do with less room.
-constexpr float deepest = 0.01f, deepest_created = 0.1f; // m
+struct StandingRoom
+{
+    float deepest, deepest_made;
+    u32 asks_again;
+    float same_place;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(deepest, "deepest");
+        in(deepest_made, "deepest_made");
+        in(asks_again, "asks_again");
+        in(same_place, "same_place");
+    }
+};
+const Tuning::Table<StandingRoom> g_standing_room{"engine_standing_room"};
 }
 
 bool CPHMovementControl::HasRoomForBox(u32 id) const
 {
     Fvector sizes;
     boxes[id].getsize(sizes);
-    return m_character && m_character->HasRoomFor(sizes, deepest);
+    return m_character && m_character->HasRoomFor(sizes, g_standing_room->deepest);
 }
 
 bool CPHMovementControl::ActivateBoxDynamic(u32 id)
 {
-    constexpr u32 patience = 500; // ms, before a place without room is asked again
-    constexpr float same_place = 0.05f; // m
-
+    const StandingRoom& room = *g_standing_room;
     if (!m_character || m_character->PhysicsRefObject()->ObjectPPhysicsShell())
         return false;
     const bool existed = CharacterExist();
-    if (existed && trying_times[id] != u32(-1) && Device.dwTimeGlobal - trying_times[id] < patience &&
-        trying_poses[id].distance_to(m_character->BodyPosition()) < same_place)
+    if (existed && trying_times[id] != u32(-1) && Device.dwTimeGlobal - trying_times[id] < room.asks_again &&
+        trying_poses[id].distance_to(m_character->BodyPosition()) < room.same_place)
         return false;
     if (existed && id == BoxID())
         return true;
@@ -36,7 +48,7 @@ bool CPHMovementControl::ActivateBoxDynamic(u32 id)
         CreateCharacter();
     Fvector sizes;
     boxes[id].getsize(sizes);
-    if (m_character->TryBox(sizes, existed ? deepest : deepest_created))
+    if (m_character->TryBox(sizes, existed ? room.deepest : room.deepest_made))
     {
         m_dwCurBox = id;
         aabb = boxes[id];

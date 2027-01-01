@@ -4,17 +4,35 @@
 
 #include "Crossing.h"
 
+#include "xrCore/Tuning.h"
 #include "xrXms/xms_level_things.h"
 
 namespace Nav
 {
 using XMS::ELevelLink;
 
+namespace
+{
+// configs\engine\level_links.ltx.
+struct LinkPace
+{
+    float ladder_speed, ledge_speed, slowest, shortest;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(ladder_speed, "ladder_speed", .01f);
+        in(ledge_speed, "ledge_speed", .01f);
+        in(slowest, "slowest", .01f);
+        in(shortest, "shortest", .01f);
+    }
+};
+const Tuning::Table<LinkPace> g_link_pace{"engine_level_links"};
+} // namespace
+
 Crossing::Crossing(const ELevelLink kind, const Fvector& from, const Fvector& to, const float speed, const float gravity)
     : m_kind(kind), m_from(from), m_to(to), m_gravity(gravity)
 {
-    constexpr float ladder_speed = 1.f, ledge_speed = 2.f, slowest = 1.f, shortest = .1f;
-    const float pace = std::max(speed, slowest);
+    const float pace = std::max(speed, g_link_pace->slowest);
     const float away = from.distance_to_xz(to), rise = _abs(to.y - from.y);
     switch (kind)
     {
@@ -26,7 +44,8 @@ Crossing::Crossing(const ELevelLink kind, const Fvector& from, const Fvector& to
     case ELevelLink::Ladder:
     case ELevelLink::Climb:
     {
-        const float climb = rise / (kind == ELevelLink::Ladder ? ladder_speed : std::min(pace, ledge_speed));
+        const LinkPace& rules = *g_link_pace;
+        const float climb = rise / (kind == ELevelLink::Ladder ? rules.ladder_speed : std::min(pace, rules.ledge_speed));
         m_duration = climb + away / pace;
         m_climb = m_duration > 0.f ? climb / m_duration : 0.f;
         break;
@@ -34,7 +53,7 @@ Crossing::Crossing(const ELevelLink kind, const Fvector& from, const Fvector& to
     case ELevelLink::Door:
     case ELevelLink::Takeoff: m_duration = from.distance_to(to) / pace; break;
     }
-    m_duration = std::max(m_duration, shortest);
+    m_duration = std::max(m_duration, g_link_pace->shortest);
 }
 
 bool Crossing::may_wait() const { return m_kind == ELevelLink::Door; }

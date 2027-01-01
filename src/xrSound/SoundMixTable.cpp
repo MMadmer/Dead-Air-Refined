@@ -8,6 +8,7 @@
 #include "SoundNames.h"
 #include "SoundTable.h"
 
+#include "xrCore/Tuning.h"
 #include "xrXms/xms_assets.h"
 
 float psSoundVVoices = 1.f;
@@ -18,6 +19,27 @@ float psSoundVMenu = 1.f;
 
 namespace
 {
+// What a row that leaves the word out has (configs\engine\sound_mixing.ltx).
+struct SoundMixRowsData
+{
+    float duck_from, duck_full, duck_attack, duck_release;
+    float state_enter, state_leave;
+    float place_size, ceiling;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(duck_from, "duck_from");
+        in(duck_full, "duck_full", duck_from + .1f);
+        in(duck_attack, "duck_attack", .001f);
+        in(duck_release, "duck_release", .001f);
+        in(state_enter, "state_enter");
+        in(state_leave, "state_leave");
+        in(place_size, "place_size", .01f);
+        in(ceiling, "ceiling");
+    }
+};
+const Tuning::Table<SoundMixRowsData> g_sound_mix_rows{"engine_sound_mix_rows"};
+
 constexpr pcstr MIX_SECTION = "mix";
 constexpr pcstr ROOT_NAMES[] = { "effects", "music", "menu" };
 static_assert(std::size(ROOT_NAMES) == SoundMixTable::ROOTS);
@@ -54,6 +76,8 @@ SoundMixTable::SoundMixTable()
     for (const pcstr name : ROOT_NAMES)
         m_buses.emplace_back().name = name;
     m_buses[EFFECTS].flat_room = 1.f;
+    for (SoundRange& range : m_ranges)
+        range.ceiling = g_sound_mix_rows->ceiling;
 }
 
 SoundMixTable::SoundMixTable(const CInifile& ini) : SoundMixTable()
@@ -166,8 +190,13 @@ void SoundMixTable::read_duck(const CInifile& ini, const xr_string& name)
         Msg("! [sound mix] there is no [%s]", s);
         return;
     }
+    const SoundMixRowsData& usual = *g_sound_mix_rows;
     SoundDuck duck;
     duck.name = name;
+    duck.from = usual.duck_from;
+    duck.full = usual.duck_full;
+    duck.attack = usual.duck_attack;
+    duck.release = usual.duck_release;
     const auto read_buses = [&](pcstr key, u32& buses) {
         SoundTable::each_listed(ini, s, key, [&](const xr_string& bus) {
             if (const u8 index = find(bus); index != NONE)
@@ -204,6 +233,8 @@ void SoundMixTable::read_state(const CInifile& ini, const xr_string& name)
     }
     SoundState state;
     state.name = name;
+    state.enter = g_sound_mix_rows->state_enter;
+    state.leave = g_sound_mix_rows->state_leave;
     SoundTable::read_bounded(ini, s, "enter", state.enter, 0.f, 60.f);
     SoundTable::read_bounded(ini, s, "leave", state.leave, 0.f, 60.f);
     const auto read_change = [&](pcstr key, SoundState::Change& change) {
@@ -277,6 +308,7 @@ void SoundMixTable::read_place(const CInifile& ini, const xr_string& name)
     }
     SoundPlace& place = m_places.emplace_back();
     place.name = name;
+    place.size = g_sound_mix_rows->place_size;
     if (ini.line_exist(s, "at"))
         place.at = ini.r_fvector3(s, "at");
     SoundTable::read_bounded(ini, s, "size", place.size, .01f, 10.f);
@@ -309,12 +341,13 @@ u8 SoundMixTable::find_place(const xr_string& place) const { return named(m_plac
 
 SoundMixTable::Gains SoundMixTable::volumes() const
 {
+    const float effects = psSoundVEffects * psSoundVFactor * psSoundHeldEffects.share() * psSoundVShock;
     Gains gains{};
     for (u8 i = 0; i < m_buses.size(); ++i)
     {
         const SoundBus& bus = m_buses[i];
-        const float parents = i == EFFECTS ? psSoundVEffects * psSoundVFactor :
-            i == MUSIC                     ? psSoundVMusic :
+        const float parents = i == EFFECTS ? effects :
+            i == MUSIC                     ? psSoundVMusic * psSoundHeldMusic.share() :
             i == MENU                      ? psSoundVMenu :
                                              gains[bus.parent];
         gains[i] = std::max(parents, 0.f) * bus.volume * (bus.slider ? *bus.slider : 1.f);

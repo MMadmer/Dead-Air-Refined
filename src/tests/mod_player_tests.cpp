@@ -238,6 +238,6 @@ TEST(mod_player, a_longer_reach_finds_what_lies_further)
 {
     const focus::Sight sight{.feet = {0.f, 0.f, 0.f}, .eyes = {0.f, 1.6f, 0.f}, .direction = {0.f, 0.f, 1.f}};
     const Fvector far_off{0.f, 1.6f, 2.5f}, beside{1.5f, 1.6f, 1.f};
-    CHECK(!focus::miss(sight, far_off, false) && focus::miss(sight, far_off, false, 4.f));
-    CHECK(!focus::miss(sight, beside, false, 4.f) && focus::miss(sight, beside, false, 4.f, 2.f));
+    CHECK(!focus::miss(sight, far_off, false, 2.f, 1.f) && focus::miss(sight, far_off, false, 4.f, 1.f));
+    CHECK(!focus::miss(sight, beside, false, 4.f, 1.f) && focus::miss(sight, beside, false, 4.f, 2.f));
 }

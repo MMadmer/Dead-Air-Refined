@@ -1,5 +1,7 @@
 #include "stdafx.h"
 
+#include "ScreenEffects.h"
+
 namespace xray::render
 {
 void CRenderTarget::u_calc_tc_noise(Fvector2& p0, Fvector2& p1)
@@ -70,7 +72,7 @@ const ref_shader& CRenderTarget::post_process() const { return rt_PostDisplay ? 
 bool CRenderTarget::u_need_PP()
 {
     // Below this no value moves a pixel of the display by half a step.
-    constexpr float seen = 0.001f;
+    const float seen = g_screen_effects->least;
     constexpr u32 neutral_base = color_rgba(127, 127, 127, 0);
     const Fvector& add = param_color_add;
     return param_blur > seen || param_gray > seen || param_noise > seen || param_duality_h > seen || param_duality_v > seen ||
@@ -82,7 +84,7 @@ bool CRenderTarget::u_need_PP()
 
 bool CRenderTarget::u_need_CM()
 {
-    return param_color_map_influence > 0.001f;
+    return param_color_map_influence > g_screen_effects->least;
 }
 
 struct TL_2c3uv

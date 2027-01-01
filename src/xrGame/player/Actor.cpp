@@ -46,6 +46,7 @@
 #include "item/player_hud.h"
 #include "player/hazard_sense.h"
 #include "player/LessonsTold.h"
+#include "player/PlayerData.h"
 #include "player/named_boosters.h"
 #include "player/CameraClearance.h"
 #include "player/QuickSlots.h"
@@ -93,6 +94,97 @@
 
 extern int g_first_person_death;
 
+// configs\engine\player.ltx, player_view.ltx
+namespace
+{
+struct PlayerCamerasData
+{
+    shared_str first_eye, look_at, look_at_near, free_look, fixed_look;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(first_eye, "first_eye");
+        in(look_at, "look_at");
+        in(look_at_near, "look_at_near");
+        in(free_look, "free_look");
+        in(fixed_look, "fixed_look");
+    }
+};
+const Tuning::Table<PlayerCamerasData> g_player_cameras{"engine_player_cameras"};
+
+struct PlayerFallData
+{
+    float load_harm, worn_share, from_below;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(load_harm, "load_harm");
+        in(worn_share, "worn_share");
+        in(from_below, "from_below");
+    }
+};
+const Tuning::Table<PlayerFallData> g_player_fall{"engine_player_fall"};
+
+struct PlayerHitData
+{
+    float blast_volume, least_rumble;
+    std::array<shared_str, 8> effects;
+    float effect_strength;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(blast_volume, "blast_volume");
+        in(least_rumble, "least_rumble");
+        in(effects, "effects");
+        in(effect_strength, "effect_strength");
+    }
+};
+const Tuning::Table<PlayerHitData> g_player_hit{"engine_player_hit"};
+
+struct PlayerDeathData
+{
+    shared_str camera, tutorial;
+    std::array<shared_str, SND_DIE_COUNT> sounds;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(camera, "camera");
+        in(tutorial, "tutorial");
+        in(sounds, "sounds");
+    }
+};
+const Tuning::Table<PlayerDeathData> g_player_death{"engine_player_death"};
+
+struct PlayerTroublesData
+{
+    float bleeding_from, bleeding_louder, danger_from, danger_louder, psi_from, noise_fades;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(bleeding_from, "bleeding_from");
+        in(bleeding_louder, "bleeding_louder");
+        in(danger_from, "danger_from");
+        in(danger_louder, "danger_louder");
+        in(psi_from, "psi_from", 0.f, 0.999f);
+        in(noise_fades, "noise_fades");
+    }
+};
+const Tuning::Table<PlayerTroublesData> g_player_troubles{"engine_player_troubles"};
+
+struct PlayerAimData
+{
+    float breath, crouched_sway, crouched_quick_sway;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(breath, "breath");
+        in(crouched_sway, "crouched_sway");
+        in(crouched_quick_sway, "crouched_quick_sway");
+    }
+};
+const Tuning::Table<PlayerAimData> g_player_aim{"engine_player_aim"};
+} // namespace
+
 string32 ACTOR_DEFS::g_quick_use_slots[quick_slots_most] = {};
 // skeleton
 
@@ -119,7 +211,7 @@ CActor::CActor() : CEntityAlive()
 
     // Cameras
     cameras[eacFirstEye] = xr_new<CCameraFirstEye>(this);
-    cameras[eacFirstEye]->Load("actor_firsteye_cam");
+    cameras[eacFirstEye]->Load(g_player_cameras->first_eye.c_str());
 
     if (strstr(Core.Params, "-psp"))
         psActorFlags.set(AF_PSP, TRUE);
@@ -129,17 +221,17 @@ CActor::CActor() : CEntityAlive()
     if (psActorFlags.test(AF_PSP))
     {
         cameras[eacLookAt] = xr_new<CCameraLook2>(this);
-        cameras[eacLookAt]->Load("actor_look_cam_psp");
+        cameras[eacLookAt]->Load(g_player_cameras->look_at_near.c_str());
     }
     else
     {
         cameras[eacLookAt] = xr_new<CCameraLook>(this);
-        cameras[eacLookAt]->Load("actor_look_cam");
+        cameras[eacLookAt]->Load(g_player_cameras->look_at.c_str());
     }
     cameras[eacFreeLook] = xr_new<CCameraLook>(this);
-    cameras[eacFreeLook]->Load("actor_free_cam");
+    cameras[eacFreeLook]->Load(g_player_cameras->free_look.c_str());
     cameras[eacFixedLookAt] = xr_new<CCameraFixedLook>(this);
-    cameras[eacFixedLookAt]->Load("actor_look_cam");
+    cameras[eacFixedLookAt]->Load(g_player_cameras->fixed_look.c_str());
 
     cam_active = eacFirstEye;
     fPrevCamPos = 0.0f;
@@ -159,14 +251,14 @@ CActor::CActor() : CEntityAlive()
     b_DropActivated = 0;
     f_DropPower = 0.f;
 
-    m_fCamHeightFactor = 0.87f;
+    m_fCamHeightFactor = 0.f;
 
     m_bAnimTorsoPlayed = false;
 
     m_pPhysicsShell = nullptr;
 
-    m_fFeelGrenadeRadius = 10.0f;
-    m_fFeelGrenadeTime = 1.0f;
+    m_fFeelGrenadeRadius = 0.f;
+    m_fFeelGrenadeTime = 0.f;
 
     //разрешить использование пояса в inventory
     inventory().SetBeltUseful(true);
@@ -180,7 +272,7 @@ CActor::CActor() : CEntityAlive()
     m_statistic_manager = nullptr;
     //-----------------------------------------------------------------------------------
     m_memory = xr_new<CActorMemory>(this);
-    m_bOutBorder = false;
+    m_told_out_border = false;
     m_hit_probability = 1.f;
     m_feel_touch_characters = 0;
     //-----------------------------------------------------------------------------------
@@ -299,8 +391,8 @@ void CActor::Load(LPCSTR section)
             rtMonsterMedium, pSettings->r_float(section, "medium_monster_restrictor_radius"));
     character_physics_support()->movement()->Load(section);
     m_crash_speeds = {cs_min, cs_max};
-    m_crash_load = _max(READ_IF_EXISTS(pSettings, r_float, section, "fall_load_harm", 0.1f), 0.f);
-    m_crash_worn_share = _max(READ_IF_EXISTS(pSettings, r_float, section, "fall_worn_share", 0.25f), 0.f);
+    m_crash_load = _max(READ_IF_EXISTS(pSettings, r_float, section, "fall_load_harm", g_player_fall->load_harm), 0.f);
+    m_crash_worn_share = _max(READ_IF_EXISTS(pSettings, r_float, section, "fall_worn_share", g_player_fall->worn_share), 0.f);
 
     set_box(section, *character_physics_support()->movement(), 2);
     set_box(section, *character_physics_support()->movement(), 1);
@@ -313,8 +405,8 @@ void CActor::Load(LPCSTR section)
     m_parkour.Load(*pSettings);
     m_knife_kills.Load(*pSettings);
     // The tumble of the body and the gear, 2D like the heavy breath. Created on first use, see StartFallRoll.
-    m_fall_roll_snd_name = READ_IF_EXISTS(pSettings, r_string, section, "fall_roll_snd", "actor\\fall_roll");
-    m_fBreath = READ_IF_EXISTS(pSettings, r_float, section, "breath_koef", 0.2f);
+    m_fall_roll_snd_name = READ_IF_EXISTS(pSettings, r_string, section, "fall_roll_snd", g_player_fall_roll->sound.c_str());
+    m_fBreath = READ_IF_EXISTS(pSettings, r_float, section, "breath_koef", g_player_aim->breath);
 
     m_fZoomInertion = 0.f;
     m_fRecoilCoeff = 1.f;
@@ -326,8 +418,8 @@ void CActor::Load(LPCSTR section)
 
     m_fPickupInfoRadius = pSettings->r_float(section, "pickup_info_radius");
 
-    m_fFeelGrenadeRadius = pSettings->read_if_exists<float>(section, "feel_grenade_radius", 10.0f);
-    m_fFeelGrenadeTime = pSettings->read_if_exists<float>(section, "feel_grenade_time", 1.0f);
+    m_fFeelGrenadeRadius = pSettings->read_if_exists<float>(section, "feel_grenade_radius", g_player->grenade_near);
+    m_fFeelGrenadeTime = pSettings->read_if_exists<float>(section, "feel_grenade_time", g_player->grenade_after);
     m_fFeelGrenadeTime *= 1000.0f;
 
     character_physics_support()->in_Load(section);
@@ -357,10 +449,9 @@ void CActor::Load(LPCSTR section)
         }
     }
 
-    sndDie[0].create(strconcat(buf, cName().c_str(), "\\die0"), st_Effect, SOUND_TYPE_MONSTER_DYING);
-    sndDie[1].create(strconcat(buf, cName().c_str(), "\\die1"), st_Effect, SOUND_TYPE_MONSTER_DYING);
-    sndDie[2].create(strconcat(buf, cName().c_str(), "\\die2"), st_Effect, SOUND_TYPE_MONSTER_DYING);
-    sndDie[3].create(strconcat(buf, cName().c_str(), "\\die3"), st_Effect, SOUND_TYPE_MONSTER_DYING);
+    for (size_t i = 0; i < std::size(sndDie); ++i)
+        sndDie[i].create(strconcat(buf, cName().c_str(), "\\", g_player_death->sounds[i].c_str()), st_Effect,
+            SOUND_TYPE_MONSTER_DYING);
 
     m_HeavyBreathSnd.create(
         pSettings->r_string(section, "heavy_breath_snd"), st_Effect, SOUND_TYPE_MONSTER_INJURING);
@@ -435,7 +526,7 @@ void CActor::Hit(SHit* pHDS)
         {
             if (this == Level().CurrentEntity())
             {
-                S.set_volume(10.0f);
+                S.set_volume(g_player_hit->blast_volume);
                 if (g_accessibility.deafening && !m_sndShockEffector)
                 {
                     m_sndShockEffector = xr_new<SndShockEffector>();
@@ -454,7 +545,8 @@ void CActor::Hit(SHit* pHDS)
         sound_seconds = S.get_length_sec();
     }
 
-    PadShake shake = shake_of(HDS.hit_type, HDS.damage(), HDS.phys_impulse(), std::max(sound_seconds, 0.2f));
+    PadShake shake =
+        shake_of(HDS.hit_type, HDS.damage(), HDS.phys_impulse(), std::max(sound_seconds, g_player_hit->least_rumble));
     if (ALife::eHitTypeExplosion == HDS.hit_type)
         shake = m_blast_rumble.begin(shake, Device.fTimeGlobal);
     if (!m_sndShockEffector && (HDS.hit_type != ALife::eHitTypeRadiation || carries_dosimeter(*this)))
@@ -546,7 +638,6 @@ void CActor::HitMark(float P, Fvector dir, IGameObject* who_object, s16 element,
         if (ce)
             return;
 
-        int id = -1;
         Fvector cam_pos, cam_dir, cam_norm;
         cam_Active()->Get(cam_pos, cam_dir, cam_norm);
         cam_dir.normalize_safe();
@@ -561,39 +652,13 @@ void CActor::HitMark(float P, Fvector dir, IGameObject* who_object, s16 element,
         cross.crossproduct(cam_dir, dir);
         VERIFY(ang_diff >= 0.0f && ang_diff <= PI);
 
-        float _s1 = PI_DIV_8;
-        float _s2 = _s1 + PI_DIV_4;
-        float _s3 = _s2 + PI_DIV_4;
-        float _s4 = _s3 + PI_DIV_4;
-
-        if (ang_diff <= _s1)
-        {
-            id = 2;
-        }
-        else if (ang_diff > _s1 && ang_diff <= _s2)
-        {
-            id = (bUp) ? 5 : 7;
-        }
-        else if (ang_diff > _s2 && ang_diff <= _s3)
-        {
-            id = (bUp) ? 3 : 1;
-        }
-        else if (ang_diff > _s3 && ang_diff <= _s4)
-        {
-            id = (bUp) ? 4 : 6;
-        }
-        else if (ang_diff > _s4)
-        {
-            id = 0;
-        }
-        else
-        {
-            VERIFY(0);
-        }
-
-        string64 sect_name;
-        xr_sprintf(sect_name, "effector_fire_hit_%d", id);
-        AddEffector(Cameras(), effFireHit, sect_name, P * 0.001f);
+        // With the look, round in eighths over his right, against it and back over his left.
+        size_t side = 0;
+        for (float edge = PI_DIV_8; side < 4 && ang_diff > edge; edge += PI_DIV_4)
+            ++side;
+        if (side && side < 4 && !bUp)
+            side = 8 - side;
+        AddEffector(Cameras(), effFireHit, g_player_hit->effects[side], P * g_player_hit->effect_strength);
 
     } // if hit_type
 }
@@ -664,7 +729,7 @@ void CActor::Die(IGameObject* who)
     m_BloodSnd.stop();
     m_DangerSnd.stop();
 
-    pcstr camera = READ_IF_EXISTS(pSettingsGrizzly, r_string, "gameplay", "actor_death_camera", "freelook");
+    pcstr camera = READ_IF_EXISTS(pSettingsGrizzly, r_string, "gameplay", "actor_death_camera", g_player_death->camera.c_str());
 
     if (xr_strcmp("firsteye", camera) == 0 || g_first_person_death)
         cam_Set(eacFirstEye);
@@ -676,13 +741,13 @@ void CActor::Die(IGameObject* who)
     CCustomOutfit* outfit = GetOutfit();
     xr_string corpse_visual = outfit && pSettings->line_exist(outfit->cNameSect(), "npc_visual")
         ? pSettings->r_string(outfit->cNameSect(), "npc_visual")
-        : "actors\\stalker_neutral\\stalker_neutral_1";
+        : g_player->figure.c_str();
     if (!strext(corpse_visual.c_str()))
         corpse_visual += ".ogf";
     ChangeVisual(corpse_visual.c_str());
 
     screen::hide_dialogs();
-    start_tutorial("game_over");
+    start_tutorial(g_player_death->tutorial.c_str());
 
     m_command = {};
     MoveSense sense = SenseMovement();
@@ -704,23 +769,22 @@ void CActor::SwitchOutBorder(bool new_border_state)
         if (const auto& listener = callback(GameObject::eEnterLevelBorder))
             listener(lua_game_object());
     }
-    m_bOutBorder = new_border_state;
+    m_told_out_border = new_border_state;
 }
 
 void CActor::RenewCrashSpeeds()
 {
-    constexpr float half_of_himself = 40.f, heaviest = 160.f; // kilograms
-    const float harder = 1.f + m_crash_load * clampr(inventory().TotalWeight(), 0.f, heaviest) / half_of_himself;
+    const float harder =
+        1.f + m_crash_load * clampr(inventory().TotalWeight(), 0.f, g_player->heaviest_load) / g_player->half_of_himself;
     character_physics_support()->movement()->SetCrashSpeeds(m_crash_speeds.x / harder, m_crash_speeds.y / harder);
 }
 
 // A suit meets a blow from aside in full, but it does not carry the weight of a man who comes down on the ground.
 float CActor::WornShareOf(const ICollisionDamageInfo& blow) const
 {
-    constexpr float from_below = 0.5f;
     Fvector way;
     blow.HitDir(way);
-    return way.y > from_below ? m_crash_worn_share : 1.f;
+    return way.y > g_player_fall->from_below ? m_crash_worn_share : 1.f;
 }
 
 void CActor::g_Physics(Fvector& _accel, float jump, float dt)
@@ -756,7 +820,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
         const Fvector look = m_movement.Rolls() ? WayOfLook() : cameras[cam_active]->pose.forward();
         character_physics_support()->movement()->Calculate(accel, look, 0, jump, dt, false);
         bool new_border_state = character_physics_support()->movement()->isOutBorder();
-        if (m_bOutBorder != new_border_state && Level().CurrentEntity() == this)
+        if (m_told_out_border != new_border_state && Level().CurrentEntity() == this)
         {
             SwitchOutBorder(new_border_state);
         }
@@ -837,9 +901,9 @@ float CActor::currentFOV()
     float health = conditions().GetHealth();
     clamp(health, 0.0f, 1.0f);
 
-    const float fovScale = (0.7f + 0.3f * health) * m_adrenaline.view_scale();
+    const float fovScale = g_player_view->share_of(health) * m_adrenaline.view_scale();
     float actorFov = g_fov * fovScale;
-    clamp(actorFov, 5.0f, 179.0f);
+    clamp(actorFov, g_player_view->fov_limits.x, g_player_view->fov_limits.y);
 
     if (!psHUD_Flags.is(HUD_WEAPON | HUD_WEAPON_RT | HUD_WEAPON_RT2))
         return actorFov;
@@ -856,8 +920,8 @@ float CActor::currentFOV()
     if (hasZoomTexture && (zoomFactor < 1.f || pWeapon->IsRotatingToZoom()))
         return actorFov;
 
-    float baseFov = (hasZoomTexture ? 75.0f : g_fov) * fovScale;
-    clamp(baseFov, 5.0f, 179.0f);
+    float baseFov = (hasZoomTexture ? g_player_view->scope_fov : g_fov) * fovScale;
+    clamp(baseFov, g_player_view->fov_limits.x, g_player_view->fov_limits.y);
     return rad2deg(2.f * atanf(tanf(deg2rad(baseFov) * 0.5f) / zoomFactor));
 }
 
@@ -868,8 +932,8 @@ void CActor::UpdateCL()
             .kind = Presence::Kind::Player,
             .place = Position(),
             .mass = character_physics_support()->movement()->GetMass(),
-            .breadth = 0.55f,
-            .press = 1.15f});
+            .breadth = g_player->grass_breadth,
+            .press = g_player->grass_press});
 
     if (g_Alive() && Level().CurrentViewEntity() == this)
     {
@@ -910,7 +974,7 @@ void CActor::UpdateCL()
     }
     sitting().follow();
 
-    m_snd_noise -= 0.3f * Device.fTimeDelta;
+    m_snd_noise -= g_player_troubles->noise_fades * Device.fTimeDelta;
 
     inherited::UpdateCL();
     m_pPhysics_support->in_UpdateCL();
@@ -940,10 +1004,11 @@ void CActor::UpdateCL()
         psHUD_Flags.set(HUD_CROSSHAIR_RT2, true);
         psHUD_Flags.set(HUD_DRAW_RT, true);
     }
+    bool holds_breath = false;
     if (pWeapon)
     {
         if (pWeapon->IsZoomed())
-            SteadyAim();
+            holds_breath = SteadyAim();
 
         if (Level().CurrentEntity() && this->ID() == Level().CurrentEntity()->ID())
         {
@@ -969,7 +1034,7 @@ void CActor::UpdateCL()
     else
     {
         if (m_pda.IsRaised())
-            SteadyAim();
+            holds_breath = SteadyAim();
         if (Level().CurrentEntity() && this->ID() == Level().CurrentEntity()->ID())
         {
             screen::close_crosshair();
@@ -984,14 +1049,14 @@ void CActor::UpdateCL()
 
     spatial.type |= STYPE_REACTTOSOUND;
 
-    if (this == Level().CurrentViewEntity())
-    {
-        GEnv.Sound->set_state(SoundStates::TALK, "player", g_Alive() && IsTalking() ? 1.f : 0.f);
-        // A light trouble may last for days: the world is heard through it as it is.
-        constexpr float unheard = 0.3f;
-        GEnv.Sound->set_state(SoundStates::PSI, "player",
-            g_Alive() ? std::max(conditions().GetPsy() - unheard, 0.f) / (1.f - unheard) : 0.f);
-    }
+    // What he hears is told anew every frame, so nothing of it outlives its cause.
+    const bool hears = g_Alive() && this == Level().CurrentViewEntity();
+    GEnv.Sound->set_state(SoundStates::TALK, "player", hears && IsTalking() ? 1.f : 0.f);
+    GEnv.Sound->set_state(SoundStates::BREATH, "player", hears && holds_breath ? 1.f : 0.f);
+    // A light trouble may last for days: the world is heard through it as it is.
+    const float unheard = g_player_troubles->psi_from;
+    GEnv.Sound->set_state(SoundStates::PSI, "player",
+        hears ? std::max(conditions().GetPsy() - unheard, 0.f) / (1.f - unheard) : 0.f);
     if (m_sndShockEffector)
     {
         if (this == Level().CurrentViewEntity())
@@ -1034,13 +1099,14 @@ void CActor::StartAimSway(const shared_str& section)
 
 void CActor::StopAimSway() { Cameras().RemoveCamEffector(eCEZoom); }
 
-void CActor::SteadyAim()
+bool CActor::SteadyAim()
 {
     SetZoomAimingMode(true);
 
     float share = 1.f;
     if (const u32 state = MovingState(); state & mcCrouch)
-        share = isActorAccelerated(state, IsZoomAimingMode()) ? 0.85f : 0.7f;
+        share = isActorAccelerated(state, IsZoomAimingMode()) ? g_player_aim->crouched_quick_sway :
+                                                               g_player_aim->crouched_sway;
 
     bool holds_breath = false;
     ForAllActionKeys(kSPRINT_TOGGLE, [&](size_t, int key)
@@ -1054,15 +1120,11 @@ void CActor::SteadyAim()
     {
         conditions().ChangePower(-m_fBreath * conditions().fdelta_time());
         share *= 1.f - conditions().GetPower();
-        if (!m_sndShockEffector)
-        {
-            m_sndShockEffector = xr_new<SndShockEffector>();
-            m_sndShockEffector->Start(this, -0.9f, 0.f);
-        }
     }
 
     if (auto* const sway = smart_cast<CEffectorZoomInertion*>(Cameras().GetCamEffector(eCEZoom)))
         sway->SetParams(m_fZoomInertion * share);
+    return holds_breath;
 }
 
 hud_body CActor::MovesOfHands()
@@ -1134,7 +1196,7 @@ void CActor::shedule_Update(u32 DT)
         return;
     }
 
-    clamp(DT, 0u, 100u);
+    clamp(DT, 0u, g_player->longest_step);
     float dt = float(DT) / 1000.f;
 
     //----------- for E3 -----------------------------
@@ -1173,7 +1235,7 @@ void CActor::shedule_Update(u32 DT)
         // Dropping
         if (b_DropActivated)
         {
-            f_DropPower += dt * 0.1f;
+            f_DropPower += dt * g_player->drop_gathers;
             clamp(f_DropPower, 0.f, 1.f);
         }
         else
@@ -1212,11 +1274,11 @@ void CActor::shedule_Update(u32 DT)
         {
             if (!m_HeavyBreathSnd._feedback())
             {
-                m_HeavyBreathSnd.play_at_pos(this, Fvector().set(0, ACTOR_HEIGHT, 0), sm_Looped | sm_2D);
+                m_HeavyBreathSnd.play_at_pos(this, Fvector().set(0, g_player_voice->height, 0), sm_Looped | sm_2D);
             }
             else
             {
-                m_HeavyBreathSnd.set_position(Fvector().set(0, ACTOR_HEIGHT, 0));
+                m_HeavyBreathSnd.set_position(Fvector().set(0, g_player_voice->height, 0));
             }
         }
         else if (m_HeavyBreathSnd._feedback())
@@ -1226,16 +1288,16 @@ void CActor::shedule_Update(u32 DT)
 
         // -------------------------------
         float bs = conditions().BleedingSpeed();
-        if (bs > 0.6f && g_Alive())
+        if (bs > g_player_troubles->bleeding_from && g_Alive())
         {
             Fvector snd_pos;
-            snd_pos.set(0, ACTOR_HEIGHT, 0);
+            snd_pos.set(0, g_player_voice->height, 0);
             if (!m_BloodSnd._feedback())
                 m_BloodSnd.play_at_pos(this, snd_pos, sm_Looped | sm_2D);
             else
                 m_BloodSnd.set_position(snd_pos);
 
-            float v = bs + 0.25f;
+            float v = bs + g_player_troubles->bleeding_louder;
 
             m_BloodSnd.set_volume(v);
         }
@@ -1247,16 +1309,16 @@ void CActor::shedule_Update(u32 DT)
 
         // -------------------------------
         bs = conditions().GetZoneDanger();
-        if (bs > 0.1f && g_Alive())
+        if (bs > g_player_troubles->danger_from && g_Alive())
         {
             Fvector snd_pos;
-            snd_pos.set(0, ACTOR_HEIGHT, 0);
+            snd_pos.set(0, g_player_voice->height, 0);
             if (!m_DangerSnd._feedback())
                 m_DangerSnd.play_at_pos(this, snd_pos, sm_Looped | sm_2D);
             else
                 m_DangerSnd.set_position(snd_pos);
 
-            float v = bs + 0.25f;
+            float v = bs + g_player_troubles->danger_louder;
 
             m_DangerSnd.set_volume(v);
         }
@@ -1315,7 +1377,8 @@ bool CActor::StartFallRoll(bool debug)
     m_roll_stands = 1.f;
     m_roll_hands.take({.owner = hands::Owner::Roll, .left_item = true, .at_once = true});
     if (g_player_hud)
-        g_player_hud->body_play("item_anm_landing_roll", "anm_roll", m_landing_roll.time);
+        g_player_hud->body_play(
+            g_player_fall_roll->hands.c_str(), g_player_fall_roll->motion.c_str(), m_landing_roll.time);
     // The sound is created here, not in Load: an actor section loaded before the content
     // archives were mounted or without the sound system present kept a dead handle for good.
     if (!m_fall_roll_snd._handle())
@@ -1333,7 +1396,7 @@ BodyPose CActor::RollNow() const
 {
     // A body gathers speed later than the motion has it: palms and feet stay where they were put on the ground all the
     // same. What a wall keeps back is not followed further than that.
-    constexpr float behind_most = 0.3f;
+    const float behind_most = g_player_fall_roll->behind;
     const float share = m_movement.RollShare();
     const auto& boxes = character_physics_support()->movement()->Boxes();
     const auto height = [&boxes](Stance stance) { return boxes[u32(stance)].vMax.y - boxes[u32(stance)].vMin.y; };
@@ -1397,6 +1460,9 @@ bool CActor::use_default_throw_force()
 }
 
 float CActor::missile_throw_force() { return 0.f; }
+
+float CActor::ffGetFov() const { return g_player->sight_fov; }
+float CActor::ffGetRange() const { return g_player->sight_range; }
 
 // HUD
 void CActor::OnHUDDraw(SceneParts& hands)
@@ -1478,8 +1544,7 @@ void CActor::OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy
     if (weapon && inventory_item->m_ItemCurrPlace.type == eItemPlaceSlot)
     {
         weapon->OnZoomOut();
-        if (weapon->GetRememberActorNVisnStatus())
-            weapon->EnableActorNVisnAfterZoom();
+        UncoverNightVision(weapon->ID());
     }
 
     // The next one of the kind takes the place of a grenade; the place of grenades alone is filled with any other as well.
@@ -1495,18 +1560,14 @@ void CActor::OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy
             inventory().Slot(slot, grenade, true, true);
     }
 
-    CArtefact* artefact = smart_cast<CArtefact*>(inventory_item);
-    if (artefact && artefact->m_ItemCurrPlace.type == eItemPlaceBelt)
-        MoveArtefactBelt(artefact, false);
-
     // What the actor lets go of is thrown before his feet.
     if (auto* object = smart_cast<CInventoryItemObject*>(inventory_item);
         object && !just_before_destroy && !object->HasLaunchVelocity())
     {
         Fvector direction = Direction();
-        direction.y = -M_SQRT1_2;
+        direction.y = -g_player->drop_down;
         direction.normalize_safe();
-        object->LaunchWith(direction * 7.0f);
+        object->LaunchWith(direction * g_player->drop_speed);
     }
 }
 
@@ -1517,41 +1578,6 @@ void CActor::OnItemDropUpdate()
     for (auto& it : inventory().m_all)
         if (it->IsInvalid() && !attached(it))
             attach(it);
-}
-
-void CActor::OnItemRuck(CInventoryItem* inventory_item, const SInvItemPlace& previous_place)
-{
-    CInventoryOwner::OnItemRuck(inventory_item, previous_place);
-
-    CArtefact* artefact = smart_cast<CArtefact*>(inventory_item);
-    if (artefact && previous_place.type == eItemPlaceBelt)
-        MoveArtefactBelt(artefact, false);
-}
-
-void CActor::OnItemBelt(CInventoryItem* inventory_item, const SInvItemPlace& previous_place)
-{
-    CInventoryOwner::OnItemBelt(inventory_item, previous_place);
-
-    CArtefact* artefact = smart_cast<CArtefact*>(inventory_item);
-    if (artefact)
-        MoveArtefactBelt(artefact, true);
-}
-
-void CActor::MoveArtefactBelt(const CArtefact* artefact, bool on_belt)
-{
-    VERIFY(artefact);
-
-    if (on_belt)
-    {
-        VERIFY(m_ArtefactsOnBelt.end() == std::find(m_ArtefactsOnBelt.begin(), m_ArtefactsOnBelt.end(), artefact));
-        m_ArtefactsOnBelt.push_back(artefact);
-    }
-    else
-    {
-        auto it = std::remove(m_ArtefactsOnBelt.begin(), m_ArtefactsOnBelt.end(), artefact);
-        VERIFY(it != m_ArtefactsOnBelt.end());
-        m_ArtefactsOnBelt.erase(it);
-    }
 }
 
 void CActor::UpdateArtefactsOnBeltAndOutfit()
@@ -1738,7 +1764,7 @@ float CActor::GetMass()
 bool CActor::is_on_ground()
 {
     // The steps of the parkour are heard by themselves.
-    return !m_act.GoesOn() && character_physics_support()->movement()->Environment() != CPHMovementControl::peInAir;
+    return !m_act.GoesOn() && character_physics_support()->movement()->Environment() != peInAir;
 }
 
 bool CActor::is_ai_obstacle() const
@@ -1826,7 +1852,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
             res /= outfit->m_fPowerLoss;
         }
         else
-            res /= 0.5f;
+            res /= g_player->power_unsuited;
 
         break;
     }

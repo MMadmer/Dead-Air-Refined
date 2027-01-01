@@ -24,7 +24,7 @@ class Phantoms final : public CreaturePart
     xr_vector<u32> m_slots;
     xr_vector<Phantom*> m_copies;
     pcstr m_copy{};
-    size_t m_fewest{1};
+    size_t m_fewest{};
     u32 m_pause{}; // ms
 
     pcstr m_picture{};

@@ -15,7 +15,7 @@ class CWeapon;
 class PersonArms
 {
 public:
-    explicit PersonArms(CAI_Stalker& owner) : m_owner(owner) {}
+    explicit PersonArms(CAI_Stalker& owner);
 
     void reset();
 
@@ -39,7 +39,7 @@ public:
     // The barrel does not come to the point by the turns alone.
     [[nodiscard]] bool aims_in_vain() const { return m_hold == Hold::Barrel && m_patience.lost(); }
     // Something stands in the way of the muzzle for so long that he has to take another place or another pose.
-    [[nodiscard]] bool hindered() const { return m_hindered > .7f; }
+    [[nodiscard]] bool hindered() const;
     [[nodiscard]] const barrel::Angles& turn() const { return m_laying.turn(); }
 
     // He is hit, as hard as a share of what he stands on his feet; and how much of his hold of the weapon that has taken.
@@ -82,8 +82,8 @@ private:
     barrel::Shake m_shake;
     // Since he was struck: how far the barrel has gone from the point, for how long it has been off it.
     float m_thrown{}, m_astray{};
-    float m_distance{1000.f};
-    float m_reach{barrel::still_reach};
+    float m_distance;
+    float m_reach{barrel::g_hold->still_reach};
     float m_frame{}; // the seconds of the last frame: those between the last two poses
     float m_next_watch{};
     float m_hindered{}; // seconds

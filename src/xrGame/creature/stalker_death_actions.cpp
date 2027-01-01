@@ -23,8 +23,21 @@
 #include "creature/movement_manager.h"
 #include "creature/object_handler.h"
 #include "base/inventory_space.h"
+#include "xrCore/Tuning.h"
 
 using namespace StalkerDecisionSpace;
+
+namespace
+{
+// configs\engine\stalker.ltx
+struct DeathData
+{
+    u32 fires_for; // ms
+
+    void Read(const Tuning::Section& in) { in(fires_for, "fires_for"); }
+};
+const Tuning::Table<DeathData> g_death{"engine_stalker_death"};
+} // namespace
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionDead
@@ -49,7 +62,7 @@ bool CStalkerActionDead::fire() const
     if (!object().character_physics_support()->can_drop_active_weapon())
         return (true);
 
-    if (Device.dwTimeGlobal - object().GetLevelDeathTime() > 500)
+    if (Device.dwTimeGlobal - object().GetLevelDeathTime() > g_death->fires_for)
         return (false);
 
     return (true);

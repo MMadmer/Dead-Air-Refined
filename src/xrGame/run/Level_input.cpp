@@ -7,6 +7,7 @@
 #include "object/Level.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrScriptEngine/script_callback_ex.h"
+#include "xrScriptEngine/script_engine.hpp"
 
 #include "player/Actor.h"
 #include "object/seats/Seat.h"
@@ -33,7 +34,6 @@ extern bool g_da_block_all_except_movement;
 
 bool g_bDisableAllInput = false;
 bool g_bDisableAllActions = false;
-extern float g_fTimeFactor;
 
 namespace
 {
@@ -157,6 +157,16 @@ bool is_step_action(EGameActions action)
     return action == kUI_MOVE_LEFT || action == kUI_MOVE_RIGHT || action == kUI_MOVE_UP || action == kUI_MOVE_DOWN;
 }
 
+// A scene of the scripts that keeps the input is told of the press before it is thrown away, and may give the input back:
+// the press is the player's again then. False: the scene has spent it.
+bool scene_passes(EGameActions action)
+{
+    if ((!g_bDisableAllInput && !g_da_block_all_except_movement) || action == kNOTBINDED || Device.Paused())
+        return true;
+    luabind::functor<bool> ask;
+    return !GEnv.ScriptEngine->functor("_G.da_before_refused_press", ask) || ask(static_cast<int>(action));
+}
+
 // The top window takes every press (the debug menu): the scripts' key callbacks ran before the window had the key,
 // so a name typed into its search drew, threw, reloaded and walked through the game's and the mods' hotkeys.
 bool ui_takes_all_input()
@@ -252,8 +262,6 @@ void CLevel::IR_OnMouseMove(float dx, float dy)
 // Обработка нажатия клавиш
 extern bool g_block_pause;
 
-#include "xrScriptEngine/script_engine.hpp"
-
 void CLevel::IR_OnKeyboardPress(int key)
 {
     if (Device.dwPrecacheFrame)
@@ -278,6 +286,8 @@ void CLevel::IR_OnKeyboardPress(int key)
     if (PhotoMode::OpensBy(key))
         return;
     const bool of_window = s_keys[key].window = is_window_button(key);
+    if (!of_window && !scene_passes(_curr))
+        return;
     const bool actionDisabled = is_action_disabled(_curr);
 
     // Presses only: the release of a key held before the scene must still reach the game, or it
@@ -309,8 +319,7 @@ void CLevel::IR_OnKeyboardPress(int key)
 
         if (!g_block_pause)
         {
-            pcstr reason = psActorFlags.test(AF_NO_CLIP) ? "li_pause_key_no_clip" : "li_pause_key";
-            Device.Pause(!Device.Paused(), TRUE, TRUE, reason);
+            Device.TogglePause("pause key");
         }
         return;
     }
@@ -512,7 +521,7 @@ void CLevel::IR_OnTextInput(pcstr text)
 
 void CLevel::IR_OnControllerPress(int key, const ControllerAxisState& state)
 {
-    if (g_bDisableAllInput)
+    if (!scene_passes(GetBindedAction(key)) || g_bDisableAllInput)
         return;
 
     if (is_gamepad_button(key))

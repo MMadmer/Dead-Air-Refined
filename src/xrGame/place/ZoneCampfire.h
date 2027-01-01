@@ -27,6 +27,8 @@ public:
     void turn_on_script();
     void turn_off_script() { ZoneDisable(); }
     bool is_on() const { return m_lit; }
+    // Whether that is out of a save or of an earlier visit to the level; else nobody has seen the fire yet.
+    bool is_remembered() const { return m_remembered; }
     //  Whether lighting this one would take right now. Exported so the NPC scheme that sends a
     //  stalker to light a fire can ask before it sends him, instead of him fiddling with a fire
     //  that will refuse.
@@ -48,13 +50,14 @@ protected:
 private:
     bool fading() const { return m_fire != (m_lit ? 1.f : 0.f); }
     // The flames come up after the kindling has caught, and do not fall at once.
-    bool flames() const { return m_fire > (m_lit ? 2.f / 3.f : 5.f / 6.f); }
+    bool flames() const;
     void put_kindling_out();
     void douse(float seconds);
     //  Nothing solid between the fire and the sky.
     bool under_sky() const;
 
     bool m_lit{ true };
+    bool m_remembered{};
     float m_fire{ 1.f }; // how much of it burns, 0 .. 1
     CParticlesObject* m_kindling{}; // while it is being lit
     //  How long it has been raining on this fire without a break, seconds.

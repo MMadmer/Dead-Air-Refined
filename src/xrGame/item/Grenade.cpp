@@ -22,9 +22,28 @@
 #include "base/inventory_space.h"
 #include "alife/xrServer_Object_Base.h"
 #include "object/entity_alive.h"
+#include "xrCore/Tuning.h"
 
-#define GRENADE_REMOVE_TIME 30000
-const float default_grenade_detonation_threshold_hit = 100;
+namespace
+{
+// What the section of a grenade does not say, by the names it has there, and how much later one of anybody but the player
+// goes off.
+struct GrenadeUsual
+{
+    u32 grenade_remove_time; // milliseconds
+    float detonation_threshold_hit;
+    u32 later_of_others; // milliseconds
+
+    void Read(const Tuning::Section& in)
+    {
+        in(grenade_remove_time, "grenade_remove_time");
+        in(detonation_threshold_hit, "detonation_threshold_hit");
+        in(later_of_others, "later_of_others");
+    }
+};
+const Tuning::Table<GrenadeUsual> g_grenade_usual{"engine_grenade"};
+} // namespace
+
 CGrenade::CGrenade()
 {
     m_destroy_callback.clear();
@@ -46,9 +65,9 @@ void CGrenade::Load(LPCSTR section)
     if (pSettings->line_exist(section, "grenade_remove_time"))
         m_dwGrenadeRemoveTime = pSettings->r_u32(section, "grenade_remove_time");
     else
-        m_dwGrenadeRemoveTime = GRENADE_REMOVE_TIME;
+        m_dwGrenadeRemoveTime = g_grenade_usual->grenade_remove_time;
     m_grenade_detonation_threshold_hit = READ_IF_EXISTS(
-        pSettings, r_float, section, "detonation_threshold_hit", default_grenade_detonation_threshold_hit);
+        pSettings, r_float, section, "detonation_threshold_hit", g_grenade_usual->detonation_threshold_hit);
 }
 
 void CGrenade::Hit(SHit* pHDS)
@@ -70,7 +89,6 @@ bool CGrenade::net_Spawn(CSE_Abstract* DC)
     BoundingBox().getsize(box);
     float max_size = _max(_max(box.x, box.y), box.z);
     box.set(max_size, max_size, max_size);
-    box.mul(3.f);
     CExplosive::SetExplosionSize(box);
     m_thrown = false;
     return ret;
@@ -196,7 +214,7 @@ void CGrenade::Throw()
 
     u32 destroyTime = m_dwDestroyTimeMax;
     if (!m_pInventory->OwnerActor())
-        destroyTime += 1500;
+        destroyTime += g_grenade_usual->later_of_others;
 
     if (pGrenade)
     {

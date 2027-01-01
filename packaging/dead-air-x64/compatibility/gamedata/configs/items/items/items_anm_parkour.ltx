@@ -16,24 +16,19 @@ anm_run_up          = parkour_run_up
 
 ; Of the motions the first that fits is taken: by the way he comes to the obstacle, its height, its thickness and the room.
 [parkour]
+; The amounts stand in [engine_parkour_usual] of configs\engine\parkour.ltx. A line of a module with the same key goes
+; before them.
 enabled             = true
 motions             = parkour_stride_over, parkour_run_step, parkour_vault_over, parkour_vault_onto, parkour_vault_over_high, parkour_vault_onto_high, parkour_step_low, parkour_climb_over, parkour_step_medium, parkour_climb_high, parkour_over_very_high, parkour_run_up, parkour_climb_very_high
 slide               = parkour_slide
 hands               = item_anm_parkour
-run_from            = 3.5        ; metres a second: from here on he comes to it on the run,
-walk_from           = 0.5        ; and from here on he walks to it
 waits               = 0.3        ; seconds: a jump asked for on the run so long before the obstacle waits for it
 steps_by_itself     = 0.42, 0.8  ; an edge of such a height is stepped onto without the key; 0, 0 turns it off
 steps_stamina       = 0.4        ; the share of the stamina such a step costs
-holds_on_from       = 0.45       ; in the air, with the key held, he takes hold of an edge this much over his feet or more
-down_most           = 2.5        ; metres: nobody jumps over what has a deeper fall behind it
 heavy_slower        = 0.3        ; by so much slower goes who carries all he can
 tired_slower        = 0.14       ; and who has no stamina left
 slide_from          = 4.2        ; metres a second
 slide_push          = 1.12       ; the first moment is faster than the run by this
-slide_friction      = 3.1        ; metres a second lost each second on the level
-slide_ends          = 2
-slide_longest       = 2.6        ; seconds, down a slope
 
 ; Each motion: `approach`, `heights` from and to, metres; `deepest`: it goes over what is no thicker, without it he stays on
 ; the top. `top` and `depth`: the obstacle the rows are written for. `speed`: of who comes to it that fast the motion is as

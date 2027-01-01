@@ -1,0 +1,202 @@
+; The minds of mutants: the skills each chooses between, asked from the most important one down. A skill is
+;
+;   <name> = <priority>, <state>[, <condition>]...[, until_done[, <condition to begin>]...]
+;
+; A condition with "!" before it must not hold. The states and the conditions: docs/dead-air/MODDING.md, "The brain of a
+; mutant". The rows of a config for the species, [brain_<species>], go over the ones here.
+;
+; enemy_unseen, hit_within and rested are in ms, sound_nearer in metres, hour in hours of the game.
+
+[engine_mind_bloodsucker]
+drag = 1000, Custom, drags
+busy = 990, none, busy
+vampire = 850, Vampire_Execute, enemy, until_done
+panic = 800, Panic, enemy, afraid
+attack = 700, Attack, enemy
+hit = 600, Hitted, hit
+interest = 500, HearInterestingSound, hears_interesting
+alarm = 400, HearDangerousSound, hears_dangerous
+eat = 300, Eat, corpse, until_done
+rest = 0, Rest
+
+; The pseudogiant as well.
+[engine_mind_boar]
+controlled = 900, Controlled, controlled
+panic = 800, Panic, enemy, afraid
+attack = 700, Attack, enemy
+hit = 600, Hitted, hit
+interest = 500, HearInterestingSound, hears_interesting
+alarm = 400, HearDangerousSound, hears_dangerous
+eat = 300, Eat, corpse, until_done
+rest = 0, Rest
+
+[engine_mind_burer]
+panic = 800, Panic, enemy, afraid
+attack = 700, Attack, enemy
+hit = 600, Hitted, hit_within:10000
+interest = 500, HearInterestingSound, hears_interesting
+alarm = 400, HearDangerousSound, hears_dangerous
+eat = 300, Eat, corpse, until_done
+rest = 0, Rest
+
+; The snork as well.
+[engine_mind_cat]
+panic = 800, Panic, enemy, afraid
+attack = 700, Attack, enemy
+hit = 600, Hitted, hit
+alarm = 500, HearDangerousSound, hears_dangerous
+interest = 400, HearInterestingSound, hears_interesting
+eat = 300, Eat, corpse, until_done
+rest = 0, Rest
+
+[engine_mind_chimera]
+panic = 800, Panic, enemy, afraid
+attack = 700, Attack, enemy
+alarm = 500, HearDangerousSound, hears_dangerous
+interest = 400, HearInterestingSound, hears_interesting
+eat = 300, Eat, corpse, until_done
+rest = 0, Rest
+
+[engine_mind_controller]
+attack = 700, Attack, enemy
+hit = 600, Hitted, hit
+interest = 500, HearInterestingSound, hears_interesting
+alarm = 400, HearDangerousSound, hears_dangerous
+eat = 300, Eat, corpse, until_done
+rest = 0, Rest
+
+[engine_mind_dog]
+controlled = 900, Controlled, controlled
+panic = 800, Panic, engaged, afraid
+attack = 700, Attack, engaged
+hit = 600, Hitted, hit
+interest = 500, HearInterestingSound, hears_interesting
+alarm = 400, HearDangerousSound, hears_dangerous
+busy = 350, none, busy
+eat = 300, Eat, corpse, until_done
+rest = 0, Rest
+
+[engine_mind_flesh]
+controlled = 900, Controlled, controlled
+panic = 800, Panic, enemy, afraid, !hit
+attack = 700, Attack, enemy
+hit = 600, Hitted, hit
+startled = 510, HearDangerousSound, social, hears_interesting, sound_nearer:5
+interest = 500, HearInterestingSound, hears_interesting, !social
+listen = 490, RaiseHead, social, hears_interesting, until_done, rested:8000
+alarm = 400, HearDangerousSound, hears_dangerous, !social
+near_shot = 395, HearDangerousSound, social, hears_dangerous, sound_nearer:60
+far_shot = 390, RaiseHead, social, hears_dangerous, until_done, rested:8000
+eat = 300, Eat, corpse, until_done
+rest = 0, Rest
+
+[engine_mind_fracture]
+panic = 800, Panic, enemy, afraid
+attack = 700, Attack, enemy
+hit = 600, Hitted, hit
+alarm = 500, HearDangerousSound, hears_dangerous
+interest = 400, HearDangerousSound, hears_interesting
+eat = 300, Eat, corpse, until_done
+rest = 0, Rest
+
+[engine_mind_poltergeist]
+attack = 700, Attack_AttackHidden, engaged
+rest = 0, Rest
+
+[engine_mind_pseudodog]
+panic = 800, Panic, enemy, afraid
+attack = 700, Attack, enemy
+hit = 600, Hitted, hit
+interest = 500, HearInterestingSound, hears_interesting
+alarm = 400, HearDangerousSound, hears_dangerous
+eat = 300, Eat, corpse, until_done
+rest = 0, Rest
+
+[engine_mind_psy_dog]
+hide = 850, Attack_Psy, enemy_is_actor, hides
+panic = 800, Panic, enemy, afraid
+attack = 700, Attack, enemy
+hit = 600, Hitted, hit
+interest = 500, HearInterestingSound, hears_interesting
+alarm = 400, HearDangerousSound, hears_dangerous
+eat = 300, Eat, corpse, until_done
+rest = 0, Rest
+
+[engine_mind_tushkano]
+controlled = 900, Controlled, controlled
+panic = 800, Panic, enemy, afraid
+attack = 700, Attack, enemy
+hit = 600, Hitted, hit
+alarm = 500, HearDangerousSound, hears_dangerous, !social
+near_shot = 495, HearDangerousSound, social, hears_dangerous, sound_nearer:60
+far_shot = 490, RaiseHead, social, hears_dangerous, until_done, rested:8000
+startled = 410, HearDangerousSound, social, hears_interesting, sound_nearer:5
+interest = 400, HearDangerousSound, hears_interesting, !social
+listen = 390, RaiseHead, social, hears_interesting, until_done, rested:8000
+eat = 300, Eat, corpse, until_done
+rest = 0, Rest
+
+[engine_mind_zombie]
+busy = 1000, none, busy
+controlled = 900, Controlled, controlled
+attack = 700, Attack, enemy
+interest = 500, HearInterestingSound, hears_interesting
+alarm = 400, HearInterestingSound, hears_dangerous
+eat = 300, Eat, corpse, until_done
+rest = 0, Rest
+
+; The choices below: how it attacks.
+[engine_mind_attack]
+home = 900, Attack_MoveToHomePoint, until_done
+steal = 800, Attack_Steal, until_done, opening
+camp = 700, AttackCamp, until_done, opening
+search = 600, Attack_FindEnemy, enemy_unseen:12000
+flee = 500, Attack_RunAway, until_done, !enemy_is_actor, despondent, rested:10000
+lunge = 400, Attack_RunAttack, !attacks_on_move, runs_attack, until_done, after:Attack_Run
+on_the_run = 300, Attack_OnTheRun, attacks_on_move
+melee = 200, Attack_Melee, until_done
+run = 0, Attack_Run
+
+; And what it does while nothing stirs it.
+[engine_mind_rest]
+task = 900, SmartTerrainTask, until_done
+restrictor = 800, CustomMoveToRestrictor, until_done
+home = 700, Rest_MoveToHomePoint, until_done
+squad_rest = 600, Squad_Rest, rest_ordered
+squad_follow = 500, Squad_RestFollow, follow_ordered
+round = 450, Rest_Round, social, until_done
+stroll = 400, Rest_WalkGraphPoint, strolls
+idle = 0, Rest_Idle
+
+; The round of a day at a home of its own, of those who are about by day. An hour stands before `until_done`: when it is
+; over, so is the stay.
+[engine_mind_round_of_day]
+den = 400, Rest_Den, hour:21-5, until_done, rested:60000
+water = 300, Rest_Water, hour:5-8, until_done, rested:900000
+shelter = 200, Rest_Shelter, hour:12-15, until_done, rested:600000
+carrion = 100, Rest_Carrion, hour:5-21, until_done, rested:600000
+
+; Of those who are about by night.
+[engine_mind_round_of_night]
+den = 400, Rest_Den, hour:6-19, until_done, rested:60000
+water = 300, Rest_Water, hour:19-22, until_done, rested:900000
+carrion = 100, Rest_Carrion, hour:19-6, until_done, rested:600000
+
+; The same of a poltergeist.
+[engine_mind_poltergeist_rest]
+task = 900, SmartTerrainTask, until_done
+restrictor = 800, CustomMoveToRestrictor, until_done
+home = 700, Rest_MoveToHomePoint, until_done
+stroll = 0, Rest_WalkGraphPoint
+
+; The roles in the attack of a pack: <role> = <priority>, <way to the enemy>, nearest | farthest[, <how many>]; the last one
+; is for all that are left.
+[engine_mind_pack]
+lead = 900, front, nearest, 1
+rear = 800, behind, farthest, 1
+flank = 0, ring, nearest
+
+; The minds that make a round at a home of their own.
+[engine_mind_rounds]
+by_day = boar, dog, flesh, pseudodog, pseudogigant, snork ; of the day
+by_night = bloodsucker, burer, cat, chimera, tushkano ; of the night

@@ -4,10 +4,28 @@
 #include "xrInterface/Views/Kit/UIHelper.h"
 
 #include "Common/object_broker.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/AddedActions.h"
 #include "xrUICore/Static/UIPadGlyph.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
+
+namespace
+{
+// configs\engine\item_grid.ltx
+struct QuickRow
+{
+    int least_gap;
+    u32 key_letters;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(least_gap, "least_gap");
+        in(key_letters, "key_letters");
+    }
+};
+const Tuning::Table<QuickRow> g_quick_row{"engine_item_grid_quick"};
+} // namespace
 
 void CUIDragDropReferenceList::Initialize(pcstr labelSection /*= nullptr*/, pcstr translationId /*= nullptr*/,
     CUIXml* uiXml /*= nullptr*/)
@@ -50,7 +68,7 @@ void CUIDragDropReferenceList::Grow(const int slots)
     if (slots <= std::max(cells.x * cells.y, int(AddedActions::OwnQuickSlots)) || cells.y != 1)
         return;
     const int was = size.x + gap.x, step = was * cells.x / slots;
-    const int side = std::min(size.x, step - 2);
+    const int side = std::min(size.x, step - g_quick_row->least_gap);
     if (side <= 0)
         return;
     const int height = size.y * side / size.x;
@@ -170,9 +188,9 @@ void CUIDragDropReferenceList::UpdateLabels()
         return;
     for (const auto& [index, label] : m_labels)
     {
-        // The first key of the action, in two or three letters.
+        // The first key of the action, in a few letters.
         xr_string key = UIHelper::QuickSlotKey(size_t(index), m_translation_id).c_str();
-        key.resize(std::min(key.find(','), std::min<size_t>(key.size(), 3)));
+        key.resize(std::min(key.find(','), std::min<size_t>(key.size(), g_quick_row->key_letters)));
         label->SetText(key.c_str());
     }
 }

@@ -11,7 +11,6 @@ public:
     ~CSoundRender_Scene() override;
 
     void stop_emitters() const override;
-    int pause_emitters(bool pauseState) override;
 
     void set_handler(sound_event* E) override;
 
@@ -31,7 +30,7 @@ public:
         float* vol = nullptr, float* freq = nullptr, Fvector2* range = nullptr, float gain = 1.f,
         const SoundPart& part = {}) override;
 
-    float get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt, float dispersion = 0.2f) override;
+    float get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt) override;
 
 public:
     [[nodiscard]] sound_event* handler() const { return sound_event_handler; }
@@ -47,6 +46,4 @@ private:
 
     sound_mesh::Owned geom_ENV;
     SoundGeometry m_geometry;
-
-    int m_iPauseCounter{ 1 };
 };

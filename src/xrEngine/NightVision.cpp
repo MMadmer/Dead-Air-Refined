@@ -7,6 +7,7 @@
 
 #include "xrPhoto/Look.h"
 #include "xrCore/Text/PathParts.h"
+#include "xrCore/Tuning.h"
 
 CNightVision g_night_vision;
 
@@ -15,6 +16,36 @@ namespace
 constexpr pcstr config_file = "dead_air_x64_night_vision.ltx";
 constexpr pcstr config_mask = "night_vision_*.ltx";
 constexpr pcstr interference_section = "interference";
+
+struct NightVisionEases
+{
+    float on, off, disturbed, lowest;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(on, "on", EPS);
+        in(off, "off", EPS);
+        in(disturbed, "disturbed", EPS);
+        in(lowest, "lowest");
+    }
+};
+const Tuning::Table<NightVisionEases> g_night_vision_eases{"engine_night_vision"};
+
+// A device whose section in the table of the devices says nothing of these.
+struct SilentNightVision
+{
+    CNightVision::SLook look;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(look.gain, "gain");
+        in(look.limit, "limit");
+        in(look.noise, "noise");
+        in(look.vignette, "vignette");
+        in(look.halo, "halo");
+    }
+};
+const Tuning::Table<SilentNightVision> g_silent_night_vision{"engine_night_vision_silent"};
 
 xr_string effect_key(pcstr effect)
 {
@@ -41,7 +72,7 @@ void CNightVision::Read(const CInifile& ini)
         }
 
         // A later file may say only what it changes of a device.
-        SLook& look = m_looks[effect_key(name)];
+        SLook& look = m_looks.try_emplace(effect_key(name), g_silent_night_vision->look).first->second;
         ini.read_if_exists(look.gain, name, "gain");
         ini.read_if_exists(look.tint, name, "tint");
         ini.read_if_exists(look.colour, name, "colour");
@@ -121,12 +152,12 @@ const CNightVision::SState& CNightVision::Current()
     const float level = worn ? m_worn_factor : 0.f;
     if (worn)
         m_state.look = m_worn;
-    m_state.level += (level - m_state.level) * ease(level > m_state.level ? 0.35f : 0.15f);
-    if (m_state.level < 0.004f)
+    m_state.level += (level - m_state.level) * ease(level > m_state.level ? g_night_vision_eases->on : g_night_vision_eases->off);
+    if (m_state.level < g_night_vision_eases->lowest)
         m_state.level = 0.f;
 
     const float disturbed = m_disturbed_frame && m_disturbed_frame + 1 >= Device.dwFrame ? m_disturbed : 0.f;
-    m_state.disturbance += (disturbed * m_state.look.disturbance - m_state.disturbance) * ease(0.3f);
+    m_state.disturbance += (disturbed * m_state.look.disturbance - m_state.disturbance) * ease(g_night_vision_eases->disturbed);
     m_state.gain = std::pow(m_state.look.gain, m_state.level);
     return m_state;
 }

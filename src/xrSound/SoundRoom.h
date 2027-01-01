@@ -33,7 +33,7 @@ struct SoundRoom
     [[nodiscard]] bool like(const SoundRoom& other) const;
 
     // How much of a sound this far away is heard from the room, against what comes straight and in shares of the most.
-    static constexpr float SHARE_MOST = 2.f;
+    [[nodiscard]] static float share_most();
     [[nodiscard]] float share(float distance) const;
 };
 
@@ -42,10 +42,8 @@ struct SoundRoom
 class SoundRoomProbe
 {
 public:
-    static constexpr u32 RAYS = 64;
-
     void begin(const Fvector& at, u32 seed);
-    [[nodiscard]] bool running() const { return m_done < RAYS; }
+    [[nodiscard]] bool running() const;
     [[nodiscard]] const Fvector& at() const { return m_at; }
     // Returns how many rays it took.
     u32 step(const SoundGeometry& geometry, const SoundAir& air, u32 rays);
@@ -57,7 +55,7 @@ public:
 private:
     Fvector m_at{};
     Pcg32 m_random{ 1 };
-    u32 m_done{ RAYS };
+    u32 m_done{ u32(-1) }; // rays; before it has begun there are none to take
 
     // Energies are against what is heard straight a metre from the source.
     SoundBands m_early, m_late, m_last;
@@ -100,7 +98,6 @@ public:
 
 private:
     static constexpr u32 KEPT = 96;
-    static constexpr float CELL = 4.f; // metres
 
     struct Cell
     {

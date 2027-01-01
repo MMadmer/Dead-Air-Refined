@@ -1,0 +1,31 @@
+; The scenes the hands of the player act out for the scripts: the backpack with the inventory, a thing picked up, a thing
+; put on.
+
+[engine_hand_scenes]
+weapon_goes = 600             ; milliseconds a weapon is put away in when its own motion has no length
+weapon_gone = 80              ; milliseconds after it until the hands are taken for empty
+begins_after = 0.05           ; seconds from the deed until it is first looked whether its scene may begin
+
+; The backpack is in the hands for as long as the inventory or the trade is open.
+[engine_backpack_scene]
+scene = da_backpack_hud       ; of a backpack without one of its own, da_backpack_<its section>_hud
+motion = 1200                 ; milliseconds a motion is taken for whose length is not known
+window_comes = 400            ; milliseconds after the window is asked for: until then it is not taken for closed again
+window_waited = 1500          ; milliseconds: a window that has not come by then counts as closed
+hands_waited = 4000           ; milliseconds the hands may stay busy before the window opens without the scene
+sound_until = 0.05            ; of the taking out: a scene that begins later than there has no sound
+
+; A thing taken from the ground.
+[engine_pickup_scene]
+scene = da_pickup_hud         ; what the hands play
+motion = 1100                 ; milliseconds it is taken for when its length is not known
+
+; A thing put on. One with a scene of its own has it in da_wear_<its section>_hud.
+[engine_wear_scene]
+outfit = da_wear_outfit_real_hud ; of an outfit without one of its own
+outfit_stand_in = da_wear_outfit_hud ; of an outfit when that one is not there either
+helmet_stand_in = da_wear_helmet_hud ; the same for a helmet
+backpack_stand_in = da_wear_backpack_hud ; the same for a backpack
+motion = 1500                 ; milliseconds it is taken for when its length is not known
+weapon_waited = 800           ; milliseconds longer than it is put away in, for a weapon that does not leave the hands
+scene_waited = 2000           ; milliseconds longer than that, for a scene of somebody else to end

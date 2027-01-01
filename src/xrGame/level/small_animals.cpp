@@ -6,6 +6,7 @@
 
 #include "base/ai_space.h"
 #include "level/da_ai.h"
+#include "level/da_water_impact.h"
 #include "level/Level_Bullet_Manager.h"
 #include "object/entity_alive.h"
 #include "object/Level.h"
@@ -13,6 +14,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrCDB/xr_area.h"
 #include "xrCommon/xr_fnv.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/EffectStage.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/env/EnvironmentFrame.h"
@@ -23,19 +25,38 @@
 
 namespace
 {
-constexpr u32 a_second = 1000, between_frights = 250; // ms
+// configs\engine\small_animals.ltx
+struct AnimalSearch
+{
+    u32 looks_every, frights_every, tried;
+    float camera_moved, sight, view, place_over, deserted, body_moved;
+    float from_over, sky_over, bank, wood;
+    float closed_in; // the high cover at or below which the AI takes a node for indoors
+
+    void Read(const Tuning::Section& in)
+    {
+        in(looks_every, "looks_every");
+        in(frights_every, "frights_every");
+        in(tried, "tried");
+        in(camera_moved, "camera_moved");
+        in(sight, "sight");
+        in(view, "view");
+        in(place_over, "place_over");
+        in(deserted, "deserted");
+        in(body_moved, "body_moved");
+        in(from_over, "from_over");
+        in(sky_over, "sky_over");
+        in(bank, "bank");
+        in(wood, "wood");
+        in.beside("engine_npc_tactics")(closed_in, "indoor_cover_max");
+    }
+};
+const Tuning::Table<AnimalSearch> g_animal_search{"engine_small_animals_search"};
+
 constexpr float game_minute = 60'000, game_hour = 3'600'000; // ms
 // A cell is looked over by a grid of points, so that a nook wider than three metres is not missed; the order is its own.
 constexpr u32 points_along = 12, points_in_cell = points_along * points_along;
 constexpr u32 between_points = 89; // has no common divisor with their number
-constexpr u32 most_tried = 4; // places of a cell that suit
-// Metres of our own.
-constexpr float looks_anew = 8; // the way the camera goes between two searches of the cells
-constexpr float sight = 30; // nearer than this no flock appears before the player's eyes
-constexpr float deserted = 8; // nobody is so near to where one appears
-constexpr float body_moved = 15;
-// The high cover at or below which the AI takes a node for indoors ("indoor_cover_max" of [ai_tactics]).
-constexpr float closed_in = 0.35f;
 
 effects::Player& crowd_player() { return g_pGamePersistent->Effects().player(); }
 ALife::_TIME_ID minutes_of_game(const float count) { return ALife::_TIME_ID(count * game_minute); }
@@ -99,16 +120,16 @@ void SmallAnimals::Update()
         return;
     if (now >= m_next_second)
     {
-        m_next_second = now + a_second;
+        m_next_second = now + g_animal_search->looks_every;
         const bool changed = Weigh();
         Tend();
         Gather();
-        if (changed || m_looked_from.distance_to_sqr(Device.vCameraPosition) > looks_anew * looks_anew)
+        if (changed || m_looked_from.distance_to_sqr(Device.vCameraPosition) > _sqr(g_animal_search->camera_moved))
             Scout();
     }
     if (now >= m_next_fright)
     {
-        m_next_fright = now + between_frights;
+        m_next_fright = now + g_animal_search->frights_every;
         Frighten();
     }
     if (!m_looks.empty())
@@ -154,7 +175,7 @@ void SmallAnimals::Tend()
         if (flock.leaves)
             continue;
         const CEntityAlive* const body = flock.body == no_body ? nullptr : Level().m_Carrion.find(flock.body);
-        const bool has_body = flock.body == no_body || (body && body->Position().distance_to(flock.place) < body_moved);
+        const bool has_body = flock.body == no_body || (body && body->Position().distance_to(flock.place) < g_animal_search->body_moved);
         if (has_body && m_kinds[flock.kind].may && Device.vCameraPosition.distance_to(flock.place) < kind_of(flock).reach())
             continue;
         flock.leaves = true;
@@ -181,7 +202,8 @@ void SmallAnimals::Gather()
                 return;
             Animals::Drawn drawn{one.hash, body.ID()};
             const u32 key = drawn.next();
-            if (drawn.share() < kind.chance && !IsTaken(key) && kind.likes(env::frame().UnderSky({place.x, place.y + 1.f, place.z})))
+            if (drawn.share() < kind.chance && !IsTaken(key) &&
+                kind.likes(env::frame().UnderSky({place.x, place.y + g_animal_search->sky_over, place.z})))
                 Begin(i, key, place, body.ID());
         });
     }
@@ -211,15 +233,17 @@ void SmallAnimals::LookInto(const Look& look)
     const CLevelGraph* const graph = ai().get_level_graph();
     if (!graph || !one.may || !HasRoom(look.kind))
         return;
+    const AnimalSearch& search = *g_animal_search;
+    const float side = Animals::Cell::side();
     const Fvector& eye = Device.vCameraPosition;
     const Animals::Cell cell{m_level, one.hash, one.kind.hours.round_of(double(Level().GetGameTime()) / game_hour), look.x, look.z};
     Animals::Drawn points = cell.points();
     const u32 first = points.next() % points_in_cell;
-    for (u32 i = 0, tried = 0; i < points_in_cell && tried < most_tried; ++i)
+    for (u32 i = 0, tried = 0; i < points_in_cell && tried < search.tried; ++i)
     {
         const u32 point = (first + i * between_points) % points_in_cell;
         const float x = (float(point % points_along) + points.share()) / points_along, z = (float(point / points_along) + points.share()) / points_along;
-        const Fvector above{(float(look.x) + x) * Animals::Cell::side, eye.y + 2.f, (float(look.z) + z) * Animals::Cell::side};
+        const Fvector above{(float(look.x) + x) * side, eye.y + search.from_over, (float(look.z) + z) * side};
         const u32 node = graph->valid_vertex_position(above) ? graph->vertex_id(above) : u32(-1);
         if (!graph->valid_vertex_id(node))
             continue;
@@ -238,10 +262,11 @@ void SmallAnimals::LookInto(const Look& look)
 
 bool SmallAnimals::Suits(const Animals::Kind& kind, const u32 node, const Fvector& place) const
 {
-    if (kind.where == Animals::Where::Nook && ai().level_graph().vertex_high_cover(node) > closed_in)
+    const AnimalSearch& search = *g_animal_search;
+    if (kind.where == Animals::Where::Nook && ai().level_graph().vertex_high_cover(node) > search.closed_in)
         return false;
     const env::EnvironmentFrame& around = env::frame();
-    const bool under_sky = around.UnderSky({place.x, place.y + 1.f, place.z});
+    const bool under_sky = around.UnderSky({place.x, place.y + search.sky_over, place.z});
     if (!kind.likes(under_sky))
         return false;
     switch (*kind.where)
@@ -249,19 +274,21 @@ bool SmallAnimals::Suits(const Animals::Kind& kind, const u32 node, const Fvecto
     case Animals::Where::WaterEdge:
     {
         const env::WaterMap& water = *around.water.map;
-        return water.SurfaceAt(place) == -flt_max && std::abs(water.ShoreDistance(place)) <= 2.f && water.IceAt(place) < 0.5f;
+        return water.SurfaceAt(place) == -flt_max && std::abs(water.ShoreDistance(place)) <= search.bank &&
+            water.IceAt(place) < g_water_response->ice;
     }
-    case Animals::Where::Wood: return under_sky && env::feedback().green >= 0.5f;
+    case Animals::Where::Wood: return under_sky && env::feedback().green >= search.wood;
     default: return true;
     }
 }
 
 bool SmallAnimals::IsHidden(const Fvector& place) const
 {
+    const AnimalSearch& search = *g_animal_search;
     const Fvector& eye = Device.vCameraPosition;
-    Fvector way = Fvector{place.x, place.y + 0.3f, place.z}.sub(eye);
+    Fvector way = Fvector{place.x, place.y + search.place_over, place.z}.sub(eye);
     const float distance = way.magnitude();
-    if (distance >= sight || way.dotproduct(Device.vCameraDirection) < distance * 0.5f)
+    if (distance >= search.sight || way.dotproduct(Device.vCameraDirection) < distance * search.view)
         return true;
     way.mul(1.f / std::max(distance, 0.01f));
     return Level().ObjectSpace.RayTest(eye, way, distance, collide::rqtStatic, nullptr, nullptr);
@@ -269,7 +296,7 @@ bool SmallAnimals::IsHidden(const Fvector& place) const
 
 bool SmallAnimals::IsDeserted(const Fvector& place)
 {
-    Level().ObjectSpace.GetNearest(m_near, place, deserted, nullptr);
+    Level().ObjectSpace.GetNearest(m_near, place, g_animal_search->deserted, nullptr);
     return std::ranges::none_of(m_near, [](IGameObject* const object) {
         const CEntityAlive* const creature = object->cast_entity_alive();
         return creature && creature->g_Alive();

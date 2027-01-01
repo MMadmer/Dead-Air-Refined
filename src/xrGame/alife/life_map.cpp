@@ -15,6 +15,7 @@
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
 #include "xrCore/LocatorAPI.h"
 #include "xrCore/Threading/TaskManager.hpp"
+#include "xrCore/Tuning.h"
 #include "xrCore/xr_ini.h"
 
 #include <cmath>
@@ -30,12 +31,24 @@ using life::none;
 using life::SeatKind;
 namespace Kinds = life::Kinds;
 
-constexpr float at_a_place = 100.f;     // metres: who is no farther stands there
-constexpr float by_a_passage = 150.f;   // from the way out of a level to the terrain that receives
-constexpr float by_a_field = 250.f;     // from an anomalous zone to the terrain whose artefacts it bears
-constexpr float watches_over = 300.f;   // from a base or a passage to its outpost
-constexpr float shortest_step = 100.f;  // from level to level, whatever the compiled graph has
-constexpr float longest_step = 600.f;
+// configs\engine\life_terrains.ltx
+struct Terrains
+{
+    float stands_at, receives, bears, watches;
+    Fvector2 between_levels;
+    u32 as_hard;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(stands_at, "stands_at", 0);
+        in(receives, "receives", 0);
+        in(bears, "bears", 0);
+        in(watches, "watches", 0);
+        in(between_levels, "between_levels", 1, 65534);
+        in(as_hard, "as_hard");
+    }
+};
+const Tuning::Table<Terrains> g_terrains{"engine_life_terrains"};
 
 Index nearest(const life::Map& map, const Index level, const Fvector& position, const float reach)
 {
@@ -137,7 +150,8 @@ private:
                     continue;
                 const bool leaves = graph.vertex(to)->level_id() != from.level_id();
                 m_map.edges.push_back({ Index(to),
-                    metres(leaves ? std::clamp(edge->distance(), shortest_step, longest_step) : edge->distance()) });
+                    metres(leaves ? std::clamp(edge->distance(),
+                        g_terrains->between_levels.x, g_terrains->between_levels.y) : edge->distance()) });
             }
             vertex.edges = u16(m_map.edges.size() - vertex.first_edge);
         }
@@ -272,12 +286,12 @@ private:
             }
             else if (smart_cast<const CSE_ALifeLevelChanger*>(object))
             {
-                const Index place = nearest(m_map, level, object->o_Position, by_a_passage);
+                const Index place = nearest(m_map, level, object->o_Position, g_terrains->receives);
                 if (place != none && std::ranges::find(m_passages, place) == m_passages.end())
                     m_passages.push_back(place);
             }
             else if (object->m_ini_string.size() && strstr(object->m_ini_string.c_str(), "[anomal_zone]"))
-                add(nearest(m_map, level, object->o_Position, by_a_field), Kinds::Field);
+                add(nearest(m_map, level, object->o_Position, g_terrains->bears), Kinds::Field);
         }
     }
 
@@ -349,7 +363,7 @@ private:
                     const life::Place& near_it = m_map.places[other];
                     if (!important(Index(other)) || (other == i && !std::ranges::contains(m_passages, Index(i))) ||
                         position.distance_to_sqr(Fvector{ near_it.x, near_it.y, near_it.z }) >
-                            watches_over * watches_over)
+                            g_terrains->watches * g_terrains->watches)
                         continue;
                     add(Index(i), Kinds::Outpost);
                     break;
@@ -473,7 +487,6 @@ private:
     // The centre is, among the hardest levels, the one that lies the farthest from where the inexperienced are.
     void measure_from_centre()
     {
-        constexpr u32 as_hard = 10;
         const size_t count = m_map.levels.size();
         if (!count)
             return;
@@ -485,7 +498,7 @@ private:
         u64 farthest = 0;
         for (size_t i = 0; i < count; ++i)
         {
-            if (m_map.levels[i].hardness + as_hard < hardest)
+            if (m_map.levels[i].hardness + g_terrains->as_hard < hardest)
                 continue;
             u64 sum = 0;
             for (size_t from = 0; from < count; ++from)
@@ -517,7 +530,9 @@ void Workers::go(const size_t count, const void* const context, Run* const run)
 
 Index PlaceAt(const life::Map& map, const Index vertex, const Fvector& position)
 {
-    return vertex < map.vertices.size() ? nearest(map, map.vertices[vertex].level, position, at_a_place) : none;
+    return vertex < map.vertices.size() ?
+        nearest(map, map.vertices[vertex].level, position, g_terrains->stands_at) :
+        none;
 }
 
 std::shared_ptr<const life::Map> Build(const life::Rules& rules) { return Builder(rules).run(); }

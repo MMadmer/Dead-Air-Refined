@@ -9,9 +9,24 @@
 
 namespace
 {
-constexpr float patience = 0.2f; // s, before it turns to fall on its feet
-constexpr float turning_rate = 10.f; // radians a second
-constexpr float under_foot = 0.25f; // of the surface under the foot against one across the way
+// configs\engine\on_feet.ltx
+struct OnFeetCling
+{
+    float patience, turns, under_foot;
+    float feels_with, feels_under, feels_back; // radii of the foot
+
+    void Read(const Tuning::Section& in)
+    {
+        in(patience, "patience", 0.f);
+        in(turns, "turns", 0.f);
+        in(under_foot, "under_foot");
+        in(feels_with, "feels_with", 0.01f);
+        in(feels_under, "feels_under", 0.f);
+        in(feels_back, "feels_back", 0.f);
+    }
+};
+const Tuning::Table<OnFeetCling> g_on_feet_cling{"engine_on_feet_cling"};
+
 constexpr Fvector world_up{0.f, 1.f, 0.f};
 } // namespace
 
@@ -31,7 +46,7 @@ void CPHCharacter::Cling()
     Fvector up = world_up;
     if (!m_clings || FindSurface(up))
         m_let_go = 0.f;
-    else if (m_let_go < patience)
+    else if (m_let_go < g_on_feet_cling->patience)
     {
         m_let_go += fixed_step;
         return;
@@ -43,13 +58,14 @@ void CPHCharacter::Cling()
 // stands at, and the surface goes on under the foot or back beneath it.
 bool CPHCharacter::FindSurface(Fvector& normal) const
 {
+    const OnFeetCling& cling = *g_on_feet_cling;
     const Fvector way = Will().normalize_safe();
     float least = flt_max;
     for (const Contact& contact : m_held)
     {
         if (contact.loose || contact.zone == Zone::head)
             continue;
-        const float worth = contact.normal.dotproduct(way) - m_frame.height(contact.normal) * under_foot;
+        const float worth = contact.normal.dotproduct(way) - m_frame.height(contact.normal) * cling.under_foot;
         if (worth < least)
         {
             least = worth;
@@ -61,15 +77,15 @@ bool CPHCharacter::FindSurface(Fvector& normal) const
     if (JumpState())
         return false;
 
-    const float slim = m_radius / 2.f;
+    const float slim = m_radius * cling.feels_with;
     Solver::Touch met;
-    bool found = m_walker->feel(m_center, Fvector().mul(m_frame.up, -2.f * m_radius), slim, met);
+    bool found = m_walker->feel(m_center, Fvector().mul(m_frame.up, -cling.feels_under * m_radius), slim, met);
     if (!found)
     {
-        Fvector beneath = Fvector().mad(m_center, m_frame.up, -2.f * m_radius);
+        Fvector beneath = Fvector().mad(m_center, m_frame.up, -cling.feels_under * m_radius);
         const Fvector goes = m_frame.flat(Borne(m_frame.velocity));
         const Fvector ahead = goes.square_magnitude() > EPS ? Fvector().normalize(goes) : m_frame.forward;
-        found = m_walker->feel(beneath.mad(ahead, slim), Fvector().mul(ahead, -3.f * m_radius), slim, met);
+        found = m_walker->feel(beneath.mad(ahead, slim), Fvector().mul(ahead, -cling.feels_back * m_radius), slim, met);
     }
     if (found)
         normal = met.normal;
@@ -79,7 +95,7 @@ bool CPHCharacter::FindSurface(Fvector& normal) const
 // About the middle of the foot, which stays where it is.
 void CPHCharacter::TurnUp(const Fvector& up)
 {
-    const float most = turning_rate * fixed_step;
+    const float most = g_on_feet_cling->turns * fixed_step;
     const Fvector was = m_frame.up;
     const float cosine = was.dotproduct(up);
     Fvector turned = up;

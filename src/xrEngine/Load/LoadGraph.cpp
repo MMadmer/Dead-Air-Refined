@@ -3,6 +3,7 @@
 #include "stdafx.h"
 
 #include "LoadGraph.h"
+#include "LoadingPace.h"
 
 #include "xrCore/Cpu.h"
 #include "xrCore/Prof.h"
@@ -15,11 +16,6 @@ namespace xray::load
 {
 namespace
 {
-// The loading screen moves about so often while the main line waits.
-constexpr std::chrono::milliseconds DRAW_EVERY{33};
-// What is worth a line of the report, in microseconds.
-constexpr u64 WORTH_TELLING = 10'000;
-
 xr_string called(pcstr name) { return xr_string("'") + name + "'"; }
 } // namespace
 
@@ -228,7 +224,7 @@ void Graph::await(const u16 index)
             continue;
         }
         R_ASSERT3(m_under_way, "The loading stands: nobody does what a step needs", m_entries[index].step.name);
-        m_changed.wait_for(lock, DRAW_EVERY);
+        m_changed.wait_for(lock, std::chrono::milliseconds(g_loading_pace->draw_every));
         lock.unlock();
         m_screen.draw();
         lock.lock();
@@ -336,7 +332,7 @@ xr_vector<xr_string> Graph::report() const
         const u64 stood = entry.come ? entry.from - entry.come : 0;
         (entry.step.lane == Lane::Main ? on_line : beside) += took;
         waited += stood;
-        if (std::max(took, stood) >= WORTH_TELLING)
+        if (std::max(took, stood) >= g_loading_pace->worth_telling)
             told.push_back(&entry);
     }
     std::ranges::stable_sort(told, {}, [](const Entry* entry) { return entry->come ? entry->come : entry->from; });
@@ -373,7 +369,7 @@ xr_vector<xr_string> Graph::report() const
             if (!m_entries[other].passed && m_entries[other].till <= till && (last == NONE || m_entries[other].till > m_entries[last].till))
                 last = other;
         const u64 from = last == NONE ? m_began : m_entries[last].till;
-        if (till - from >= WORTH_TELLING)
+        if (till - from >= g_loading_pace->worth_telling)
         {
             xr_sprintf(line, "%s %u ms", entry.step.name, ms(till - from));
             way.emplace_back(line);

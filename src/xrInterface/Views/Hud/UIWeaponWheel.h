@@ -40,7 +40,6 @@ public:
 
 private:
     static constexpr size_t Places = size_t(ui::WheelSlot::Count);
-    static constexpr int Rounds = 100; // ticks at the most
 
     void Close();
     void Select(int place);
@@ -57,9 +56,9 @@ private:
     ui::Binder m_binder;
 
     // units of 768 lines
-    float m_outer{290.f}, m_inner{152.f}, m_cell_side{41.f};
-    float m_dead{0.45f}, m_hold{0.18f};
-    float m_slowest{0.25f};
+    float m_outer{}, m_inner{}, m_cell_side{};
+    float m_dead{}, m_hold{};
+    float m_slowest{};
     float m_share{};
     float m_ring{}, m_spoke{};
 

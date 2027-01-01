@@ -32,10 +32,11 @@ extern TASK_ID g_active_task_id[eTaskTypeCount];
 class CGameTask;
 struct SGameTaskKey : public ISerializable, public IPureDestroyableObject
 {
-    TASK_ID task_id;
-    CGameTask* game_task;
-    SGameTaskKey(const TASK_ID& t_id) : task_id(t_id), game_task(nullptr){};
-    SGameTaskKey() : task_id(nullptr), game_task(nullptr){};
+    CGameTask* game_task{};
+    SGameTaskKey() = default;
+    explicit SGameTaskKey(CGameTask* task) : game_task(task) {}
+
+    const TASK_ID& task_id() const; // of the task itself
 
     virtual void save(IWriter& stream);
     virtual void load(IReader& stream);

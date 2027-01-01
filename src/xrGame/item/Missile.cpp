@@ -12,8 +12,7 @@
 #include "object/CharacterPhysicsSupport.h"
 #include "item/Inventory.h"
 #include "xrEngine/IGame_Persistent.h"
-
-#define PLAYING_ANIM_TIME 10000
+#include "item/thrown_data.h"
 
 #include "xrUICore/ProgressBar/UIProgressShape.h"
 #include "xrUICore/XML/UIXmlInitBase.h"
@@ -570,7 +569,8 @@ void CMissile::activate_physic_shell()
         float fi, teta, r;
         fi = ::Random.randF(0.f, 2.f * M_PI);
         teta = ::Random.randF(0.f, M_PI);
-        r = ::Random.randF(2.f * M_PI, 3.f * M_PI);
+        const Fvector2& turns = g_thrown_things->spin;
+        r = ::Random.randF(turns.x * 2.f * M_PI, turns.y * 2.f * M_PI);
         float rxy = r * _sin(teta);
         a_vel.set(rxy * _cos(fi), rxy * _sin(fi), r * _cos(teta));
     }

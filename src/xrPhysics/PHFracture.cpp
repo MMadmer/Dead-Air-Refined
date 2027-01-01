@@ -6,12 +6,9 @@
 #include "PHShell.h"
 #include "PHWorld.h"
 #include "Solver/SolverWorld.h"
-#include "console_vars.h"
 
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
-
-static const float torque_factor = 10000000.f;
 
 void CPHFracturesHolder::ApplyImpactsToElement(CPHElement* E)
 {
@@ -264,7 +261,7 @@ bool CPHFracture::Update(const CPHElement& element, const xr_vector<SPHHold>& ho
     {
         Fvector force;
         to_body.transform_dir(force, impact.force);
-        force.mul(ph_console::phRigidBreakWeaponFactor);
+        force.mul(g_breaking->hits);
         (in_second(impact.geom) ? second : first).bear(Fvector().add(impact.point, whole.center), force);
     }
     Fvector weight;
@@ -277,7 +274,7 @@ bool CPHFracture::Update(const CPHElement& element, const xr_vector<SPHHold>& ho
     const Fvector break_torque =
         Fvector().sub(m_secondM.about(whole.center).torque_for(whole.turned_by(first.torque)),
             m_firstM.about(whole.center).torque_for(whole.turned_by(second.torque)));
-    if (break_torque.magnitude() * ph_console::phBreakCommonFactor > m_break_torque * torque_factor)
+    if (break_torque.magnitude() * g_breaking->felt > m_break_torque * g_breaking->turn_strength)
     {
         m_breaked = true;
         return m_breaked;
@@ -288,7 +285,7 @@ bool CPHFracture::Update(const CPHElement& element, const xr_vector<SPHHold>& ho
                                     .mul(first.force, m_secondM.amount)
                                     .mad(second.force, -m_firstM.amount)
                                     .mul(1.f / whole.amount);
-    if (m_break_force < break_force.magnitude() * ph_console::phBreakCommonFactor)
+    if (m_break_force < break_force.magnitude() * g_breaking->felt)
         m_breaked = true;
     return m_breaked;
 }

@@ -184,13 +184,13 @@ TEST(decal, past_the_budget_the_oldest_goes)
 {
     DecalMarks marks;
     const auto place = [](u32 i) { return Fvector().set(float(i), 0.f, 0.f); };
-    for (u32 i = 0; i < DecalMarks::kBudget; ++i)
+    for (u32 i = 0; i < g_mark_rules->budget; ++i)
         marks.add(mark_at(place(i)), place(i));
     // The first is made again and is young.
     marks.add(mark_at(place(0)), place(0));
     for (u32 i = 0; i < 100; ++i)
-        marks.add(mark_at(place(DecalMarks::kBudget + i)), place(DecalMarks::kBudget + i));
-    CHECK(marks.size() == DecalMarks::kBudget, "%u", marks.size());
+        marks.add(mark_at(place(g_mark_rules->budget + i)), place(g_mark_rules->budget + i));
+    CHECK(marks.size() == g_mark_rules->budget, "%u", marks.size());
     u32 old = 0, first = 0;
     for (u32 i = 0; i < marks.size(); ++i)
     {

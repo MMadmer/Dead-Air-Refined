@@ -112,7 +112,6 @@ public:
 private:
     IC void setup_head_speed(stalker_movement_params& movement_params);
     void add_velocity(int mask, float linear, float compute_angular, float angular);
-    IC void add_velocity(int mask, float linear, float compute_angular);
     IC void setup_body_orientation();
     void init_velocity_masks();
     void setup_movement_params(stalker_movement_params& movement_params);

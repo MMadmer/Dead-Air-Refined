@@ -1,6 +1,7 @@
-local MIN_RELEASE_DISTANCE = 5625
-local BODY_MAX_COUNT = 5
-local STAY_TIME = 180000
+local RELEASED_BEYOND = system_ini():r_float("engine_bodies", "released_beyond")
+local MIN_RELEASE_DISTANCE = RELEASED_BEYOND * RELEASED_BEYOND
+local BODY_MAX_COUNT = system_ini():r_u32("engine_bodies", "kept_near")
+local STAY_TIME = system_ini():r_float("engine_bodies", "lies_at_least") * 1000
 
 local RB_manager
 
@@ -65,12 +66,22 @@ function Crelease_body:add_corpse(obj)
 	if not id or not self:can_release(obj) then
 		return false
 	end
-	if not self.release_objects_table[id] then
-		self.release_objects_table[id] = {name = obj:name(), clsid = obj:clsid()}
-		self.size = self.size + 1
-		return true
+	return self:take_handle(id, {name = obj:name(), clsid = obj:clsid()})
+end
+
+-- `size` is the count of the table: both change here and in drop_handle alone.
+function Crelease_body:take_handle(id, handle)
+	if self.release_objects_table[id] then
+		return false
 	end
-	return false
+	self.release_objects_table[id] = handle
+	self.size = self.size + 1
+	return true
+end
+
+function Crelease_body:drop_handle(id)
+	self.release_objects_table[id] = nil
+	self.size = math.max(0, self.size - 1)
 end
 
 function Crelease_body:moving_dead_body(obj, net_spawn)
@@ -78,11 +89,6 @@ function Crelease_body:moving_dead_body(obj, net_spawn)
 		self:clear()
 	end
 	self:add_corpse(obj)
-end
-
-local function erase_handle(manager, id)
-	manager.release_objects_table[id] = nil
-	manager.size = math.max(0, manager.size - 1)
 end
 
 function Crelease_body:clear(all, distance)
@@ -105,17 +111,17 @@ function Crelease_body:clear(all, distance)
 		local valid = se_obj and se_obj:name() == handle.name and se_obj:clsid() == handle.clsid
 		valid = valid and (IsStalker(nil, se_obj:clsid()) or IsMonster(nil, se_obj:clsid())) and not se_obj:alive()
 		if not valid then
-			erase_handle(self, id)
+			self:drop_handle(id)
 		elseif get_object_story_id(id) then
-			erase_handle(self, id)
+			self:drop_handle(id)
 		elseif all then
 			safe_release_manager.release(se_obj)
-			erase_handle(self, id)
+			self:drop_handle(id)
 		elseif actor_position:distance_to_sqr(se_obj.position) >= distance then
 			local object = level.object_by_id(id)
 			if object and time_global() - object:death_time() > STAY_TIME and self:can_release(object) then
 				safe_release_manager.release(se_obj)
-				erase_handle(self, id)
+				self:drop_handle(id)
 			end
 		end
 	end

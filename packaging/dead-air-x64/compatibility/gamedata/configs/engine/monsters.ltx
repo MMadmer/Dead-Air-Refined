@@ -1,0 +1,43 @@
+; What holds for every monster. It may have most of these in its own section; what stands here is for the one that is
+; silent.
+
+[engine_monsters]
+head_bone = bip01_head          ; the bone its eyes and its voice are at (bone_head)
+melee_rotation_factor = 1.5     ; times faster it turns as it strikes
+hit_fraction = 0.1              ; of a hit that gets through the armour of its skin all the same (hit_fraction_monster)
+anti_aim_motion = stand_attack_ ; what it plays as it throws off the aim of the player (anti_aim_animation)
+
+; Whom it knows of without seeing him.
+[engine_monsters_feeling]
+just_hit = 20                 ; metres, one who hit it just now (feel_enemy_who_just_hit_max_distance)
+at_hand = 3                   ; metres, anyone (feel_enemy_max_distance)
+made_sound = 49               ; metres, one it heard just now (feel_enemy_who_made_sound_max_distance)
+bullet_beside = 2             ; metres, a bullet that strikes so near is a hit to it
+
+; Striking on the run, for one that can (aom_*).
+[engine_monsters_run_attack]
+far_radius = 9                   ; metres to the enemy, where it begins
+prepare_radius = 7               ; metres to him, where it gets ready to strike
+prepare_time = 0                 ; seconds before he is reached, when it gets ready
+attack_radius = 0.6              ; metres aside from him, where it runs past
+update_side_period = 4000        ; seconds it keeps to the side it runs past him
+prediction_factor = 1.3          ; times the way he goes meanwhile that it reckons with
+max_go_close_time = 8            ; seconds it goes up to him before it gives up
+motion_left = stand_attack_run_  ; what it plays as it strikes at its left
+motion_right = stand_attack_run_ ; the same at its right
+
+; The mark of a blow before the eyes of the player it struck, and what the blow does to him.
+[engine_monsters_blow]
+claws_from = 500, 400         ; units of a screen of 1024 by 768 from its middle, across and down, where the claws are drawn
+slows = 2                     ; seconds he cannot run after a blow of the full power
+; The numbers in the names of the effects (actor_hit_effect) of a blow, for the eighth of a circle it goes along: from
+; straight on to straight back.
+effects_right = 2, 5, 3, 4, 0 ; of one that goes to the right of where he looks
+effects_left = 2, 7, 1, 6, 0  ; the same, to the left
+
+; How it goes for its enemy.
+[engine_monsters_chase]
+shortest_repath = 100         ; milliseconds between two ways it looks for to him, at the least
+player_jumps = 0.8            ; metres a jumping player is higher, and no reason to leap at him
+turns_beyond = 3              ; metres to him, from which it leans into a turn as it runs
+turns_between = 60, 150       ; degrees between its way and him, where it does so

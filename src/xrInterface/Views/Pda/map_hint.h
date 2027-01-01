@@ -40,6 +40,6 @@ private:
     CUIStatic* m_text{};
     float m_edge{}; // of the picture; without one the name begins there
     float m_beside{}; // the name, beside the picture
-    float m_margin{20.f}; // below the last line
+    float m_margin{}; // below the last line
     float m_words_width{};
 };

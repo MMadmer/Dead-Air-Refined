@@ -28,8 +28,6 @@ namespace
 constexpr JPH::uint most_bodies = 16384;
 constexpr JPH::uint most_pairs = 16384;
 constexpr JPH::uint most_contacts = 10240;
-// How far round a body that went away others are taken to have lain on it.
-constexpr float neighbour_gap = 0.05f;
 
 void trace_solver(const char* format, ...)
 {
@@ -151,7 +149,7 @@ void slow_and_rest(JPH::Body& body, Record& record)
     Record::Ground& ground = record.ground;
     if (ground.hold > 0.f)
     {
-        const float hold = 10000.f * ground.hold * ground.hold;
+        const float hold = g_free_bodies->mire * ground.hold * ground.hold;
         JPH::Vec3 force = -std::min(hold * speed, most) * velocity;
         if (!ground.passable)
         {
@@ -253,7 +251,7 @@ void World::Inside::stir(JointId id)
 
 void World::Inside::stir_in(JPH::AABox box)
 {
-    box.ExpandBy(JPH::Vec3::sReplicate(neighbour_gap));
+    box.ExpandBy(JPH::Vec3::sReplicate(g_free_bodies->wakes_beside));
     JPH::AllHitCollisionCollector<JPH::CollideShapeBodyCollector> found;
     system.GetBroadPhaseQuery().CollideAABox(box, found);
     // The level is always among them, and is passed over like all that stands still.
@@ -316,7 +314,7 @@ void World::Inside::report(JPH::EPhysicsUpdateError error, u32 untold)
 
 World::World(const CDB::MODEL& level) : m_inside(std::make_unique<Inside>(level))
 {
-    set_gravity(default_world_gravity);
+    set_gravity(g_free_bodies->gravity);
 }
 World::~World() = default;
 

@@ -239,8 +239,11 @@ extern int ps_r__parallax_shadow_samples;
 extern int ps_r__parallax_force;
 extern int ps_r__parallax_debug;
 extern float ps_r__sun_shadow_fade;
+extern float ps_r__sun_cascade_near;
 extern float ps_r__sun_cascade_mid;
 extern float ps_r__sun_cascade_far;
+// The box of a cascade of the sun, 0 the near one to 2 the far one, metres a side; the far one is never under the middle one.
+float da_sun_cascade_size(u32 cascade);
 extern float ps_r__sun_cascade_blend;
 extern int ps_r__dbg_sun_cascades;
 extern int ps_r__particle_dist;
@@ -275,7 +278,6 @@ extern float ps_r2_ssaLOD_B;
 extern Flags32 ps_r2_ls_flags;
 extern Flags32 ps_r2_ls_flags_ext;
 extern float ps_r2_df_parallax_h;
-extern float ps_r2_df_parallax_range;
 extern float ps_r2_gmaterial;
 extern float ps_r2_tonemap_middlegray;
 extern float ps_r2_tonemap_adaptation;
@@ -296,7 +298,6 @@ extern float ps_r2_ls_depth_bias; // -0.0001f
 extern float ps_r__smap_slope_bias;
 extern int ps_r__smap_depth_bias;
 extern float ps_r2_ls_squality; // 1.0f
-extern float ps_r2_sun_near; // 10.0f
 extern float ps_r2_sun_tsm_bias; // 0.0001f
 extern float ps_r2_sun_depth_far_scale; // 1.00001f
 extern float ps_r2_sun_depth_near_scale; // 1.00001f
@@ -378,8 +379,7 @@ enum
 };
 
 extern void xrRender_initconsole();
-// Re-derive the preset-driven switches (shadow budget, light details, hud/actor shadow)
-// from ps_Preset, for values that never serialize into user.ltx.
+// The settings the preset owns out of configs\engine\quality_presets.ltx, for ps_Preset. They never serialize into user.ltx.
 extern void xrRender_sync_preset_derived();
 // Replay the whole quality preset: its rspec file, then the switches above. The advanced video
 // page shows nothing the preset owns, so nothing else can be the source of those values - and a

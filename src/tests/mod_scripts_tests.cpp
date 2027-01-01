@@ -283,6 +283,7 @@ Settled settled(std::string text)
     xr_vector<xr_string> communities;
     for (const life::Community& one : worlds::ground().rules->communities)
         communities.push_back(one.name);
+    text += worlds::relations_asked;
     IReader reader(text.data(), text.size());
     const CInifile settings(&reader);
     Settled made;
@@ -290,37 +291,33 @@ Settled settled(std::string text)
     return made;
 }
 
-// The rows that ship with one line of them changed.
+// The rows that ship, and one line of a module.
 Settled with(const std::string& section, const std::string& key, const std::string& value)
 {
-    std::string text = worlds::shipped_text();
-    const size_t head = text.find("\n[" + section + ']');
-    const size_t line = head == std::string::npos ? head : text.find('\n' + key + ' ', head);
-    CHECK(line != std::string::npos, "[%s] %s is not in the file", section.c_str(), key.c_str());
-    text.replace(line + 1, text.find('\n', line + 1) - line - 1, key + " = " + value);
-    return settled(std::move(text));
+    return settled(worlds::shipped_text() + "\n[" + section + "]\n" + key + " = " + value + '\n');
 }
 } // namespace
 
-TEST(mod_scripts, the_numbers_that_ship_are_those_of_the_code)
+TEST(mod_scripts, the_numbers_of_the_systems_all_stand_in_their_file)
 {
-    const std::string& text = worlds::shipped_text();
-    const std::vector<Number> own = numbers_of({}), shipped = numbers_of(settled(text).rules->measures);
-    CHECK(own.size() == shipped.size() && own.size() > 140, "%zu", own.size());
-    for (size_t i = 0; i < own.size(); ++i)
-    {
-        CHECK(own[i].value == shipped[i].value, "%s: %d in the file", own[i].name.c_str(), int(shipped[i].value));
-        CHECK(own[i].value >= own[i].least && own[i].value <= own[i].most, "%s", own[i].name.c_str());
-        const size_t dot = own[i].name.find('.');
-        const size_t head = text.find("\n[" + own[i].name.substr(0, dot) + ']');
-        CHECK(head != std::string::npos && text.find('\n' + own[i].name.substr(dot + 1) + ' ', head) != std::string::npos,
-            "%s is not in the file", own[i].name.c_str());
-    }
+    const Settled made = settled(worlds::shipped_text());
+    const auto of_measures = [](const xr_string& fault) { return fault.find("engine_life_measures_") != fault.npos; };
+    CHECK(std::ranges::none_of(made.faults, of_measures), "%s", made.faults.empty() ? "" : made.faults.front().c_str());
+    const std::vector<Number> all = numbers_of(made.rules->measures);
+    CHECK(all.size() > 140, "%zu", all.size());
+    for (const Number& one : all)
+        CHECK(one.value >= one.least && one.value <= one.most, "%s", one.name.c_str());
+
+    std::string text = worlds::shipped_text();
+    const size_t line = text.find("\nmost_rounds ");
+    CHECK(line != std::string::npos);
+    text.erase(line, text.find('\n', line + 1) - line);
+    CHECK(std::ranges::count_if(settled(std::move(text)).faults, of_measures) == 1);
 }
 
 TEST(mod_scripts, a_number_of_the_life_has_its_bounds)
 {
-    const life::Measures own;
+    const life::Measures own = settled(worlds::shipped_text()).rules->measures;
     CHECK(with("life_fights", "most_rounds", "12").rules->measures.fights.most_rounds == 12);
     CHECK(with("life_fights", "night", "20-6").rules->measures.fights.night.from == 20);
     CHECK(with("life_companies", "worth", "1, 2, 3, 4").rules->measures.companies.worth[3] == 4000);
@@ -359,7 +356,7 @@ TEST(mod_scripts, a_wish_has_an_owner_a_matter_and_an_end)
     const auto refused = [&](const auto& change) {
         Wish wish = good;
         change(wish);
-        return LifeWishes::Enter(all, std::move(wish), now) != nullptr;
+        return !LifeWishes::Enter(all, std::move(wish), now).empty();
     };
     CHECK(refused([](Wish& wish) { wish.owner.clear(); }));
     CHECK(refused([](Wish& wish) { wish.outing.clear(), wish.place.clear(); }));
@@ -370,21 +367,22 @@ TEST(mod_scripts, a_wish_has_an_owner_a_matter_and_an_end)
 
     // The same wish again takes the place of the first.
     CHECK(!refused([](Wish&) {}) && !refused([](Wish& wish) { wish.weight = 1000., wish.ends = 1e12; }) && all.size() == 1);
-    CHECK(all[0].weight == LifeWishes::heaviest && all[0].ends == now + LifeWishes::longest);
+    CHECK(all[0].weight == LifeWishes::heaviest() && all[0].ends == now + LifeWishes::longest());
 
     const xr_vector<life::Wish> told = LifeWishes::Numbers(all, rules, map, now, 5000);
     CHECK(told.size() == 1 && told[0].community == 0 && told[0].outing == 0 && told[0].place == 1);
-    CHECK(told[0].weight == life::Wish::most && told[0].until == 5000 + 30 * life::day);
+    CHECK(told[0].weight == life::g_bounds->wish.y && told[0].until == 5000 + 30 * life::day);
     all[0].place = "a_place_of_no_game";
     CHECK(LifeWishes::Numbers(all, rules, map, now, 5000).empty());
 
-    for (u32 company = 1; company < LifeWishes::of_one; ++company)
+    for (u32 company = 1; company < LifeWishes::g_bounds->of_one; ++company)
         CHECK(!refused([&](Wish& wish) { wish.faction.clear(), wish.company = company; }), "%u", company);
     CHECK(refused([](Wish& wish) { wish.company = 1000; }));
     CHECK(!refused([](Wish& wish) { wish.owner = "my_mod.other"; }));
     CHECK(LifeWishes::Withdraw(all, "my_mod.feast") && all.size() == 1 && !LifeWishes::Withdraw(all, "my_mod.feast"));
     // One that is over makes room.
-    CHECK(!LifeWishes::Enter(all, {.owner = "my_mod.x", .outing = rules.outings[0].name, .ends = now + 7200.}, now + 3600.));
+    CHECK(LifeWishes::Enter(all, {.owner = "my_mod.x", .outing = rules.outings[0].name, .ends = now + 7200.}, now + 3600.)
+              .empty());
     CHECK(all.size() == 1);
 }
 
@@ -418,11 +416,11 @@ TEST(mod_scripts, a_wish_weighs_in_a_choice)
     CHECK(favourite != life::none8);
 
     // What is over, and what is meant for nobody, changes nothing.
-    const life::Wish idle[]{{.outing = favourite, .weight = life::Wish::least, .until = begins},
-        {.company = 0x0fffffff, .outing = favourite, .weight = life::Wish::least, .until = begins + 9 * day}};
+    const life::Wish idle[]{{.outing = favourite, .weight = life::g_bounds->wish.x, .until = begins},
+        {.company = 0x0fffffff, .outing = favourite, .weight = life::g_bounds->wish.x, .until = begins + 9 * day}};
     CHECK(seen(idle).second == as_ever);
 
-    const life::Wish against[]{{.outing = favourite, .weight = life::Wish::least, .until = begins + 9 * day}};
+    const life::Wish against[]{{.outing = favourite, .weight = life::g_bounds->wish.x, .until = begins + 9 * day}};
     const life::Wish twice[]{against[0], {.outing = favourite, .weight = 900, .until = begins + 9 * day}};
     const auto [fewer, changed] = seen(against);
     CHECK(fewer[favourite] < plain[favourite], "%u, and %u without the wish", fewer[favourite], plain[favourite]);

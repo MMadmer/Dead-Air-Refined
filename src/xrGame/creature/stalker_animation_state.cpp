@@ -22,7 +22,7 @@ void CStalkerAnimationState::Load(IKinematicsAnimated* kinematics, LPCSTR base_n
 {
     string256 S;
     m_global.Load(kinematics, base_name);
-    m_torso.Load(kinematics, strconcat(sizeof(S), S, base_name, "torso_"));
+    m_torso.Load(kinematics, strconcat(sizeof(S), S, base_name, g_stalker_motions->torso.c_str()));
     m_movement.Load(kinematics, base_name);
     m_in_place->Load(kinematics, base_name);
 }

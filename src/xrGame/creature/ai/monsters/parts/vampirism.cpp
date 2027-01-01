@@ -15,10 +15,42 @@
 #include "creature/CustomMonster.h"
 #include "object/Entity.h"
 #include "object/entity_alive.h"
+#include "creature/ai/monsters/monster_voice.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-constexpr float picture_time = 6.f; // s
+struct VampirismRules
+{
+    float gain, distance;
+    u32 strikes_wanted;
+    Ivector2 strikes_more;
+    std::array<shared_str, 3> motions;
+    void Read(const Tuning::Section& in)
+    {
+        in(gain, "gain");
+        in(distance, "distance");
+        in(strikes_wanted, "strikes_wanted");
+        in(strikes_more, "strikes_more");
+        in(motions, "motions");
+    }
+};
+const Tuning::Table<VampirismRules> g_vampirism{"engine_vampirism"};
+
+struct VampirePictureRules
+{
+    float time, edge, throbs, strength, throb, least;
+    void Read(const Tuning::Section& in)
+    {
+        in(time, "time", 0.01f);
+        in(edge, "edge", 0.001f, 0.5f);
+        in(throbs, "throbs");
+        in(strength, "strength");
+        in(throb, "throb");
+        in(least, "least");
+    }
+};
+const Tuning::Table<VampirePictureRules> g_vampire_picture{"engine_vampirism_picture"};
 
 enum VampireSound : u32
 {
@@ -30,12 +62,9 @@ enum VampireSound : u32
     GrowlSound = MonsterSound::eMonsterSoundCustom | 5,
 };
 
-// Swells, throbs twice and fades.
+// Swells, throbs and fades.
 class VampirePicture final : public CEffectorPP
 {
-    static constexpr float edge = 0.2f; // the share of the time it swells in, and fades in
-    static constexpr float throbs = 2.f;
-
     const SPPInfo m_picture;
     const float m_time;
 
@@ -49,22 +78,23 @@ public:
     {
         CEffectorPP::Process(pp);
 
+        const VampirePictureRules& look = *g_vampire_picture;
         const float past = (m_time - fLifeTime) / m_time;
         float strength;
-        if (past < edge)
-            strength = 0.75f * past / edge;
-        else if (past > 1.f - edge)
-            strength = 0.75f * (1.f - past) / edge;
+        if (past < look.edge)
+            strength = (look.strength + look.throb) * past / look.edge;
+        else if (past > 1.f - look.edge)
+            strength = (look.strength + look.throb) * (1.f - past) / look.edge;
         else
-            strength = 0.5f + 0.25f * _sin((past - edge) * (throbs * PI_MUL_2) + PI_DIV_2);
+            strength = look.strength + look.throb * _sin((past - look.edge) * (look.throbs * PI_MUL_2) + PI_DIV_2);
 
-        clamp(strength, 0.01f, 1.f);
+        clamp(strength, look.least, 1.f);
         pp.lerp(pp_identity, m_picture, strength);
         return true;
     }
 };
 
-int more_strikes() { return Random.randI(-1, 2); }
+int more_strikes() { return Random.randI(g_vampirism->strikes_more.x, g_vampirism->strikes_more.y); }
 } // namespace
 
 void Vampirism::load(pcstr section)
@@ -72,26 +102,27 @@ void Vampirism::load(pcstr section)
     m_picture = read_picture(pSettings->r_string(section, "vampire_effector"));
 
     m_thirst_speed = pSettings->r_float(section, "Vampire_Want_Speed");
-    m_gain = pSettings->read_if_exists<float>(section, "Vampire_GainHealth", 0.5f);
-    m_distance = pSettings->read_if_exists<float>(section, "Vampire_Distance", 1.f);
-    m_strikes_wanted = pSettings->read_if_exists<u32>(section, "Vampire_Sufficient_Hits", 5);
+    m_gain = pSettings->read_if_exists<float>(section, "Vampire_GainHealth", g_vampirism->gain);
+    m_distance = pSettings->read_if_exists<float>(section, "Vampire_Distance", g_vampirism->distance);
+    m_strikes_wanted = pSettings->read_if_exists<u32>(section, "Vampire_Sufficient_Hits", g_vampirism->strikes_wanted);
     m_strikes_wanted_more = more_strikes();
 }
 
 void Vampirism::reload()
 {
-    add_sound("Sound_Vampire_Grasp", MonsterSound::eHighPriority + 4, MonsterSound::eBaseChannel, GraspSound);
-    add_sound("Sound_Vampire_Sucking", MonsterSound::eHighPriority + 3, MonsterSound::eBaseChannel, SuckingSound);
-    add_sound("Sound_Vampire_Hit", MonsterSound::eHighPriority + 2, MonsterSound::eBaseChannel, HitSound);
-    add_sound("Sound_Vampire_StartHunt", MonsterSound::eHighPriority + 5, MonsterSound::eBaseChannel, HuntSound);
-    add_sound("Sound_Growl", MonsterSound::eHighPriority + 6, MonsterSound::eBaseChannel, GrowlSound);
+    add_sound("Sound_Vampire_Grasp", g_monster_voice->vampire_grasp, MonsterSound::eBaseChannel, GraspSound);
+    add_sound("Sound_Vampire_Sucking", g_monster_voice->vampire_sucking, MonsterSound::eBaseChannel, SuckingSound);
+    add_sound("Sound_Vampire_Hit", g_monster_voice->vampire_hit, MonsterSound::eBaseChannel, HitSound);
+    add_sound("Sound_Vampire_StartHunt", g_monster_voice->vampire_hunt, MonsterSound::eBaseChannel, HuntSound);
+    add_sound("Sound_Growl", g_monster_voice->growl, MonsterSound::eBaseChannel, GrowlSound);
 }
 
 void Vampirism::reinit()
 {
     m_prey.reinit();
-    body.com_man().ta_fill_data(
-        m_drinks, "vampire_0", "vampire_1", "vampire_2", TA_EXECUTE_LOOPED, TA_DONT_SKIP_PREPARE, 0);
+    const auto& [seizes, drinks, lets_go] = g_vampirism->motions;
+    body.com_man().ta_fill_data(m_drinks, seizes.c_str(), drinks.c_str(), lets_go.c_str(), TA_EXECUTE_LOOPED,
+        TA_DONT_SKIP_PREPARE, 0);
     m_thirst = 0.f;
 }
 
@@ -116,7 +147,7 @@ void Vampirism::seize()
 void Vampirism::show_picture() const
 {
     if (Actor())
-        Actor()->Cameras().AddPPEffector(xr_new<VampirePicture>(m_picture, picture_time));
+        Actor()->Cameras().AddPPEffector(xr_new<VampirePicture>(m_picture, g_vampire_picture->time));
 }
 
 void Vampirism::grasp()

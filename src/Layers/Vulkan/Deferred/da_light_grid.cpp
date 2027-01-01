@@ -6,6 +6,7 @@
 #include "da_light_grid.h"
 #include "da_light_grid_math.h"
 #include "da_air_lamps.h"
+#include "da_lamp_light.h"
 #include "da_rt.h"
 #include "Layers/Vulkan/Render/da_snow_gpu.h"
 #include "Layers/Vulkan/Render/light.h"
@@ -104,23 +105,40 @@ struct LampWas
     Fvector position, direction;
     float brightness;
 };
-// A lamp stands still within these: metres, the cosine of half a degree, the share of its brightness a flicker may take.
-constexpr float kStillMove = 0.01f, kStillTurn = 0.99996f, kStillLight = 0.15f;
+struct LampList
+{
+    float least_range{}, least_brightness{};
+    float nearest{}; // the camera inside a lamp's sphere weighs it as from this share of its range
+    float still_move{}, still_turn{}, still_light{}; // a lamp stands still within these
+
+    void Read(const Tuning::Section& in)
+    {
+        in(least_range, "least_range", 0.f);
+        in(least_brightness, "least_brightness", 0.f);
+        in(nearest, "nearest", 0.01f);
+        in(still_move, "still_move");
+        in(still_turn, "still_turn");
+        in(still_light, "still_light");
+    }
+};
+const Tuning::Table<LampList> g_lamp_list{"engine_lamp_list"};
 
 bool lamp_changed(const xr_vector<LampWas>& before, const LampWas& now)
 {
+    const LampList& list = *g_lamp_list;
     const auto was = std::lower_bound(before.begin(), before.end(), now.L,
         [](const LampWas& a, const light* L) { return std::less<>()(a.L, L); });
-    return was == before.end() || was->L != now.L || was->position.distance_to_sqr(now.position) > kStillMove * kStillMove ||
-        was->direction.dotproduct(now.direction) < kStillTurn ||
-        _abs(was->brightness - now.brightness) > kStillLight * std::max(was->brightness, now.brightness);
+    return was == before.end() || was->L != now.L ||
+        was->position.distance_to_sqr(now.position) > list.still_move * list.still_move ||
+        was->direction.dotproduct(now.direction) < list.still_turn ||
+        _abs(was->brightness - now.brightness) > list.still_light * std::max(was->brightness, now.brightness);
 }
 
 light_grid::Light make_grid_light(const light& L, bool seen)
 {
     light_grid::Light out{};
     const float lod = L.get_LOD();
-    const float reach = L.range * .95f; // the light volumes'
+    const float reach = L.range * g_lamp_light->reach;
     out.pos.set(L.position.x, L.position.y, L.position.z, 1.f / (reach * reach));
     out.color.set(L.color.r * lod, L.color.g * lod, L.color.b * lod, 0.f);
     Fvector d = L.direction;
@@ -140,7 +158,7 @@ light_grid::Light make_grid_light(const light& L, bool seen)
 light_grid::Light make_grid_light(const EffectLight& light)
 {
     light_grid::Light out{};
-    const float reach = light.range * .95f;
+    const float reach = light.range * g_lamp_light->reach;
     out.pos.set(light.place.x, light.place.y, light.place.z, 1.f / (reach * reach));
     out.color.set(light.color.x, light.color.y, light.color.z, 0.f);
     out.dir.set(0.f, -1.f, 0.f, -2.f);
@@ -216,13 +234,13 @@ void da_light_grid_build(CBackend& cmd_list, const light_Package& seen)
     for (ISpatial* spatial : around)
     {
         const light* L = static_cast<const light*>(spatial->dcast_Light());
-        if (!L || !L->flags.bActive || L->range <= 0.05f ||
+        if (!L || !L->flags.bActive || L->range <= g_lamp_list->least_range ||
             (L->flags.type != IRender_Light::POINT && L->flags.type != IRender_Light::SPOT))
             continue;
         const float brightness = (0.2126f * L->color.r + 0.7152f * L->color.g + 0.0722f * L->color.b) * L->get_LOD();
-        if (brightness <= 1e-3f)
+        if (brightness <= g_lamp_list->least_brightness)
             continue;
-        const float d = std::max(L->position.distance_to(Device.vCameraPosition) - L->range, 0.5f * L->range);
+        const float d = std::max(L->position.distance_to(Device.vCameraPosition) - L->range, g_lamp_list->nearest * L->range);
         candidates.push_back({L, brightness * L->range * L->range / (d * d)});
     }
     for (const EffectLight& light : RImplementation.Effects.Lights())
@@ -230,7 +248,7 @@ void da_light_grid_build(CBackend& cmd_list, const light_Package& seen)
         const float away = light.place.distance_to(Device.vCameraPosition);
         if (away > kGatherRadius + light.range)
             continue;
-        const float d = std::max(away - light.range, 0.5f * light.range);
+        const float d = std::max(away - light.range, g_lamp_list->nearest * light.range);
         candidates.push_back({nullptr, (0.2126f * light.color.x + 0.7152f * light.color.y + 0.0722f * light.color.z) * light.range * light.range / (d * d), &light});
     }
     static xr_vector<LampWas> before, now;

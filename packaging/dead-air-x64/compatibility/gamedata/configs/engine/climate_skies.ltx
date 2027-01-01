@@ -1,0 +1,23 @@
+; The skies of the climate and the weather of AtmosFear (dead_air_x64_season_weather.script).
+
+; The state of AtmosFear the rest of the scripts know a sky by. A sky that does not stand here is left to AtmosFear.
+[engine_climate_skies]
+clear_steady = clear
+partly = clear
+cloudy_no_sun = cloudy_no_sun
+foggy = foggy
+rain_steady = rain
+storm = storm
+thunder = storm
+snow = cloudy
+blizzard = storm
+
+[engine_climate_weather]
+by_moon = clear_steady, partly ; skies whose cycles come one per phase of the moon
+level_keeps = veryfoggy       ; a level with this weather in both periods keeps it
+unnamed_period = clear        ; the weather of a period without one
+night = bright                ; the brightness of the nights until the player has chosen it
+storms_under = thunder        ; the sky with the distant thunderstorms of AtmosFear
+storm_ahead = 7200            ; seconds of the game before an emission or a psi storm from which its sky stays
+looked_every = 2000           ; milliseconds from one look at the sky to the next
+looked_after_jump = 200       ; milliseconds from a jump of the clock to the look

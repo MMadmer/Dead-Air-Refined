@@ -3,11 +3,14 @@
 #include "stdafx.h"
 #include "Definitions.h"
 
+#include "xrCore/Tuning.h"
 #include "xrCore/xr_ini.h"
 
 #include <algorithm>
 #include <cctype>
 #include <format>
+#include <iterator>
+#include <limits>
 #include <set>
 
 namespace effects::classic
@@ -15,6 +18,47 @@ namespace effects::classic
 namespace
 {
 constexpr u16 file_version = 1, sprite_version = 1, group_version = 3;
+
+// What a line a preset of a simulated fire does not have stands for, and what it may say (configs\engine\simulated_fires.ltx).
+struct PresetNumber
+{
+    float otherwise = 0, least = -std::numeric_limits<float>::infinity(), most = std::numeric_limits<float>::infinity();
+};
+struct Unsaid
+{
+    std::map<std::string, PresetNumber, std::less<>> numbers;
+
+    void Read(const Tuning::Section& in)
+    {
+        for (const pcstr key : {"radius", "fluid_base", "fluid_bed", "fluid_radius", "fluid_cell", "fluid_ignition", "fluid_burn", "fluid_t_per_burn",
+            "fluid_smoke_per_burn", "fluid_expansion", "fluid_cooling", "fluid_fuel", "fluid_couple", "fluid_inject",
+            "fluid_buoyancy", "fluid_smoke_lift", "fluid_vorticity", "fluid_smoke_fade", "fluid_douse", "fluid_smoulder",
+            "fluid_smoulder_soot", "fluid_wind_relax", "fluid_flame", "fluid_emission", "fluid_emission_pow", "fluid_core_t",
+            "fluid_ceiling", "fluid_ember", "fluid_absorb", "fluid_absorb_hot", "fluid_albedo", "fluid_smoke_gain",
+            "fluid_edge_fade", "fluid_detail", "fluid_detail_size", "fluid_detail_rise", "blast_radius", "blast_lift",
+            "blast_duration", "blast_fade", "blast_cell", "blast_inject", "blast_speed", "blast_pilot", "blast_ring",
+            "blast_dust", "blast_divergence", "blast_divergence_tau", "blast_divergence_neg", "blast_divergence_neg_tau",
+            "blast_wind_floor"})
+        {
+            xr_vector<float> told;
+            in(told, key);
+            PresetNumber& number = numbers[key];
+            float* const into[]{&number.otherwise, &number.least, &number.most};
+            for (size_t i = 0; i < std::min(told.size(), std::size(into)); ++i)
+                *into[i] = told[i];
+            number.most = std::max(number.least, number.most);
+        }
+    }
+};
+const Tuning::Table<Unsaid> g_unsaid{"engine_simulated_fires"};
+
+struct BlastStay
+{
+    float stays; // seconds in the group of an explosion
+
+    void Read(const Tuning::Section& in) { in(stays, "stays"); }
+};
+const Tuning::Table<BlastStay> g_blast_stay{"engine_simulated_blast"};
 
 namespace chunk
 {
@@ -261,6 +305,14 @@ bool Definitions::load_group(std::string name, const CInifile& file, std::string
     return true;
 }
 
+float Fluid::number(const std::string_view key) const
+{
+    const auto known = g_unsaid->numbers.find(key);
+    R_ASSERT2(known != g_unsaid->numbers.end(), std::string(key).c_str());
+    const auto said = numbers.find(key);
+    return std::clamp(said == numbers.end() ? known->second.otherwise : said->second, known->second.least, known->second.most);
+}
+
 // An exact name wins, otherwise the longest part of a name that is found in it decides, and nobody else takes any wind.
 void Definitions::resolve_wind(const CInifile& rules)
 {
@@ -357,7 +409,7 @@ void Definitions::resolve_fluids(const CInifile& rules)
             Group::Item& added = group.items.emplace_back();
             added.effect = name;
             added.flags = Group::Item::enabled;
-            added.till = 4;
+            added.till = g_blast_stay->stays;
             group.limit = std::max(group.limit, added.till);
             ++groups;
         }

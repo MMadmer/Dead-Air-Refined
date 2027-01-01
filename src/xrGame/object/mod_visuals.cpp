@@ -17,7 +17,7 @@ namespace ModVisuals
 {
 namespace
 {
-constexpr float farthest = 5.f, smallest = 0.01f, largest = 10.f, full_turn = 360.f;
+constexpr float full_turn = 360.f;
 
 ModValues::Complaints s_complaints{"xms.visuals"};
 
@@ -74,7 +74,7 @@ int hang(lua_State* const L)
         return refuse(std::format("attach: there is no model {}", *name));
     const u32 number = object->make_attached_visuals().Hang(shared(*owner), look);
     if (!number)
-        return refuse(std::format("attach: {} is not taken, an object has {} models at most", *name, AttachedVisuals::most));
+        return refuse(std::format("attach: {} is not taken, an object has {} models at most", *name, g_hung_models->most));
     lua_pushnumber(L, number);
     return 1;
 }
@@ -186,8 +186,9 @@ void ReadPlace(lua_State* const L, const int at, AttachedVisuals::Look& look, co
         lua_pop(L, 1);
         return value;
     };
-    const Fvector pos = three("pos", farthest), turn = three("rot", full_turn);
+    const Fvector pos = three("pos", g_hung_models->farthest), turn = three("rot", full_turn);
 
+    const float smallest = g_hung_models->smallest, largest = g_hung_models->largest;
     float scale = 1.f;
     lua_getfield(L, at, "scale");
     if (!lua_isnil(L, -1))

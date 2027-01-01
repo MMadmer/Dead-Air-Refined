@@ -3,16 +3,28 @@
 #include "stdafx.h"
 #include "Eye.h"
 
+#include "xrCore/Tuning.h"
+
 namespace photo
 {
 namespace
 {
-constexpr float soft_way = 0.14f, soft_turn = 0.05f; // seconds in which two thirds of a change are made
-constexpr float turn_rate = 1.9f; // radians a second of a stick pushed to its end, through the usual lens
-constexpr float roll_rate = 0.9f;
-constexpr float faster = 5.f;
-constexpr float steepest = PI_DIV_2 - 0.01f;
-const float usual_lens = std::tan(deg2rad(55.f) * 0.5f);
+struct FlightData
+{
+    float soft_way, soft_turn, turn_rate, usual_fov, roll_rate, faster, short_of_upright, turn_up_high;
+    void Read(const Tuning::Section& in)
+    {
+        in(soft_way, "soft_way", EPS);
+        in(soft_turn, "soft_turn", EPS);
+        in(turn_rate, "turn_rate");
+        in(usual_fov, "usual_fov", 1.f, 170.f);
+        in(roll_rate, "roll_rate");
+        in(faster, "faster");
+        in(short_of_upright, "short_of_upright", 0.f, PI_DIV_2);
+        in(turn_up_high, "turn_up_high", EPS, 1.f);
+    }
+};
+const Tuning::Table<FlightData> g_flight{"engine_photo_flight"};
 
 // The share of the way to a new value that is gone in this time.
 float share_of(float seconds, float soft) { return 1.f - std::exp(-seconds / soft); }
@@ -50,20 +62,21 @@ Fvector within_reach(const Fvector& from, const Fvector& way, const Fvector& mid
 Fvector Flight::Fly(Eye& eye, const Hands& hands, float speed, float seconds)
 {
     const float lens = std::tan(deg2rad(eye.fov) * 0.5f);
-    const float turning = share_of(seconds, soft_turn);
+    const float turning = share_of(seconds, g_flight->soft_turn);
     m_turn.x += (hands.turn.x - m_turn.x) * turning;
     m_turn.y += (hands.turn.y - m_turn.y) * turning;
     m_roll += (hands.roll - m_roll) * turning;
 
-    const float through = lens / usual_lens;
-    const Fvector2 on_screen{(m_turn.x * turn_rate * seconds + hands.drag.x) * through,
-        (m_turn.y * turn_rate * seconds + hands.drag.y) * through};
-    eye.roll = within_turn(eye.roll + m_roll * roll_rate * seconds);
+    const float through = lens / std::tan(deg2rad(g_flight->usual_fov) * 0.5f);
+    const Fvector2 on_screen{(m_turn.x * g_flight->turn_rate * seconds + hands.drag.x) * through,
+        (m_turn.y * g_flight->turn_rate * seconds + hands.drag.y) * through};
+    eye.roll = within_turn(eye.roll + m_roll * g_flight->roll_rate * seconds);
     // The hand turns along the picture, however the camera is rolled.
     const float c = std::cos(eye.roll), s = std::sin(eye.roll);
     const float right = on_screen.x * c + on_screen.y * s, up = on_screen.y * c - on_screen.x * s;
+    const float steepest = PI_DIV_2 - g_flight->short_of_upright;
     eye.pitch = std::clamp(eye.pitch + up, -steepest, steepest);
-    eye.heading = within_turn(eye.heading - right / std::max(std::cos(eye.pitch), 0.35f));
+    eye.heading = within_turn(eye.heading - right / std::max(std::cos(eye.pitch), g_flight->turn_up_high));
 
     Fmatrix level;
     level.setHPB(eye.heading, eye.pitch, 0.f);
@@ -73,8 +86,8 @@ Fvector Flight::Fly(Eye& eye, const Hands& hands, float speed, float seconds)
     wanted.y += hands.way.y;
     if (const float length = wanted.magnitude(); length > 1.f)
         wanted.mul(1.f / length);
-    wanted.mul(speed * (hands.fast ? faster : 1.f));
-    m_pace.lerp(Fvector(m_pace), wanted, share_of(seconds, soft_way));
+    wanted.mul(speed * (hands.fast ? g_flight->faster : 1.f));
+    m_pace.lerp(Fvector(m_pace), wanted, share_of(seconds, g_flight->soft_way));
     if (m_pace.square_magnitude() < EPS_L * EPS_L)
         m_pace.set(0.f, 0.f, 0.f);
     return Fvector(m_pace).mul(seconds);

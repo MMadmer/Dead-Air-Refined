@@ -457,7 +457,7 @@ class Performance
     Fvector m_from{}, m_velocity{}, m_ahead{};
     float m_turn{}, m_step{};
     Fvector2 m_hitch{ flt_max, 0.f }, m_pause{ flt_max, flt_max };
-    bool m_stalled{}, m_paused{};
+    bool m_stalled{};
 
 public:
     float seconds{}, now{}, took{}; // the last frame
@@ -505,6 +505,7 @@ public:
 
     ~Performance()
     {
+        hold_sounds(false);
         m_sounds.clear();
         m_machines.clear();
         GEnv.Sound->destroy_scene(DefaultSoundScene);
@@ -512,6 +513,15 @@ public:
         psSoundFlags = m_flags;
         psSoundTargets = m_voices;
         psSoundRange = m_range;
+    }
+
+    static void hold_sounds(bool still)
+    {
+        pauseMngr& pauses = g_pauseMngr();
+        if (still == pauses.HoldsSounds())
+            return;
+        pauses.Say(still ? pauseMngr::Word::Stop : pauseMngr::Word::None, false, true, "scene");
+        GEnv.Sound->follow_pauses();
     }
 
     void act()
@@ -529,8 +539,7 @@ public:
         for (const auto& machine : m_machines)
             machine->follow(now);
         m_music.follow(now);
-        if (const bool still = now >= m_pause.x && now < m_pause.y; still != m_paused)
-            GEnv.Sound->pause_emitters(m_paused = still);
+        hold_sounds(now >= m_pause.x && now < m_pause.y);
         Fmatrix heading;
         heading.rotateY(deg2rad(m_turn * now));
         heading.transform_dir(facing, m_ahead);

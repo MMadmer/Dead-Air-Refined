@@ -89,6 +89,26 @@ end
 local FILES = {}
 function ini_file(name) return make_ini(FILES[name] or {}) end
 
+-- the table of the radio as it ships (configs\engine\radio.ltx)
+local SYSTEM = {}
+do
+	local file = assert(io.open(REPO .. "\\packaging\\dead-air-x64\\compatibility\\gamedata\\configs\\engine\\radio.ltx", "r"))
+	local rows
+	for line in file:lines() do
+		line = string.gsub(line, ";.*$", "")
+		local header = string.match(line, "^%s*%[([^%]]+)%]")
+		local key, value = string.match(line, "^%s*([^=]-)%s*=%s*(.-)%s*$")
+		if (header) then
+			rows = {}
+			SYSTEM[header] = rows
+		elseif (rows and key) then
+			rows[key] = value
+		end
+	end
+	file:close()
+end
+function system_ini() return make_ini(SYSTEM) end
+
 -- the game's radio themes, as plugins\xr_sound.ltx has them (fewer tracks)
 local GAME_RADIO = {}
 for n = 1, 6 do GAME_RADIO[#GAME_RADIO + 1] = string.format("radio\\01\\music_%02d", n) end

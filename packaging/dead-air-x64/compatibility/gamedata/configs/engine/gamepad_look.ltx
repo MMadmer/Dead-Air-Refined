@@ -1,0 +1,8 @@
+; The look stick of a gamepad: the view turns faster while the stick is held at its edge, unless the player aims. The
+; speeds themselves are the player's settings (gamepad_look_x and those beside it).
+
+[engine_gamepad_look]
+edge = 0.95                   ; of the full deflection, from where the stick is at its edge
+boost_after = 0.12            ; seconds at the edge before the turn grows faster
+boost_rise = 0.4              ; seconds it takes to
+boost = 0.8                   ; of the speed, which is added then

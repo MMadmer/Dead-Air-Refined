@@ -27,6 +27,7 @@
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
 #include "object/PhysicsShellHolder.h"
+#include "creature/ai/monsters/states/monster_meal.h"
 
 std::span<const StateNode> CStateGroupEat::tree()
 {
@@ -96,7 +97,7 @@ void CStateGroupEat::reselect_state()
     {
         select_state(eStateCustom);
         scenes.take_up();
-        m_time_last_eat = time() + TIME_NOT_HUNGRY;
+        m_time_last_eat = time() + g_monster_meal->not_hungry_for;
         return;
     }
 
@@ -220,7 +221,7 @@ void CStateGroupEat::setup_substates()
         SStateDataAction data;
         data.action = ACT_STAND_IDLE;
         data.spec_params = 0;
-        data.time_out = 500;
+        data.time_out = g_pack_meal->looks_it_over;
         data.sound_type = MonsterSound::eMonsterSoundEat;
         data.sound_delay = object->db().m_dwEatSndDelay;
 
@@ -235,13 +236,13 @@ void CStateGroupEat::setup_substates()
 
         data.point = object->EatedCorpse->Position();
         data.action.action = ACT_WALK_FWD;
-        data.distance = 15.f;
+        data.distance = g_monster_meal->walks_away;
         data.accelerated = true;
         data.braking = true;
         data.accel_type = eAT_Calm;
-        data.cover_min_dist = 20.f;
-        data.cover_max_dist = 30.f;
-        data.cover_search_radius = 25.f;
+        data.cover_min_dist = g_monster_meal->walks_away_hides.x;
+        data.cover_max_dist = g_monster_meal->walks_away_hides.y;
+        data.cover_search_radius = g_monster_meal->walks_away_search;
         data.action.sound_type = MonsterSound::eMonsterSoundIdle;
         data.action.sound_delay = object->db().m_dwIdleSndDelay;
 
@@ -255,7 +256,7 @@ void CStateGroupEat::setup_substates()
         SStateDataAction data;
         data.action = ACT_STAND_IDLE;
         data.spec_params = 0;
-        data.time_out = 500;
+        data.time_out = g_pack_meal->rests;
         data.sound_type = MonsterSound::eMonsterSoundIdle;
         data.sound_delay = object->db().m_dwIdleSndDelay;
 
@@ -312,5 +313,5 @@ bool CStateGroupEat::check_start_conditions()
 
 bool CStateGroupEat::hungry()
 {
-    return ((m_time_last_eat == 0) || (m_time_last_eat + TIME_NOT_HUNGRY < time()));
+    return ((m_time_last_eat == 0) || (m_time_last_eat + g_monster_meal->not_hungry_for < time()));
 }

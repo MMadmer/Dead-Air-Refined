@@ -8,6 +8,8 @@
 #include "interface/PhotoWorld.h"
 #include "object/Level.h"
 #include "player/Actor.h"
+#include "player/MouseTurn.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrInterface/Views/Photo/UIPhotoWnd.h"
@@ -20,8 +22,12 @@ namespace PhotoMode
 {
 namespace
 {
-constexpr u32 together = 250; // ms between the presses of the two sticks
-constexpr float mouse_pitch_share = 0.75f; // as of the player's look
+struct Opening
+{
+    u32 sticks_together;
+    void Read(const Tuning::Section& in) { in(sticks_together, "sticks_together"); }
+};
+const Tuning::Table<Opening> g_opening{"engine_photo_mode"};
 
 struct Mode
 {
@@ -134,15 +140,15 @@ bool OpensBy(int key)
     const bool right = key == XR_CONTROLLER_BUTTON_RIGHTSTICK;
     s_stick_pressed[right] = Device.dwTimeContinual;
     return !s_mode && pInput->iGetAsyncKeyState(right ? XR_CONTROLLER_BUTTON_LEFTSTICK : XR_CONTROLLER_BUTTON_RIGHTSTICK) &&
-        Device.dwTimeContinual - s_stick_pressed[!right] < together && Open();
+        Device.dwTimeContinual - s_stick_pressed[!right] < g_opening->sticks_together && Open();
 }
 
 bool Turn(float dx, float dy)
 {
     if (!s_mode || (s_mode->panel && !pInput->iGetAsyncKeyState(MOUSE_2)))
         return false;
-    const float scale = psMouseSens * psMouseSensScale / 50.f;
-    s_mode->drag.add({dx * scale, (psMouseInvert.test(1) ? dy : -dy) * scale * mouse_pitch_share});
+    const Fvector2 turn = g_mouse_view->Turn(dx, dy);
+    s_mode->drag.add({turn.x, -turn.y});
     return true;
 }
 } // namespace PhotoMode

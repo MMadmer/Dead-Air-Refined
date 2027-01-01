@@ -1,5 +1,6 @@
 #pragma once
 #include "xrEngine/Engine.h"
+#include "xrEngine/StatisticsLook.h"
 #include "xrCore/xrCore.h"
 #include "Include/xrAPI/IPerformanceAlert.hpp"
 
@@ -13,7 +14,7 @@ private:
 public:
     PerformanceAlert(float fontBaseSize, const Fvector2& alertPos)
     {
-        alertColor = color_rgba(255, 16, 16, 255);
+        alertColor = g_statistics->alert_colour;
         this->fontBaseSize = fontBaseSize;
         this->initialAlertPos = alertPos;
         this->alertPos = alertPos;

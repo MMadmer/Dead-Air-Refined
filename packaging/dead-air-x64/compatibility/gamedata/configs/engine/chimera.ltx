@@ -1,0 +1,26 @@
+; How the chimera attacks: it runs about the enemy, and leaps at him and around him.
+
+; What its own section does not say.
+[engine_chimera]
+attack_radius = 10            ; metres of its ring about the enemy
+prepare_jump_timeout = 2000   ; milliseconds between two leaps about him
+attack_jump_timeout = 1000    ; milliseconds between two leaps at him
+stealth_timeout = 2000        ; milliseconds it waits for the right moment unseen
+num_attack_jumps = 4          ; leaps at him in a row
+num_prepare_jumps = 2         ; leaps about him in a row
+
+[engine_chimera_running]
+behind_within = 5             ; metres to the place behind the enemy, where it goes straight there
+side_for = 4000               ; milliseconds it keeps to one side of him
+directions = 8                ; places of the ring looked at
+rebuild = 250                 ; milliseconds between two ways it looks for
+
+[engine_chimera_leaps]
+directions = 10               ; places about the enemy looked at
+turned_within = 1             ; radians between it and the place, more than which it does not leap
+past = 1                      ; metres past the enemy, where it lands
+ring_from = 3                 ; metres from him, where it lands about him at least, rolled up to its ring
+farther_than = 7              ; metres of such a leap at least
+from_behind_within = 30       ; degrees of his back, where it leaps at him at once
+from_behind_beyond = 6        ; metres to him, where it does so
+aims_within = 20              ; degrees between it and the place, where it is ready

@@ -4,8 +4,8 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Static/UIStaticItem.h"
 
-// Seven hours of the sky's picture, from the last hour of the sleep the player has set (ui::sleep()). The picture holds
-// a whole day, 85 pixels to the hour, and goes on from its beginning.
+// Some hours of the sky's picture (sleep_window.ltx), from the last hour of the sleep the player has set (ui::sleep()).
+// The picture holds a whole day and goes on from its beginning.
 class CUISleepStatic final : public CUIStatic
 {
 private:

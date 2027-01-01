@@ -14,6 +14,7 @@
 #include "da_grass_blades.h"
 #include "da_grass_data.h"
 #include "xrCore/Threading/ParallelFor.hpp"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
@@ -23,11 +24,37 @@ namespace
 {
 using namespace da_veg;
 
-constexpr float kClumpRadius = 1.3f; // m, of a clump as it is grown; a bed is covered by as many as it takes
-constexpr float kDepthStep = 0.3f;   // m of water: the clumps of a bed are grown for its class of depth
-constexpr u32 kDepthClasses = 8;
-constexpr u32 kVariants = 2;
 constexpr u32 kVertexBytes = 20;
+
+// configs\engine\reed_beds.ltx. (A class of depth and a variant are a byte of a model's key each: place.)
+struct Clumps
+{
+    float clump, spread, depth_step;
+    u32 depth_classes, variants;
+    float bed_from, bed_reach;
+    float leaf_round, stem_round, head_round; // degrees
+    std::array<float, 5> cattail_along, cattail_wide;
+    std::array<float, 4> panicle_along, panicle_wide;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(clump, "clump", 0.1f, 100.f);
+        in(spread, "spread");
+        in(depth_step, "depth_step", 0.01f);
+        in(depth_classes, "depth_classes", 1, 255);
+        in(variants, "variants", 1, 255);
+        in(bed_from, "bed_from");
+        in(bed_reach, "bed_reach");
+        in(leaf_round, "leaf_round");
+        in(stem_round, "stem_round");
+        in(head_round, "head_round");
+        in(cattail_along, "cattail_along");
+        in(cattail_wide, "cattail_wide");
+        in(panicle_along, "panicle_along");
+        in(panicle_wide, "panicle_wide");
+    }
+};
+const Tuning::Table<Clumps> g_clumps{"engine_reed_beds_rays"};
 
 enum Part : u32
 {
@@ -238,7 +265,7 @@ void leaf(Mesh& m, const Look& L, const Blade& B, u32 outline, u32 rows)
         const Fvector n = unit(cross(T, B.S));
         if (r < rows)
         {
-            row(m, L, P, n, B.S, 0.5f * B.width * leaf_width(t, outline), t, deg2rad(25.f), r != 0);
+            row(m, L, P, n, B.S, 0.5f * B.width * leaf_width(t, outline), t, deg2rad(g_clumps->leaf_round), r != 0);
             continue;
         }
         const u32 at = u32(m.v.size());
@@ -255,7 +282,7 @@ void stem(Mesh& m, const Look& L, const Blade& B)
     {
         Fvector P, T;
         B.at(t, P, T);
-        row(m, L, P, unit(cross(T, B.S)), B.S, 0.25f * PI * B.width * mix(1.f, 0.7f, t), t, deg2rad(60.f), t > 0.f);
+        row(m, L, P, unit(cross(T, B.S)), B.S, 0.25f * PI * B.width * mix(1.f, 0.7f, t), t, deg2rad(g_clumps->stem_round), t > 0.f);
     }
 }
 
@@ -263,17 +290,16 @@ void stem(Mesh& m, const Look& L, const Blade& B)
 // as what its branches cover.
 void head(Mesh& m, const Look& L, const Fvector& top, const Fvector& axis, float length, float width, bool velvet)
 {
-    struct Row { float s, w; };
-    static constexpr Row cattail[] = {{0.f, 0.55f}, {0.05f, 1.f}, {0.53f, 1.f}, {0.6f, 0.3f}, {1.f, 0.1f}};
-    static constexpr Row panicle[] = {{0.f, 0.05f}, {0.3f, 0.35f}, {0.65f, 0.25f}, {1.f, 0.02f}};
+    using Outline = std::span<const float>;
+    const Clumps& of = *g_clumps;
+    const Outline at = velvet ? Outline(of.cattail_along) : Outline(of.panicle_along);
+    const Outline wide = velvet ? Outline(of.cattail_wide) : Outline(of.panicle_wide);
+    const float turned = deg2rad(of.head_round);
     const Fvector X = unit(cross(axis, _abs(axis.x) < 0.9f ? Fvector{1.f, 0.f, 0.f} : Fvector{0.f, 0.f, 1.f}));
     const Fvector Y = cross(axis, X);
     for (u32 k = 0; k < 2; ++k)
-    {
-        const std::span<const Row> rows = velvet ? std::span<const Row>(cattail) : std::span<const Row>(panicle);
-        for (const Row& r : rows)
-            row(m, L, add(top, axis, length * r.s), k ? X : Y, k ? Y : X, 0.5f * width * r.w, r.s, deg2rad(50.f), &r != rows.data());
-    }
+        for (size_t r = 0; r < at.size(); ++r)
+            row(m, L, add(top, axis, length * at[r]), k ? X : Y, k ? Y : X, 0.5f * width * wide[r], at[r], turned, r != 0);
 }
 
 // A lane of species p at (x, z) of the clump's own ground, y 0 the bed under `water` metres (grass_evaluate).
@@ -464,11 +490,12 @@ void grow(Mesh& m, const DaGrassCommunity& C, u32 main, const Rows* rows, float 
         dens[k] = R.r.prof[6].x * R.r.seas[2].w * R.r.seas[3].z;
         most = std::max(most, dens[k]);
     }
-    const u32 lanes = u32(PI * _sqr(kClumpRadius) * most + 0.5f);
+    const float radius = g_clumps->clump;
+    const u32 lanes = u32(PI * _sqr(radius) * most + 0.5f);
     for (u32 n = 0; n < lanes; ++n)
     {
         const u32 lane = hash(seed + n * 0x9E3779B9u);
-        const float r = kClumpRadius * _sqrt(u01(hash(lane ^ 1u))), a = u01(hash(lane ^ 2u)) * PI_MUL_2;
+        const float r = radius * _sqrt(u01(hash(lane ^ 1u))), a = u01(hash(lane ^ 2u)) * PI_MUL_2;
         u32 k = main;
         if (u01(hash(lane ^ 0x5EC1u)) < C.scattered)
         {
@@ -485,6 +512,7 @@ void place(const xr_vector<DaReedBed>& beds, float emerge)
 {
     s_built.placed = true;
     const DaSeasonData& D = da_season_data();
+    const Clumps& law = *g_clumps;
     xr_map<u32, u32> models; // community, its species, the depth's class, the variant -> the model
     for (const DaReedBed& b : beds)
     {
@@ -496,27 +524,27 @@ void place(const xr_vector<DaReedBed>& beds, float emerge)
         float sum = 0.f;
         for (u32 k = 0; k < C.count; ++k)
             sum += C.share[k];
-        const u32 depth = b.depth > 0.f ? std::min(1u + u32(b.depth / kDepthStep), kDepthClasses - 1) : 0u;
-        const float water = depth ? (float(depth) - 0.5f) * kDepthStep : 0.f;
+        const u32 depth = b.depth > 0.f ? std::min(1u + u32(b.depth / law.depth_step), law.depth_classes - 1) : 0u;
+        const float water = depth ? (float(depth) - 0.5f) * law.depth_step : 0.f;
         // As many clumps as cover the bed, on the sunflower's spiral.
-        const u32 count = std::max(1u, u32(_sqr(b.r / kClumpRadius) + 0.5f));
-        const float radius = b.r / _sqrt(float(count)), scale = radius / kClumpRadius;
+        const u32 count = std::max(1u, u32(_sqr(b.r / law.clump) + 0.5f));
+        const float radius = b.r / _sqrt(float(count)), scale = radius / law.clump;
         for (u32 n = 0; n < count; ++n)
         {
-            const float r = count > 1 ? (b.r - radius) * _sqrt((float(n) + 0.5f) / float(count)) * 1.1f : 0.f, a = float(n) * 2.3999632f;
+            const float r = count > 1 ? (b.r - radius) * _sqrt((float(n) + 0.5f) / float(count)) * law.spread : 0.f, a = float(n) * 2.3999632f;
             const float x = b.x + r * std::cos(a), z = b.z + r * std::sin(a);
             const float v = patch_of(x, z, C.patch, 0x7A7Cu + u32(b.community) * 0x1F3Du) * sum;
             u32 main = 0;
             for (float c = C.share[0]; main + 1 < C.count && v >= c; c += C.share[++main])
                 ;
             const u32 h = cell_seed(iFloor(x * 8.f), iFloor(z * 8.f), 0x52EEDu);
-            const u32 key = u32(b.community) | (main << 8) | (depth << 16) | ((h % kVariants) << 24);
+            const u32 key = u32(b.community) | (main << 8) | (depth << 16) | ((h % law.variants) << 24);
             const auto [it, fresh] = models.try_emplace(key, u32(s_built.kinds.size()));
             if (fresh)
                 s_built.kinds.push_back({u32(b.community), main, hash(key), water});
             // On the bed under it, the surface where the clump was grown to have it.
             const float ground = b.depth > 0.f ? b.y_bed + b.depth / std::max(emerge, 0.01f) - water :
-                                                 ground_at(x, z, b.y_bed + 1.5f, 3.f, b.y_bed);
+                                                 ground_at(x, z, b.y_bed + law.bed_from, law.bed_reach, b.y_bed);
             DaReedRays::Clump& c = s_built.clumps.emplace_back();
             c.world.rotateY(u01(hash(h)) * PI_MUL_2);
             c.world.i.mul(scale);

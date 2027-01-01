@@ -24,6 +24,7 @@
 #include "creature/ai/monsters/states/state_data.h"
 #include "object/entity_alive.h"
 #include "xrEngine/ObjectRef.h"
+#include "creature/ai/monsters/states/monster_attack.h"
 
 std::span<const StateNode> CStateMonsterAttack::tree()
 {
@@ -72,10 +73,10 @@ void CStateMonsterAttack::setup_substates()
     data.accelerated = true;
     data.braking = false;
     data.accel_type = eAT_Aggressive;
-    data.distance = 20.f;
+    data.distance = g_monster_attack->retreats;
     data.action.action = ACT_RUN;
     data.action.sound_type = MonsterSound::eMonsterSoundAggressive;
     data.action.sound_delay = object->db().m_dwAttackSndDelay;
-    data.action.time_out = 5000;
+    data.action.time_out = g_monster_attack->retreats_for;
     get_state_current()->configure(data);
 }

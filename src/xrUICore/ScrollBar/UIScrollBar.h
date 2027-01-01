@@ -1,9 +1,24 @@
 #pragma once
 #include "xrUICore/Windows/UIWindow.h"
+#include "xrCore/Tuning.h"
 
 class CUI3tButton;
 class CUIScrollBox;
 class CUIFrameLineWnd;
+
+struct ScrollBarData
+{
+    s32 page;
+    float screen_steps, held_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(page, "page");
+        in(screen_steps, "screen_steps", 1.f);
+        in(held_within, "held_within");
+    }
+};
+inline const Tuning::Table<ScrollBarData> g_scroll_bar{"engine_scroll_bar"};
 
 class CUIScrollBar : public CUIWindow
 {
@@ -16,7 +31,7 @@ protected:
     CUIScrollBox* m_ScrollBox;
     CUIFrameLineWnd* m_FrameBackground;
 
-    float m_hold_delay{ 50.0f };
+    float m_hold_delay;
     int m_iScrollPos{};
 
     int m_iStepSize{ 1 };

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 
 namespace LifeWishes
 {
@@ -21,26 +22,26 @@ bool same_matter(const Wish& a, const Wish& b)
 }
 } // namespace
 
-pcstr Enter(xr_vector<Wish>& all, Wish wish, const double now)
+xr_string Enter(xr_vector<Wish>& all, Wish wish, const double now)
 {
     if (wish.owner.empty())
         return "a wish needs an owner, the name it is withdrawn by";
     if (wish.outing.empty() && wish.place.empty())
         return "`outing`, `place` or both are needed: what is wished";
     if (!std::isfinite(wish.weight))
-        return "`weight` is a number, 0.05 to 5";
+        return std::format("`weight` is a number, {} to {}", lightest(), heaviest()).c_str();
     if (!std::isfinite(wish.ends) || wish.ends <= now)
         return "`ends` is needed, a moment to come by xms.life.now()";
-    wish.weight = std::clamp(wish.weight, lightest, heaviest);
-    wish.ends = std::min(wish.ends, now + longest);
+    wish.weight = std::clamp(wish.weight, lightest(), heaviest());
+    wish.ends = std::min(wish.ends, now + longest());
 
     std::erase_if(all, [&](const Wish& before) { return before.ends <= now || same_matter(before, wish); });
-    if (all.size() >= of_all)
-        return "64 wishes at once are the most there may be";
-    if (std::ranges::count(all, wish.owner, &Wish::owner) >= std::ptrdiff_t(of_one))
-        return "16 wishes at once are the most an owner may have";
+    if (all.size() >= g_bounds->of_all)
+        return std::format("{} wishes at once are the most there may be", g_bounds->of_all).c_str();
+    if (std::ranges::count(all, wish.owner, &Wish::owner) >= std::ptrdiff_t(g_bounds->of_one))
+        return std::format("{} wishes at once are the most an owner may have", g_bounds->of_one).c_str();
     all.push_back(std::move(wish));
-    return nullptr;
+    return {};
 }
 
 bool Withdraw(xr_vector<Wish>& all, const xr_string& owner)
@@ -70,7 +71,7 @@ xr_vector<life::Wish> Numbers(const xr_vector<Wish>& all, const life::Rules& rul
             (!wish.outing.empty() && told.outing == none8) || (!wish.place.empty() && told.place == none))
             continue;
         told.weight = s32(std::lround(wish.weight * life::whole));
-        told.until = moment + life::Time(std::ceil(std::min(wish.ends - now, longest)));
+        told.until = moment + life::Time(std::ceil(std::min(wish.ends - now, longest())));
         numbers.push_back(told);
     }
     return numbers;

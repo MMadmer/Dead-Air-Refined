@@ -23,9 +23,6 @@ class CSE_Abstract;
 class CInifile;
 
 //-----------------------------------------------------------------------------------------------------------
-#define CROW_RADIUS (30.f)
-#define CROW_RADIUS2 (60.f)
-
 class IPhysicsShell;
 class IObjectPhysicsCollision;
 

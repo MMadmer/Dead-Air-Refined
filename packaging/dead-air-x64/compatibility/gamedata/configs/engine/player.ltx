@@ -1,0 +1,113 @@
+; The player himself: his body, what he senses, what he drops, what is heard and felt of what happens to him. What his own
+; section (actor) may say as well is asked there first, and the value here is the answer when it is silent.
+
+[engine_player]
+figure = actors\stalker_neutral\stalker_neutral_1 ; the model of his corpse and of his shadow while his suit names none (npc_visual)
+dosimeter = geiger            ; the section of the thing without which nothing tells him of a dose
+half_of_himself = 40          ; kilograms, half of his own weight: a jump and a landing count what he carries by it
+heaviest_load = 160           ; kilograms: what is over it makes a landing no harder
+power_unsuited = 0.5          ; without a suit the stamina that comes back is divided by it
+longest_step = 100            ; milliseconds of one step of his movement, however long the frame was
+grass_breadth = 0.55          ; metres of the grass he lays
+grass_press = 1.15            ; how flat he lays it
+sight_fov = 90                ; degrees: what a script is told of his sight (fov)
+sight_range = 500             ; metres, the same (range)
+notices_every = 100           ; milliseconds from one look around to the next
+notices_from = 0.1            ; metres before the eye: nothing nearer is noticed
+grenade_near = 10             ; metres: a grenade so near is shown (feel_grenade_radius)
+grenade_after = 1             ; seconds after the throw (feel_grenade_time)
+carried_light = 0.8           ; metres from his middle: a light nearer than that is his own, and his shadow does not stand before it
+in_zone = 0.1                 ; metres round his middle: he is in an anomaly that touches them
+touch_rest_taken = 1000       ; milliseconds in which a thing he has taken is not touched again
+touch_rest_dropped = 1000     ; the same of a thing he has let go of
+drop_gathers = 0.1            ; of the whole strength of a throw, for every second the key of dropping is held
+drop_speed = 7                ; m/s of a thing he lets go of
+drop_down = 0.707106781       ; how far down it goes, of a way of 1 before him
+open_body_after = 3000        ; milliseconds after the death: a body is searched no earlier
+
+; The name over a thing he may take.
+[engine_player_item_name]
+font = letterica18            ; the font of the name of a thing that can be taken
+size = 13.51                  ; points of its height
+color = 221, 221, 221         ; red, green, blue, of 255
+
+; What he carries comes down with him.
+[engine_player_fall]
+load_harm = 0.1               ; for each half of his own weight that he carries, by so much slower a landing hurts (fall_load_harm)
+worn_share = 0.25             ; of the protection of his suit works on a blow from below (fall_worn_share)
+from_below = 0.5              ; a blow is from below when its way goes up by more than this, of 1
+
+; The roll after a fall.
+[engine_player_fall_roll]
+sound = actor\fall_roll       ; fall_roll_snd
+hands = item_anm_landing_roll ; the section of the hands that roll with him
+motion = anm_roll             ; their motion
+behind = 0.3                  ; metres the body may be behind its motion before palms and feet slide
+stands_in = 0.08              ; seconds for half of the way from a roll into a crouch to one onto his feet, or back
+looks_level_in = 0.08         ; the same of the view to the horizon
+
+; What is heard and felt of a hit.
+[engine_player_hit]
+blast_volume = 10             ; of the sound of an explosion he was hit by
+least_rumble = 0.2            ; seconds the pad shakes at least, else as long as the sound of the hit
+effects = effector_fire_hit_2, effector_fire_hit_5, effector_fire_hit_3, effector_fire_hit_4, effector_fire_hit_0, effector_fire_hit_6, effector_fire_hit_1, effector_fire_hit_7 ; the shake of the view by the way the hit goes: with the look, then round in eighths over his right, against it and back over his left
+effect_strength = 0.001       ; of the whole effect for a damage of 1
+
+[engine_player_death]
+camera = freelook             ; firsteye, freelook or fixedlook (actor_death_camera of the [gameplay] of the engine)
+tutorial = game_over          ; the scene that is played
+sounds = die0, die1, die2, die3 ; in the folder of his name, one by lot
+
+; What he hears of his own state. A loop is as loud as the state is strong, and louder by a share of 1.
+[engine_player_troubles]
+bleeding_from = 0.6           ; the speed of the bleeding he begins to hear
+bleeding_louder = 0.25        ; of the volume, more than the speed of the bleeding
+danger_from = 0.1             ; the danger of the anomalies around
+danger_louder = 0.25          ; of the volume, more than the danger
+psi_from = 0.3                ; of a broken mind: under it the world sounds as it is
+noise_fades = 0.3             ; a second, of the noise he is shown to make
+
+; A weapon at the eye.
+[engine_player_aim]
+breath = 0.2                  ; of the whole stamina a second, while he holds it (breath_koef)
+crouched_sway = 0.7           ; of the sway of a standing man
+crouched_quick_sway = 0.85    ; the same in the crouch in which he moves quickly
+
+; The noclip flight, in which he looks around without a body.
+[engine_player_flight]
+speed = 6                     ; m/s
+slow = 0.25                   ; of it with the left Shift
+fast = 4                      ; of it with the left Alt
+
+; The bones of his model. What of them turn with his look is in player_motions.ltx.
+[engine_player_bones]
+pelvis = bip01_pelvis         ; the bone of his hips
+spine = bip01_spine           ; the lowest bone of his back
+spine1 = bip01_spine1         ; the one over it
+spine2 = bip01_spine2         ; the one under the neck
+neck = bip01_neck             ; the bone of his neck
+head = bip01_head             ; the bone of his head
+eye_left = eye_left           ; the bone of his left eye
+eye_right = eye_right         ; the bone of his right eye
+clavicle_left = bip01_l_clavicle ; the bone of his left shoulder
+clavicle_right = bip01_r_clavicle ; the bone of his right shoulder
+foot_left = bip01_l_foot      ; the bone of his left foot
+foot_right = bip01_r_foot     ; the bone of his right foot
+
+; The kinds of spots of the map (map_spots.xml).
+[engine_player_map]
+himself = actor_location      ; the mark of himself on the map
+pointer = actor_location_p    ; the mark that points to him from beyond its edge
+shooter = mp_hit_sector_location ; who has hit him with a weapon that is heard
+
+; His aim wanders with the speed of his feet and of his look (disp_vel_factor).
+[engine_player_spread]
+walk_whole_at = 10            ; m/s
+turn_whole_at = 10            ; of the look
+
+; Where he holds a thing he carries before him, and how far he reaches for it.
+[engine_player_carrying]
+ahead = 0.65                  ; metres
+lowered = 0.35                ; metres when he looks straight down, and higher by as much when straight up
+of_height = 0.6               ; of the height of his eye
+to_middle = 0.4               ; metres from the surface the look has met to the middle of the thing

@@ -7,6 +7,7 @@
 
 #include "base/ModEvents.h"
 #include "base/mod_values.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
 
@@ -17,7 +18,18 @@ namespace ModWeather
 {
 namespace
 {
-constexpr float longest_fade = 600.f, usual_fade = 3.f;
+// configs\engine\module_weather.ltx.
+struct LayerRules
+{
+    float fade, fade_most;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fade, "fade", 0.f);
+        in(fade_most, "fade_most", 0.f);
+    }
+};
+const Tuning::Table<LayerRules> g_layers{"engine_module_weather"};
 
 const ModEvents::Event s_changed{"weather_changed"};
 std::string s_last; // the weather the scripts know of
@@ -112,10 +124,10 @@ int layer(lua_State* const L)
     if (!has_environment())
         return refuse("layer: there is no weather yet");
     const float weight = read_option(L, 3, "weight", 1.f, 1.f, *owner);
-    const float fade = read_option(L, 4, "fade", usual_fade, longest_fade, *owner);
+    const float fade = read_option(L, 4, "fade", g_layers->fade, g_layers->fade_most, *owner);
     const auto shares = ReadLayer(L, 2, weight, [&](const std::string_view what) { s_complaints.Tell(*owner, what); });
     if (!env::services().layers.Set(std::string(*owner).c_str(), shares, fade))
-        return refuse(std::format("layer: there are {} layers over the weather, and no more at once", env::WeatherLayers::most));
+        return refuse(std::format("layer: there are {} layers over the weather, and no more at once", env::WeatherLayers::Most()));
     lua_pushboolean(L, true);
     return 1;
 }
@@ -124,7 +136,7 @@ int layer(lua_State* const L)
 int clear(lua_State* const L)
 {
     if (const auto owner = ModValues::Text(L, 1); owner && has_environment())
-        env::services().layers.Remove(std::string(*owner).c_str(), read_option(L, 2, "fade", usual_fade, longest_fade, *owner));
+        env::services().layers.Remove(std::string(*owner).c_str(), read_option(L, 2, "fade", g_layers->fade, g_layers->fade_most, *owner));
     return 0;
 }
 

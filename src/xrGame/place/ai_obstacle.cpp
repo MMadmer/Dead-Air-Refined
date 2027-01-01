@@ -14,6 +14,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "xrCore/Memory/Scratch.h"
+#include "xrCore/Tuning.h"
 
 #include <mutex>
 #include "object/GameObject.h"
@@ -26,6 +27,20 @@ namespace
 // objects. Rebuilding one area from two tasks tore its vector apart: double frees of the old
 // buffer and vertex ids stored into freed blocks. Rebuilds are rare, so one lock serves them all.
 std::mutex g_obstacle_compute_lock;
+
+// configs\engine\way_obstacles.ltx
+struct WayObstacles
+{
+    float step; // metres
+    u32 points;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(step, "step");
+        in(points, "points", 1);
+    }
+};
+const Tuning::Table<WayObstacles> g_way_obstacles{"engine_way_obstacles"};
 } // namespace
 
 static const Fvector local_points[8] = {Fvector().set(-1.f, -1.f, -1.f), Fvector().set(-1.f, -1.f, +1.f),
@@ -62,14 +77,16 @@ IC bool ai_obstacle::inside(const u32& vertex_id) const
     };
 
     const float offset = ai().level_graph().header().cell_size() * .5f - EPS_L;
+    const float step = g_way_obstacles->step;
+    const u32 points = g_way_obstacles->points;
 
     const auto& [x, y, z] = ai().level_graph().vertex_position(vertex_id);
 
-    return (inside(construct_position(vertex_id, x + offset, z + offset), EPS_L, .3f, 6) ||
-        inside(construct_position(vertex_id, x + offset, z - offset), EPS_L, .3f, 6) ||
-        inside(construct_position(vertex_id, x - offset, z + offset), EPS_L, .3f, 6) ||
-        inside(construct_position(vertex_id, x - offset, z - offset), EPS_L, .3f, 6) ||
-        inside({ x, y, z }, EPS_L, .3f, 6));
+    return (inside(construct_position(vertex_id, x + offset, z + offset), EPS_L, step, points) ||
+        inside(construct_position(vertex_id, x + offset, z - offset), EPS_L, step, points) ||
+        inside(construct_position(vertex_id, x - offset, z + offset), EPS_L, step, points) ||
+        inside(construct_position(vertex_id, x - offset, z - offset), EPS_L, step, points) ||
+        inside({ x, y, z }, EPS_L, step, points));
 }
 
 void ai_obstacle::compute_matrix(Fmatrix& result, const Fvector& additional)

@@ -17,14 +17,7 @@ constexpr ALenum PAN = 0x19ED;
 // How much louder than from the side the mixer's own stereo plays what is straight ahead, in either speaker.
 constexpr float AHEAD = .0957f;
 
-constexpr double HALFWAY = .02; // seconds into a sound from which on its beginning is no beginning any more
 constexpr float SLOWEST = EPS_L, FASTEST = 100.f;
-constexpr float LOUDEST = 16.f; // times the full scale: what is quiet may be raised, and a sample may hold less
-
-constexpr float TURN = .01f; // radians: a pair of channels that turns by less stays where it is
-
-constexpr float FORESIGHT = .03f; // seconds the mix hears a voice ahead
-constexpr float RANGE_SETTLES = .3f; // seconds to 63 % of a change
 
 // One channel in the two front speakers: how loud in the one its place is nearer to, and how far it leans that way.
 struct FrontPan
@@ -55,7 +48,7 @@ bool SoundVoice::create()
     // How far a sound carries, and what of it, is worked out before it comes here.
     alSourcei(m_source, AL_AUXILIARY_SEND_FILTER_GAIN_AUTO, AL_FALSE);
     alSourcei(m_source, AL_AUXILIARY_SEND_FILTER_GAINHF_AUTO, AL_FALSE);
-    alSourcef(m_source, AL_MAX_GAIN, LOUDEST);
+    alSourcef(m_source, AL_MAX_GAIN, g_sound_voices->loudest);
     return true;
 }
 
@@ -70,8 +63,8 @@ void SoundVoice::start(const SoundVoiceState& state, ALint64SOFT due)
     m_state = state;
     m_begins = state.begins;
     m_due = due;
-    m_fade = state.from > HALFWAY || state.fade_in > 0.f ? 0.f : 1.f;
-    m_fade_time = std::max(state.fade_in, FADE);
+    m_fade = state.from > g_sound_voices->halfway || state.fade_in > 0.f ? 0.f : 1.f;
+    m_fade_time = std::max(state.fade_in, g_sound_voices->fade);
     m_level = 0.f;
     m_range = 1.f;
     m_sample = SoundSample::Absent;
@@ -122,7 +115,7 @@ void SoundVoice::fade_over(float seconds)
 {
     const float heard = fade();
     m_fade_time = seconds;
-    m_fade = seconds > FADE ? std::asin(heard) / PI_DIV_2 : heard;
+    m_fade = seconds > g_sound_voices->fade ? std::asin(heard) / PI_DIV_2 : heard;
 }
 
 void SoundVoice::finish()
@@ -174,13 +167,14 @@ void SoundVoice::started(double now)
 
 void SoundVoice::measure(SoundMix& mix, SoundRanges range, const Tick& tick)
 {
+    const SoundVoicesData& voices = *g_sound_voices;
     if (m_sampled && !m_sounding)
         m_sample = m_cache.state(*m_sampled);
     if (m_level <= 0.f)
         find_level();
-    if (m_paused || m_state.held || m_due > tick.clock + ALint64SOFT(FORESIGHT * 1e9))
+    if (m_paused || m_state.held || m_due > tick.clock + ALint64SOFT(voices.foresight * 1e9))
         return;
-    const float ahead = FORESIGHT * std::clamp(m_state.pitch, SLOWEST, FASTEST);
+    const float ahead = voices.foresight * std::clamp(m_state.pitch, SLOWEST, FASTEST);
     SoundLevel level;
     float loudest = 0.f;
     if (m_streamed)
@@ -203,9 +197,9 @@ void SoundVoice::measure(SoundMix& mix, SoundRanges range, const Tick& tick)
         return;
 
     // The range goes by how loud the sound is as a whole: what is loud and quiet in it stays so.
-    float gain = std::clamp(m_state.gain, 0.f, LOUDEST) * m_state.direct.gain * m_level;
+    float gain = std::clamp(m_state.gain, 0.f, voices.loudest) * m_state.direct.gain * m_level;
     const float aim = decibels_to_gain(mix.range(range, m_state.bus).change(energy_to_loudness(loudest * gain * gain)));
-    m_range = m_sounding ? m_range + (aim - m_range) * (1.f - std::exp(-tick.dt / RANGE_SETTLES)) : aim;
+    m_range = m_sounding ? m_range + (aim - m_range) * (1.f - std::exp(-tick.dt / voices.range_settles)) : aim;
     if (m_state.flat && channels() == 1)
         gain *= front_pan(m_state.position).nearer;
     mix.add(m_state.bus, level, gain * m_range * fade() * tick.volume);
@@ -257,10 +251,10 @@ bool SoundVoice::update(const Tick& tick, const SoundMix::Buses& buses)
         if (!m_silent)
             alSourcePlay(m_source);
     }
-    const float step = tick.dt / (m_state.held ? FADE : m_fade_time);
+    const float step = tick.dt / (m_state.held ? g_sound_voices->fade : m_fade_time);
     m_fade = std::clamp(m_fade + (quiet ? -step : step), 0.f, 1.f);
     if (m_fade >= 1.f && !m_leaving)
-        m_fade_time = FADE;
+        m_fade_time = g_sound_voices->fade;
     if (m_state.held)
         m_stood -= tick.dt;
 
@@ -288,6 +282,7 @@ bool SoundVoice::update(const Tick& tick, const SoundMix::Buses& buses)
 
 void SoundVoice::set_parameters(const Tick& tick, const SoundMix::Buses& buses)
 {
+    const SoundVoicesData& voices = *g_sound_voices;
     const SoundVoiceState& s = m_state;
     const bool all = !m_sounding;
 
@@ -296,7 +291,7 @@ void SoundVoice::set_parameters(const Tick& tick, const SoundMix::Buses& buses)
     to.size = s.size;
     to.relative = s.flat;
     // (A recording's own volume may be over one: the level its rule gives it counts on that.)
-    to.gain = std::clamp(s.gain, 0.f, LOUDEST);
+    to.gain = std::clamp(s.gain, 0.f, voices.loudest);
     // What is no place in the world goes to the front speakers as it is, with no head between them and the listener:
     // two channels each to its own, one to both or nearer the side its place names, as loud as a sound of the world
     // that is there.
@@ -325,7 +320,9 @@ void SoundVoice::set_parameters(const Tick& tick, const SoundMix::Buses& buses)
         send.tone.highs *= highs;
 
     // Relative, or what is quiet changes in audible steps.
-    const auto changed = [all](float a, float b) { return all || std::abs(a - b) > .01f * std::max(a, b); };
+    const auto changed = [all, step = voices.step](float a, float b) {
+        return all || std::abs(a - b) > step * std::max(a, b);
+    };
     const auto retoned = [&changed](const SoundTone& a, const SoundTone& b) {
         return changed(a.gain, b.gain) || changed(a.highs, b.highs);
     };
@@ -337,7 +334,7 @@ void SoundVoice::set_parameters(const Tick& tick, const SoundMix::Buses& buses)
         A_CHK(alSourcef(m_source, AL_SOURCE_RADIUS, to.size));
     else
         to.size = was.size;
-    if (two && !s.flat && (all || std::abs(to.turn - was.turn) > TURN))
+    if (two && !s.flat && (all || std::abs(to.turn - was.turn) > voices.turn))
     {
         // Counted to the left from where the listener looks: the left channel's and the right one's.
         const auto wrapped = [](float angle) { return std::remainder(angle, PI_MUL_2); };

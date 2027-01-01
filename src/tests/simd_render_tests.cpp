@@ -148,7 +148,7 @@ TEST(simd_render, leaves_are_measured_as_one_by_one)
         }
         const Fvector camera = dice.place(60.f);
         const LeafMeasure by{ { camera.x, camera.y, camera.z }, EPS, dice.number(0.2f, 2.f), dice.number(0.0001f, 0.01f),
-            LeafGroup::Sticky * LeafGroup::Sticky };
+            g_level_leaves->dead_band * g_level_leaves->dead_band };
         const u64 drawn = u64(dice.bits()) << 32 | dice.bits();
         u64 wanted = 0;
         for (u32 i = 0; i < LeafGroup::Size; ++i)

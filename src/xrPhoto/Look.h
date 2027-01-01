@@ -23,11 +23,6 @@ struct Look
         Count
     };
 
-    // How high the picture stands on the film, metres: that of a medium format camera, for a shallow focus to show.
-    static constexpr float FilmHeight = 0.06f;
-    // The widest circle a point out of focus makes: of the picture's height, its radius.
-    static constexpr float WidestCircle = 0.045f;
-
     bool on{};
 
     float aperture{}; // the number f is divided by; 0: everything is sharp
@@ -53,6 +48,8 @@ struct Look
     [[nodiscard]] float CircleScale(float fov_degrees) const;
     // Of the lens with this field of view down the picture, metres.
     [[nodiscard]] static float FocalLength(float fov_degrees);
+    // The widest circle a point out of focus makes: of the picture's height, its radius.
+    [[nodiscard]] static float WidestCircle();
 
     // Of the eye that gets used to the light: it goes on while the photo mode holds the world still.
     [[nodiscard]] float Seconds(float of_world, float of_clock) const { return on ? of_clock : of_world; }

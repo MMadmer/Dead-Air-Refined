@@ -67,7 +67,7 @@ struct Strip
 SoundWind::Way way_of(SoundPath& path, const SoundGeometry& geometry, const SoundPath::Ends& ends, u32 looks = 1)
 {
     for (u32 i = 0; i < looks; ++i)
-        path.look(geometry, nullptr, ends, SoundPath::TRIES);
+        path.look(geometry, nullptr, ends, SoundPath::usual_tries());
     path.follow(10.f);
     return path.in_the_wind();
 }
@@ -123,12 +123,12 @@ TEST(sound_wind, it_has_its_bounds)
         CHECK_NEAR(-with[band], BROUGHT[band], .02f);
         CHECK_NEAR(against[band], TAKEN[band], .02f);
     }
-    CHECK(SoundTone(storm.loss({ 0.f, 0.f, 1e5f }, OPEN)).gain < SoundWind::LOUDEST);
+    CHECK(SoundTone(storm.loss({ 0.f, 0.f, 1e5f }, OPEN)).gain < g_sound_wind->loudest);
 }
 
 TEST(sound_wind, it_grows_with_the_distance_from_nothing_at_fifty_metres)
 {
-    CHECK(SoundWind::NEAREST == 50.f);
+    CHECK(g_sound_wind->nearest() == 50.f);
     for (const float speed : { 1.f, 5.f, 20.f })
         for (const float way : { 1.f, -1.f })
         {
@@ -138,7 +138,7 @@ TEST(sound_wind, it_grows_with_the_distance_from_nothing_at_fifty_metres)
             for (float distance = 1.f; distance < 3000.f; distance += .5f)
             {
                 const SoundBands loss = wind.loss({ 0.f, 0.f, distance }, OPEN);
-                if (distance <= SoundWind::NEAREST)
+                if (distance <= g_sound_wind->nearest())
                     CHECK(nothing(loss), "%.1f m", distance);
                 // Ten of the first metres past it make two decibels in the highest band at the most.
                 CHECK(largest_difference(loss, last) < .13f, "%.1f m", distance);
@@ -198,8 +198,8 @@ TEST(sound_wind, only_what_lies_low_under_the_sky_is_in_it)
     CHECK_NEAR(taken(.5f, 0.f), wind.loss({ 0.f, 0.f, 200.f }, OPEN).mid, 1e-4f);
     CHECK(taken(.5f, 0.f) < taken(1.f, 0.f));
     // A way is as low as it can be up to the height the ends of one have that goes from man to man.
-    CHECK(taken(1.f, 0.f) == taken(1.f, SoundWind::HEIGHT));
-    CHECK(taken(1.f, 6.f) < taken(1.f, SoundWind::HEIGHT) && taken(1.f, 6.f) > 0.f);
+    CHECK(taken(1.f, 0.f) == taken(1.f, g_sound_wind->height));
+    CHECK(taken(1.f, 6.f) < taken(1.f, g_sound_wind->height) && taken(1.f, 6.f) > 0.f);
     CHECK(taken(1.f, 20.f) == 0.f);
 }
 
@@ -260,10 +260,10 @@ TEST(sound_wind, walls_and_corners_are_as_without_it)
     for (int i = 0; i < 20; ++i)
     {
         ends.wind = true;
-        with.look(open.geometry, nullptr, ends, i ? SoundPath::TRIES : SoundPath::FIRST_TRIES);
+        with.look(open.geometry, nullptr, ends, i ? SoundPath::usual_tries() : SoundPath::first_tries());
         with.follow(.05f);
         ends.wind = false;
-        without.look(open.geometry, nullptr, ends, i ? SoundPath::TRIES : SoundPath::FIRST_TRIES);
+        without.look(open.geometry, nullptr, ends, i ? SoundPath::usual_tries() : SoundPath::first_tries());
         without.follow(.05f);
         CHECK(largest_difference(with.loss(), without.loss()) == 0.f);
         CHECK(with.direction({ 0.f, 0.f, 1.f }).distance_to(without.direction({ 0.f, 0.f, 1.f })) == 0.f);

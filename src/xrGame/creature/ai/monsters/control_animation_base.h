@@ -85,7 +85,6 @@ protected:
     float m_turns_for{}; // seconds, until it goes
     bool m_turns_running{}; // the motion of a turn at a run turns indeed, and does not only look aside
 
-    static constexpr float hard_braking = 8.f; // metres a second squared: of any beast
     static constexpr u32 every_strike = u32(-1);
     u32 m_strikes{every_strike}; // the variants of the attack that reach the enemy where he is
     float m_strike_waits{}; // seconds it has stood without a turn to where a strike reaches him

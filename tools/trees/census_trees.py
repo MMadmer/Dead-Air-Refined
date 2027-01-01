@@ -405,8 +405,9 @@ def census(args):
     fams = [f for f in inv['families'] if f['category'] in TREE_SET]
     secs = read_ltx_sections(args.shrubs)
     shrub_kinds = {k: v for k, v in secs.get('shrub_kinds', [])}
-    max_top = {'BUSH': 8.5, 'BUSH_GROUP': 8.5, 'CONIFER_BUSH': 4.7, 'THICKET': 10.5}
-    min_scale = 0.05
+    usual = dict(read_ltx_sections(os.path.join(os.path.dirname(args.shrubs), 'engine', 'bushes.ltx'))['engine_bushes'])
+    max_top = dict(zip(('BUSH', 'BUSH_GROUP', 'THICKET', 'CONIFER_BUSH'), map(float, usual['max_top'].split(','))))
+    min_scale = float(usual['min_scale'])
     for k, v in secs.get('shrub_policy', []):
         if k == 'max_top':
             for item in v.split(','):

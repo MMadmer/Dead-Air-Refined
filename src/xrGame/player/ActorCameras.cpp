@@ -27,6 +27,7 @@
 #include "object/GameObject.h"
 #include "item/InventoryOwner.h"
 #include "player/PdaInHands.h"
+#include "player/PlayerData.h"
 #include "player/PlayerMovement.h"
 #include "object/seats/SeatDef.h"
 #include "object/seats/SeatOccupant.h"
@@ -36,6 +37,29 @@
 
 namespace
 {
+// configs\engine\player_view.ltx
+struct PlayerEyeData
+{
+    float lowest_middle;
+    int lean_steps;
+    float upright_short, height_follows, step_speed, step_behind;
+    float ladder_look, ladder_turn_left, ladder_turned;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(lowest_middle, "lowest_middle");
+        in(lean_steps, "lean_steps", 1);
+        in(upright_short, "upright_short");
+        in(height_follows, "height_follows", 0.f, 60.f);
+        in(step_speed, "step_speed");
+        in(step_behind, "step_behind", 0.f);
+        in(ladder_look, "ladder_look");
+        in(ladder_turn_left, "ladder_turn_left", 0.f, 1.f);
+        in(ladder_turned, "ladder_turned");
+    }
+};
+const Tuning::Table<PlayerEyeData> g_player_eye{"engine_player_eye"};
+
 struct CameraYawRotationState
 {
     float speed{};
@@ -80,7 +104,7 @@ Fvector head_at(float height, float lean)
 }
 
 // The middle of the body of who has his eye so high; it is over the ground in a roll too, when the eye is by it.
-float middle_at(float height) { return std::max(height * 0.5f, 0.5f); }
+float middle_at(float height) { return std::max(height * 0.5f, g_player_eye->lowest_middle); }
 
 // The view tilts by half of the lean.
 float tilt_at(float lean) { return lean * 0.5f; }
@@ -128,7 +152,6 @@ void CActor::cam_Set(EActorCameras style)
     old_cam->OnDeactivate();
     cam_Active()->OnActivate(old_cam);
 }
-float CActor::f_Ladder_cam_limit = 1.f;
 void CActor::cam_SetLadder()
 {
     CCameraBase* C = cameras[eacFirstEye];
@@ -137,11 +160,12 @@ void CActor::cam_SetLadder()
     float& cam_yaw = C->yaw;
     float delta_yaw = angle_difference_signed(yaw, cam_yaw);
 
-    if (-f_Ladder_cam_limit < delta_yaw && f_Ladder_cam_limit > delta_yaw)
+    const float limit = g_player_eye->ladder_look;
+    if (-limit < delta_yaw && limit > delta_yaw)
     {
         yaw = cam_yaw + delta_yaw;
-        float lo = (yaw - f_Ladder_cam_limit);
-        float hi = (yaw + f_Ladder_cam_limit);
+        float lo = (yaw - limit);
+        float hi = (yaw + limit);
         C->lim_yaw[0] = lo;
         C->lim_yaw[1] = hi;
         C->bClampYaw = true;
@@ -149,8 +173,7 @@ void CActor::cam_SetLadder()
 }
 void CActor::camUpdateLadder(float dt)
 {
-    // Five sixths of the way are left after a frame at 60 frames a second.
-    const float turned = 1.f - Damp::left_of_share(5.f / 6.f, dt);
+    const float turned = 1.f - Damp::left_of_share(g_player_eye->ladder_turn_left, dt);
 
     if (!character_physics_support()->movement()->ElevatorState())
         return;
@@ -161,11 +184,11 @@ void CActor::camUpdateLadder(float dt)
     float& cam_yaw = cameras[eacFirstEye]->yaw;
     float delta = angle_difference_signed(yaw, cam_yaw);
 
-    if (-0.05f < delta && 0.05f > delta)
+    if (-g_player_eye->ladder_turned < delta && g_player_eye->ladder_turned > delta)
     {
         yaw = cam_yaw + delta;
-        float lo = (yaw - f_Ladder_cam_limit);
-        float hi = (yaw + f_Ladder_cam_limit);
+        float lo = (yaw - g_player_eye->ladder_look);
+        float hi = (yaw + g_player_eye->ladder_look);
         cameras[eacFirstEye]->lim_yaw[0] = lo;
         cameras[eacFirstEye]->lim_yaw[1] = hi;
         cameras[eacFirstEye]->bClampYaw = true;
@@ -222,7 +245,7 @@ void CActor::LookAroundEye(const Fmatrix& body, float height, float ahead, float
     }
     // The box may be turned any way, and slides aside.
     const BoxSweep::Box box = eye_box(eye_pose(fov));
-    region.grow(box.centre.magnitude() + box.half.magnitude() + 0.25f);
+    region.grow(box.centre.magnitude() + box.half.magnitude() + g_player_view->around);
     m_around_eye->gather(region, this, true);
 }
 
@@ -237,7 +260,7 @@ float CActor::RoomToLean(const Fmatrix& body, float height, float wanted, float 
         eye.place(place);
         return eye;
     };
-    constexpr int parts = 4;
+    const int parts = g_player_eye->lean_steps;
     float lean = 0.f;
     Fvector from = eye_box(eye_at(lean)).centre;
     for (int i = 1; i <= parts; ++i)
@@ -279,16 +302,14 @@ void CActor::PlaceEye(const Fmatrix& body, float height, float late)
 
 void CActor::TakeView() { cam_Update(0.f, currentFOV()); }
 
-float ik_cam_shift_interpolation = 4.f;
-
 void CActor::cam_Update(float dt, float fFOV)
 {
     if (this == Level().CurrentViewEntity())
     {
         CWeapon* const weapon = smart_cast<CWeapon*>(inventory().ActiveItem());
-        const float hud_fov = cam_active != eacFirstEye ? psHUD_FOV_def : weapon ? weapon->GetHudFov() :
-            m_pda.IsShown() ? m_pda.HudFov() : psHUD_FOV_def;
-        const float healthFactor = 0.7f + 0.3f * clampr(conditions().GetHealth(), 0.0f, 1.0f);
+        const float hud_fov = cam_active != eacFirstEye ? HandsFovSetting() : weapon ? weapon->GetHudFov() :
+            m_pda.IsShown() ? m_pda.HudFov() : HandsFovSetting();
+        const float healthFactor = g_player_view->share_of(clampr(conditions().GetHealth(), 0.0f, 1.0f));
         psHUD_FOV = HandsHoldOn() ? 1.f : hud_fov * 100.0f / (Device.fFOV * healthFactor);
     }
 
@@ -321,7 +342,7 @@ void CActor::cam_Update(float dt, float fFOV)
         if (!fis_zero(pitchDelta))
         {
             CCameraBase* C = cam_Active();
-            constexpr float upright = PI_DIV_2 - 0.05f;
+            const float upright = PI_DIV_2 - g_player_eye->upright_short;
             float lo = std::min(C->lim_pitch.x, C->lim_pitch.y);
             float hi = std::max(C->lim_pitch.x, C->lim_pitch.y);
             if (fis_zero(lo) && fis_zero(hi))
@@ -349,7 +370,7 @@ void CActor::cam_Update(float dt, float fFOV)
     if (const LookLimit* const limit = LookNow())
         HoldLook(*limit, dt);
 
-    // The height keeps after the body's: at the default of 4 it loses 4 / 60 of the difference a frame at 60 frames a second.
+    // The height keeps after the body's.
     const float targetHeight = CameraHeight();
     if (eye_rolls)
         CurrentHeight = roll->eye.place.y * StandingEyeHeight();
@@ -359,7 +380,7 @@ void CActor::cam_Update(float dt, float fFOV)
         CurrentHeight = targetHeight;
     else
         CurrentHeight = Damp::follow(
-            CurrentHeight, targetHeight, Damp::left_of_share(1.f - ik_cam_shift_interpolation / 60.f, dt));
+            CurrentHeight, targetHeight, Damp::left_of_share(1.f - g_player_eye->height_follows / 60.f, dt));
 
     // The camera has turned since the player's turn; he leans aside by where it looks now.
     const bool current = this == Level().CurrentEntity();
@@ -370,11 +391,11 @@ void CActor::cam_Update(float dt, float fFOV)
     xform.setXYZ(0, r_torso.yaw, 0);
     xform.translate_over(XFORM().c);
 
-    // On a step up the eye comes after the body, and no more than 0.2 m behind it.
+    // On a step up the eye comes after the body, and not far behind it.
     const float height = xform.c.y;
-    if (!eye_acts && character_physics_support()->movement()->Environment() == CPHMovementControl::peOnGround &&
+    if (!eye_acts && character_physics_support()->movement()->Environment() == peOnGround &&
         height > fPrevCamPos)
-        fPrevCamPos = clampr(fPrevCamPos + dt * 1.5f, height - 0.2f, height);
+        fPrevCamPos = clampr(fPrevCamPos + dt * g_player_eye->step_speed, height - g_player_eye->step_behind, height);
     else
         fPrevCamPos = height;
     const float late = height - fPrevCamPos;
@@ -416,7 +437,7 @@ void CActor::cam_Update(float dt, float fFOV)
     CCameraBase* eye = cam_FirstEye();
     // Whoever has rolled looks before himself when he is on his feet again.
     if (eye_rolls)
-        eye->pitch = Damp::follow(eye->pitch, 0.f, Damp::left(0.08f, dt));
+        eye->pitch = Damp::follow(eye->pitch, 0.f, Damp::left(g_player_fall_roll->looks_level_in, dt));
     eye->Update(point, dangle);
     eye->pose.fov = fFOV;
     if (eye_rolls)

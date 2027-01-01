@@ -1,0 +1,9 @@
+; The glows a module puts at the lamps of a level.
+
+[engine_lamp_glows]
+far = 90                      ; metres; past this a glow is not drawn
+fades_over = 30               ; metres before that
+fade_time = 0.25              ; seconds a glow takes to come up or to go
+tests_a_frame = 24            ; glows whose line of sight is tested in a frame; the rest keep what they had
+at_the_eye = 0.05             ; metres; nearer than this it is seen without a test
+glass = 0.1                   ; metres before the glow that are the lamp's own and hide nothing

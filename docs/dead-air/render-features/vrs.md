@@ -43,7 +43,7 @@ passes, which have no shading rate.
 
 ### 2.3 Presets and console (`src/Layers/Vulkan/Deferred/xrRender_console.cpp`)
 
-- `xrRender_sync_preset_derived()` writes `ps_r__vrs` from its row of `kPresetLadder` at every renderer
+- `xrRender_sync_preset_derived()` writes `ps_r__vrs` from `variable_rate_shading` of `configs\engine\quality_presets.ltx` at every renderer
   start and logs it as `vrs=` in the `[preset]` line.
 - `r__vrs` is a session override (`ps_r__vrs_override`, -1 = the preset) that survives the preset replay.
 - `r__caps` carries `vrs_tier`, `vrs_tile` and `vrs` (section 7).
@@ -255,7 +255,7 @@ The blenders live file-local in `r4_rendertarget_phase_vrs.cpp`; a missing `da_v
 
 ## 7. UI, presets, console
 
-- Ladder: the row of `ps_r__vrs` in `kPresetLadder`, `{0, 0, 0, 1, 1}`. The rate
+- Ladder: `variable_rate_shading = 0, 0, 0, 1, 1` in `configs\engine\quality_presets.ltx`. The rate
   image and the contrast cost a fixed time a frame (about 0.14 ms on the RTX 3070 Laptop at 2560x1440 with
   DLSS Balanced, `VULKAN_RENDERER.md` section 10); they pay back only where the frame is bound by per-pixel shading, which the
   lower presets are not (aggressive on Low and conservative on Default lost frame rate). Aggressive is

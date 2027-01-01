@@ -152,11 +152,11 @@ struct HitKind
 
 const HitKind& hit_kind(ALife::EHitType type);
 
-// What boosters add to a body, by HitKind::boosters.
+// What boosters add to a body against a hit, by HitKind::boosters.
 struct Boosters
 {
-    std::array<float, ALife::eHitTypeMax> immunity{};
-    std::array<float, ALife::eHitTypeMax> dampening{};
+    float immunity{};
+    float dampening{};
 };
 
 struct Flesh

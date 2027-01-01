@@ -13,25 +13,52 @@
 local engine = life_engine
 
 -- Whatever ranks higher in gulag_general than what a day is made of is an obligation.
-local daily_prior = 10
+local daily_prior = system_ini():r_u32("engine_day_near", "daily_priority")
 -- The kind of the sleeper's job in gulag_general.job_info_by_job_type_id.
 local sleeper_kind = 3
 
-local obligations_a_turn = 4	-- of a terrain, once a second
-local obligations_offline = 1
-local others_a_turn = 5
-local seat_patience = 20000		-- until whoever has the seat gets up, milliseconds of play
-local relief_patience = 180000	-- until the next man has come to the post
-local relief_distance_sqr = 3 * 3
-local entrance_ms = 4000
-local leap_ms = 30000
-local awake_ms = 60000
-local customer_distance_sqr = 10 * 10
-local seconds_a_point = 25		-- of somebody who walks a way
-local fire_distance_sqr = 12 * 12
+local function number(key)
+	return system_ini():r_float("engine_day_near", key)
+end
 
-local posts = {guard = true, camper = true, sniper = true}
+-- The words of a list; numbers among them are text.
+local function list_of(section, key)
+	local words = {}
+	for word in string.gmatch(system_ini():r_string(section, key), "[^,%s]+") do
+		words[#words + 1] = word
+	end
+	return words
+end
+
+-- The first and the last of a span.
+local function span_of(section, key)
+	local ends = list_of(section, key)
+	return tonumber(ends[1]), tonumber(ends[2])
+end
+
+local obligations_a_turn = number("obligations_a_turn")
+local obligations_offline = number("obligations_offline")
+local others_a_turn = number("others_a_turn")
+local seat_patience = number("seat_patience")
+local relief_patience = number("relief_patience")
+local relief_distance_sqr = number("relief_distance") ^ 2
+local entrance_ms = number("entrance")
+local leap_ms = number("leap")
+local awake_ms = number("awake")
+local customer_distance_sqr = number("customer_distance") ^ 2
+local seconds_a_point = system_ini():r_u32("engine_life_walks", "seconds_a_point")
+local gathering_from, gathering_till = span_of("engine_day_near", "gathering")
+local written_fit = number("written_fit")
+-- As text: a number of the settings has the precision of a float.
+local beside_turn = tonumber(system_ini():r_string("engine_day_near", "beside_turn"))
+local aside_by = number("beside")
+
+local posts = {}
+for _, class in ipairs(list_of("engine_day_near", "posts")) do
+	posts[class] = true
+end
 local walks = {"path_walk", "path_main", "path_home"}
+local sleeps_in = system_ini():r_string("engine_day_poses", "sleeps")
 
 local installed = false
 local leap_till = 0
@@ -106,7 +133,7 @@ local function may_collect(se_obj, smart, job)
 	local sleeper = gulag_general.job_info_by_job_type_id[sleeper_kind]
 	local allows = sleeper and sleeper.precondition_function
 	local hour = level.get_time_hours()
-	return hour >= 6 and hour < 20 and not xr_conditions.surge_started() and (not allows or allows(se_obj, smart, job))
+	return hour >= gathering_from and hour < gathering_till and not xr_conditions.surge_started() and (not allows or allows(se_obj, smart, job))
 end
 
 local function row_of(smart, job, taken)
@@ -280,7 +307,7 @@ local function dress(npc, st)
 			spot:start()
 		end
 	elseif name == "cover" then
-		scheme.anm = sleeps and xr_logic.parse_condlist(npc, "life", "anim", "sleep") or scheme.life_anm
+		scheme.anm = sleeps and xr_logic.parse_condlist(npc, "life", "anim", sleeps_in) or scheme.life_anm
 	end
 end
 
@@ -299,8 +326,8 @@ local function beside(smart, id, way, vertex)
 		end
 	end
 	if before > 0 then
-		local side = vector():set(math.cos(before * 2.1), 0, math.sin(before * 2.1))
-		vertex = level.vertex_in_direction(vertex, side, 1.5)
+		local side = vector():set(math.cos(before * beside_turn), 0, math.sin(before * beside_turn))
+		vertex = level.vertex_in_direction(vertex, side, aside_by)
 	end
 	return level.vertex_position(vertex)
 end
@@ -477,7 +504,7 @@ local function job_for(smart, rows, info, does)
 	local best, best_fit, best_way
 	for i = 1, #rows.daily do
 		local row = rows.daily[i]
-		local fit = row.does >= 0 and (row.does == does and open_now(row) and 3 or 0)
+		local fit = row.does >= 0 and (row.does == does and open_now(row) and written_fit or 0)
 			or engine.day_fits(does, row.seat, row.scheme)
 		if fit > 0 and (not best or fit >= best_fit) and not holder_of(smart, row.job, info.se_obj.id)
 			and permitted(smart, info, row.job) then
@@ -794,6 +821,11 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Fires: one burns while somebody keeps it
 ---------------------------------------------------------------------------------------------------
+local fire_distance_sqr = system_ini():r_float("engine_kept_fires", "kept_within") ^ 2
+local fires_looked_every = system_ini():r_float("engine_kept_fires", "looked_every")
+local fire_burns_on = system_ini():r_float("engine_kept_fires", "burns_on")
+local fire_burns_on_more = system_ini():r_float("engine_kept_fires", "burns_on_more")
+
 local terrains_with_fires, fires_at, fires_due = {}, 0, 0
 local left_since = {}	-- by the fire: the moment of the game nobody was at it any more
 
@@ -817,7 +849,7 @@ local function tend_fires()
 	if not keeps_fires or now < fires_due then
 		return
 	end
-	fires_due = now + 500
+	fires_due = now + fires_looked_every
 	fires_at = fires_at + 1
 	local name = terrains_with_fires[fires_at]
 	if not name then
@@ -838,8 +870,8 @@ local function tend_fires()
 				left_since[id] = nil
 			else
 				left_since[id] = left_since[id] or moment
-				-- An hour of the game to two, each fire its own.
-				if moment:diffSec(left_since[id]) > 3600 + id * 577 % 3600 then
+				-- Each fire goes out at a moment of its own.
+				if moment:diffSec(left_since[id]) > fire_burns_on + id * 577 % fire_burns_on_more then
 					left_since[id] = nil
 					binder:turn_off_campfire()
 				end
@@ -853,6 +885,10 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Faults of the base scripts (LIFE.md, 10)
 ---------------------------------------------------------------------------------------------------
+local awake_from, awake_till = span_of("engine_day_without_life", "awake")
+local asked_every = system_ini():r_float("engine_day_without_life", "asked_every")
+local stays_up = system_ini():r_float("engine_day_without_life", "stays_up")
+
 -- Sleepy for the rest of his days, once it was night: now as long as the life says, or as the night lasts.
 local function need_sleep(id, camp)
 	local npc, st = object_of(id)
@@ -864,27 +900,32 @@ local function need_sleep(id, camp)
 		return st.need_sleep
 	end
 	local hour = level.get_time_hours()
-	if hour >= 5 and hour <= 20 then
+	if hour >= awake_from and hour <= awake_till then
 		st.need_sleep, st.check_sleep = false, nil
 		return false
 	end
 	if not st.check_sleep or time_global() >= st.check_sleep then
-		st.check_sleep = time_global() + 320000
-		st.need_sleep = math.random(100) > 10
+		st.check_sleep = time_global() + asked_every
+		st.need_sleep = math.random(100) > stays_up
 	end
 	return st.need_sleep == true
 end
 
-local plays = {harmonica = "play_harmonica", guitar = "play_guitar"}
-local listens = {"sit", "sit_ass", "sit_knee", "sit_ass_weapon", "sit_ass_eat_bread", "sit_ass_drink_vodka",
-	"sit_ass_drink_energy", "sit_ass_eat_kolbasa"}
+local plays = {}
+for i = 0, system_ini():line_count("engine_day_poses_lead") - 1 do
+	local _, story, pose = system_ini():r_line("engine_day_poses_lead", i, "", "")
+	plays[story] = pose
+end
+local leads_in = system_ini():r_string("engine_day_poses", "leads")
+local listens = list_of("engine_day_poses", "listens")
+local pose_least, pose_most = span_of("engine_day_poses", "lasts")
 
--- The pose at a fire: another one every ten to fifteen seconds, not every frame once the first time was over.
+-- The pose at a fire: another one when its time is over, not every frame once the first time was.
 local function get_camp_action(self)
 	local id = self.object:id()
 	if asleep(id) then
 		self.current_action = nil
-		return "sleep"
+		return sleeps_in
 	end
 	local camp = self.st.camp
 	if not camp then
@@ -895,13 +936,13 @@ local function get_camp_action(self)
 		return nil
 	end
 	if leads then
-		self.current_action, self.life_pose_till = plays[story] or "sit", nil
+		self.current_action, self.life_pose_till = plays[story] or leads_in, nil
 		return self.current_action
 	end
 	local now = time_global()
 	if not (self.current_action and self.life_pose_till) or now >= self.life_pose_till then
 		self.current_action = listens[math.random(#listens)]
-		self.life_pose_till = now + math.random(10000, 15000)
+		self.life_pose_till = now + math.random(pose_least, pose_most)
 	end
 	return self.current_action
 end

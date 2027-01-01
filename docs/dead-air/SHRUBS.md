@@ -196,7 +196,8 @@ and browned margins. `shrub_leaf_d`: the upper side's luminance factor (the impr
 slightly darker, the smooth glossy ones' midrib a little lighter), the vein mask, the light through (the lamina's,
 not the veins'), the coverage; `shrub_leaf_n`: the upper side's relief (the veins' grooves, a hazel's quilted
 fields, rolled margins), the gloss, the underside's luminance (its raised paler veins, hairs, scales). The square
-holds the petiole and a margin: the model's leaf is the square itself (`leaf_flat.obj`). The mips keep the coverage at the test's half (texconv
+holds the petiole and a margin: the model's leaf is the square itself (`leaf_flat.obj`), drawn within
+the outline its layer's leaf fits into (`TREES.md`, "The card of a leaf"). The mips keep the coverage at the test's half (texconv
 `--keep-coverage`), so a far leaf neither thins nor swells, and the tests are hard (no dithered edge for the
 temporal resolve to haze). A leaf picks one of its species' layers a..b (a shrub's a and b, a photographed tree's several) by
 its hash and is mirrored by it; a few in ten have one or two
@@ -464,6 +465,7 @@ species wears it; `prickle_colour`: linear rgb; `twig_blush`: linear rgb and its
 `c_fruit_unripe`, `c_fruit_ripe`, `c_catkin`). `[shrub_community_N]` (`name`, `species = id:share, ...`; the ones of the levels from 25 on),
 `[shrub_levels]` (`level = community`), `[shrub_grass_community]`, `[shrub_class_community]`, `[shrub_policy]` (`max_top = CLASS:m, ...`, `min_scale`,
 `spacing`, `dry_dead`, `red_community`), `[shrub_kinds]` (`key = CLASS[, dry][, red][, x:z:r:top ...]`),
-`[shrub_families]` (`signature = key:x0:y0:z0:x1:y1:z1:area, ...`, the box in mm). A mod adds a species, binds its
+`[shrub_families]` (`signature = key:x0:y0:z0:x1:y1:z1:area, ...`, the box in mm). `max_top`, `min_scale`, `spacing` and
+`dry_dead` stand in `[engine_bushes]` of `configs\engine\bushes.ltx`; a module's line in `[shrub_policy]` goes before them. A mod adds a species, binds its
 own bush models to a class or moves a community by data alone; the mechanism names no model. Edit
 `tools/shrubs/make_shrubs.py`, not the ltx.

@@ -15,10 +15,18 @@
 #include "Common/world/Mover.h"
 #include "object/GameObject.h"
 #include "xrNav/Path.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-constexpr float mover_look_ahead = 1.5f; // seconds
+// configs\engine\moving_things.ltx
+struct MovingAhead
+{
+    float looks_ahead;
+
+    void Read(const Tuning::Section& in) { in(looks_ahead, "looks_ahead"); }
+};
+const Tuning::Table<MovingAhead> g_moving_ahead{"engine_moving_things_ahead"};
 }
 
 void CMovementManager::open_doors() { m_doors_actor = xr_make_unique<doors::actor>(object()); }
@@ -73,15 +81,15 @@ bool CMovementManager::is_going_into(const Mover& mover, float phase, float max_
 
 bool CMovementManager::waits_for_mover(float time_delta)
 {
-    const float speed = old_desirable_speed();
+    const float speed = old_desirable_speed(), ahead = speed * g_moving_ahead->looks_ahead;
     const Fvector& here = object().Position();
     bool in_the_way = false;
-    if (enabled() && speed > EPS_L && movers::any_near(here, speed * mover_look_ahead + MoverWalker().height))
+    if (enabled() && speed > EPS_L && movers::any_near(here, ahead + MoverWalker().height))
     {
         // Who is touched already goes on: standing still would not take it out of the way.
         if (movers::meets(here, here, 0.f, 0.f))
             return false;
-        in_the_way = look_along_path(speed * mover_look_ahead, [&](const Fvector& from, const Fvector& to, float gone, float length) {
+        in_the_way = look_along_path(ahead, [&](const Fvector& from, const Fvector& to, float gone, float length) {
             return movers::meets(from, to, gone / speed, (gone + length) / speed).has_value();
         });
     }

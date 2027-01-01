@@ -41,7 +41,12 @@ caches_exclude = {
 	["bar_arena_inventory_box"] = true,
 	["pri_inventory_box_0005"] = true,
 }
-local caches_count = 0
+
+local function count_caches()
+	local count = 0
+	for _ in pairs(caches) do count = count + 1 end
+	return count
+end
 
 -- A box may say in its custom data what it lets happen to it:
 --   [xms_stash] random = false   no random stash's loot is put in it
@@ -154,7 +159,7 @@ local function send_treasure_if_available(param,id)
 end
 
 local function on_game_load()
-	if (caches_count > 0) then
+	if (next(caches) ~= nil) then
 		return
 	end
 
@@ -164,14 +169,13 @@ local function on_game_load()
 		if (se_obj) then
 			if (IsInvbox(nil,se_obj:clsid())) then
 				caches[se_obj.id] = false
-				caches_count = caches_count + 1
 			end
 		end
 	end
 
 	local easy_bonus = IsGoodLoot() and 1.5 or 2
 
-	for i=1, math.floor(caches_count/easy_bonus) do
+	for i=1, math.floor(count_caches()/easy_bonus) do
 		create_random_stash(true,"stash")
 	end
 
@@ -245,7 +249,7 @@ end
 
 local function save_state(data)
 	--alun_utils.debug_write("coc_treasure_manager.save_state")
-	if (caches_count <= 0) then
+	if (next(caches) == nil) then
 		return
 	end
 
@@ -253,7 +257,8 @@ local function save_state(data)
 		data.coc_treasure_manager = {}
 	end
 
-	data.coc_treasure_manager.caches_count = caches_count
+	-- For a build before 1.7.1: it takes a list whose number is missing for an empty one.
+	data.coc_treasure_manager.caches_count = count_caches()
 	data.coc_treasure_manager.caches = caches
 end
 
@@ -262,7 +267,6 @@ local function load_state(data)
 		return
 	end
 
-	caches_count = data.coc_treasure_manager.caches_count or caches_count
 	caches = data.coc_treasure_manager.caches or caches
 
 	data.coc_treasure_manager.caches_count = nil
@@ -292,7 +296,7 @@ last_secret = nil
 function create_random_stash(no_spot,hint,bonus_items)
 	last_secret = nil
 
-	if (caches_count <= 0) then
+	if (next(caches) == nil) then
 		return
 	end
 
@@ -318,7 +322,6 @@ function create_random_stash(no_spot,hint,bonus_items)
 	local se_box = id and sim:object(id)
 	if not (se_box) then
 		caches[id] = nil
-		caches_count = caches_count - 1
 		return
 	end
 
@@ -436,7 +439,7 @@ function drx_create_random_stash( no_spot, hint, bonus_items, bonus_lottery )
 
 	last_secret = nil
 
-	if ( caches_count <= 0 ) then
+	if ( next( caches ) == nil ) then
 		return
 	end
 
@@ -472,7 +475,6 @@ function drx_create_random_stash( no_spot, hint, bonus_items, bonus_lottery )
 	local se_box = id and sim:object( id )
 	if not ( se_box ) then
 		caches[id] = nil
-		caches_count = (caches_count - 1)
 		return
 	end
 
@@ -493,7 +495,6 @@ function drx_create_random_stash( no_spot, hint, bonus_items, bonus_lottery )
 
 		else  -- invalid object
 			caches[id] = nil
-			caches_count = caches_count - 1
 			return
 
 		end
@@ -711,7 +712,7 @@ function save(pk)
 	if (USE_MARSHAL) then
 		return
 	end
-	pk:w_u16(caches_count)
+	pk:w_u16(count_caches())
 	for id,v in pairs(caches) do
 		pk:w_u16(id)
 		pk:w_bool(v)
@@ -722,8 +723,7 @@ function load(pk)
 	if (USE_MARSHAL) then
 		return
 	end
-	caches_count = pk:r_u16()
-	for i=1,caches_count do
+	for i=1,pk:r_u16() do
 		caches[pk:r_u16()] = pk:r_bool()
 	end
 end

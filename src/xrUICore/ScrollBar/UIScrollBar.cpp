@@ -6,13 +6,15 @@
 #include "XML/UITextureMaster.h"
 #include "Cursor/UICursor.h"
 #include "Static/UIShape.h"
+#include "ControlDefaults.h"
 
 CUIScrollBar::CUIScrollBar()
     : CUIWindow("CUIScrollBar"),
       m_DecButton(xr_new<CUI3tButton>()),
       m_IncButton(xr_new<CUI3tButton>()),
       m_ScrollBox(xr_new<CUIScrollBox>()),
-      m_FrameBackground(xr_new<CUIFrameLineWnd>("Frame background"))
+      m_FrameBackground(xr_new<CUIFrameLineWnd>("Frame background")),
+      m_hold_delay(ui::g_control_defaults->scroll_hold)
 {
     m_DecButton->SetAutoDelete(true);
     AttachChild(m_DecButton);
@@ -56,10 +58,10 @@ bool CUIScrollBar::InitScrollBar(Fvector2 pos, float length, bool bIsHorizontal,
         }
     }
 
-    const float default_height = xml_doc.ReadAttribFlt(profile, 0, "height", 16.f);
+    const float default_height = xml_doc.ReadAttribFlt(profile, 0, "height", ui::g_control_defaults->scroll_bar);
     const float height = bIsHorizontal ? default_height : xml_doc.ReadAttribFlt(profile, 0, "height_v", default_height);
 
-    m_hold_delay = xml_doc.ReadAttribFlt(profile, 0, "hold_delay", 50.0f);
+    m_hold_delay = xml_doc.ReadAttribFlt(profile, 0, "hold_delay", ui::g_control_defaults->scroll_hold);
 
     inherited::SetWndPos(pos);
     m_bIsHorizontal = bIsHorizontal;
@@ -504,7 +506,7 @@ bool CUIScrollBar::ScrollDec(bool by_scrollbox)
         if (m_iScrollPos > m_iStepSize)
         {
             if (by_scrollbox)
-                SetScrollPos(m_iScrollPos - m_iStepSize * 4);
+                SetScrollPos(m_iScrollPos - m_iStepSize * g_scroll_bar->page);
             else
                 SetScrollPos(m_iScrollPos - m_iStepSize);
         }
@@ -523,7 +525,7 @@ bool CUIScrollBar::ScrollInc(bool by_scrollbox)
     {
         {
             if (by_scrollbox)
-                SetScrollPos(m_iScrollPos + m_iStepSize * 4);
+                SetScrollPos(m_iScrollPos + m_iStepSize * g_scroll_bar->page);
             else
                 SetScrollPos(m_iScrollPos + m_iStepSize);
         }

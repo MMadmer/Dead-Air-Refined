@@ -17,8 +17,8 @@ DXGI numeric values, so a `Format` converts to a `DXGI_FORMAT` by a cast.
 | `dx11Texture.cpp:429` | `CreateTexture` (`CREATETEX_DEFAULT`) | image array, metadata | Immutable resource | Not in the library: I2 builds the Vulkan image from `DdsImage::subresources` |
 | `dx11Texture.cpp:441` | `DDS_FLAGS_NO_16BPP` | set when 16-bit formats are unsupported | Expand 565 / 5551 / 4444 | `DdsReadOptions::no_16bpp` |
 | `dx11Texture.cpp:443` | `DDS_FLAGS_FORCE_RGB` | set when BGR formats are unsupported | Swizzle BGR to RGB | `DdsReadOptions::force_rgb` |
-| `xrRenderDX11/dx11r_screenshot.cpp:254` | `SaveToWICMemory` JPEG | `WIC_FLAGS_NONE`, `GUID_WICPixelFormat24bppBGR`, `ImageQuality` 0.96, `JpegYCrCbSubsampling` 4:4:4 | Cinema frames | `write_jpeg` with `JpegOptions{ 0.96f, true }` |
-| `dx11r_screenshot.cpp:268`, `389` | `SaveToWICMemory` JPEG | `WIC_FLAGS_NONE`, WIC defaults (0.9, 4:2:0) | Video and screenshot JPEG | `write_jpeg` with `JpegOptions{}` |
+| `xrRenderDX11/dx11r_screenshot.cpp:254` | `SaveToWICMemory` JPEG | `WIC_FLAGS_NONE`, `GUID_WICPixelFormat24bppBGR`, `ImageQuality` 0.96, `JpegYCrCbSubsampling` 4:4:4 | Cinema frames | `write_jpeg`, 4:4:4, `quality` of `configs\engine\footage.ltx` |
+| `dx11r_screenshot.cpp:268`, `389` | `SaveToWICMemory` JPEG | `WIC_FLAGS_NONE`, WIC defaults (0.9, 4:2:0) | Video and screenshot JPEG | `write_jpeg`, 4:2:0, `quality` of `configs\engine\screenshot.ltx` |
 | `dx11r_screenshot.cpp:275` | `Resize` | `GAMESAVE_SIZE` square, `TEX_FILTER_BOX` | Save-game thumbnail | `resize_box` |
 | `dx11r_screenshot.cpp:280` | `Compress` | `DXGI_FORMAT_BC1_UNORM`, `TEX_COMPRESS_DEFAULT \| TEX_COMPRESS_PARALLEL` | Thumbnail | `compress_bc1` |
 | `dx11r_screenshot.cpp:285` | `SaveToDDSMemory` | `DDS_FLAGS_FORCE_DX9_LEGACY` | Thumbnail file | `write_dds` with `DdsHeaderStyle::LegacyOnly` |

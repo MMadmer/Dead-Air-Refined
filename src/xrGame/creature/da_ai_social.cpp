@@ -39,6 +39,7 @@
 #include "player/WeaponPosture.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
+#include "xrCore/Tuning.h"
 #include "xrScriptEngine/script_function.hpp"
 
 #include <utility>
@@ -48,15 +49,32 @@ namespace DaAi::Social
 namespace
 {
 constexpr float ms_per_s = 1000.f;
-// Our numbers for what is no matter of taste: how long word of a neighbour's alarm holds, how near company needs no eyes
-// or ears, how long a sound behind the back is remembered, how a person looks back.
-constexpr u32 alarm_ms = 1500;
-constexpr float touching_m = 1.5f;
-constexpr u32 company_known_ms = 4000;
-constexpr s32 look_ms[]{1000, 1500}, look_gap_ms[]{4000, 8000}, shoulder_gap_ms[]{2500, 5000};
-constexpr u32 shoulder_ms = 1200;
-constexpr float remembered_pace = 2.f; // of the clock of company, for who remembers the player's manner
-constexpr float leave_after_ms[]{1000.f, 3000.f};
+
+struct Meeting
+{
+    u32 alarm, company_known, fresh_shot, shoulder;
+    Ivector2 look, look_gap, shoulder_gap;
+    Fvector2 leave_after;
+    float touching, remembered_pace;
+    u32 full_company, lone_band;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(alarm, "alarm");
+        in(company_known, "company_known");
+        in(fresh_shot, "fresh_shot");
+        in(look, "look");
+        in(look_gap, "look_gap");
+        in(shoulder, "shoulder");
+        in(shoulder_gap, "shoulder_gap");
+        in(leave_after, "leave_after");
+        in(touching, "touching");
+        in(remembered_pace, "remembered_pace");
+        in(full_company, "full_company", 1);
+        in(lone_band, "lone_band");
+    }
+};
+const Tuning::Table<Meeting> g_meeting{"engine_npc_meeting"};
 
 struct Faction
 {
@@ -183,7 +201,8 @@ void load()
     c.trader_queue_m = number(follow, "trader_queue_m");
 
     c.temper = {number(nature, "rank"), number(nature, "mates"), number(nature, "hurt"), number(nature, "character"),
-        number(nature, "backed"), number(nature, "bold_from"), number(nature, "timid_below")};
+        number(nature, "backed"), number(nature, "bold_from"), number(nature, "timid_below"),
+        g_meeting->full_company, g_meeting->lone_band};
     c.factions.resize(size_t(factions().communities.size()));
     for (size_t index = 0; index < c.factions.size(); ++index)
     {
@@ -469,7 +488,7 @@ void finish(CAI_Stalker& npc, SocialState& state, End how)
     if (how == End::calm)
     {
         stat_add(Stat::x_calm, 1.f, community_of(npc));
-        state.next_look = Device.dwTimeGlobal + u32(::Random.randI(look_gap_ms[0], look_gap_ms[1]));
+        state.next_look = Device.dwTimeGlobal + u32(::Random.randI(g_meeting->look_gap.x, g_meeting->look_gap.y));
         state.looks_until = Device.dwTimeGlobal + u32(config().lookback_s * ms_per_s);
     }
     tell(npc, state);
@@ -539,11 +558,10 @@ Cause threat_to(u16 id, u32 shot_at, float distance, bool sees, const posture::V
 // A shot is remembered for longer than it presses.
 bool is_under_fire(u16 id, u32 shot_at, Cause threat, const posture::Value& weapon)
 {
-    constexpr u32 fresh_ms = 1000;
     if (threat != Cause::shot)
         return threat == Cause::sights;
     const bool lies_on_him = weapon.target == id && weapon.kind == posture::Kind::sights;
-    return lies_on_him || (weapon.kind != posture::Kind::away && Device.dwTimeGlobal - shot_at < fresh_ms);
+    return lies_on_him || (weapon.kind != posture::Kind::away && Device.dwTimeGlobal - shot_at < g_meeting->fresh_shot);
 }
 
 // A danger his brain acts on. The memory alone does not tell: a far shot of somebody else or a corpse he has done with
@@ -592,7 +610,8 @@ bool is_aware(const Now& now, Cause threat)
     if (threat == Cause::shot || (now.sees && now.distance <= config().see_m) || heard_behind(now))
         return true;
     return g_alarm.community == now.npc.da_ai()->community && g_alarm.time &&
-        Device.dwTimeGlobal - g_alarm.time < alarm_ms && within(g_alarm.place, now.npc.Position(), config().mates_m);
+        Device.dwTimeGlobal - g_alarm.time < g_meeting->alarm &&
+        within(g_alarm.place, now.npc.Position(), config().mates_m);
 }
 
 Climber climber_of(const Now& now)
@@ -745,7 +764,8 @@ bool climb(const Now& now, Cause threat)
         turn = mate(ladder, same ? g_incident.step : u8(0), moment, who, c.ladder, c.mate_delay_ms.at(state.own));
         break;
     case Role::bystander:
-        turn = bystander(ladder, same, moment, who, Span{leave_after_ms[0], leave_after_ms[1]}.at(state.own));
+        turn = bystander(
+            ladder, same, moment, who, Span{g_meeting->leave_after.x, g_meeting->leave_after.y}.at(state.own));
         break;
     case Role::guard:
     {
@@ -800,11 +820,11 @@ Company company_of(const Now& now)
 
 bool knows_of_company(const Now& now)
 {
-    if (now.sees || now.distance < touching_m)
+    if (now.sees || now.distance < g_meeting->touching)
         return true;
     const Belief* belief = Know::belief(now.npc, now.actor.ID());
     return belief && (belief->e.source == Source::seen || belief->e.source == Source::heard_step) &&
-        Device.dwTimeGlobal - belief->e.t_observed <= company_known_ms;
+        Device.dwTimeGlobal - belief->e.t_observed <= g_meeting->company_known;
 }
 
 // Where nobody can step aside, whoever walks behind him has no other way.
@@ -830,8 +850,8 @@ void look_over_shoulder(const Now& now, bool at_once)
     const u32 time = Device.dwTimeGlobal;
     if (!at_once && time < state.next_look)
         return;
-    now.npc.sight().glance(now.actor.ID(), shoulder_ms);
-    state.next_look = time + u32(::Random.randI(shoulder_gap_ms[0], shoulder_gap_ms[1]));
+    now.npc.sight().glance(now.actor.ID(), g_meeting->shoulder);
+    state.next_look = time + u32(::Random.randI(g_meeting->shoulder_gap.x, g_meeting->shoulder_gap.y));
 }
 
 // Somebody who walks behind him, stands too near or stares; true: he has a part in it.
@@ -845,7 +865,7 @@ bool mind_company(const Now& now)
         return false;
     }
     const Nuisance worst = nuisance(company_of(now), c.follow);
-    const float pace = worst.rate > 0.f && manner(state.id, state.section_crc) ? remembered_pace : 1.f;
+    const float pace = worst.rate > 0.f && manner(state.id, state.section_crc) ? g_meeting->remembered_pace : 1.f;
     const u8 before = state.company.step;
     state.company.pass(now.seconds * worst.rate * pace, knows_of_company(now), last_follow(state.last_step), c.follow);
     const u8 step = state.company.step;
@@ -893,8 +913,8 @@ void look_back(const Now& now)
         return;
     }
     if (now.distance <= config().lookback_m)
-        now.npc.sight().glance(now.actor.ID(), u32(::Random.randI(look_ms[0], look_ms[1])));
-    state.next_look = time + u32(::Random.randI(look_gap_ms[0], look_gap_ms[1]));
+        now.npc.sight().glance(now.actor.ID(), u32(::Random.randI(g_meeting->look.x, g_meeting->look.y)));
+    state.next_look = time + u32(::Random.randI(g_meeting->look_gap.x, g_meeting->look_gap.y));
 }
 
 bool is_free(const SocialState& state)

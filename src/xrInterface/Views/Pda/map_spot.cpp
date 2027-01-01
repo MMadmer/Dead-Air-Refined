@@ -4,10 +4,29 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Pda/map_spot.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrUICore/XML/UITextureMaster.h"
 #include "xrUICore/XML/UIXmlInitBase.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
+
+namespace
+{
+// configs\engine\map_marks.ltx
+struct MapSpots
+{
+    u32 faint_alpha, hint_wait;
+    float timer_least;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(faint_alpha, "faint_alpha", 0, 255);
+        in(hint_wait, "hint_wait");
+        in(timer_least, "timer_least");
+    }
+};
+const Tuning::Table<MapSpots> g_map_spots{"engine_map_spots"};
+} // namespace
 
 // ---- a spot ----------------------------------------------------------------------------------------------------------
 
@@ -61,7 +80,7 @@ void CMapSpot::Assign(const ui::MarkView& mark, const MapSpotRole role)
 void CMapSpot::Tell(const ui::MarkView& mark, const float turn)
 {
     m_of_task = mark.of_task;
-    SetMotion({}, mark.faint ? color_rgba(255, 255, 255, 140) : 0xffffffff);
+    SetMotion({}, mark.faint ? color_rgba(255, 255, 255, g_map_spots->faint_alpha) : 0xffffffff);
     if (m_role != MapSpotRole::Spot)
         return;
     if (m_brackets)
@@ -95,7 +114,7 @@ void CMapSpot::Update()
     if (IsColorAnimationPresent())
         SetTextureColor(m_color);
     inherited::Update();
-    if (m_bCursorOverWindow && Device.dwTimeContinual > m_dwFocusReceiveTime + 500)
+    if (m_bCursorOverWindow && Device.dwTimeContinual > m_dwFocusReceiveTime + g_map_spots->hint_wait)
         GetMessageTarget()->SendMessage(this, MAP_SHOW_HINT, nullptr);
 }
 
@@ -189,7 +208,7 @@ void CComplexMapSpot::Tell(const ui::MarkView& mark, const float turn)
 {
     inherited::Tell(mark, turn);
     CUIStatic& timer = *m_parts.back().window;
-    timer.Show(mark.timer.size() && timer.GetWndSize().x > 5.f);
+    timer.Show(mark.timer.size() && timer.GetWndSize().x > g_map_spots->timer_least);
     timer.SetText(mark.timer.c_str());
 }
 

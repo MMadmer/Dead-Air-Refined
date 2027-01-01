@@ -195,7 +195,10 @@ def code_of(text):
 LIFE = "src/xrLife/"
 LIFE_NAMES = LIFE + "Names.h"
 LIFE_SAYS = {"xr_sprintf", "Msg", "static_assert", "VERIFY", "VERIFY2", "VERIFY3", "R_ASSERT", "R_ASSERT2", "R_ASSERT3"}
-LIFE_WHY = "a string of the life stands in a call of xr_sprintf, Msg or faults, and a name in the data"
+# The names a table of amounts is read by (src/xrCore/Tuning.h): its section, and a key in a call of the section read.
+LIFE_TABLE = re.compile(r'(Tuning::Table<[^;{}]*>\s*\w+\s*\{)\s*"engine_\w+"')
+LIFE_SECTION = re.compile(r"Tuning::Section&? (\w+)")
+LIFE_WHY = "a string of the life stands in a call of xr_sprintf, Msg or faults, in the reading of a table, and a name in the data"
 STRING = r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])\''
 BRACKET = re.compile(STRING + r"|[(){}]")
 CALLED = re.compile(r"([\w.]*)\s*$")
@@ -221,10 +224,12 @@ def unsaid(raw):
     """The lines of the strings of a file that nobody says to the log."""
     code = COMMENT.sub(lambda m: "\n" * m.group(0).count("\n") or " " if m.group(0)[0] == "/" else m.group(0), raw)
     code = re.sub(r"(?m)^[ \t]*#.*$", "", code)
+    code = LIFE_TABLE.sub(r"\1", code)
     calling = {m.group(1): set(re.findall(r"([\w.]+)\s*\(", body_of(code, m.end() - 1))) for m in GIVEN_A_TEXT.finditer(code)}
     speakers = {name for name, called in calling.items() if any(map(says, called))}
     while more := {name for name, called in calling.items() if name not in speakers and called & speakers}:
         speakers |= more
+    speakers |= {"read_time"} | {name + part for name in LIFE_SECTION.findall(code) for part in ("", ".beside", ".list", ".each")}
     calls, last = [], 0
     for m in BRACKET.finditer(code):
         sign = m.group(0)

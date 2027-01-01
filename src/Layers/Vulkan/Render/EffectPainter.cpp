@@ -11,6 +11,7 @@
 #include "da_wind_local.h"
 
 #include "xrCore/Hitches.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/EffectStage.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -24,6 +25,18 @@ namespace xray::render
 {
 namespace
 {
+struct MaterialsOfEffects
+{
+    shared_str particles, marks;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(particles, "particles");
+        in(marks, "marks");
+    }
+};
+const Tuning::Table<MaterialsOfEffects> g_materials_of_effects{"engine_effect_materials"};
+
 // A ribbon is longer than its picture, and the shaders of particles hold theirs at its edges.
 
 void make_repeating(const Shader& shader)
@@ -242,7 +255,8 @@ const EffectPainter::Material& EffectPainter::material_of(const effects::Drawn& 
     const Hitches::Scope work(Hitches::Work::Particles, drawn.effect->name.c_str());
     it = {.of = drawn.effect->weak_from_this()};
     const bool on_surfaces = drawn.renderer->shown == effects::Shown::Decal;
-    const std::string shader(settings.text("shader", on_surfaces ? "effects\\wallmark" : "particles\\blend")), texture(settings.text("texture"));
+    const MaterialsOfEffects& silent = *g_materials_of_effects;
+    const std::string shader(settings.text("shader", on_surfaces ? silent.marks.c_str() : silent.particles.c_str())), texture(settings.text("texture"));
     if (texture.empty())
         Msg("! [effects] '%s': a renderer of '%s' names no texture, nothing of it is drawn", drawn.effect->name.c_str(), drawn.emitter->name.c_str());
     else if (const auto ready = m_ready.find(std::format("{}\n{}", shader, texture)); ready != m_ready.end())

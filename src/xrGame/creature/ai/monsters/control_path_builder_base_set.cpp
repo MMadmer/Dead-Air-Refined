@@ -5,6 +5,46 @@
 #include "base/ai_space.h"
 #include "creature/ai/monsters/control_combase.h"
 #include "object/GameObject.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\monster_ways.ltx
+struct PathEnd
+{
+    float ends_within;
+    void Read(const Tuning::Section& in) { in(ends_within, "ends_within"); }
+};
+const Tuning::Table<PathEnd> g_path_end{"engine_beast_path"};
+
+struct UsualPath
+{
+    u32 looked_over; // ms
+    float ends_within;
+    Fvector2 cover_away;
+    float cover_deviation, cover_radius;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(looked_over, "looked_over");
+        in(ends_within, "ends_within");
+        in(cover_away, "cover_away");
+        in(cover_deviation, "cover_deviation");
+        in(cover_radius, "cover_radius");
+    }
+};
+const Tuning::Table<UsualPath> g_usual_path{"engine_beast_usual_path"};
+} // namespace
+
+void CControlPathBuilderBase::set_generic_parameters()
+{
+    const UsualPath& usual = *g_usual_path;
+    CControlPathBuilderBase::set_rebuild_time(usual.looked_over);
+    CControlPathBuilderBase::set_distance_to_end(usual.ends_within);
+    CControlPathBuilderBase::set_use_covers();
+    CControlPathBuilderBase::set_cover_params(
+        usual.cover_away.x, usual.cover_away.y, usual.cover_deviation, usual.cover_radius);
+}
 
 //////////////////////////////////////////////////////////////////////////
 // Method: prepare_builder
@@ -13,7 +53,7 @@
 void CControlPathBuilderBase::prepare_builder()
 {
     m_time = 0;
-    m_distance_to_path_end = 1.f;
+    m_distance_to_path_end = g_path_end->ends_within;
     m_failed = false;
     m_cover_info.use_covers = false;
 

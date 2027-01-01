@@ -16,6 +16,7 @@
 #include "script/life_script.h"
 #include "run/mod_api.h"
 #include "run/module_call.h"
+#include "run/module_places.h"
 #include "xrXms/xms_core.h"
 #include "xrNet/Text.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -140,6 +141,55 @@ void build_manifest(xr_vector<u8>& out)
     out.assign(writer.pointer(), writer.pointer() + writer.size());
 }
 
+// The ids of the new-game screen's MODIFIERS - "hardcore" (one life), "easy" - whose keys still end with
+// _mode (new_game_hardcore_mode): the checkboxes [modifiers] of dead_air_x64_mode_exclusive.ltx names.
+// That file is the game's word about the installed screen; a mod that replaces the screen replaces it.
+// Without it nothing is told apart, and every _mode key stays a mode as before.
+xr_vector<xr_string> NewGameModifierIds()
+{
+    xr_vector<xr_string> out;
+    IReader* reader = FS.exist("$game_config$", "dead_air_x64_mode_exclusive.ltx")
+        ? FS.r_open("$game_config$", "dead_air_x64_mode_exclusive.ltx")
+        : nullptr;
+    if (!reader)
+        return out;
+    const xr_string text(static_cast<pcstr>(reader->pointer()), reader->length());
+    FS.r_close(reader);
+    bool inside = false;
+    for (size_t at = 0; at < text.size();)
+    {
+        size_t end = text.find('\n', at);
+        if (end == xr_string::npos)
+            end = text.size();
+        std::string_view line(text.data() + at, end - at);
+        at = end + 1;
+        if (const size_t comment = line.find(';'); comment != std::string_view::npos)
+            line = line.substr(0, comment);
+        line = Net::Trim(line);
+        if (line.empty())
+            continue;
+        if (line.front() == '[')
+        {
+            inside = line == "[modifiers]";
+            continue;
+        }
+        if (!inside)
+            continue;
+        // check_hardcore and check_easy_mode name new_game_hardcore_mode and new_game_easy_mode
+        xr_string id(line.substr(0, line.find_first_of(" \t=")));
+        if (id.size() > 6 && 0 == xr_strnicmp(id.c_str(), "check_", 6))
+            id.erase(0, 6);
+        if (id.size() > 5 && 0 == xr_stricmp(id.c_str() + id.size() - 5, "_mode"))
+            id.erase(id.size() - 5);
+        if (id.empty())
+            continue;
+        xr_strlwr(&id[0]);
+        if (std::find(out.begin(), out.end(), id) == out.end())
+            out.push_back(id);
+    }
+    return out;
+}
+
 void parse_manifest(const xr_vector<u8>& payload)
 {
     IReader reader(const_cast<u8*>(payload.data()), payload.size());
@@ -175,7 +225,8 @@ void parse_manifest(const xr_vector<u8>& payload)
     {
         shared_str modes;
         reader.r_stringZ(modes);
-        XMS::SetActiveModes(modes.c_str());
+        // some saves carry a modifier (easy) in the set, and no module of the plain game applied in them
+        XMS::SetActiveModes(modes.c_str(), NewGameModifierIds());
     }
     if (!reader.eof())
     {
@@ -275,7 +326,7 @@ void OnSnapshotLoaded(const SaveExtensionContainer::ChunkList& chunks)
     // whose .scov went stale, or one made with -no_xms carries no manifest at
     // all, and inheriting the previous session's modes would let mode-gated
     // content into a save that never asked for it.
-    XMS::SetActiveModes("");
+    XMS::SetActiveModes("", {});
     if (!XMS::Active() && chunks.empty())
     {
         XmsWorld::OnLoaded(nullptr);
@@ -310,58 +361,6 @@ void OnSnapshotLoaded(const SaveExtensionContainer::ChunkList& chunks)
     XmsSaves::OnSnapshotLoaded(chunks);
 }
 
-namespace
-{
-// The ids of the new-game screen's MODIFIERS - "hardcore" (one life), "easy" - whose keys still end with
-// _mode (new_game_hardcore_mode): the checkboxes [modifiers] of dead_air_x64_mode_exclusive.ltx names.
-// That file is the game's word about the installed screen; a mod that replaces the screen replaces it.
-// Without it nothing is told apart, and every _mode key stays a mode as before.
-xr_vector<xr_string> NewGameModifierIds()
-{
-    xr_vector<xr_string> out;
-    IReader* reader = FS.exist("$game_config$", "dead_air_x64_mode_exclusive.ltx")
-        ? FS.r_open("$game_config$", "dead_air_x64_mode_exclusive.ltx")
-        : nullptr;
-    if (!reader)
-        return out;
-    const xr_string text(static_cast<pcstr>(reader->pointer()), reader->length());
-    FS.r_close(reader);
-    bool inside = false;
-    for (size_t at = 0; at < text.size();)
-    {
-        size_t end = text.find('\n', at);
-        if (end == xr_string::npos)
-            end = text.size();
-        std::string_view line(text.data() + at, end - at);
-        at = end + 1;
-        if (const size_t comment = line.find(';'); comment != std::string_view::npos)
-            line = line.substr(0, comment);
-        line = Net::Trim(line);
-        if (line.empty())
-            continue;
-        if (line.front() == '[')
-        {
-            inside = line == "[modifiers]";
-            continue;
-        }
-        if (!inside)
-            continue;
-        // check_hardcore and check_easy_mode name new_game_hardcore_mode and new_game_easy_mode
-        xr_string id(line.substr(0, line.find_first_of(" \t=")));
-        if (id.size() > 6 && 0 == xr_strnicmp(id.c_str(), "check_", 6))
-            id.erase(0, 6);
-        if (id.size() > 5 && 0 == xr_stricmp(id.c_str() + id.size() - 5, "_mode"))
-            id.erase(id.size() - 5);
-        if (id.empty())
-            continue;
-        xr_strlwr(&id[0]);
-        if (std::find(out.begin(), out.end(), id) == out.end())
-            out.push_back(id);
-    }
-    return out;
-}
-} // namespace
-
 void SyncModesFromNewGameOptions()
 {
     // A fresh game inherits nothing from the session before it: the mode set,
@@ -390,7 +389,7 @@ void SyncModesFromNewGameOptions()
     FS.update_path(options, "$game_config$", "axr_options.ltx");
     if (!FS.exist(options))
     {
-        XMS::SetActiveModes("");
+        XMS::SetActiveModes("", {});
         XmsWorld::ResolveForNewGame(nullptr);
         return;
     }
@@ -399,7 +398,7 @@ void SyncModesFromNewGameOptions()
     constexpr pcstr section = "character_creation";
     if (!ini.section_exist(section))
     {
-        XMS::SetActiveModes("");
+        XMS::SetActiveModes("", {});
         XmsWorld::ResolveForNewGame(nullptr);
         return;
     }
@@ -416,8 +415,6 @@ void SyncModesFromNewGameOptions()
     // Lua is worse than one that is off in both.
     constexpr pcstr suffix = "_mode";
     const size_t suffix_len = xr_strlen(suffix);
-    // a modifier of the screen is no mode: a plain game with "hardcore" ticked is still the plain game
-    const xr_vector<xr_string> modifiers = NewGameModifierIds();
     xr_string csv;
     for (const auto& item : ini.r_section(section).Data)
     {
@@ -435,19 +432,27 @@ void SyncModesFromNewGameOptions()
         if (id.empty())
             continue;
         xr_strlwr(&id[0]);
-        if (std::find(modifiers.begin(), modifiers.end(), id) != modifiers.end())
-            continue;
         if (!csv.empty())
             csv += ",";
         csv += id;
     }
 
-    XMS::SetActiveModes(csv.c_str());
-    if (!csv.empty())
-        Msg("* XMS: new game modes: %s", csv.c_str());
+    // a modifier of the screen is no mode: a plain game with "hardcore" ticked is still the plain game
+    XMS::SetActiveModes(csv.c_str(), NewGameModifierIds());
+    if (XMS::ActiveModesCsv()[0])
+        Msg("* XMS: new game modes: %s", XMS::ActiveModesCsv());
     // the world of the modules that apply to these modes, with the player's choices
     // from the same screen - before the composer, which already removes by it
     XmsWorld::ResolveForNewGame(&ini);
+}
+
+void ChangeModes(pcstr csv)
+{
+    const xr_string before = XMS::ActiveModesCsv();
+    XMS::SetActiveModes(csv, NewGameModifierIds());
+    luabind::functor<void> tell;
+    if (GEnv.ScriptEngine->functor("dead_air_x64_mode_restore.modes_changed", tell))
+        tell(before.c_str(), XMS::ActiveModesCsv());
 }
 
 u32 SkippedObjectCount() { return bs().skipped_objects; }
@@ -1193,7 +1198,9 @@ struct ItemState
         if (weapon)
         {
             shotgun = smart_cast<CSE_ALifeItemWeaponShotGun*>(&object);
-            ammo = XMS::ListEntryModule(object.s_name, false, weapon->ammo_type);
+            // What is loaded is a grenade while the launcher is in the hands.
+            const auto* const launcher = smart_cast<CSE_ALifeItemWeaponMagazinedWGL*>(&object);
+            ammo = XMS::ListEntryModule(object.s_name, launcher && launcher->m_bGrenadeMode, weapon->ammo_type);
             grenade = XMS::ListEntryModule(object.s_name, true, weapon->a_elapsed_grenades.grenades_type);
         }
         const auto module_of = [&object](u8 type) { return XMS::ListEntryModule(object.s_name, false, type); };
@@ -2327,7 +2334,8 @@ void OnRegistriesLoaded(CGameTaskRegistry& tasks)
             tasks.add(kept.key, empty, true);
             list = tasks.object(kept.key, true);
         }
-        const bool there = std::any_of(list->begin(), list->end(), [&](const SGameTaskKey& other) { return other.task_id == task.task_id; });
+        const bool there =
+            std::any_of(list->begin(), list->end(), [&](const SGameTaskKey& other) { return other.task_id() == task.task_id(); });
         if (there)
         {
             task.destroy();
@@ -2372,8 +2380,8 @@ void SaveTaskRegistry(CGameTaskRegistry& tasks, IWriter& out)
                 continue;
             for (size_t i = list->size(); i-- > 0;)
             {
-                const XMS::Module* module = task_module((*list)[i].task_id);
-                if (!module || !(*list)[i].game_task)
+                const XMS::Module* module = (*list)[i].game_task ? task_module((*list)[i].task_id()) : nullptr;
+                if (!module)
                     continue;
                 CMemoryWriter bytes;
                 (*list)[i].save(bytes);
@@ -2962,7 +2970,7 @@ void xms_native_log(pcstr text) { Msg("[xms] %s", text ? text : ""); }
 
 // ---- game modes -------------------------------------------------------------
 
-void xms_native_set_modes(pcstr csv) { XMS::SetActiveModes(csv); }
+void xms_native_set_modes(pcstr csv) { XmsGame::ChangeModes(csv); }
 pcstr xms_native_active_modes() { return XMS::ActiveModesCsv(); }
 bool xms_native_mode_active(pcstr id) { return XMS::ModeActive(id); }
 
@@ -3048,10 +3056,8 @@ bool xms_native_patrol_point(pcstr name, float x, float y, float z)
     const Fvector position = {x, y, z};
     if (!_valid(position))
         return false;
-    // 15 m: far enough for an object lying off the mesh, close enough that a
-    // place in the void is refused instead of walked to the map's edge
-    return storage->set_runtime_point(name, position, 15.f, ai().get_level_graph(), ai().get_cross_table(),
-        ai().get_game_graph());
+    return storage->set_runtime_point(name, position, g_module_places->ground_within, ai().get_level_graph(),
+        ai().get_cross_table(), ai().get_game_graph());
 }
 
 // Lua bootstrap: hooks, module require, registries, persistence facade.
@@ -3124,8 +3130,7 @@ do
 end
 
 -- World rules of the mode (docs/dead-air/MODDING.md, "World rules"); feature-test with
--- xms.world_api. Rules are named by their manifest keys: original_npcs, random_stalkers,
--- mutants, npc_quests, story_quests.
+-- xms.world_api. Rules are named by their manifest keys.
 xms.world_api = 1
 xms.world = {
     keep            = xms_native_world_keep,             -- (rule, level) -> true when the original content stays
@@ -3139,6 +3144,7 @@ xms.world = {
     settle          = xms_native_world_settle,           -- () the faction start jump is not coming
     describe        = xms_native_world_describe,         -- () -> text
     choices         = xms_native_world_choices,          -- (mode id) -> { {key, keep, module}, ... }
+    rules           = xms_native_world_rules,            -- () -> the keys of the rules
 }
 
 -- The module's own PDA interface (docs/dead-air/MODDING.md, "PDA layouts"); feature-test with

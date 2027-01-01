@@ -9,21 +9,43 @@
 #include "level/level_faces.h"
 
 #include "xrAssets/Lane.h"
+#include "xrCore/Tuning.h"
 
 #include <memory>
 #include <type_traits>
 #include "xrCDB/xr_area.h"
 #include "xrEngine/IGame_Level.h"
 
-// What the tiles of one size of body may take, in bytes.
-constexpr size_t LevelTilesRoom = 24u << 20;
+// configs\engine\level_ways.ltx
+struct LevelWays
+{
+    u32 room; // megabytes
+    u32 air_columns, road_tiles, surface_tiles;
+    float air_sizes, surface_sizes;
+    float mended_for, woken_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(room, "room", 1, 4096);
+        in(air_columns, "air_columns", 1);
+        in(air_sizes, "air_sizes", 0.01f);
+        in(road_tiles, "road_tiles", 1);
+        in(surface_tiles, "surface_tiles", 1);
+        in(surface_sizes, "surface_sizes", 0.01f);
+        in(mended_for, "mended_for");
+        in(woken_within, "woken_within");
+    }
+
+    // What the tiles of one size of body may take, in bytes.
+    size_t room_in_bytes() const { return size_t(room) << 20; }
+};
+inline const Tuning::Table<LevelWays> g_level_ways{"engine_level_ways"};
 
 template <typename Space>
 class CLevelTiles
 {
 public:
-    // No more than `most` of its tiles are begun in a frame.
-    CLevelTiles(const LevelFaces::Water water, const u32 most) : m_water(water), m_most(most) {}
+    explicit CLevelTiles(const LevelFaces::Water water) : m_water(water) {}
 
     // The space that `is_it`, or the one `make` makes. It lives as long as the level.
     template <typename IsIt, typename Make>
@@ -43,12 +65,12 @@ public:
             space->changed(box);
     }
 
-    // The frame's end, when nobody searches: what was asked for goes to the lane. `begin` is told the space and the tile and
-    // gives who makes that tile, on the lane, out of the faces in its box.
+    // The frame's end, when nobody searches: what was asked for goes to the lane, no more than `most` tiles of it. `begin` is
+    // told the space and the tile and gives who makes that tile, on the lane, out of the faces in its box.
     template <typename Begin>
-    void update(const Begin& begin)
+    void update(const u32 most, const Begin& begin)
     {
-        u32 left = m_most;
+        u32 left = most;
         for (const std::unique_ptr<Space>& space : m_spaces)
         {
             space->take_wanted(m_wanted, left);
@@ -107,7 +129,6 @@ private:
     };
 
     const LevelFaces::Water m_water;
-    const u32 m_most;
     xr_vector<std::unique_ptr<Space>> m_spaces;
     xr_vector<u32> m_wanted;
 };

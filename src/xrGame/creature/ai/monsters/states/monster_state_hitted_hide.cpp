@@ -8,6 +8,21 @@
 #include "creature/ai/monsters/monster_hit_memory.h"
 #include "creature/ai/monsters/monster_sound_defs.h"
 #include "object/GameObject.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct FearOfHit
+{
+    float safe_beyond, runs_for;
+    void Read(const Tuning::Section& in)
+    {
+        in(safe_beyond, "safe_beyond");
+        in(runs_for, "runs_for");
+    }
+};
+const Tuning::Table<FearOfHit> g_fear_of_hit{"engine_monster_fear_hit"};
+} // namespace
 
 void CStateMonsterHittedHide::initialize()
 {
@@ -37,10 +52,9 @@ bool CStateMonsterHittedHide::check_completion()
     const float dist = object->Position().distance_to(object->HitMemory.get_last_hit_position());
 
     // good dist
-    if (dist < GOOD_DISTANCE_IN_COVER)
+    if (dist < g_fear_of_hit->safe_beyond)
         return false;
-    // +hide more than 3 sec
-    if (time_state_started + MIN_HIDE_TIME > Device.dwTimeGlobal)
+    if (time_state_started + g_fear_of_hit->runs_for > Device.dwTimeGlobal)
         return false;
 
     return true;

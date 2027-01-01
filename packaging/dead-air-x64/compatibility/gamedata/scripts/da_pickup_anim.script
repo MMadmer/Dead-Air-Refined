@@ -11,8 +11,9 @@
 -- original game: no scene is attached to them.
 
 -- The scene length comes from the engine, by the cycle itself; this is the fallback.
-local ANIM_FALLBACK_MS = 1100
-local SECT = "da_pickup_hud"
+local ANIM_FALLBACK_MS = system_ini():r_float("engine_pickup_scene", "motion")
+local SECT = system_ini():r_string("engine_pickup_scene", "scene")
+local START_S = system_ini():r_float("engine_hand_scenes", "begins_after")
 local busy, one_hand = false, false
 -- The ticket of our scene on the hands (game.hud_scene_id): only this one is ever stopped.
 local pickup_scene = 0
@@ -47,7 +48,7 @@ function after_pickup(obj)
 		db.actor:hide_weapon()
 	end
 	game.only_allow_movekeys(true)
-	CreateTimeEvent("da_pickup_anim", "start", 0.05, start_anim)
+	CreateTimeEvent("da_pickup_anim", "start", START_S, start_anim)
 end
 
 function start_anim()

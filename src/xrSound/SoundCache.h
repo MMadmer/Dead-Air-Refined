@@ -43,8 +43,8 @@ struct SoundSample
 class SoundCache final : Noncopyable
 {
 public:
-    static constexpr float LONGEST = 3.f; // seconds
-    static constexpr float LONGEST_SHARED = 120.f; // of what many voices play at once
+    // Seconds of a sound that is not streamed.
+    [[nodiscard]] static float longest();
 
     struct Counters
     {

@@ -17,6 +17,8 @@
 #include "xrCommon/xr_map.h"
 #include "xrCommon/xr_vector.h"
 
+#include <optional>
+
 namespace XMS::Assets
 {
 // A key the description leaves out is the game file's: each part says whether it was stated.
@@ -40,7 +42,7 @@ struct Sound
 {
     xr_string file;
     bool has_min{false}, has_max{false}, has_volume{false}, has_ai{false}, has_type{false};
-    float min_distance{1.f}, max_distance{300.f}, volume{1.f}, ai_distance{300.f};
+    float min_distance{}, max_distance{}, volume{1.f}, ai_distance{};
     xr_vector<xr_string> type; // the game's sound type words, ORed
     bool copyrighted{false};   // not played while the streamer mode is on
     xr_string streamer;        // the sound that plays in its place then, the game's name; empty for none
@@ -105,8 +107,9 @@ struct SoundEvent
     xr_string bus;
     float ai_distance{-1.f}; // metres; below zero as its sounds say
     float min_distance{-1.f}, max_distance{-1.f};
-    float settles{.05f};            // seconds to 63 % of a change of a number
+    std::optional<float> settles;    // seconds to 63 % of a change of a number; none: as the game's table has it
     xr_map<xr_string, float> settle; // of those that have a time of their own
+    [[nodiscard]] float Settles(const xr_string& number) const;
     xr_vector<Layer> layers;
     xr_vector<Moment> moments;
 };

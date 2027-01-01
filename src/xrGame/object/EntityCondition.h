@@ -14,28 +14,23 @@ class CLevel;
 
 struct SHit;
 
-// tamlin: XXX: Place this array in a C++ source file, not the header.
-// Xottab_DUTY: Array currently used in eatable_item.cpp and ItemDetailsSource.cpp
-static const pcstr ef_boosters_section_names[] =
+// configs\engine\wounds.ltx
+struct WoundsData
 {
-    "boost_health_restore",
-    "boost_power_restore",
-    "boost_radiation_restore",
-    "boost_bleeding_restore",
-    "boost_max_weight",
-    "boost_radiation_protection",
-    "boost_telepat_protection",
-    "boost_chemburn_protection",
-    "boost_burn_immunity",
-    "boost_shock_immunity",
-    "boost_radiation_immunity",
-    "boost_telepat_immunity",
-    "boost_chemburn_immunity",
-    "boost_explosion_immunity",
-    "boost_strike_immunity",
-    "boost_fire_wound_immunity",
-    "boost_wound_immunity"
+    Fvector2 luck, burns, drips;
+    float drips_around, small_body, small_mark;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(luck, "luck");
+        in(burns, "burns");
+        in(drips, "drips");
+        in(drips_around, "drips_around");
+        in(small_body, "small_body");
+        in(small_mark, "small_mark");
+    }
 };
+inline const Tuning::Table<WoundsData> g_wounds{"engine_wounds"};
 
 class CEntityConditionSimple
 {
@@ -72,6 +67,7 @@ public:
     IC float GetRadiation() const { return m_body.radiation; }
     IC void SetRadiation(float value) { m_body.radiation = value; }
     IC float GetPsyHealth() const { return m_body.psy_health; }
+    // Only the player hungers (CActorCondition::GetSatiety): any other body is fed.
     IC float GetSatiety() const { return 1.0f; }
     IC float GetEntityMorale() const { return m_body.morale; }
     IC float GetHealthLost() const { return m_fHealthLost; }
@@ -86,7 +82,7 @@ public:
     void ChangePsyHealth(const float value);
     virtual void ChangeAlcohol(const float value){};
 
-    IC void SetMaxPower(const float val) { m_body.power_max = clampr(val, 0.1f, 1.0f); }
+    IC void SetMaxPower(const float val) { m_body.power_max = clampr(val, g_living_body->power_max_least, 1.0f); }
     IC float GetMaxPower() const { return m_body.power_max; }
     void ChangeBleeding(const float percent);
 
@@ -122,11 +118,13 @@ protected:
     //(только для InventoryOwner)
     void HitOutfitEffect(combat::Load& load, bool wears);
     combat::Harm HarmOf(const combat::Load& load) const;
+    // What boosters take off a hit, by HitKind::boosters.
+    virtual combat::Boosters BoostedAgainst(ALife::EHitType) const { return {}; }
     vitals::Nature m_nature;
 
     //части хита, затрачиваемые на уменьшение здоровья и силы
     float m_fHealthHitPart{1.f};
-    float m_fPowerHitPart{0.5f};
+    float m_fPowerHitPart{};
 
     //потеря здоровья от последнего хита
     float m_fHealthLost{};
@@ -141,7 +139,7 @@ protected:
     float m_fHitBoneScale{1.f};
     float m_fWoundBoneScale{1.f};
 
-    float m_limping_threshold{0.5f};
+    float m_limping_threshold{};
 
     bool m_bTimeValid{};
     bool m_bCanBeHarmed{true};
@@ -158,5 +156,4 @@ public:
     CWound* WoundOf(u16 bone);
     IC float& hit_bone_scale() { return (m_fHitBoneScale); }
     IC float& wound_bone_scale() { return (m_fWoundBoneScale); }
-    IC const vitals::Rates& rates() const { return m_body.rates; }
 };

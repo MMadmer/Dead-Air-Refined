@@ -14,6 +14,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "object/client_spawn_manager.h"
 #include "object/CharacterPhysicsSupport.h"
+#include "object/struck_body.h"
 #include "item/CustomOutfit.h"
 #include "item/ActorBackpack.h"
 #include "player/da_pda3d.h"
@@ -44,9 +45,9 @@
 #include "player/PdaInHands.h"
 #include "player/QuickSlots.h"
 #include "player/PlayerMovement.h"
-#include "object/Screen.h"
 #include "object/seats/SeatDef.h"
 #include "object/seats/SeatOccupant.h"
+#include "player/PlayerData.h"
 #include "player/step_manager.h"
 #include "xrEngine/IGame_Level.h"
 #include "base/alife_space.h"
@@ -152,9 +153,6 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
     CSE_ALifeTraderAbstract* pTA = smart_cast<CSE_ALifeTraderAbstract*>(e);
     set_money(pTA->m_dwMoney, false);
 
-    // clear artefacts on belt
-    m_ArtefactsOnBelt.clear();
-
     ROS()->force_mode(IRender_ObjectSpecific::TRACE_ALL);
 
     const bool slow = E->mstate & mcAccel;
@@ -164,8 +162,6 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
     character_physics_support()->movement()->ActivateBox(u32(stance), true);
     m_pPhysics_support->in_NetSpawn(e);
 
-    if (m_bOutBorder)
-        character_physics_support()->movement()->setOutBorder();
     r_torso_tgt_roll = 0;
 
     r_model_yaw = E->o_torso.yaw;
@@ -209,7 +205,7 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
     if (!g_Alive())
     {
         IKinematicsAnimated* K = smart_cast<IKinematicsAnimated*>(Visual());
-        K->PlayCycle("death_init");
+        K->PlayCycle(g_struck_body->lies_motion.c_str());
 
         m_HeavyBreathSnd.stop();
     }
@@ -220,8 +216,8 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
     // F
     //-------------------------------------------------------------
 
-    Level().MapManager().AddMapLocation("actor_location", ID());
-    Level().MapManager().AddMapLocation("actor_location_p", ID());
+    Level().MapManager().AddMapLocation(g_player_map->himself, ID());
+    Level().MapManager().AddMapLocation(g_player_map->pointer, ID());
 
     m_statistic_manager = xr_new<CActorStatisticMgr>();
 
@@ -272,8 +268,6 @@ void CActor::net_Destroy()
 
     processing_deactivate();
 
-    m_ArtefactsOnBelt.clear();
-
     SetDefaultVisualOutfit(nullptr);
 
     if (g_actor == this)
@@ -305,19 +299,19 @@ void CActor::OnChangeVisual()
         m_anims->Create(V);
         CDamageManager::reload(cNameSect().c_str(), "damage", pSettings);
         //-------------------------------------------------------------------------------
-        m_head = smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head");
-        m_eye_left = smart_cast<IKinematics*>(Visual())->LL_BoneID("eye_left");
-        m_eye_right = smart_cast<IKinematics*>(Visual())->LL_BoneID("eye_right");
+        m_head = smart_cast<IKinematics*>(Visual())->LL_BoneID(g_player_bones->head);
+        m_eye_left = smart_cast<IKinematics*>(Visual())->LL_BoneID(g_player_bones->eye_left);
+        m_eye_right = smart_cast<IKinematics*>(Visual())->LL_BoneID(g_player_bones->eye_right);
         m_r_hand = smart_cast<IKinematics*>(Visual())->LL_BoneID(pSettings->r_string(cNameSect().c_str(), "weapon_bone0"));
         m_l_finger1 = smart_cast<IKinematics*>(Visual())->LL_BoneID(pSettings->r_string(cNameSect().c_str(), "weapon_bone1"));
         m_r_finger2 = smart_cast<IKinematics*>(Visual())->LL_BoneID(pSettings->r_string(cNameSect().c_str(), "weapon_bone2"));
         //-------------------------------------------------------------------------------
-        m_neck = smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_neck");
-        m_l_clavicle = smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_l_clavicle");
-        m_r_clavicle = smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_r_clavicle");
-        m_spine2 = smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_spine2");
-        m_spine1 = smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_spine1");
-        m_spine = smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_spine");
+        m_neck = smart_cast<IKinematics*>(Visual())->LL_BoneID(g_player_bones->neck);
+        m_l_clavicle = smart_cast<IKinematics*>(Visual())->LL_BoneID(g_player_bones->clavicle_left);
+        m_r_clavicle = smart_cast<IKinematics*>(Visual())->LL_BoneID(g_player_bones->clavicle_right);
+        m_spine2 = smart_cast<IKinematics*>(Visual())->LL_BoneID(g_player_bones->spine2);
+        m_spine1 = smart_cast<IKinematics*>(Visual())->LL_BoneID(g_player_bones->spine1);
+        m_spine = smart_cast<IKinematics*>(Visual())->LL_BoneID(g_player_bones->spine);
         //-------------------------------------------------------------------------------
         reattach_items();
         //-------------------------------------------------------------------------------
@@ -366,8 +360,8 @@ void CActor::save(NET_Packet& output_packet)
 {
     inherited::save(output_packet);
     CInventoryOwner::save(output_packet);
-    output_packet.w_u8(u8(m_bOutBorder));
-    const screen::TaskMarks marks = screen::task_marks();
+    output_packet.w_u8(u8(std::clamp(m_pPhysics_support->movement()->BordersCrossed(), 0, 255)));
+    const KindsOfMarks& marks = Level().MapManager().ShownKinds();
     output_packet.w_u8(marks.treasures);
     output_packet.w_u8(marks.quest_people);
     output_packet.w_u8(marks.secondary_tasks);
@@ -383,14 +377,16 @@ void CActor::load(IReader& input_packet)
 {
     inherited::load(input_packet);
     CInventoryOwner::load(input_packet);
-    m_bOutBorder = !!(input_packet.r_u8());
+    // (Older saves have 1 for any number of them.)
+    m_pPhysics_support->movement()->SetBordersCrossed(input_packet.r_u8());
+    m_told_out_border = m_pPhysics_support->movement()->isOutBorder();
 
-    screen::TaskMarks marks;
+    KindsOfMarks marks;
     marks.treasures = !!input_packet.r_u8();
     marks.quest_people = !!input_packet.r_u8();
     marks.secondary_tasks = !!input_packet.r_u8();
     marks.primary_objects = !!input_packet.r_u8();
-    screen::set_task_marks(marks);
+    Level().MapManager().RestoreKinds(marks);
 
     input_packet.r_stringZ(g_quick_use_slots[0], sizeof(g_quick_use_slots[0]));
     input_packet.r_stringZ(g_quick_use_slots[1], sizeof(g_quick_use_slots[1]));

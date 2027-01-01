@@ -1,0 +1,12 @@
+; The price of a thing between two who trade. What a trader buys and sells, and for what share, is of his own config.
+
+[engine_trade_prices]
+most_expensive = 1000000      ; roubles: no price is higher
+condition_exponent = 0.75     ; the power the condition is raised to in a price, for a trader whose own is not above zero
+; A thing in condition c, 0 to 1, is worth (c * worn_share + always_share) to that power.
+worn_share = 0.9
+always_share = 0.11
+friend_attitude = 1000        ; the attitude that gets a friend's price; as far below zero it is an enemy's
+; Thousandths of the price of goods that are the scarcest and that are the most plentiful, for a kind without price_most and price_least.
+scarce_price = 1150
+plentiful_price = 950

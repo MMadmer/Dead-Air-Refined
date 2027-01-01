@@ -1,0 +1,111 @@
+; The life of the world: what an event leaves behind. Its systems have their own files, life_*.ltx, and the sections
+; [life_...] of dead_air_x64_life.ltx.
+
+; How much an event is worth telling, of a hundred: so long it is remembered, and so far it is told. What [life_news]
+; of dead_air_x64_life.ltx says of a kind of events counts when it is more.
+[engine_life_weights]
+; Deaths, wounds and fights.
+killed = 20                   ; of somebody of the lowest step of rank
+killed_for_step = 15          ; more for each step
+killed_with_role = 30         ; more when others lived by what he did
+wounded = 20                  ; of somebody who lives on
+fought = 25                   ; a fight nobody fell in
+fought_for_each = 8           ; more for each who fell
+fought_most = 85              ; of a fight, whoever fell
+fought_near = 35              ; a fight the player could see
+turned = 55                   ; an emission made something else of somebody
+cared_for = 35                ; a passer-by dressed a wound
+helped = 60                   ; somebody was helped up, near the player
+
+; People who come, go and look for each other.
+came_in = 15                  ; newcomers reached the place they will live at
+left = 15                     ; somebody of the lowest step left the Zone
+left_for_step = 10            ; more for each step
+joined_company = 15           ; one company went over to another, or a man to one of his own people
+joined_faction = 50           ; a man went over to other people
+home_lost = 15                ; a company has no place to live any more
+missing = 40                  ; a company did not come back in time
+missing_saved = 45            ; whoever was missing is found alive
+missing_dead = 55             ; whoever was missing is found dead
+threat = 40                   ; a pursuit began
+rose = 15                     ; in rank, to the lowest step
+rose_for_step = 10            ; more for each step
+succeeded = 50                ; a role has somebody new
+dream_reached = 60            ; somebody has what he came to the Zone for
+evening = 5                   ; spent at a fire of others
+
+; Places, wars and treaties.
+base_changed = 90             ; has another owner, or none
+outpost_changed = 60          ; the same of an outpost
+place_changed = 40            ; the same of any other place
+raid_ordered = 30             ; a raid set out
+campaign_began = 70           ; a faction gathers against a place
+campaign_over = 80            ; it has the place, or has given it up
+truce_made = 60               ; between two factions
+
+; Money and goods.
+toll_paid = 20                ; to those who hold a road
+purse_robbed = 35             ; people were robbed of their money
+caravan_robbed = 55           ; a caravan was robbed of its goods
+caravan_lost = 45             ; a base waits for one in vain
+caravan_ordered = 25          ; one set out
+delivered = 30                ; one arrived
+found = 15                    ; artefacts, by a company far away
+found_for_each = 5            ; more for each of them
+found_counted = 5             ; of them at most
+found_near = 20               ; by the player or near him
+
+; Beasts.
+hunted = 30                   ; one of them killed
+nest_cleared = 45             ; the last pack of a lair is gone
+nest_settled = 25             ; a pack moved into a lair that was cleared
+nest_settled_rare = 45        ; a beast of a rare kind has come
+
+; What is written over the air, and tasks.
+story_told = 25               ; what a story makes people remember
+call_saved = 40               ; who called has his life from whoever came
+call_met = 20                 ; who called got what he asked for
+call_unanswered = 15          ; nobody came
+call_cheated = 30             ; who came was not paid
+studied = 25                  ; a field was measured
+task_done = 40                ; the player did what somebody asked of him
+task_done_dear = 60           ; the same, of a friend who was missing, a murderer or a captive
+
+; By how much a tie between two people grows or falls, of a hundred.
+[engine_life_ties]
+; What somebody did for him.
+saved = 40                    ; treated, or brought out of a fight
+friend_saved = 5              ; the same for a friend of his
+helped_in_fight = 15          ; came to the side he fought on
+stood_together = 10           ; in one company in a fight
+gave = 5                      ; food or a dressing for nothing
+foe_killed = 10               ; killed whom he hated
+found_again = 30              ; whom he had been looking for
+debt_paid = 10                ; either way
+leads = 10                    ; took him into his company
+evening = 1                   ; spent at one fire, either way
+
+; What somebody did to him.
+robbed = -30                  ; took what he had
+wounded = -15                 ; hurt him
+friend_hurt = -10             ; wounded or robbed a friend of his
+attacked = -20                ; led those who attacked his company near the player
+dead_robbed = -40             ; took the money of a dead friend of his
+
+; Calls over the air.
+call_saved = 30               ; of who called to who saved him
+call_met = 12                 ; of who called to who did anything else for him
+caller_met = 8                ; of who came to who called and kept his word
+caller_cheated = -40          ; of who came to who did not pay
+heard_met = 15                ; of who called, when he hears of it again on another day
+heard_cheated = -25           ; of who came, the same
+story = 5                     ; when a story makes one kind of tie of another; as much less for a foe
+
+; Tasks of the player.
+task_done = 15                ; of who gave it to the player
+task_done_dear = 30           ; the same, of a friend who was missing, a murderer or a captive
+
+; What people carry.
+[engine_life_loads]
+rounds = 60                   ; of a load: what the goods name the price and the need of
+magazines = 2                 ; of a load: rounds are given away by the magazine

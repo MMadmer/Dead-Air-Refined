@@ -318,8 +318,8 @@ TEST(far_life, comes_back)
 
 TEST(far_life, handover)
 {
-    CHECK(handed_over(0) == 0 && handed_over(handover_time) == 1 && handed_over(100) == 1);
-    CHECK_NEAR(handed_over(handover_time / 2), 0.5f, 0.001f);
+    CHECK(handed_over(0) == 0 && handed_over(g_far_manners->handover) == 1 && handed_over(100) == 1);
+    CHECK_NEAR(handed_over(g_far_manners->handover / 2), 0.5f, 0.001f);
 }
 
 TEST(far_life, sight)
@@ -332,7 +332,7 @@ TEST(far_life, sight)
     CHECK(!verdict.shows(10.9f));
     verdict.look(true, 11);
     CHECK(!verdict.shows(11));
-    verdict.seen_until = 11.5f + grace;
+    verdict.seen_until = 11.5f + g_far_sight->grace;
     CHECK(verdict.shows(12.1f) && !verdict.shows(12.3f));
 
     Rays rays;
@@ -398,8 +398,8 @@ TEST(far_life, reading)
         life.source.looked_at = life.source.read_squads = life.source.read_members = 0;
         life.squads.begin(1 / 60.f, life.player);
         life.reading.go_on(life.source, life.squads);
-        CHECK(life.source.looked_at <= Reading::most_looked_at && life.source.read_squads <= Reading::most_read);
-        CHECK(life.source.read_members <= Reading::most_members_read);
+        CHECK(life.source.looked_at <= Reading::most_looked_at && life.source.read_squads <= g_far_reading->squads);
+        CHECK(life.source.read_members <= g_far_reading->members);
     }
     u32 unread = 0;
     for (const Squad& squad : life.squads.all())

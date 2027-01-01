@@ -11,6 +11,8 @@
 
 namespace XMS
 {
+const Tuning::Table<UsualBooster> g_usual_booster{"engine_module_boosters"};
+
 namespace
 {
 std::string_view trimmed(std::string_view text)
@@ -148,12 +150,13 @@ private:
         BoosterRow& row = m_rows.boosters.emplace_back();
         row.module = m_module;
         row.name = name;
-        float seconds = BoosterRow::UsualSeconds;
+        float seconds = row.seconds;
         if (!number(record.value, seconds))
-            return Refuse(record, "it is no number of seconds, 60 stands");
-        row.seconds = std::clamp(seconds, BoosterRow::LeastSeconds, BoosterRow::MostSeconds);
+            return Refuse(record, make_string("it is no number of seconds, %g stands", seconds).c_str());
+        const Fvector2& limits = g_usual_booster->lasts_limits;
+        row.seconds = std::clamp(seconds, limits.x, limits.y);
         if (row.seconds != seconds)
-            Refuse(record, "it is out of 1..86400, the nearer end stands");
+            Refuse(record, make_string("it is out of %g..%g, the nearer end stands", limits.x, limits.y).c_str());
     }
 
     void AddPlace(const IniRecord& record, const xr_string& name)

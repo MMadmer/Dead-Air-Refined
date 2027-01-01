@@ -11,37 +11,44 @@
 -- fog levels (Rostok, the Red Forest), and the fog stays there in every season. A blowout or a psi storm keeps its
 -- own pre-blowout sky and weather effect; the climate comes back after it. With the option off nothing here acts.
 --
--- The climate is a function of the game's time and a seed; the seed is kept with the game, so another game has
--- another weather history and a reload replays this one. So are the snowpack and the ice it left: a load continues
--- from them.
+-- The climate is a function of the game's time and a seed; the engine holds the seed (level.climate_seed) and the cycle
+-- the climate set last (level.climate_cycle). The seed is kept with the game, so another game has another weather
+-- history and a reload replays this one. So are the snowpack and the ice it left: a load continues from them.
 
 local SEED_KEY = "dead_air_x64_climate_seed"
 local STATE_KEY = "dead_air_x64_climate_state"
 
 -- The AtmosFear state the rest of the scripts know a climate sky by (depth of field kernels, fog particles, the
 -- radiation of the weather): every new sky maps onto one the manager's tables have.
-local BASE_STATE = {
-	clear_steady = "clear",
-	partly = "clear",
-	cloudy_no_sun = "cloudy_no_sun",
-	foggy = "foggy",
-	rain_steady = "rain",
-	storm = "storm",
-	thunder = "storm",
-	snow = "cloudy",
-	blizzard = "storm",
-}
+local BASE_STATE = {}
+for i = 0, system_ini():line_count("engine_climate_skies") - 1 do
+	local _, sky, state = system_ini():r_line("engine_climate_skies", i, "", "")
+	BASE_STATE[sky] = state
+end
 -- Skies whose cycles come one per moon phase (af3_<night>_<sky>_<phase>).
-local MOON_SKIES = { clear_steady = true, partly = true }
+local MOON_SKIES = {}
+for sky in string.gmatch(system_ini():r_string("engine_climate_weather", "by_moon"), "[^,%s]+") do
+	MOON_SKIES[sky] = true
+end
 
-local seed
-local saved_state
+local LEVEL_KEEPS = system_ini():r_string("engine_climate_weather", "level_keeps")
+local UNNAMED_PERIOD = system_ini():r_string("engine_climate_weather", "unnamed_period")
+local NIGHT = system_ini():r_string("engine_climate_weather", "night")
+local STORMS_UNDER = system_ini():r_string("engine_climate_weather", "storms_under")
+local STORM_AHEAD = system_ini():r_float("engine_climate_weather", "storm_ahead")
+local LOOKED_EVERY = system_ini():r_float("engine_climate_weather", "looked_every")
+local LOOKED_AFTER_JUMP = system_ini():r_float("engine_climate_weather", "looked_after_jump")
+local CLOCK_JUMP = system_ini():r_float("engine_weather_clock", "jump")
+
+-- What a loaded game gave, until the engine takes it, and whether it has the seed of this game.
+local saved_seed, saved_state
+local is_seeded = false
 
 local function climate_on()
 	return level.climate_enabled and level.climate_enabled()
 end
 
--- A level that keeps a weather of its own: both its periods are veryfoggy in the AtmosFear options.
+-- A level that keeps a weather of its own: both its periods have it in the AtmosFear options.
 local function keeps_own_weather(level_name)
 	local cfg = atmosfear_options and atmosfear_options.config
 	if not (cfg and level_name) then
@@ -49,22 +56,22 @@ local function keeps_own_weather(level_name)
 	end
 	local good = cfg:r_value("atmosfear_current_parameters", "opt_" .. level_name .. "_period_good")
 	local bad = cfg:r_value("atmosfear_current_parameters", "opt_" .. level_name .. "_period_bad")
-	return good == "veryfoggy" and bad == "veryfoggy"
+	return good == LEVEL_KEEPS and bad == LEVEL_KEEPS
 end
 
 -- A blowout or psi storm the manager's pre-blowout sky announced is still to come or under way (change_period's own
--- test: due within two hours and enabled in the options, or started).
+-- test: due soon and enabled in the options, or started).
 local function storm_ahead()
 	local cfg = atmosfear_options.config
 	local now = game.get_game_time()
 	local sm = surge_manager and surge_manager.SurgeManager
-	if sm and (sm.started or (sm._delta and sm.last_surge_time and sm._delta - now:diffSec(sm.last_surge_time) < 7200
+	if sm and (sm.started or (sm._delta and sm.last_surge_time and sm._delta - now:diffSec(sm.last_surge_time) < STORM_AHEAD
 		and cfg:r_value("atmosfear_current_parameters", "opt_enable_blowout", 2, 1) == 1)) then
 		return true
 	end
 	local pm = psi_storm_manager and psi_storm_manager.PsiStormManager
 	if pm and (pm.started or (pm._delta and pm.last_psi_storm_time
-		and pm._delta - now:diffSec(pm.last_psi_storm_time) < 7200
+		and pm._delta - now:diffSec(pm.last_psi_storm_time) < STORM_AHEAD
 		and cfg:r_value("atmosfear_current_parameters", "opt_enable_psi_storm", 2, 1) == 1)) then
 		return true
 	end
@@ -76,11 +83,11 @@ local function period_weather(wm)
 	local level_name = level.name()
 	local period = level_name and atmosfear_options.config:r_value("atmosfear_current_parameters",
 		"opt_" .. level_name .. "_period_" .. tostring(wm.period))
-	return "atmosfear_" .. (period or "clear")
+	return "atmosfear_" .. (period or UNNAMED_PERIOD)
 end
 
--- The cycle for the climate's sky now, or nil when the manager keeps its own choice.
-local function climate_cycle(wm)
+-- The cycle the climate's sky wants now, or nil when the manager keeps its own choice.
+local function wanted_cycle(wm)
 	if not climate_on() or wm.weatherType ~= "atmosfear" or wm.weather_fx then
 		return nil
 	end
@@ -98,7 +105,7 @@ local function climate_cycle(wm)
 	if not BASE_STATE[sky] then
 		return nil
 	end
-	local brightness = atmosfear_options.config:r_value("atmosfear_current_parameters", "opt_night_brightness") or "bright"
+	local brightness = atmosfear_options.config:r_value("atmosfear_current_parameters", "opt_night_brightness") or NIGHT
 	local name = "af3_" .. brightness .. "_" .. sky
 	if MOON_SKIES[sky] then
 		name = name .. "_" .. wm:get_moon_phase()
@@ -120,10 +127,9 @@ local function install()
 
 	local base_select = wm.select_weather
 	wm.select_weather = function(self, now, new)
-		local name, sky = climate_cycle(self)
+		local name, sky = wanted_cycle(self)
 		if not name then
-			level.climate_set_sky_driven(false)
-			self.climate_cycle = nil
+			level.climate_set_cycle("")
 			return base_select(self, now, new)
 		end
 		local state = BASE_STATE[sky]
@@ -142,16 +148,15 @@ local function install()
 		local forced = not self.climate_level_set or self.forced_weather_change_on_time_change
 		self.climate_level_set = true
 		self.forced_weather_change_on_time_change = false
-		if name ~= self.climate_cycle or forced then
+		if name ~= level.climate_cycle() or forced then
 			level.set_weather(name, forced)
-			self.climate_cycle = name
+			level.climate_set_cycle(name)
 		end
-		level.climate_set_sky_driven(true)
 	end
 
 	local base_reset = wm.reset
 	wm.reset = function(self)
-		self.climate_cycle = nil
+		level.climate_set_cycle("")
 		self.climate_level_set = nil
 		return base_reset(self)
 	end
@@ -159,34 +164,33 @@ local function install()
 	local base_update = wm.update
 	wm.update = function(self)
 		base_update(self)
-		-- The climate's sky moves by the hour; a look every two seconds is plenty.
+		-- The climate's sky moves by the hour: a look now and then is plenty.
 		local now = time_global()
 		-- A jump of the clock (a sleep, a skip of any script): the sky of the new hour comes at once. The engine
 		-- takes the climate to the new moment in a frame of its own, so the look waits for it.
 		local clock = game.get_game_time()
-		if self.climate_clock and math.abs(clock:diffSec(self.climate_clock)) > 600 then
+		if self.climate_clock and math.abs(clock:diffSec(self.climate_clock)) > CLOCK_JUMP then
 			self.climate_jumped = true
-			self.climate_look = now + 200
+			self.climate_look = now + LOOKED_AFTER_JUMP
 		end
 		self.climate_clock = clock
 		if self.climate_look and now < self.climate_look then
 			return
 		end
-		self.climate_look = now + 2000
+		self.climate_look = now + LOOKED_EVERY
 		if not climate_on() then
-			if self.climate_cycle then
+			if level.climate_cycle() ~= "" then
 				-- The option went off: AtmosFear's own sky again at once.
-				self.climate_cycle = nil
-				level.climate_set_sky_driven(false)
+				level.climate_set_cycle("")
 				base_select(self, true, true)
 			end
 			return
 		end
-		local name = climate_cycle(self)
+		local name = wanted_cycle(self)
 		if name and self.climate_jumped then
 			self.forced_weather_change_on_time_change = true
 		end
-		if name ~= self.climate_cycle or name and self.climate_jumped then
+		if (name or "") ~= level.climate_cycle() or name and self.climate_jumped then
 			self:select_weather(false)
 		end
 		self.climate_jumped = nil
@@ -197,7 +201,7 @@ local function install()
 	local base_storm = wm.distant_storm
 	if base_storm then
 		wm.distant_storm = function(self)
-			if self.climate_cycle and level.climate_sky() ~= "thunder" then
+			if level.climate_cycle() ~= "" and level.climate_sky() ~= STORMS_UNDER then
 				return
 			end
 			return base_storm(self)
@@ -214,60 +218,68 @@ local function sky_hour()
 	return level.sky_hours and level.sky_hours() or level.get_time_hours()
 end
 
+local function hours_of(question)
+	local first, last = string.match(system_ini():r_string("engine_day_hours", question), "([^,%s]+)%s*,%s*([^,%s]+)")
+	return tonumber(first), tonumber(last)
+end
+
+local DAY_BEGINS, DAY_ENDS = hours_of("day")
+local DARK_ENDS, DARK_BEGINS = hours_of("dark_night")
+local NIGHT_ENDS, NIGHT_BEGINS = hours_of("night")
+local LIGHT_BEGINS, LIGHT_ENDS = hours_of("light")
+local LAMPS_OUT, LAMPS_LIT = hours_of("lamps")
+local HELICOPTERS_OUT, HELICOPTERS_LIT = hours_of("helicopters")
+
 local function patch_day_night()
 	if xr_conditions then
 		xr_conditions.is_day = function(actor, npc)
 			local h = sky_hour()
-			return db.actor ~= nil and h >= 6 and h < 21
+			return db.actor ~= nil and h >= DAY_BEGINS and h < DAY_ENDS
 		end
 		xr_conditions.is_dark_night = function(actor, npc)
 			local h = sky_hour()
-			return db.actor ~= nil and (h < 3 or h > 22)
+			return db.actor ~= nil and (h < DARK_ENDS or h > DARK_BEGINS)
 		end
 		xr_conditions.is_night = function(actor, npc)
 			local h = sky_hour()
-			return db.actor ~= nil and (h < 5 or h > 19)
+			return db.actor ~= nil and (h < NIGHT_ENDS or h > NIGHT_BEGINS)
 		end
 	end
 	if utils and utils.is_day then
 		utils.is_day = function()
 			local h = sky_hour()
-			return h >= 5 and h < 21
+			return h >= LIGHT_BEGINS and h < LIGHT_ENDS
 		end
 	end
 	if bind_dynamic_light and bind_dynamic_light.is_night then
 		bind_dynamic_light.is_night = function()
 			local h = sky_hour()
-			return db.actor ~= nil and (h < 5 or h > 18)
+			return db.actor ~= nil and (h < LAMPS_OUT or h > LAMPS_LIT)
 		end
 	end
 	if bind_heli and bind_heli.is_night then
 		bind_heli.is_night = function()
 			local h = sky_hour()
-			return db.actor ~= nil and (h < 6 or h > 20)
+			return db.actor ~= nil and (h < HELICOPTERS_OUT or h > HELICOPTERS_LIT)
 		end
 	end
 end
 
 local function save_state(m_data)
-	m_data[SEED_KEY] = seed
+	m_data[SEED_KEY] = saved_seed or is_seeded and level.climate_seed() or nil
 	local st = level.climate_state_save and level.climate_state_save()
 	m_data[STATE_KEY] = st ~= "" and st or nil
 end
 
 local function load_state(m_data)
-	seed = m_data[SEED_KEY]
+	saved_seed, is_seeded = m_data[SEED_KEY], false
 	saved_state = m_data[STATE_KEY]
 end
 
 local function on_game_load()
 	-- A game saved before the climate gets a seed of its own now and keeps it.
-	if not seed then
-		seed = math.random(1, 999999)
-	end
-	if level.climate_set_seed then
-		level.climate_set_seed(seed)
-	end
+	level.climate_set_seed(saved_seed or math.random(1, 999999))
+	saved_seed, is_seeded = nil, true
 	if saved_state and level.climate_state_load then
 		level.climate_state_load(saved_state)
 	end

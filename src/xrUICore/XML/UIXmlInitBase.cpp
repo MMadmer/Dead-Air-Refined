@@ -1,5 +1,6 @@
 #include "pch.hpp"
 #include "UIXmlInitBase.h"
+#include "ControlDefaults.h"
 #include "Windows/UIFrameWindow.h"
 #include "Buttons/UICheckButton.h"
 #include "SpinBox/UICustomSpin.h"
@@ -193,7 +194,7 @@ bool CUIXmlInitBase::InitCheck(CUIXml& xml_doc, pcstr path, int index, CUICheckB
 
     string256 buf;
     strconcat(buf, path, ":texture");
-    cpcstr texture = xml_doc.Read(buf, index, "ui_checker");
+    cpcstr texture = xml_doc.Read(buf, index, ui::g_control_defaults->tick_picture.c_str());
 
     pWnd->InitCheckButton(pWnd->GetWndPos(), pWnd->GetWndSize(), texture);
 
@@ -605,7 +606,7 @@ bool CUIXmlInitBase::InitProgressShape(CUIXml& xml_doc, pcstr path, int index, C
     if (!pWnd->m_pTexture && !pWnd->GetShader()->inited())
         return false; // Can't work without a texture
 
-    pWnd->m_sectorCount = xml_doc.ReadAttribInt(path, index, "sector_count", 8);
+    pWnd->m_sectorCount = xml_doc.ReadAttribInt(path, index, "sector_count", ui::g_control_defaults->circle_sectors);
     pWnd->m_bClockwise = xml_doc.ReadAttribInt(path, index, "clockwise") ? true : false;
 
     pWnd->m_blend = (xml_doc.ReadAttribInt(path, index, "blend", 1) == 1) ? true : false;
@@ -778,7 +779,7 @@ bool CUIXmlInitBase::InitCustomEdit(CUIXml& xml_doc, pcstr path, int index, CUIC
     {
         if (max_count <= 0)
         {
-            max_count = 32;
+            max_count = ui::g_control_defaults->letters_most;
         }
         pWnd->Init(max_count, num_only, read_only, file_name_mode);
     }
@@ -1190,7 +1191,7 @@ bool CUIXmlInitBase::InitListBox(CUIXml& xml_doc, pcstr path, int index, CUIList
     pWnd->SetTextColor(t_color);
     pWnd->SetFont(pFnt);
 
-    const float h = xml_doc.ReadAttribFlt(path, index, "item_height", 20.0f);
+    const float h = xml_doc.ReadAttribFlt(path, index, "item_height", ui::g_control_defaults->list_row);
     pWnd->SetItemHeight(h);
 
     strconcat(_path, path, ":item");
@@ -1210,7 +1211,7 @@ bool CUIXmlInitBase::InitTrackBar(CUIXml& xml_doc, pcstr path, int index, CUITra
 
     const int invert = xml_doc.ReadAttribInt(path, index, "invert", 0);
     pWnd->SetInvert(!!invert);
-    const float step = xml_doc.ReadAttribFlt(path, index, "step", 0.1f);
+    const float step = xml_doc.ReadAttribFlt(path, index, "step", ui::g_control_defaults->slider_step);
     pWnd->SetStep(step);
 
     if (!is_integer)
@@ -1253,7 +1254,7 @@ bool CUIXmlInitBase::InitComboBox(CUIXml& xml_doc, pcstr path, int index, CUICom
     u32 color;
     CGameFont* pFont;
 
-    pWnd->SetListLength(xml_doc.ReadAttribInt(path, index, "list_length", 4));
+    pWnd->SetListLength(xml_doc.ReadAttribInt(path, index, "list_length", ui::g_control_defaults->drop_list_rows));
 
     InitWindow(xml_doc, path, index, pWnd);
     pWnd->InitComboBox(pWnd->GetWndPos(), pWnd->GetWidth());

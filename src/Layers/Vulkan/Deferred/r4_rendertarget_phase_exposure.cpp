@@ -8,6 +8,7 @@
 #include "stdafx.h"
 
 #include "Layers/Vulkan/Render/blenders/blender_da_exposure.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/NightVision.h"
 #include "xrPhoto/Look.h"
 
@@ -19,20 +20,32 @@ constexpr u32 kPicture = 256; // DA_METER_PICTURE of da_exposure_meter.cs
 constexpr u32 kGroup = 8;
 constexpr u32 kBlocks = kPicture / kGroup;
 constexpr int kBlurReach = 14; // texels to each side, DA_BLUR_REACH of da_exposure_blur.cs
-constexpr float kBlurGain = 0.7f; // what each of the two Gaussians of an axis sums to
 
-// A wide Gaussian and one three times narrower. sigma: the wide one's, in texels.
+struct ExposureBlur
+{
+    float gain{}; // what each of the two Gaussians of an axis sums to
+    float narrower{}; // how many times the second one is narrower
+
+    void Read(const Tuning::Section& in)
+    {
+        in(gain, "gain");
+        in(narrower, "narrower", 1.f);
+    }
+};
+const Tuning::Table<ExposureBlur> g_exposure_blur{"engine_blurred_picture"};
+
+// A wide Gaussian and a narrower one. sigma: the wide one's, in texels.
 void blur_kernel(float sigma, float (&weights)[16])
 {
     std::fill(std::begin(weights), std::end(weights), 0.f);
-    for (const float s : {sigma, sigma / 3.f})
+    for (const float s : {sigma, sigma / g_exposure_blur->narrower})
     {
         const auto gauss = [s](int i) { return std::exp(-float(i * i) / (2.f * s * s)); };
         float sum = 1.f;
         for (int i = 1; i <= kBlurReach; ++i)
             sum += 2.f * gauss(i);
         for (int i = 0; i <= kBlurReach; ++i)
-            weights[i] += kBlurGain * gauss(i) / sum;
+            weights[i] += g_exposure_blur->gain * gauss(i) / sum;
     }
 }
 } // namespace

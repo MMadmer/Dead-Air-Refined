@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "interface/PhotoWorld.h"
+#include "interface/UITimeDilator.h"
 
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
@@ -10,6 +11,7 @@
 #include "object/entity_alive.h"
 #include "object/seats/SeatOccupant.h"
 #include "xrCDB/xr_area.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/camera/CameraRig.h"
 #include "xrEngine/env/Weather.h"
@@ -21,14 +23,23 @@ namespace
 {
 constexpr pcstr rows_file = "dead_air_x64_photo.ltx";
 constexpr float second_of_hour = 3600.f;
-constexpr float longest_way = 2.f; // metres of one frame among walls
-constexpr float beyond_level = 60.f; // metres over the walls of the level the camera may go
-constexpr float in_his_head = 0.45f; // metres from the eye the player is not drawn nearer than
-constexpr float farthest_met = 1000.f;
-constexpr float lamp_power = 2.f; // of a lamp at its usual brightness
 
-// What the gear of the player hangs on.
-constexpr pcstr carrying_bones[] = {"bip01_r_hand", "bip01_l_hand", "bip01_head", "bip01_spine2", "bip01_pelvis"};
+struct Camera
+{
+    float longest_way, gathers_around, beyond_level, in_his_head, farthest_met, lamp_power;
+    xr_vector<shared_str> carrying_bones;
+    void Read(const Tuning::Section& in)
+    {
+        in(longest_way, "longest_way");
+        in(gathers_around, "gathers_around");
+        in(beyond_level, "beyond_level");
+        in(in_his_head, "in_his_head");
+        in(farthest_met, "farthest_met");
+        in(lamp_power, "lamp_power");
+        in(carrying_bones, "carrying_bones");
+    }
+};
+const Tuning::Table<Camera> g_camera{"engine_photo_mode"};
 
 CInifile read_rows()
 {
@@ -39,8 +50,7 @@ CInifile read_rows()
 } // namespace
 
 PhotoWorld::PhotoWorld()
-    : m_actor(*Actor()), m_paused_before(Device.Paused()), m_pace_before(Device.time_factor()), m_pin_before(g_env_time_pin),
-      m_cycle_before(env::services().weather.CycleName())
+    : m_actor(*Actor()), m_pin_before(g_env_time_pin)
 {
     static_assert(photo::Session::LampCount == std::tuple_size_v<decltype(m_lamps)>);
     Fmatrix frame;
@@ -61,6 +71,7 @@ PhotoWorld::PhotoWorld()
 
 PhotoWorld::~PhotoWorld()
 {
+    Device.Pause(false, true, true, "photo mode");
     if (!g_pGameLevel)
         return;
     for (const u16 id : m_hidden)
@@ -70,11 +81,9 @@ PhotoWorld::~PhotoWorld()
     }
     if (g_actor == &m_actor)
         m_actor.SitFor(nullptr);
-    if (m_weather)
-        env::services().SwitchCycle(m_cycle_before);
+    env::services().LayCycle({});
     g_env_time_pin = m_pin_before;
-    Device.time_factor(m_pace_before);
-    Device.Pause(m_paused_before, TRUE, TRUE, "photo mode");
+    TimeDilator()->HoldBack(UITimeDilator::Photo, 1.f);
     CameraRig::Look(m_view_before);
 }
 
@@ -120,8 +129,6 @@ void PhotoWorld::list_poses(const CInifile& rows)
 
 void PhotoWorld::Keep()
 {
-    if (m_weather && env::services().weather.CycleName() != m_weathers.ids[m_weather])
-        env::services().SwitchCycle(m_weathers.ids[m_weather]);
     // The clock of the sky that was set goes on from there.
     if (g_env_time_pin >= 0.f && m_pace > 0.f)
         g_env_time_pin = env::Weather::Normalize(g_env_time_pin + Device.fTimeDelta * Level().GetGameTimeFactor());
@@ -191,10 +198,10 @@ Fvector PhotoWorld::Go(const photo::Eye& eye, const Fvector& way, bool through_w
     else
     {
         Fvector step = way;
-        if (const float length = step.magnitude(); length > longest_way)
-            step.mul(longest_way / length);
+        if (const float length = step.magnitude(); length > g_camera->longest_way)
+            step.mul(g_camera->longest_way / length);
         BoxSweep::Box box = eye_box(pose_of(eye));
-        const float around = box.half.magnitude() + step.magnitude() + 0.25f;
+        const float around = box.half.magnitude() + step.magnitude() + g_camera->gathers_around;
         const Fvector from = box.centre;
         Fbox region;
         region.set(from, from);
@@ -204,7 +211,7 @@ Fvector PhotoWorld::Go(const photo::Eye& eye, const Fvector& way, bool through_w
         to.add(eye.place, Fvector().sub(box.centre, from));
     }
     Fbox level = Level().ObjectSpace.GetBoundingVolume();
-    level.grow(beyond_level);
+    level.grow(g_camera->beyond_level);
     return to.max(level.vMin).min(level.vMax);
 }
 
@@ -217,7 +224,7 @@ void PhotoWorld::Show(const photo::Eye& eye)
 std::optional<Fvector> PhotoWorld::Meet(const Fvector& from, const Fvector& ray) const
 {
     collide::rq_result met;
-    if (!Level().ObjectSpace.RayPick(from, ray, farthest_met, collide::rqtBoth, met, &m_actor))
+    if (!Level().ObjectSpace.RayPick(from, ray, g_camera->farthest_met, collide::rqtBoth, met, &m_actor))
         return std::nullopt;
     return Fvector().mad(from, ray, met.range);
 }
@@ -240,16 +247,20 @@ void PhotoWorld::SetWeather(u32 weather)
     if (weather == m_weather || weather >= m_weathers.ids.size())
         return;
     m_weather = weather;
-    env::services().SwitchCycle(weather ? m_weathers.ids[weather] : m_cycle_before);
+    env::services().LayCycle(m_weathers.ids[weather]);
     env::services().Jump();
 }
 
 void PhotoWorld::SetPace(float pace)
 {
     m_pace = pace;
-    if (pace > 0.f)
-        Device.time_factor(m_pace_before * pace);
-    Device.Pause(pace <= 0.f, TRUE, TRUE, "photo mode");
+    if (pace <= 0.f)
+    {
+        Device.Pause(true, true, true, "photo mode");
+        return;
+    }
+    TimeDilator()->HoldBack(UITimeDilator::Photo, pace);
+    Device.Run(true, true, "photo mode");
 }
 
 void PhotoWorld::SetShown(photo::Cast who, bool is_shown) { m_shown[size_t(who)] = is_shown; }
@@ -271,7 +282,8 @@ void PhotoWorld::SetLamp(u32 lamp, const photo::Lamp* light)
     if (!around)
         burning->set_cone(light->angle);
     burning->set_range(light->range);
-    burning->set_color(light->colour.x * lamp_power, light->colour.y * lamp_power, light->colour.z * lamp_power);
+    const float power = g_camera->lamp_power;
+    burning->set_color(light->colour.x * power, light->colour.y * power, light->colour.z * power);
     burning->set_shadow(light->shadow);
     burning->set_never_demote(true);
     burning->set_active(true);
@@ -292,7 +304,7 @@ bool PhotoWorld::CanPose() const { return m_actor.HUDview() && !m_actor.sitting(
 
 bool PhotoWorld::Seen() const
 {
-    return !m_eye.similar(m_view_before.position, in_his_head) || m_stand.place.has_value() || m_stand.pose;
+    return !m_eye.similar(m_view_before.position, g_camera->in_his_head) || m_stand.place.has_value() || m_stand.pose;
 }
 
 void PhotoWorld::Pose(IKinematics& figure, IKinematics& body, bool made)
@@ -332,7 +344,7 @@ void PhotoWorld::Place(IKinematics& figure, IKinematics& body, const Fmatrix& st
         float least = flt_max;
         Fmatrix carried{};
         bool found = false;
-        for (const pcstr name : carrying_bones)
+        for (const shared_str& name : g_camera->carrying_bones)
         {
             const u16 was = body.LL_BoneID(name), is = figure.LL_BoneID(name);
             if (was == BI_NONE || is == BI_NONE)

@@ -3,6 +3,7 @@
 #include "StdAfx.h"
 
 #include "creature/ai/monsters/parts/pack_scenes.h"
+#include "creature/ai/monsters/parts/pack_life.h"
 #include "creature/ai/monsters/basemonster/base_monster.h"
 #include "creature/ai/monsters/monster_brain.h"
 #include "creature/ai/monsters/monster_home.h"
@@ -18,71 +19,76 @@
 
 namespace
 {
-struct SceneRow
+constexpr pcstr scene_names[] = {
+    "sniff_ahead",
+    "sniff_up",
+    "sniff_down",
+    "sniff_around",
+    "dig",
+    "howl",
+    "growl",
+    "shake",
+    "sit_down",
+    "sit",
+    "sit_scratch",
+    "sit_look_around",
+    "stand_up",
+    "lie_down",
+    "sit_up",
+    "eat",
+    "bark",
+};
+static_assert(std::size(scene_names) == PackScenes::Count);
+
+struct SceneMotions
 {
-    std::string_view name;
-    pcstr motion;
+    std::array<shared_str, PackScenes::Count> of;
+    void Read(const Tuning::Section& in)
+    {
+        for (size_t i = 0; i < of.size(); ++i)
+            in(of[i], scene_names[i]);
+    }
 };
-
-constexpr SceneRow scene_rows[] = {
-    {"sniff_ahead", "stand_idle_1"},
-    {"sniff_up", "stand_idle_smelling_up_0"},
-    {"sniff_down", "stand_idle_smelling_down_0"},
-    {"sniff_around", "stand_idle_smelling_look_around_0"},
-    {"dig", "stand_idle_dig_ground_0"},
-    {"howl", "stand_idle_howl_0"},
-    {"growl", "stand_growl_idle_0"},
-    {"shake", "stand_idle_shake_0"},
-    {"sit_down", "stand_sit_down_0"},
-    {"sit", "sit_idle_0"},
-    {"sit_scratch", "sit_idle_1"},
-    {"sit_look_around", "sit_idle_2"},
-    {"stand_up", "sit_stand_up_0"},
-    {"lie_down", "sit_lie_down_0"},
-    {"sit_up", "lie_to_sit_0"},
-    {"eat", "stand_eat_0"},
-    {"bark", "stand_threaten_0"},
-};
-static_assert(std::size(scene_rows) == PackScenes::Count);
-
-constexpr u32 sniffed_at_least = 4; // places in a row
-constexpr u32 night_begins = 21; // h
-constexpr u32 night_ends = 6;
+const Tuning::Table<SceneMotions> g_scene_motions{"engine_pack_life_motions"};
 
 bool is_night()
 {
     u32 year = 0, month = 0, day = 0, hours = 0, mins = 0, secs = 0, milisecs = 0;
     split_time(Level().GetGameTime(), year, month, day, hours, mins, secs, milisecs);
-    return hours <= night_ends || hours >= night_begins;
+    return hours <= g_pack_life->night_ends || hours >= g_pack_life->night_begins;
 }
 } // namespace
 
-PackScenes::PackScenes(CBaseMonster& body) : CreaturePart(body), m_sniffs_more(Random.randI(3)) {}
+PackScenes::PackScenes(CBaseMonster& body)
+    : CreaturePart(body), m_sniffs_more(Random.randI(g_pack_life->sniffs_more))
+{
+}
 
 void PackScenes::load(pcstr section)
 {
     const auto seconds = [section](pcstr key, u32 otherwise) {
         return 1000 * pSettings->read_if_exists<u32>(section, key, otherwise);
     };
-    corpse_use_timeout = seconds("corpse_use_timeout", 5);
-    min_sleep_time = seconds("min_sleep_time", 5);
-    min_life_time = seconds("min_life_time", 10);
-    drive_out_time = seconds("drive_out_time", 10);
+    corpse_use_timeout = seconds("corpse_use_timeout", g_pack_life->corpse_use_timeout);
+    min_sleep_time = seconds("min_sleep_time", g_pack_life->min_sleep_time);
+    min_life_time = seconds("min_life_time", g_pack_life->min_life_time);
+    drive_out_time = seconds("drive_out_time", g_pack_life->drive_out_time);
 
-    m_favourite_chance = pSettings->read_if_exists<u32>(section, "anim_factor", 50);
+    m_favourite_chance = pSettings->read_if_exists<u32>(section, "anim_factor", g_pack_life->favourite_chance);
 
-    m_min_move_dist = pSettings->read_if_exists<u32>(section, "min_move_dist", 5);
-    m_max_move_dist = pSettings->read_if_exists<u32>(section, "max_move_dist", 7);
+    const Ivector2& usual = g_pack_life->move_dist;
+    m_min_move_dist = pSettings->read_if_exists<u32>(section, "min_move_dist", u32(usual.x));
+    m_max_move_dist = pSettings->read_if_exists<u32>(section, "max_move_dist", u32(usual.y));
     if (m_max_move_dist < m_min_move_dist)
     {
-        m_min_move_dist = 5;
-        m_max_move_dist = 7;
+        m_min_move_dist = u32(usual.x);
+        m_max_move_dist = u32(usual.y);
     }
 
     for (size_t i = 0; i < m_motions.size(); ++i)
     {
-        const xr_string key = xr_string("scene_").append(scene_rows[i].name);
-        m_motions[i] = pSettings->read_if_exists<pcstr>(section, key.c_str(), scene_rows[i].motion);
+        const xr_string key = xr_string("scene_").append(scene_names[i]);
+        m_motions[i] = pSettings->read_if_exists<pcstr>(section, key.c_str(), g_scene_motions->of[i].c_str());
     }
 }
 
@@ -156,13 +162,13 @@ bool PackScenes::walks_on(bool far_away)
         m_sniffed = not_sniffing;
         return true;
     }
-    if (m_sniffed != not_sniffing && m_sniffed <= sniffed_at_least + m_sniffs_more)
+    if (m_sniffed != not_sniffing && m_sniffed <= g_pack_life->sniffed_at_least + m_sniffs_more)
     {
         ++m_sniffed;
         return false;
     }
     const bool walks = Random.randI(2) != 0;
     m_sniffed = walks ? 1 : not_sniffing;
-    m_sniffs_more = Random.randI(3);
+    m_sniffs_more = Random.randI(g_pack_life->sniffs_more);
     return walks;
 }

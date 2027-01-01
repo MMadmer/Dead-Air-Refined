@@ -10,8 +10,6 @@
 #include "patrol_path.h"
 #include "Common/LevelGameDef.h"
 
-LPCSTR TEST_PATROL_PATH_NAME = "val_dogs_nest4_centre";
-
 CPatrolPath::CPatrolPath([[maybe_unused]] shared_str name)
 {}
 

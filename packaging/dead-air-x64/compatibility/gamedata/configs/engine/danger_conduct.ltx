@@ -1,0 +1,50 @@
+; What people do upon a danger they were told of, a body they find, an attack of somebody they do not see and a danger at
+; their post (dead_air_x64_ai.script). What the engine has them do by itself is in stalker_danger.ltx.
+
+[engine_danger_conduct]
+steps_back = 6                ; metres: a way straight back is looked for so far off, then nearer
+
+; A danger he was told of, with its place.
+[engine_danger_told]
+believed_near = 22500         ; square metres between that place and where he believes the source to be: he faces the source
+turned = -20, 20              ; degrees aside from the way off the danger, whole ones
+places = 5                    ; looked at, for one to go to
+places_at = 20, 35            ; metres to such a place
+waits = 5000, 15000           ; milliseconds he keeps to the place he has reached
+
+; A fresh body.
+[engine_danger_body]
+stays_off = 50                ; a roll of 1 to 100 under it: he does not go up to the body
+stops_at = 30                 ; square metres to the body at which he stops: the most of a roll from 1
+searches = 33                 ; a roll of 1 to 100 up to it: he looks the body over
+searches_for = 3000, 5000     ; milliseconds
+search_sound = search         ; the sound theme he says then
+kicks_within = 5              ; square metres to the body: he kicks it, once
+kicks_for = 3000              ; milliseconds
+killer_at = 30                ; square metres taken for the way to a killer nobody has seen
+places = 3                    ; looked at, for one to go to
+places_from = 10              ; metres to such a place at least
+places_part = 2               ; at most as many as the square metres to the killer, divided by it
+waits = 5000, 7000            ; milliseconds he keeps to his place before he looks for cover again
+
+; An attack from a place he knows, by somebody he does not see.
+[engine_danger_attack]
+no_way_for = 5000, 6000       ; milliseconds he stays where he is when there is nowhere to go
+waits = 5000, 7000            ; milliseconds he keeps to the place he has reached
+
+; A danger at a post he may not leave.
+[engine_danger_at_post]
+hit_for = 3000                ; milliseconds he answers to an attack
+stance_for = 3000             ; milliseconds he stands or crouches at least
+cover = 0.16                  ; how much of him, 0 to 1, a high cover hides: with so much he crouches, with less he stands
+stands = threat_na            ; the state of his body (state_lib.script) on his feet
+crouches = hide_na            ; the same crouching
+
+; States of the body (state_lib.script) of all who are not bound to a post.
+[engine_danger_poses]
+goes = assault                ; to a place, to a body, to cover
+waits = threat_danger         ; at the place, or where he is when there is nowhere to go
+hides = hide_na               ; in cover from who left the body, and with nowhere to go from a danger he was told of
+searches = check_corpse       ; he looks the body over
+kicks = kick_corpse           ; he kicks it
+leaves = raid                 ; he has done neither to it

@@ -18,9 +18,6 @@ struct ParkourAct
         Kill,
     };
 
-    static constexpr float begins_in = 0.14f; // seconds until the pose is that of the motion alone
-    static constexpr float leaves_in = 0.2f; // and until there is nothing of it
-
     Kind kind{Kind::None};
     float time{};
     u32 began{}; // of the clock the clip of the hands goes by
@@ -31,7 +28,7 @@ struct ParkourAct
     Stance ends{Stance::Upright};
     size_t heard{}; // of its events, or of the blows of a kill
     size_t bled{}; // of the blows of a kill, those the blade has left
-    float comes_in{begins_in}; // where he stood is left behind in so many seconds
+    float comes_in{g_parkour->begins_in}; // where he stood is left behind in so many seconds
     Fmatrix from{Fidentity}; // at his feet as it began, ahead is the way
     Fvector off{}; // from where the motion begins to where he stood, in that frame
     Fvector room{}; // the last place on the way where he had room

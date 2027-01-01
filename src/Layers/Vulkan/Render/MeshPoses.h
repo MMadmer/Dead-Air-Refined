@@ -31,8 +31,6 @@ public:
     };
 
 private:
-    static constexpr float a_second = 60; // of the poses of a motion
-
     struct Motion
     {
         MotionID id;

@@ -388,7 +388,8 @@ Runtime facts:
   mode-gated module composes nothing. The modes never left the save, though:
   the base game keeps `enable_<x>_mode = true` in alife_storage_manager's
   state, and `dead_air_x64_mode_restore.script` derives the set from it on the
-  first actor update (generically - any true `enable_<x>_mode` key), publishes
+  first actor update (generically - any true `enable_<x>_mode` key that is no
+  modifier of the new-game screen), publishes
   it and re-composes (`xms_native_recompose_spawns`: the composer skips
   existing vertices, the late pass instantiates the missing objects once).
   The next save writes a proper manifest and the script never fires again.
@@ -404,7 +405,10 @@ Runtime facts:
   game was no plain game to a module): the checkboxes `[modifiers]` of
   `dead_air_x64_mode_exclusive.ltx` names - hardcore (one life), easy, rerum,
   good weapons, good loot. A mod that replaces the screen replaces that file;
-  a key it does not list stays a mode. A save
+  a key it does not list stays a mode. The engine owns the set:
+  `xms.set_modes` and the console command `xms_modes` leave a modifier out of
+  it and bring the `enable_<x>_mode` flags of the game's state into line, so
+  `IsSurvivalMode()` and its like answer the same as `xms.mode_active`. A save
   that carries no XMS manifest starts from an EMPTY set, so an old save can never inherit
   the modes of the session before it. A module adding its OWN mode only
   declares it in the manifest - see below.
@@ -590,8 +594,9 @@ shows up on that screen through Refined's **module-mode dropdown**: one shared
 combo in the band of the modules (`dead_air_x64_mode_select.script`). The game's own
 layout has a node for the band (`main_dialog:module_band` of `ui_mm_faction_select.xml`); a
 layout without it, a mod's own among them, gets the band between the loadout section and the
-modes/options block, with the geometry of `[module_mode_bar]` in
-`dead_air_x64_mode_exclusive.ltx`. The band is drawn only when at least one module registered
+modes/options block, with the geometry of `[engine_mode_bar]` in
+`engine\new_game_bars.ltx` (a line of `[module_mode_bar]` in
+`dead_air_x64_mode_exclusive.ltx` goes before it). The band is drawn only when at least one module registered
 something, so a module-less screen stays stock. The manifest is all of it: the engine's bootstrap calls
 `dead_air_x64_mode_select.add_mode(<id>, <title>)` for every declared mode
 (`xms.offer_modes`), and that script also writes `new_game_<id>_mode` on start;
@@ -805,7 +810,8 @@ While the game runs, quests change all of this: `world.transition`,
 `world.area`, `world.rule`, the condition `transition_open`, and the `order.*`
 kinds (NQ_RUNTIME.md section 16). Lua: `xms.world` (`keep`, `set_rule`,
 `in_area`, `area_level`, `transition_lock`, `level_lock`, `transition_open`,
-`declared`, `describe`, `choices`; `xms.world_api = 1` when present). Console:
+`declared`, `describe`, `choices`, `rules` - the keys of the rules, since 1.7.1;
+`xms.world_api = 1` when present). Console:
 `xms_world` shows the state; `xms_world lock|unlock <changer>`,
 `close|open <level>`, `area_add|area_remove <level>`,
 `rule <key> keep|remove|clear` change it.
@@ -958,6 +964,28 @@ k = 1
 A game that does this states `config-file-patches` in its version resources' `EngineAbilities`;
 an older one reads every `#file` line as a line it ignores and applies what follows to the system
 config, and leaves the sections that inherit a changed one as they were read.
+
+### The data of the engine
+
+What the engine decides by itself - how long a flash of lightning lives, how well a wall of concrete muffles, how deep
+a boot sinks in mud - stands in `gamedata\configs\engine\<subject>.ltx`, in sections that begin with `engine_`. They are read into the
+system config before the modules, so a module changes a key of theirs as it changes any other: by a section in
+`gamedata\configs\xms\*.ltx` or by a `.ltxp`, with the lines it wants to differ and no others.
+
+```ini
+; gamedata\configs\xms\my_storms.ltx
+[engine_lightning]
+hidden_share = 0.1            ; of the discharges stays in the cloud, 0.4 in the game
+```
+
+- [`DATA.md`](DATA.md) lists the files and what each decides. The comment beside a key says its unit and what it does.
+- A property of one thing stands in the section of that thing - a weapon, a creature, an anomaly - and goes before the
+  engine's: a change meant for one weapon belongs to its section.
+- A module never carries a file of `configs\engine` itself. The next version of the game adds keys to it, and a key that is
+  missing stops the start with its name; so does a value out of the bounds the engine can work with.
+- The sections are read once, at the start of the game. A script reads them as any other:
+  `system_ini():r_float("engine_lightning", "hidden_share")`.
+- `xms_why engine_lightning` names the module a value comes from.
 
 ### A module's items
 
@@ -2023,8 +2051,8 @@ and makes the game's objects.
 
 ### The numbers of the life
 
-Whatever number the simulation of the life counts with stands in `configs\dead_air_x64_life.ltx`, beside the rows, each with its meaning
-and its range behind it:
+The numbers the systems of the life count with stand in `configs\engine\life_measures.ltx`, each with its meaning and its range behind
+it. A module sets them under these names, and the key it writes goes before the engine's:
 
 | Section | Holds |
 |---|---|
@@ -2046,7 +2074,7 @@ gives_up_to = 100
 - A section with the id of a module behind its name, `[life_fights_my_mod]`, holds its keys for the games the module is made for (its
   `mode`) only and goes before `[life_fights]`; of several modules the later in the load order is right.
 - Times are `30m`, `6h`, `2d`, hours of the night `22-5`, parts decimals. A value that is none, or out of its range, is one line in the
-  log with the section and the key, and the default stands. So is a key that does not exist.
+  log with the section and the key, and the number of the engine stands. So is a key that does not exist.
 - The numbers are read once for a world, before it is made or resumed, and are no part of the save: a game goes on with those of the
   modules it is loaded with.
 - The same numbers and the same events give the same world.
@@ -3251,12 +3279,13 @@ What follows from that, for anyone shipping a preset file or a menu page of thei
   that and still carries preset-owned values from its own last save - below the `_preset` line
   that would have set them - so the file has to lose to the preset. The values it saves are
   corrected on the way out, so a `user.ltx` written by an older build heals itself after one run.
-  The game's own files name only what the presets differ in; what all have alike (the sun is on, its
-  near box, the depth of field) is set before the file, so a file of yours may still name it, and a
+  The game's own files name only what the presets differ in; what all have alike (the sun is on, the
+  depth of field) is set before the file, so a file of yours may still name it, and a
   command that does nothing any more is still accepted ([the ladder](VULKAN_RENDERER.md#22-quality-presets)).
   A session override still works: the console command applies until the next start, as always.
 - `xrRender_sync_preset_derived()` runs right after the file and has the last word on everything
-  it names, so a preset file that carries a value from both worlds does not fight it. Five of
+  `configs\engine\quality_presets.ltx` names, so a preset file that carries a value from both worlds does not fight it: a
+  module changes such a value by its key there. Five of
   those switches (shadow map size, AO technique, grass density and radius, visor droplets) used
   to be held back on renderer start because the menu also showed them; the menu does not any
   more, and they follow the preset like the rest.
@@ -3452,7 +3481,7 @@ Every distance the preset sets follows one rule: Minimum sits exactly where the 
 before it had a ladder - the value every preset used to share - and each preset above goes
 further, up to what current games ship (Unreal's default cascades reach 200 m, Unity HDRP's
 500 m, virtual shadow maps the horizon; open worlds draw grass 100-200 m out). A distance where
-current games stop short of ours is not cut. The ladders are rows of `kPresetLadder` (`xrRender_console.cpp`):
+current games stop short of ours is not cut. The ladders are lines of `configs\engine\quality_presets.ltx`:
 
 | Preset | Sun shadows (box / fade end) | Grass shadows | Grass | Puddles | Wet ground / rain map | Water reflections |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -3564,6 +3593,13 @@ keys of the torch's section keep their meaning: `torch_inertion_speed_min` and
 the first) say how fast the beam catches up, and higher values hold it closer to the look;
 `torch_offset` and `omni_offset` place the lights. The torches of other characters shine along
 their heads as before.
+
+The torch of the player has two lamps, each with a switch the torch itself keeps: the first (`enable_torch`), which scripts
+dress as what is held in the hand, and the headlamp (`enable_torch2`). `torch2_enabled()` tells whether the headlamp is
+switched on, and `itms_manager.Torch2` is another name for that, to read and to write. `torch2_set_dark(true)` darkens it for
+a moment, a failing battery for one, and leaves the switch alone; the next `enable_torch2` ends it. `torch_enabled()` answers
+for the lamp that was switched last. People notice a lamp that can be seen, and a first lamp without a range or a colour
+cannot.
 
 ## Lamps with `use_extra_light`
 
@@ -3709,8 +3745,9 @@ level.set_sound_state("my_dream", 1, "my_mod")   -- from 0 to 1; the owner is op
 level.set_sound_state("my_dream", 0, "my_mod")
 ```
 
-The names `stunned`, `psi`, `pause` and `talk` are the engine's: a module that describes one of them has it turned on by
-the game itself. `level.set_snd_volume` and `level.get_snd_volume` are the volume of the effects, as before. `snd:set_bus("voices")` and
+The names `stunned`, `psi`, `pause`, `talk` and `breath` are the engine's: a module that describes one of them has it turned on by
+the game itself. `level.set_snd_volume` and `level.get_snd_volume` are the volume of the effects as the scripts have it, as before;
+the next level begins with the whole of it. `snd:set_bus("voices")` and
 `snd:set_rule("<section>")` put a `sound_object` on a bus or under a rule of the tables. An engine with the word
 `sound-states` among its abilities has all of it, `.sndmix` included.
 
@@ -3861,7 +3898,7 @@ is not activated.
 | `light_enabled` | it is a lamp too; the `light_*` keys that describe it are needed then |
 | `light_enable_from_idle`, `light_disable_from_idle` | the lamp is lit once the item is up and goes out as it begins to go down (`true`, as for every lamp without the keys), or burns through both motions (`false`) |
 | `light_hud_only` | the lamp does not burn while the item lies on the ground |
-| `light_by_torch` | while the torch its owner wears burns, the lamp stays dark and the torch shines in its place, as scripts dress it. The game's flashlight and glowsticks have the key from `configs\dead_air_x64_lamps.ltx`, and so has every section that inherits one of them |
+| `light_by_torch` | while the first lamp of the torch its owner wears is switched on, the lamp stays dark and the torch shines in its place, as scripts dress it. The game's flashlight and glowsticks have the key from `configs\dead_air_x64_lamps.ltx`, and so has every section that inherits one of them |
 | `particles`, `particles_bone`, `particles_enabled`, `hud_particles_enabled` | particles at a bone of its model on the ground and at the first fire point of its model in the hands |
 
 A detector answers for artefacts that lie about, not for those somebody carries.
@@ -4466,10 +4503,11 @@ silhouette it read as a dotted contact band.
 
 ## Actor movement tuning
 
-The speed penalty a held weapon applies, and the overweight slowdown curve, used to be
-literals in the engine. Both are now optional keys of the actor section
-(`configs/creatures/actor.ltx`). Every key defaults to the value it replaced, so a config
-that does not mention them behaves exactly as before.
+The speed penalty a held weapon applies, and the overweight slowdown curve, are optional keys
+of the actor section (`configs/creatures/actor.ltx`). What stands in for a key the section
+leaves out is the key of the same name in `[engine_player_gait]` of
+`configs\engine\player_gait.ltx`, with the value of the original game, so a config that does
+not mention them behaves exactly as before.
 
 ```ini
 [actor]
@@ -4669,6 +4707,10 @@ described in [`ANIMATIONS.md`](ANIMATIONS.md). What a mod can plug into:
   every use before it happens (`flags.ret_value = false` cancels it); `_G.da_before_inventory`
   and `_G.da_before_wear` are single functions - wrap the existing one if you replace it. The
   body search and the containers have no hook: they open the stock windows at once.
+- **A scene the player can leave**: while `level.disable_input()` or `game.only_allow_movekeys(true)` keeps the input, every
+  press that would be thrown away is told to `_G.da_before_refused_press(action)` first (`action` as in `key_bindings`; not
+  while the game is paused). A scene that gives the input back in it and answers `true` lets the press do what it does: one
+  key ends the scene and draws the weapon. `false` spends the press. It is one function as well: wrap it.
 
 Do not add spawnable sections for the sake of a scene: a section the original game does not
 know ends up in saves. Every scene here is a hud section and an existing item.
@@ -4821,7 +4863,7 @@ not the window itself: 256 on Minimum and Low (12.5 cm texels), 512 on Default a
 The state is one RG32F texture, `$user$water_ripple0`: R the height in metres, G its vertical
 velocity. The Vulkan renderer takes no step while the field is flat (`g_ripple_flat`: nothing was
 fed into it since its clear) and nothing feeds it (`da_ripple_fed`: an impact, a wader, rain into
-it); a field no source fed for `ripple_settle` (180 s) has run out through the window's rim and is
+it); a field no source fed for `settled_after` (180 s, `configs\engine\water_rings.ltx`) has run out through the window's rim and is
 cleared.
 
 The solver is spectral - Tessendorf's eWave. `da_water_ripple.ps` does what has to happen in
@@ -5219,7 +5261,7 @@ respirator on and takes it off in a storm and reads back both halves.
 
 **What the screen spans is 12 cm of visor**, not the visor's width: the eye is a few centimetres
 behind the glass and the field of view cuts a window out of it, and the window is what the screen
-shows edge to edge. That is one constant, `visor_width_m` in `r4_rendertarget.h`, and it sets the
+shows edge to edge. That is one number, `width` in `configs\engine\visor.ltx`, and it sets the
 cell size, from it the step, and the scale of every optical term: at 12 cm a millimetre of glass
 is sixteen pixels of a 1080p screen, where a two-millimetre bead stops being a dot and starts
 having an inside. At 22 cm it was nine, and every drop was a dot with a dark ring.
@@ -5266,7 +5308,7 @@ wiping `appdata/shaders_cache_grizzly` applies a change without an engine rebuil
 ## Rain puddles, wet ground and the far fades
 
 Puddles are part of every quality tier now; what changes with the tier is how far they are drawn
-and what they reflect. The ladders are rows of `kPresetLadder` (`xrRender_console.cpp`):
+and what they reflect. The ladders are lines of `configs\engine\quality_presets.ltx`:
 
 | Preset | Puddles | Reflection (`r__puddles_refl`) | Puddle distance | Wet ground radius / rain map |
 | --- | --- | --- | --- | --- |
@@ -5300,7 +5342,8 @@ earth = 0.0015, 0.035     ; metres under a man's boot in dry ground and in soake
 sand  = 0.018, 0.014, 0.8 ; the share of a print's width that its dry walls slide down over, 0.35 when it is not said
 ```
 
-The name is the material's without its folder (`materials\earth`). Built in: `default`, `earth`, `earth_slide`,
+The name is the material's without its folder (`materials\earth`). The game's own lines are `[engine_ground_prints_soils]` of
+`configs\engine\ground_prints.ltx`: `default`, `earth`, `earth_slide`,
 `earth_death` as above, `dirt` 0.0015 / 0.04, `grass` 0 / 0.02, `sand` as above, and for the materials of modules `clay`
 0.004 / 0.045, `silt` 0.01 / 0.05, `mud` 0.02 / 0.06, `swamp` 0.035 / 0.06. Any other is hard. The maps show 2 mm and more and
 12 cm at most. Prints show on terrain alone, that of a level (`deffer_impl_flat.ps`) and that of a module
@@ -5494,7 +5537,8 @@ bundles as `sounds/actor/fall_roll.ogg`, mono, X-Ray ogg comment v3 with 1/10 m 
 2D like the heavy breath; the sound object is created on the first roll, not at actor load).
 Keys in `[actor]`: `fall_roll_damage_reduction`, `fall_roll_threshold_raise`, `fall_roll_time`, `fall_roll_speed_start`,
 `fall_roll_speed_end`, `fall_roll_yaw_sensitivity`, `fall_roll_snd`, `fall_load_harm`,
-`fall_worn_share`. The console command
+`fall_worn_share`. What stands in for those of the roll in a section that leaves them out is
+`[engine_landing_roll]` of `configs\engine\body_motions.ltx`. The console command
 `fall_roll_test` starts the roll on the spot without a landing and logs one line about the sound
 (handle, bytes, length, whether an emitter plays) - the way to check the tumble on a rig that
 cannot jump, with `time_factor 0.2` and `r__screenshot_every 1` to catch its phases. Nothing about
@@ -5663,9 +5707,10 @@ The same steps run ahead of time for a forecast:
 - `db.actor:sleep_forecast(game_seconds, satiety_add, psy_add, radiation_add)` takes them on a
   copy of his condition and returns the lowest health on the way - 0 or below is death.
   The three adds are what the script layer itself hands the sleeper at bedtime, which the first
-  step of the real jump takes as well: DA's `dream_callback` feeds `hours*0.05` of satiety and
-  `hours*0.1` of psy before it moves the clock, and `inventory_radiation.script` lands the whole
-  night's dose of the carried artefacts in its first update after the jump.
+  step of the real jump takes as well: DA's `dream_callback` feeds so much satiety and psy health
+  an hour (`[engine_sleep]` of `configs\engine\condition.ltx`) before it moves the clock, and
+  `inventory_radiation.script` lands the whole night's dose of the carried artefacts in its first
+  update after the jump.
 - `db.actor:sleep_forecast_cause()` names the largest drain of the last forecast: 0 none,
   1 radiation, 2 bleeding, 3 hunger, 4 fields. It can read radiation on a night that is survived.
 - The fields around count without being asked: radiation and psy hits, and anything an anomaly
@@ -6145,6 +6190,8 @@ their own order. A step that is looked at is looked at whole: fail infos, fail f
 functions, and the first of them that answers ends it. So several steps that end in one frame say so in the order of the
 list. A function is asked again and again until it answers `true`: keep it a question, and put what must happen once
 into `add_on_complete_func` / `add_on_fail_func`. Nothing is asked while the game is paused.
+
+A function added to a task that is in the PDA already works from that moment on.
 
 A save keeps a task with the names of its functions, its steps and its infos are not in it.
 
@@ -6684,9 +6731,15 @@ one), `picked_count()`, `clear_picks()`, `open_comparison()` and `show_hotkeys(b
 
 `ui_mutant_loot.script` is one script for both script layers: the loot table and everything the game keeps about a carcass
 are as before (`itms_manager.loot_mutant` rolls the parts once, `loot` and `se_loot` keep them, `looted` marks an emptied
-carcass, every cut wears the knife and closes the window, the harvest animation plays where its option is on). A carcass that
-an older save left without either store comes up empty instead of rolling again (`loot_generated`). A scene that wraps
-`ui_mutant_loot.loot_ui` still does; `ui_mutant_loot.open_by_id(id)` opens the window straight away (`dar_ui_open mutant`).
+carcass, every cut wears the knife and closes the window). A carcass that an older save left without either store comes up
+empty instead of rolling again (`loot_generated`). A scene that wraps `ui_mutant_loot.loot_ui` still does;
+`ui_mutant_loot.open_by_id(id)` opens the window straight away (`dar_ui_open mutant`).
+
+The player opens a carcass once: the skinning scene (`enhanced_animations.skin(obj, done)`) plays before its first window, and
+the next ones come up at once (`ui_mutant_loot.is_opened(obj)`: its parts have been rolled). Every cut is the same scene, and the
+parts are his at its end. Whatever he does meanwhile - a step, a shot, another weapon, a medkit, Escape - ends the scene: a
+carcass half opened stays closed, parts half cut stay on it, and the knife is not worn. The camera, the blood and the actions
+that end it are `[engine_skinning]` of `configs\engine\skinning.ltx`.
 
 The parts lie as pictures in cells, in one row, in two or in a list that scrolls, whichever number there is
 (`loot:cell` of `ui_mutant_loot.xml`), beside the picture of the beast. A click marks a part or takes the mark off; Take cuts
@@ -6712,11 +6765,21 @@ every frame costs a comparison.
 | `CUIMMShniaga:EnableLine(name, bool)` | a line of the menu with nothing to do now is dim and is passed by |
 | `CUIComboBox:IsOpen()` | whether its list is open over the window |
 | `CConsole:get_default(command)` | the value a command has in a new `user.ltx` |
+| `CConsole:execute("snd_volume_eff 0.2")`, `"snd_volume_music ..."` in a running game | the volume is turned down for a time: `user.ltx` and the options keep the player's own, which is heard again once the script gives back the number `get_float` told it, and at the latest with the end of the level. In the menu the command sets the player's own |
+| `CConsole:execute_in_scene(command)`, `:get_float_in_scene(command)` | the same of a blackout: it lasts beside what other scripts do with the volume meanwhile, and the number told is always the player's |
+| `console_tokens(command)` | the values of a command that is a choice, in its order: a list of `{ id, name }` |
+| `level.set_scene_hud_fov(number)` | the field of view of the hands while a scene lasts; 0 gives back the player's `hud_fov`, which stays as it is |
 | `FS:file_checksum(path, name, from)` | the checksum of a text file from the first place of `from` on, without its spaces and lines; 0 when there is no such file or place |
 
 `OnKeyboard` of a `CUIScriptWnd` gets the buttons of the gamepad as well, `DIK_keys.GAMEPAD_...`, and says `true` only of what
 it took: the interface does nothing more with that button. A script that answers `true` to everything, as those of the game
 do, is known by it, and the gamepad walks its window all the same.
+
+An answer of `[mm_options]` of `axr_options.ltx` always stands in the file: the `default` of its row is put there as soon as
+the scripts run, and so are the lines of `[engine_option_defaults]` (`configs\engine\option_defaults.ltx`) for an answer without
+such a row. A script that reads one needs no default of its own. The `new_game_*` keys of `[character_creation]` are the order of a
+new game and nothing else: what a loaded game was started with is in its save, and a load empties those that a start which
+never came up has left.
 
 The scripts of the menus have places for a mod: `ui_mm_faction_select.modes` and `.options` are the two columns of the new
 game's switches (`{ field, node }`), and `ui_load_dialog.ask_beside(form, box, template)` puts a question beside the list it is
@@ -6730,9 +6793,10 @@ yellow or red by the measured dose after it, its hint the dose in mSv, in the si
 game time it was taken (`st_da_measured_dose_hint` takes the colour's opening tag, the dose, the
 closing tag and the time: `%s%d mSv%s (%s)`).
 `dead_air_x64_dosimeter.script` takes the measurement where the dosimeter shows it (`st_rad_level`)
-and keeps it in the save. A mod with a way of its own to measure reports it with
+and hands it to the engine, which keeps it; a save takes it from there, whoever reported it. A mod with a way of its own to measure reports it with
 `ActorMenu.set_measured_radiation(radiation, when)` (the actor's radiation then, 0..1, and the time
-as text; below zero clears it); `ActorMenu.get_measured_radiation()` reads it. The hints of the panel
+as text; below zero clears it); `ActorMenu.get_measured_radiation()` and
+`ActorMenu.get_measured_radiation_time()` read it. The hints of the panel
 are short game descriptions (`st_da_state_*`, `st_da_measured_dose_hint`). The health and satiety
 bars change by whole sticks and only once the value has moved most of a stick, so the last stick no
 longer blinks at full health under a little radiation.
@@ -6892,9 +6956,8 @@ with `my_blur.ps` sampling `s_base` at `I.HPos.xy * screen_res.zw` with a blur o
 each half of the one above it, for a wide blur of few samples. An XMS module needs no layout and no shader for this:
 `game_frame = true` on its screen (*Screens and music* below), whose frame is taken without the game's interface.
 
-**The loading screen** is `ui_mm_loading_screen.xml` and `ui_mm_loading_screen_16.xml`: the engine's built-in
-layouts node for node, the bar a thin line low on the screen without the black frame (the built-in layouts drew
-the bar under the picture, out of sight). Every node but `background` is optional: `loading_progress`,
+**The loading screen** is `ui_mm_loading_screen.xml` and `ui_mm_loading_screen_16.xml`, the bar a thin line
+low on the screen without the black frame. Every node but `background` is optional: `loading_progress`,
 `loading_progress_percent`, `loading_stage`, `loading_header`, `loading_tip_number`, `loading_tip`, `loading_logo`,
 `loading_level`. The background can be a video (with its sound) or a GIF.
 
@@ -6916,9 +6979,9 @@ are plain. A screen's `hide = stage` hides the name together with the stage.
 **The bar is the screen's one progress, and a mod replaces it.** `loading_progress` gives it all: its place and
 size, its direction (`horz`, `mode`), its form - a texture, a shape, or a shader of the mod's own over the whole
 bar (`<progress whole="1">`, the ring above) - and whether it lies under the background (`under_background="1"`,
-the built-in layouts') or over it. A mod's own `ui_mm_loading_screen*.xml` replaces the whole screen with it, a
+and where the layout does not say) or over it. A mod's own `ui_mm_loading_screen*.xml` replaces the whole screen with it, a
 layout made for the original game included; an XMS module's XML patch of `loading_progress` replaces only the bar
-and leaves the rest of the screen as it is; with none of the files, the built-in layouts are used as before.
+and leaves the rest of the screen as it is.
 
 **The loading screen never stops.** It is shown the way the movie player of a modern engine shows one: a
 thread of its own, with a device and a window of its own laid over the game's window, draws it at the display's
@@ -7525,7 +7588,7 @@ closed local, and an unknown name there is dropped without a word.
 `ai_inform(obj, pos, err, source)`, `ai_has_radio()`, `ai_is_leader()`, `ai_morale()` (0..4 panicked..heroic,
 5 surrendered), `ai_fear()`, `ai_role()`, `ai_suppression()`, `ai_searching()`, `ai_profile(key)`,
 `ai_weapon_class(item)`, `ai_danger_near(pos, radius, since)` (the type of the nearest danger the NPC holds there,
--1 = none); globals `level.ai_noise`, `ai_stat(key)`, `ai_feature_enabled(name)`; planner ids
+-1 = none); globals `level.ai_noise`, `ai_stat(key)`, `ai_squad_leader(squad_id)`, `ai_feature_enabled(name)`; planner ids
 `stalker_ids.da_property_*` and `stalker_ids.da_action_*` in the range `0x00DA0000`-`0x00DA01FF`, which no script
 uses. A mod that replaces the Panic or a danger evaluator from Lua still wins (the last replacement wins).
 
@@ -7558,7 +7621,8 @@ when off), `ai_stats` prints the counters, `ai_log_period <ms>` prints them peri
 
 What a mutant does is chosen by rows of data: its **skills**. At every update the rows are asked from the highest
 priority down, and the first one whose conditions hold is what the mutant does. The engine has the rows of every
-species built in; a config changes, adds or takes out single rows by name, for a species or for one monster section.
+species (`configs\engine\minds.ltx`); a config changes, adds or takes out single rows by name, for a species or for one
+monster section.
 
 ```ini
 [brain_boar]                              ; every boar; [brain_<species>]
@@ -7620,7 +7684,7 @@ The states a mutant may choose between, by the choice. The first one is of the m
 
 The species are `bloodsucker`, `boar`, `burer`, `cat`, `chimera`, `controller`, `dog`, `flesh`, `fracture`,
 `poltergeist`, `pseudodog`, `pseudogigant`, `psy_dog`, `snork`, `tushkano` and `zombie`; a species is the class of a
-section, not its name. The rows of the engine with their priorities are `src/xrGame/creature/ai/monsters/brain_rows.cpp`. The
+section, not its name. The rows of the engine with their priorities are `configs\engine\minds.ltx`. The
 attack of a dog, a burer, a controller, a chimera and a poltergeist is one state with rules of its own: they make no
 choice `attack`. A dog rests by rules of its own too, but for its round.
 
@@ -7739,7 +7803,7 @@ The crows that scripts and `sr_crow_spawner` create (`CAI_Crow`) and the rats th
 ## What a mutant is made of
 
 What a mutant plays, how it leaps, what it senses, which mind it has and what else it can do are rows of data as well.
-The engine has the rows of every species built in (`src/xrGame/creature/ai/monsters/creature_rows.cpp`); a config changes, adds
+The rows of every species stand in `configs\engine\species.ltx`, `[engine_species_<species>]`; a config changes, adds
 or takes out single rows by name, for a species or for one monster section:
 
 ```ini
@@ -7796,7 +7860,7 @@ not made.
 | `threaten` = `<motion>, <seconds until it tells>[, <percent>]` | threatens its enemy; with a chance, once in an attack |
 | `on.<event>` = `once <place>` or `hold <place>[, last]` | its answer to `drag_corpse`, `check_corpse`, `back_attack`, `psi_attack`, `threaten`, `scared`, `smelling` |
 
-**Senses, habits, mind and parts.** All of them are `on` or `off` but `mind`, `drive` and the last four.
+**Senses, habits, mind and parts.** All of them are `on` or `off` but `mind`, `drive`, `made_of` and the last four.
 
 | Row | Says |
 |---|---|
@@ -7810,6 +7874,7 @@ not made.
 | `charges` | may choose the skill `lunge` (`RunAttack_PathDistance`, `RunAttack_StartDistance` of the section) |
 | `walks_only`, `keeps_level`, `aimed_at_centre` | walks where others run; does not lean with the slope; others aim at its middle, not at its head |
 | `controllable` | a controller may take it |
+| `made_of` = `<part>[, <part>]...` | does what these parts do and no others, in this order; the rows of single parts, `part.<part>` = `on` or `off`, go over it |
 | `part.fake_death` | falls as if dead when shot, and gets up again: `FakeDeathCount`, `StartFakeDeathHealthThreshold`, the motions `fake_death_<0..3>_<0..2>` |
 | `part.heavy_step` | the ground shakes as it walks: `step_effector_time`, `step_effector_amplitude`, `step_effector_period_number` |
 | `part.stomp` | its threat is a blow at the ground: `HugeKick_...`, `sound_threaten_hit`, `sound_threaten_start`, `threaten_effector` |

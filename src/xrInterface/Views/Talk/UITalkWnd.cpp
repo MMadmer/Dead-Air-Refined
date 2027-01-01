@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Talk/UITalkWnd.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Stage/PadStage.h"
 #include "xrInterface/Stage/UIDialogHolder.h"
 #include "xrInterface/Views/Talk/UITalkDialogWnd.h"
@@ -11,9 +12,16 @@
 
 namespace
 {
-// Of the history in a second, in units of the layout: under the stick, and under a key that is held.
-constexpr float talk_stick_speed = 900.f;
-constexpr float talk_key_speed = 600.f;
+struct TalkScrollData
+{
+    float stick_speed, key_speed;
+    void Read(const Tuning::Section& in)
+    {
+        in(stick_speed, "stick_speed");
+        in(key_speed, "key_speed");
+    }
+};
+const Tuning::Table<TalkScrollData> g_talk_scroll{"engine_talk_scroll"};
 } // namespace
 
 CUITalkWnd::CUITalkWnd(ui::Talk& talk) : CUIDialogWnd("CUITalkWnd"), m_talk(talk)
@@ -137,7 +145,7 @@ bool CUITalkWnd::OnKeyboardAction(const int dik, const EUIMessages keyboard_acti
         const EGameActions action = GetBindedAction(dik, EKeyContext::Talk);
         if (action == kTALK_LOG_SCROLL_UP || action == kTALK_LOG_SCROLL_DOWN)
         {
-            const float speed = action == kTALK_LOG_SCROLL_UP ? -talk_key_speed : talk_key_speed;
+            const float held = g_talk_scroll->key_speed, speed = action == kTALK_LOG_SCROLL_UP ? -held : held;
             ScrollHistory(speed * Device.fTimeDeltaUnscaled);
             return true;
         }
@@ -163,7 +171,7 @@ bool CUITalkWnd::OnControllerAction(
         !IsBinded(kUI_MOVE_SECONDARY, axis, EKeyContext::UI);
     if (controller_action == WINDOW_KEY_HOLD && !m_talk.voice && of_history)
     {
-        ScrollHistory(state.y * talk_stick_speed * Device.fTimeDeltaUnscaled);
+        ScrollHistory(state.y * g_talk_scroll->stick_speed * Device.fTimeDeltaUnscaled);
         return true;
     }
     // Under a voice alone there is no history.

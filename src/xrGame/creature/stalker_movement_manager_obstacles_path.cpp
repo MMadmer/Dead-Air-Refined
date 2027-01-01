@@ -22,8 +22,7 @@
 #include "creature/stalker_movement_manager_base.h"
 #include "creature/static_obstacles_avoider.h"
 #include "xrNav/Path.h"
-
-static const float check_time_delta = 1.f;
+#include "creature/stalker_obstacles_data.h"
 
 bool stalker_movement_manager_obstacles::simulate_path_navigation(CGroundRoute& route)
 {
@@ -48,7 +47,8 @@ bool stalker_movement_manager_obstacles::simulate_path_navigation(CGroundRoute& 
             return (false);
 
         previous_position = current_position;
-        current_position = Nav::ahead(line.m_path, current_position, current_travel_point, check_time_delta);
+        current_position = Nav::ahead(line.m_path, current_position, current_travel_point,
+            g_stalker_obstacles->checks_each);
     }
 
     return (true);
@@ -78,7 +78,7 @@ IC void stalker_movement_manager_obstacles::remove_query_objects(const Fvector& 
 void stalker_movement_manager_obstacles::begin_way(CGroundRoute& route)
 {
     if (m_last_dest_vertex_id != level_path().dest_vertex_id())
-        remove_query_objects(object().Position(), 5.f);
+        remove_query_objects(object().Position(), g_stalker_obstacles->left_behind);
 
     m_last_fail_time = 0;
     m_way_wanted = EWay::PastObstacles;
@@ -87,7 +87,7 @@ void stalker_movement_manager_obstacles::begin_way(CGroundRoute& route)
     if (m_old_way_leads_there)
         m_saved_current_iteration.copy(m_static_obstacles.current_iteration());
     m_static_obstacles.inactive_query().copy(m_static_obstacles.active_query());
-    m_static_obstacles.inactive_query().update_objects(object().Position(), 10000.f);
+    m_static_obstacles.inactive_query().update_objects(object().Position(), g_stalker_obstacles->known_within);
 
     if (!psAI_Flags.test(aiObstaclesAvoidingStatic))
         m_dynamic_obstacles.inactive_query().copy(m_dynamic_obstacles.active_query());

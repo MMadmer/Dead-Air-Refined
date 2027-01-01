@@ -64,7 +64,7 @@ bool is(const posture::Value& value, posture::Kind kind, u16 target = nobody)
 }
 
 constexpr TemperRules temper_rules{.rank = .4f, .mates = .25f, .hurt = .3f, .character = .25f, .backed = .15f,
-    .bold_from = .35f, .timid_below = -.1f};
+    .bold_from = .35f, .timid_below = -.1f, .full_company = 3, .lone_band = 3};
 
 constexpr LadderRules ladder_rules{.notice = {300.f, 900.f}, .word = 1200.f, .stand = 3000.f, .voiceless = 2500.f,
     .count = 4000.f, .calm = {1500.f, 3000.f, 4000.f}, .lost = 6000.f, .unwatched = 1500.f, .rewatched = 500.f,
@@ -612,8 +612,7 @@ TEST(social, the_shipped_settings_are_whole)
                  "calm_ms", "lost_ms", "shot_ms", "mate_delay_ms", "yield_ms", "fight_lost_ms", "fight_m"}},
              Section{"ai_social_follow", {"follow_m", "speed_min", "same_way", "behind", "crowd_m", "crowd_rate", "stare_m",
                  "stare_deg", "stare_rate", "glass_m", "glass_rate", "decay", "steps_s", "narrow_m", "trader_queue_m"}},
-             Section{"ai_social_temper", {"rank", "mates", "hurt", "character", "backed", "bold_from", "timid_below"}},
-             Section{"ai_social_glance", {"yaw_deg", "pitch_deg", "speed_deg", "spine", "shoulder", "head", "far_m"}}})
+             Section{"ai_social_temper", {"rank", "mates", "hurt", "character", "backed", "bold_from", "timid_below"}}})
     {
         for (const pcstr key : section.numbers)
         {

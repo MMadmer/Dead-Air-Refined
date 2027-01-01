@@ -11,19 +11,32 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "object/GameObject.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-constexpr float around = 40.f; // metres of the listener
-constexpr u32 period = 100;    // milliseconds
-constexpr float smallest = .4f; // half of the middle side of a box: what is smaller sound goes round
+// configs\engine\sound_obstacles.ltx
+struct ObstaclesOfSound
+{
+    float around;
+    u32 every;
+    float smallest;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(around, "around");
+        in(every, "every");
+        in(smallest, "smallest");
+    }
+};
+const Tuning::Table<ObstaclesOfSound> g_sound_obstacles{"engine_sound_obstacles"};
 } // namespace
 
 void CSoundObstacles::add_box(const IGameObject& object, u16 bone, const Fmatrix& place, const Fobb& box, u16 material)
 {
     Fvector half = box.m_halfsize;
     std::sort(&half.x, &half.x + 3);
-    if (half.y < smallest)
+    if (half.y < g_sound_obstacles->smallest)
         return;
     SoundObstacle& obstacle = m_told.emplace_back();
     obstacle.thing = u32(object.ID()) << 16 | bone;
@@ -65,10 +78,11 @@ void CSoundObstacles::add(IGameObject& object)
 
 void CSoundObstacles::Update()
 {
-    if (Device.dwTimeGlobal - m_told_at < period)
+    if (Device.dwTimeGlobal - m_told_at < g_sound_obstacles->every)
         return;
     m_told_at = Device.dwTimeGlobal;
 
+    const float around = g_sound_obstacles->around;
     m_near.clear();
     m_told.clear();
     g_pGamePersistent->SpatialSpace.q_sphere(m_near, STYPE_COLLIDEABLE, Device.vCameraPosition, around);

@@ -34,12 +34,26 @@
 #include "creature/stalker_base_action.h"
 #include "creature/stalker_movement_manager_base.h"
 #include "creature/wrapper_abstract.h"
+#include "xrCore/Tuning.h"
 
 using namespace MonsterSpace;
 using namespace StalkerDecisionSpace;
 
 namespace
 {
+struct SearchLooks
+{
+    float look_height, look_ahead, at_post;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(look_height, "look_height");
+        in(look_ahead, "look_ahead");
+        in(at_post, "at_post");
+    }
+};
+const Tuning::Table<SearchLooks> g_search_looks{"engine_npc_search"};
+
 using DaAi::SearchRole;
 
 class CDaAiEvaluatorContactLost final : public CStalkerPropertyEvaluator
@@ -233,14 +247,14 @@ public:
             const bool crouch = holding || DaAi::Search::sneak(object(), task->pos);
             movement.set_body_state(crouch ? eBodyStateCrouch : eBodyStateStand);
             movement.set_movement_type(holding ? eMovementTypeStand : eMovementTypeWalk);
-            look_at(task->pos, 1.f);
+            look_at(task->pos, g_search_looks->look_height);
             return;
         }
 
         if (const DaAi::SearchState* state = DaAi::Search::state(object()))
         {
             movement.set_movement_type(eMovementTypeStand);
-            look_at(Fvector(state->lkp).mad(state->escape, 10.f), 1.f);
+            look_at(Fvector(state->lkp).mad(state->escape, g_search_looks->look_ahead), g_search_looks->look_height);
         }
     }
 };
@@ -269,7 +283,8 @@ public:
         auto& movement = object().movement();
         bool holding;
         go_covered(task->post, task->post_vertex, holding);
-        if (holding || movement.path_completed() || object().Position().distance_to_xz(task->post) < 1.5f)
+        if (holding || movement.path_completed() ||
+            object().Position().distance_to_xz(task->post) < g_search_looks->at_post)
         {
             movement.set_movement_type(eMovementTypeStand);
             movement.set_mental_state(eMentalStateDanger);
@@ -280,7 +295,7 @@ public:
             movement.set_movement_type(eMovementTypeWalk);
             movement.set_body_state(eBodyStateStand);
         }
-        look_at(task->pos, 1.f);
+        look_at(task->pos, g_search_looks->look_height);
     }
 };
 } // namespace

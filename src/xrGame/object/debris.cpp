@@ -30,23 +30,77 @@ namespace debris
 {
 namespace
 {
-constexpr float heaviest_part = 80.f;
-constexpr float fade_time = 1.f;
-constexpr float shadow_distance = 40.f;
-constexpr float longest_step = 1.f / 60.f;
-// Of a longer frame the rest is lost: things fall slower, not through the floor.
-constexpr float longest_frame = 0.05f;
-// So many bodies may look about in one frame, two or three rays each. When more of them move the pieces take turns, and
-// one that has waited makes up for the time.
-constexpr u32 looks_a_frame = 192;
-// A man, as far as he pushes things out of his way.
-constexpr float walker_radius = 0.3f;
-constexpr float walker_height = 1.7f;
-constexpr float walker_force = 300.f;
-// What a man shows to a blast.
-constexpr float man_area = 0.7f;
-// A shorter piece has no ends to look at.
-constexpr float least_with_ends = 0.15f;
+// configs\engine\debris.ltx
+struct DebrisPace
+{
+    float heaviest_part, fade_time, shadow_distance, shadow_from;
+    float steps_a_second, longest_frame;
+    u32 looks_a_frame;
+    float lost_below;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(heaviest_part, "heaviest_part");
+        in(fade_time, "fade_time", EPS_L);
+        in(shadow_distance, "shadow_distance");
+        in(shadow_from, "shadow_from");
+        in(steps_a_second, "steps_a_second", 1.f);
+        in(longest_frame, "longest_frame");
+        in(looks_a_frame, "looks_a_frame", 1);
+        in(lost_below, "lost_below");
+    }
+};
+const Tuning::Table<DebrisPace> g_debris_pace{"engine_debris"};
+
+struct WalkerShape
+{
+    float radius, height, force, friction;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(radius, "radius");
+        in(height, "height");
+        in(force, "force");
+        in(friction, "friction");
+    }
+};
+const Tuning::Table<WalkerShape> g_walker{"engine_debris_walker"};
+
+struct BlastOnPieces
+{
+    float man_area, looks_from, looked_at, ground_reaches;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(man_area, "man_area", EPS_L);
+        in(looks_from, "looks_from");
+        in(looked_at, "looked_at");
+        in(ground_reaches, "ground_reaches");
+    }
+};
+const Tuning::Table<BlastOnPieces> g_blast{"engine_debris_blast"};
+
+struct AroundData
+{
+    float same_plane_lean, same_plane_apart;
+    float friction_least, friction_most;
+    float reach, least_with_ends, end_reach, end_reach_more;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(same_plane_lean, "same_plane_lean");
+        in(same_plane_apart, "same_plane_apart");
+        in(friction_least, "friction_least");
+        in(friction_most, "friction_most", friction_least);
+        in(reach, "reach");
+        in(least_with_ends, "least_with_ends");
+        in(end_reach, "end_reach");
+        in(end_reach_more, "end_reach_more");
+    }
+};
+const Tuning::Table<AroundData> g_around{"engine_debris_around"};
+
+float longest_step() { return 1.f / g_debris_pace->steps_a_second; }
 
 struct Surface
 {
@@ -83,14 +137,15 @@ struct Around
             return;
         for (u32 i = 0; i < count; ++i)
         {
-            if (planes[i].normal.dotproduct(met->normal) >= 0.99f &&
-                _abs(Fvector().sub(planes[i].point, met->point).dotproduct(met->normal)) <= 0.01f)
+            if (planes[i].normal.dotproduct(met->normal) >= g_around->same_plane_lean &&
+                _abs(Fvector().sub(planes[i].point, met->point).dotproduct(met->normal)) <= g_around->same_plane_apart)
                 return;
         }
         const SGameMtl* material = GMLib.GetMaterialByIdx(met->material);
         surfaces[count] = *met;
         ends[count] = end;
-        planes[count++] = {met->point, met->normal, 0.6f * clampr(material ? material->fPHFriction : 1.f, 0.2f, 1.5f)};
+        planes[count++] = {met->point, met->normal,
+            g_body->friction * clampr(material ? material->fPHFriction : 1.f, g_around->friction_least, g_around->friction_most)};
     }
 };
 
@@ -105,19 +160,17 @@ Around look_about(Fragment& fragment, float time)
             return {};
         return Surface{hit.point, hit.normal, hit.material, hit.triangle, hit.object};
     };
-    // Half as far again as the box reaches: a corner meets a slope before the ray does.
-    const float reach = 1.5f * body.radius();
-    const float fall = (_max(-body.velocity.y, 0.f) + 0.5f * 9.81f * time) * time;
-    around.add(look(Fvector{0.f, -1.f, 0.f}, reach + fall));
+    const float reach = g_around->reach * body.radius();
+    around.add(look(Fvector{0.f, -1.f, 0.f}, reach + body.fall(time)));
     if (const float speed = body.velocity.magnitude(); speed > EPS_L)
         around.add(look(Fvector().div(body.velocity, speed), reach + speed * time));
-    if (body.radius() > least_with_ends)
+    if (body.radius() > g_around->least_with_ends)
     {
         Fvector to = body.longest();
         const float length = to.magnitude();
         fragment.end = !fragment.end;
         const float end = fragment.end ? -1.f : 1.f;
-        fragment.at_end[fragment.end] = look(to.mul(end / length), length * 1.05f + 0.02f);
+        fragment.at_end[fragment.end] = look(to.mul(end / length), length * g_around->end_reach + g_around->end_reach_more);
         around.add(fragment.at_end[fragment.end], end);
         around.add(fragment.at_end[!fragment.end], -end);
     }
@@ -127,27 +180,28 @@ Around look_about(Fragment& fragment, float time)
 // The plane a walker is for a body he walks into.
 bool walks_into(const Walker& walker, const Body& body, float dt, Plane& plane)
 {
+    const WalkerShape& man = *g_walker;
     Fvector away;
     away.sub(body.place.c, walker.position);
-    if (_sqr(away.x) + _sqr(away.z) > _sqr(walker_radius + body.radius()))
+    if (_sqr(away.x) + _sqr(away.z) > _sqr(man.radius + body.radius()))
         return false;
     const float up = body.reach(Fvector{0.f, 1.f, 0.f});
-    if (away.y + up < 0.f || away.y - up > walker_height)
+    if (away.y + up < 0.f || away.y - up > man.height)
         return false;
     away.y = 0.f;
     const float distance = away.magnitude();
     if (distance < EPS_L)
         return false;
     away.div(distance);
-    if (distance > walker_radius + body.reach(away) || walker.velocity.dotproduct(away) <= 0.f)
+    if (distance > man.radius + body.reach(away) || walker.velocity.dotproduct(away) <= 0.f)
         return false;
-    plane.point.mad(walker.position, away, walker_radius);
+    plane.point.mad(walker.position, away, man.radius);
     plane.point.y = body.place.c.y;
     plane.normal = away;
-    plane.friction = 0.2f;
+    plane.friction = man.friction;
     plane.end = {};
     plane.velocity = walker.velocity;
-    plane.strength = walker_force * dt;
+    plane.strength = man.force * dt;
     return true;
 }
 
@@ -155,7 +209,7 @@ bool walked_into(const Body& body, std::span<const Walker> walkers)
 {
     Plane plane;
     return std::any_of(walkers.begin(), walkers.end(),
-        [&](const Walker& walker) { return walks_into(walker, body, longest_step, plane); });
+        [&](const Walker& walker) { return walks_into(walker, body, longest_step(), plane); });
 }
 
 void step(Fragment& fragment, Around& around, std::span<const Walker> walkers, float dt)
@@ -199,20 +253,21 @@ bool box_of(const SBoneShape& shape, Fmatrix& box, Fvector& half)
         break;
     case SBoneShape::stSphere:
         box.c = shape.sphere.P;
-        half.set(shape.sphere.R, shape.sphere.R, shape.sphere.R).mul(0.8f);
+        half.set(shape.sphere.R, shape.sphere.R, shape.sphere.R).mul(g_body->of_sphere);
         break;
     case SBoneShape::stCylinder:
         box.k = shape.cylinder.m_direction;
         Fvector::generate_orthonormal_basis_normalized(box.k, box.j, box.i);
         box.c = shape.cylinder.m_center;
-        half.set(0.9f * shape.cylinder.m_radius, 0.9f * shape.cylinder.m_radius, 0.5f * shape.cylinder.m_height);
+        half.set(g_body->of_cylinder * shape.cylinder.m_radius, g_body->of_cylinder * shape.cylinder.m_radius,
+            0.5f * shape.cylinder.m_height);
         break;
     default: return false;
     }
     box.i.normalize();
     box.j.mad(box.i, -box.i.dotproduct(box.j)).normalize();
     box.k.crossproduct(box.i, box.j);
-    constexpr float least = 0.005f;
+    const float least = g_body->least_half;
     half.set(_max(half.x, least), _max(half.y, least), _max(half.z, least));
     return true;
 }
@@ -257,7 +312,7 @@ public:
         renderable.pROS_Allowed = true;
         spatial.type = STYPE_RENDERABLE;
         if (broken.lifetime > 0.f)
-            gone_at = born + broken.lifetime + fade_time;
+            gone_at = born + broken.lifetime + g_debris_pace->fade_time;
 
         IKinematics& bones = *PKinematics(renderable.visual);
         xr_vector<Fmatrix> pose;
@@ -292,7 +347,8 @@ public:
     IRenderable* dcast_Renderable() override { return this; }
     bool renderable_ShadowGenerate() override
     {
-        return m_shown > 0.5f && spatial.sphere.P.distance_to_sqr(Device.vCameraPosition) < _sqr(shadow_distance);
+        return m_shown > g_debris_pace->shadow_from &&
+            spatial.sphere.P.distance_to_sqr(Device.vCameraPosition) < _sqr(g_debris_pace->shadow_distance);
     }
     bool renderable_ShadowReceive() override { return true; }
     void renderable_Parts(SceneParts& parts) override
@@ -300,9 +356,9 @@ public:
         parts.add(*this, renderable.visual, renderable.xform, renderable_ShadowGenerate() ? 0 : ScenePart::Unshadowed);
     }
 
-    bool fading() const { return Device.fTimeGlobal >= gone_at - fade_time; }
+    bool fading() const { return Device.fTimeGlobal >= gone_at - g_debris_pace->fade_time; }
     bool gone() const { return Device.fTimeGlobal >= gone_at; }
-    void fade() { gone_at = _min(gone_at, Device.fTimeGlobal + fade_time); }
+    void fade() { gone_at = _min(gone_at, Device.fTimeGlobal + g_debris_pace->fade_time); }
     void place_bones()
     {
         Fmatrix to_model;
@@ -333,7 +389,7 @@ public:
 
     void fade_step()
     {
-        const float share = clampr((gone_at - Device.fTimeGlobal) / fade_time, 0.f, 1.f);
+        const float share = clampr((gone_at - Device.fTimeGlobal) / g_debris_pace->fade_time, 0.f, 1.f);
         if (share != m_shown)
             show(share);
     }
@@ -347,11 +403,11 @@ public:
     // What rests is left alone until somebody walks into it or what it lies on goes.
     void disturb(std::span<const Walker> walkers)
     {
-        constexpr float half_height = 0.5f * walker_height;
+        const float half_height = 0.5f * g_walker->height, radius = g_walker->radius;
         const Fsphere& sphere = spatial.sphere;
-        const bool visited = std::any_of(walkers.begin(), walkers.end(), [&sphere](const Walker& walker) {
+        const bool visited = std::any_of(walkers.begin(), walkers.end(), [&](const Walker& walker) {
             const Fvector middle{walker.position.x, walker.position.y + half_height, walker.position.z};
-            return middle.distance_to_sqr(sphere.P) < _sqr(sphere.R + half_height + walker_radius);
+            return middle.distance_to_sqr(sphere.P) < _sqr(sphere.R + half_height + radius);
         });
         if (!visited && !m_on_objects)
             return;
@@ -362,12 +418,12 @@ public:
         }
     }
 
-    void owe(float time) { m_owed = _min(m_owed + time, longest_frame); }
+    void owe(float time) { m_owed = _min(m_owed + time, g_debris_pace->longest_frame); }
 
     // Moves for the time it is owed; how many bodies have looked about.
     u32 move(std::span<const Walker> walkers, float lowest)
     {
-        const u32 steps = u32(iCeil(m_owed / longest_step));
+        const u32 steps = u32(iCeil(m_owed / longest_step()));
         if (!steps)
             return 0;
         u32 looked = 0;
@@ -464,7 +520,7 @@ bool takes_part(const shared_str& model)
         if (IKinematics* bones = PKinematics(visual); bones && bones->LL_BoneCount() == 1 && !bones->LL_UserData())
         {
             const CBoneData& bone = bones->LL_GetData(0);
-            part.is_debris = bone.shape.type != SBoneShape::stNone && bone.mass > 0.f && bone.mass <= heaviest_part;
+            part.is_debris = bone.shape.type != SBoneShape::stNone && bone.mass > 0.f && bone.mass <= g_debris_pace->heaviest_part;
         }
         // It waits in the renderer's pool for the first who takes it.
         GEnv.Render->model_Delete(visual);
@@ -503,14 +559,14 @@ void blast(const Fvector& centre, float radius, float impulse)
             away.div(distance);
             // A wall between them takes it; what lies on the ground is looked at from above it.
             SurfaceHit wall;
-            const Fvector eye{centre.x, centre.y + 0.3f, centre.z};
-            const Fvector above{body.place.c.x, body.place.c.y + 0.1f, body.place.c.z};
+            const Fvector eye{centre.x, centre.y + g_blast->looks_from, centre.z};
+            const Fvector above{body.place.c.x, body.place.c.y + g_blast->looked_at, body.place.c.z};
             Fvector to;
             to.sub(above, eye);
             const float range = to.magnitude();
             if (range > EPS_L && trace_surface(SurfaceTrace::Thing, eye, to.div(range), range, nullptr, wall))
                 continue;
-            const float share = (1.f - distance / radius) * body.area(away) / man_area;
+            const float share = (1.f - distance / radius) * body.area(away) / g_blast->man_area;
             piece->wake(fragment);
             body.push(body.place.c, away.mul(impulse * share));
         }
@@ -524,7 +580,7 @@ void ground_changed(const Fbox& box)
         for (Fragment& fragment : piece->fragments)
         {
             Fbox near_it = box;
-            near_it.grow(fragment.body.radius() + 0.1f);
+            near_it.grow(fragment.body.radius() + g_blast->ground_reaches);
             if (fragment.body.resting && near_it.contains(fragment.body.place.c))
                 piece->wake(fragment);
         }
@@ -536,7 +592,7 @@ void update()
     if (pieces.empty() || !g_pGameLevel)
         return;
     const std::span<const Walker> walkers = walkers_near();
-    const float lowest = Level().ObjectSpace.GetBoundingVolume().vMin.y - 5.f;
+    const float lowest = Level().ObjectSpace.GetBoundingVolume().vMin.y - g_debris_pace->lost_below;
     const u32 count = u32(pieces.size());
     const u32 first = first_to_move < count ? first_to_move : 0;
     u32 looks = 0;
@@ -549,7 +605,7 @@ void update()
         if (!piece.rests)
         {
             piece.owe(Device.fTimeDelta);
-            if (looks < looks_a_frame)
+            if (looks < g_debris_pace->looks_a_frame)
             {
                 looks += piece.move(walkers, lowest);
                 first_to_move = place + 1;

@@ -61,9 +61,10 @@ void draw_piece(const ui::ItemIcon& icon, const Frect& place, const Frect& part,
         *edge -= half;
     }
 
-    const float u0 = float(icon.at.x) * INV_GRID_WIDTH / texture.x, v0 = float(icon.at.y) * INV_GRID_HEIGHT / texture.y;
-    const float u1 = float(icon.at.x + icon.size.x) * INV_GRID_WIDTH / texture.x;
-    const float v1 = float(icon.at.y + icon.size.y) * INV_GRID_HEIGHT / texture.y;
+    const Fvector2& cell = ui::icons::g_sheets->cell;
+    const float u0 = float(icon.at.x) * cell.x / texture.x, v0 = float(icon.at.y) * cell.y / texture.y;
+    const float u1 = float(icon.at.x + icon.size.x) * cell.x / texture.x;
+    const float v1 = float(icon.at.y + icon.size.y) * cell.y / texture.y;
     sPoly2D whole, cut;
     whole.resize(4);
     if (upright)
@@ -106,15 +107,16 @@ void ItemPicture::Draw(const ui::ItemView& view, const Frect& rect, bool upright
 
     draw_piece(view.icon, rect, Frect().set(0.f, 0.f, 1.f, 1.f), upright, color);
 
-    const Fvector2 whole{float(view.icon.size.x) * INV_GRID_WIDTH, float(view.icon.size.y) * INV_GRID_HEIGHT};
+    const Fvector2& cell = ui::icons::g_sheets->cell;
+    const Fvector2 whole{float(view.icon.size.x) * cell.x, float(view.icon.size.y) * cell.y};
     if (whole.x <= 0.f || whole.y <= 0.f)
         return;
     for (const ui::ItemView::Layer& layer : view.layers)
     {
         Frect part;
         part.lt.set(layer.offset.x * layer.scale / whole.x, layer.offset.y * layer.scale / whole.y);
-        part.rb.set(part.lt.x + float(layer.icon.size.x) * INV_GRID_WIDTH * layer.scale / whole.x,
-            part.lt.y + float(layer.icon.size.y) * INV_GRID_HEIGHT * layer.scale / whole.y);
+        part.rb.set(part.lt.x + float(layer.icon.size.x) * cell.x * layer.scale / whole.x,
+            part.lt.y + float(layer.icon.size.y) * cell.y * layer.scale / whole.y);
         draw_piece(layer.icon, rect, part, upright, color);
     }
 }

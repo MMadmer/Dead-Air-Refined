@@ -25,6 +25,23 @@
 #include "alife/xrServer_Objects.h"
 #include "alife/xrServer_Objects_ALife.h"
 #include "base/xrServer_Space.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct ArtefactRise
+{
+    float rises_to; // metres over the ground
+    float lift; // of its weight
+
+    void Read(const Tuning::Section& in)
+    {
+        in(rises_to, "rises_to", 0.01f);
+        in(lift, "lift");
+    }
+};
+const Tuning::Table<ArtefactRise> g_artefact_rise{"engine_artefact_activation"};
+} // namespace
 
 ArtefactActivation::ArtefactActivation(CArtefact& artefact, const ArtefactDef& def, const u16 owner)
     : m_artefact(artefact), m_def(def), m_owner(owner)
@@ -98,11 +115,10 @@ void ArtefactActivation::frame()
 void ArtefactActivation::PhDataUpdate(float)
 {
     CPhysicsShell* const body = m_artefact.PPhysicsShell();
-    constexpr float height = 1.f;
     if (body && Level().ObjectSpace.RayTest(
-        m_artefact.Position(), Fvector{0.f, -1.f, 0.f}, height, collide::rqtBoth, nullptr, &m_artefact))
+        m_artefact.Position(), Fvector{0.f, -1.f, 0.f}, g_artefact_rise->rises_to, collide::rqtBoth, nullptr, &m_artefact))
     {
-        body->applyGravityAccel(Fvector{0.f, physics_world()->Gravity() * 1.1f, 0.f});
+        body->applyGravityAccel(Fvector{0.f, physics_world()->Gravity() * g_artefact_rise->lift, 0.f});
     }
 }
 

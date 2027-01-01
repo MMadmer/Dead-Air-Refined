@@ -37,10 +37,31 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrEngine/xr_object_list.h"
+#include "xrCore/Tuning.h"
 
 #define SILENCE
 
-const float COMBAT_SOUND_PERCEIVE_RADIUS_SQR = _sqr(5.f);
+namespace
+{
+// configs\engine\creature_senses.ltx
+struct HearingData
+{
+    int sounds_kept;
+    float quietest;
+    u32 own_noise_every; // ms
+    float own_noise_left, weapons_louder;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(sounds_kept, "sounds_kept", 0);
+        in(quietest, "quietest");
+        in(own_noise_every, "own_noise_every", 1);
+        in(own_noise_left, "own_noise_left");
+        in(weapons_louder, "weapons_louder");
+    }
+};
+const Tuning::Table<HearingData> g_hearing{"engine_hearing"};
+} // namespace
 
 CSoundMemoryManager::~CSoundMemoryManager()
 {
@@ -61,14 +82,15 @@ void CSoundMemoryManager::reinit()
 
 void CSoundMemoryManager::reload(LPCSTR section)
 {
-    m_max_sound_count = READ_IF_EXISTS(pSettings, r_s32, section, "DynamicSoundsCount", 1);
-    m_min_sound_threshold = READ_IF_EXISTS(pSettings, r_float, section, "sound_threshold", 0.05f);
+    m_max_sound_count = READ_IF_EXISTS(pSettings, r_s32, section, "DynamicSoundsCount", g_hearing->sounds_kept);
+    m_min_sound_threshold = READ_IF_EXISTS(pSettings, r_float, section, "sound_threshold", g_hearing->quietest);
     m_self_sound_factor = READ_IF_EXISTS(pSettings, r_float, section, "self_sound_factor", 0.f);
-    m_sound_decrease_quant = READ_IF_EXISTS(pSettings, r_u32, section, "self_decrease_quant", 250);
-    m_decrease_factor = READ_IF_EXISTS(pSettings, r_float, section, "self_decrease_factor", .95f);
+    m_sound_decrease_quant = READ_IF_EXISTS(pSettings, r_u32, section, "self_decrease_quant",
+        g_hearing->own_noise_every);
+    m_decrease_factor = READ_IF_EXISTS(pSettings, r_float, section, "self_decrease_factor", g_hearing->own_noise_left);
 
     LPCSTR sound_perceive_section = READ_IF_EXISTS(pSettings, r_string, section, "sound_perceive_section", section);
-    m_weapon_factor = READ_IF_EXISTS(pSettings, r_float, sound_perceive_section, "weapon", 10.f);
+    m_weapon_factor = READ_IF_EXISTS(pSettings, r_float, sound_perceive_section, "weapon", g_hearing->weapons_louder);
     m_item_factor = READ_IF_EXISTS(pSettings, r_float, sound_perceive_section, "item", 1.f);
     m_npc_factor = READ_IF_EXISTS(pSettings, r_float, sound_perceive_section, "npc", 1.f);
     m_anomaly_factor = READ_IF_EXISTS(pSettings, r_float, sound_perceive_section, "anomaly", 1.f);

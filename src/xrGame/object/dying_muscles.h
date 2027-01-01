@@ -6,6 +6,7 @@
 #pragma once
 
 #include "Include/xrRender/KinematicsAnimated.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/xrCore.h"
 
 #include <array>
@@ -65,7 +66,9 @@ private:
     {
         float lasts, trunk, limbs;
     };
-    static const Giving by_body, by_leg, at_once, of_heavy;
+    // configs\engine\dying_muscles.ltx
+    struct Data;
+    static const Tuning::Table<Data> nature;
 
     static Motion playing(IKinematicsAnimated& model, u32 part);
     static float torque_of(Limb limb);

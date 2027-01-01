@@ -7,6 +7,8 @@
 
 #include "Service.h"
 
+#include "xrCore/Tuning.h"
+
 #include <memory>
 
 namespace Nav
@@ -18,13 +20,23 @@ struct Query
     u32 links{}; // the kinds of a level's links it may go by, a bit each; without them it goes by neighbours alone
 };
 
+// configs\engine\ground_ways.ltx. The nodes of a slice are held by a table of 64 K.
+struct GroundWays
+{
+    u32 slice, plans;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(slice, "slice", 1024, 65500);
+        in(plans, "plans", 1);
+    }
+};
+inline const Tuning::Table<GroundWays> g_ground_ways{"engine_ground_ways"};
+
 // The search for a way however far it leads, a slice after the other: no frame waits for a long one. Who asks keeps it.
 class Search
 {
 public:
-    // The places a slice may see, about two milliseconds of a worker.
-    static constexpr u32 Slice = 8192;
-
     virtual ~Search() = default;
     virtual void begin(const Query& query) = 0;
     // On any worker, with the same places closed as before. `from` is where the creature is by now, for it goes on

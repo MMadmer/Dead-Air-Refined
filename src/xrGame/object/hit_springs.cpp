@@ -5,11 +5,13 @@
 #include "object/hit_springs.h"
 
 #include "base/Hit.h"
+#include "object/human_bones.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "object/animation_utils.h"
 #include "object/entity_alive.h"
 #include "xrCore/Animation/Bone.hpp"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <array>
@@ -18,13 +20,36 @@
 namespace
 {
 constexpr float degree = PI / 180.f;
-constexpr float most_lean[] = {12.f * degree, 20.f * degree, 5.f * degree}; // by Part
-constexpr float damping = 0.5f;
-constexpr float peak = 0.546f; // how far a spring so damped goes, by its first speed and what it swings with
-constexpr float up_the_chain = 0.5f; // what every next bone feels of the blow
-constexpr float least_inertia = 0.05f; // kg m2
-constexpr float still = 0.1f * degree, still_speed = 2.f * degree;
 constexpr u8 after_the_aim = 1; // among the turns of a bone about the axes of the model
+
+// configs\engine\struck_bones.ltx
+struct StruckBones
+{
+    std::array<float, 3> most_lean; // by Part
+    float swings, man, slowest, fastest;
+    float damping, peak, up_the_chain, least_inertia;
+    float still, still_speed;
+    shared_str neck;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(most_lean[0], "trunk_lean");
+        in(most_lean[1], "limb_lean");
+        in(most_lean[2], "aiming_lean");
+        in(swings, "swings");
+        in(man, "man");
+        in(slowest, "slowest");
+        in(fastest, "fastest", slowest);
+        in(damping, "damping");
+        in(peak, "peak", EPS_L);
+        in(up_the_chain, "up_the_chain");
+        in(least_inertia, "least_inertia", EPS_L);
+        in(still, "still");
+        in(still_speed, "still_speed");
+        in(neck, "neck");
+    }
+};
+const Tuning::Table<StruckBones> g_struck_bones{"engine_struck_bones"};
 
 // About a point of the model, of all that hangs on a bone and of the bone.
 float inertia_of(IKinematics& model, u16 bone, const Fvector& about)
@@ -39,16 +64,17 @@ float inertia_of(IKinematics& model, u16 bone, const Fvector& about)
         model.LL_GetTransform(hung).transform_tiny(center, data.get_center_of_mass());
         inertia += data.get_mass() * center.distance_to_sqr(about);
     }
-    return std::max(inertia, least_inertia);
+    return std::max(inertia, g_struck_bones->least_inertia);
 }
 
-// A man swings three times a second, a boar slower, a dog faster.
+// A boar swings slower than a man, a dog faster.
 float frequency_of(const IKinematics& model)
 {
     float mass = 0.f;
     for (u16 bone = 0; bone < model.LL_BoneCount(); ++bone)
         mass += model.GetBoneData(bone).get_mass();
-    return mass > 0.f ? std::clamp(3.f * std::cbrt(80.f / mass), 2.f, 4.f) : 3.f;
+    const StruckBones& how = *g_struck_bones;
+    return mass > 0.f ? std::clamp(how.swings * std::cbrt(how.man / mass), how.slowest, how.fastest) : how.swings;
 }
 
 // The nearest bone both of them hang on.
@@ -103,7 +129,7 @@ hit_springs::Bone* hit_springs::swinging(IKinematics& model, u16 bone)
     if (m_bones.size() == most_bones)
         return nullptr;
     const auto hangs = [&](u16 hung) { return hung != BI_NONE && find_in_parents(bone, hung, model); };
-    const u16 neck = model.LL_BoneID("bip01_neck");
+    const u16 neck = model.LL_BoneID(g_struck_bones->neck);
     const bool trunk = neck == BI_NONE || (bone != neck && hangs(neck));
     const bool aims = hangs(m_hands[0]) || hangs(m_hands[1]);
     m_bones.push_back({.bone = bone, .part = trunk ? Part::Trunk : aims ? Part::Aiming : Part::Limb,
@@ -117,7 +143,7 @@ void hit_springs::strike(CEntityAlive& creature, const SHit& hit, const bool arm
     const float impulse = hit.phys_impulse();
     if (!model || impulse <= 0.f || hit.bone() >= model->LL_BoneCount())
         return;
-    const u16 spine = model->LL_BoneID("bip01_spine");
+    const u16 spine = model->LL_BoneID(g_human_bones->spine);
     if (spine == BI_NONE)
         return;
     if (m_bones.empty())
@@ -142,9 +168,10 @@ void hit_springs::strike(CEntityAlive& creature, const SHit& hit, const bool arm
             for (const gait::Leg& one : legs->legs)
                 leg |= one.thigh != BI_NONE && find_in_parents(one.thigh, hit.bone(), *model);
 
-    float felt = leg ? up_the_chain : 1.f;
+    const StruckBones& how = *g_struck_bones;
+    float felt = leg ? how.up_the_chain : 1.f;
     u16 arm = BI_NONE; // the root of the one that holds the weapon and is struck
-    for (u16 bone = leg ? spine : hit.bone();; bone = model->GetBoneData(bone).GetParentID(), felt *= up_the_chain)
+    for (u16 bone = leg ? spine : hit.bone();; bone = model->GetBoneData(bone).GetParentID(), felt *= how.up_the_chain)
     {
         const Fvector& joint = model->LL_GetTransform(bone).c;
         Fvector push = Fvector().crossproduct(Fvector().sub(at, joint), blow);
@@ -158,7 +185,7 @@ void hit_springs::strike(CEntityAlive& creature, const SHit& hit, const bool arm
             if (struck->part == Part::Aiming)
                 arm = bone;
             // However hard the blow is, the bone goes no farther than its most.
-            const float most = most_lean[size_t(struck->part)] * PI_MUL_2 * m_frequency / peak;
+            const float most = how.most_lean[size_t(struck->part)] * degree * PI_MUL_2 * m_frequency / how.peak;
             Fvector& speed = struck->turn.speed;
             speed.add(push);
             speed.div(std::sqrt(1.f + speed.square_magnitude() / (most * most)));
@@ -172,20 +199,22 @@ void hit_springs::update(IKinematics& model, float seconds)
 {
     if (m_bones.empty())
         return;
-    std::array<Fvector, std::size(most_lean)> leans{};
+    const StruckBones& how = *g_struck_bones;
+    std::array<Fvector, std::tuple_size_v<decltype(how.most_lean)>> leans{};
     bool swings = false;
     for (Bone& bone : m_bones)
     {
-        springs::swing(bone.turn, Fvector{}, m_frequency, damping, seconds);
+        springs::swing(bone.turn, Fvector{}, m_frequency, how.damping, seconds);
         leans[size_t(bone.part)].add(bone.turn.value);
-        swings |= bone.turn.value.magnitude() > still || bone.turn.speed.magnitude() > still_speed;
+        swings |= bone.turn.value.magnitude() > how.still * degree ||
+            bone.turn.speed.magnitude() > how.still_speed * degree;
     }
     if (!swings)
         return stop(model);
 
-    std::array<float, std::size(most_lean)> shares;
+    std::array<float, std::tuple_size_v<decltype(how.most_lean)>> shares;
     for (size_t part = 0; part < shares.size(); ++part)
-        shares[part] = share_within(leans[part], most_lean[part]);
+        shares[part] = share_within(leans[part], how.most_lean[part] * degree);
     for (const Bone& bone : m_bones)
         model.SetLayer(bone.layer, turned_by(Fvector().mul(bone.turn.value, shares[size_t(bone.part)])));
 }

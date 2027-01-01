@@ -6,14 +6,14 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
+#include "Layers/Vulkan/Render/da_cloud_map.h"
 
 namespace xray::render
 {
-// Where the map sits this frame: world XZ of its centre and its edge length in metres. The
-// da_cloud_map binder hands these to every shader that samples the map.
+// Where the map sits this frame: world XZ of its centre. The da_cloud_map binder hands it to every
+// shader that samples the map.
 float g_da_cloud_map_center_x = 0.f;
 float g_da_cloud_map_center_z = 0.f;
-float g_da_cloud_map_extent = 16000.f;
 
 // The cloud deck field, once per frame: for every texel of a square of the deck plane around
 // the camera, the field's density, its coverage and its detail. The sun passes read it per lit
@@ -30,7 +30,7 @@ void CRenderTarget::phase_cloud_map()
     // Snap the centre to the texel grid so the map's contents do not swim under the camera:
     // the field is evaluated in world space, so a snapped centre only moves which texels
     // exist, never what they hold.
-    const float texel = g_da_cloud_map_extent / 1024.f;
+    const float texel = g_cloud_map->extent / float(rt_cloud_map->dwWidth);
     const Fvector& eye = Device.vCameraPosition;
     const float center_x = floorf(eye.x / texel) * texel;
     const float center_z = floorf(eye.z / texel) * texel;
@@ -82,7 +82,7 @@ void CRenderTarget::phase_cloud_map()
     // player and the sun - the lens flare and the sun sprite fade with it.
     Fvector to_sun = env::frame().weather.sun_dir;
     to_sun.invert();
-    if (to_sun.y > 0.05f)
+    if (to_sun.y > g_cloud_map->lowest_sun)
     {
         auto* ctx = HW.get_context(RCache.context_id);
         for (auto& tex : cloud_readback)
@@ -106,8 +106,8 @@ void CRenderTarget::phase_cloud_map()
             const float t = (env::frame().wind.cloud_altitude - eye.y) / to_sun.y;
             const float hx = eye.x + to_sun.x * t;
             const float hz = eye.z + to_sun.z * t;
-            const float ux = (hx - g_da_cloud_map_center_x) / g_da_cloud_map_extent + 0.5f;
-            const float uz = (hz - g_da_cloud_map_center_z) / g_da_cloud_map_extent + 0.5f;
+            const float ux = (hx - g_da_cloud_map_center_x) / g_cloud_map->extent + 0.5f;
+            const float uz = (hz - g_da_cloud_map_center_z) / g_cloud_map->extent + 0.5f;
             if (ux > 0.f && ux < 1.f && uz > 0.f && uz < 1.f)
             {
                 const u32 px = std::min<u32>(u32(ux * float(rt_cloud_map->dwWidth)), rt_cloud_map->dwWidth - 1);
@@ -121,12 +121,12 @@ void CRenderTarget::phase_cloud_map()
                     const u8 a = static_cast<const u8*>(mapped.pData)[3];
                     ctx->Unmap(cloud_readback[slot ^ 1], 0);
                     const float target = float(a) / 255.f;
-                    cloud_sun_visibility += (target - cloud_sun_visibility) * 0.15f;
+                    cloud_sun_visibility += (target - cloud_sun_visibility) * g_cloud_map->sun_follows;
                 }
                 slot ^= 1;
             }
             else
-                cloud_sun_visibility += (1.f - cloud_sun_visibility) * 0.15f;
+                cloud_sun_visibility += (1.f - cloud_sun_visibility) * g_cloud_map->sun_follows;
         }
     }
     else
@@ -201,7 +201,7 @@ void CRenderTarget::dump_cloud_map()
     VerifyPath(path);
     const bool saved = save_png(image.view(), path);
     Msg("* cloud map dump -> %s (%s) centre=(%.0f, %.0f) extent=%.0f", path, saved ? "ok" : "FAILED",
-        g_da_cloud_map_center_x, g_da_cloud_map_center_z, g_da_cloud_map_extent);
+        g_da_cloud_map_center_x, g_da_cloud_map_center_z, g_cloud_map->extent);
 
     // The march buffer too (half-res RGBA16F -> 8-bit, alpha dropped: the colour is what shows).
     if (rt_clouds[0] && rt_clouds[0]->pSurface)

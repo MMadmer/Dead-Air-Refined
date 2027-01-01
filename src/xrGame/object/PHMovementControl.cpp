@@ -26,15 +26,46 @@
 #include "xrNav/Path.h"
 #include "xrPhysics/PHSynchronize.h"
 #include "base/detail_path_manager_space.h"
+#include "xrCore/Tuning.h"
 
-#define GROUND_FRICTION 10.0f
-#define AIR_FRICTION 0.01f
-#define WALL_FRICTION 3.0f
-//#define AIR_RESIST		0.001f
+namespace
+{
+// configs\engine\moving_body.ltx
+struct MovingBody
+{
+    Fvector half_box;
+    float mass;
+    Fvector2 falls;
 
-#define def_X_SIZE_2 0.35f
-#define def_Y_SIZE_2 0.8f
-#define def_Z_SIZE_2 0.35f
+    void Read(const Tuning::Section& in)
+    {
+        in(half_box, "half_box");
+        in(mass, "mass", EPS_L);
+        in(falls, "falls");
+    }
+};
+const Tuning::Table<MovingBody> g_moving_body{"engine_moving_body"};
+
+struct MovingBodyWay
+{
+    float looks_round, too_steep;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(looks_round, "looks_round");
+        in(too_steep, "too_steep");
+    }
+};
+const Tuning::Table<MovingBodyWay> g_moving_body_way{"engine_moving_body_way"};
+
+struct MovingBodyBeside
+{
+    float within;
+
+    void Read(const Tuning::Section& in) { in(within, "within"); }
+};
+const Tuning::Table<MovingBodyBeside> g_moving_body_beside{"engine_moving_body_beside"};
+} // namespace
 
 CPHMovementControl::CPHMovementControl(IGameObject* parent)
 {
@@ -44,21 +75,17 @@ CPHMovementControl::CPHMovementControl(IGameObject* parent)
     m_capture = nullptr;
     b_exect_position = true;
     m_start_index = 0;
-    eOldEnvironment = peInAir;
-    eEnvironment = peInAir;
-    aabb.set(-def_X_SIZE_2, 0, -def_Z_SIZE_2, def_X_SIZE_2, def_Y_SIZE_2 * 2, def_Z_SIZE_2);
-    fMass = 100;
-    fMinCrashSpeed = 12.0f;
-    fMaxCrashSpeed = 25.0f;
-    vVelocity.set(0, 0, 0);
+    const Fvector& half = g_moving_body->half_box;
+    aabb.set(-half.x, 0, -half.z, half.x, half.y * 2, half.z);
+    fMass = g_moving_body->mass;
+    fMinCrashSpeed = g_moving_body->falls.x;
+    fMaxCrashSpeed = g_moving_body->falls.y;
     vPosition.set(0, 0, 0);
     vExternalImpulse.set(0, 0, 0);
     vExternalForce.set(0, 0, 0);
     bExernalImpulse = false;
     fLastMotionMag = 1.f;
     SetPathDir(Fvector().set(0, 0, 1));
-    bIsAffectedByGravity = TRUE;
-    fActualVelocity = 0;
     m_fGroundDelayFactor = 1.f;
     gcontact_HealthLost = 0;
 
@@ -67,8 +94,6 @@ CPHMovementControl::CPHMovementControl(IGameObject* parent)
     m_character = nullptr;
     m_dwCurBox = 0xffffffff;
     fCollisionDamageFactor = 1.f;
-    in_dead_area_count = 0;
-    bNonInteractiveMode = false;
     block_damage_step_end = u64(-1);
     m_water_depth = 0.f;
 }
@@ -144,8 +169,6 @@ void CPHMovementControl::Calculate(
     if (!m_character)
         return;
 
-    Fvector previous_position;
-    previous_position.set(vPosition);
     m_character->IPosition(vPosition);
     // Before anything reads it this frame: the landing damage below and the wade state in the
     // game layer must not disagree about how deep the feet are.
@@ -166,9 +189,7 @@ void CPHMovementControl::Calculate(
     if (!fis_zero(jump))
         m_character->Jump(vAccel);
 
-    m_character->GetSavedVelocity(vVelocity);
-    vVelocity.sub(m_character->SupportVelocity());
-    fActualVelocity = vVelocity.magnitude();
+    m_last_rise = GetVelocity().y;
     gcontact_Was = m_character->ContactWas();
 
     //////
@@ -182,8 +203,7 @@ void CPHMovementControl::Calculate(
 
     ////////
 
-    TraceBorder(previous_position);
-    CheckEnvironment(vPosition);
+    TraceBorder();
     m_character->Reinit();
 }
 void CPHMovementControl::UpdateWaterState()
@@ -202,17 +222,17 @@ void CPHMovementControl::UpdateWaterState()
 
     // The landing damage reads the whole column, deep water included: a fall into a lake ends
     // on its bed, and the metres it went through are what cushioned it. The entry speed is the
-    // one the surface was broken with (vVelocity is still last frame's here), kept while the
-    // feet stay under that surface.
+    // one the surface was broken with, in the last frame, kept while the feet stay under that
+    // surface.
     m_fall_water_depth = depth;
-    m_fall_water_entry = fall_was > 0.f ? fall_entry_was : _max(-vVelocity.y, 0.f);
+    m_fall_water_entry = fall_was > 0.f ? fall_entry_was : _max(-m_last_rise, 0.f);
 
     // Several metres over the feet is not wading. The column test already rejects the sheets that
     // belong to a tank, a pipe or a floor above; what is left is genuinely deep water, and that is
     // out of scope: swimming is deliberately not built, so over-the-head water is level geometry
     // the actor is not meant to be standing in, and a wade state there would mean no sprint and
     // no jump on the bed of a lake.
-    if (depth > da_water_actor_cfg().wade_full * 2.f)
+    if (depth > da_water_actor_cfg().wade_full * g_wading->over_the_head)
         return;
 
     m_water_depth = depth;
@@ -279,7 +299,8 @@ void CPHMovementControl::Calculate(
 
     xr_vector<DetailPathManager::STravelPathPoint> const& path = add_deviation ? replacing_path : in_path;
 
-    if (bNonInteractiveMode)
+    const bool led = m_character->IsLed();
+    if (led)
     {
         vPosition.set(pObject->Position());
     }
@@ -287,7 +308,7 @@ void CPHMovementControl::Calculate(
     if (!m_character->Exists())
         return;
 
-    if (bNonInteractiveMode)
+    if (led)
     {
         VERIFY(pObject);
         m_character->SetPosition(vPosition);
@@ -331,7 +352,7 @@ void CPHMovementControl::Calculate(
         Fvector dif;
 
         dif.sub(new_position, vPathPoint);
-        float radius = dif.magnitude() * 2.f;
+        float radius = dif.magnitude() * g_moving_body_way->looks_round;
         if (m_path_size == 1)
         {
             speed = 0.f;
@@ -411,13 +432,9 @@ void CPHMovementControl::Calculate(
     m_character->SetAcceleration(dir);
 
     //////////////////////////////////////////////////////
-    m_character->GetSmothedVelocity(vVelocity);
-    fActualVelocity = vVelocity.magnitude();
-
     gcontact_Was = m_character->ContactWas();
     UpdateCollisionDamage();
 
-    CheckEnvironment(vPosition);
     b_exect_position = false;
 }
 
@@ -674,10 +691,9 @@ void CPHMovementControl::PathNearestPointFindDown(const xr_vector<DetailPathMana
 void CPHMovementControl::CorrectPathDir(const Fvector& real_path_dir,
     const xr_vector<DetailPathManager::STravelPathPoint>& path, int index, Fvector& corrected_path_dir)
 {
-    const float epsilon = 0.1f;
     const Fvector along = Frame().flat(real_path_dir);
     const float plane_motion = along.magnitude();
-    if (fis_zero(plane_motion, epsilon))
+    if (fis_zero(plane_motion, g_moving_body_way->too_steep))
     {
         if (!fis_zero(plane_motion, EPS))
         {
@@ -824,16 +840,8 @@ void CPHMovementControl::Load(LPCSTR section)
     //	ActivateBox	(0);
 }
 
-void CPHMovementControl::CheckEnvironment(const Fvector& /**V**/)
-{
-    eOldEnvironment = eEnvironment;
-    switch (m_character->CheckInvironment())
-    {
-    case ::peOnGround: eEnvironment = peOnGround; break;
-    case ::peInAir: eEnvironment = peInAir; break;
-    case ::peAtWall: eEnvironment = peAtWall; break;
-    }
-}
+EEnvironment CPHMovementControl::Environment() const { return m_character ? m_character->CheckInvironment() : peInAir; }
+SupportKind CPHMovementControl::Bearing() const { return m_character ? m_character->Bearing() : SupportKind::None; }
 
 void CPHMovementControl::GroundNormal(Fvector& norm)
 {
@@ -849,6 +857,14 @@ void CPHMovementControl::SetPosition(const Fvector& P)
     VERIFY(m_character);
     m_character->SetPosition(vPosition);
 }
+
+void CPHMovementControl::LeadTo(const Fvector& P)
+{
+    vPosition.set(P);
+    VERIFY(m_character);
+    m_character->LeadTo(vPosition);
+}
+
 bool CPHMovementControl::TryPosition(Fvector& pos)
 {
     if (m_character->Exists())
@@ -1004,7 +1020,7 @@ void CPHMovementControl::ApplyHit(const Fvector& dir, const float P, ALife::EHit
     // stop-motion
     if (!m_character->IsActor())
         return;
-    if ((Environment() == CPHMovementControl::peOnGround || Environment() == CPHMovementControl::peAtWall))
+    if (Environment() != peInAir)
     {
         switch (hit_type)
         {
@@ -1069,19 +1085,26 @@ bool CPHMovementControl::BorderTraceCallback(collide::rq_result& result, void* p
         const Fvector* verts = Level().ObjectSpace.GetStaticVerts();
         tri_norm.mknormal_non_normalized(verts[T->verts[0]], verts[T->verts[1]], verts[T->verts[2]]);
         if (p.m_dir.dotproduct(tri_norm) < 0.f)
-            p.m_movement->in_dead_area_count++;
+            p.m_movement->m_borders_crossed++;
         else
-            p.m_movement->in_dead_area_count--;
+            p.m_movement->m_borders_crossed--;
     }
     return true;
 }
 
-void CPHMovementControl::TraceBorder(const Fvector& prev_position)
+void CPHMovementControl::SetBordersCrossed(const int borders)
 {
-    const Fvector& from_pos = prev_position;
-    const Fvector& to_position = vPosition;
+    m_borders_crossed = borders;
+    m_border_from.reset();
+}
+
+// Whoever has been put elsewhere since the last frame is taken to have gone there straight.
+void CPHMovementControl::TraceBorder()
+{
+    const Fvector from_pos = m_border_from.value_or(vPosition);
+    m_border_from = vPosition;
     Fvector dir;
-    dir.sub(to_position, from_pos);
+    dir.sub(vPosition, from_pos);
     float sq_mag = dir.square_magnitude();
     if (sq_mag == 0.f)
         return;
@@ -1109,7 +1132,7 @@ void CPHMovementControl::UpdateObjectBox(CPHCharacter* ach)
     const BodyFrame& frame = m_character->Frame();
     Fvector away = frame.flat(Fvector().sub(m_character->BodyPosition(), ach->BodyPosition()));
     const float plane_dist = away.magnitude();
-    if (plane_dist > 2.f)
+    if (plane_dist > g_moving_body_beside->within)
         return;
     if (plane_dist > EPS_S)
         away.mul(1.f / plane_dist);
@@ -1163,25 +1186,6 @@ void CPHMovementControl::SetLocomotion(Locomotion mode, const Fvector& up)
     m_character->SetClinging(mode == Locomotion::Surface);
 }
 
-void CPHMovementControl::SetNonInteractive(bool v)
-{
-    VERIFY(m_character);
-    if (!m_character->Exists())
-        return;
-    if (bNonInteractiveMode == v)
-        return;
-    if (v)
-    {
-        m_character->SetNonInteractive(v);
-        m_character->Disable();
-    }
-    else
-    {
-        m_character->SetNonInteractive(v);
-    }
-    bNonInteractiveMode = v;
-}
-
 Fvector CPHMovementControl::SupportVelocity() const { return m_character ? m_character->SupportVelocity() : Fvector{}; }
 
 void CPHMovementControl::GetCharacterVelocity(Fvector& velocity)
@@ -1222,11 +1226,10 @@ u16 CPHMovementControl::injurious_material_idx()
     return m_character->InjuriousMaterialIDX();
 }
 
-void CPHMovementControl::SetApplyGravity(BOOL flag)
+void CPHMovementControl::SetApplyGravity(bool flag, const void* by)
 {
-    bIsAffectedByGravity = flag;
-    if (m_character && m_character->Exists())
-        m_character->SetApplyGravity(!!flag);
+    if (m_character)
+        m_character->SetApplyGravity(flag, by);
 }
 void CPHMovementControl::GetDeathPosition(Fvector& pos)
 {
@@ -1236,7 +1239,7 @@ void CPHMovementControl::GetDeathPosition(Fvector& pos)
 
 bool CPHMovementControl::IsCharacterEnabled()
 {
-    return m_character->IsEnabled() || bExernalImpulse || bNonInteractiveMode;
+    return m_character->IsEnabled() || bExernalImpulse || m_character->IsLed();
 }
 void CPHMovementControl::DisableCharacter()
 {
@@ -1288,6 +1291,15 @@ void CPHMovementControl::SetCharacterVelocity(const Fvector& v)
         m_character->SetVelocity(v);
 }
 
+void CPHMovementControl::SetVelocity(const Fvector& v)
+{
+    m_last_rise = v.y;
+    if (m_character)
+        m_character->StartAnew(v);
+}
+
+Fvector CPHMovementControl::GetVelocity() const { return m_character ? m_character->OwnVelocity() : Fvector{}; }
+
 void CPHMovementControl::SetPhysicsRefObject(CPhysicsShellHolder* ref_object)
 {
     VERIFY(m_character);
@@ -1318,11 +1330,6 @@ void CPHMovementControl::SetActorMovable(bool v)
 {
     if (m_character)
         m_character->SetActorMovable(v);
-}
-void CPHMovementControl::SetForcedPhysicsControl(bool v)
-{
-    if (m_character)
-        m_character->SetForcedPhysicsControl(v);
 }
 IPHCapture* CPHMovementControl::PHCapture() { return m_capture; }
 

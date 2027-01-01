@@ -50,6 +50,26 @@
 #include "xrEngine/IGame_Level.h"
 #include "base/alife_space.h"
 #include "xrUICore/Windows/UIWindow.h"
+#include "xrCore/Tuning.h"
+#include "creature/ai/monsters/monsters_feeling.h"
+
+namespace
+{
+struct MonsterBlow
+{
+    Fvector2 claws_from;
+    float slows;
+    std::array<s32, 5> effects_right, effects_left;
+    void Read(const Tuning::Section& in)
+    {
+        in(claws_from, "claws_from");
+        in(slows, "slows");
+        in(effects_right, "effects_right");
+        in(effects_left, "effects_left");
+    }
+};
+const Tuning::Table<MonsterBlow> g_monster_blow{"engine_monsters_blow"};
+} // namespace
 
 void CBaseMonster::feel_sound_new(IGameObject* who, int eType, const CSound_UserDataPtr& user_data,
     const Fvector& position, float power)
@@ -89,7 +109,8 @@ void CBaseMonster::feel_sound_new(IGameObject* who, int eType, const CSound_User
     if ((eType & SOUND_TYPE_WEAPON_SHOOTING) == SOUND_TYPE_WEAPON_SHOOTING)
         power = 1.f;
 
-    if (((eType & SOUND_TYPE_WEAPON_BULLET_HIT) == SOUND_TYPE_WEAPON_BULLET_HIT) && (dist < 2.f))
+    if (((eType & SOUND_TYPE_WEAPON_BULLET_HIT) == SOUND_TYPE_WEAPON_BULLET_HIT) &&
+        (dist < g_monsters_feeling->bullet_beside))
         HitMemory.add_hit(who, eSideFront);
 
     // execute callback
@@ -101,7 +122,6 @@ void CBaseMonster::feel_sound_new(IGameObject* who, int eType, const CSound_User
         SoundMemory.HearSound(who, eType, position, power, Device.dwTimeGlobal);
     }
 }
-#define MAX_LOCK_TIME 2.f
 
 void CBaseMonster::HitEntity(
     const CEntity* pEntity, float fDamage, float impulse, Fvector& dir, ALife::EHitType hit_type, bool draw_hit_marks)
@@ -152,14 +172,14 @@ void CBaseMonster::HitEntity(
             float d = -h1 + hd.getH();
             claws->SetHeading(d);
             Fvector2 wnd_pos = claws->GetWndPos();
-            wnd_pos.y -= 400.0f * _cos(d);
-            wnd_pos.x -= 500.0f * _sin(d);
+            wnd_pos.y -= g_monster_blow->claws_from.y * _cos(d);
+            wnd_pos.x -= g_monster_blow->claws_from.x * _sin(d);
             claws->SetWndPos(wnd_pos);
 
             // SetAttackEffector			();
 
-            float time_to_lock = fDamage * MAX_LOCK_TIME;
-            clamp(time_to_lock, 0.f, MAX_LOCK_TIME);
+            float time_to_lock = fDamage * g_monster_blow->slows;
+            clamp(time_to_lock, 0.f, g_monster_blow->slows);
             Actor()->lock_accel_for(int(time_to_lock * 1000));
 
             //////////////////////////////////////////////////////////////////////////
@@ -172,7 +192,6 @@ void CBaseMonster::HitEntity(
                 const shared_str& eff_sect = pSettings->r_string(cNameSect(), "actor_hit_effect");
                 if (eff_sect.c_str())
                 {
-                    int id = -1;
                     Fvector cam_pos, cam_dir, cam_norm;
                     Actor()->cam_Active()->Get(cam_pos, cam_dir, cam_norm);
                     cam_dir.normalize_safe();
@@ -192,33 +211,9 @@ void CBaseMonster::HitEntity(
                     float _s3 = _s2 + PI_DIV_4;
                     float _s4 = _s3 + PI_DIV_4;
 
-                    if (ang_diff <= _s1)
-                    {
-                        id = 2;
-                    }
-                    else
-                    {
-                        if (ang_diff > _s1 && ang_diff <= _s2)
-                        {
-                            id = (bUp) ? 5 : 7;
-                        }
-                        else if (ang_diff > _s2 && ang_diff <= _s3)
-                        {
-                            id = (bUp) ? 3 : 1;
-                        }
-                        else if (ang_diff > _s3 && ang_diff <= _s4)
-                        {
-                            id = (bUp) ? 4 : 6;
-                        }
-                        else if (ang_diff > _s4)
-                        {
-                            id = 0;
-                        }
-                        else
-                        {
-                            VERIFY(0);
-                        }
-                    }
+                    const size_t eighth =
+                        ang_diff <= _s1 ? 0 : ang_diff <= _s2 ? 1 : ang_diff <= _s3 ? 2 : ang_diff <= _s4 ? 3 : 4;
+                    const int id = (bUp ? g_monster_blow->effects_right : g_monster_blow->effects_left)[eighth];
 
                     string64 sect_name;
 

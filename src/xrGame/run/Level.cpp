@@ -3,6 +3,7 @@
 #include "alife/ai_trace.h"
 #include "alife/game_sv_base.h"
 #include "xrCore/Prof.h"
+#include "xrCore/Tuning.h"
 #include "object/frame_systems.h"
 #include "level/xms_level_dress.h"
 #include "xrEngine/FDemoPlay.h"
@@ -68,6 +69,17 @@
 extern CUISequencer* g_tutorial;
 extern CUISequencer* g_tutorial2;
 
+namespace
+{
+struct DemoPlay
+{
+    float speed;
+
+    void Read(const Tuning::Section& in) { in(speed, "speed"); }
+};
+const Tuning::Table<DemoPlay> g_demo_play{"engine_demo_play"};
+} // namespace
+
 CLevel::CLevel()
 {
     Objects.o_farewell(&CScriptBinder::tell_of_farewells);
@@ -93,6 +105,7 @@ CLevel::CLevel()
 CLevel::~CLevel()
 {
     GEnv.Sound->drop_states();
+    g_scene_hud_fov = 0.f;
     AiTrace::on_level_unload();
     VoxelGame::OnLevelUnload();
     LevelAir::unload();
@@ -337,7 +350,7 @@ void CLevel::OnEvent(EVENT E, u64 P1, u64 /**P2**/)
         string_path RealName;
         xr_strcpy(RealName, name);
         xr_strcat(RealName, ".xrdemo");
-        Cameras().AddCamEffector(xr_new<CDemoPlay>(RealName, 1.3f, 0));
+        Cameras().AddCamEffector(xr_new<CDemoPlay>(RealName, g_demo_play->speed, 0));
     }
 }
 
@@ -391,11 +404,6 @@ float CLevel::GetGameTimeFactor()
 void CLevel::SetGameTimeFactor(const float fTimeFactor)
 {
     game->SetGameTimeFactor(fTimeFactor);
-}
-
-void CLevel::SetGameTimeFactor(ALife::_TIME_ID GameTime, const float fTimeFactor)
-{
-    game->SetGameTimeFactor(GameTime, fTimeFactor);
 }
 
 float CLevel::GetEnvironmentTimeFactor() const

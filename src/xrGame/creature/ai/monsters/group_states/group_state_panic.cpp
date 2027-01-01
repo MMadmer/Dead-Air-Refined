@@ -13,6 +13,7 @@
 #include "creature/ai/monsters/state.h"
 #include "creature/ai/monsters/state_defs.h"
 #include "creature/ai/monsters/state_tree.h"
+#include "creature/ai/monsters/states/monster_fear.h"
 
 std::span<const StateNode> CStateGroupPanic::tree()
 {
@@ -48,7 +49,7 @@ void CStateGroupPanic::setup_substates()
 
         data.action = ACT_STAND_IDLE;
         data.spec_params = ASP_STAND_SCARED;
-        data.time_out = 3000;
+        data.time_out = g_monster_fear->looks_back;
         data.sound_type = MonsterSound::eMonsterSoundPanic;
         data.sound_delay = object->db().m_dwAttackSndDelay;
 
@@ -67,7 +68,7 @@ void CStateGroupPanic::check_force_state()
             select_state(eStatePanic_Run);
             return;
         }
-        if (object->HitMemory.get_last_hit_time() + 5000 > Device.dwTimeGlobal)
+        if (object->HitMemory.get_last_hit_time() + g_monster_fear->hit_lately > Device.dwTimeGlobal)
         {
             select_state(eStatePanic_Run);
             return;

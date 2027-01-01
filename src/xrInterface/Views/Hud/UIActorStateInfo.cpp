@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Hud/UIActorStateInfo.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Hud/UIHudLook.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
@@ -16,8 +17,44 @@
 
 namespace
 {
+struct StateSigns
+{
+    std::array<float, 2> bleeding, radiation;
+    void Read(const Tuning::Section& in)
+    {
+        in(bleeding, "bleeding");
+        in(radiation, "radiation");
+    }
+};
+const Tuning::Table<StateSigns> g_state_signs{"engine_hud_signs"};
+
+struct StateBody
+{
+    float bleeds_from;
+    void Read(const Tuning::Section& in) { in(bleeds_from, "bleeds_from"); }
+};
+const Tuning::Table<StateBody> g_state_body{"engine_hud_body"};
+
+struct StateLook
+{
+    float sticks, dose_units;
+    int most;
+    std::array<shared_str, 4> dose_colors;
+    void Read(const Tuning::Section& in)
+    {
+        in(sticks, "sticks", 1.f);
+        in(most, "most");
+        in(dose_units, "dose_units");
+        in(dose_colors, "dose_colors");
+    }
+};
+const Tuning::Table<StateLook> g_state_look{"engine_hud_look_body"};
+
 // Of a bleeding and of a dose: 0 none, 1 to 3 how bad it is.
-int state_degree(float value) { return value <= EPS ? 0 : value < 0.35f ? 1 : value < 0.7f ? 2 : 3; }
+int state_degree(float value, const std::array<float, 2>& from)
+{
+    return value <= EPS ? 0 : value < from[0] ? 1 : value < from[1] ? 2 : 3;
+}
 } // namespace
 
 // One of them: a bar, a ring, an arrow, up to three icons, whichever the layout has, and the hint over it.
@@ -63,7 +100,7 @@ public:
         if (!m_icons[0])
             return;
         string32 text;
-        xr_sprintf(text, "%d", clampr(int(value * m_magnitude + 0.49f), 0, 99));
+        xr_sprintf(text, "%d", clampr(int(value * m_magnitude + 0.49f), 0, g_state_look->most));
         m_icons[0]->SetText(text);
     }
     void Bar(float value)
@@ -79,7 +116,7 @@ public:
     // A bar in whole sticks; without one an arrow and a number.
     void Shield(float value)
     {
-        constexpr float sticks = 31.f;
+        const float sticks = g_state_look->sticks;
         if (m_bar)
             m_bar->SetProgressPos(std::floor(value * sticks) / sticks);
         else
@@ -177,8 +214,8 @@ void ui_actor_state_wnd::init_from_xml(CUIXml& xml, pcstr path)
     m_binder.Bind(body.health, [this](float health) { m_health->Bar(health); });
     m_binder.Bind(body.bleeding, [this](float bleeding)
     {
-        m_health->Icon(bleeding > 0.01f ? 1 : 0);
-        m_bleeding->Icon(state_degree(bleeding));
+        m_health->Icon(bleeding > g_state_body->bleeds_from ? 1 : 0);
+        m_bleeding->Icon(state_degree(bleeding, g_state_signs->bleeding));
     });
     m_binder.Bind(body.dose, this, &ui_actor_state_wnd::ShowDose);
     m_binder.Bind(body.armor, [this](float condition) { m_armor->Bar(condition); });
@@ -209,19 +246,19 @@ void ui_actor_state_wnd::RoomForEffects(const bool room)
 // The dose is told only when it is measured: its hint the number, in the colour of the sign, and when.
 void ui_actor_state_wnd::ShowDose(const ui::BodyDose& dose)
 {
-    const int degree = state_degree(dose.value);
+    const int degree = state_degree(dose.value, g_state_signs->radiation);
     m_radiation->Icon(degree);
     if (dose.value < 0.f)
     {
         m_radiation->set_hint_text_ST("st_da_measured_dose_none");
         return;
     }
-    constexpr pcstr colors[] = {"good", "good", "warn", "bad"};
-    const u32 color = ui::hud_look::Color(colors[degree]);
+    const u32 color = ui::hud_look::Color(g_state_look->dose_colors[size_t(degree)].c_str());
     string64 open;
     xr_sprintf(open, "%%c[255,%u,%u,%u]", color_get_R(color), color_get_G(color), color_get_B(color));
     string512 hint;
-    xr_sprintf(hint, StringTable().translate("st_da_measured_dose_hint").c_str(), open, iFloor(dose.value * 10000.f), "%c[default]",
+    xr_sprintf(hint, StringTable().translate("st_da_measured_dose_hint").c_str(), open,
+        iFloor(dose.value * g_state_look->dose_units), "%c[default]",
         dose.when.c_str());
     m_radiation->set_hint_text(hint);
 }

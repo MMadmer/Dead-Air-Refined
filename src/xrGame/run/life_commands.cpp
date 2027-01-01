@@ -17,6 +17,7 @@
 #include "run/life_stories.h"
 #include "script/life_script.h"
 
+#include "xrCore/Tuning.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
 #include "xrLife/Names.h"
@@ -26,6 +27,7 @@
 #include "xrUICore/UIQuads.h"
 #include "xrUICore/ui_base.h"
 
+#include <array>
 #include <cmath>
 
 namespace LifeCommands
@@ -465,21 +467,17 @@ void faction(const pcstr args)
 
 // ---- life_decisions, life_check, life_days, life_facts, life_stories ------------------------------------------------
 
-constexpr pcstr decision_names[]{"squad_turn", "squad_goal", "may_go", "how_good", "place_turn", "job", "road",
-    "online_border", "place_owner", "far_fight", "emission", "news", "sale_of_people", "task_target"};
-static_assert(std::size(decision_names) == size_t(LifeDecisions::Decision::Count));
-
 void decisions(pcstr)
 {
     if (!world_or_word())
         return;
-    for (size_t i = 0; i < std::size(decision_names); ++i)
+    for (size_t i = 0; i < size_t(LifeDecisions::Decision::Count); ++i)
     {
         const auto decision = LifeDecisions::Decision(i);
         if (LifeDecisions::HeldByScript(decision))
-            Msg("- %s: a script, %s", decision_names[i], LifeDecisions::Holder(decision));
+            Msg("- %s: a script, %s", LifeDecisions::NameOf(decision), LifeDecisions::Holder(decision));
         else
-            Msg("- %s: the life", decision_names[i]);
+            Msg("- %s: the life", LifeDecisions::NameOf(decision));
     }
     const LifeGame::Costs costs = LifeGame::Cost();
     Msg("- milliseconds of a frame: facts %.3f, acts %.3f, scripts %.3f; of the last job %.2f; %u wait, %u jobs",
@@ -568,11 +566,52 @@ void stories(pcstr)
 
 constexpr pcstr map_name = "life_map";
 
+struct Look
+{
+    using Color = std::array<u32, 3>;
+    Fvector2 shade;
+    Color blood, way_of_nobody, place_of_nobody, company_frame_color;
+    u32 way_opacity, death_opacity, death_fades_by, place_opacity, place_of_nobody_opacity;
+    u32 fear_opacity, fear_opacity_more, goal_opacity;
+    Time deaths_shown;
+    float death_size, base_size, place_size, fear_frame, company_frame, company_size, beasts_size;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(shade, "shade", 0.f, 1.f);
+        in(blood, "blood", 0, 255);
+        in(way_opacity, "way_opacity", 0, 255);
+        in(way_of_nobody, "way_of_nobody", 0, 255);
+        in(deaths_shown, "deaths_shown", 1, 100);
+        deaths_shown *= life::day;
+        in(death_opacity, "death_opacity", 0, 255);
+        in(death_fades_by, "death_fades_by", 0, death_opacity);
+        in(death_size, "death_size");
+        in(base_size, "base_size");
+        in(place_size, "place_size");
+        in(place_opacity, "place_opacity", 0, 255);
+        in(place_of_nobody, "place_of_nobody", 0, 255);
+        in(place_of_nobody_opacity, "place_of_nobody_opacity", 0, 255);
+        in(fear_frame, "fear_frame");
+        in(fear_opacity, "fear_opacity", 0, 255);
+        in(fear_opacity_more, "fear_opacity_more", 0, 255 - fear_opacity);
+        in(company_frame, "company_frame");
+        in(company_frame_color, "company_frame_color", 0, 255);
+        in(company_size, "company_size");
+        in(beasts_size, "beasts_size");
+        in(goal_opacity, "goal_opacity", 0, 255);
+    }
+};
+const Tuning::Table<Look> g_look{"engine_life_map"};
+
+u32 colour_of(const Look::Color& color, const u32 alpha) { return color_rgba(color[0], color[1], color[2], alpha); }
+
 // The same one is always the same colour, whatever a module names it.
 u32 colour_of(const xr_string& name, const u32 alpha)
 {
     const u32 mark = crc32(name.c_str(), u32(name.size()));
-    const float hue = float(mark % 360) / 60.f, shade = 0.75f + float(mark >> 16 & 0xff) / 1020.f;
+    const float hue = float(mark % 360) / 60.f, darkest = g_look->shade.x, lightest = g_look->shade.y;
+    const float shade = darkest + float(mark >> 16 & 0xff) / (255.f / (lightest - darkest));
     const auto channel = [&](const float shift) {
         const float at = std::fmod(hue + shift, 6.f);
         return u32(255.f * shade * clampr(std::fabs(at - 3.f) - 1.f, 0.f, 1.f));
@@ -631,14 +670,15 @@ class Overlay final : public CUIWindow
                 continue;
             const Index level = map.vertices[from].level;
             const Index region = level < map.levels.size() ? map.levels[level].region : none;
-            const u32 color =
-                region < map.regions.size() ? colour_of(map.regions[region].name, 90) : color_rgba(150, 150, 150, 90);
+            const u32 color = region < map.regions.size() ? colour_of(map.regions[region].name, g_look->way_opacity)
+                                                          : colour_of(g_look->way_of_nobody, g_look->way_opacity);
             for (const life::Edge& edge : map.ways(from))
                 if (edge.to > from && to_screen(world, edge.to, b))
                     line(a, b, color);
         }
         const life::State& s = *world.state;
-        constexpr Time shown = 2 * life::day;
+        const Time shown = g_look->deaths_shown;
+        const float size = g_look->death_size;
         for (auto entry = s.journal.rbegin(); entry != s.journal.rend() && life::since(s.now, entry->time) < shown;
             ++entry)
         {
@@ -647,9 +687,10 @@ class Overlay final : public CUIWindow
                     entry->kind != life::EntryKind::Robbed) ||
                 !to_screen(world, entry->vertex, at))
                 continue;
-            const u32 color = color_rgba(255, 40, 30, 255 - 200 * life::since(s.now, entry->time) / shown);
-            line(Fvector2().set(at.x - 5.f, at.y - 5.f), Fvector2().set(at.x + 5.f, at.y + 5.f), color);
-            line(Fvector2().set(at.x - 5.f, at.y + 5.f), Fvector2().set(at.x + 5.f, at.y - 5.f), color);
+            const u32 color = colour_of(g_look->blood,
+                g_look->death_opacity - g_look->death_fades_by * life::since(s.now, entry->time) / shown);
+            line(Fvector2().set(at.x - size, at.y - size), Fvector2().set(at.x + size, at.y + size), color);
+            line(Fvector2().set(at.x - size, at.y + size), Fvector2().set(at.x + size, at.y - size), color);
         }
     }
 
@@ -665,12 +706,15 @@ class Overlay final : public CUIWindow
                 continue;
             const u8 owner = world.state->places[i].owner;
             const s32 fear = life::read::fear(*world.state, *world.rules, i, world.state->now);
-            const float half = at_place.kinds & life::Kinds::Base ? 7.f : 4.f;
+            const float half = at_place.kinds & life::Kinds::Base ? g_look->base_size : g_look->place_size;
             if (fear > 0)
-                square(quads, at, half + 3.f, color_rgba(255, 40, 30, u32(std::min(fear, 1000)) * 200 / 1000 + 40));
+                square(quads, at, half + g_look->fear_frame,
+                    colour_of(g_look->blood,
+                        u32(std::min(fear, 1000)) * g_look->fear_opacity_more / 1000 + g_look->fear_opacity));
             square(quads, at, half,
-                owner < world.rules->communities.size() ? colour_of(world.rules->communities[owner].name, 230)
-                                                        : color_rgba(120, 120, 120, 200));
+                owner < world.rules->communities.size()
+                    ? colour_of(world.rules->communities[owner].name, g_look->place_opacity)
+                    : colour_of(g_look->place_of_nobody, g_look->place_of_nobody_opacity));
         }
     }
 
@@ -695,11 +739,11 @@ class Overlay final : public CUIWindow
             Fvector2 at, to;
             if (!to_screen(map.vertices[where.from].level, position.x, position.z, at))
                 continue;
-            square(quads, at, 3.f, color_rgba(0, 0, 0, 255));
-            square(quads, at, beasts ? 1.f : 2.f, color);
+            square(quads, at, g_look->company_frame, colour_of(g_look->company_frame_color, 255));
+            square(quads, at, beasts ? g_look->beasts_size : g_look->company_size, color);
             if (company.way == life::Way::Walks && company.goal < map.places.size())
                 if (const life::Place& goal = map.places[company.goal]; to_screen(goal.level, goal.x, goal.z, to))
-                    line(at, to, subst_alpha(color, 140));
+                    line(at, to, subst_alpha(color, g_look->goal_opacity));
         }
     }
 
@@ -766,7 +810,8 @@ void map(pcstr)
         }
     global->AttachChild(xr_new<Overlay>(*window));
     Msg("* life_map: on. Ways in the colours of their regions, places in those of their owners, red round the feared");
-    Msg("  ones, companies with a line to their goal, red crosses where people died or were robbed within two days");
+    Msg("  ones, companies with a line to their goal, red crosses where people died or were robbed within %u days",
+        g_look->deaths_shown / life::day);
 }
 
 // ---- the commands ---------------------------------------------------------------------------------------------------

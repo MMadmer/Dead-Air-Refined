@@ -1,0 +1,134 @@
+; The windows of things: the bag, the trade, a container, the workbench, the card of a thing and things side by side.
+
+[engine_item_windows]
+as_new = 0.99                 ; of the whole condition: a thing over it is not repaired
+hand_patience = 1000          ; milliseconds a window waits for a moved thing to arrive before it shows what there is
+body_bone = bip01_spine       ; whose armour is the armour of an outfit
+head_bone = bip01_head        ; the same of a helmet, and of an outfit with a hood
+; The properties of the upgrades: of which less is better, and of which more is. Nothing is told of any other.
+better_low = prop_recoil, prop_weight, prop_weightoutfit
+better_high = prop_reliability, prop_bullet_speed, prop_rpm, prop_dispersion, prop_inertion, prop_ammo_size, prop_armor, prop_damage, prop_durability, prop_restore_bleeding, prop_restore_health, prop_power, prop_tonnage, prop_electro, prop_thermo, prop_radio, prop_chem, prop_psy, prop_artefact
+
+[engine_inventory_window]
+deeds_kept = 4                ; the last deeds of the player a window may yet play a sound and a motion for
+written_every = 300           ; milliseconds: what nothing told the window of is read so often
+weight_parts = 10             ; of a kilogram, a weight is shown by: 10 are tenths
+reach = 3                     ; metres: a trade or a workshop ends when its owner is farther than that
+; What is said of using a thing whose section does not say it (default_use_text): these are drunk, these are eaten, the rest
+; is used.
+drunk = vodka, energy_drink
+eaten = bread, kolbasa, conserva
+
+; What holds the addon of a worn weapon may break as the addon comes off: when a roll is over the condition.
+[engine_addon_mounts]
+worst_condition = 0.2         ; a weapon in a worse one is taken for it
+breaks_over = 0, 0.9          ; the least and the most of the roll
+
+[engine_container_window]
+written_every = 100           ; milliseconds
+
+; The picture of what lies in a container, over the picture of the container that names no place for it (the lower right corner).
+[engine_thing_inside]
+share = 0.5                   ; of the container's picture
+
+; The rows the modules add to the menu of a thing.
+[engine_item_menu]
+rows_most = 16                ; for one thing, of all modules together
+
+; The buttons over a grid: the things put together and cut, and the grid laid out again.
+[engine_grid_tools]
+settle_frames = 3             ; frames nothing has left the grid for, before it is laid out again
+give_up_after = 3000          ; milliseconds: it is laid out then, whatever has not left it
+
+; The filter of the bag the things of a kind are under: weapons, armour, food, medicine, artefacts, misc. Every other kind
+; is under misc.
+[engine_item_filters]
+artefact = artefacts
+food = food
+medicine = medicine
+outfit = armour
+helmet = armour
+backpack = armour
+weapon = weapons
+knife = weapons
+ammo = weapons
+grenade = weapons
+addon = weapons
+
+[engine_item_card]
+worn_from = 0.66, 0.33        ; the condition over which the bar is of a good colour, and of the colour of a warning
+fouling_told = 0.5            ; the fouling of a weapon from which it is called light
+fouling_heavy = 0.85          ; and from which heavy
+; What is a weapon by its class alone.
+no_weapons = wpn_addon_silencer, wpn_binoc, mp_wpn_binoc
+; What carries through an emission.
+survives_surge = drug_anabiotic
+; The signs of the headings of a description, in the order they are looked for. The string st_item_heads_<sign> lists the
+; headings of each.
+heading_signs = rifle, pistol, shield, gear, warning
+
+; Things side by side. Which rows a kind has and what they weigh stands in dead_air_x64_item_compare.ltx.
+[engine_item_compare]
+equal_within = 0.005          ; of the best of a row: so near to it is the best as well
+unlisted_part = 0.5           ; the importance of a part of a weapon [item_compare_parts] does not name
+unlisted_state = 0.5          ; the badness of a state [item_compare_fault_states] does not name
+lightest = 0.05               ; kilograms: in the price of a kilogram a thing weighs no less
+endurance_share = 0.1         ; of the condition: the endurance of a weapon is the shots that take it
+
+; What a row shows when its line does not say it: which value is better (high, low), its format, and what it is multiplied by.
+[engine_item_compare_rows]
+condition = high, pct, 1
+weight = low, kg, 1
+price = high, money, 1
+price_per_kg = high, money, 1
+uses = high, int, 1
+damage = high, num, 100
+damage_heavy = high, num, 100
+rpm = high, int, 1
+accuracy = low, deg, 1
+recoil = low, deg, 1
+handling = low, num, 1
+aim_time = low, sec, 1
+mag_size = high, int, 1
+bullet_speed = high, mps, 1
+endurance = high, int, 1
+misfire = low, pct, 1
+fouled = low, faults, 1
+deformed = low, faults, 1
+broken = low, faults, 1
+addons = high, int, 1
+mounts = high, int, 1
+upgrades = high, int, 1
+ammo_cost = low, money, 1
+armor = high, pct, 1
+artefact_slots = high, int, 1
+carry = high, kg, 1
+power_loss = low, num, 1
+night_vision = high, yes, 1
+restore_health = high, num, 100
+restore_power = high, num, 100
+restore_bleeding = high, num, 100
+restore_satiety = high, num, 100
+restore_radiation = low, num, 100
+rounds = high, int, 1
+round_cost = low, money, 1
+
+; How many digits stand behind the point in each format.
+[engine_item_compare_digits]
+pct = 0                       ; per cent
+kg = 2                        ; kilograms
+sec = 2                       ; seconds
+mps = 0                       ; metres a second
+deg = 2                       ; degrees
+small_money = 1               ; of a sum under small_money_under; a greater one has none
+small_money_under = 10        ; of the currency
+num_from = 100, 10, 0.1       ; the amounts from which a number has the digits of the first three of `num`; under them, the last
+num = 0, 1, 2, 3              ; a plain number, by its amount
+
+[engine_workbench]
+; The points of a scheme were marked on large pictures: so much larger than in its icon is a thing there.
+weapon_larger = 1.17          ; times
+helmet_larger = 1.4           ; times
+; The sheets of large pictures the icon of a section is cut out of (upgr_icon_x and the rest).
+weapon_sheet = ui\ui_actor_weapons
+armour_sheet = ui\ui_actor_armor

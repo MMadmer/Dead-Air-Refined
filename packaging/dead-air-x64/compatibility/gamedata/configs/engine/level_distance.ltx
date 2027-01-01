@@ -1,0 +1,12 @@
+; The static geometry of a level: how far its pieces are drawn. A piece of a lesser volume than one of the row is drawn as far
+; as the number under it; the largest have no such end. The setting r__optimize_static_geom takes the pair of rows.
+
+[engine_level_distance]
+low_volume = 10, 100, 500, 2500, 7000 ; cubic metres of the sphere round a piece
+low_distance = 150, 200, 250, 350, 400 ; metres
+medium_volume = 25, 200, 1000, 2500, 7000
+medium_distance = 50, 150, 200, 300, 400
+high_volume = 50, 400, 1500, 5000, 20000
+high_distance = 50, 150, 200, 300, 350
+view_angle = 67               ; degrees; a narrower view draws as much farther
+leap = 8                      ; metres in a frame; past it the camera was moved, and the pieces change without a fade

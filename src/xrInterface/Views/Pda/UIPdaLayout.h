@@ -137,7 +137,7 @@ private:
     CUIPdaWnd& m_pda;
     xr_string m_id, m_title, m_module;
     shared_str m_tab;
-    Fvector2 m_canvas{960.f, 680.f};
+    Fvector2 m_canvas;
     Fvector2 m_scale{1.f, 1.f};
     bool m_noise{true}, m_close{true};
     xr_vector<SItem> m_read; // until the windows are made

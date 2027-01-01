@@ -3,6 +3,7 @@
 #include <atomic>
 
 #include "FBasicVisual.h"
+#include "xrCore/Tuning.h"
 
 struct FSlideWindowItem;
 
@@ -18,6 +19,14 @@ struct FTreeVisualInstanceData
     Fvector4 vectors[FTreeVisualInstanceVectorCount];
 };
 static_assert(sizeof(FTreeVisualInstanceData) == FTreeVisualInstanceVectorCount * sizeof(Fvector4));
+
+struct LevelTrees
+{
+    float light;
+
+    void Read(const Tuning::Section& in) { in(light, "light"); }
+};
+inline const Tuning::Table<LevelTrees> g_level_trees{"engine_level_trees"};
 
 // The static lighting of one tree visual as loaded (before ps_r__Tree_SBC): rgb + hemi, and sun.
 struct FTreeVisualColors

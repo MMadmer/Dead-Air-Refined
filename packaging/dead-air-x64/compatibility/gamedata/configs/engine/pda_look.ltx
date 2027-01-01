@@ -1,0 +1,93 @@
+; How the pages of the PDA look and answer, where their layouts do not say. Lengths are units of the screen, 1024 by 768;
+; a name with $ is a colour of the theme of the interface, #RRGGBB or #RRGGBBAA is taken as well.
+
+[engine_pda_look]
+page_away = 500               ; milliseconds a page is not drawn before its rows of the keys are taken back: longer than any frame
+sheet_gap = 8                 ; units between a sheet and what it is about, and from the edges of the page
+sign_stroke = 1.8             ; units: the stroke of a tick and of a cross
+
+; The canvas of a module that has the whole PDA to itself, in the middle of the glass of the device.
+[engine_pda_glass]
+width = 1.52                  ; of the height of the glass: a wider one is covered as far as this
+
+; An attitude: the colour of its words, and the look of its sign in the theme.
+[engine_pda_attitudes]
+friend_colour = $good         ; a friend
+neutral_colour = $warn        ; nothing between the two
+enemy_colour = $bad           ; an enemy
+none_colour = $screen_dim     ; no attitude at all
+friend_sign = attitude_friend
+neutral_sign = attitude_neutral
+enemy_sign = attitude_enemy
+
+; The war of the factions.
+[engine_pda_war]
+states_centre = 511           ; units: the middle of the row of states, where the layout (xcenter) does not say
+words_gap = 8                 ; units between the target and the words about it
+bonus_colour = $good          ; a bonus the faction has
+bonus_empty = 70              ; of 255: how solid a bonus is that the faction does not have
+
+; The messages.
+[engine_pda_news]
+name_gap = 5                  ; units between the time and the name that goes on after it
+sign_gap = 10                 ; units between the name and the sign of the faction
+
+; The ranks and the deeds of the player.
+[engine_pda_ranks]
+faction_gap = 10              ; units between a caption of the card of the faction and its value
+money_gap = 10                ; units between the caption of the money and the sum
+deed_gap = 5                  ; units between the caption of a deed and its number, in a layout without a place for the number
+card_room = 30                ; units a card of a rank is higher than its words
+
+; The relations of the factions and the companions.
+[engine_pda_relations]
+squad_colours = $warn, $pad_blue, $pad_pink, $pad_green, $pad_red, $pad_yellow ; of the stars of the leaders, a squad after a squad
+calm_colour = $screen_dim     ; the number and the sign of two factions with nothing between them
+calm_size = 0.35              ; of the sign: the dot of two factions with nothing between them
+calm_alpha = 140              ; of 255: how solid that dot is
+columns_least = 3             ; cards of companions beside each other at least
+
+; A list of rows.
+[engine_pda_rows]
+double_click = 400            ; milliseconds between the two clicks of a double one
+row_height = 40               ; units: a row not seen yet, where the layout (row_height) does not say
+bar_width = 5                 ; units: the bar of the scrolling, where the layout (bar_width) does not say
+bar_grip = 2                  ; widths of the bar from the edge the cursor takes it within
+thumb_least = 16              ; units: the slider of the bar is no shorter
+step_most = 0.5               ; of the height of the list: a turn of the wheel goes no farther
+
+; The list of the tasks and of their steps.
+[engine_pda_tasks]
+story_sign = ui_inGame2_PDA_icon_Primary_mission ; the picture of a task of the story
+side_sign = ui_inGame2_PDA_icon_Secondary_mission ; and of any other
+done_colour = $good           ; the sign of a step that is done
+failed_colour = $bad          ; that has failed
+current_colour = $accent      ; that is to be done now
+ahead_colour = $screen_dim    ; that comes later
+words_colour = $screen_dim    ; the words of a step
+words_colour_current = $screen_ink ; of the one that is to be done now
+step_height = 16              ; units: the line of a step, where the layout (height) does not say
+step_indent = 32              ; units from the edge to the words of a step, in a layout older than the steps
+step_sign = 9                 ; units: the side of its sign there
+step_sign_gap = 4             ; units between the sign and the words there
+hidden_alpha = 115            ; of 255: how solid the picture of a place is that is not shown on the map
+hint_wait = 700               ; milliseconds the cursor rests on a line before its card is shown
+
+; The followed task over the map.
+[engine_pda_followed_task]
+hint_wait = 500               ; milliseconds the cursor rests on it before its card is shown, where the layout (hint_wt) does not say
+step_gap = 12                 ; units between the name, the sign and the step, where the layout (gap) does not say
+name_most = 0.6               ; of the room: the name of the task takes no more beside its step
+
+; A companion of the player: of what colour his health is.
+[engine_pda_companions]
+well = 70                     ; per cent: with more he is well
+badly = 30                    ; per cent: with less he is in danger
+
+; An achievement: a row is as high as its words.
+[engine_pda_achievements]
+margin = 30                   ; over the words and under them
+
+; A line of the deeds of the player: a row is as high as its name.
+[engine_pda_deeds]
+margin = 3                    ; under the name

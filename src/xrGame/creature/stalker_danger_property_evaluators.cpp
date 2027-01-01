@@ -33,6 +33,7 @@
 #include "creature/movement_manager.h"
 #include "base/property_storage.h"
 #include "base/alife_space.h"
+#include "creature/stalker_data.h"
 
 using namespace StalkerDecisionSpace;
 
@@ -168,14 +169,16 @@ _value_type CStalkerPropertyEvaluatorDangerUnknownCoverActual::evaluate()
     Fvector position = object().memory().danger().selected()->position();
     for (;;)
     {
-        object().m_ce_best->setup(position, 10.f, 170.f, 10.f);
-        point = ai().cover_manager().best_cover(
-            m_cover_selection_position, 10.f, *object().m_ce_best, CStalkerMovementRestrictor(m_object, true, false));
+        object().m_ce_best->setup(
+            position, g_stalker_cover->enemy_nearest, g_stalker_cover->enemy_farthest, g_stalker_cover->enemy_nearest);
+        point = ai().cover_manager().best_cover(m_cover_selection_position, g_stalker_cover->around, *object().m_ce_best,
+            CStalkerMovementRestrictor(m_object, true, false));
         if (!point)
         {
-            object().m_ce_best->setup(position, 10.f, 170.f, 10.f);
-            point = ai().cover_manager().best_cover(m_cover_selection_position, 30.f, *object().m_ce_best,
-                CStalkerMovementRestrictor(m_object, true, false));
+            object().m_ce_best->setup(
+                position, g_stalker_cover->enemy_nearest, g_stalker_cover->enemy_farthest, g_stalker_cover->enemy_nearest);
+            point = ai().cover_manager().best_cover(m_cover_selection_position, g_stalker_cover->farther_around,
+                *object().m_ce_best, CStalkerMovementRestrictor(m_object, true, false));
         }
 
         if (!first_time)
@@ -187,7 +190,8 @@ _value_type CStalkerPropertyEvaluatorDangerUnknownCoverActual::evaluate()
             break;
         }
 
-        if (last_cover && point && (point->position().distance_to_sqr(last_cover->position()) <= 1.f))
+        if (last_cover && point &&
+            point->position().distance_to_sqr(last_cover->position()) <= _sqr(g_stalker_danger->same_cover_within))
         {
             point = last_cover;
             result = true;

@@ -8,7 +8,6 @@ private:
     float end_disp;
     float start_time;
     float current_disp;
-    static float const default_inertion;
 
 public:
     CFireDispertionController();

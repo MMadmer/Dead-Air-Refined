@@ -15,6 +15,7 @@
 #include "base/section_reader.h"
 
 #include "xrCore/Animation/Bone.hpp"
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_collide_form.h"
 #include "xrPhysics/PHUpdateObject.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -33,12 +34,56 @@ namespace anomaly
 {
 namespace
 {
+// configs\engine\anomalies.ltx
+struct Forces
+{
+    float strike_aside, mire_speed;
+    u32 dose_every, dose_most;
+    float weightless_lift;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(strike_aside, "strike_aside", 0.f);
+        in(mire_speed, "mire_speed");
+        in(dose_every, "dose_every", 1);
+        in(dose_most, "dose_most");
+        in(weightless_lift, "weightless_lift");
+    }
+};
+const Tuning::Table<Forces> g_forces{"engine_anomaly_forces"};
+
+struct Whirling
+{
+    float player_core;
+    u32 lets_go_after;
+    float tears_player_at, rest_lift;
+    float air_seen, air_radius, air_strength;
+    Fvector2 air_strength_bounds;
+    float air_rise, air_fall;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(player_core, "player_core");
+        in(lets_go_after, "lets_go_after");
+        in(tears_player_at, "tears_player_at");
+        in(rest_lift, "rest_lift");
+        in(air_seen, "air_seen");
+        in(air_radius, "air_radius");
+        in(air_strength, "air_strength");
+        in(air_strength_bounds, "air_strength_bounds");
+        in(air_rise, "air_rise");
+        in(air_fall, "air_fall");
+    }
+};
+const Tuning::Table<Whirling> g_whirling{"engine_anomaly_whirl"};
+
 // Up and aside.
 Fvector burst_direction()
 {
-    const float x = ::Random.randF(-.5f, .5f);
+    const float aside = g_forces->strike_aside;
+    const float x = ::Random.randF(-aside, aside);
     const float y = ::Random.randF(.0f, 1.f);
-    const float z = ::Random.randF(-.5f, .5f);
+    const float z = ::Random.randF(-aside, aside);
     return Fvector{x, y, z}.normalize();
 }
 
@@ -154,10 +199,11 @@ struct MireDef
     MireDef(const CInifile& ini, const shared_str& section)
     {
         const SectionReader read(ini, section);
+        speed = g_forces->mire_speed;
         read(speed, "max_velocity_in_zone");
     }
 
-    float speed{ 1.f }; // m/s, the highest one has inside
+    float speed; // m/s, the highest one has inside
 };
 
 class Mire final : public Overgrowth, private CPHUpdateObject
@@ -205,6 +251,7 @@ struct WhirlDef
         read(lift, "throw_in_impulse");
         read(draw, "throw_in_impulse_alive");
         read(core, "blowout_radius_percent");
+        player_core = g_whirling->player_core;
         read(player_core, "actor_blowout_radius_percent");
         read(height, "tele_height");
         read(holds, "time_to_tele");
@@ -220,7 +267,7 @@ struct WhirlDef
     float lift{}; // the strength it holds bodies with in a blowout
     float draw{}; // m/s, what it gives a creature toward its middle in a step
     float core{}; // the share of the radius inside which the blowout strikes
-    float player_core{ 0.5f };
+    float player_core;
     float height{}; // m over the middle, where bodies are held
     u32 holds{}; // ms, how long the things lying in it hang in the air between the blowouts, and lie again
     u32 rests{};
@@ -304,8 +351,7 @@ public:
 private:
     void seize(Contact& contact)
     {
-        constexpr u32 until_let_go = 100000;
-        m_hold.activate(contact.body, m_def->lift, m_def->height, until_let_go);
+        m_hold.activate(contact.body, m_def->lift, m_def->height, g_whirling->lets_go_after);
     }
 
     void draw_or_throw(Contact& contact, bool bursts, const Steps& steps)
@@ -334,7 +380,7 @@ private:
         if (!contact.creature || !contact.creature->g_Alive())
             return;
         // It tears a creature all the while it draws it in; the player only when little is left of him.
-        if (!player || contact.creature->GetfHealth() <= 0.10f)
+        if (!player || contact.creature->GetfHealth() <= g_whirling->tears_player_at)
             for (u32 step = 0; step < steps.whole(); ++step)
                 zone.HitBody(*contact.body, inward, zone.Power(distance, zone.Radius()), 0.f, zone.GetHitType());
         if (CPHMovementControl* movement = movement_of(contact))
@@ -365,7 +411,7 @@ private:
 
         m_hangs = 0;
         things(false, [&](CPhysicsShellHolder& body, const shared_str& particles) {
-            m_hold.activate(&body, 0.1f, m_def->height, m_def->holds);
+            m_hold.activate(&body, g_whirling->rest_lift, m_def->height, m_def->holds);
             mark(body, particles, zone.ID());
         });
     }
@@ -373,19 +419,19 @@ private:
     // Until it bursts; the burst itself throws the air out.
     void move_air(const Slice& slice) const
     {
-        constexpr float seen = 120.f;
+        const Whirling& whirl = *g_whirling;
         const std::optional<float>& strength = zone.kind().air;
         if (!strength || slice.till >= zone.kind().burst ||
-            zone.Position().distance_to_sqr(Device.vCameraPosition) > _sqr(seen))
+            zone.Position().distance_to_sqr(Device.vCameraPosition) > _sqr(whirl.air_seen))
             return;
         env::WindSource air;
         air.shape = env::WindSource::Shape::vortex;
         air.pos = zone.Position();
-        air.radius = 1.5f * zone.Radius();
+        air.radius = whirl.air_radius * zone.Radius();
         air.height = zone.Radius();
-        air.strength = clampr(*strength * 2.f, 0.4f, 1.f);
-        air.rise = 0.3f;
-        air.fall = 0.2f;
+        air.strength = clampr(*strength * whirl.air_strength, whirl.air_strength_bounds.x, whirl.air_strength_bounds.y);
+        air.rise = whirl.air_rise;
+        air.fall = whirl.air_fall;
         env::services().wind.Hold(zone.ID() + 1u, air);
     }
 
@@ -405,8 +451,7 @@ public:
 
     void run(const Slice& slice, const Steps&) override
     {
-        // An anomaly that seldom bursts still gives no more than three portions at once.
-        constexpr u32 period = 100, most = 3;
+        const u32 period = g_forces->dose_every, most = g_forces->dose_most;
         if (slice.phase != Phase::Blowout || !slice.has(zone.kind().burst))
             return;
         each(zone.Contacts(), [&](Contact& contact) {
@@ -442,7 +487,7 @@ public:
     // What was asleep or was handed to physics since has its weight back. A thing without weight is borne up as well.
     void run(const Slice&, const Steps& steps) override
     {
-        constexpr float lift = 0.1f; // kg * m/s, in a step
+        const float lift = g_forces->weightless_lift;
         for (Contact& contact : zone.Contacts())
         {
             weigh(contact, false);
@@ -459,22 +504,19 @@ private:
         return shell && shell->isActive() ? shell : nullptr;
     }
 
-    static void weigh(Contact& contact, bool weight)
+    void weigh(const Contact& contact, bool weight) const
     {
         if (!contact.body || contact.object->getDestroy() || (contact.ignored && !weight))
             return;
         if (CPhysicsShell* const shell = shell_of(contact))
         {
-            shell->set_ApplyByGravity(weight);
+            shell->set_ApplyByGravity(weight, this);
             return;
         }
         if (contact.dead)
             return;
         if (CPHMovementControl* movement = movement_of(contact))
-        {
-            movement->SetApplyGravity(weight);
-            movement->SetForcedPhysicsControl(!weight);
-        }
+            movement->SetApplyGravity(weight, this);
     }
 };
 } // namespace

@@ -7,8 +7,24 @@
 #include "SoundRender_Core.h"
 #include "SoundTypes.h"
 
+#include "xrCore/Tuning.h"
+
 namespace
 {
+// configs\engine\sound_playing.ltx
+struct SoundMusicData
+{
+    float fade, aside, ahead;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fade, "fade", .001f);
+        in(aside, "aside");
+        in(ahead, "ahead");
+    }
+};
+const Tuning::Table<SoundMusicData> g_sound_music{"engine_sound_music"};
+
 constexpr double RETRY = 1.; // seconds after a track that could not be played
 } // namespace
 
@@ -70,10 +86,11 @@ void SoundMusic::play(SoundMusicQueue&& queue)
         return;
     }
     for (Deck& deck : m_decks)
-        deck.leave(FADE);
+        deck.leave(g_sound_music->fade);
     // Whoever fades out for another list already makes room at once.
     if (!free_deck())
-        std::ranges::min_element(m_decks, {}, [](const Deck& deck) { return deck.voices[0].fade(); })->leave(SoundVoice::FADE);
+        std::ranges::min_element(m_decks, {}, [](const Deck& deck) { return deck.voices[0].fade(); })
+            ->leave(g_sound_voices->fade);
     m_current = m_next = nullptr;
     m_queue = std::move(queue);
     m_picked = NONE;
@@ -85,7 +102,7 @@ void SoundMusic::stop()
 {
     m_wanted = false;
     for (Deck& deck : m_decks)
-        deck.leave(FADE);
+        deck.leave(g_sound_music->fade);
 }
 
 void SoundMusic::resume()
@@ -178,7 +195,7 @@ void SoundMusic::begin(Deck& deck, const SoundMusicQueue::Track& track, double n
         if (track.sounds[1])
         {
             state.beside = track.sounds[1 - i];
-            state.position = { i ? .5f : -.5f, 0.f, .3f };
+            state.position = { i ? g_sound_music->aside : -g_sound_music->aside, 0.f, g_sound_music->ahead };
         }
         deck.voices[i].start(state, due);
         // It ends by itself.

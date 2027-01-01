@@ -16,6 +16,7 @@
 #include "creature/action_planner_script.h"
 #include "base/property_storage.h"
 #include "xrEngine/ObjectRef.h"
+#include "creature/smart_cover_data.h"
 
 namespace smart_cover
 {
@@ -68,7 +69,7 @@ target_fire::target_fire(animation_planner* object, LPCSTR name,
 void target_fire::initialize()
 {
     if (this->m_object->m_object->agent_manager().enemy().several_enemies())
-        set_inertia_time(6000 + ::Random.randI(3000));
+        set_inertia_time(::Random.randI(g_smart_cover->fires_for.x, g_smart_cover->fires_for.y));
     else
         set_inertia_time(0);
 
@@ -90,7 +91,7 @@ void target_fire::execute()
         CWeapon* weapon = smart_cast<CWeapon*>(this->m_object->m_object->m_best_item_to_kill.get());
         if (weapon)
         {
-            if (weapon->GetAmmoElapsed() <= weapon->GetAmmoMagSize() / 6)
+            if (weapon->GetAmmoElapsed() <= weapon->GetAmmoMagSize() / g_smart_cover->rounds_left)
                 return;
         }
     }

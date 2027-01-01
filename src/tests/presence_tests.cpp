@@ -39,7 +39,7 @@ TEST(presence, only_a_strong_wind_pushes)
 TEST(presence, a_body_the_air_may_not_push_is_not_pushed)
 {
     constexpr float chest = 1.2f;
-    env::WindFrame wind;
+    env::WindFrame wind = env::StillAir();
     CHECK(!presence::may_push(wind, {}));
 
     int calm = 0, windy = 0;
@@ -75,7 +75,7 @@ TEST(presence, a_blast_pushes_in_a_calm)
     env::WindSources sources;
     Device.fTimeGlobal = 50.f;
     sources.Submit(source);
-    env::WindFrame wind;
+    env::WindFrame wind = env::StillAir();
     sources.Pack(50.2f, {0.f, 0.f, 0.f}, wind.sources);
     CHECK(presence::may_push(wind, {14.4f, 1.f, 10.f}));
     CHECK(!presence::may_push(wind, {40.f, 1.f, 10.f}));
@@ -110,7 +110,7 @@ TEST(rumble, a_blast_shakes_on_and_dies_away)
     CHECK(!rumble.next(0.f));
 
     const PadShake first = rumble.begin({.heavy = 0.1f, .light = 10.f, .seconds = 2.f}, 5.f);
-    CHECK(first.heavy == 0.1f && first.light == 10.f && first.seconds == BlastRumble::stroke);
+    CHECK(first.heavy == 0.1f && first.light == 10.f && first.seconds == 0.3f);
     CHECK(!rumble.next(5.1f));
 
     float now = 5.25f, before = 1.f;
@@ -122,7 +122,7 @@ TEST(rumble, a_blast_shakes_on_and_dies_away)
         if (!shake)
             return;
         CHECK_NEAR(shake->light, 1.f - (now - 5.f) / 2.f, 1e-3f);
-        CHECK(shake->light < before && shake->seconds > BlastRumble::every, "stroke %d", strokes);
+        CHECK(shake->light < before && shake->seconds > 0.2f, "stroke %d", strokes);
         CHECK(!rumble.next(now + 0.1f), "stroke %d", strokes);
         before = shake->light;
     }

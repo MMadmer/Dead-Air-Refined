@@ -5,6 +5,8 @@
 
 #include "da_season.h"
 
+#include "xrCore/Tuning.h"
+
 // Snow of the season (docs/dead-air/SNOW.md): the level bake (xrGame, da_snow_bake.cpp), the snow
 // constants of this frame, the deformer stamps and the precipitation phase. xrEngine owns the storage;
 // the renderer only reads it.
@@ -65,7 +67,7 @@ struct SSnowFrame
     Fvector4 fall{};        // snowfall now (m/h of fresh snow), refill rate (m/s), air temperature (C), unused
     Fvector4 ice{};         // still water ice, flowing water ice, snow cover on ice, snow depth on ice (m)
     Fvector4 albedo_open{}, albedo_road{}, albedo_trees{}; // linear rgb, w unused
-    float grass_visible = 1.f; // saturate((0.9 - cover_open) / 0.6): 0 = not a single blade
+    float grass_visible = 1.f; // by the open ground's cover (SDaWinter): 0 = not a single blade
     float mean_depth = 0.f;    // level-mean depth (m): 0 = every snow pass is skipped
     bool active = false;       // any snow anywhere this frame
 };
@@ -149,12 +151,26 @@ void da_precip_rate(float density, float liquid, float drift, float& rain_mmh, f
 
 // ---- Additions of the WORLD stage (docs/dead-air/WINTER.md) ---------------------------------------
 
-// Calendar winter, 1 Dec .. 28 Feb (decision D1): not a single grass blade, roads fully covered and
-// compacted, precipitation falls as snow only.
+// Calendar winter, 1 Dec .. 28 Feb (decision D1, configs\engine\seasons.ltx): not a single grass blade, roads fully
+// covered and compacted, precipitation falls as snow only.
+struct SDaWinter
+{
+    float from, to, cover_open, grass_fades;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(from, "from");
+        in(to, "to");
+        in(cover_open, "cover_open", 0.f, 1.f);
+        in(grass_fades, "grass_fades", EPS);
+    }
+};
+inline const Tuning::Table<SDaWinter> g_da_winter{"engine_season_winter"};
+
 inline bool da_snow_winter_window(float day)
 {
     const float d = da_season_wrap(day);
-    return d >= 334.f || d < 59.f;
+    return d >= g_da_winter->from || d < g_da_winter->to;
 }
 
 // Class order of every per-class vector: open, under trees, road, drift.
@@ -173,7 +189,7 @@ enum : u32
 struct SSnowTargets
 {
     DaSeasonCurve cover[da_snow_classes], depth[da_snow_classes];
-    float cap = 0.536f;
+    float cap = 0.f;
 
     float cover_at(u32 c, float day) const
     {
@@ -181,7 +197,7 @@ struct SSnowTargets
         if (da_snow_winter_window(day))
         {
             if (c == da_snow_open)
-                v = std::max(v, 0.9f);
+                v = std::max(v, g_da_winter->cover_open);
             // Under the crowns the snow lies thinner, never bare: a deciduous wood is snowed over whole in
             // midwinter (bare tree wells drew brown discs round every trunk).
             else if (c == da_snow_road || c == da_snow_trees)

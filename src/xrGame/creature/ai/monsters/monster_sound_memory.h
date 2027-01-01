@@ -31,11 +31,6 @@ enum TSoundDangerValue {
     NONE_DANGEROUS_SOUND
 };
 
-#define FACTOR_SOUND_TYPE int(8)
-#define FACTOR_DISTANCE int(1)
-#define FACTOR_DELTA_TIME int(2)
-#define FACTOR_SOUND_POWER int(50)
-
 struct SoundElem
 {
     ObjectRef<const IGameObject> who;
@@ -65,13 +60,7 @@ struct SoundElem
     }
     TSoundDangerValue ConvertSoundType(ESoundTypes stype);
 
-    void CalcValue(TTime cur_time, const Fvector& cur_pos)
-    {
-        value = FACTOR_SOUND_TYPE * u32(NONE_DANGEROUS_SOUND - WEAPON_SHOOTING) -
-            iFloor(FACTOR_DISTANCE * cur_pos.distance_to(position)) -
-            FACTOR_DELTA_TIME * iFloor(float((cur_time - time) / 1000)) + FACTOR_SOUND_POWER * iFloor(power);
-    }
-
+    void CalcValue(TTime cur_time, const Fvector& cur_pos);
 };
 
 class CMonsterSoundMemory

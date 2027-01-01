@@ -38,12 +38,12 @@ struct GlowEmitter
     shared_str track; // of colours; without one it is of the colour below
     Fcolor color{ 1.f, 1.f, 1.f, 1.f };
     float range{};
-    float range_spread{ 0.25f };
+    float range_spread{};
     bool shadow{ true };
     bool volumetric{};
     bool wide{}; // with a fainter light round it, which stands for what the walls throw back
     std::optional<bool> fire; // it flickers as an open fire does; the class of the zone says when the section does not
-    float fire_size{ 0.6f }; // m, the bed of that fire: it sets how fast the flame puffs
+    float fire_size{}; // m, the bed of that fire: it sets how fast the flame puffs
     Beam beam;
 };
 
@@ -112,9 +112,6 @@ struct Births
 // anomalies does to a body has a definition of its own (Kernels.h).
 struct Archetype
 {
-    // Whose radius is less is a small body.
-    static constexpr float small_body = 0.6f;
-
     Archetype(const CInifile& ini, const shared_str& section);
 
     std::optional<Force> force; // in place of the one its class has
@@ -133,7 +130,7 @@ struct Archetype
     u32 answers_small_for{ endless };
     u32 marks_for{ endless };
 
-    ALife::EHitType hit_type{ ALife::eHitTypeWound };
+    ALife::EHitType hit_type;
     std::optional<float> power; // in place of the one the level gives
     float attenuation{ 1.f };
     float reach{ 1.f }; // of the radius of its shape

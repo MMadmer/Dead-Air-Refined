@@ -9,6 +9,7 @@
 
 #include "da_light_volumes.h"
 #include "da_air_lamps.h"
+#include "da_lamp_light.h"
 #include "da_vrs.h"
 #include "da_retro_draw.h"
 #include "da_rt.h"
@@ -117,7 +118,7 @@ bool ensure_resources()
     static CBlender_da_lv blender;
     g.shader.create(&blender, "r2" DELIMITER "da_light_volume");
     // The stock spot's projector where a lamp names none (s_accum_spot).
-    g.default_projector.create("lights" DELIMITER "lights_spot01");
+    g.default_projector.create(g_lamp_light->beam_picture.c_str());
 
     gvk::BufferDesc desc{};
     desc.ByteWidth = kMaxLights * sizeof(DaLvLight);
@@ -212,7 +213,7 @@ DaLvLight make_record(const EffectLight& light)
     DaLvLight r{};
     Fvector p;
     Device.mView.transform_tiny(p, light.place);
-    const float reach = light.range * .95f;
+    const float reach = light.range * g_lamp_light->reach;
     r.pos.set(p.x, p.y, p.z, 1.f / (reach * reach));
     r.color.set(light.color.x, light.color.y, light.color.z, u_diffuse2s(light.color.x, light.color.y, light.color.z));
     r.dir.x = light.falloff - 1.f;
@@ -238,14 +239,13 @@ DaLvLight make_record(light* L, u32 type, u32 flags, bool lod)
     DaLvLight r{};
     Fvector p;
     Device.mView.transform_tiny(p, L->position);
-    const float R = L->range * .95f;
+    const float R = L->range * g_lamp_light->reach;
     r.pos.set(p.x, p.y, p.z, 1.f / (R * R));
 
     Fvector c{ L->color.r, L->color.g, L->color.b };
     if (lod)
         c.mul(L->get_LOD());
-    // The stock cookies held the highlight's share in alpha, 0.85 of the light's.
-    r.color.set(c.x, c.y, c.z, u_diffuse2s(c) * (beam != TorchBeam::none ? .85f : 1.f));
+    r.color.set(c.x, c.y, c.z, u_diffuse2s(c) * (beam != TorchBeam::none ? g_lamp_light->torch_highlight : 1.f));
 
     Fvector d;
     Device.mView.transform_dir(d, L->direction);

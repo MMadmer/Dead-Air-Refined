@@ -9,6 +9,7 @@
 class CAI_Stalker;
 class CEntityAlive;
 class CInventoryItem;
+class CSE_ALifeOnlineOfflineGroup;
 
 namespace DaAi
 {
@@ -92,10 +93,9 @@ struct Range
     float hi{};
 };
 
-// One resolved profile. The initial values are the compiled-in defaults that apply when even [ai_profile_default]
-// is missing; lanes read profiles only through this struct. A key is read from the first section of the chain that
-// has it: [ai_profile_by_character] match (+_r<band>), ai_profile_<community>_r<band>, ai_profile_<community>,
-// ai_profile_default_r<band>, ai_profile_default.
+// One resolved profile; lanes read profiles only through this struct. A key is read from the first section of the chain
+// that has it: [ai_profile_by_character] match (+_r<band>), ai_profile_<community>_r<band>, ai_profile_<community>,
+// ai_profile_default_r<band>, ai_profile_default; what even the last one does not say, [engine_npc_profile] does.
 struct Profile
 {
     static constexpr size_t max_chain = 6;
@@ -106,69 +106,69 @@ struct Profile
     float rank_scale{1.f}; // [ai_rank_scale] of the rank name, already applied to react_ms and settle_s
 
     // perception
-    Range react_ms{700.f, 1000.f};
-    float react_idle_ms{0.f};
-    float settle_s{1.f};
-    float hear_skill{.5f};
-    float aim_head{.15f};
-    float lead_error{.4f};
-    float light_discipline{.5f};
+    Range react_ms{};
+    float react_idle_ms{};
+    float settle_s{};
+    float hear_skill{};
+    float aim_head{};
+    float lead_error{};
+    float light_discipline{};
 
     // comms
-    float radio_chance[4]{.2f, .2f, .3f, .4f}; // by band R1..R4
-    float radio_leader_bonus{.2f};
+    float radio_chance[4]{}; // by band R1..R4
+    float radio_leader_bonus{};
     u8 hq_relay{}; // 0 = none, else the minimum band of an HQ relay
-    Range hq_delay_s{60.f, 120.f};
-    Voice voice{Voice::automatic};
-    u8 gestures{3}; // minimum band, 0 = never
+    Range hq_delay_s{};
+    Voice voice{};
+    u8 gestures{}; // minimum band, 0 = never
     bool pda{};
-    Range decide_ms{400.f, 900.f};
-    Range understand_ms{300.f, 700.f};
-    bool callouts{true};
+    Range decide_ms{};
+    Range understand_ms{};
+    bool callouts{};
 
     // tactics
-    float aggr{.5f};
+    float aggr{};
     // aggression while the known strength ratio is at least winning_ratio; an empty ltx value follows aggr
-    float aggr_winning{.5f};
-    float winning_ratio{1.5f};
-    float cover{.7f};
-    float flank{.3f};
-    float supp{.3f};
-    float supp_window_s{3.f};
-    float gren{.2f};
-    float peek{.7f}; // an empty ltx value follows cover
+    float aggr_winning{};
+    float winning_ratio{};
+    float cover{};
+    float flank{};
+    float supp{};
+    float supp_window_s{};
+    float gren{};
+    float peek{}; // an empty ltx value follows cover
     bool bounding{};
     bool fire_on_order{};
     // caught in the open by an enemy this close who sees it: return fire before moving to cover (0 = cover first)
     float return_fire_m{};
     // the ordered flanker fires at what it sees on the move (else it holds its fire until it reaches the cover)
     bool flank_fire{};
-    u32 roles{(1u << u32(Role::count)) - 1}; // bit per Role
+    u32 roles{}; // bit per Role
     // grenade_issue = item, count, chance: count grenades at spawn plus one more with chance (empty = none)
     shared_str grenade_item;
     u32 grenade_count{};
     float grenade_chance{};
 
     // morale
-    float courage{.5f};
-    float break_cas{.45f};
-    float break_ratio{.5f};
-    float leader_dead{-.1f};
-    RoutStyle rout_style{RoutStyle::orderly};
-    float surrender{0.f};
-    float recover_s{30.f};
+    float courage{};
+    float break_cas{};
+    float break_ratio{};
+    float leader_dead{};
+    RoutStyle rout_style{};
+    float surrender{};
+    float recover_s{};
     bool fanatic{};
-    float stamina{.6f};
+    float stamina{};
 
     // search
     // no own sighting and no newer heard or told estimate this long: the ambush chain hands over to the search
     // (negative = never, the stock chain alone)
-    float search_delay_s{8.f};
-    float search_s{90.f};
-    SearchStyle search_style{SearchStyle::single};
-    Investigate investigate{Investigate::single};
+    float search_delay_s{};
+    float search_s{};
+    SearchStyle search_style{};
+    Investigate investigate{};
     bool quiet_search{};
-    Range giveup_stagger_s{4.f, 12.f};
+    Range giveup_stagger_s{};
 
     bool has_role(Role role) const { return (roles >> u32(role)) & 1u; }
 };
@@ -181,12 +181,33 @@ const Profile& default_profile();
 // buffer is reused by the next call.
 pcstr profile_value(const CAI_Stalker& npc, pcstr key);
 
-// Resolution at spawn and on reload / community change (fills NpcState::profile and band).
+// Resolution at spawn and on reload / change of community or rank (fills NpcState::profile and band).
 void resolve_profile(CAI_Stalker& npc);
 void invalidate_profile(CAI_Stalker& npc);
 
-// Rank band 1..4 of a rank value ([game_relations] rating -> [ai_rank_bands]).
+// Rank band 1..4 of a rank value ([game_relations] rating -> [ai_rank_bands]), and of a rank or a person nobody knows.
 u8 band_of_rank(int rank);
+u8 unknown_band();
+
+// Who leads of several of a squad (C22): the one the life of the world has at its head, and where it names none of them,
+// the highest band, then the highest rank, then the lowest id. Whoever looks for a leader says himself which members he
+// asks.
+class LeaderChoice
+{
+public:
+    explicit LeaderChoice(u16 squad);
+    void Consider(u16 id, int rank);
+    u16 Id() const { return m_id; } // u16(-1): nobody was considered
+
+private:
+    u16 m_named; // by the life, u16(-1): nobody
+    u16 m_id{u16(-1)};
+    u8 m_band{};
+    int m_rank{};
+};
+// The leader of a squad as a whole: of everybody alive in it, online or offline. u16(-1): it has no people.
+u16 leader_of(const CSE_ALifeOnlineOfflineGroup& squad);
+
 // crc32 of the NPC's section name: the key of its trait record (AIT1).
 u32 section_crc(const CAI_Stalker& npc);
 

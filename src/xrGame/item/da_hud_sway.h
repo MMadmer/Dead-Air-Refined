@@ -36,8 +36,8 @@ struct hud_body
 // How the hands come after a turn of the view.
 struct hud_follow
 {
-    float speed{5.f}; // shares of the delay made up in a second
-    float reach{-0.05f}; // metres for a whole length of delay
+    float speed{}; // shares of the delay made up in a second
+    float reach{}; // metres for a whole length of delay
 };
 
 // What a frame asks of the hands, whatever they hold.

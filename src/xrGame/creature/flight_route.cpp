@@ -3,6 +3,7 @@
 #include "StdAfx.h"
 
 #include "creature/flight_route.h"
+#include "creature/road_user.h"
 
 #include "object/frame_systems.h"
 #include "object/GameObject.h"
@@ -17,12 +18,25 @@
 
 namespace
 {
-// Another goal is heard at once.
-constexpr Nav::Patience NoWayRests{.failures = 1, .rest = 5000, .of_the_question = true};
-constexpr u32 LookAgain = 1000; // ms
+struct FlightSearches
+{
+    u32 no_way_rest, look_again;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(no_way_rest, "no_way_rest");
+        in(look_again, "look_again");
+    }
+};
+const Tuning::Table<FlightSearches> g_flight_searches{"engine_flight"};
 } // namespace
 
-CFlightRoute::CFlightRoute() : Agent(GameFrame::paths, NoWayRests), m_pursuit(LookAgain) {}
+// Another goal is heard at once.
+CFlightRoute::CFlightRoute()
+    : Agent(GameFrame::paths, {.failures = 1, .rest = g_flight_searches->no_way_rest, .of_the_question = true}),
+      m_pursuit(g_flight_searches->look_again)
+{
+}
 
 CFlightRoute::~CFlightRoute() { land(); }
 
@@ -106,13 +120,13 @@ Fvector CFlightRoute::pass_others(const Place& place, const Fvector& aim, const 
     {
         const float its_radius = flight->m_space->body().radius;
         // Nobody minds what is far smaller.
-        if (flight == this || its_radius < radius / 4.f || others.size() == most)
+        if (flight == this || its_radius < radius / g_passing->far_smaller || others.size() == most)
             continue;
         const auto& [position, velocity] = flight->m_place;
         const Fvector now = Fvector().mad(position, velocity, Device.fTimeGlobal - flight->m_place_time);
         // Whoever is at the very place it flies to does not keep it from there.
-        if (now.distance_to(goal) >= 1.5f * (radius + its_radius))
-            others.push_back({now, velocity, its_radius, radius >= its_radius / 4.f});
+        if (now.distance_to(goal) >= g_passing->at_goal * (radius + its_radius))
+            others.push_back({now, velocity, its_radius, radius >= its_radius / g_passing->far_smaller});
     }
     return Nav::evade(*m_space, {place.position, place.velocity, radius}, aim, {others.begin(), others.end()});
 }

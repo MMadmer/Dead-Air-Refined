@@ -71,9 +71,6 @@ private:
         bool placed{};
     };
 
-    // The window is off the picture so many frames before it is taken: what is gathered over frames has gathered.
-    static constexpr u32 frames_before_shot = 5, frames_after_shot = 2;
-
     float& value(Row row);
     [[nodiscard]] u32 choices(Row row) const;
     void set(Row row, float value);

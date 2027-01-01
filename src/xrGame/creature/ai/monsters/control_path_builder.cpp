@@ -260,10 +260,8 @@ bool CControlPathBuilder::get_node_in_radius(
 
 void CControlPathBuilder::make_inactual()
 {
-    // switch once
-    enable_movement(!enabled());
-    // switch twice
-    enable_movement(!enabled());
+    if (!enabled())
+        look_where_it_stands();
 }
 
 extern CActor* g_actor;

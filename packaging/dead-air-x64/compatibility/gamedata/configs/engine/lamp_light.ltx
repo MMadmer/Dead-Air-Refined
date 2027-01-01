@@ -1,0 +1,16 @@
+; How the lamps light, the same for every surface, for the air and for the traced shadows.
+
+[engine_lamp_light]
+reach = 0.95                         ; share of a lamp's range its light reaches
+torch_highlight = 0.85               ; share of a torch's light in its highlights
+beam_picture = lights\lights_spot01  ; texture a spot casts that names none
+least_fixture = 0.1                  ; metres around a lamp where nothing hides its glow
+
+; Which lamps around the camera the particles, the water and the other blended surfaces are lit by: the strongest.
+[engine_lamp_list]
+least_range = 0.05        ; metres, a lamp of no more is left out
+least_brightness = 0.001  ; a lamp of no more is left out
+nearest = 0.5             ; of its range, the least distance a lamp is weighed by
+still_move = 0.01         ; metres a frame up to which a lamp stands still and its light in the air is kept
+still_turn = 0.99996      ; cosine of a turn a frame, the same: half a degree
+still_light = 0.15        ; share of its brightness a flicker may take in a frame, the same

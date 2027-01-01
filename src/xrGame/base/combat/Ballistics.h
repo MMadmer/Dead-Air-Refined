@@ -6,10 +6,45 @@
 #pragma once
 
 #include "xrCore/xrCore.h"
+#include "xrCore/Tuning.h"
 
 namespace combat
 {
-// A direction around `ahead`: the angle is normally distributed, its deviation is 0.418 of `dispersion`, and never exceeds
+// configs\engine\bullet_flight.ltx, as the one below.
+struct FlightRules
+{
+    float fall_margin; // seconds
+    float chord_error; // how far a chord may lie from its arc, in metres
+    float spread_deviations, spread_narrowing;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fall_margin, "fall_margin");
+        in(chord_error, "chord_error", EPS);
+        in(spread_deviations, "spread_deviations", EPS_L);
+        in(spread_narrowing, "spread_narrowing", EPS_L);
+    }
+};
+inline const Tuning::Table<FlightRules> g_flight{"engine_bullet_flight"};
+
+struct StrikeRules
+{
+    float bounce_spread; // degrees
+    Fvector2 bounce_along;
+    float bend_most; // degrees
+    float sheet_thickness; // what a sheet holds a bullet for, in metres of its material
+
+    void Read(const Tuning::Section& in)
+    {
+        in(bounce_spread, "bounce_spread");
+        in(bounce_along, "bounce_along", -1.f, 1.f);
+        in(bend_most, "bend_most", 0.f, 89.f);
+        in(sheet_thickness, "sheet_thickness");
+    }
+};
+inline const Tuning::Table<StrikeRules> g_strikes{"engine_bullet_strikes"};
+
+// A direction around `ahead`: the angle is normally distributed, its deviation is a share of `dispersion`, and it never exceeds
 // `dispersion` (radians). `ahead` is a unit vector.
 Fvector scatter(const Fvector& ahead, float dispersion, RandomStream& random);
 
@@ -48,10 +83,7 @@ struct Chord
     float time_at(float distance) const;
 };
 
-// How far a chord may lie from its arc, in metres.
-constexpr float chord_error = 0.1f;
-
-// The longest chord from `begin` that ends no later than `end`, is no longer than `reach` and keeps to chord_error.
+// The longest chord from `begin` that ends no later than `end`, is no longer than `reach` and lies as near the arc as it has to.
 Chord chord(const Flight& flight, float begin, float end, float reach);
 
 // What a bullet is to the things it meets.
@@ -111,7 +143,4 @@ Strike leave(const Bullet& bullet, const Strike& entry, float density, float thi
 
 // The direction of a bullet that has got through something: it bends by the more, the more of its speed it has lost.
 Fvector bend(const Fvector& direction, float speed_before, float speed_after, RandomStream& random);
-
-// What a sheet holds a bullet for, in metres of its material.
-constexpr float sheet_thickness = 0.02f;
 } // namespace combat

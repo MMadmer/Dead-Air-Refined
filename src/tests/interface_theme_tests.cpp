@@ -94,6 +94,10 @@ TEST(interface_theme, the_players_own_seed_lies_over_a_palette)
     CHECK(colour("accent") == steel && !UITheme::SeedChosen("accent"));
     UITheme::ChoosePalette("nobody_made_it");
     CHECK(colour("accent") != 0);
+    // The choice waits for the module that brings it.
+    CHECK(!xr_strcmp(UITheme::Palette(), "ash") && !xr_strcmp(UITheme::ChosenPalette(), "nobody_made_it"));
+    UITheme::ChoosePalette("");
+    CHECK(!xr_strcmp(UITheme::ChosenPalette(), "ash"));
 }
 
 TEST(interface_theme, a_look_is_of_the_theme_and_its_states_follow_it)

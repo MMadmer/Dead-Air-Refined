@@ -8,6 +8,7 @@
 #include "Handle.h"
 #include "Troupe.h"
 
+#include "xrCore/Tuning.h"
 #include "xrCore/_plane.h"
 
 #include <array>
@@ -35,10 +36,21 @@ struct Start
     std::shared_ptr<const Body> body; // what it is on
 };
 
-// Whose eyes the effects are played for.
-// How far behind a volume its shadow is looked for in sight, metres.
-constexpr float shadow_reach = 100.f;
+// configs\engine\effects.ltx
+struct SightRules
+{
+    float fades_over;   // the last share of the way, over which an effect disappears
+    float shadow_reach; // metres behind a volume its shadow is looked for in sight
 
+    void Read(const Tuning::Section& in)
+    {
+        in(fades_over, "fades_over", EPS);
+        in(shadow_reach, "shadow_reach");
+    }
+};
+inline const Tuning::Table<SightRules> g_effect_sight{"engine_effects_sight"};
+
+// Whose eyes the effects are played for.
 struct Viewer
 {
     Fvector position{}, forward{0, 0, 1}, up{0, 1, 0}, right{1, 0, 0};
@@ -116,9 +128,6 @@ public:
     using Find = std::function<std::shared_ptr<const Effect>(std::string_view name)>;
 
 private:
-    static constexpr u32 most_ticks = 4;    // of one instance in a frame
-    static constexpr u32 warm_ticks = 256; // of one that begins as if it had been there for long
-
     struct Slot
     {
         Troupe* troupe = nullptr;

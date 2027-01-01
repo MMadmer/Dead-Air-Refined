@@ -48,6 +48,10 @@ renderers are removed. The documents of its features are in `render-features/`.
     instances get no implicit layer but NVIDIA's (`VK_LOADER_LAYERS_DISABLE`): an overlay's layer (RTSS, OBS) locks itself
     and calls the loader while the game's swap chain is made, the loader locks itself and calls the layer while an
     instance is made, and the two threads waited for each other for ever.
+- **OBS**: its installer registers a capture layer that loads itself into every program that draws with Vulkan, whether OBS
+  runs or not. While OBS is not running it is left out of the game (`Platform::leave_idle_capture_out`, before the library
+  of Vulkan is loaded, by the layer's own switch `DISABLE_VULKAN_OBS_CAPTURE`): the switch stands for the whole process,
+  since NVIDIA's libraries make instances of their own. Game Capture of OBS therefore needs OBS started before the game.
 - **Frame generation**: AMD FSR frame generation through the same SDK and NVIDIA DLSS frame generation (2x to 6x)
   through Streamline (section 7).
 - **The FOV is vertical.** `Device.fFOV` is the vertical angle (`build_projection_HAT`, `_22 = cot(fov/2)`); it goes to
@@ -348,8 +352,8 @@ by pixel position convert through `tc * pos_decompression_params2.xy`.
   preset while the vectors are drawn.
 - Scale for the SDKs: FSR `motionVectorScale = (-0.5*renderW, +0.5*renderH)`; Streamline `mvecScale = (-0.5, +0.5)`,
   `cameraMotionIncluded = true`, `depthInverted = false`.
-- History reset: level load, a camera jump of more than 25 m in one frame (`da_camera_cut_distance`), menu → game,
-  a resolution or upscaler change.
+- History reset: level load, a camera jump of more than 25 m in one frame (`camera_cut` of
+  `engine_gathered_frames`), menu → game, a resolution or upscaler change.
 
 ### 5.5 Reactive mask
 
@@ -394,9 +398,10 @@ the game, at the next `vid_restart`. `r__upscale_sharpness`, `r__low_latency`, `
 (`r__detail_density`, `r__detail_height`, `r__detail_radius`) change with the next frame, without a `vid_restart`. The console of
 each feature is in its document (`render-features/`).
 
-A `vid_restart` makes the targets again only when a setting they are made from has changed since (the list in
-`PictureSettings.cpp`), whoever asks for it and whenever; otherwise it does nothing. The log's `*** RESET` line says what a reset
-was for and which settings had changed. No reset raises the loading screen. It keeps what the change does not touch:
+A `vid_restart` makes the targets again only when a setting they are made from has changed since (the window's in
+`PictureSettings.cpp`, the renderer's own in `CRender::SettingsMadeFrom`, which takes those of the shaders' options from the
+table the options are made of), whoever asks for it and whenever; otherwise it does nothing. The log's `*** RESET` line says what
+a reset was for and which settings had changed. No reset raises the loading screen. It keeps what the change does not touch:
 
 - buffers, textures, models, the grass, the water map, the adapted exposure;
 - the passes with their pipelines, but for the shaders whose sources name a macro of a changed setting
@@ -414,7 +419,7 @@ Key order: `dlss;dlssg;dlssg_max;dlssg_next;fsr;fsrfg;xess;hags;lowlat;rt;rt_tie
 | `dlss`, `dlssg`, `dlssg_max`, `dlssg_next` | DLSS Super Resolution / DLAA; DLSS frame generation; the frames it can generate per rendered one (1 = 2x, 5 = 6x); frame generation that starts with the next start of the game (section 7.1) |
 | `fsr`, `fsrfg`, `xess` | the FFX loader has an upscaling provider; FSR frame generation is registered and has a provider; XeSS runs on this adapter |
 | `hags` | hardware-accelerated GPU scheduling is on |
-| `lowlat` | the low latency mode: 2 with boost (Reflex), 1 on and off (Anti-Lag), 0 none (section 9) |
+| `lowlat` | the low latency mode: 2 with boost (Reflex), 1 on and off (section 9) |
 | `rt`, `rt_tier` | ray tracing is usable this session; 11 with ray queries, else 0 (`render-features/raytracing.md`) |
 | `vrs_tier`, `vrs_tile`, `vrs` | 2 with attachment shading rates, else 0; the rate image's texel size; variable rate shading runs (`render-features/vrs.md`) |
 | `sm` | the shader model as 60..69, the lower of 6.6 and DXC's; 50 without DXC |
@@ -586,13 +591,13 @@ objects and characters (the frame's skinned vertices, section 17), traced by inl
 ## 9. Low latency and async compute
 
 - **The low latency mode** (`r__low_latency`, Video > Screen; 1.7.0, `Deferred/da_low_latency.cpp`) is the player's
-  choice, on by default, with frame generation or without: the driver holds a frame before its input is read until
+  choice, on by default, with frame generation or without: a frame is held before its input is read until
   the card is about to run out of work, so no finished frame waits in a queue. The hold is at the frame's start
   (`IRender::FrameMarker::FrameStart`); the engine then takes in the window's events, so the input is the newest there
   is. The mode is one call of the driver and changes with the next frame: no device, chain or context is made again.
   The engine's limiters - `vid_fps_limit`, the display's rate under the plugin's vertical sync - stay the only ones:
-  neither driver is given a limit. A card with neither interface has the row disabled, with the reason in its hint; no
-  preset touches the choice.
+  neither driver is given a limit. The driver holds the frame where it has an interface for it, the engine where it has
+  none; no preset touches the choice.
 - **Reflex.** Streamline loads `sl.reflex` and `sl.pcl`, and the device asks for what they require
   (`VK_NV_low_latency2`, merged with DLSS's requirements). The layer's swap chain calls go through Streamline's
   interposer (the `deviceProc` of the device), so the Reflex plugin puts the latency mode on every chain
@@ -608,14 +613,23 @@ objects and characters (the frame's skinned vertices, section 17), traced by inl
 - **Anti-Lag.** With `VK_AMD_anti_lag` (the `antiLag` feature) `vkAntiLagUpdateAMD` is called before the frame's input
   is read and before its present, with the same frame index (`gvk::AntiLagUpdate`). Off hands the control back to
   AMD's driver and its own setting. The extension has no boost: On is all the row offers.
+- **The engine's own hold** (1.7.1; a GeForce without Reflex, a Radeon without the extension, Intel, any card of another
+  maker): after the late start (below) has waited for the card, the card begins with the last frame, and the new one waits on
+  for the shortest time the card needed for a frame in the last seconds, less the longest way from an input to the card
+  and 2 ms (`LateStart::hold`). It reaches the card just before that is done: the input is younger by up to a whole frame
+  more, and no frame is lost. It stands aside under frame generation, which paces its own.
 - **The late start**, with the mode or without and on any card (`Deferred/da_frame_pace.cpp`, `LateStart.h`). A frame
   may not draw before the card has finished the frame before the last. While a frame gets from its input to the card in
   2.5 ms less than the card needs for one - the main thread's work and what the recording thread takes longer than it,
   the longest of the last seconds -, the frame waits for that at its start, ahead of the input, and not ahead of the
   drawing: the input is younger by the time of the wait, up to a whole frame of the card, and no frame is lost,
-  because the card still has a frame to work on. Under 1.5 ms the wait goes back to the drawing. With `r__gpu_log N`
-  the log says `* [pace] cpu= tail= gpu= frame= ms late=`: the main thread's work, the recording thread's rest
-  (`gvk::FrameTail`), the card's work, and whether the wait is at the start.
+  because the card still has a frame to work on. Under 1.5 ms the wait goes back to the drawing. No wait passes for work
+  (1.7.1): the main thread's are left out wherever in the frame they are (`Hitches::waited`), and so is what the last
+  frame's present kept the recording thread from this one. Until then generated frames, whose present waits for the
+  display, hid some 10 ms of a frame in either, and the wait stayed ahead of the drawing. With `r__gpu_log N`
+  the log says `* [pace] cpu= tail= gpu= frame= ms late= hold=`: the main thread's work, the recording thread's rest
+  (`gvk::FrameTail`), the card's work, whether the wait is at the start, and the engine's own hold.
+  With `-no_streamline` a GeForce goes by the engine's hold as well.
 - **Async compute.** Every pass of the engine's own is recorded for the graphics queue at its place in the frame; the
   compute queue (`gvk::Queue::Compute`) is AMD FSR frame generation's alone. The DirectX 12 renderer of 1.5.0 ran GTAO
   and the ripple solver as jobs of a second queue: they did overlap the shadows and the G-buffer, and every variant
@@ -737,7 +751,7 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
 - **Texture streaming** (`Render/da_texture_stream.cpp`, `.h`): a world texture loads its tail - the mips whose larger
   side is at most 128 texels, a few kilobytes - and a pass that binds it asks for the chain its nearest draw needs. As
   the scene is gathered, every object drawn tells its textures its size on the screen (its bounding sphere over its
-  distance) and they want the mip that gives it the preset's texels a pixel (`kTexelsPerPixel`: four from Default on, the room an
+  distance) and they want the mip that gives it the preset's texels a pixel (`texels_per_pixel` of `configs\engine\texture_streaming.ltx`: four from Default on, the room an
   atlas or a stretched mapping needs, three on Low, two on Minimum);
   while the camera moves the distance is the least on the way it goes until a level asked for now has come
   (`CameraApproach`: one speed and one mean time of a load for all), so what a driver comes to is sharp when he is there -
@@ -1042,7 +1056,17 @@ passage from level to level uses the same dither. A model that goes back to the 
 **Tessellation** (`r4_enable_tessellation`; `tess.h`, `tess.hs`, `tess.ds`) splits the triangles of the models whose material
 asks for it. The most an edge may be split into is the model's (`triLOD`, up to 7, by its size on the screen); each edge is
 split by its own length there, one part for every eight pixels, so both triangles that share it split it alike and no
-crack opens. A triangle of a few pixels stays whole.
+crack opens. A triangle of a few pixels stays whole. What is drawn without a limit of its own, as the cluster hierarchy, whose
+draws hold many models, has the most (`R_LOD::set_LOD`): a limit of none would drop its triangles.
+
+- **The edges stay.** What lies beyond an edge of a triangle may have another picture, so the edges are not moved; within
+  the triangle the surface is rounded by the corners' normals (`TESS_PN`) and raised by the height map (`TESS_HM`).
+- **Flat sides stay flat.** The corner of a box has the mean of its sides for a normal, and a curve through it would blow the
+  sides up: a triangle that differs from its corners by 35 degrees takes no curve.
+- **A board keeps its thickness.** The relief, 7 cm from its deepest to its highest, goes both ways from the surface, about the mean
+  of its height map, and rises from an edge no steeper than one to three: what stood up at once would be a wall with the
+  picture stretched over it. Its level of detail is that of the distance between the points that are raised.
+- **The shadow is that of what is seen**: the shadow maps raise the surface by the same map.
 
 ## 20. Marks
 
@@ -1142,17 +1166,20 @@ player may move after it; both are saved.
 
 **Where the numbers are.** `xrRender_apply_preset` runs them in this order, when a preset is chosen and whenever the
 renderer comes up:
-1. `kEveryPreset` (`Deferred/xrRender_console.cpp`): what all presets have alike. A line of an older user.ltx does not
+1. `engine_quality_every` (`configs\engine\quality_presets.ltx`): what all presets have alike. A line of an older user.ltx does not
    stay - the three lower presets once switched the sun off;
 2. `rspec_minimum|low|default|high|extreme.ltx`: the settings a preset differs in and mods know. A file of a mod may name
    any command, what the first step set too;
-3. `kPresetLadder` in the same source, a row a setting with its five values, and the columns that lie with their modules:
-   the blades (`da_grass_blades.cpp`, GRASS.md), the trees and bushes (`da_trees.cpp`, TREES.md), the snow
+3. `configs\engine\quality_presets.ltx`: `engine_quality_presets`, a line a setting with its five values, and
+   `engine_quality_look`, the look every preset has (`kPresetLadder` and `kPresetLook` name the variable of each line), and
+   the columns that lie with their modules: the blades (`da_grass_blades.cpp`, GRASS.md), the trees and bushes (`da_trees.cpp`, TREES.md), the snow
    (`da_snow.cpp`, `da_ground.cpp`, SNOW.md), the prints (`da_prints.cpp`), the texture streaming
-   (`da_texture_stream.cpp`). These are never saved: a line of the console lasts until the next start.
+   (`da_texture_stream.cpp`). These are never saved: a line of the console lasts until the next start. They start as
+   Default has them, which is what the console gives as their defaults.
 
 `r__preset_kept` says whether what the file set still stands; the options page shows "own settings" when it does not.
-`gvk_shader_options.inl` names what each preset compiles its shaders with and changes with the ladder.
+`gvk_shader_options.inl` names what each preset compiles its shaders with and changes with the ladder: the suite `console`
+compares the two.
 
 | Setting | Minimum | Low | Default | High | Extreme |
 | --- | --- | --- | --- | --- | --- |
@@ -1203,7 +1230,7 @@ renderer comes up:
 The other columns of the snow, the prints and the grass stand in the documents of their modules.
 
 **What the memory follows.** Textures by `texture_lod`, which leaves out up to two mips and never goes under 512 texels on
-the larger side (`kKeptSide`, `Texture.cpp`), and by the streaming's texels a pixel; the plants' leaves, of which the card
+the larger side (`kept_side` of `[engine_surface_textures_detail]`), and by the streaming's texels a pixel; the plants' leaves, of which the card
 holds the preset's share alone; the sun's maps; the effects' buffers, which grow by a quarter; and the targets, which are
 there while their effect is on: the clouds' volume, the hands' shadow, the reflections, the occlusion's and the froxels'
 histories, the visor. A preset chosen in the game takes effect with `vid_restart`, which the page asks for; the leaves are

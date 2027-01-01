@@ -26,8 +26,14 @@ constexpr u32 kShapeFormat = gvk::FVF_XYZRHW | gvk::FVF_DIFFUSE | gvk::FVF_SPECU
 // The quads one call of the shared index buffer reaches (CRenderBase::CreateQuadIB).
 constexpr u32 kQuadsACall = 4 * 1024;
 
-// A surface not shown for so long gives its memory back.
-constexpr u32 kForgetMs = 60'000;
+// configs\engine\kept_memory.ltx.
+struct KeptWindows
+{
+    u32 after; // milliseconds a surface is not shown before it gives its memory back
+
+    void Read(const Tuning::Section& in) { in(after, "after"); }
+};
+const Tuning::Table<KeptWindows> g_kept_windows{"engine_kept_memory_windows"};
 
 // The elements of a stream as vertices, moved and tinted as their command is.
 FVF::TL* write(FVF::TL* to, const UIVertex* from, u32 count, const UIMotion& by)
@@ -455,7 +461,7 @@ u32 CUIRender::SurfaceDiffers(u32 surface) const
 void CUIRender::ForgetSurfaces()
 {
     for (const auto& surface : m_surfaces)
-        if (surface->whole && Device.dwTimeContinual - surface->shown_ms > kForgetMs)
+        if (surface->whole && Device.dwTimeContinual - surface->shown_ms > g_kept_windows->after)
             Empty(*surface);
 }
 

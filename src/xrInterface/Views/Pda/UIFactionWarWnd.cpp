@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Pda/UIFactionWarWnd.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrInterface/Views/Pda/UIWarState.h"
@@ -11,6 +12,24 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Windows/UIFrameLineWnd.h"
 #include "xrUICore/Windows/UIFrameWindow.h"
+
+namespace
+{
+struct PdaWarData
+{
+    float states_centre, words_gap;
+    shared_str bonus_colour;
+    u32 bonus_empty;
+    void Read(const Tuning::Section& in)
+    {
+        in(states_centre, "states_centre");
+        in(words_gap, "words_gap");
+        in(bonus_colour, "bonus_colour");
+        in(bonus_empty, "bonus_empty", 0, 255);
+    }
+};
+const Tuning::Table<PdaWarData> g_pda_war{"engine_pda_war"};
+} // namespace
 
 bool CUIFactionWarWnd::Init()
 {
@@ -37,7 +56,7 @@ bool CUIFactionWarWnd::Init()
 
     constexpr pcstr state_node = "static_vs_state";
     m_states_gap = xml.ReadAttribFlt(state_node, 0, "dx");
-    m_states_center = xml.ReadAttribFlt(state_node, 0, "xcenter", 511.f);
+    m_states_center = xml.ReadAttribFlt(state_node, 0, "xcenter", g_pda_war->states_centre);
     m_states_row = xr_new<CUIWindow>("War states parent");
     m_states_row->SetAutoDelete(true);
     AttachChild(m_states_row);
@@ -115,8 +134,8 @@ void CUIFactionWarWnd::ShowWar()
 
     m_target->SetText(our.target.c_str());
     m_target->AdjustHeightToText();
-    constexpr float gap = 8.f;
-    m_target_words->SetWndPos({m_target_words->GetWndPos().x, m_target->GetWndPos().y + m_target->GetHeight() + gap});
+    m_target_words->SetWndPos({m_target_words->GetWndPos().x,
+        m_target->GetWndPos().y + m_target->GetHeight() + g_pda_war->words_gap});
     m_target_words->SetText(our.target_words.c_str());
 
     const bool war = enemy.id.size() && our.members && our.name.size();
@@ -141,7 +160,8 @@ void CUIFactionWarWnd::ShowSide(const Side& side, const ui::FactionStanding& fac
     side.resource->SetRange(0.f, war.resource_most);
     side.resource->SetProgressPos(faction.resource);
     for (size_t i = 0; i < BonusMost; ++i)
-        side.bonus[i]->SetTextureColor(int(i) < faction.bonus ? pda::color("$good") : color_rgba(255, 255, 255, 70));
+        side.bonus[i]->SetTextureColor(int(i) < faction.bonus ? pda::color(g_pda_war->bonus_colour.c_str()) :
+                                                                color_rgba(255, 255, 255, g_pda_war->bonus_empty));
 }
 
 void CUIFactionWarWnd::ShowStates(const ui::FactionStanding& faction)

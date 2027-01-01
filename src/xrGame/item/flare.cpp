@@ -7,6 +7,23 @@
 #include "item/inventory_item.h"
 #include "object/ParticlesObject.h"
 #include "alife/xrServer_Object_Base.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct FlareRules
+{
+    float dropped_before; // seconds
+    shared_str flame; // a bone
+
+    void Read(const Tuning::Section& in)
+    {
+        in(dropped_before, "dropped_before");
+        in(flame, "flame");
+    }
+};
+const Tuning::Table<FlareRules> g_flare{"engine_flare"};
+} // namespace
 
 void CFlare::Load(LPCSTR section)
 {
@@ -114,7 +131,7 @@ void CFlare::UpdateCL()
             SwitchOff();
             return;
         }
-        if (_c + 2.0f > m_work_time_sec) // 2sec
+        if (_c + g_flare->dropped_before > m_work_time_sec)
         {
             DropFlare();
         }
@@ -140,7 +157,7 @@ void CFlare::FirePoint(Fvector& _fp)
     {
         _fp.set(0, 0, 0);
         IKinematics* K = smart_cast<IKinematics*>(Visual());
-        Fmatrix& fire_mat = K->LL_GetTransform(K->LL_BoneID("flare_point"));
+        Fmatrix& fire_mat = K->LL_GetTransform(K->LL_BoneID(g_flare->flame.c_str()));
         fire_mat.transform_tiny(_fp);
         XFORM().transform_tiny(_fp);
     }

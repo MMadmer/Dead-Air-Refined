@@ -26,6 +26,7 @@
 
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrEngine/da_snow_field.h"
+#include "xrEngine/da_snow_materials.h"
 #include "xrEngine/env/DrawnWater.h"
 #include "xrCDB/Frustum.h"
 
@@ -47,16 +48,54 @@ constexpr int k_step = 16;     // window texels per move
 constexpr int k_chunk = 32;    // texels per side of a raster work item (da_ground_raster.cs)
 constexpr int k_apron = 8;     // texels a raster change reaches through the resolve (DA_GR_AP, da_ground_resolve.cs)
 constexpr int k_edge = 8;      // texels at the window's edge whose neighbourhood is cut off
-constexpr float k_band = 4.f;  // metres over which the snow shaders blend into the level base
 constexpr float k_rail_cell = 4.f;
 
-struct WindowSize
+// configs\engine\snow_ground.ltx.
+constexpr u32 k_presets = 5;
+struct SnowGround
 {
-    u32 n;
-    float texel;
+    std::array<u32, k_presets> side;
+    std::array<float, k_presets> texel;
+    float blend;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(side, "side", 64, 4096);
+        for (u32& n : side)
+            n -= n % u32(k_step);
+        in(texel, "texel", 0.01f, 16.f);
+        in(blend, "blend", 0.01f);
+    }
 };
-// Presets 0..4: 512 @ 0.5 m, 512 @ 0.25 m, 512 @ 0.25 m, 1024 @ 0.25 m, 1024 @ 0.25 m.
-constexpr WindowSize k_sizes[5] = {{512, 0.5f}, {512, 0.25f}, {512, 0.25f}, {1024, 0.25f}, {1024, 0.25f}};
+const Tuning::Table<SnowGround> g_snow_ground{"engine_snow_ground"};
+
+struct SnowRoofs
+{
+    float edge_step, edge_reach, steepest, over_ground, corner_over_ground, cover_height, cover_from, snow_height;
+    int edge_segments;
+    u32 vertices;
+    float least_area, least_width, crease_cosine, most_creases;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(edge_step, "edge_step", 0.01f);
+        // (A step along an edge takes eight bits of a vertex's key.)
+        in(edge_segments, "edge_segments", 1, 254);
+        in(edge_reach, "edge_reach", 0.f, 8.f);
+        in(steepest, "steepest", 0.f, 1.f);
+        in(over_ground, "over_ground");
+        in(corner_over_ground, "corner_over_ground");
+        in(cover_height, "cover_height");
+        in(cover_from, "cover_from");
+        in(vertices, "vertices", 0, 64);
+        in(snow_height, "snow_height");
+        in(least_area, "least_area");
+        in(least_width, "least_width");
+        in(crease_cosine, "crease_cosine");
+        in(most_creases, "most_creases");
+    }
+};
+const Tuning::Table<SnowRoofs> g_snow_roofs{"engine_snow_roofs"};
 
 constexpr pcstr k_name_raw_solid = "$user$da_ground_raw_solid";
 constexpr pcstr k_name_raw_water = "$user$da_ground_raw_water";
@@ -147,20 +186,9 @@ bool in_list(const xr_string& list, pcstr name)
 }
 
 // [snow_bake] of dead_air_x64_seasons.ltx: material lists by GMLib name (docs/dead-air/SEASON_DATA.md).
-struct MaterialLists
+SDaSnowMaterials read_lists()
 {
-    xr_string road{"asphalt, gravel, concrete"};
-    xr_string skip{"bush, bush_sux, death, fake, occ, water, water_radiation"};
-    xr_string rail{"metal, metal_pipe"};
-    xr_string ballast{"gravel"};
-    // Tree trunks and their branches carry no snow surface: the snow lies on the ground round them.
-    xr_string trunk{"tree_trunk"};
-    float rail_dilation = 8.f;
-};
-
-MaterialLists read_lists()
-{
-    MaterialLists lists;
+    SDaSnowMaterials lists = *g_da_snow_materials;
     if (!FS.exist("$game_config$", "dead_air_x64_seasons.ltx"))
         return lists;
     string_path fn;
@@ -194,7 +222,7 @@ Fvector centroid(const CDB::TRI& t, const Fvector* v)
 // gravel triangle within the dilation of a rail (a rail material lying just above gravel) is no road.
 void build_rows(const CDB::MODEL& model, const Fbox& bounds, const xr_vector<u8>& drawn_water, xr_vector<u32>& rows)
 {
-    const MaterialLists lists = read_lists();
+    const SDaSnowMaterials lists = read_lists();
     const u32 materials = u32(GMLib.CountMaterial());
     xr_vector<u32> mflags(materials, 0);
     xr_vector<u8> mkind(materials, 0); // 1 rail, 2 ballast
@@ -244,7 +272,7 @@ void build_rows(const CDB::MODEL& model, const Fbox& bounds, const xr_vector<u8>
     if (rail_tris.empty() || ballast_tris.empty())
         return;
 
-    // Rails: rail triangles lying within a metre above ballast in a 4 m cell or its neighbours.
+    // Rails: rail triangles lying just over ballast in a 4 m cell or its neighbours.
     const u32 rx = u32(std::ceil((bounds.vMax.x - bounds.vMin.x) / k_rail_cell)) + 1;
     const u32 rz = u32(std::ceil((bounds.vMax.z - bounds.vMin.z) / k_rail_cell)) + 1;
     const auto cell_of = [&](const Fvector& p) {
@@ -274,7 +302,7 @@ void build_rows(const CDB::MODEL& model, const Fbox& bounds, const xr_vector<u8>
                 if (nx < 0 || nz < 0 || nx >= int(rx) || nz >= int(rz))
                     continue;
                 const size_t k = size_t(nz) * rx + nx;
-                if (gmax[k] >= gmin[k] && c.y >= gmin[k] - 0.5f && c.y <= gmax[k] + 1.f)
+                if (gmax[k] >= gmin[k] && c.y >= gmin[k] - lists.rail_below && c.y <= gmax[k] + lists.rail_above)
                     rail[size_t(z) * rx + x] = 1;
             }
         }
@@ -427,21 +455,21 @@ void window_placeholders()
 
 bool window_create()
 {
-    const WindowSize& ws = k_sizes[g.preset];
-    const bool ok = g.raw_solid.create(k_name_raw_solid, ws.n, ws.n, gvk::FORMAT_R32_UINT, true) &&
-        g.raw_water.create(k_name_raw_water, ws.n, ws.n, gvk::FORMAT_R32_UINT, true) &&
-        g.raw_low.create(k_name_raw_low, ws.n, ws.n, gvk::FORMAT_R32_UINT, true) &&
-        g.top.create(k_name_top, ws.n, ws.n, gvk::FORMAT_R32_FLOAT, true) &&
-        g.base.create(k_name_base, ws.n, ws.n, gvk::FORMAT_R32G32B32A32_FLOAT, true) &&
-        g.shore.create(k_name_shore, ws.n, ws.n, gvk::FORMAT_R32G32B32A32_FLOAT, true);
+    const u32 n = g_snow_ground->side[g.preset];
+    const bool ok = g.raw_solid.create(k_name_raw_solid, n, n, gvk::FORMAT_R32_UINT, true) &&
+        g.raw_water.create(k_name_raw_water, n, n, gvk::FORMAT_R32_UINT, true) &&
+        g.raw_low.create(k_name_raw_low, n, n, gvk::FORMAT_R32_UINT, true) &&
+        g.top.create(k_name_top, n, n, gvk::FORMAT_R32_FLOAT, true) &&
+        g.base.create(k_name_base, n, n, gvk::FORMAT_R32G32B32A32_FLOAT, true) &&
+        g.shore.create(k_name_shore, n, n, gvk::FORMAT_R32G32B32A32_FLOAT, true);
     if (!ok)
     {
-        Msg("! [ground] the %ux%u window could not be created", ws.n, ws.n);
+        Msg("! [ground] the %ux%u window could not be created", n, n);
         window_placeholders();
         return false;
     }
-    g.n = ws.n;
-    g.texel = ws.texel;
+    g.n = n;
+    g.texel = g_snow_ground->texel[g.preset];
     g.valid = false;
     return true;
 }
@@ -581,23 +609,11 @@ void resolve_rect(CBackend& cmd, const Rect& r, const Rect& window)
 
 // ---- snow shells ------------------------------------------------------------------------------------------
 
-constexpr float k_shell_step = 0.3f;   // longest edge of a shell triangle near an open edge (m)
-constexpr float k_shell_cell = 32.f;   // metres per side of a chunk's cell
-constexpr float k_shell_ny = 0.5f;     // the steepest face snow lies on (60 degrees)
-// A face this far over the terrain carries a shell: a roof, a bus, a trailer, a container. A lower cover's top (a
-// block, a car, a stump) keeps the layer's cover on its drawn surface: a collision box stood a sheet of snow off it,
-// crumpled and torn at the edges.
-constexpr float k_shell_over = 1.8f;
-constexpr float k_shell_reach = 0.6f;  // metres from an open edge the rounding reads (the deepest snow and change)
-constexpr u32 k_shell_max_verts = 2u << 20;
-constexpr int k_shell_max_segs = 24;    // segments an edge near an open edge is cut into at most
-// An island of faces carries a shell when it is a broad, smooth surface: a roof, a slab, a tank's top. Small or
-// narrow ones (sills, fence tops, crates) and crumpled ones (a wreck's roof panels) keep the snow layer's cover
-// on their own drawn surface: a shell there showed the collision's simplifications - stacked sheets on a bus,
-// a triangle of snow in a fence's gap.
-constexpr float k_island_area = 1.5f;   // m2
-constexpr float k_island_width = 0.15f; // area over open edge length (m): about half the width
-constexpr float k_island_crease = 1.0f; // creases (folds over 20 degrees) per square metre at most
+// A face far over the terrain carries a shell: a roof, a bus, a trailer, a container. A lower cover's top (a block, a car,
+// a stump) keeps the layer's cover on its drawn surface: a collision box stood a sheet of snow off it, crumpled and torn
+// at the edges. So does an island of faces that is no broad, smooth surface: a shell there showed the collision's
+// simplifications - stacked sheets on a bus, a triangle of snow in a fence's gap. What is what: [engine_snow_roofs].
+constexpr float k_shell_cell = 32.f; // metres per side of a chunk's cell
 
 struct ShellVert
 {
@@ -627,11 +643,11 @@ float field_at(const SSnowField& f, const xr_vector<float>& v, float x, float z)
     return (at(x0, z0) * (1.f - tx) + at(x0 + 1, z0) * tx) * (1.f - tz) + (at(x0, z0 + 1) * (1.f - tx) + at(x0 + 1, z0 + 1) * tx) * tz;
 }
 
-// A solid surface over p (within 60 m): a floor under a roof, a lower roof under an eave.
+// A solid surface over p: a floor under a roof, a lower roof under an eave.
 bool covered_at(CDB::MODEL* model, const Fvector& p)
 {
     CDB::COLLIDER xrc;
-    xrc.ray_query(0, model, Fvector{p.x, p.y + 0.05f, p.z}, Fvector{0.f, 1.f, 0.f}, 60.f);
+    xrc.ray_query(0, model, Fvector{p.x, p.y + 0.05f, p.z}, Fvector{0.f, 1.f, 0.f}, g_snow_roofs->cover_height);
     for (size_t r = 0; r < xrc.r_count(); ++r)
     {
         const u32 id = u32(xrc.r_begin()[r].id);
@@ -707,8 +723,9 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
         return;
     CTimer timer;
     timer.Start();
+    const SnowRoofs& rules = *g_snow_roofs;
 
-    // 1. The faces snow lies on over the ground: solid, facing up under 60 degrees, of a cover of the bake, every
+    // 1. The faces snow lies on over the ground: solid, facing up, of a cover of the bake, every
     //    corner over the ground and the face's middle well over it.
     struct Face
     {
@@ -739,19 +756,20 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
         const Fvector& c = g.cpu_verts[t.verts[2]];
         Fvector n;
         n.mknormal(a, b, c);
-        if (!(n.y >= k_shell_ny))
+        if (!(n.y >= rules.steepest))
             continue;
         const Fvector m = centroid(t, g.cpu_verts);
-        if (!cover_near(f, m.x, m.z) || m.y - field_at(f, f.ground, m.x, m.z) < k_shell_over)
+        if (!cover_near(f, m.x, m.z) || m.y - field_at(f, f.ground, m.x, m.z) < rules.over_ground)
             continue;
-        if (a.y - field_at(f, f.ground, a.x, a.z) < 0.3f || b.y - field_at(f, f.ground, b.x, b.z) < 0.3f ||
-            c.y - field_at(f, f.ground, c.x, c.z) < 0.3f)
+        const float least = rules.corner_over_ground;
+        if (a.y - field_at(f, f.ground, a.x, a.z) < least || b.y - field_at(f, f.ground, b.x, b.z) < least ||
+            c.y - field_at(f, f.ground, c.x, c.z) < least)
             continue;
         // a deck the AI walks beside a cover is ground (the grid's, with its trails)
         if (walked_at(f, m.x, m.z, m.y))
             continue;
         // a face under another surface (a floor under a roof): the 1 m top field first, a ray to be sure
-        if (field_at(f, f.top, m.x, m.z) > m.y + 1.f && covered_at(model, m))
+        if (field_at(f, f.top, m.x, m.z) > m.y + rules.cover_from && covered_at(model, m))
             continue;
         const u32 ix = clampr(u32((m.x - g.bounds.vMin.x) / k_shell_cell), 0u, cx - 1);
         const u32 iz = u32(std::max((m.z - g.bounds.vMin.z) / k_shell_cell, 0.f));
@@ -789,7 +807,7 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
                 continue;
             const u32 j = it->second.first;
             parent[root(i)] = root(j);
-            if (faces[i].n.dotproduct(faces[j].n) < 0.94f)
+            if (faces[i].n.dotproduct(faces[j].n) < rules.crease_cosine)
                 crease[i] += wv[a].distance_to(wv[b]);
         }
     }
@@ -810,7 +828,8 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
     u32 kept_islands = 0;
     for (auto& [r, is] : islands)
     {
-        const bool keep = is.area >= k_island_area && is.area >= k_island_width * is.open && is.crease <= k_island_crease * is.area;
+        const bool keep = is.area >= rules.least_area && is.area >= rules.least_width * is.open &&
+            is.crease <= rules.most_creases * is.area;
         is.area = keep ? 1.f : 0.f;
         kept_islands += keep ? 1 : 0;
     }
@@ -895,11 +914,11 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
         open.resize(kept);
     }
     xr_flat_hash_map<u64, xr_vector<u32>> seg_hash;
-    hash_segments(k_shell_reach, seg_hash);
+    hash_segments(rules.edge_reach, seg_hash);
 
     // The distance from p to the nearest open edge (capped at the reach), and the way away from it.
     const auto edge_dist = [&](const Fvector& p, Fvector* away) {
-        float best = k_shell_reach * k_shell_reach;
+        float best = rules.edge_reach * rules.edge_reach;
         if (away)
             away->set(0.f, 0.f, 0.f);
         const auto it = seg_hash.find(hkey(iFloor(p.x), iFloor(p.z)));
@@ -949,6 +968,7 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
             out.chunks.push_back(chunk);
     };
     chunk_begin();
+    const u32 most_vertices = rules.vertices << 20;
     u32 cell = faces.front().cell;
     u64 interior = 0;
     u32 dropped = 0, capped = 0;
@@ -959,12 +979,12 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
         const Fvector& C = wv[fc.v[2]];
         const auto count = [&](const Fvector& p, const Fvector& q) {
             const Fvector mid = Fvector().add(p, q).mul(0.5f);
-            const bool close = std::min(edge_dist(p, nullptr), std::min(edge_dist(q, nullptr), edge_dist(mid, nullptr))) < k_shell_reach;
+            const bool close = std::min(edge_dist(p, nullptr), std::min(edge_dist(q, nullptr), edge_dist(mid, nullptr))) < rules.edge_reach;
             if (!close)
                 return 1;
-            const int want = iCeil(p.distance_to(q) / k_shell_step);
-            capped += want > k_shell_max_segs ? 1 : 0;
-            return clampr(want, 1, k_shell_max_segs);
+            const int want = iCeil(p.distance_to(q) / rules.edge_step);
+            capped += want > rules.edge_segments ? 1 : 0;
+            return clampr(want, 1, rules.edge_segments);
         };
         const int nab = count(A, B), nbc = count(B, C), nca = count(C, A);
         const int nn = std::max(nab, std::max(nbc, nca));
@@ -975,7 +995,7 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
             chunk_begin();
             cell = fc.cell;
         }
-        if (verts.size() + size_t((nn + 1) * (nn + 2) / 2) > k_shell_max_verts)
+        if (verts.size() + size_t((nn + 1) * (nn + 2) / 2) > most_vertices)
         {
             ++dropped;
             continue;
@@ -1085,7 +1105,7 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
                 away.normalize();
             // the 1 m top field first: a ray only where something may lie over the vertex; a covered vertex is an
             // edge with no way away (its slope would lean toward a far edge)
-            if (field_at(f, f.top, p.x, p.z) > p.y + 1.f && covered_at(model, p))
+            if (field_at(f, f.top, p.x, p.z) > p.y + rules.cover_from && covered_at(model, p))
             {
                 dist = 0.f;
                 away.set(0.f, 0.f, 0.f);
@@ -1102,10 +1122,10 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
         u32(indices.size() / 3), u32(out.chunks.size()),
         (verts.size() * sizeof(ShellVert) + indices.size() * 2) / (1024.f * 1024.f), timer.GetElapsed_sec() * 1000.f);
     if (capped)
-        Msg("* [ground] snow shells: %u edges near an open edge cut at %d segments", capped, k_shell_max_segs);
+        Msg("* [ground] snow shells: %u edges near an open edge cut at %d segments", capped, rules.edge_segments);
     if (dropped)
         Msg("! [ground] snow shells: %u faces past the %u vertices' budget have no shell (the layer's cover there)", dropped,
-            k_shell_max_verts);
+            most_vertices);
     // The buffers are made once the field is let go of (da_ground_shells_upload).
     out.verts = std::move(verts);
     out.indices = std::move(indices);
@@ -1266,8 +1286,7 @@ void da_ground_frame_prepare(CBackend& cmd_list)
         g.valid = false;
         return;
     }
-    const WindowSize& ws = k_sizes[g.preset];
-    if ((ws.n != g.n || ws.texel != g.texel || !g.base.live()) && !window_create())
+    if ((g_snow_ground->side[g.preset] != g.n || g_snow_ground->texel[g.preset] != g.texel || !g.base.live()) && !window_create())
         return;
     // A new terrain upload (a bake): every texel's cover test changes.
     Fvector4 level_xf, level_y;
@@ -1393,9 +1412,9 @@ u32 da_ground_shells_render(CBackend& cmd_list, float reach)
     u32 drawn = 0;
     for (const Ground::ShellChunk& c : g.shell_chunks)
     {
-        // the roof's snow raises a chunk by half a metre at most
+        // the roof's snow raises a chunk
         Fbox box = c.box;
-        box.vMax.y += 0.6f;
+        box.vMax.y += g_snow_roofs->snow_height;
         const float dx = std::max(std::max(box.vMin.x - cam.x, cam.x - box.vMax.x), 0.f);
         const float dz = std::max(std::max(box.vMin.z - cam.z, cam.z - box.vMax.z), 0.f);
         if (dx * dx + dz * dz > reach * reach)
@@ -1430,17 +1449,18 @@ bool da_ground_window(Fvector4& win, Fvector4& win2)
 {
     if (!g.valid || !g.n)
     {
-        win.set(0.f, 0.f, 0.f, k_band);
+        win.set(0.f, 0.f, 0.f, g_snow_ground->blend);
         win2.set(1.f, 1.f, 0.f, 0.f);
         return false;
     }
     const float half = float(g.n) * 0.5f;
-    win.set((float(g.org_x) + half) * g.texel, (float(g.org_z) + half) * g.texel, (half - float(k_edge)) * g.texel, k_band);
+    win.set((float(g.org_x) + half) * g.texel, (float(g.org_z) + half) * g.texel, (half - float(k_edge)) * g.texel,
+        g_snow_ground->blend);
     win2.set(float(g.n), 1.f / g.texel, 0.f, 0.f);
     return true;
 }
 
-void da_ground_apply_preset(u32 preset) { g.preset = std::min(preset, 4u); }
+void da_ground_apply_preset(u32 preset) { g.preset = std::min(preset, k_presets - 1); }
 
 void da_ground_destroy()
 {

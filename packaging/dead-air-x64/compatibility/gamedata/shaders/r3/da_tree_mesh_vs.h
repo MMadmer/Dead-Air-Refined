@@ -26,9 +26,10 @@ uniform float4	da_tree_mesh_b;
 uniform float4	da_tree_mesh_lod;
 uniform float4	da_tree_mesh_card;	// x the fourth word of a merged draw's record, below
 // A merged draw's (da_trees.cpp draw_plan: da_tree_mesh.w its group's first record + 1): each draw's own record (64
-// bytes) - the three integers of da_tree_mesh and a word unused, da_tree_mesh_b, da_tree_mesh_lod, then the inverse of
+// bytes) - the three integers of da_tree_mesh and the first of its picked pieces + 1 (tree_mesh_picked; 0 none), da_tree_mesh_b, da_tree_mesh_lod, then the inverse of
 // a leaf card's mean area in its texture's square (da_tree_mesh_leaf_depth.vs) and three words unused.
 DA_RAW(da_tree_mesh_rec, t10);
+ByteAddressBuffer	da_tree_mesh_pick	: register(t11);	// the pieces picked for the view (da_tree_mesh_pick.cs), a word each
 #define TREE_MESH_DRAW	, [[vk::builtin("DrawIndex")]] uint tree_draw : TREEDRAW
 
 // The draw's constants (tree_mesh_setup: the first thing a vertex shader does).
@@ -36,6 +37,7 @@ static uint3	tm_mesh;
 static float4	tm_b;
 static float4	tm_lod;
 static float	tm_card;
+static uint		tm_pick;
 void	tree_mesh_setup	(uint draw)
 {
 	const uint first = asuint(da_tree_mesh.w);
@@ -45,14 +47,29 @@ void	tree_mesh_setup	(uint draw)
 		tm_b = da_tree_mesh_b;
 		tm_lod = da_tree_mesh_lod;
 		tm_card = da_tree_mesh_card.x;
+		tm_pick = 0u;
 		return;
 	}
 	const uint at = (first - 1u + draw) * 64u;
 	const uint4 a = DA_LOAD4(da_tree_mesh_rec, at), c = DA_LOAD4(da_tree_mesh_rec, at + 48u);
 	tm_mesh = a.xyz;
+	tm_pick = a.w;
 	tm_b = asfloat(DA_LOAD4(da_tree_mesh_rec, at + 16u));
 	tm_lod = asfloat(DA_LOAD4(da_tree_mesh_rec, at + 32u));
 	tm_card = asfloat(c.x);
+}
+
+// A picked draw's (da_tree_mesh_pick.cs): its vertices are the corners of squares, a square a piece that the view shows - a
+// leaf of four vertices or a flower's site. The piece's word (its plant among the draw's, 12 bits | its place in the model,
+// 20 bits) makes them the plant's and the model's own; a draw that was not picked keeps both.
+#define TREE_MESH_PICK_PIECE	20
+void	tree_mesh_picked	(inout uint vid, inout uint iid)
+{
+	[branch] if (tm_pick == 0u)
+		return;
+	const uint piece = da_tree_mesh_pick.Load((tm_pick - 1u + (vid >> 2)) * 4u);
+	iid = piece >> TREE_MESH_PICK_PIECE;
+	vid = (piece & ((1u << TREE_MESH_PICK_PIECE) - 1u)) * 4u + (vid & 3u);
 }
 
 struct tree_mesh_vtx
@@ -61,7 +78,7 @@ struct tree_mesh_vtx
 	float3	next;	// the wood's: the next level's place's offset
 	float	ao;
 	uint	flags;	// 1 the file's binormal mirrored; the wood's: bits 1-2 the bone's order off the trunk, bits 3-7 the
-					// radius's code; the foliage's: 2 a triangle's first vertex
+					// radius's code; the foliage's: 2 a triangle's first vertex, 4 a flat leaf on its texture's whole square
 	float3	n;
 	float3	d;		// the wood's texture's v direction, the foliage's +u
 	float2	uv;		// the wood's v: the turns along its part
@@ -111,6 +128,29 @@ uint2	tree_mesh_item	(uint iid)
 float	tree_mesh_morph	(uint w)	{ return float(w & 0xFFu) / 255.0f; }
 float	tree_mesh_z		(uint w)	{ return float((w >> 8) & 0xFFFu) / 4095.0f; }
 float	tree_mesh_fade	(uint w)	{ return float(w >> 20) / 4095.0f; }
+
+// The thinning. The scale of a tree's leaves and flowers by its z (1 and under: it wears them all).
+float	tree_mesh_scale	(uint w)	{ return tm_lod.y * exp(tm_lod.z * tree_mesh_z(w)); }
+// A leaf's share, by its order in the model: 1 of those a tree wears whole (the area the shrinking ones keep taken off: a
+// third of theirs), less over the share of the leaves past them that shrink (da_trees.cpp kStThinEdge), 0 past those.
+#define TREE_MESH_THIN_EDGE		0.2f
+float	tree_mesh_leaf_worn	(float u, float order)
+{
+	const float whole = tm_lod.x / (u * u * (1.0f + TREE_MESH_THIN_EDGE / 3.0f));
+	return saturate((whole * (1.0f + TREE_MESH_THIN_EDGE) - order) / (whole * TREE_MESH_THIN_EDGE));
+}
+// The same of a flower's site, by its own hash.
+#define TREE_BLOOM_THIN_EDGE	0.2f
+float	tree_mesh_site_worn	(float u, uint id)
+{
+	const float whole = 1.0f / (u * u * (1.0f + TREE_BLOOM_THIN_EDGE / 3.0f));
+	return u <= 1.0f ? 1.0f
+		: saturate((whole * (1.0f + TREE_BLOOM_THIN_EDGE) - shrub_u01(shrub_hash(id ^ 0x9e3779b9u))) / (whole * TREE_BLOOM_THIN_EDGE));
+}
+// The fade into the billboard: a piece of hash h stays while the fade is over 0.9 h, shrinking over a tenth of it.
+float	tree_mesh_stay	(uint w, float h)	{ return saturate((tree_mesh_fade(w) - 0.9f * h) * 10.0f); }
+uint	tree_mesh_site_id	(uint w, shrub_inst I)	{ return w ^ (uint(I.seed) * 40503u); }
+float	tree_mesh_leaf_hash	(uint id, shrub_inst I)	{ return shrub_u01(shrub_hash(id * 2654435761u ^ (I.seed * 40503u))); }
 
 // A limb's sway (the bones' measures, da_st9.h): across its horizontal axis with the trunk's push and on its own
 // oscillator, and a smaller nod, by its weight and its length - longer limbs swing further and slower. word: the limb

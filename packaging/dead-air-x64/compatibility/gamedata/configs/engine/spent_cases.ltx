@@ -1,0 +1,80 @@
+; The spent cases that fly out of a weapon: how they fly, ring, roll, rest and are kicked. What they are and of which weapon is
+; in dead_air_x64_shells.ltx.
+
+; A line of a module in [shells] of dead_air_x64_shells.ltx goes before the key of its name here.
+[engine_spent_cases]
+render_distance = 25       ; metres: a case farther off is not drawn
+spawn_distance = 40        ; metres: a shot farther off throws none
+sound_distance = 20        ; metres a bounce is heard
+own_ignore_s = 0.4         ; seconds the body of the shooter does not stop his cases
+gravity = 9.81             ; m/s2
+drag = 0.1                 ; of the speed lost in a second in the air
+kick_radius = 0.3          ; metres around the feet within which they push a case
+kick_speed = 0.8           ; m/s for every m/s of the feet, of a case as heavy as kick_mass
+kick_max = 1.8             ; m/s, the most a kicked case gets
+kick_mass = 0.01           ; kg
+sound_volume = 0.6         ; of the sound itself
+shadow_distance = 6        ; metres: a case farther off has no shadow
+shadow_max = 48            ; cases with a shadow, the nearest first
+eject_dir = 1, 0.55, -0.15 ; to the right, up and forward of the weapon: the way a case leaves it
+
+; What the section of a case does not say, by the names it has there.
+[engine_spent_case]
+radius = 0.005         ; metres
+half_length = 0.01     ; metres
+mass = 0.005           ; kg
+eject_speed = 2, 3.2   ; m/s along its way out, a roll from and to
+eject_up = 0.8, 1.6    ; m/s upward besides, a roll from and to; upward_share of it is taken
+eject_back = -0.4, 0.2 ; m/s forward besides, a roll from and to
+spin = 15, 40          ; radians a second it tumbles end over end, a roll from and to
+
+[engine_spent_case_flight]
+upward_share = 0.5   ; of eject_up
+wobble = 0.25        ; of another roll of spin, about any axis
+off_wall = 0.05      ; metres before a wall the weapon is pressed into, where the case comes out
+longest_frame = 0.05 ; seconds: of a longer one the rest is lost
+steps_a_second = 90  ; of the movement
+spin_kept = 0.4      ; of its spin after a bounce
+spin_gained = 6, 14  ; radians a second for every m/s of the bounce, a roll from and to
+lost_below = 5       ; metres under the level, where a case is given up
+
+; A case that lies on its side, slides along itself and rolls across.
+[engine_spent_case_ground]
+floor_from = 0.55    ; the cosine of the lean of a surface: a steeper one is a wall
+enters_under = 0.6   ; m/s into the ground: a slower case no longer bounces
+falls_any_way = 0.01 ; the square of the sine of its lean: one that stands so straight on its end falls any way
+most_speed = 3       ; m/s
+longest = 8          ; seconds, after which it rests wherever it is
+rests_under = 0.08   ; m/s, where the ground holds it
+thrown_back = 1.3    ; of its speed into an obstacle; 1 only stops it
+step_up = 0.05       ; metres above its way from where the ground is looked for
+step_down = 0.06     ; metres under it: ground farther down is an edge it falls from
+woken_around = 0.1   ; metres around ground that changed, within which what rests falls again
+
+; The feet that go through the cases.
+[engine_spent_case_kick]
+height = 0.35     ; metres a case may be over or under the feet
+again_after = 0.4 ; seconds after a kick
+along_walk = 0.5  ; the way of the walker to the way from his feet, 1
+upward = 0.2, 0.6 ; m/s upward for every m/s it gets, a roll from and to
+highest_at = 1    ; m/s: one that gets more flies no higher
+spin = 8, 20      ; radians a second for every m/s it gets, a roll from and to
+
+; What a surface does to a case. A material is of metal or soft by a part of its name; every other one is hard.
+[engine_spent_case_surfaces]
+metal = metal, iron, tin, pipe ; parts of a name
+soft = earth, grass, dirt, sand, soil, mud, bush, leaf, tree, flesh, cloth, water, swamp, moss, straw, carpet, creatures, body ; the same
+bounce = 0.35, 0.15, 0.45      ; of the speed into it, given back: a hard surface, a soft one, metal
+rub = 0.25, 0.55, 0.25         ; of the speed along it, lost in a bounce; the same
+slide = 0.5, 0.8, 0.35         ; friction of a case along itself; the same
+roll = 0.12, 0.45, 0.06        ; friction across itself; the same
+
+; The sound of a bounce. The files of a class are <its name>hard_1, soft_1, metal_1 and so on.
+[engine_spent_case_ring]
+most_variants = 8  ; files of a surface that are looked for
+voices = 2         ; of a file at once: a burst throws cases faster than one rings out
+heard_from = 0.35  ; m/s into the surface
+loudest_at = 3     ; m/s
+quietest = 0.15    ; of the loudest
+pitch = 0.92, 1.08 ; a roll from and to
+fades_from = 0.5   ; metres from the case

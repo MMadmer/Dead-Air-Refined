@@ -295,8 +295,8 @@ Result compress_bc1(const ImageView& source, Image& out);
 
 struct JpegOptions
 {
-    // WIC's ImageQuality: 0.9 is WIC's own default; the cine frames ask 0.96.
-    float quality = 0.9f;
+    // WIC's ImageQuality, 1 the best.
+    float quality = 1.f;
     // WIC's JpegYCrCbSubsampling: false is 4:2:0 (the default of WIC), true is 4:4:4.
     bool full_chroma = false;
 };

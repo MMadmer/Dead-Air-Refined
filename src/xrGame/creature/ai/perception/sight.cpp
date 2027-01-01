@@ -21,6 +21,7 @@
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrCDB/ICollisionForm.h"
+#include "xrCore/Tuning.h"
 
 BOOL g_ai_use_old_vision = 0;
 
@@ -30,6 +31,15 @@ namespace
 {
 // Nearer than this there is nothing between the eye and the point.
 constexpr float at_the_eye = .001f;
+
+// configs\engine\creature_senses.ltx
+struct AimedData
+{
+    float aims_off_middle;
+
+    void Read(const Tuning::Section& in) { in(aims_off_middle, "aims_off_middle"); }
+};
+const Tuning::Table<AimedData> g_aimed{"engine_sight"};
 
 template <typename Work>
 void for_each(size_t count, bool alone, const Work& work)
@@ -303,7 +313,7 @@ void Sight::aim(Eye::Target& target, const Body& body, RandomStream& random) con
     if (!body.bones)
     {
         target.bone = Eye::no_bone;
-        target.local.random_dir(random).mul(.7f);
+        target.local.random_dir(random).mul(g_aimed->aims_off_middle);
         return;
     }
     const BodyPart& part = pick_part(&m_parts[body.first_part], body.parts, random);

@@ -17,6 +17,29 @@
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
 #include "xrAICore/Navigation/ai_object_location.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct HiddenPoltergeist
+{
+    float ring, one_way_for;
+    u32 directions;
+    float ring_step, ring_least, way_end;
+    u32 rebuild;
+    void Read(const Tuning::Section& in)
+    {
+        in(ring, "detection_fly_around_distance");
+        in(one_way_for, "detection_fly_around_change_direction_time");
+        in(directions, "directions", 1, 360);
+        in(ring_step, "ring_step");
+        in(ring_least, "ring_least");
+        in(way_end, "way_end");
+        in(rebuild, "rebuild");
+    }
+};
+const Tuning::Table<HiddenPoltergeist> g_hidden_poltergeist{"engine_poltergeist_hidden"};
+} // namespace
 
 std::span<const StateNode> CStatePoltergeistAttackHidden::tree()
 {
@@ -29,9 +52,11 @@ std::span<const StateNode> CStatePoltergeistAttackHidden::tree()
 CStatePoltergeistAttackHidden::CStatePoltergeistAttackHidden(CBaseMonster* monster)
     : inherited(monster)
 {
+    const HiddenPoltergeist& rules = *g_hidden_poltergeist;
     const pcstr section = monster->cNameSect().c_str();
-    m_fly_radius = pSettings->read_if_exists<float>(section, "detection_fly_around_distance", 15.f);
-    m_fly_side_time = pSettings->read_if_exists<float>(section, "detection_fly_around_change_direction_time", 7.f);
+    m_fly_radius = pSettings->read_if_exists<float>(section, "detection_fly_around_distance", rules.ring);
+    m_fly_side_time =
+        pSettings->read_if_exists<float>(section, "detection_fly_around_change_direction_time", rules.one_way_for);
 }
 
 void CStatePoltergeistAttackHidden::initialize()
@@ -70,10 +95,10 @@ void CStatePoltergeistAttackHidden::select_target_for_move()
 
     Fvector const enemy2self = -fly_radius * normalize(self2enemy);
 
-    float const move_scan_points = 12;
-    float const move_scan_angle = deg2rad(360.f) / move_scan_points;
+    const HiddenPoltergeist& rules = *g_hidden_poltergeist;
+    float const move_scan_angle = deg2rad(360.f) / float(rules.directions);
 
-    for (u32 index = 0; index < move_scan_points; ++index)
+    for (u32 index = 0; index < rules.directions; ++index)
     {
         float const angle = move_scan_angle * (index + 1) * (m_fly_left ? -1.f : +1.f);
 
@@ -84,7 +109,7 @@ void CStatePoltergeistAttackHidden::select_target_for_move()
             m_target = scan_point;
             m_target_vertex = ai().level_graph().vertex_id(m_target);
 
-            m_fly_radius_factor += 0.1f;
+            m_fly_radius_factor += rules.ring_step;
             if (m_fly_radius_factor > 1.f)
             {
                 m_fly_radius_factor = 1.f;
@@ -94,10 +119,10 @@ void CStatePoltergeistAttackHidden::select_target_for_move()
         }
     }
 
-    m_fly_radius_factor -= 0.1f;
-    if (m_fly_radius_factor < 0.1f)
+    m_fly_radius_factor -= rules.ring_step;
+    if (m_fly_radius_factor < rules.ring_least)
     {
-        m_fly_radius_factor = 0.1f;
+        m_fly_radius_factor = rules.ring_least;
     }
 
     m_target = self_pos;
@@ -138,8 +163,8 @@ void CStatePoltergeistAttackHidden::execute()
     select_target_for_move();
 
     object->path().set_target_point(m_target, m_target_vertex);
-    object->path().set_rebuild_time(200);
-    object->path().set_distance_to_end(3.f);
+    object->path().set_rebuild_time(g_hidden_poltergeist->rebuild);
+    object->path().set_distance_to_end(g_hidden_poltergeist->way_end);
     object->path().set_use_covers(false);
 
     object->anim().m_tAction = ACT_RUN;

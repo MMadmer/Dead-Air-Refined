@@ -142,8 +142,7 @@ CALifeRegistryContainer& registries()
     made.get<CSpecificCharacterRegistry>().add("a_character", character);
     add<CMapLocationRegistry>(made, 0, {});
 
-    SGameTaskKey task("a_task");
-    task.game_task = xr_new<CGameTask>();
+    const SGameTaskKey task(xr_new<CGameTask>());
     CGameTask& t = *task.game_task;
     t.m_ID = "a_task";
     t.SetType_script(eTaskTypeAdditional);
@@ -270,6 +269,31 @@ TEST(save_parts, a_part_read_is_written_the_same)
     time.save(written);
     load(time_read, written);
     CHECK(saved(time_read) == saved(time), "the time of the world");
+}
+
+// A factor is held over the usual one until it is let go, whatever ends first; the save keeps the one that runs.
+TEST(save_parts, a_time_factor_is_held_over_the_usual_one)
+{
+    start();
+    CALifeTimeManager time("alife");
+    time.hold_time_factor("storm", time.time_factor());
+    time.set_time_factor(20.f);
+    time.hold_time_factor("surge", time.time_factor());
+    time.set_time_factor(30.f);
+    time.set_usual_time_factor(4.f);
+    CHECK(time.time_factor() == 30.f && time.usual_time_factor() == 4.f);
+
+    CMemoryWriter written;
+    time.save(written);
+    CALifeTimeManager time_read("alife");
+    load(time_read, written);
+    CHECK(time_read.time_factor() == 30.f);
+
+    time.release_time_factor("storm");
+    CHECK(time.time_factor() == 30.f);
+    time.set_game_time(time.start_game_time() + 1000);
+    time.release_time_factor("surge");
+    CHECK(time.time_factor() == 4.f && time.game_time() == time.start_game_time() + 1000);
 }
 
 // More objects than one thread takes at a time.

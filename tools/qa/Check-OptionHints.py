@@ -26,8 +26,8 @@ lists of the weather dialog, the texts the dialogs' nodes carry (tabs, buttons, 
 questions the options dialog asks (message_box_options_*.xml), and the entries of the video page's lists - an entry is the string
 st_opt_<token>, else <token>, as the engine's combo box looks it up (a number shows as it is). The
 seasons page is the overlay's alone, so its texts are checked even without the stock layers: the
-entries ui_mm_season_<token> of the SEASONS table, which must also be the r__season tokens of
-src/xrEngine/da_season.cpp in the same order, and the list must open to all of them in both layouts
+entries ui_mm_season_<token> of the r__season tokens of src/xrEngine/da_season.cpp, of which the
+list is made, and the list must open to all of them in both layouts
 (list_length). The
 hints of Sound, Controls, the key list and the weather dialog are the overlay's: no later file may
 override them. No hint may hold an em dash: the hint popup's font on the 4:3 layout has none and
@@ -297,20 +297,16 @@ def season_page():
     (r__season_day: a hint of its own while a calendar greys the row out) and the climate's weather (r__season_weather)."""
     script = lua_text(OVERLAY / 'scripts' / 'dead_air_x64_season_page.script')
     prefix = re.search(r'local\s+HINTS\s*=\s*"([^"]+)"', script).group(1)
-    seasons = re.search(r'local\s+SEASONS\s*=\s*\{([^}]*)\}', script)
+    # The list is made of the values of r__season, in their order.
+    engine = (REPO / 'src' / 'xrEngine' / 'da_season.cpp').read_text('utf-8', errors='replace')
+    seasons = re.search(r'season_token\[\]\s*=\s*\{(.*?)\};', engine, re.S)
     if not seasons:
-        raise SystemExit('dead_air_x64_season_page.script: no SEASONS table - has the page changed?')
-    tokens = re.findall(r'"(\w+)"', seasons.group(1))
+        raise SystemExit('da_season.cpp: no season_token table - has the season changed?')
+    tokens = re.findall(r'\{\s*"(\w+)"', seasons.group(1))
     rows = re.findall(r'list\.new_row\(self,\s*xml,\s*"(\w+)",\s*"season",\s*"(\w+)"', script)
     texts = ([f'ui_mm_season_{token}' for token in tokens] + [caption for _, caption in rows] + ['st_cap_af_season_options']
              + node_texts(WEATHER_UI_FILES, 'main_dialog/btn_season_options', 'season_page'))
     gaps = []
-    # The menu sends its tokens to r__season: the engine must know each, in the list's order.
-    engine = (REPO / 'src' / 'xrEngine' / 'da_season.cpp').read_text('utf-8', errors='replace')
-    array = re.search(r'season_token\[\]\s*=\s*\{(.*?)\};', engine, re.S)
-    engine_tokens = re.findall(r'\{\s*"(\w+)"', array.group(1)) if array else []
-    if engine_tokens != tokens:
-        gaps.append(f'seasons: SEASONS {tokens} differs from the r__season tokens {engine_tokens} of da_season.cpp')
     # The open list must show every entry: the scroll view around the page clips a longer one.
     for root, name in zip(xml_roots(WEATHER_UI_FILES), WEATHER_UI_FILES):
         node = root.find('season_page/list_season')

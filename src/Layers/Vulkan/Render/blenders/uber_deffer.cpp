@@ -110,7 +110,7 @@ bool uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
     }
 
 // Uber-construct
-    if (bump && hq && RImplementation.o.tessellation && C.TessMethod != 0)
+    if (bump && hq && ps_r2_ls_flags_ext.test(R2FLAGEXT_ENABLE_TESSELLATION) && C.TessMethod != 0)
     {
         char hs[256], ds[256];
         char params[256] = "(";
@@ -171,7 +171,6 @@ bool uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
         }
         if (ps_r2_ls_flags_ext.test(R2FLAGEXT_WIREFRAME))
             C.R().SetRS(gvk::RS_FILLMODE, gvk::LEGACY_FILL_WIREFRAME);
-        C.r_Texture("s_tbump", fnameA);
         C.r_Texture("s_tbumpX", fnameB); // should be before base bump
         if (bHasDetailBump)
         {
@@ -291,7 +290,7 @@ void uber_shadow(CBlender_Compile& C, LPCSTR _vspec, LPCSTR detailReplace)
         strconcat(sizeof(fnameB), fnameB, fnameA, "#");
     }
 
-    if (bump && RImplementation.o.tessellation && C.TessMethod != 0)
+    if (bump && ps_r2_ls_flags_ext.test(R2FLAGEXT_ENABLE_TESSELLATION) && C.TessMethod != 0)
     {
         char hs[256], ds[256];
         char params[256] = "(";
@@ -335,13 +334,10 @@ void uber_shadow(CBlender_Compile& C, LPCSTR _vspec, LPCSTR detailReplace)
         C.r_TessPass(vs, hs, ds, "null", "dumb", FALSE, TRUE, TRUE, FALSE);
         RImplementation.clearAllShaderOptions();
         C.r_Texture("s_base", C.L_textures[0]);
-        C.r_Texture("s_bumpX", fnameB); // should be before base bump
-        C.r_Texture("s_bump", fnameA);
+        // What casts the shadow is raised as what is seen.
+        C.r_Texture("s_tbumpX", fnameB);
         if (bHasDetailBump)
-        {
-            C.r_Texture("s_detailBump", texDetailBump);
-            C.r_Texture("s_detailBumpX", texDetailBumpX);
-        }
+            C.r_Texture("s_tdetailBumpX", texDetailBumpX);
         u32 stage = C.r_SamplerState("smp_bump_ds");
         if (stage != -1)
         {

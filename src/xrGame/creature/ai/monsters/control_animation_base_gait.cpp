@@ -26,6 +26,7 @@
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
 #include "xrCore/Animation/Springs.h"
+#include "xrCore/Tuning.h"
 #include "xrNav/Path.h"
 
 #include <algorithm>
@@ -33,6 +34,88 @@
 
 namespace
 {
+// configs\engine\beast_gait.ltx
+struct Measures
+{
+    float quick, carried;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(quick, "quick");
+        in(carried, "carried");
+    }
+};
+const Tuning::Table<Measures> g_measures{"engine_beast_body"};
+
+struct Joins
+{
+    u32 round_keys;
+    float round_gap, round_trifle;
+    float within_step, within_stand;
+    float searched;
+    float told_from;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(round_keys, "round_keys", 2);
+        in(round_gap, "round_gap");
+        in(round_trifle, "round_trifle");
+        in(within_step, "within_step");
+        in(within_stand, "within_stand");
+        in(searched, "searched");
+        in(told_from, "told_from");
+    }
+};
+const Tuning::Table<Joins> g_joins{"engine_beast_motion"};
+
+struct ClipTurns
+{
+    float run_turns, run_comes, run_goes;
+    float spot_turns;
+    float haste;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(run_turns, "run_clip_turns");
+        in(run_comes, "run_clip_comes");
+        in(run_goes, "run_clip_goes");
+        in(spot_turns, "spot_clip_turns", EPS);
+        in(haste, "haste", 1.f);
+    }
+};
+const Tuning::Table<ClipTurns> g_clip_turns{"engine_beast_turn"};
+
+struct Looks
+{
+    float way_nearest, way_sooner, way_hint;
+    float farthest, chest;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(way_nearest, "way_nearest");
+        in(way_sooner, "way_sooner");
+        in(way_hint, "way_hint");
+        in(farthest, "farthest");
+        in(chest, "chest");
+    }
+};
+const Tuning::Table<Looks> g_looks{"engine_beast_look"};
+
+struct Aims
+{
+    float widest, straight; // degrees
+    float turning, patience;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(widest, "widest");
+        in(straight, "straight");
+        in(turning, "turning");
+        in(patience, "patience");
+    }
+};
+const Tuning::Table<Aims> g_aims{"engine_beast_aim"};
+
 bool turns_on_spot(const EMotionAnim place) { return place == eAnimStandTurnLeft || place == eAnimStandTurnRight; }
 
 u16 part_of(IKinematicsAnimated& model, const CMotionDef& motion)
@@ -89,8 +172,6 @@ void CControlAnimationBase::measure_body(const float seconds)
     if (seconds <= 0.f)
         return;
 
-    constexpr float quick = 15.f; // a second: a step of the physics is not a step of the body
-    constexpr float carried = 30.f; // metres a second: nobody goes so fast, he has been put there
     const BodyFrame frame = m_object->drive().frame();
     float yaw, target;
     m_man->direction().get_heading(yaw, target);
@@ -98,9 +179,10 @@ void CControlAnimationBase::measure_body(const float seconds)
     const Fvector place = m_object->Position();
     const Fvector way = Fvector().sub(place, m_body.place).mul(1.f / seconds).sub(frame.support_velocity);
     const float spin = (angle_normalize_signed(yaw - m_body.yaw) + m_object->drive().turned(seconds)) / seconds;
-    if (m_body.known && way.square_magnitude() < _sqr(carried))
+    if (m_body.known && way.square_magnitude() < _sqr(g_measures->carried))
     {
-        const float share = springs::share(quick, seconds);
+        // A step of the physics is not a step of the body.
+        const float share = springs::share(g_measures->quick, seconds);
         m_body.velocity.lerp(Fvector(m_body.velocity), way, share);
         m_body.spin += (spin - m_body.spin) * share;
     }
@@ -157,13 +239,11 @@ const gait::Gait* CControlAnimationBase::round_of(const MotionID motion)
     if (!def->StopAtEnd())
         return measured;
 
-    constexpr u32 fewest = 6;
-    constexpr float near_keys = 2.5f, trifle = 0.03f; // metres
     Round& made = m_rounds.emplace_back();
     made.motion = motion;
     const u32 keys = m_model->LL_MotionFrames(motion);
     const bool one_way = measured->kind == gait::Kind::Loop || measured->kind == gait::Kind::Other;
-    if (keys < fewest || measured->travels || (!one_way && measured->kind != gait::Kind::Turn))
+    if (keys < g_joins->round_keys || measured->travels || (!one_way && measured->kind != gait::Kind::Turn))
         return nullptr;
 
     const size_t bones = m_model->dcast_PKinematics()->LL_BoneCount();
@@ -178,7 +258,7 @@ const gait::Gait* CControlAnimationBase::round_of(const MotionID motion)
         gap = _max(gap, begins[bone].c.distance_to(ends[bone].c));
         step = _max(step, before[bone].c.distance_to(ends[bone].c));
     }
-    if (gap > near_keys * step + trifle)
+    if (gap > g_joins->round_gap * step + g_joins->round_trifle)
         return nullptr;
 
     made.goes = true;
@@ -194,9 +274,6 @@ const gait::Gait* CControlAnimationBase::round_of(const MotionID motion)
 // played as it always was.
 std::optional<CycleStart> CControlAnimationBase::start_of(const BlendRef& shown, const MotionID next)
 {
-    constexpr float within_step = 0.25f, within_stand = 0.3f; // seconds
-    constexpr float longest = 1.5f; // seconds of a long clip that are searched: there is a step of any gait in it
-
     const gait::Gait* const coming = gait_of(next);
     if (!coming)
         return {};
@@ -217,7 +294,7 @@ std::optional<CycleStart> CControlAnimationBase::start_of(const BlendRef& shown,
             moment = std::fmod(moment, plays->last());
         const float phase = left && left->goes() ? left->phase_at(moment) : -1.f;
         if (phase >= 0.f && loop->phase_at(0.f) >= 0.f)
-            return CycleStart{.seconds = loop->moment_of(phase), .within = within_step};
+            return CycleStart{.seconds = loop->moment_of(phase), .within = g_joins->within_step};
     }
 
     const gait::Legs* const legs = m_model->LL_Legs();
@@ -230,8 +307,8 @@ std::optional<CycleStart> CControlAnimationBase::start_of(const BlendRef& shown,
             counted.set(bone);
     }
     const u16 part = part_of(*m_model, *m_model->LL_GetMotionDef(next));
-    const float moment = m_model->LL_NearestMoment(next, part, counted, 0.f, _min(coming->seconds, longest));
-    return CycleStart{.seconds = moment, .within = within_stand};
+    const float moment = m_model->LL_NearestMoment(next, part, counted, 0.f, _min(coming->seconds, g_joins->searched));
+    return CycleStart{.seconds = moment, .within = g_joins->within_stand};
 }
 
 // How fast the feet of the place's motion go over the ground, metres a second. Nothing: they have not told.
@@ -246,8 +323,7 @@ float CControlAnimationBase::speed_of_clip(const EMotionAnim place) const
 // By the feet of its motion, or as the section of the creature says.
 beast::Speeds CControlAnimationBase::speeds_of(const EMotionAnim place) const
 {
-    constexpr float slowest = 0.3f;
-    if (const float clip = speed_of_clip(place); clip > slowest)
+    if (const float clip = speed_of_clip(place); clip > g_joins->told_from)
         return beast::speeds_of(clip);
     const SVelocityParam& told = m_anim_storage[place]->velocity;
     const float speed = _abs(told.velocity.linear);
@@ -258,9 +334,6 @@ beast::Speeds CControlAnimationBase::speeds_of(const EMotionAnim place) const
 // not turn, they show it looking aside, and are left to who looks at its enemy.
 void CControlAnimationBase::turn_running()
 {
-    constexpr float turns_at_all = 0.3f; // radians a second
-    constexpr float comes_in = 0.6f, goes_out = 0.35f; // of what the clip turns by
-
     const EMotionAnim now = cur_anim_info().get_motion();
     if ((now != eAnimRun && now != eAnimRunTurnLeft && now != eAnimRunTurnRight) || !has(eAnimRun) ||
         !has(eAnimRunTurnLeft) || !has(eAnimRunTurnRight))
@@ -273,15 +346,15 @@ void CControlAnimationBase::turn_running()
         return def ? measured->spin * def->Speed() : 0.f;
     };
     const float left = spin_of(eAnimRunTurnLeft), right = spin_of(eAnimRunTurnRight);
-    if (left * right >= 0.f || _min(_abs(left), _abs(right)) < turns_at_all)
+    if (left * right >= 0.f || _min(_abs(left), _abs(right)) < g_clip_turns->run_turns)
         return;
 
     m_turns_running = true;
     const bool to_right = m_body.spin > 0.f;
     const EMotionAnim side = to_right ? eAnimRunTurnRight : eAnimRunTurnLeft;
     const float own = _abs(to_right ? right : left);
-    const bool turns = _abs(m_body.spin) > own * (prev_motion == side ? goes_out : comes_in) &&
-        m_body.velocity.magnitude() >= speeds_of(side).least;
+    const float needed = prev_motion == side ? g_clip_turns->run_goes : g_clip_turns->run_comes;
+    const bool turns = _abs(m_body.spin) > own * needed && m_body.velocity.magnitude() >= speeds_of(side).least;
     cur_anim_info().set_motion(turns ? side : eAnimRun);
 }
 
@@ -289,16 +362,17 @@ void CControlAnimationBase::turn_running()
 // step after a body that turns up to twice as fast.
 float CControlAnimationBase::turn_by_clip(const float asked) const
 {
-    constexpr float turns_at_all = 0.2f, haste = 2.f;
     const MotionID motion = first_motion(cur_anim_info().get_motion());
     const gait::Gait* const measured = gait_of(motion);
     const CMotionDef* const def =
         measured && measured->kind == gait::Kind::Turn ? m_model->LL_GetMotionDef(motion) : nullptr;
     const float own = def ? _abs(measured->spin) * def->Speed() : 0.f;
-    if (own < turns_at_all)
+    if (own < g_clip_turns->spot_turns)
         return asked;
-    const float by_clip = own * clampr(asked / own, gait::least_rate, gait::most_rate);
-    return m_tAction == ACT_ATTACK || m_object->EnemyMan.get_enemy() ? clampr(asked, by_clip, haste * by_clip) : by_clip;
+    const float by_clip = own * clampr(asked / own, gait::g_pace->least_rate, gait::g_pace->most_rate);
+    return m_tAction == ACT_ATTACK || m_object->EnemyMan.get_enemy() ?
+        clampr(asked, by_clip, g_clip_turns->haste * by_clip) :
+        by_clip;
 }
 
 // A gait and a turn go round by themselves, at the pace of the body.
@@ -345,7 +419,8 @@ void CControlAnimationBase::keep_round(const float seconds)
     if (turns)
     {
         const float own_spin = _abs(measured->spin) * authored, asked = m_object->dir().heading().speed_target;
-        const float rate = own_spin > EPS_L ? clampr(asked / own_spin, gait::least_rate, gait::most_rate) : 1.f;
+        const float rate =
+            own_spin > EPS_L ? clampr(asked / own_spin, gait::g_pace->least_rate, gait::g_pace->most_rate) : 1.f;
         ctrl_data->set_speed(authored * rate);
     }
     else if (loop)
@@ -360,7 +435,6 @@ void CControlAnimationBase::keep_round(const float seconds)
 // Where the way leads a little ahead, radians to the right of the body.
 float CControlAnimationBase::way_aside() const
 {
-    constexpr float nearest = 0.5f, sooner = 0.3f; // metres, seconds
     if (m_object->drive().finds_own_way() || !goes_its_way() || spec_params & ASP_MOVE_BKWD)
         return 0.f;
 
@@ -368,7 +442,7 @@ float CControlAnimationBase::way_aside() const
     const auto& path = line.path();
     const Fvector here = m_object->Position();
     Fvector there = here;
-    float rest = nearest + sooner * m_body.velocity.magnitude();
+    float rest = g_looks->way_nearest + g_looks->way_sooner * m_body.velocity.magnitude();
     for (size_t point = size_t(line.curr_travel_point_index()) + 1; point < path.size() && rest > 0.f; ++point)
     {
         const float piece = there.distance_to(path[point].position);
@@ -376,15 +450,13 @@ float CControlAnimationBase::way_aside() const
         rest -= piece;
     }
 
-    constexpr float hint = 0.1f; // metres: a way as short leads nowhere
     const Fvector way = there.sub(here);
     const float right = way.dotproduct(m_object->XFORM().i), ahead = way.dotproduct(m_object->XFORM().k);
-    return std::hypot(right, ahead) > hint ? std::atan2(right, ahead) : 0.f;
+    return std::hypot(right, ahead) > g_looks->way_hint ? std::atan2(right, ahead) : 0.f;
 }
 
 void CControlAnimationBase::bend_body(const float seconds)
 {
-    constexpr float farthest = 25.f, chest = 1.f; // metres
     BodyBend::Wish wish;
     const EMotionAnim place = cur_anim_info().get_motion();
     const auto* const ctrl_data =
@@ -413,12 +485,12 @@ void CControlAnimationBase::bend_body(const float seconds)
         if (m_object->EnemyMan.see_enemy_now())
             enemy->Center(there);
         else
-            there.y += chest;
+            there.y += g_looks->chest;
         const Fmatrix& stands = m_object->XFORM();
         Fvector head;
         stands.transform_tiny(head, m_bend.head());
         const Fvector way = there.sub(head);
-        if (way.magnitude() < farthest)
+        if (way.magnitude() < g_looks->farthest)
             wish.look = Fvector().set(way.dotproduct(stands.i), way.dotproduct(stands.j), way.dotproduct(stands.k));
     }
     if (enemy)
@@ -431,7 +503,7 @@ void CControlAnimationBase::bend_body(const float seconds)
 // table are. All of them, where the table knows none.
 u32 CControlAnimationBase::strikes_at(const float angle) const
 {
-    constexpr float widest = PI / 4.f, straight = PI / 18.f;
+    const float widest = deg2rad(g_aims->widest), straight = deg2rad(g_aims->straight);
     const xr_vector<MotionID>& variants = m_anim_storage[eAnimAttack]->motions;
     u32 fit = 0;
     bool any = false;
@@ -457,7 +529,6 @@ u32 CControlAnimationBase::strikes_at(const float angle) const
 // the same: it never stands for ever.
 bool CControlAnimationBase::may_strike()
 {
-    constexpr float turning = 0.2f, patience = 1.f; // radians a second, seconds
     const CEntityAlive* const enemy = m_object->EnemyMan.get_enemy();
     if (!enemy || m_object->GetScriptControl() || replaces(MotionSet::When::Flies))
         return true;
@@ -470,8 +541,8 @@ bool CControlAnimationBase::may_strike()
     m_strikes = strikes_at(angle);
     if (!m_strikes)
     {
-        m_strike_waits = _abs(m_body.spin) > turning ? 0.f : m_strike_waits + m_object->client_update_fdelta();
-        if (m_strike_waits < patience)
+        m_strike_waits = _abs(m_body.spin) > g_aims->turning ? 0.f : m_strike_waits + m_object->client_update_fdelta();
+        if (m_strike_waits < g_aims->patience)
         {
             m_object->dir().face_target(enemy->Position());
             return false;

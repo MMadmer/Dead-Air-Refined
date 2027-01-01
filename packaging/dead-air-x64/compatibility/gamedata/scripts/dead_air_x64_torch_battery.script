@@ -1,59 +1,135 @@
+-- The headlamp and its battery. The torch itself keeps whether the headlamp is switched on (torch2_enabled), and
+-- itms_manager.Torch2 is a name for that, which scripts read and write as a variable of their own. A failing battery
+-- darkens the lamp for a moment (torch2_set_dark) and leaves the switch alone.
+
 local flicker_until = 0
 local next_flicker = 0
+local faded = false -- dark by the flicker below
+local struck = false -- dark by that of xr_actor.script
+
+local function span_of(key)
+	local least, most = string.match(system_ini():r_string("engine_headlamp_flicker", key), "([^,%s]+)%s*,%s*([^,%s]+)")
+	return tonumber(least), tonumber(most)
+end
+
+-- As text: a number of the settings has the precision of a float.
+local EMPTY_AT = tonumber(system_ini():r_string("engine_headlamp_flicker", "empty_at"))
+local STEADY_FROM = tonumber(system_ini():r_string("engine_headlamp_flicker", "steady_from"))
+local BURNS_LEAST, BURNS_MOST = span_of("burns")
+local DARK_LEAST, DARK_MOST = span_of("dark")
+
+local HEADLAMP = system_ini():r_string("engine_player_devices", "headlamp")
+local POWER_BANK = system_ini():r_string("engine_player_devices", "power_bank")
+
+local function actor_torch()
+	return db.actor and db.actor:object(HEADLAMP)
+end
+
+local function is_switched_on()
+	local torch = actor_torch()
+	return torch and torch:torch2_enabled() or false
+end
+
+local function show(torch)
+	torch:torch2_set_dark(faded or struck)
+end
+
+local function steady(torch)
+	flicker_until = 0
+	next_flicker = 0
+	faded = false
+	show(torch)
+end
+
+local function name_the_switch()
+	local names = getmetatable(itms_manager)
+	local others = names.__index
+	itms_manager.Torch2 = nil
+	names.__index = function(_, name)
+		if name == "Torch2" then return is_switched_on() end
+		return others[name]
+	end
+	names.__newindex = function(scope, name, value)
+		if name ~= "Torch2" then
+			rawset(scope, name, value)
+			return
+		end
+		local torch = actor_torch()
+		local on = value and true or false
+		if torch and torch:torch2_enabled() ~= on then torch:enable_torch2(on) end
+	end
+end
+
+-- xr_actor.UpdateTorch makes the headlamp flicker by Torch2 and enable_torch2, the two the key switches it by. It is told
+-- whether the lamp shines, and what it writes darkens the lamp.
+local function part_the_flicker()
+	local update_torch = xr_actor.UpdateTorch
+	xr_actor.itms_manager = setmetatable({}, {
+		__index = function(_, name)
+			if name == "Torch2" then return not struck and is_switched_on() end
+			return itms_manager[name]
+		end,
+		__newindex = function(_, name, value)
+			if name == "Torch2" then struck = not value else itms_manager[name] = value end
+		end
+	})
+	xr_actor.UpdateTorch = function()
+		local torch = actor_torch()
+		local on = torch and torch:torch2_enabled()
+		update_torch()
+		if not torch then return end
+		if torch:torch2_enabled() ~= on then torch:enable_torch2(on) end
+		show(torch)
+	end
+end
 
 function on_game_start()
+	-- The names are there once for a script machine, a game may start in it more than once.
+	if itms_manager and rawget(itms_manager, "Torch2") ~= nil then
+		name_the_switch()
+		if xr_actor and xr_actor.UpdateTorch then part_the_flicker() end
+	end
 	RegisterScriptCallback("actor_on_update", update)
 end
 
 function update()
 	if not db.actor then return end
 
-	local torch = db.actor:object("device_torch")
-	local battery = db.actor:object("wpn_upd")
+	local torch = db.actor:object(HEADLAMP)
+	local battery = db.actor:object(POWER_BANK)
 	if not (torch and battery and itms_manager) then return end
 
 	local torch_type = itms_manager.TorchType
 	if torch_type ~= 1 and torch_type ~= 2 then
-		if flicker_until ~= 0 and itms_manager.Torch2 then
-			torch:enable_torch2(true)
-		end
-		flicker_until = 0
-		next_flicker = 0
+		steady(torch)
 		return
 	end
 
 	torch:torch_set_animation("empty")
 
 	local condition = battery:condition()
-	if condition <= 0.05 or not itms_manager.Torch2 then
-		flicker_until = 0
-		next_flicker = 0
-		return
-	end
-	if condition >= 0.3 then
-		if flicker_until ~= 0 then
-			torch:enable_torch2(true)
-		end
-		flicker_until = 0
-		next_flicker = 0
+	if condition <= EMPTY_AT or condition >= STEADY_FROM or struck or not torch:torch2_enabled() then
+		steady(torch)
 		return
 	end
 
 	local now = time_global()
 	if flicker_until > now then
-		torch:enable_torch2(false)
+		faded = true
+		show(torch)
 		return
 	end
 
 	if flicker_until ~= 0 then
-		torch:enable_torch2(true)
+		faded = false
+		show(torch)
 		flicker_until = 0
 	end
 
 	if next_flicker == 0 then
-		next_flicker = now + math.random(350, 1400)
+		next_flicker = now + math.random(BURNS_LEAST, BURNS_MOST)
 	elseif now >= next_flicker then
-		flicker_until = now + math.random(45, 110)
-		next_flicker = now + math.random(350, 1400)
+		flicker_until = now + math.random(DARK_LEAST, DARK_MOST)
+		next_flicker = now + math.random(BURNS_LEAST, BURNS_MOST)
 	end
 end

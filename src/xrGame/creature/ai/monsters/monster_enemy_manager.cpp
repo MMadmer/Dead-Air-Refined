@@ -20,12 +20,24 @@
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
 #include "level/vision_client.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-// How fast the distance to an enemy changes, in metres a second.
-constexpr float standing_speed = 1.5f; // below it the enemy stands
-constexpr float fast_speed = 3.f;
+// configs\engine\beast_senses.ltx
+struct Weighing
+{
+    float standing_speed, fast_speed;
+    float weighed_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(standing_speed, "standing_speed");
+        in(fast_speed, "fast_speed");
+        in(weighed_within, "weighed_within");
+    }
+};
+const Tuning::Table<Weighing> g_weighing{"engine_beast_belief"};
 
 constexpr u16 movement_flags = FLAG_ENEMY_STANDING | FLAG_ENEMY_GO_CLOSER | FLAG_ENEMY_GO_FARTHER |
     FLAG_ENEMY_GO_CLOSER_FAST | FLAG_ENEMY_GO_FARTHER_FAST;
@@ -100,7 +112,7 @@ void CMonsterEnemyManager::update()
     danger_type = eNone;
 
     switch (dwfChooseAction(0, monster->panic_threshold(), 0.f, 0.f, 0.f, monster->g_Team(), monster->g_Squad(),
-        monster->g_Group(), 0, 1, 2, 3, 4, monster, 30.f))
+        monster->g_Group(), 0, 1, 2, 3, 4, monster, g_weighing->weighed_within))
     {
     case 4:
     case 3:
@@ -132,12 +144,12 @@ void CMonsterEnemyManager::update()
             const float dist_prev = prev_enemy_position.distance_to(monster_position);
             const float speed = _abs(dist_now - dist_prev) * 1000.f / float(elapsed);
 
-            if (speed < standing_speed)
+            if (speed < g_weighing->standing_speed)
                 flags._or (FLAG_ENEMY_STANDING);
             else
             {
                 flags._or (dist_now < dist_prev ? FLAG_ENEMY_GO_CLOSER : FLAG_ENEMY_GO_FARTHER);
-                if (speed > fast_speed)
+                if (speed > g_weighing->fast_speed)
                     flags._or (dist_now < dist_prev ? FLAG_ENEMY_GO_CLOSER_FAST : FLAG_ENEMY_GO_FARTHER_FAST);
             }
         }
@@ -193,7 +205,7 @@ void CMonsterEnemyManager::foresee()
         m_place_vertex = enemy->ai_location().level_vertex_id();
         return;
     }
-    m_place = Perception::place_at(m_belief, Device.dwTimeGlobal, MonsterBeliefs::foresight_ms);
+    m_place = Perception::place_at(m_belief, Device.dwTimeGlobal, MonsterBeliefs::usual->foresight);
     m_place_vertex = m_belief.e.vertex;
     const CLevelGraph& graph = ai().level_graph();
     if (!graph.valid_vertex_id(m_place_vertex) || !graph.inside(m_place_vertex, m_place))

@@ -24,17 +24,28 @@
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
+// configs\engine\seats.ltx
+struct RoomToStand
+{
+    float touches, threshold, aside, ground_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(touches, "touches");
+        in(threshold, "threshold");
+        in(aside, "aside");
+        in(ground_within, "ground_within");
+    }
+};
+const Tuning::Table<RoomToStand> g_room_to_stand{"engine_seats_room"};
+
 // The room for a body among what stands on the level.
 class RoomForBody final : public ExitRoom
 {
-    static constexpr float skin = 0.02f; // the body may touch what it stands by
-    static constexpr float step = 0.15f; // over a threshold of the ground
-    static constexpr float aside = 0.6f; // so far a body goes out of what it would stand in
-    static constexpr float fall = 3.f; // the ground is looked for so deep under the point
-
     const CEntityAlive& m_body;
     Fvector m_half;
     mutable CameraClearance m_things;
@@ -51,14 +62,18 @@ class RoomForBody final : public ExitRoom
 
 public:
     RoomForBody(const CEntityAlive& body, const float radius, const float height)
-        : m_body(body), m_half{radius - skin, height * 0.5f - skin, radius - skin}
+        : m_body(body)
     {
+        const float touches = g_room_to_stand->touches;
+        m_half.set(radius - touches, height * 0.5f - touches, radius - touches);
     }
 
     bool stands(const Fvector& point, Fvector& feet) const override
     {
+        const float aside = g_room_to_stand->aside, fall = g_room_to_stand->ground_within;
         const Fvector up{0.f, 1.f, 0.f};
-        BoxSweep::Box box{Fvector(point).mad(up, m_half.y + step), {{1.f, 0.f, 0.f}, up, {0.f, 0.f, 1.f}}, m_half};
+        const Fvector centre = Fvector(point).mad(up, m_half.y + g_room_to_stand->threshold);
+        BoxSweep::Box box{centre, {{1.f, 0.f, 0.f}, up, {0.f, 0.f, 1.f}}, m_half};
 
         const Fvector around = Fvector(m_half).add(aside);
         Fbox region;

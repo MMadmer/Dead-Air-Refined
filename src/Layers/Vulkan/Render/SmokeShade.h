@@ -6,6 +6,7 @@
 // neither. Apart from the renderer, for the tests.
 #pragma once
 
+#include "xrCore/Tuning.h"
 #include "xrCore/xrCore.h"
 #include "xrCore/_plane.h"
 #include "xrEffects/Program/Grid.h"
@@ -88,24 +89,38 @@ inline void choose(std::vector<Caster>& casters, const size_t most, const float 
     }
 }
 
+// configs\engine\smoke_shadow_map.ltx: metres of a texel.
+struct TexelSizes
+{
+    float finest, coarsest;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(finest, "finest", 0.001f);
+        in(coarsest, "coarsest", finest);
+    }
+};
+inline const Tuning::Table<TexelSizes> g_texel_sizes{"engine_smoke_shadow_map"};
+
 // The map: a square of `side` texels.
 struct Map
 {
     static constexpr float margin = 2; // texels round what casts, for those the reading mixes
-    static constexpr float finest = 0.05f, coarsest = 0.5f; // metres of a texel
 
     float texel = 1;
     u32 side = 1;
     Fvector corner{}; // in the space of the light, z: where the way along it begins
 
     // The widest that has room on it.
-    static float widest(const u32 texels) { return coarsest * (float(texels) - 2 * margin - 1); }
+    static float widest(const u32 texels) { return g_texel_sizes->coarsest * (float(texels) - 2 * margin - 1); }
 
     // Round all that casts. `metres`: how fine the smoke is. The size of a texel has few steps and the texels stay on one
     // lattice, so a shadow at rest does not swim while the smoke or the camera moves.
     Map(const Range& range, const float metres, const u32 map_side) : side(map_side)
     {
-        const float wanted = std::max(range.width() / (float(side) - 2 * margin - 1), std::clamp(metres, finest, coarsest));
+        const float coarsest = g_texel_sizes->coarsest;
+        const float wanted =
+            std::max(range.width() / (float(side) - 2 * margin - 1), std::clamp(metres, g_texel_sizes->finest, coarsest));
         texel = std::min(std::exp2(std::ceil(std::log2(wanted) * 2 - 1e-3f) * 0.5f), coarsest);
         const auto first = [this](const float at) { return (std::floor(at / texel) - margin) * texel; };
         corner = {first(range.least.x), first(range.least.y), (range.least.z + range.greatest.z) * 0.5f};

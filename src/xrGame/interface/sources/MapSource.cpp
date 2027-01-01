@@ -8,6 +8,7 @@
 #include "alife/xrServer_Objects_ALife.h"
 #include "interface/MapSpotsFile.h"
 #include "interface/map_script.h"
+#include "interface/sources/SourceData.h"
 #include "interface/sources/TaskCard.h"
 #include "interface/ui/UIInventoryUtilities.h"
 #include "level/GameTask.h"
@@ -15,6 +16,7 @@
 #include "level/map_manager.h"
 #include "object/Level.h"
 #include "player/Actor.h"
+#include "xrCore/Tuning.h"
 #include "xrLocalization/StringTable.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrUICore/PropertiesBox/UIPropertiesBox.h"
@@ -25,6 +27,19 @@
 
 namespace
 {
+struct MapView
+{
+    float passage_within, storey, moved_by, turned_by;
+    void Read(const Tuning::Section& in)
+    {
+        in(passage_within, "passage_within");
+        in(storey, "storey");
+        in(moved_by, "moved_by", 0.0001f);
+        in(turned_by, "turned_by", 0.0001f);
+    }
+};
+const Tuning::Table<MapView> g_view{"engine_map_view"};
+
 // ---- the names of the marks
 MapLocationId location_of(const ui::MarkId id)
 {
@@ -38,6 +53,11 @@ CMapLocation* find_location(const ui::MarkId id) { return Level().MapManager().F
 // ---- the marks
 // What a map cannot show is no change.
 float rounded_to(const float value, const float step) { return floorf(value / step + 0.5f) * step; }
+Fvector2 place_on_map(const Fvector& place)
+{
+    const float step = g_view->moved_by;
+    return {rounded_to(place.x, step), rounded_to(place.z, step)};
+}
 
 ui::MarkLook look_of(const CMapLocation& location, const bool on_level)
 {
@@ -67,10 +87,9 @@ ui::MarkLook look_of(const CMapLocation& location, const bool on_level)
 
 std::optional<Fvector2> way_out(const CSE_ALifeDynamicObject& object)
 {
-    constexpr float too_close = 45.f; // the passage itself is in sight
     const CActor* const actor = Actor();
     const Fvector* const exit = actor ? Level().MapManager().Routes().WayOut(*actor, object.m_tGraphID) : nullptr;
-    if (!exit || actor->Position().distance_to_sqr(*exit) <= _sqr(too_close))
+    if (!exit || actor->Position().distance_to_sqr(*exit) <= _sqr(g_view->passage_within))
         return {};
     return Fvector2{exit->x, exit->z};
 }
@@ -80,7 +99,7 @@ constexpr u32 over_others = 1u << 31;
 
 std::optional<ui::MarkView> view_of(CMapLocation& location, const CGameTask* const (&followed)[eTaskTypeCount])
 {
-    if (!location.SpotEnabled())
+    if (!Level().MapManager().Shows(location))
         return {};
     const CSE_ALifeDynamicObject* const object = location.ServerObject();
     if (!object)
@@ -109,11 +128,11 @@ std::optional<ui::MarkView> view_of(CMapLocation& location, const CGameTask* con
     view.order = location.Number() | (view.of_task ? over_others : 0);
 
     const Fvector position = location.GetPosition();
-    view.at = {rounded_to(position.x, 0.05f), rounded_to(position.z, 0.05f)};
-    view.heading = rounded_to(location.GetDirection().getH(), PI / 360.f);
+    view.at = place_on_map(position);
+    view.heading = rounded_to(location.GetDirection().getH(), deg2rad(g_view->turned_by));
     if (const IGameObject* const viewer = Level().CurrentViewEntity(); viewer && here)
     {
-        constexpr float storey = 1.8f;
+        const float storey = g_view->storey;
         const float height = position.y - viewer->Position().y;
         view.storey = height > storey ? 1 : height < -storey ? -1 : 0;
     }
@@ -143,7 +162,7 @@ void write_map()
         return;
     }
     const Fvector& stands = player->Position();
-    map.player = {Level().name(), {rounded_to(stands.x, 0.05f), rounded_to(stands.z, 0.05f)}};
+    map.player = {Level().name(), place_on_map(stands)};
 
     CMapManager& manager = Level().MapManager();
     map.looks = manager.Styles().Revision();
@@ -171,12 +190,11 @@ ui::MapSheet read_sheet(const shared_str& name, const CInifile& ini, const pcstr
 {
     ui::MapSheet sheet;
     sheet.name = name;
-    sheet.texture = ini.read_if_exists<pcstr>(section, "texture", "ui\\ui_nomap2");
+    sheet.texture = ini.read_if_exists<pcstr>(section, "texture", sources::g_level_picture->texture.c_str());
     if (ini.line_exist(name, "texture"))
         sheet.texture = ini.r_string(name, "texture");
 
-    Fvector4 ground =
-        ini.read_if_exists<Fvector4>(section, "bound_rect", {-10000.0f, -10000.0f, 10000.0f, 10000.0f});
+    Fvector4 ground = ini.read_if_exists<Fvector4>(section, "bound_rect", sources::g_level_picture->bounds);
     ini.read_if_exists(ground, name, "bound_rect");
     sheet.ground.set(ground.x, ground.y, ground.z, ground.w);
 

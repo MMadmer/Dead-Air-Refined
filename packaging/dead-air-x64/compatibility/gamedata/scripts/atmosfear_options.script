@@ -14,14 +14,23 @@ function on_game_start()
 
 end
 
--- What stands before anything is chosen.
 local CURRENT = "atmosfear_current_parameters"
-local DEFAULTS = {
-	enable_blowout = 1, blowout_freq = 48, blowout_task = "give",
-	enable_psi_storm = 1, psi_storm_freq = 24, psi_storm_task = "give",
-	enable_fallout = 0, fallout_freq = 12, fallout_task = "give",
-	moon_phase = "8days",
-}
+
+local function values_of(section)
+	local ini, values = system_ini(), {}
+	for i = 0, ini:line_count(section) - 1 do
+		local _, name, value = ini:r_line(section, i, "", "")
+		values[name] = tonumber(value) or value
+	end
+	return values
+end
+
+-- What stands before anything is chosen, by the name of the file without its "opt_".
+local DEFAULTS = values_of("engine_weather_choice_defaults")
+local PERIOD_GOOD = system_ini():r_string("engine_weather_choice", "period_good")
+local PERIOD_BAD = system_ini():r_string("engine_weather_choice", "period_bad")
+-- The climate's two skies of their own (docs/dead-air/WEATHER.md) as periods too: a snowfall and a blizzard.
+local CLIMATE_PERIODS = values_of("engine_weather_choice_climate")
 local settings
 
 -- The files of the weather, made whole: what the current one lacks is written there, so that every script which reads it
@@ -154,9 +163,8 @@ function load_settings()
 		need_save = true
 	end
 
-	-- The climate's two skies of their own (docs/dead-air/WEATHER.md) as periods too: a snowfall and a blizzard. The
-	-- settings file an older version wrote already has its lists, so they are added where they are missing.
-	for key, value in pairs({ snowy = 7, blizzard = 8 }) do
+	-- The settings file an older version wrote already has its lists, so these are added where they are missing.
+	for key, value in pairs(CLIMATE_PERIODS) do
 		if (not settings:line_exist("list_periods", "list_periods_" .. key)) then
 			settings:w_value("list_periods", "list_periods_" .. key, value)
 			need_save = true
@@ -189,7 +197,7 @@ end
 function default_of(name)
 	local value = load_settings():r_value("atmosfear_default_parameters", "opt_"..name)
 	if (value == nil) then
-		value = DEFAULTS[name] or (string.find(name, "_period_good$") and "clear") or (string.find(name, "_period_bad$") and "rainy")
+		value = DEFAULTS[name] or (string.find(name, "_period_good$") and PERIOD_GOOD) or (string.find(name, "_period_bad$") and PERIOD_BAD)
 	end
 	return tostring(value)
 end

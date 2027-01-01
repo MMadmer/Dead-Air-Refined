@@ -4,12 +4,30 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Pda/UIMap.h"
 
+#include "xrCore/Tuning.h"
 #include "xrCore/_fbox2.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Pda/UIMapWnd.h"
 #include "xrUICore/UIQuads.h"
 
 #include <algorithm>
+
+namespace
+{
+struct MapPictureData
+{
+    float pointer_edge, name_height;
+    u32 hint_wait, minimap_alpha;
+    void Read(const Tuning::Section& in)
+    {
+        in(pointer_edge, "pointer_edge");
+        in(name_height, "name_height");
+        in(hint_wait, "hint_wait");
+        in(minimap_alpha, "minimap_alpha", 0, 255);
+    }
+};
+const Tuning::Table<MapPictureData> g_map_picture{"engine_map_picture"};
+} // namespace
 
 // ---- a map -----------------------------------------------------------------------------------------------------------
 
@@ -140,7 +158,7 @@ bool CUICustomMap::IsRectVisible(Frect r)
 bool CUICustomMap::NeedShowPointer(Frect r)
 {
     Frect inner = m_area;
-    inner.shrink(5, 5);
+    inner.shrink(g_map_picture->pointer_edge, g_map_picture->pointer_edge);
     Fvector2 pos;
     GetAbsolutePos(pos);
     r.add(pos.x, pos.y);
@@ -255,13 +273,14 @@ void CUILevelMap::Update()
     {
         // At the upper edge: what lies in the middle of a level has its marks there.
         m_caption->SetVisible(m_caption->GetWidth() <= GetWidth());
-        m_caption->SetWndPos({(GetWidth() - m_caption->GetWidth()) * 0.5f, GetHeight() * 0.16f});
+        m_caption->SetWndPos(
+            {(GetWidth() - m_caption->GetWidth()) * 0.5f, GetHeight() * g_map_picture->name_height});
     }
 
     inherited::Update();
     m_spots.Scale(Zoom());
 
-    if (m_bCursorOverWindow && Device.dwTimeContinual > m_dwFocusReceiveTime + 500)
+    if (m_bCursorOverWindow && Device.dwTimeContinual > m_dwFocusReceiveTime + g_map_picture->hint_wait)
     {
         if (zone.AtMinZoom() && !(m_caption && m_caption->IsShown()))
             m_window.ShowHintStr(this, MapName().c_str());
@@ -293,7 +312,7 @@ void CUILevelMap::OnFocusLost()
 void CUIMiniMap::Take(const ui::MapSheet& sheet)
 {
     inherited::Take(sheet);
-    SetTextureColor(0x7fffffff);
+    SetTextureColor(color_rgba(255, 255, 255, g_map_picture->minimap_alpha));
 }
 
 void CUIMiniMap::Draw()

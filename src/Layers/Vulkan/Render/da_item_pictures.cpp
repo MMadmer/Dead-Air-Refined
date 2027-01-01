@@ -17,24 +17,63 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Include/xrRender/UIModelPicture.h"
 #include "xrCommon/xr_unordered_map.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/EnnumerateVertices.h"
 
 namespace xray::render
 {
 namespace
 {
-// Samples along a side of a pixel (da_item_picture.h names the same); pictures begun and finished a frame.
-constexpr u32 kSamples = 3, kBegun = 3, kFinished = 3;
-// The textures of all pictures; how long one nobody draws stays, and the G-buffer after the last picture.
-constexpr u64 kBudget = 48u << 20;
-constexpr u32 kIdleMs = 600'000, kScratchIdleMs = 10'000;
-// The share of the picture's side left free round the model.
-constexpr float kMargin = 0.035f;
+// Samples along a side of a pixel (da_item_picture.h names the same).
+constexpr u32 kSamples = 3;
 // The camera looks along z at a model of radius one: far enough for the shaders' view vectors to run near parallel.
 constexpr float kMiddle = 3.f, kNear = 1.95f, kFar = 4.05f;
 
 constexpr pcstr kPosition = "$user$item_position", kColour = "$user$item_colour",
                 kDepth = "$user$item_depth";
+
+// configs\engine\item_pictures.ltx
+struct Rules
+{
+    float margin;
+    shared_str motion;
+    u32 begun_a_frame, finished_a_frame, unwanted_frames;
+    u32 memory, kept, workplace_kept;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(margin, "margin", 0.f, 0.49f);
+        in(motion, "motion");
+        in(begun_a_frame, "begun_a_frame", 1);
+        in(finished_a_frame, "finished_a_frame", 1);
+        in(unwanted_frames, "unwanted_frames", 1, 100000);
+        in(memory, "memory");
+        in(kept, "kept");
+        in(workplace_kept, "workplace_kept");
+    }
+};
+const Tuning::Table<Rules> g_rules{"engine_item_pictures"};
+
+struct Turns
+{
+    Fvector3 gun, long_one, flat, tall, other; // heading, pitch, bank
+    float long_by_width, long_by_height, square_to, flat_by_width, tall_by_length;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(gun, "gun");
+        in(long_one, "long");
+        in(flat, "flat");
+        in(tall, "tall");
+        in(other, "other");
+        in(long_by_width, "long_by_width");
+        in(long_by_height, "long_by_height");
+        in(square_to, "square_to");
+        in(flat_by_width, "flat_by_width");
+        in(tall_by_length, "tall_by_length");
+    }
+};
+const Tuning::Table<Turns> g_turns{"engine_item_pictures_turn"};
 
 struct Key
 {
@@ -218,7 +257,7 @@ bool begin(const Key& key, Picture& p)
     if (IKinematicsAnimated* animated = p.model->dcast_PKinematicsAnimated())
     {
         // Without a motion the bones of an animated skeleton all lie at its root.
-        const MotionID idle = animated->ID_Cycle_Safe("idle");
+        const MotionID idle = animated->ID_Cycle_Safe(g_rules->motion.c_str());
         if (!idle.valid())
             return false;
         animated->PlayCycle(idle, FALSE);
@@ -269,18 +308,25 @@ struct Turn
 // corners of a square one), the rest three quarters from in front with their wide side to the viewer.
 Turn turn_of(const Fvector& size, bool gun, float aspect)
 {
+    const Turns& turns = *g_turns;
     if (gun && size.x < size.y)
-        return {6.f, 8.f, 0.f};
+        return {turns.gun.x, turns.gun.y, turns.gun.z};
     const bool wide = size.x >= size.z;
     const float base = wide ? 270.f : 180.f;
     const float longer = std::max(size.x, size.z), shorter = std::min(size.x, size.z);
-    if (longer > 2.5f * shorter && longer > 1.8f * size.y)
-        return {base - 12.f, 18.f, aspect < 1.5f ? -38.f : 0.f};
-    if (size.y < 0.45f * shorter)
-        return {base - 25.f, 55.f, 0.f};
-    if (size.y > 1.5f * longer)
-        return {base - 30.f, 12.f, 0.f};
-    return {base - 30.f, 24.f, 0.f};
+    const auto away = [base](const Fvector3& turn) { return Turn{base - turn.x, turn.y, turn.z}; };
+    if (longer > turns.long_by_width * shorter && longer > turns.long_by_height * size.y)
+    {
+        Turn turn = away(turns.long_one);
+        if (!(aspect < turns.square_to))
+            turn.bank = 0.f;
+        return turn;
+    }
+    if (size.y < turns.flat_by_width * shorter)
+        return away(turns.flat);
+    if (size.y > turns.tall_by_length * longer)
+        return away(turns.tall);
+    return away(turns.other);
 }
 
 struct Camera
@@ -318,7 +364,7 @@ Camera fit(const Key& key, const xr_vector<Fvector>& points)
     seen.getsize(extent);
     const float unit = 2.f / std::max({extent.x, extent.y, extent.z, 1e-4f});
     const float pixels = std::min(float(key.width) / std::max(extent.x, 1e-4f), float(key.height) / std::max(extent.y, 1e-4f)) *
-        (1.f - 2.f * kMargin) * key.pose[3];
+        (1.f - 2.f * g_rules->margin) * key.pose[3];
 
     Camera c;
     Fmatrix& W = c.world;
@@ -476,7 +522,7 @@ void work_queue()
     u32 begun = 0, finished = 0;
     const auto leaves = [&](const Key& key, Picture& p) {
         // The window closed, or shows it at another size by now.
-        if (Device.dwFrame > p.frame + 30)
+        if (Device.dwFrame > p.frame + g_rules->unwanted_frames)
         {
             release_model(p);
             p.state = Picture::State::Wanted;
@@ -494,7 +540,7 @@ void work_queue()
         }
         if (p.state == Picture::State::Coming)
         {
-            if (begun == kBegun || Assets::lane().pending(p.coming))
+            if (begun == g_rules->begun_a_frame || Assets::lane().pending(p.coming))
                 return false;
             ++begun;
             if (!begin(key, p))
@@ -505,7 +551,7 @@ void work_queue()
             }
             p.state = Picture::State::Loading;
         }
-        if (finished == kFinished)
+        if (finished == g_rules->finished_a_frame)
             return false;
         xr_vector<CRenderVisual*> parts;
         collect_parts(p.model, parts);
@@ -538,7 +584,7 @@ void forget()
             ++it;
             continue;
         }
-        if (!p.queued && now - p.ms > kIdleMs)
+        if (!p.queued && now - p.ms > g_rules->kept)
         {
             release_slot(p);
             it = g.pictures.erase(it);
@@ -548,12 +594,12 @@ void forget()
             oldest = it;
         ++it;
     }
-    if (g.bytes > kBudget && oldest != g.pictures.end())
+    if (g.bytes > u64(g_rules->memory) << 20 && oldest != g.pictures.end())
     {
         release_slot(oldest->second);
         g.pictures.erase(oldest);
     }
-    if (g.width && now - g.drawn_ms > kScratchIdleMs)
+    if (g.width && now - g.drawn_ms > g_rules->workplace_kept)
         release_scratch();
 }
 } // namespace

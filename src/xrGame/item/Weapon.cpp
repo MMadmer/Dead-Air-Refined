@@ -57,11 +57,6 @@
 #include "alife/xrServer_Objects_ALife.h"
 #include "base/xrServer_Space.h"
 
-constexpr pcstr WPN_SCOPE = "wpn_scope";
-constexpr pcstr WPN_SILENCER = "wpn_silencer";
-constexpr pcstr WPN_GRENADE_LAUNCHER = "wpn_launcher";
-constexpr pcstr WPN_GRENADE_LAUNCHER_SOC = "wpn_grenade_launcher";
-
 // wpn_fault_dbg: the fault rework trace (one line per shot, restore/park/clear events).
 int g_wpn_fault_dbg = 0;
 
@@ -129,7 +124,6 @@ CWeapon::CWeapon()
     SetDefaults();
 
 
-    iAmmoElapsed = -1;
     m_ammoType = 0;
 
     m_zoom_params.m_fCurrentZoomFactor = g_fov;
@@ -148,7 +142,6 @@ CWeapon::CWeapon()
     m_UIScope = nullptr;
     m_set_next_ammoType_on_reload = undefined_ammo_type;
     m_cur_scope = 0;
-    m_bRememberActorNVisnStatus = false;
 }
 
 CWeapon::~CWeapon()
@@ -333,7 +326,6 @@ void CWeapon::Load(LPCSTR section)
     m_weapon_def = &def_of<WeaponDef>(section);
     CShootingObject::Load(*m_weapon_def);
 
-    iAmmoElapsed = m_weapon_def->loaded;
     m_flags.set(FUsingCondition, m_weapon_def->uses_condition);
     m_ef_main_weapon_type = m_weapon_def->main_kind;
     m_ef_weapon_type = m_weapon_def->kind;
@@ -346,9 +338,7 @@ bool CWeapon::net_Spawn(CSE_Abstract* DC)
     CSE_Abstract* e = (CSE_Abstract*)(DC);
     CSE_ALifeItemWeapon* E = smart_cast<CSE_ALifeItemWeapon*>(e);
 
-    iAmmoElapsed = E->a_elapsed;
     m_flagsAddOnState = E->m_addon_flags.get();
-    m_ammoType = E->ammo_type;
     const u32 sectionChecksum = weapon_section_checksum(E->s_name.c_str());
     m_condition_type = E->m_condition_type;
     u32 legacyCompatibilityMask{};
@@ -388,18 +378,21 @@ bool CWeapon::net_Spawn(CSE_Abstract* DC)
     SetState(E->wpn_state);
     SetNextState(E->wpn_state);
 
-    if (m_ammoType >= m_ammoTypes.size())
+    u8 loaded = E->ammo_type;
+    if (loaded >= m_ammoTypes.size())
     {
-        Msg("! Weapon '%s' has invalid saved ammo type %u; using type 0", cNameSect().c_str(), m_ammoType);
-        m_ammoType = 0;
+        Msg("! Weapon '%s' has invalid saved ammo type %u; using type 0", cNameSect().c_str(), loaded);
+        loaded = 0;
     }
 
-    m_DefaultCartridge.Load(m_ammoTypes[m_ammoType], m_ammoType);
-    if (iAmmoElapsed)
+    // The entity has the kind of the rounds in the magazine, the record of a save, read by now, what is loaded next.
+    SetAmmoType(E->client_data.empty() || m_ammoType >= m_ammoTypes.size() ? loaded : m_ammoType);
+    if (E->a_elapsed)
     {
-        m_fCurrentCartirdgeDisp = m_DefaultCartridge.param_s.kDisp;
-        for (int i = 0; i < iAmmoElapsed; ++i)
-            m_magazine.push_back(m_DefaultCartridge);
+        CCartridge round;
+        round.Load(m_ammoTypes[loaded], loaded);
+        m_fCurrentCartirdgeDisp = round.param_s.kDisp;
+        m_magazine.assign(E->a_elapsed, round);
     }
 
     SaveComponents::attach(SaveComponents::Scope, ID(), cNameSect().c_str(), m_kept_scope);
@@ -407,8 +400,6 @@ bool CWeapon::net_Spawn(CSE_Abstract* DC)
     InitAddons();
 
     m_dwWeaponIndependencyTime = 0;
-
-    VERIFY((u32)iAmmoElapsed == m_magazine.size());
     m_bAmmoWasSpawned = false;
 
     if (m_weapon_def->flashes)
@@ -455,9 +446,9 @@ void CWeapon::net_Export(NET_Packet& P)
 
     u8 need_upd = IsUpdating() ? 1 : 0;
     P.w_u8(need_upd);
-    P.w_u16(u16(iAmmoElapsed));
+    P.w_u16(u16(GetAmmoElapsed()));
     P.w_u8(m_flagsAddOnState);
-    P.w_u8(m_ammoType);
+    P.w_u8(LoadedAmmoType());
     P.w_u8((u8)GetState());
     P.w_u8((u8)IsZoomed());
     P.w_u32(m_condition_type);
@@ -466,12 +457,15 @@ void CWeapon::net_Export(NET_Packet& P)
 void CWeapon::save(NET_Packet& output_packet)
 {
     inherited::save(output_packet);
-    save_data(iAmmoElapsed, output_packet);
+    const int rounds = GetAmmoElapsed();
+    save_data(rounds, output_packet);
     save_data(m_cur_scope, output_packet);
     save_data(m_flagsAddOnState, output_packet);
     save_data(m_ammoType, output_packet);
     save_data(m_zoom_params.m_bIsZoomModeNow, output_packet);
-    save_data(m_bRememberActorNVisnStatus, output_packet);
+    const IPlayer* const wearer = player_of(H_Parent());
+    const bool covers_vision = m_covered_vision_loaded || (wearer && wearer->HidesNightVision(ID()));
+    save_data(covers_vision, output_packet);
     const u32 legacyConditionType = m_condition_type & ~u32(eWeaponConditionSidecarSaveMask);
     save_data(legacyConditionType, output_packet);
 }
@@ -479,7 +473,9 @@ void CWeapon::save(NET_Packet& output_packet)
 void CWeapon::load(IReader& input_packet)
 {
     inherited::load(input_packet);
-    load_data(iAmmoElapsed, input_packet);
+    // The entity has the same number, and the magazine is filled by it.
+    int rounds{};
+    load_data(rounds, input_packet);
     load_data(m_cur_scope, input_packet);
     load_data(m_flagsAddOnState, input_packet);
     UpdateAddonsVisibility();
@@ -491,7 +487,7 @@ void CWeapon::load(IReader& input_packet)
     else
         OnZoomOut();
 
-    load_data(m_bRememberActorNVisnStatus, input_packet);
+    load_data(m_covered_vision_loaded, input_packet);
     u32 legacyConditionType{};
     load_data(legacyConditionType, input_packet);
 
@@ -713,14 +709,14 @@ void CWeapon::OnConditionFaultsCleared(u32 clearedMask)
     // A mask wiped clean is the mechanic's full repair (set_weapon_condition_type(0)): the
     // weapon comes back as new, whatever stages the cleared bits belonged to.
     const bool fullRepair = !(m_condition_type & kWeaponDisplayableFaultMask);
-    if (fullRepair || (clearedMask & kWeaponFoulingFaultMask))
+    if (fullRepair || (clearedMask & g_worn_parts->fouling_mask))
     {
         // Cleaned: a fresh cycle, at the full interval again.
         m_fouling = 0;
         m_foulingStage = 0;
         m_foulingTarget = 0.f;
     }
-    if (fullRepair || (clearedMask & kWeaponDeformFaultMask))
+    if (fullRepair || (clearedMask & (g_worn_parts->deformation_mask | kWeaponMountFaultMask)))
     {
         // A part was straightened or replaced: the progress toward the next deformation goes
         // with it, and the stress too unless another deformed part is still in the gun.
@@ -767,11 +763,11 @@ void CWeapon::RestoreFoulingState(u16 objectId, u32 sectionChecksum, pcstr secti
             Msg("! Ignoring mismatched weapon fouling state for '%s'[%u]", sectionName, objectId);
         weaponFoulingStates.erase(parked);
     }
-    else if (m_condition_type & kWeaponFoulingFaultMask)
+    else if (m_condition_type & g_worn_parts->fouling_mask)
     {
         // No record but dirty parts already - a looted rifle, an original 0.98b save: one
         // cleaning cycle in, so the next dirty fault comes at the short interval.
-        m_foulingStage = u16(std::popcount(m_condition_type & kWeaponFoulingFaultMask));
+        m_foulingStage = u16(std::popcount(m_condition_type & g_worn_parts->fouling_mask));
     }
 
     if (g_wpn_fault_dbg && (m_fouling || m_stress || m_foulingStage || m_wearProgress > 0.f))
@@ -919,7 +915,8 @@ void CWeapon::UpdateCL()
         const IPlayer* const player = player_of(H_Parent());
         if (player && !player->AnyMove() && m_pInventory && this == m_pInventory->ActiveItem())
         {
-            if (!GamePersistent().IsTuningHud() && GetState() == eIdle && (Device.dwTimeGlobal - m_dw_curr_substate_time > 20000) &&
+            if (!GamePersistent().IsTuningHud() && GetState() == eIdle &&
+                (Device.dwTimeGlobal - m_dw_curr_substate_time > g_weapon_in_hands->bored_after) &&
                 !IsZoomed() && g_player_hud->attached_item(1) == nullptr)
             {
                 if (AllowBore())
@@ -930,39 +927,25 @@ void CWeapon::UpdateCL()
         }
     }
 
+    IPlayer* const wearer = player_of(H_Parent());
+    if (m_covered_vision_loaded)
+        m_covered_vision_loaded = wearer && !wearer->CoverNightVision(ID());
+
     if (m_zoom_params.m_pNight_vision && !need_renderable())
     {
-        IPlayer* const pA = player_of(H_Parent());
-        if (pA && !m_zoom_params.m_pNight_vision->IsActive())
+        if (wearer && !m_zoom_params.m_pNight_vision->IsActive())
         {
-            if (pA->GetNightVisionStatus())
-            {
-                m_bRememberActorNVisnStatus = true;
-                pA->SwitchNightVision(false, false);
-            }
-            m_zoom_params.m_pNight_vision->Start(m_zoom_params.m_sUseZoomPostprocess, pA, false);
+            if (wearer->GetNightVisionStatus())
+                wearer->CoverNightVision(ID());
+            m_zoom_params.m_pNight_vision->Start(m_zoom_params.m_sUseZoomPostprocess, wearer, false);
         }
-
     }
-    else if (m_bRememberActorNVisnStatus)
-    {
-        m_bRememberActorNVisnStatus = false;
-        EnableActorNVisnAfterZoom();
-    }
+    else if (wearer)
+        wearer->UncoverNightVision(ID());
 
     if (m_zoom_params.m_pVision)
         m_zoom_params.m_pVision->Update();
 }
-void CWeapon::EnableActorNVisnAfterZoom()
-{
-    IPlayer* pA = player_of(H_Parent());
-    if (!pA)
-        pA = the_player();
-
-    if (pA)
-        pA->RestoreNightVision();
-}
-
 bool CWeapon::need_renderable() { return !(IsZoomed() && ZoomTexture() && !IsRotatingToZoom()); }
 void CWeapon::renderable_Drawn()
 {
@@ -1165,7 +1148,7 @@ void CWeapon::SpawnAmmo(u32 boxCurr, LPCSTR ammoSect, u32 ParentID)
 
 int CWeapon::GetSuitableAmmoTotal(bool use_item_to_spawn) const
 {
-    int total = iAmmoElapsed;
+    int total = GetAmmoElapsed();
     if (!m_pInventory)
         return total;
 
@@ -1225,31 +1208,10 @@ float CWeapon::GetConditionMisfireProbability() const { return m_stats.misfire.c
 
 BOOL CWeapon::CheckForMisfire()
 {
-    float probability = m_ammoType < m_ammoTypes.size() ? def_of<AmmoDef>(m_ammoTypes[m_ammoType]).misfire_chance : 0.f;
-    if (m_condition_type & 0x8000)
-        probability += 0.01f;
-    if (m_condition_type & 0x10000)
-        probability += 0.02f;
-    if (m_condition_type & 0x40000)
-        probability += 0.01f;
-    if (m_condition_type & 0x80000)
-        probability += 0.02f;
-    if (m_condition_type & 0x200000)
-        probability += 0.03f;
-    if (m_condition_type & 0x400000)
-        probability += 0.07f;
-    if (m_condition_type & 0x800000)
-        probability += 0.10f;
-    if (m_condition_type & 0x200)
-        probability += 0.99f;
-    if (m_condition_type & 0x4000)
-        probability += 0.99f;
-    if (m_condition_type & 0x20000)
-        probability += 0.99f;
-    if (m_condition_type & 0x100000)
-        probability += 0.99f;
-
-    clamp(probability, 0.f, 0.99f);
+    const u8 ammo = LoadedAmmoType();
+    float probability = ammo < m_ammoTypes.size() ? def_of<AmmoDef>(m_ammoTypes[ammo]).misfire_chance : 0.f;
+    probability = g_worn_parts_misfire->added_to(probability, m_condition_type);
+    clamp(probability, 0.f, combat::g_misfire->chance_most);
     if (::Random.randF(0.f, 1.f) < probability && GetAmmoElapsed() > 1)
     {
         FireEnd();
@@ -1433,10 +1395,9 @@ void CWeapon::UpdateHUDAddonsVisibility()
         m_fit_bones = {};
         return;
     }
-    static shared_str wpn_scope = WPN_SCOPE;
-    static shared_str wpn_silencer = WPN_SILENCER;
-    static shared_str wpn_grenade_launcher = WPN_GRENADE_LAUNCHER;
-    static shared_str wpn_grenade_launcher_soc = WPN_GRENADE_LAUNCHER_SOC;
+    const shared_str& wpn_scope = g_weapon_bones->scope;
+    const shared_str& wpn_silencer = g_weapon_bones->silencer;
+    const auto& [wpn_grenade_launcher, wpn_grenade_launcher_soc] = g_weapon_bones->launcher;
     const auto scope_status = get_ScopeStatus();
     const auto silencer_status = get_SilencerStatus();
     const auto grenade_launcher_status = get_GrenadeLauncherStatus();
@@ -1493,10 +1454,9 @@ void CWeapon::UpdateAddonsVisibility()
     if (GamePersistent().IsTuningHud())
         return;
 
-    static shared_str wpn_scope = WPN_SCOPE;
-    static shared_str wpn_silencer = WPN_SILENCER;
-    static shared_str wpn_grenade_launcher = WPN_GRENADE_LAUNCHER;
-    static shared_str wpn_grenade_launcher_soc = WPN_GRENADE_LAUNCHER_SOC;
+    const shared_str& wpn_scope = g_weapon_bones->scope;
+    const shared_str& wpn_silencer = g_weapon_bones->silencer;
+    const auto& [wpn_grenade_launcher, wpn_grenade_launcher_soc] = g_weapon_bones->launcher;
     const auto scope_status = get_ScopeStatus();
     const auto silencer_status = get_SilencerStatus();
     const auto grenade_launcher_status = get_GrenadeLauncherStatus();
@@ -1624,7 +1584,8 @@ void CWeapon::UpdateScopeDofRadius()
     if (!g_pGamePersistent)
         return;
 
-    const float radius = psActorFlags.test(AF_OPEN_SCOPES) ? 2.f : 1.f;
+    const float radius =
+        psActorFlags.test(AF_OPEN_SCOPES) ? g_weapon_in_hands->open_scope_blur : g_weapon_in_hands->scope_blur;
     if (scopeDofPublisher != this || GamePersistent().GetScopeDofRadius() != radius)
         GamePersistent().SetScopeDofRadius(radius);
     scopeDofPublisher = this;
@@ -1657,7 +1618,7 @@ void CWeapon::SwitchState(u32 S)
     }
 }
 
-void CWeapon::OnMagazineEmpty() { VERIFY((u32)iAmmoElapsed == m_magazine.size()); }
+void CWeapon::OnMagazineEmpty() {}
 void CWeapon::reinit()
 {
     CShootingObject::reinit();
@@ -1779,26 +1740,19 @@ void CWeapon::UpdateHudAdditonal(Fmatrix& trans)
 
 void CWeapon::SetAmmoElapsed(int ammo_count)
 {
-    iAmmoElapsed = ammo_count;
+    const size_t rounds = size_t(std::max(ammo_count, 0));
+    if (rounds == m_magazine.size())
+        return;
+    m_magazine.resize(rounds, m_DefaultCartridge);
+    WeightChanged();
+}
 
-    u32 uAmmo = u32(iAmmoElapsed);
-
-    if (uAmmo != m_magazine.size())
-    {
-        if (uAmmo > m_magazine.size())
-        {
-            CCartridge l_cartridge;
-            l_cartridge.Load(m_ammoTypes[m_ammoType], m_ammoType);
-            while (uAmmo > m_magazine.size())
-                m_magazine.push_back(l_cartridge);
-        }
-        else
-        {
-            while (uAmmo < m_magazine.size())
-                m_magazine.pop_back();
-        };
-        WeightChanged();
-    };
+void CWeapon::SetAmmoType(const u8 type)
+{
+    m_ammoType = type;
+    if (type < m_ammoTypes.size() &&
+        (m_DefaultCartridge.m_LocalAmmoType != type || m_DefaultCartridge.m_ammoSect != m_ammoTypes[type]))
+        m_DefaultCartridge.Load(m_ammoTypes[type], type);
 }
 
 u32 CWeapon::ef_main_weapon_type() const
@@ -1910,7 +1864,7 @@ void CWeapon::OnStateSwitch(u32 S, u32 oldState)
         IPlayer* const current_actor = player_of(H_Parent());
         if (current_actor && H_Parent() == Level().CurrentEntity())
         {
-            const Fvector4& reloadDof = iAmmoElapsed == 0 ? m_weapon_def->empty_reload_dof : m_weapon_def->reload_dof;
+            const Fvector4& reloadDof = m_magazine.empty() ? m_weapon_def->empty_reload_dof : m_weapon_def->reload_dof;
             if (!fsimilar(reloadDof.w, -1.0f))
                 current_actor->Cameras().AddCamEffector(xr_new<CEffectorDOF>(reloadDof));
         }
@@ -1953,7 +1907,7 @@ float CWeapon::GetHudFov()
         if (narrows && !fis_zero(distance_span))
             distance_factor = (distance - wall.nearest) / distance_span;
 
-        const float base_fov = _max(0.0f, psHUD_FOV_def + m_weapon_def->hud_fov_change);
+        const float base_fov = _max(0.0f, HandsFovSetting() + m_weapon_def->hud_fov_change);
         const float target_fov = wall.hud_fov + distance_factor * (base_fov - wall.hud_fov);
         const float interpolation = clampr(wall.speed * Device.fTimeDelta, 0.0f, 1.0f);
         m_nearwall_last_hud_fov =
@@ -1994,11 +1948,14 @@ u32 CWeapon::OwnCost() const
         res += item_defs()[GetSilencerName()].cost;
     }
 
-    if (iAmmoElapsed)
+    for (size_t type = 0; type < m_ammoTypes.size(); ++type)
     {
-        const shared_str& ammo = m_ammoTypes[m_ammoType];
+        const int rounds = int(std::ranges::count(m_magazine, type, &CCartridge::m_LocalAmmoType));
+        if (!rounds)
+            continue;
+        const shared_str& ammo = m_ammoTypes[type];
         if (const u16 box = def_of<AmmoDef>(ammo).box_size)
-            res += iFloor(float(item_defs()[ammo].cost) * (iAmmoElapsed / float(box)));
+            res += iFloor(float(item_defs()[ammo].cost) * (rounds / float(box)));
     }
     return res;
 }

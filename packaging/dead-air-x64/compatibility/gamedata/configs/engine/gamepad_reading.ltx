@@ -1,0 +1,11 @@
+; What the game makes of what a gamepad says, before any of it is an action.
+
+; A trigger is a button too: down when it is pulled past the first, up when it is let go to the second.
+[engine_gamepad_trigger_button]
+pulled = 0.25                 ; of its way
+let_go = 0.15                 ; of its way, nearer to its rest: a finger that trembles presses once
+
+; The gyroscope: the turn of the gamepad is its speed over the time since it last told one.
+[engine_gamepad_gyro]
+tremor = 0.01                 ; radians a second: slower than this, a hand holds still
+longest_gap = 50              ; milliseconds: after one as long, nobody knows how the gamepad was turned meanwhile

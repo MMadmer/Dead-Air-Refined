@@ -83,7 +83,7 @@ struct At { u16 squad = 0xffff; Index vertex = none; bool online = false; }; // 
 struct Arrived { u16 squad = 0xffff; Index place = none; };
 struct Cannot { u16 squad = 0xffff; Index place = none; };                   // go there
 struct Chose { u16 squad = 0xffff; Index place = none; };                    // the answer of a script to Intent::Ask
-struct Body { u16 object = 0xffff; u8 health = 100; u16 rank = 0; u32 purse = 0; }; // read as he goes offline
+struct Body { u16 object = 0xffff; u8 health = 100; };                        // read as he goes offline
 struct Carries { u16 object = 0xffff; u32 loads[2]{}; };                      // Past::loads, counted from his things
 struct Seated { u16 object = 0xffff; u32 seat = ~0u; u8 activity = none8; }; // what the job of an object is
 struct Member { u16 object = 0xffff, squad = 0xffff; };                      // changed his squad; none: alone
@@ -95,12 +95,16 @@ struct Owner { Index place = none; u8 community = none8; };
 struct PlaceMark { Index place = none; u8 flag = 0; bool set = false; };
 struct Relations { u8 a = none8, b = none8; s16 value = 0; };
 
+// By so much somebody else than the life has changed what he has and what he is worth; less than nothing: taken
+struct Gained { u16 object = 0xffff; s32 money = 0, rank = 0; };
+
 // Near the player: one company attacked another
 struct Shot { u16 squad = 0xffff, at = 0xffff; };
 struct Helped { u16 object = 0xffff; u16 by = 0xffff; };                     // 0xffff in `by` is the player
 struct Found { u16 object = 0xffff; Index place = none; u16 artefacts = 1; }; // 0xffff in `object` is the player
 // The player sold (more) or bought (less), thousandths
 struct Traded { Index place = none; u8 good = 0; s32 loads = 0; };
+// What it was for; the purses tell of the money themselves (Gained)
 struct Paid { u16 object = 0xffff; u16 squad = 0xffff; s32 money = 0; bool toll = false; };
 
 struct PlayerAt
@@ -120,7 +124,7 @@ struct Answer { u32 talk = 0; bool met = false; s32 money = 0; };
 // The scripts of the game say what somebody meets with before the eyes of the player (Story::event).
 struct Happened { xr_string event; Serial who = nobody, whom = nobody; u32 about = 0; s32 amount = 0; u8 is = 0; };
 // By a module; `amount` goes into the entry: the CRC-32 of the name the module has for its kind.
-struct Told { Index place = none; Serial who = nobody; u8 weight = 50; xr_string text; s32 amount = 0; };
+struct Told { Index place = none; Serial who = nobody; u8 weight = 0; xr_string text; s32 amount = 0; };
 // xms.life.order; no place: released
 struct Order { u16 squad = 0xffff; Index place = none; Time until = 0; bool hold = false; u32 owner = 0; };
 // `section` is an offset of State::text and filled in by the core out of `squad`, the section by its name.
@@ -138,7 +142,8 @@ struct Done { u32 intent = 0; Serial serial = nobody; u16 object = 0xffff; u32 s
 
 using Any = std::variant<PersonHere, SquadHere, Gone, Died, Pack, Held, At, Arrived, Cannot, Chose, Body, Seated,
     Member, Community, Keep, Lines, Owner, PlaceMark, Relations, Shot, Helped, Found, Traded, Paid, PlayerAt,
-    Emission, Speed, Ceiling, AddAge, Options, Offered, Answer, Happened, Told, Order, Bring, Void, Done, Carries, Fell>;
+    Emission, Speed, Ceiling, AddAge, Options, Offered, Answer, Happened, Told, Order, Bring, Void, Done, Carries, Fell,
+    Gained>; // a save names them by their place: a new one goes last
 } // namespace life::fact
 
 namespace life

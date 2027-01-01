@@ -103,6 +103,9 @@ struct SmallGame
     explicit SmallGame(const std::string& config) : settings(config.c_str())
     {
         pSettings = pSettingsGrizzly = pGameIni = &settings;
+        // What the engine brings lies under the modules, as in the game.
+        settings.xms_load_overlay(GRIZZLY_TESTS_FOLDER
+            "/../../packaging/dead-air-x64/compatibility/gamedata/configs/engine/module_characters.ltx");
         XMS::ApplyConfigStage(&settings);
         window.Load("$game_config$", "ui", "window.xml");
     }
@@ -129,6 +132,9 @@ void add_config(Report& r, const CInifile& ini)
     std::ranges::sort(sections, [](const auto* a, const auto* b) { return xr_strcmp(a->Name, b->Name) < 0; });
     for (const CInifile::Sect* section : sections)
     {
+        // The engine's own data are the suite `tuning`'s.
+        if (std::string_view(section->Name.c_str()).starts_with("engine_"))
+            continue;
         r.line(std::format("[{}]", section->Name.c_str()));
         std::vector<std::string> lines;
         for (const CInifile::Item& item : section->Data)
@@ -178,7 +184,7 @@ void add_screens(Report& r, const XMS::ScreensRules& s)
         {
             r.line(std::format("    world {} camera {} time {} runs {} speed {:g} date {} day {} run {}", d.world.c_str(), d.camera.c_str(), d.time,
                 d.clock_runs, d.clock_speed, int(d.date), d.date_day, d.days_run));
-            r.line(std::format("    weather {} hours {:g} shuffle {} engine {}", Report::joined(d.weathers).c_str(), d.weather_hours,
+            r.line(std::format("    weather {} hours {:g} shuffle {} engine {}", Report::joined(d.weathers).c_str(), d.WeatherHours(),
                 d.weather_shuffle, d.weather_engine));
         }
         if (d.game_frame)
@@ -239,7 +245,7 @@ void add_module(Report& r, const XMS::Module& m)
     add_screens(r, m.screens);
     if (const XMS::CursorDecl& c = m.cursor; c.picture.kind != XMS::ScreenLayer::Empty)
         r.line(std::format("  cursor {} as {} over '{}' kind {} size {:g} point {:g} {:g}", c.picture.file.c_str(), c.picture.name.c_str(),
-            c.picture.base.c_str(), int(c.picture.kind), c.size, c.point_x, c.point_y));
+            c.picture.base.c_str(), int(c.picture.kind), c.Size(), c.point_x, c.point_y));
 }
 
 std::string stated(bool has, float value) { return has ? std::format("{:g}", value) : "-"; }
@@ -268,13 +274,19 @@ TEST(xms, manifests_and_what_they_mount)
     r.head("who applies in a game");
     for (const char* modes : {"", "qa_first", "survival", "survival,qa_first"})
     {
-        XMS::SetActiveModes(modes);
+        XMS::SetActiveModes(modes, {});
         std::string line = std::format("'{}':", modes);
         for (const XMS::Module& m : XMS::Modules())
             line += !m.disabled && XMS::ModuleApplies(m) ? " " + std::string(m.id.c_str()) : "";
         r.line(line);
     }
-    XMS::SetActiveModes("");
+    // a modifier of the new-game screen is no mode, whoever hands it over
+    const xr_vector<xr_string> modifiers{"easy", "hardcore"};
+    XMS::SetActiveModes("easy", modifiers);
+    CHECK(!XMS::ActiveModesCsv()[0] && !XMS::ModeActive("easy"), "a modifier alone is the plain game");
+    XMS::SetActiveModes("Easy,survival, hardcore,qa_first", modifiers);
+    CHECK(0 == xr_strcmp(XMS::ActiveModesCsv(), "survival,qa_first"), "the modes stay, in their order");
+    XMS::SetActiveModes("", {});
     const XMS::Module* provider = XMS::ModeProvider("qa_first");
     CHECK(provider && provider->id == "qa.first", "the first module that brings a mode offers it");
     tests::golden("xms/modules.txt", r.text);

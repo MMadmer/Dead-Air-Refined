@@ -8,6 +8,7 @@
 
 #include "pch_script.h"
 #include "creature/movement_manager.h"
+#include "creature/movement_tuning.h"
 #include "alife/game_location_selector.h"
 #include "creature/game_path_manager.h"
 #include "level/level_path_manager.h"
@@ -315,21 +316,37 @@ void CMovementManager::on_travel_point_change(const u32& previous_travel_point_i
     detail().on_travel_point_change(previous_travel_point_index);
 }
 
-void CMovementManager::enable_movement(bool enabled)
+bool CMovementManager::enabled() const { return m_enabled && !object().animation_movement(); }
+
+void CMovementManager::enable_movement(const bool enabled)
 {
-    if (!enabled && m_enabled)
+    const bool could = this->enabled();
+    m_enabled = enabled;
+    enabled_changed(could);
+}
+
+void CMovementManager::enabled_changed(const bool could)
+{
+    if (could == enabled())
+        return;
+    if (could)
         m_on_disable_object_position = object().Position();
     else
-    {
-        if (enabled && !m_enabled && !object().Position().similar(m_on_disable_object_position))
-            m_path_actuality = false;
-    }
+        look_where_it_stands();
+}
 
-    m_enabled = enabled;
+void CMovementManager::look_where_it_stands()
+{
+    if (!object().Position().similar(m_on_disable_object_position))
+        m_path_actuality = false;
+    m_on_disable_object_position = object().Position();
 }
 
 CRestrictedObject* CMovementManager::create_restricted_object() { return (xr_new<CRestrictedObject>(m_object)); }
-Nav::Patience CMovementManager::patience() const { return {.failures = 1, .rest = 2000}; }
+Nav::Patience CMovementManager::patience() const
+{
+    return {.failures = 1, .rest = g_movement_tuning->no_way_rest};
+}
 bool CMovementManager::find_way(CGroundRoute& route, bool) { return route.search() != Nav::Outcome::More; }
 
 Fvector CMovementManager::predict_position(const float& time_delta) const

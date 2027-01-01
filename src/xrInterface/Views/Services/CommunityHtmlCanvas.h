@@ -39,7 +39,7 @@ public:
     void draw_text(litehtml::uint_ptr hdc, const char* text, litehtml::uint_ptr hFont, litehtml::web_color color,
         const litehtml::position& pos) override;
     litehtml::pixel_t pt_to_px(float pt) const override { return pt * 96.f / 72.f; }
-    litehtml::pixel_t get_default_font_size() const override { return 16.f; }
+    litehtml::pixel_t get_default_font_size() const override;
     const char* get_default_font_name() const override { return "Segoe UI"; }
     void draw_list_marker(litehtml::uint_ptr hdc, const litehtml::list_marker& marker) override;
     void load_image(const char* src, const char* baseurl, bool redraw_on_ready) override;

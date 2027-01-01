@@ -13,7 +13,11 @@ struct SHit;
 // fall and stand up too.
 class FakeDeath final : public CreaturePart
 {
-    std::array<SAnimationTripleData, 4> m_falls;
+public:
+    static constexpr size_t ways = 4; // it may fall
+
+private:
+    std::array<SAnimationTripleData, ways> m_falls;
 
     u32 m_fell_at{}; // 0: it does not lie
     u32 m_stood_up_at{};

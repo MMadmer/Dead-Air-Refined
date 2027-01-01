@@ -10,6 +10,31 @@ namespace
 {
 constexpr u32 nobody_yet = ~0u; // in Vacancy::company: data named somebody, and he did not come
 
+// configs\engine\life_factions.ltx
+struct Places
+{
+    u32 base_guards, base_posts_part, outpost_guards, owners, in_sight;
+    s32 news_by_weight, news_of_blood, evening_chance;
+    Ivector2 evening;
+    Time looked_after, first_stay;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(base_guards, "base_guards");
+        in(base_posts_part, "base_posts_part", 1);
+        in(outpost_guards, "outpost_guards");
+        in(owners, "owners", 1);
+        in(in_sight, "in_sight");
+        in(news_by_weight, "news_by_weight", 1);
+        in(news_of_blood, "news_of_blood", 1, 1000);
+        in(evening, "evening", 0, 23);
+        in(evening_chance, "evening_chance", 0, 1000);
+        read_time(in, looked_after, "looked_after", day);
+        read_time(in, first_stay, "first_stay", hour);
+    }
+};
+const Tuning::Table<Places> g_places{"engine_life_places"};
+
 [[nodiscard]] const PlaceMeasures& measures(const Life& life) { return life.r.measures.places; }
 
 u8 byte_of(const u32 count) { return u8(std::min(count, 255u)); }
@@ -120,7 +145,8 @@ void change_hands(Life& life, const Index place, const u8 community, const bool 
     EntryKind kind = was == none8 ? EntryKind::PlaceSettled : EntryKind::PlaceTaken;
     if (is == none8)
         kind = fell ? EntryKind::PlaceLost : EntryKind::PlaceGiven;
-    const u8 weight = u8(kinds & Kinds::Base ? 90 : kinds & Kinds::Outpost ? 60 : 40);
+    const u8 weight = kinds & Kinds::Base ? g_weights->base_changed :
+        kinds & Kinds::Outpost ? g_weights->outpost_changed : g_weights->place_changed;
     const Serial who = is == none8 ? nobody : speaker(life, place, is);
     const Index vertex = life.m.places[place].vertex;
     journal::write(life, {.kind = kind, .weight = weight, .place = place, .vertex = vertex, .who = who,
@@ -145,7 +171,7 @@ void settle_owner(Life& life, const Index place, const Index joins, const Index 
             there[c.community] += c.count;
     };
     each_at(s, life.m, place, count);
-    const u32 least = std::max(least_garrison(life, place), 2u);
+    const u32 least = to_hold(life, place);
     u8 next = none8;
     u32 most = 0;
     // A camp used by whoever comes has no owner: only who lives here counts, and somebody of them has to be here.
@@ -169,7 +195,7 @@ s32 worth(const Life& life, const u32 number)
     const Entry* e = life.s.entry(number);
     if (!e)
         return -1;
-    s32 weight = 100 * (e->weight + 1);
+    s32 weight = g_places->news_by_weight * (e->weight + 1);
     switch (e->kind)
     {
     case EntryKind::Killed:
@@ -178,7 +204,7 @@ s32 worth(const Life& life, const u32 number)
     case EntryKind::Fled:
     case EntryKind::Robbed:
     case EntryKind::PaidToll:
-    case EntryKind::CaravanLost: weight *= 2; break;
+    case EntryKind::CaravanLost: weight *= g_places->news_of_blood; break;
     default: break;
     }
     return fallen(weight, since(life.s.now, e->time), measures(life).news_half);
@@ -221,7 +247,8 @@ void put_on_board(Life& life, const Index place, const u32 entry)
 void evening(Life& life, const Index company, const Index place)
 {
     State& s = life.s;
-    if (hour_of(s.now) < 17 || hour_of(s.now) > 22 || !speaks(life, s.companies[company].community))
+    const s32 clock = s32(hour_of(s.now));
+    if (clock < g_places->evening.x || clock > g_places->evening.y || !speaks(life, s.companies[company].community))
         return;
     const Index guest = companies::leader(s, s.companies[company]);
     if (guest == none)
@@ -238,18 +265,18 @@ void evening(Life& life, const Index company, const Index place)
         return;
     std::ranges::sort(hosts);
     Dice dice = life.dice(s.companies[company]);
-    if (!dice.chance(400))
+    if (!dice.chance(g_places->evening_chance))
         return;
     const Index table = hosts[dice.below(u32(hosts.size()))].second;
     const Index host = companies::leader(s, s.companies[table]);
     for (Index i = s.companies[company].first; i < s.people.size(); i = s.people[i].next)
         for (Index other = s.companies[table].first; other < s.people.size(); other = s.people[other].next)
         {
-            people::tie(life, i, s.people[other].serial, TieKind::Friend, 1);
-            people::tie(life, other, s.people[i].serial, TieKind::Friend, 1);
+            people::tie(life, i, s.people[other].serial, TieKind::Friend, g_ties->evening);
+            people::tie(life, other, s.people[i].serial, TieKind::Friend, g_ties->evening);
         }
     const Index vertex = life.m.places[place].vertex;
-    journal::write(life, {.kind = EntryKind::Evening, .weight = 5, .place = place, .vertex = vertex,
+    journal::write(life, {.kind = EntryKind::Evening, .weight = g_weights->evening, .place = place, .vertex = vertex,
         .who = s.people[guest].serial, .whom = s.people[host].serial});
 }
 
@@ -309,8 +336,8 @@ void close(Vacancy& v)
 void tell_of(Life& life, const Index place, const Person& holds, const Serial was)
 {
     const Index vertex = life.m.places[place].vertex;
-    journal::write(life, {.kind = EntryKind::Succeeded, .weight = 50, .place = place, .vertex = vertex,
-        .who = holds.serial, .whom = was, .about = holds.community, .flags = EntryFlags::Community});
+    journal::write(life, {.kind = EntryKind::Succeeded, .weight = g_weights->succeeded, .place = place,
+        .vertex = vertex, .who = holds.serial, .whom = was, .about = holds.community, .flags = EntryFlags::Community});
 }
 
 // Whoever was born for a role has come in: from now on it is his.
@@ -404,15 +431,17 @@ u32 least_garrison(const Life& life, const Index place)
         return 0;
     const Place& where = life.m.places[place];
     if (where.kinds & Kinds::Base)
-        return std::max((u32(where.seats_of[u32(SeatKind::Post)]) + where.seats_of[u32(SeatKind::Lookout)]) / 2, 3u);
+        return std::max((u32(where.seats_of[u32(SeatKind::Post)]) + where.seats_of[u32(SeatKind::Lookout)]) /
+            g_places->base_posts_part, g_places->base_guards);
     // (A camp has no household: whoever lives there may leave it empty for a day.)
-    return where.kinds & Kinds::Outpost ? 2 : 0;
+    return where.kinds & Kinds::Outpost ? g_places->outpost_guards : 0;
 }
+
+u32 to_hold(const Life& life, const Index place) { return std::max(least_garrison(life, place), g_places->owners); }
 
 template <class Spot>
 bool seen_from_a_base(const Life& life, const Spot& spot)
 {
-    constexpr u32 in_sight = 150; // metres
     if (spot.level >= life.m.levels.size())
         return false;
     const Level& ground = life.m.levels[spot.level];
@@ -421,7 +450,7 @@ bool seen_from_a_base(const Life& life, const Spot& spot)
         const Index place = Index(ground.first_place + i);
         const Place& base = life.m.places[place];
         if (base.kinds & Kinds::Base && life.s.places[place].owner < life.communities() &&
-            squared_metres(base, spot) < in_sight * in_sight)
+            squared_metres(base, spot) < g_places->in_sight * g_places->in_sight)
             return true;
     }
     return false;
@@ -551,7 +580,7 @@ void enter(Life& life, const Index company, const Index place)
         settle_owner(life, place, company, none);
     // Nobody sees them at the edge of the Zone: they have come in when they are where they will live.
     if (const Index leads = stranger ? companies::leader(s, s.companies[company]) : none; leads != none)
-        journal::write(life, {.kind = EntryKind::CameIn, .weight = 15, .place = place,
+        journal::write(life, {.kind = EntryKind::CameIn, .weight = g_weights->came_in, .place = place,
             .vertex = life.m.places[place].vertex, .who = s.people[leads].serial,
             .about = s.people[leads].community, .flags = EntryFlags::Community});
     exchange(life, company, place);
@@ -697,7 +726,7 @@ void succeed(Life& life, const u32 vacancy)
     if (!named || since(s.now, v.since) > measures(life).role_given_up)
         close(v);
     else if (said || (v.company && s.company_keyed(v.company) != none))
-        date(life, vacancy, s.now + day);
+        date(life, vacancy, s.now + g_places->looked_after);
     else
     {
         v.company = 0;
@@ -717,7 +746,7 @@ void born(Life& life, const Birth& birth, const Index company)
             if (for_a_role)
             {
                 s.vacancies[birth.vacancy].company = nobody_yet;
-                date(life, birth.vacancy, s.now + day);
+                date(life, birth.vacancy, s.now + g_places->looked_after);
             }
         }
         else if (birth.family < life.families())
@@ -746,8 +775,8 @@ void born(Life& life, const Birth& birth, const Index company)
     if (birth.place >= s.places.size())
         return; // (He has no first order, so he is asked what he wants as soon as this is entered.)
     if (birth.from < life.m.places.size() && birth.from != birth.place)
-        companies::set_out(life, company, birth.place, none8, Urgency::Order, day / 2);
+        companies::set_out(life, company, birth.place, none8, Urgency::Order, g_places->first_stay);
     else
-        companies::stay(life, company, birth.place, s.now + day / 2);
+        companies::stay(life, company, birth.place, s.now + g_places->first_stay);
 }
 } // namespace life::places

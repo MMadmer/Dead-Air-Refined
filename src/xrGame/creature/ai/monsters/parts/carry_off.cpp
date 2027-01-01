@@ -24,6 +24,23 @@
 #include "creature/sound_player.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct CarryOffMotions
+{
+    shared_str seize, leap_begin, leap_fly, leap_end;
+    void Read(const Tuning::Section& in)
+    {
+        in(seize, "seize");
+        in(leap_begin, "leap_begin");
+        in(leap_fly, "leap_fly");
+        in(leap_end, "leap_end");
+    }
+};
+const Tuning::Table<CarryOffMotions> g_carry_off{"engine_carry_off"};
+} // namespace
 
 void CarryOff::load(pcstr section)
 {
@@ -36,8 +53,8 @@ void CarryOff::reinit()
 {
     if (lends_leap())
     {
-        body.com_man().load_jump_data("boloto_jump_prepare", nullptr, "boloto_jump_fly", "boloto_jump_end", u32(-1),
-            MonsterMovement::eVelocityParameterJumpGround, 0);
+        body.com_man().load_jump_data(g_carry_off->leap_begin.c_str(), nullptr, g_carry_off->leap_fly.c_str(),
+            g_carry_off->leap_end.c_str(), u32(-1), MonsterMovement::eVelocityParameterJumpGround, 0);
     }
 }
 
@@ -81,7 +98,7 @@ void CarryOff::drag()
         return;
 
     body.com_man().script_capture(ControlCom::eControlAnimation);
-    smart_cast<IKinematicsAnimated*>(body.Visual())->PlayCycle("boloto_attack_link_bone", TRUE, on_seized, this);
+    smart_cast<IKinematicsAnimated*>(body.Visual())->PlayCycle(g_carry_off->seize.c_str(), TRUE, on_seized, this);
     m_to_leap = false;
 }
 

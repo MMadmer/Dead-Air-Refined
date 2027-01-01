@@ -27,6 +27,8 @@
 #include "run/life_decisions.h"
 #include "run/life_lua.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 #include <memory>
 #include <utility>
@@ -38,8 +40,17 @@ namespace
 using LifeCarry::Carried;
 using LifeCarry::Order;
 
-constexpr u32 stretch = 32;   // rows of a table looked through in a frame
-constexpr u32 most_asked = 8; // terrains asked for one birth before it is given up
+struct Pace
+{
+    u32 rows, terrains;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(rows, "rows", 1, 65'536);
+        in(terrains, "terrains", 1);
+    }
+};
+const Tuning::Table<Pace> g_pace{"engine_life_pace_births"};
 constexpr u32 not_asked = ~0u;
 
 // What is known of a place beside the state of the life.
@@ -67,12 +78,11 @@ struct Turn
 {
     std::weak_ptr<const life::Map> map; // of the world all this is about
     xr_vector<Known> places;
-    xr_vector<s16> relations; // [a * communities + b], as the game had them when they were last seen or written
     xr_vector<Refused> refused;
     life::Time moment = 0;    // of the last frame
     u32 round = 0;            // another one makes every answer old
     u32 world_rules = 0;      // XmsWorld::Revision of the answers
-    u32 next_asked = 0, next_seen = 0, next_related = 0;
+    u32 next_asked = 0, next_seen = 0;
     u32 born_in = ~0u;        // the frame of the last birth
 };
 Turn s_turn;
@@ -114,14 +124,6 @@ void enter(const LifeView::World& world)
     s_turn = Turn{};
     s_turn.map = world.map;
     s_turn.places.resize(world.map->places.size());
-
-    const u32 count = u32(world.rules->communities.size());
-    s_turn.relations.reserve(size_t(count) * count);
-    for (u32 from = 0; from < count; ++from)
-    {
-        for (u32 to = 0; to < count; ++to)
-            s_turn.relations.push_back(relation_in_game(from, to));
-    }
 }
 
 bool on_players_level(const life::Map& map, const life::Index level, const CALifeSimulator& alife)
@@ -175,7 +177,7 @@ void renew(const LifeView::World& world)
 life::Index next_due(const life::Time now)
 {
     const u32 count = u32(s_turn.places.size());
-    for (u32 looked = std::min(count, stretch); looked; --looked)
+    for (u32 looked = std::min(count, g_pace->rows); looked; --looked)
     {
         s_turn.next_asked = (s_turn.next_asked + 1) % count;
         const Known& known = s_turn.places[s_turn.next_asked];
@@ -264,26 +266,6 @@ void look_at_next(const LifeView::World& world, const life::Time now)
         give_owner(world, place, published);
 }
 
-// ---- relations ------------------------------------------------------------------------------------------------------
-
-// What scripts have made of them since, a row a frame.
-void compare_relations(const LifeView::World& world)
-{
-    const u32 count = u32(world.rules->communities.size());
-    if (!count || world.state->relations.size() != s_turn.relations.size())
-        return;
-    const u32 from = s_turn.next_related = (s_turn.next_related + 1) % count;
-    for (u32 to = 0; to < count; ++to)
-    {
-        const size_t at = size_t(from) * count + to;
-        const s16 value = relation_in_game(from, to);
-        if (value == s_turn.relations[at])
-            continue;
-        s_turn.relations[at] = value;
-        LifeFacts::Tell(life::fact::Relations{u8(from), u8(to), value});
-    }
-}
-
 // ---- births ---------------------------------------------------------------------------------------------------------
 
 // Within the border of what is online whoever appears is seen appearing.
@@ -336,7 +318,7 @@ bool bear(const LifeView::World& world, const life::intent::Bear& what, const u3
 bool find_another(const LifeView::World& world, const life::intent::Bear& what, const u32 column, Refused& refused)
 {
     const xr_vector<life::Place>& places = world.map->places;
-    const u32 count = u32(places.size()), end = std::min(refused.looked + stretch, count);
+    const u32 count = u32(places.size()), end = std::min(refused.looked + g_pace->rows, count);
     for (; refused.looked < end; ++refused.looked)
     {
         const life::Index place = life::Index(refused.looked);
@@ -438,7 +420,7 @@ Carried carry(const Order& order, const life::intent::Bear& what)
     if (refused == s_turn.refused.end())
     {
         // Those told void meanwhile are never asked for again.
-        if (s_turn.refused.size() >= stretch)
+        if (s_turn.refused.size() >= g_pace->rows)
             s_turn.refused.erase(s_turn.refused.begin());
         refused = s_turn.refused.insert(s_turn.refused.end(), Refused{});
         refused->intent = intent;
@@ -447,7 +429,7 @@ Carried carry(const Order& order, const life::intent::Bear& what)
     refused->looked = 0;
     refused->nearest = life::none;
     refused->metres = ~0u;
-    if (refused->by.size() < most_asked)
+    if (refused->by.size() < g_pace->terrains)
         return Carried::Later;
     s_turn.refused.erase(refused);
     return Carried::Void;
@@ -488,10 +470,10 @@ Carried carry(const Order& order, const life::intent::Relate& what)
     const xr_vector<life::Community>& communities = order.world.rules->communities;
     if (what.a >= communities.size() || what.b >= communities.size())
         return Carried::Void;
-    enter(order.world);
+    // The registry tells of it, as of a change by anybody else.
+    const s32 before = what.outright ? 0 : relation_in_game(what.a, what.b);
     LifeLua::Do("dead_air_x64_life_births.relate", communities[what.a].name.c_str(), communities[what.b].name.c_str(),
-        what.value);
-    s_turn.relations[size_t(what.a) * communities.size() + what.b] = relation_in_game(what.a, what.b);
+        std::clamp(before + what.value, -32768, 32767));
     return Carried::Done;
 }
 
@@ -509,7 +491,6 @@ void turn(const LifeView::World& world, const LifeTurns::Spent spent)
     s_turn.world_rules = XmsWorld::Revision();
 
     look_at_next(world, now);
-    compare_relations(world);
     if (spent())
         return;
 
@@ -550,7 +531,10 @@ void census(const LifeView::World& world, const life::Time now, xr_vector<life::
 
     const u32 communities = u32(world.rules->communities.size());
     for (u32 pair = 0; pair < communities * communities; ++pair)
-        facts.push_back({now, life::fact::Relations{u8(pair / communities), u8(pair % communities), s_turn.relations[pair]}});
+    {
+        const u8 from = u8(pair / communities), to = u8(pair % communities);
+        facts.push_back({now, life::fact::Relations{from, to, relation_in_game(from, to)}});
+    }
     s_turn.moment = now;
     s_turn.world_rules = XmsWorld::Revision();
     // Without the player in the game some conditions cannot answer: all are asked again once he is there.

@@ -51,6 +51,13 @@ const life::Company* Squad(const u16 object)
     return i == life::none ? nullptr : &s_shown.state->companies[i];
 }
 
+u16 Leader(const u16 squad)
+{
+    const life::Company* const company = Squad(squad);
+    const life::Index leader = company ? life::read::leader(*s_shown.state, *company) : life::none;
+    return leader == life::none ? u16(0xffff) : s_shown.state->people[leader].object;
+}
+
 life::Index Place(const u16 terrain) { return s_shown.map ? s_shown.map->place_of(terrain) : life::none; }
 
 bool Truce(const u16 squad, const u16 other)

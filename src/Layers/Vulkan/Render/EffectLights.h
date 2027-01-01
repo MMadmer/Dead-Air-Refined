@@ -23,8 +23,6 @@ class EffectLights
     xr_vector<EffectLight> m_all;
 
 public:
-    static constexpr u32 most = 512;
-
     // Those that lie close together become one when there are too many of them, and the weakest for the eye are left out.
     void Take(const effects::Show& show, const Fvector& eye);
     void Clear() { m_all.clear(); }

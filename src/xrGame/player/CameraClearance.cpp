@@ -18,6 +18,7 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/SkeletonCollider.h"
 #include "xrEngine/xr_collide_form.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
@@ -26,22 +27,33 @@ constexpr float clearance_gap = 0.001f;
 // The box slides along so many things in one move.
 constexpr int most_slides = 4;
 
-constexpr float eye_skin = 0.04f;
 // A long way is looked through by so much at a time.
 constexpr float longest_look = 1.5f;
 
-// The view stays this much farther from a person than its own half width, measured from a point before the eyes.
-constexpr float person_distance = 0.4f;
-constexpr float person_ahead = 0.3f;
-// The part of a person's height that is seen into: around a point below the eyes.
-constexpr float person_below = 0.8f;
-constexpr float person_reach = 0.9f;
-// As far as people push the box, and half of the widest of them.
-constexpr float person_push = person_distance + 0.5f;
+// configs\engine\player_view.ltx
+struct PlayerClearanceData
+{
+    float skin, lower, longer;
+    float person_distance, person_ahead, person_below, person_reach, widest_person;
+    float bears_from, stands_below;
 
-// What gives way under a man who leans on it, and what moves.
-constexpr float bearing_mass = 60.f;
-constexpr float standing_still = 0.15f;
+    void Read(const Tuning::Section& in)
+    {
+        in(skin, "skin");
+        in(lower, "lower");
+        in(longer, "longer");
+        in(person_distance, "person_distance");
+        in(person_ahead, "person_ahead");
+        in(person_below, "person_below");
+        in(person_reach, "person_reach");
+        in(widest_person, "widest_person");
+        in(bears_from, "bears_from");
+        in(stands_below, "stands_below");
+    }
+    // As far as people push the box, and half of the widest of them.
+    float person_push() const { return person_distance + widest_person; }
+};
+const Tuning::Table<PlayerClearanceData> g_player_clearance{"engine_player_clearance"};
 
 bool bears(CPhysicsShellHolder& object)
 {
@@ -55,11 +67,12 @@ bool bears(CPhysicsShellHolder& object)
         if (known < 2)
             return true;
         const GameObjectSavedPosition now = object.ps_Element(known - 1), before = object.ps_Element(known - 2);
-        return now.vPosition.distance_to(before.vPosition) <= standing_still * float(now.dwTime - before.dwTime) * 0.001f;
+        return now.vPosition.distance_to(before.vPosition) <=
+            g_player_clearance->stands_below * float(now.dwTime - before.dwTime) * 0.001f;
     }
     Fvector velocity;
     shell->get_LinearVel(velocity);
-    return velocity.magnitude() < standing_still && shell->getMass() >= bearing_mass;
+    return velocity.magnitude() < g_player_clearance->stands_below && shell->getMass() >= g_player_clearance->bears_from;
 }
 } // namespace
 
@@ -71,12 +84,14 @@ bool CameraClearance::lets_through(u16 material) const
 
 BoxSweep::Box eye_box(const CameraPose& eye)
 {
+    const float eye_skin = g_player_clearance->skin, lower = g_player_clearance->lower;
     const float up = eye.near_plane * std::tan(deg2rad(eye.fov) * 0.5f);
     const Fvector half{ up / eye.aspect + eye_skin, up + eye_skin, eye.near_plane * 0.5f + eye_skin };
     const Fmatrix frame = eye.matrix();
-    BoxSweep::Box box{ eye.position, { frame.i, frame.j, frame.k }, { half.x, half.y * 1.5f, half.z * 2.f } };
+    BoxSweep::Box box{ eye.position, { frame.i, frame.j, frame.k },
+        { half.x, half.y * (1.f + lower), half.z * g_player_clearance->longer } };
     box.centre.mad(frame.k, eye.near_plane * 0.5f - half.z);
-    box.centre.mad(frame.j, -half.y * 0.5f);
+    box.centre.mad(frame.j, -half.y * lower);
     return box;
 }
 
@@ -280,7 +295,7 @@ void CameraClearance::gather(const Fbox& region, const IGameObject* owner, bool 
     clear();
     Fbox pushed = region;
     if (people)
-        pushed.grow(person_push);
+        pushed.grow(g_player_clearance->person_push());
     find_things(pushed, owner, partner);
     for (ISpatial* spatial : m_found)
     {
@@ -469,11 +484,11 @@ bool CameraClearance::is_free(const BoxSweep::Box& box) const
 bool CameraClearance::stands_to(const BoxSweep::Box& box, const Person& person, const Fvector& forward,
     const Fvector& up, Fvector& between, float& least)
 {
-    between = box.centre + forward * person_ahead - person.centre;
+    between = box.centre + forward * g_player_clearance->person_ahead - person.centre;
     const float height = (box.centre - person.centre).dotproduct(up);
     between.mad(up, -between.dotproduct(up));
-    least = box.half.x + person_distance + person.radius;
-    return std::abs(height - person_below) < person_reach + person.half_height;
+    least = box.half.x + g_player_clearance->person_distance + person.radius;
+    return std::abs(height - g_player_clearance->person_below) < g_player_clearance->person_reach + person.half_height;
 }
 
 float CameraClearance::share_off_people(

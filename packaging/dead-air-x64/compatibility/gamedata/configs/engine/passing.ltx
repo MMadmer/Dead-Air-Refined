@@ -1,0 +1,29 @@
+; How those who walk, crawl, drive and fly mind one another on their ways and go round what stands there.
+
+; Whom they mind.
+[engine_passing]
+far_smaller = 4               ; times smaller than oneself: nobody minds such a one, and it is the one to give way
+at_goal = 1.5                 ; of both radii together: who is so near to the very place one goes to keeps nobody from it
+balls_most = 8                ; a long body is minded as a row of balls, so many at most
+
+; How they pass each other: the velocity nearest to the one a body wants by which it meets nobody for some seconds.
+[engine_avoidance]
+parts_within = 0.5        ; seconds in which two that touch come apart
+full_pace = 0.98          ; of the speed it wants: with so much it looks for no faster way
+; Those who stand in each other's way alike all turn to the right, and go round each other.
+slow = 0.7                ; of the speed it wants: with no more it tries these turns
+turns = 40, 80            ; degrees, one after the other
+turn_gains = 1.05         ; times as fast a turn has to be to be taken
+
+; How creatures on their way give way to each other and to what stands there.
+[engine_giving_way]
+step = 0.5                    ; seconds of the way between two looks at who will be where
+ahead = 1                     ; seconds of the way at the speed of both, within which others count
+wide = 2                      ; times its width, the room one leaves who waits
+near = 2                      ; metres beyond the end of the way, within which those who stand count
+fastest = 10                  ; metres a second the other may go
+
+; The box of a thing that is walked round, at least.
+[engine_giving_way_things]
+half_box = 0.5, 1, 0.5        ; metres
+middle = 1                    ; metres over its place

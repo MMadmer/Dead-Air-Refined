@@ -7,6 +7,7 @@
 // brought up to date in one step, and one nobody sees costs nothing. No device in here.
 #pragma once
 
+#include "xrCore/Tuning.h"
 #include "xrCommon/xr_hash_map.h"
 #include "xrCommon/xr_vector.h"
 
@@ -19,30 +20,58 @@ namespace xray::render::prints
 // (DA_PR_CAP and DA_PR_SLOPE of r3\da_prints_common.h)
 constexpr float k_cap = 0.12f;       // m, the deepest print the maps hold
 constexpr float k_slope_cap = 2.f;   // metres a metre, the steepest slope the terrain's texture holds
-constexpr float k_seen = 0.002f;     // m, less is no print
-constexpr float k_gone = 0.0008f;    // m, and what it closes to at last
-constexpr float k_half_life = 300.f; // seconds of soaked ground that close half of a print
-constexpr float k_step = 2.f;        // seconds of soaked ground between two steps of a tile
+
+// configs\engine\tracks.ltx
+struct Ground
+{
+    float seen_depth, gone_depth;
+    float half_life, step, step_behind, step_look;
+    float dry_flow, run, run_most;
+    float water_depth, water_rise, water_by_puddles, water_soak_from, water_soak_over;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(seen_depth, "seen_depth");
+        in(gone_depth, "gone_depth");
+        in(half_life, "half_life", EPS);
+        in(step, "step");
+        in(step_behind, "step_behind");
+        in(step_look, "step_look");
+        in(dry_flow, "dry_flow", 0.f, 1.f);
+        in(run, "run");
+        in(run_most, "run_most", 0.f, 1.f);
+        in(water_depth, "water_depth");
+        in(water_rise, "water_rise");
+        in(water_by_puddles, "water_by_puddles");
+        in(water_soak_from, "water_soak_from");
+        in(water_soak_over, "water_soak_over", EPS);
+    }
+};
+inline const Tuning::Table<Ground> g_ground{"engine_tracks_ground"};
 
 // How fast the ground flows, 1 when it is soaked: hardly at all once it is dry - the wind and the crumbs alone -, not at
 // all when it is frozen.
 inline float flow(float soak, float thaw)
 {
     const float wet = std::clamp(soak, 0.f, 1.f);
-    return (0.01f + 0.99f * wet * wet) * std::clamp(thaw, 0.f, 1.f);
+    return (g_ground->dry_flow + (1.f - g_ground->dry_flow) * wet * wet) * std::clamp(thaw, 0.f, 1.f);
 }
 
 // The share of a print's depth left, and how far its texels have run together (the weight of one 3 x 3 blur).
-inline float left_after(float seconds) { return std::exp2(-std::max(seconds, 0.f) / k_half_life); }
-inline float run_after(float seconds) { return std::clamp(0.015f * seconds, 0.f, 0.6f); }
+inline float left_after(float seconds) { return std::exp2(-std::max(seconds, 0.f) / g_ground->half_life); }
+inline float run_after(float seconds) { return std::clamp(g_ground->run * seconds, 0.f, g_ground->run_most); }
 
 // Where the water stands in the prints, metres under the ground round them, by the standing water of the puddles (0..1):
 // the deepest fill first.
-inline float water_level(float standing) { return 0.045f - 0.033f * std::clamp(standing, 0.f, 1.f); }
+inline float water_level(float standing)
+{
+    return g_ground->water_depth - g_ground->water_rise * std::clamp(standing, 0.f, 1.f);
+}
 // And how much of it there is to be seen: none in ground that drinks it.
 inline float water_share(float standing, float soak)
 {
-    return std::clamp(standing * 6.f, 0.f, 1.f) * std::clamp((soak - 0.35f) / 0.45f, 0.f, 1.f);
+    return std::clamp(standing * g_ground->water_by_puddles, 0.f, 1.f) *
+        std::clamp((soak - g_ground->water_soak_from) / g_ground->water_soak_over, 0.f, 1.f);
 }
 
 class Land
@@ -67,7 +96,6 @@ private:
     double m_walked{}; // when step() last went over the tiles,
     bool m_more{};     // and whether it left some
 
-    static constexpr float soon = 0.25f * k_step;
     [[nodiscard]] float waited(const Tile& tile) const { return float(m_clock - tile.worked); }
     [[nodiscard]] float depth_now(const Tile& tile) const { return tile.depth * left_after(waited(tile)); }
 
@@ -96,7 +124,7 @@ public:
         if (fresh)
             return;
         Tile& old = known->second;
-        if (waited(old) > soon)
+        if (waited(old) > g_ground->step_behind)
             old = {depth_now(old), m_clock};
         old.depth = std::max(old.depth, depth);
     }
@@ -105,7 +133,7 @@ public:
     bool settle(u32 tile, Due& due)
     {
         const auto known = m_tiles.find(tile);
-        if (known == m_tiles.end() || waited(known->second) <= soon)
+        if (known == m_tiles.end() || waited(known->second) <= g_ground->step_behind)
             return false;
         due = {tile, waited(known->second), false};
         known->second = {depth_now(known->second), m_clock};
@@ -117,15 +145,16 @@ public:
     template <typename Near>
     void step(Near&& is_near, size_t most, xr_vector<Due>& out)
     {
-        if (!m_more && m_clock - m_walked < 0.1 * k_step)
+        if (!m_more && m_clock - m_walked < g_ground->step_look)
             return;
         m_walked = m_clock;
+        const float step_of_tile = g_ground->step, gone_depth = g_ground->gone_depth;
         for (auto tile = m_tiles.begin(); tile != m_tiles.end() && out.size() < most;)
         {
             const float seconds = waited(tile->second);
-            const float depth = seconds < k_step ? k_cap : depth_now(tile->second);
-            const bool gone = depth < k_gone;
-            if (!gone && (seconds < k_step || !is_near(tile->first)))
+            const float depth = seconds < step_of_tile ? k_cap : depth_now(tile->second);
+            const bool gone = depth < gone_depth;
+            if (!gone && (seconds < step_of_tile || !is_near(tile->first)))
             {
                 ++tile;
                 continue;

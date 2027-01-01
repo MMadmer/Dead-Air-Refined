@@ -1,0 +1,8 @@
+; When the mouse takes over from a gamepad, and a gamepad from the mouse.
+
+[engine_device_change]
+shake = 6                     ; pixels: a mouse that has gone no farther was not moved by a hand
+still = 250                   ; milliseconds without a move after which its way is counted anew
+warp_echo = 100               ; milliseconds after the game itself has set the pointer, in which its moves say nothing
+pushed = 0.333333333          ; of the full deflection: a stick or a trigger pushed farther is played with
+drift = 0.25                  ; of the full deflection: a stick that stands no farther off is not held

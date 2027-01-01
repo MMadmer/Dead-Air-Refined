@@ -4,6 +4,7 @@
 #include "stdafx.h"
 
 #include "Layers/Vulkan/Render/da_ground_wet.h"
+#include "da_reflection_look.h"
 
 namespace xray::render
 {
@@ -24,7 +25,7 @@ void CRenderTarget::phase_da_puddle_refl()
         return;
     // No water stands in the level: the shader's mask is zero everywhere, the whole pass would only pay a
     // G-buffer load per pixel to output nothing. The same threshold the mask math uses.
-    if (da_ground_shown().most.pool < 0.01f)
+    if (da_ground_shown().most.pool < da_least_pool)
         return;
     if (!s_puddle_refl)
         return;

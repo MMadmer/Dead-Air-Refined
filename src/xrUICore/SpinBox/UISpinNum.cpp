@@ -6,7 +6,12 @@
 
 #include "pch.hpp"
 #include "UISpinNum.h"
+#include "ControlDefaults.h"
 #include "Lines/UILines.h"
+
+CUISpinNum::CUISpinNum() : m_iMax(ui::g_control_defaults->spin_most) {}
+
+CUISpinFlt::CUISpinFlt() : m_fMax(float(ui::g_control_defaults->spin_most)), m_fStep(ui::g_control_defaults->spin_step) {}
 
 void CUISpinNum::ShowOptValue() // opt->current
 {

@@ -3,7 +3,7 @@
 
 #pragma once
 
-class CInifile;
+#include "xrCore/Tuning.h"
 
 namespace AnimationBlend
 {
@@ -15,10 +15,16 @@ enum Curve : u32
 
 extern float g_min_time;
 extern u32 g_curve;
-extern float g_fall_at_end_time;
-extern float g_default_motion_accrue_time;
-extern float g_default_motion_falloff_time;
-extern float g_movement_blend_fraction;
+
+// configs\engine\motion_change.ltx. What a module gives in the section animation_blend is taken first.
+struct Times
+{
+    float fall_at_end_time, default_motion_accrue_time, default_motion_falloff_time; // seconds
+    float movement_blend_fraction;
+
+    void Read(const Tuning::Section& in);
+};
+inline const Tuning::Table<Times> g_times{"engine_motion_blend"};
 
 void LoadSettings(const CInifile* settings);
 

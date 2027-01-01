@@ -48,12 +48,12 @@ void for_each_row(const CInifile& ini, pcstr section, const RelationTable& names
 }
 } // namespace
 
-void RelationTable::read(const CInifile& ini, pcstr section, pcstr line, pcstr relations)
+bool RelationTable::read_list(const CInifile& ini, pcstr section, pcstr line)
 {
     if (!ini.line_exist(section, line) || !ini.r_string(section, line))
     {
         Msg("! [%s] has no line '%s'", section, line);
-        return;
+        return false;
     }
     const pcstr list = ini.r_string(section, line);
     const int count = _GetItemCount(list);
@@ -63,7 +63,13 @@ void RelationTable::read(const CInifile& ini, pcstr section, pcstr line, pcstr r
         if (_GetItem(list, i, name)[0])
             m_entries.push_back({name, integer_of(list, i + 1)});
     }
+    return true;
+}
 
+void RelationTable::read(const CInifile& ini, pcstr section, pcstr line, pcstr relations)
+{
+    if (!read_list(ini, section, line))
+        return;
     m_relations.resize(m_entries.size() * m_entries.size());
     for_each_row(ini, relations, *this, [this](int from, pcstr numbers)
     {

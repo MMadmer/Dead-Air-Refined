@@ -26,6 +26,24 @@
 #include "creature/movement_manager.h"
 #include "level/restricted_object.h"
 #include "xrEngine/ObjectRef.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct PackHearing
+{
+    Fvector2 near_leader;
+    u32 attempts;
+    float there_within;
+    void Read(const Tuning::Section& in)
+    {
+        in(near_leader, "near_leader", 0.f, 10000.f);
+        in(attempts, "attempts");
+        in(there_within, "there_within");
+    }
+};
+const Tuning::Table<PackHearing> g_pack_hearing{"engine_monster_hearing_pack"};
+} // namespace
 
 std::span<const StateNode> CStateGroupHearDangerousSound::tree()
 {
@@ -83,14 +101,15 @@ void CStateGroupHearDangerousSound::setup_substates()
         SStateDataMoveToPoint data;
         CMonsterSquad* squad = monster_squad().get_squad(object);
 
+        const Fvector2& near_leader = g_pack_hearing->near_leader;
         if (object->control().path_builder().get_node_in_radius(squad->GetLeader()->ai_location().level_vertex_id(),
-                8.f, LEADER_RADIUS, FIND_POINT_ATTEMPTS, data.vertex))
+                near_leader.x, near_leader.y, g_pack_hearing->attempts, data.vertex))
         {
             data.point = ai().level_graph().vertex_position(data.vertex);
         }
         else
         {
-            Fvector dest_pos = random_position(squad->GetLeader()->Position(), LEADER_RADIUS);
+            Fvector dest_pos = random_position(squad->GetLeader()->Position(), near_leader.y);
             if (!object->control().path_builder().restrictions().accessible(dest_pos))
             {
                 data.vertex = object->control().path_builder().restrictions().accessible_nearest(dest_pos, data.point);
@@ -106,7 +125,7 @@ void CStateGroupHearDangerousSound::setup_substates()
         data.accelerated = true;
         data.braking = false;
         data.accel_type = eAT_Calm;
-        data.completion_dist = 3.f;
+        data.completion_dist = g_pack_hearing->there_within;
         data.action.sound_type = MonsterSound::eMonsterSoundIdle;
         data.action.sound_delay = object->db().m_dwIdleSndDelay;
 
@@ -138,7 +157,7 @@ void CStateGroupHearDangerousSound::setup_substates()
 
         data.action.action = ACT_RUN;
         data.action.time_out = 0; // do not use time out
-        data.completion_dist = 3.f; // get exactly to the point
+        data.completion_dist = g_pack_hearing->there_within;
         data.time_to_rebuild = 0;
         data.accelerated = true;
         data.braking = true;

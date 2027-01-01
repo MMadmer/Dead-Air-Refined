@@ -13,7 +13,16 @@
 --
 -- Contract: docs/dead-air/ITEM_DATA.md.
 
-local EQUIPMENT_ICONS = "ui\\ui_icon_equipment"
+-- the whole numbers of a list of the configs
+local function numbers(section, key)
+	local out = {}
+	for n in string.gmatch(system_ini():r_string(section, key), "%d+") do out[#out + 1] = tonumber(n) end
+	return out
+end
+
+local EQUIPMENT_ICONS = system_ini():r_string("engine_icon_sheets", "things")
+local ICON_CELL = numbers("engine_icon_sheets", "cell")
+local MADE_MOST = system_ini():r_u32("engine_crafting", "made_most")
 
 local function say(text)
 	printf("%s", text)
@@ -67,8 +76,8 @@ function parse_recipe(key, value, ini)
 	if (#f > 7) then return nil, "more than four parts" end
 	count = (count == "") and 1 or tonumber(count)
 	-- one click makes that many objects at once
-	if not (count and count >= 1 and count <= 1000 and count == math.floor(count)) then
-		return nil, "the count is no whole number from 1 to 1000"
+	if not (count and count >= 1 and count <= MADE_MOST and count == math.floor(count)) then
+		return nil, "the count is no whole number from 1 to " .. MADE_MOST
 	end
 	if not (ini:section_exist(result)) then return nil, "the result " .. result .. " is no section" end
 	local parts = {}
@@ -130,7 +139,13 @@ local function reset_part_textures(wnd)
 end
 
 -- the parts of a data recipe, shown and counted the way the stock window does it for its own
-local PART_ROW_Y = { 90, 175, 260, 345 }
+local CRAFT_WINDOW = "engine_crafting_window"
+local PART_ROW_Y = numbers(CRAFT_WINDOW, "part_rows")
+local PART_X = system_ini():r_float(CRAFT_WINDOW, "part_x")
+local PART_Y = system_ini():r_float(CRAFT_WINDOW, "part_y")
+local PART_LEFT = system_ini():r_float(CRAFT_WINDOW, "part_left")
+local PART_SCALE = system_ini():r_float(CRAFT_WINDOW, "part_scale")
+local PART_FOUND = numbers(CRAFT_WINDOW, "part_found")
 
 function show_recipe(wnd, rec)
 	-- the window of pictures (dead_air_x64_workshop) shows any parts itself
@@ -140,7 +155,6 @@ function show_recipe(wnd, rec)
 	end
 	local ini = system_ini()
 	local read = alun_utils.read_from_ini
-	local tmp_x, tmp_y, size_k = 120, 25, 0.7
 	local found = { false, false, false, false }
 	wnd.xms_parts = {}
 	for i = 1, 4 do
@@ -150,7 +164,7 @@ function show_recipe(wnd, rec)
 			if (not found[i]) and (item:section() == sec) and (not wnd.xms_parts[item:id()]) and item:contents_count() == 0 then
 				found[i] = true
 				wnd.xms_parts[item:id()] = true
-				caption:SetTextColor(GetARGB(200, 0, 255, 0))
+				caption:SetTextColor(GetARGB(PART_FOUND[1], PART_FOUND[2], PART_FOUND[3], PART_FOUND[4]))
 			end
 		end, nil)
 		if (sec == "-") then found[i] = true end
@@ -163,13 +177,13 @@ function show_recipe(wnd, rec)
 			wnd.xms_textured = wnd.xms_textured or {}
 			wnd.xms_textured[i] = true
 		end
-		local x1 = read(ini, sec, "inv_grid_x", "float", 0) * 50
-		local y1 = read(ini, sec, "inv_grid_y", "float", 0) * 50
-		local width = read(ini, sec, "inv_grid_width", "float", 0) * 50
-		local height = read(ini, sec, "inv_grid_height", "float", 0) * 50
+		local x1 = read(ini, sec, "inv_grid_x", "float", 0) * ICON_CELL[1]
+		local y1 = read(ini, sec, "inv_grid_y", "float", 0) * ICON_CELL[2]
+		local width = read(ini, sec, "inv_grid_width", "float", 0) * ICON_CELL[1]
+		local height = read(ini, sec, "inv_grid_height", "float", 0) * ICON_CELL[2]
 		icon:SetTextureRect(Frect():set(x1, y1, x1 + width, y1 + height))
-		icon:SetWndPos(vector2():set(tmp_x - width / 3, PART_ROW_Y[i] + tmp_y - height / 2))
-		icon:SetWndSize(vector2():set(width * size_k, height * size_k))
+		icon:SetWndPos(vector2():set(PART_X - width / PART_LEFT, PART_ROW_Y[i] + PART_Y - height / 2))
+		icon:SetWndSize(vector2():set(width * PART_SCALE, height * PART_SCALE))
 	end
 	wnd.can_craft = found[1] and found[2] and found[3] and found[4]
 end
@@ -189,7 +203,7 @@ function craft_recipe(wnd, rec)
 		alife():release(alife_object(id), true)
 	end
 	if (actor_effects) then
-		actor_effects.use_item("toolkit_u_dummy")
+		actor_effects.use_item(system_ini():r_string("engine_crafting", "used_thing"))
 	end
 	wnd:HideDialog()
 	if (wnd.ShowMaterials) then news_manager.relocate_item(a, "in", result, num) end
@@ -238,12 +252,13 @@ end
 
 -- ============================================================================ start kits
 -- [xms_start_kits] lists the kit sections (a key each); a kit section says
---   title = <string id>, cost = <points of the screen's 100>, items = <rows>,
+--   title = <string id>, cost = <points, no more than the screen gives>, items = <rows>,
 --   descr = <string id> (optional), after = <script>.<function> (optional)
 -- A row is `section[:count][@min-max]`, `a|b|c` one of them at random; count is boxes for ammo.
 local KITS_SECTION = "xms_start_kits"
 local KIT_INDEX = 1000		-- the screen's own kits are 1..N; a module kit's row is KIT_INDEX + n
 local CONFIG_KEY = "new_game_xms_kits"
+local SCREEN_POINTS = system_ini():r_u32("engine_new_game_window", "points")
 local kits = nil
 
 local function parse_row(token, ini, kit_name)
@@ -297,8 +312,8 @@ function parse_kit(name, ini)
 	local title = value("title")
 	if (title == "") then return nil, "it has no title" end
 	local cost = tonumber(value("cost"))
-	if not (cost and cost >= 0 and cost <= 100 and cost == math.floor(cost)) then
-		return nil, "its cost is no whole number from 0 to 100"
+	if not (cost and cost >= 0 and cost <= SCREEN_POINTS and cost == math.floor(cost)) then
+		return nil, "its cost is no whole number from 0 to " .. SCREEN_POINTS
 	end
 	local kit = { section = name, title = title, cost = cost, rows = {} }
 	local descr, after = value("descr"), value("after")
@@ -502,7 +517,8 @@ end
 -- every upgrade the file has goes to the stock code as before.
 local upgrades_file = nil
 local mechanics_file = nil
-local price_percent = 2		-- the stock's cur_price_percent, followed through mech_discount
+local price_percent = system_ini():r_float("engine_upgrade_costs", "price_factor")	-- the stock's cur_price_percent, followed through mech_discount
+local POWER_SHOWN = system_ini():r_float("engine_upgrade_costs", "power_shown")
 local free_noted = {}
 
 local function file_ini()
@@ -671,7 +687,7 @@ function install_upgrades()
 		if (name == "prop_ammo_size" or name == "prop_artefact") then
 			return t_name .. " " .. value
 		elseif (name == "prop_restore_bleeding" or name == "prop_restore_health" or name == "prop_power") then
-			if (name == "prop_power") then value = "+" .. tonumber(value) * 2 end
+			if (name == "prop_power") then value = "+" .. tonumber(value) * POWER_SHOWN end
 			return t_name .. " " .. value
 		elseif (name == "prop_tonnage" or name == "prop_weightoutfit" or name == "prop_weight") then
 			return string.format("%s %5.2f %s", t_name, value, game.translate_string("st_kg"))

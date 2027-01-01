@@ -127,7 +127,7 @@ public:
         do
         {
             const tests::Stopwatch watch;
-            u32 visits = Nav::Search::Slice;
+            u32 visits = Nav::g_ground_ways->slice;
             outcome = search->go_on(query.from, visits, path);
             const double took = watch.ms();
             ++spent.slices;

@@ -16,6 +16,8 @@
 #include "creature/ai/monsters/states/state_data.h"
 #include "base/ai_space.h"
 #include "object/GameObject.h"
+#include "creature/ai/monsters/states/monster_rest.h"
+#include "creature/ai/monsters/states/monster_ways.h"
 
 std::span<const StateNode> CStateMonsterRestIdle::tree()
 {
@@ -34,10 +36,12 @@ void CStateMonsterRestIdle::initialize()
     m_target_node = u32(-1);
 
     // try to get cover
-    const CCoverPoint* point = object->CoverMan->find_cover(object->Position(), 5.f, 10.f);
+    const CCoverPoint* point = object->CoverMan->find_cover(
+        object->Position(), g_monster_rest->close_cover.x, g_monster_rest->close_cover.y);
     if (!point)
     {
-        point = object->CoverMan->find_cover(object->Position(), 10.f, 30.f);
+        point = object->CoverMan->find_cover(
+            object->Position(), g_monster_ways->hides.x, g_monster_ways->hides.y);
         if (!point)
             return;
     }
@@ -111,9 +115,9 @@ void CStateMonsterRestIdle::setup_substates()
         Fvector dir;
         object->CoverMan->less_cover_direction(dir);
 
-        data.point.mad(object->Position(), dir, 10.f);
+        data.point.mad(object->Position(), dir, g_monster_ways->looks_ahead);
         data.action.action = ACT_STAND_IDLE;
-        data.action.time_out = 2000;
+        data.action.time_out = g_monster_rest->looks_out;
         data.action.sound_type = MonsterSound::eMonsterSoundIdle;
         data.action.sound_delay = object->db().m_dwIdleSndDelay;
         data.face_delay = 0;

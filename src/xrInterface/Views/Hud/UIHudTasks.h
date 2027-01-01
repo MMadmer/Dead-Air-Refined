@@ -11,7 +11,7 @@ class CUIStatic;
 class CUIXml;
 
 // The tasks the player follows, while the key of the tasks is held: the main one, the other one, and the steps of each, no
-// more than the upper half of the screen holds and always the one to be done now. Nodes "tasks_main" and "tasks_side" of
+// more than their part of the screen holds and always the one to be done now. Nodes "tasks_main" and "tasks_side" of
 // maingame.xml, each with a "sign", an "about" and a "step". A layout without them shows the titles in the nodes "main_task"
 // and "secondary_task" of ui_custom_msgs.xml, or the title and the description when there is but one task.
 class CUIHudTasks final : public CUIWindow

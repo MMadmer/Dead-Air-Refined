@@ -6,6 +6,7 @@
 
 #include "xrCore/xrPool.h"
 #include "xrCore/Threading/Task.hpp"
+#include "xrCore/Tuning.h"
 #include "xrEngine/env/Wind.h"
 #include "DetailFormat.h"
 #include "DetailModel.h"
@@ -33,6 +34,46 @@ extern u32 dm_current_cache_size;// = dm_current_cache_line*dm_current_cache_lin
 extern float dm_current_fade;// = float(2*dm_current_size)-.5f;
 extern float ps_current_detail_density;
 extern float ps_current_detail_height;
+
+struct GrassCards
+{
+    Ivector2 refresh;
+    float cheap_below, fade_from, fade_least, season_ahead, season_ahead_frames, jitter, steepest, full_meadow;
+    Fvector2 scale;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(refresh, "refresh", 1, 10000);
+        in(cheap_below, "cheap_below");
+        in(fade_from, "fade_from");
+        in(fade_least, "fade_least", 0.1f);
+        in(season_ahead, "season_ahead", 0.f);
+        in(season_ahead_frames, "season_ahead_frames", 0.f);
+        in(jitter, "jitter", 0.1f);
+        in(scale, "scale", 0.01f, 100.f);
+        in(steepest, "steepest", 0.01f, 1.f);
+        in(full_meadow, "full_meadow", 1.f);
+    }
+};
+inline const Tuning::Table<GrassCards> g_grass_cards{"engine_grass_cards"};
+
+struct GrassCardsWind
+{
+    float bend_calm, bend_wind, pace_calm, pace_wind, split;
+    std::array<float, 3> wave_first, wave_second;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(bend_calm, "bend_calm");
+        in(bend_wind, "bend_wind");
+        in(pace_calm, "pace_calm");
+        in(pace_wind, "pace_wind");
+        in(split, "split");
+        in(wave_first, "wave_first", 0.01f, 1000.f);
+        in(wave_second, "wave_second", 0.01f, 1000.f);
+    }
+};
+inline const Tuning::Table<GrassCardsWind> g_grass_cards_wind{"engine_grass_cards_wind"};
 
 class CDetailManager
 {

@@ -1,10 +1,6 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Items/UICellCustomItems.h"
-
-namespace
-{
-constexpr u32 RUN_OUT_ALPHA = 90;
-}
+#include "xrInterface/Views/Items/ItemCellLook.h"
 
 CUIQuickCellItem::CUIQuickCellItem(const ui::QuickSlotView& slot) : CUICellItem(slot.item), m_count(slot.count)
 {
@@ -26,6 +22,6 @@ const Ivector2& CUIQuickCellItem::GetGridSize() const
     return one;
 }
 
-void CUIQuickCellItem::Dim() { SetTextureColor(color_rgba(255, 255, 255, RunOut() ? RUN_OUT_ALPHA : 255)); }
+void CUIQuickCellItem::Dim() { SetTextureColor(color_rgba(255, 255, 255, RunOut() ? g_item_cell_look->pale : 255)); }
 
 void CUIQuickCellItem::UpdateItemText() { ShowCount(m_count > 1 ? int(m_count) : 0); }

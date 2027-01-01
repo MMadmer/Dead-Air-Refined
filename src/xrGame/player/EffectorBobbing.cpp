@@ -4,11 +4,26 @@
 #include "base/actor_defs.h"
 #include "item/CameraEffector.h"
 #include "player/PlayerMovement.h"
+#include "xrCore/Tuning.h"
 
 #define BOBBING_SECT "bobbing_effector"
 
-#define CROUCH_FACTOR 0.75f
-#define SPEED_REMINDER 5.f
+namespace
+{
+// configs\engine\player_view.ltx
+struct PlayerBobbingData
+{
+    float crouched, comes_in, smooth_time;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(crouched, "crouched");
+        in(comes_in, "comes_in");
+        in(smooth_time, "smooth_time");
+    }
+};
+const Tuning::Table<PlayerBobbingData> g_player_bobbing{"engine_player_bobbing"};
+} // namespace
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -28,7 +43,7 @@ CEffectorBobbing::CEffectorBobbing()
     m_fSpeedRun = pSettings->r_float(BOBBING_SECT, "run_speed");
     m_fSpeedWalk = pSettings->r_float(BOBBING_SECT, "walk_speed");
     m_fSpeedLimp = pSettings->r_float(BOBBING_SECT, "limp_speed");
-    m_amplitude_smooth_time = pSettings->read_if_exists<float>(BOBBING_SECT, "amplitude_smooth_time", 0.15f);
+    m_amplitude_smooth_time = pSettings->read_if_exists<float>(BOBBING_SECT, "amplitude_smooth_time", g_player_bobbing->smooth_time);
 }
 
 CEffectorBobbing::~CEffectorBobbing() {}
@@ -42,12 +57,12 @@ void CEffectorBobbing::SetState(u32 mstate, bool limping, bool ZoomMode)
 bool CEffectorBobbing::ProcessCam(CameraPose& view)
 {
     fTime += Device.fTimeDelta;
-    const float way = SPEED_REMINDER * Device.fTimeDelta;
+    const float way = g_player_bobbing->comes_in * Device.fTimeDelta;
     fReminderFactor = clampr(fReminderFactor + ((dwMState & ACTOR_DEFS::mcAnyMove) ? way : -way), 0.f, 1.f);
     if (!fsimilar(fReminderFactor, 0))
     {
         // apply footstep bobbing effect
-        float k = ((dwMState & ACTOR_DEFS::mcCrouch) ? CROUCH_FACTOR : 1.f);
+        float k = ((dwMState & ACTOR_DEFS::mcCrouch) ? g_player_bobbing->crouched : 1.f);
 
         float A, pace;
 

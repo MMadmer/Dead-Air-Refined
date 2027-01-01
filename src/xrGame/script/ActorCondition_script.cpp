@@ -114,6 +114,6 @@ void CActorCondition::script_register(lua_State* luaState)
             .def("IsCantWalk", &CActorCondition::IsCantWalk)
             .def("IsCantWalkWeight", &CActorCondition::IsCantWalkWeight)
             .def("IsCantSprint", &CActorCondition::IsCantSprint)
-            .def_readwrite("m_MaxWalkWeight", &CActorCondition::m_MaxWalkWeight)
+            .property("m_MaxWalkWeight", &CActorCondition::MaxWalkWeight, &CActorCondition::SetMaxWalkWeight)
     ];
 }

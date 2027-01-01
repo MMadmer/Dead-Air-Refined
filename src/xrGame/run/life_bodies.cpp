@@ -24,6 +24,8 @@
 #include "run/life_decisions.h"
 #include "run/life_lua.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 #include <memory>
 #include <string_view>
@@ -32,7 +34,29 @@ namespace LifeBodies
 {
 namespace
 {
-constexpr u32 characters_a_frame = 32, sections_a_frame = 512;
+struct Pace
+{
+    u32 characters, sections, script_every;
+    life::Time clears_after;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(characters, "characters", 1);
+        in(sections, "sections", 1);
+        in(script_every, "script_every");
+        in(clears_after, "clears_after", 0, 10'000);
+        clears_after *= life::hour;
+    }
+};
+const Tuning::Table<Pace> g_bodies_pace{"engine_life_pace_bodies"};
+
+struct Kit
+{
+    u32 dearer_by;
+
+    void Read(const Tuning::Section& in) { in(dearer_by, "dearer_by", 1); }
+};
+const Tuning::Table<Kit> g_kit{"engine_life_kit"};
 
 // ---- what is remembered of a life -----------------------------------------------------------------------------------
 
@@ -112,9 +136,10 @@ bool is_kept(const CSE_ALifeDynamicObject& thing)
 const Piece* better(const int community, const int rank, const u32 slot, const u32 cost)
 {
     const Piece* next = nullptr;
+    const u32 dearer_than = cost + cost / g_kit->dearer_by;
     for (const Piece& piece : s_watch.pieces)
     {
-        if (piece.community == community && piece.rank <= rank && piece.slot == slot && piece.cost > cost + cost / 10 &&
+        if (piece.community == community && piece.rank <= rank && piece.slot == slot && piece.cost > dearer_than &&
             (!next || piece.cost < next->cost))
             next = &piece;
     }
@@ -163,12 +188,12 @@ void equip(CSE_ALifeHumanAbstract& person)
 void learn(const LifeTurns::Spent spent)
 {
     const auto& characters = character_definitions();
-    for (u32 looked = 0; looked < characters_a_frame && !pieces_known() && !spent(); ++looked)
+    for (u32 looked = 0; looked < g_bodies_pace->characters && !pieces_known() && !spent(); ++looked)
         learn_pieces(characters[s_watch.next_character++]);
 
     // A squad with a target or a name of its own belongs to a story.
     const auto& sections = pSettings->sections();
-    for (u32 looked = 0; looked < sections_a_frame && !squads_known(); ++looked)
+    for (u32 looked = 0; looked < g_bodies_pace->sections && !squads_known(); ++looked)
     {
         CInifile::Sect* const section = sections[s_watch.next_section++];
         pcstr community = nullptr;
@@ -204,7 +229,7 @@ void hand_over(CSE_ALifeHumanAbstract& old, CSE_ALifeHumanAbstract& fresh)
     CSE_ALifeTraderAbstract& from = old;
     CSE_ALifeTraderAbstract& to = fresh;
     to.SetRank(from.Rank());
-    to.m_reputation = from.Reputation();
+    to.SetReputation(from.Reputation());
     to.m_dwMoney = from.m_dwMoney;
     to.m_character_name = from.m_character_name; // the life knows him by it
     fresh.m_flags.set(CSE_ALifeObject::flThingsHold, old.m_flags.test(CSE_ALifeObject::flThingsHold));
@@ -254,6 +279,16 @@ void WhoSaw(life::fact::Fell& fell)
 
 namespace LifeCarry
 {
+namespace
+{
+// False while he is between the two: his object is online and not on the level yet.
+bool is_within_reach(const CSE_ALifeDynamicObject& person, CInventoryOwner*& owner)
+{
+    owner = person.m_bOnline ? smart_cast<CInventoryOwner*>(Level().Objects.net_Find(person.ID)) : nullptr;
+    return owner || !person.m_bOnline;
+}
+} // namespace
+
 Carried Carry(const Order& order, const life::intent::Die& what)
 {
     auto* const creature = smart_cast<CSE_ALifeCreatureAbstract*>(order.object);
@@ -327,6 +362,8 @@ Carried Carry(const Order& order, const life::intent::Turn& what)
     return Carried::Done;
 }
 
+// A rank and a purse are changed by what the life counts on since it has decided it: it goes into the record first, so
+// that the setters, which tell the life what others do, find nothing new in it.
 Carried Carry(const Order& order, const life::intent::Rise& what)
 {
     auto* const person = smart_cast<CSE_ALifeHumanAbstract*>(order.object);
@@ -340,15 +377,15 @@ Carried Carry(const Order& order, const life::intent::Rise& what)
         LifeBodies::equip(*person);
         return Carried::Done;
     }
-    if (person->m_bOnline)
-    {
-        CInventoryOwner* const owner = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(person->ID));
-        if (!owner)
-            return Carried::Later;
-        owner->SetRank(what.rank);
-    }
-    else
-        static_cast<CSE_ALifeTraderAbstract&>(*person).SetRank(what.rank);
+    CInventoryOwner* owner = nullptr;
+    if (!is_within_reach(*person, owner))
+        return Carried::Later;
+    CSE_ALifeTraderAbstract& standing = *person;
+    const int before = what.outright ? 0 : std::clamp(standing.Rank(), 0, 0xffff);
+    const int rank = std::clamp(before + what.rank, 0, 0xffff);
+    if (!what.outright)
+        standing.m_rank = rank;
+    standing.SetRank(rank);
     return Carried::Done;
 }
 
@@ -357,15 +394,18 @@ Carried Carry(const Order& order, const life::intent::Purse& what)
     auto* const trader = smart_cast<CSE_ALifeTraderAbstract*>(order.object);
     if (!trader)
         return Carried::Void;
-    if (order.object->m_bOnline)
-    {
-        CInventoryOwner* const owner = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(order.object->ID));
-        if (!owner)
-            return Carried::Later;
-        owner->set_money(what.money, true);
-    }
-    else
-        trader->m_dwMoney = what.money;
+    CInventoryOwner* owner = nullptr;
+    if (!is_within_reach(*order.object, owner))
+        return Carried::Later;
+    const auto with = [&what](const u32 had) {
+        return u32(std::clamp<s64>((what.outright ? 0 : s64(had)) + what.money, 0, life::most_money));
+    };
+    if (!what.outright)
+        trader->m_dwMoney = with(trader->m_dwMoney);
+    if (owner)
+        owner->set_money(with(owner->get_money()), true);
+    else if (what.outright)
+        trader->SetMoney(with(0));
     return Carried::Done;
 }
 
@@ -409,13 +449,14 @@ void Bodies(const LifeView::World& world, const Spent spent)
     }
     if (Device.dwTimeGlobal >= s_watch.next_second)
     {
-        s_watch.next_second = Device.dwTimeGlobal + 1000;
+        s_watch.next_second = Device.dwTimeGlobal + g_bodies_pace->script_every;
         LifeLua::Do("dead_air_x64_life_bodies.turn");
     }
     learn(spent);
 
     const life::Time now = LifeView::Moment();
-    if (life::day_of(now) != life::day_of(s_watch.moment) || life::since(now, s_watch.moment) > life::hour)
+    if (life::day_of(now) != life::day_of(s_watch.moment) ||
+        life::since(now, s_watch.moment) > g_bodies_pace->clears_after)
         s_watch.clearing = true;
     s_watch.moment = now;
     if (s_watch.clearing && !spent())

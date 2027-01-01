@@ -285,9 +285,8 @@ void CEnvironment::on_tool_frame()
     {
         if (ImGui::BeginMenuBar())
         {
-            const bool paused = Device.Paused();
-            if (ImGui::RadioButton("Pause", paused))
-                Device.Pause(!paused, TRUE, TRUE, "editor query");
+            if (ImGui::RadioButton("Pause", Device.Paused()))
+                Device.TogglePause("editor query");
 
             if (ImGui::BeginMenu("File"))
             {

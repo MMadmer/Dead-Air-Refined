@@ -84,7 +84,7 @@ void CUIButtonHint::ShowFor(CUIWindow* owner, pcstr text)
     if (!inside(screen, r))
         r.add(0.0f, r.height());
     if (!inside(screen, r))
-        r.add(r.width(), 45.0f);
+        r.add(r.width(), g_button_hint->lower);
     SetWndPos(r.lt);
 }
 
@@ -97,7 +97,7 @@ void CUIButtonHint::SetHintText(CUIWindow* w, LPCSTR text)
     if (m_border)
     {
         m_text->AdjustWidthToText();
-        const float hh = _max(m_text->GetWidth()+30.0f, 80.0f);
+        const float hh = _max(m_text->GetWidth() + g_button_hint->wider, g_button_hint->width_least);
         SetWidth(hh);
         m_border->SetWidth(hh); // XXX: CUIFrameLineWnd ignores this. Fix
     }
@@ -108,7 +108,7 @@ void CUIButtonHint::SetHintText(CUIWindow* w, LPCSTR text)
         const Fvector2 new_size
         {
             GetWndSize().x,
-            m_text->GetWndSize().y + 20.0f
+            m_text->GetWndSize().y + g_button_hint->higher
         };
 
         SetWndSize(new_size);

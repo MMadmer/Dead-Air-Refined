@@ -1,6 +1,12 @@
 -- Gives way to the script of a mod.
 -- The windows made on the spot: a question whose answers are functions, a choice of one line of several, a menu at the
 -- cursor. The lines are string ids; the function of a line stands in action_list under the same number.
+local LIST_FONT = system_ini():r_string("engine_window_lists", "font")
+local NAME_SIZE = system_ini():r_float("engine_window_lists", "name_size")
+local DETAIL_SIZE = system_ini():r_float("engine_window_lists", "detail_size")
+local MENU_ROW = system_ini():r_float("engine_window_lists", "menu_row")
+local MENU_CURSOR = system_ini():r_float("engine_window_lists", "menu_cursor")
+
 class "msg_box_ui" (CUIScriptWnd)
 function msg_box_ui:__init(typ,show,txt,func_ok,func_cancel,...) super()
 	self:SetWndRect(Frect():set(0,0,1024,768))
@@ -101,7 +107,7 @@ function load_item:__init(height) super(height)
 	self:SetTextColor(ui_notices.color("text_dim"))
 
 	self.fn = self:GetTextItem()
-	self.fn:SetFont(GetFontOfSize("letterica18", 14.93))
+	self.fn:SetFont(GetFontOfSize(LIST_FONT, NAME_SIZE))
 	self.fn:SetEllipsis(true)
 end
 
@@ -221,7 +227,7 @@ function context_menu:__init(owner,pos_override,action_list,...) super()
 	-- the cursor stands on the first line, and the menu does not leave the screen
 	local pos = pos_override or cursor
 	local x = math.min(pos.x - self.form:GetWidth() / 2, 1024 - self.form:GetWidth())
-	local y = math.min(pos.y - 22, 768 - self.form:GetHeight())
+	local y = math.min(pos.y - MENU_CURSOR, 768 - self.form:GetHeight())
 	self.form:SetWndPos(math.max(x, 0), math.max(y, 0))
 end
 
@@ -331,10 +337,10 @@ end
 
 -------------------------------------------------------------------
 class "context_item" (CUIListBoxItem)
-function context_item:__init(height) super(height or 20)
+function context_item:__init(height) super(height or MENU_ROW)
 	self:SetTextColor(ui_notices.color("text_dim"))
 	self.textControl = self:GetTextItem()
-	self.textControl:SetFont(GetFontOfSize("letterica18", 14.22))
+	self.textControl:SetFont(GetFontOfSize(LIST_FONT, DETAIL_SIZE))
 	self.textControl:SetEllipsis(true)
 end
 

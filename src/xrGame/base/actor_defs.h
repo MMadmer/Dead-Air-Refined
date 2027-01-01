@@ -1,9 +1,16 @@
 #pragma once
 #include "xrPhysics/PHSynchronize.h"
 #include "xrCommon/misc_math_types.h"
+#include "xrCore/Tuning.h"
 
-#define ACTOR_HEIGHT 1.75f
-#define ACTOR_LOOKOUT_SPEED 2.f
+// configs\engine\player_voice.ltx.
+struct PlayerVoice
+{
+    float height;
+
+    void Read(const Tuning::Section& in) { in(height, "height"); }
+};
+inline const Tuning::Table<PlayerVoice> g_player_voice{"engine_player_voice"};
 
 namespace ACTOR_DEFS
 {

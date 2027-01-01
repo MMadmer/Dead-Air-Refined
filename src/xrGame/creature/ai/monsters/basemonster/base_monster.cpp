@@ -67,6 +67,62 @@
 #include "base/inventory_space.h"
 #include "base/xrMessages.h"
 #include "item/item_manager.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\beast_senses.ltx
+struct Remembers // ms
+{
+    u32 sounds, corpses, hits;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(sounds, "sounds");
+        in(corpses, "corpses");
+        in(hits, "hits");
+    }
+};
+const Tuning::Table<Remembers> g_remembers{"engine_beast_memory"};
+
+struct Reached
+{
+    float aside, height, far_aside, spare;
+    u32 given_up, reached_again, left_home; // ms
+
+    void Read(const Tuning::Section& in)
+    {
+        in(aside, "aside");
+        in(height, "height");
+        in(far_aside, "far_aside");
+        in(spare, "spare");
+        in(given_up, "given_up");
+        in(reached_again, "reached_again");
+        in(left_home, "left_home");
+    }
+};
+const Tuning::Table<Reached> g_reached{"engine_beast_reached"};
+
+struct BodyHeeds
+{
+    float push_longest, push_fastest;
+    u32 bumps_lightly; // ms
+    float voices_within;
+    u32 dropped; // ms
+    float eyes_shown;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(push_longest, "push_longest");
+        in(push_fastest, "push_fastest");
+        in(bumps_lightly, "bumps_lightly");
+        in(voices_within, "voices_within");
+        in(dropped, "dropped");
+        in(eyes_shown, "eyes_shown");
+    }
+};
+const Tuning::Table<BodyHeeds> g_body_heeds{"engine_beast_body_heeds"};
+} // namespace
 
 CBaseMonster::CBaseMonster(pcstr species)
     : m_species(species), m_psy_aura(this, "psy"), m_radiation_aura(this, "radiation"), m_fire_aura(this, "fire"),
@@ -78,9 +134,9 @@ CBaseMonster::CBaseMonster(pcstr species)
 
     m_control_manager = xr_new<CControl_Manager>(this);
 
-    SoundMemory.init_external(this, 20000);
-    CorpseMemory.init_external(this, 20000);
-    HitMemory.init_external(this, 50000);
+    SoundMemory.init_external(this, g_remembers->sounds);
+    CorpseMemory.init_external(this, g_remembers->corpses);
+    HitMemory.init_external(this, g_remembers->hits);
 
     EnemyMan.init_external(this);
     CorpseMan.init_external(this);
@@ -110,7 +166,7 @@ CBaseMonster::CBaseMonster(pcstr species)
     m_feel_enemy_max_distance = 0;
 
     m_anti_aim = nullptr;
-    m_head_bone_name = "bip01_head";
+    m_head_bone_name = usual_head_bone();
 
     m_first_tick_enemy_inaccessible = 0;
     m_last_tick_enemy_inaccessible = 0;
@@ -151,9 +207,8 @@ void CBaseMonster::update_pos_by_grouping_behaviour()
         m_last_grouping_behaviour_update_tick = Device.dwTimeGlobal;
     }
 
-    // A frame longer than this moves the monster no further.
-    constexpr float longest_step = 0.1f;
-    const float dt = std::min(0.001f * (Device.dwTimeGlobal - m_last_grouping_behaviour_update_tick), longest_step);
+    const float dt =
+        std::min(0.001f * (Device.dwTimeGlobal - m_last_grouping_behaviour_update_tick), g_body_heeds->push_longest);
 
     m_last_grouping_behaviour_update_tick = Device.dwTimeGlobal;
 
@@ -167,9 +222,7 @@ void CBaseMonster::update_pos_by_grouping_behaviour()
         return;
     }
 
-    // The fastest push, in metres a second. Higher values allow stronger forces, but can lead to jingling.
-    constexpr float max_speed = 0.3f;
-    const float max_offs = max_speed * dt;
+    const float max_offs = g_body_heeds->push_fastest * dt;
     if (offs_mag > max_offs)
         offs.set_length(max_offs);
 
@@ -242,17 +295,17 @@ static bool enemy_inaccessible(CBaseMonster* const object)
         float const xz_dist_to_vertex = enemy_vert_pos.distance_to_xz(enemy_pos);
         float const y_dist_to_vertex = _abs(enemy_vert_pos.y - enemy_pos.y);
 
-        if (xz_dist_to_vertex > 0.5f && y_dist_to_vertex > 3.f)
+        if (xz_dist_to_vertex > g_reached->aside && y_dist_to_vertex > g_reached->height)
             return true;
 
-        if (xz_dist_to_vertex > 1.2f)
+        if (xz_dist_to_vertex > g_reached->far_aside)
             return true;
     }
 
     if (!object->Home->at_home(enemy_pos))
         return true;
 
-    if (!accessible_epsilon(object, enemy_pos, 1.5f))
+    if (!accessible_epsilon(object, enemy_pos, g_reached->spare))
         return true;
 
     if (!ai().level_graph().valid_vertex_position(enemy_pos))
@@ -278,7 +331,7 @@ bool CBaseMonster::enemy_accessible()
             return false;
     }
 
-    if (Device.dwTimeGlobal < m_first_tick_enemy_inaccessible + 3000)
+    if (Device.dwTimeGlobal < m_first_tick_enemy_inaccessible + g_reached->given_up)
         return true;
 
     return false;
@@ -286,7 +339,8 @@ bool CBaseMonster::enemy_accessible()
 
 bool CBaseMonster::at_home()
 {
-    return !m_first_tick_object_not_at_home || (Device.dwTimeGlobal < m_first_tick_object_not_at_home + 4000);
+    return !m_first_tick_object_not_at_home ||
+        (Device.dwTimeGlobal < m_first_tick_object_not_at_home + g_reached->left_home);
 }
 
 void CBaseMonster::update_enemy_accessible_and_at_home_info()
@@ -315,7 +369,8 @@ void CBaseMonster::update_enemy_accessible_and_at_home_info()
     }
     else
     {
-        if (m_last_tick_enemy_inaccessible && Device.dwTimeGlobal - m_last_tick_enemy_inaccessible > 3000)
+        if (m_last_tick_enemy_inaccessible &&
+            Device.dwTimeGlobal - m_last_tick_enemy_inaccessible > g_reached->reached_again)
         {
             m_first_tick_enemy_inaccessible = 0;
             m_last_tick_enemy_inaccessible = 0;
@@ -475,8 +530,7 @@ void CBaseMonster::set_ignore_collision_hit(const bool value)
 
 void CBaseMonster::bump_lightly()
 {
-    constexpr u32 moment = 300; // ms
-    m_bumps_lightly_until = Device.dwTimeGlobal + moment;
+    m_bumps_lightly_until = Device.dwTimeGlobal + g_body_heeds->bumps_lightly;
 }
 
 bool CBaseMonster::ObjectBumpsLightly() const
@@ -587,7 +641,7 @@ void CBaseMonster::set_state_sound(u32 type, bool once)
         else
         {
             // get count of monsters in squad
-            u8 objects_count = monster_squad().get_squad(this)->get_count(this, 20.f);
+            u8 objects_count = monster_squad().get_squad(this)->get_count(this, g_body_heeds->voices_within);
 
             // include myself
             objects_count++;
@@ -871,7 +925,7 @@ void CBaseMonster::OnEvent(const GameEvent& event)
         if (inventory().DropItem(smart_cast<CGameObject*>(O), just_before_destroy, dont_create_shell) &&
             !O->getDestroy())
         {
-            feel_touch_deny(O, 2000);
+            feel_touch_deny(O, g_body_heeds->dropped);
         }
         break;
     }
@@ -970,7 +1024,7 @@ void CBaseMonster::update_eyes_visibility()
 
     R_ASSERT(left_eye_bone_id != u16(-1) && right_eye_bone_id != u16(-1));
 
-    const bool eyes_visible = !g_Alive() || get_screen_space_coverage_diagonal() > 0.05f;
+    const bool eyes_visible = !g_Alive() || get_screen_space_coverage_diagonal() > g_body_heeds->eyes_shown;
     const auto subtree_has_visibility = [skeleton, eyes_visible](auto&& self, const u16 bone_id) -> bool
     {
         if (!!skeleton->LL_GetBoneVisible(bone_id) != eyes_visible)

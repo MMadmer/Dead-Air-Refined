@@ -165,7 +165,7 @@ TEST(anomaly, forces_are_the_same_at_any_frame_rate)
 
     Steps late;
     late.run(5000);
-    CHECK(late.whole() == Steps::most && late.share() == float(Steps::most));
+    CHECK(late.whole() == g_rules->most_steps && late.share() == float(g_rules->most_steps));
 }
 
 TEST(anomaly, a_dose_goes_by_the_time)

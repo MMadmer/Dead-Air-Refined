@@ -1,0 +1,11 @@
+; The deck of clouds: how it is drawn, and what of it lies before the sun.
+
+[engine_cloud_deck]
+steps = 14, 24  ; steps of a ray through the clouds a frame: the volumetric quality, the one over it
+
+; The map of the deck round the camera, which the sky, the shadows of the clouds and the light in the air are read from.
+[engine_cloud_map]
+extent = 16000      ; metres, its side
+texels = 1024       ; along it
+sun_follows = 0.15  ; of the way the sun's visibility moves a frame to what the map says
+lowest_sun = 0.05   ; sine of the sun's height over the horizon; under it the deck hides nothing of it

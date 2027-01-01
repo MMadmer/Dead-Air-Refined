@@ -397,13 +397,27 @@ CSE_Abstract* reprocess_spawn(CALifeSimulator* self, CSE_Abstract* object)
     packet.w_stringZ(object->s_name);
 
     object->Spawn_Write(packet, FALSE);
+    // The packet of a spawn says how many rounds are loaded, not of what kinds and not that they are the launcher's.
+    xr_vector<u8> shells;
+    if (auto* const shotgun = smart_cast<CSE_ALifeItemWeaponShotGun*>(object))
+        shells = std::move(shotgun->m_AmmoIDs);
+    const auto* const with_launcher = smart_cast<CSE_ALifeItemWeaponMagazinedWGL*>(object);
+    const bool launcher_mode = with_launcher && with_launcher->m_bGrenadeMode;
     self->server().FreeID(object->ID);
     F_entity_Destroy(object);
 
     u16 dummy;
     packet.r_begin(dummy);
 
-    return self->server().Process_spawn(packet);
+    CSE_Abstract* const made = self->server().Process_spawn(packet);
+    if (auto* const shotgun = smart_cast<CSE_ALifeItemWeaponShotGun*>(made))
+    {
+        shotgun->m_AmmoIDs = std::move(shells);
+        shotgun->set_ammo_elapsed(shotgun->get_ammo_elapsed());
+    }
+    if (auto* const launcher = smart_cast<CSE_ALifeItemWeaponMagazinedWGL*>(made))
+        launcher->m_bGrenadeMode = launcher_mode;
+    return made;
 }
 
 CSE_Abstract* try_to_clone_object(CALifeSimulator* self, CSE_Abstract* object, pcstr section, const Fvector& position,
@@ -432,7 +446,13 @@ CSE_Abstract* try_to_clone_object(CALifeSimulator* self, CSE_Abstract* object, p
     clone->m_condition_type = wpnmag->m_condition_type;
     clone->ammo_type = wpnmag->ammo_type;
     clone->m_upgrades = wpnmag->m_upgrades;
-    clone->a_elapsed = wpnmag->a_elapsed;
+    clone->set_ammo_elapsed(wpnmag->get_ammo_elapsed());
+    const auto* const shells = smart_cast<CSE_ALifeItemWeaponShotGun*>(wpnmag);
+    if (auto* const shotgun = smart_cast<CSE_ALifeItemWeaponShotGun*>(clone); shotgun && shells)
+        shotgun->m_AmmoIDs = shells->m_AmmoIDs;
+    const auto* const with_launcher = smart_cast<CSE_ALifeItemWeaponMagazinedWGL*>(wpnmag);
+    if (auto* const launcher = smart_cast<CSE_ALifeItemWeaponMagazinedWGL*>(clone); launcher && with_launcher)
+        launcher->m_bGrenadeMode = with_launcher->m_bGrenadeMode;
     clone->a_current = wpnmag->a_current;
 
     return bRegister ? reprocess_spawn(self, absClone) : absClone;

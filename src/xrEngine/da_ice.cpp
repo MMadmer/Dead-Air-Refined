@@ -9,6 +9,7 @@
 #include "Environment.h"
 #include "IGame_Level.h"
 #include "IGame_Persistent.h"
+#include "xrCore/Tuning.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
 #include <array>
@@ -25,9 +26,32 @@ double game_day()
     return g_pWorld ? double(g_pWorld->GetEnvironmentGameTime()) * 0.001 / 86400.0 : 0.0;
 }
 
+// configs\engine\weak_ice.ltx; a line of a module in [ice] of dead_air_x64_water.ltx goes before these.
+struct IceUnderfoot
+{
+    SDaIceCfg silent;
+    float freezes_under, hole_reach;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(silent.material, "material");
+        in(silent.safe, "safe");
+        in(silent.hold, "hold");
+        in(silent.crack_min, "crack_min");
+        in(silent.crack_max, "crack_max");
+        in(silent.hole_radius, "hole_radius");
+        in(silent.trail_radius, "trail_radius");
+        in(silent.bullet_radius, "bullet_radius");
+        in(silent.refreeze_hours, "refreeze_hours");
+        in(freezes_under, "freezes_under");
+        in(hole_reach, "hole_reach");
+    }
+};
+const Tuning::Table<IceUnderfoot> g_ice_underfoot{"engine_ice_underfoot"};
+
 SDaIceCfg read_cfg()
 {
-    SDaIceCfg cfg;
+    SDaIceCfg cfg = g_ice_underfoot->silent;
     string_path path;
     if (!FS.exist(path, "$game_config$", "dead_air_x64_water.ltx"))
         return cfg;
@@ -135,7 +159,7 @@ bool da_ice_in_hole(const Fvector& p)
             continue;
         const float dx = p.x - h.xz.x, dz = p.z - h.xz.y;
         // The broken edge is ragged; the physics takes its mean circle.
-        if (dx * dx + dz * dz < h.radius * h.radius && std::abs(p.y - h.surface) < 1.5f)
+        if (dx * dx + dz * dz < h.radius * h.radius && std::abs(p.y - h.surface) < g_ice_underfoot->hole_reach)
             return true;
     }
     return false;
@@ -178,10 +202,11 @@ void da_ice_frame()
     const double now = game_day();
     const float air = da_climate_now().t_air;
     const float life = std::max(da_ice_cfg().refreeze_hours, 0.5f) / 24.f;
+    const bool frost = air < g_ice_underfoot->freezes_under;
     const bool frozen = da_climate_state().ice[0] > 0.f || da_climate_state().ice[1] > 0.f;
     s_holes.erase(std::remove_if(s_holes.begin(), s_holes.end(),
                       [&](const SDaIceHole& h) {
-                          return !frozen || now < h.born - 1.0 || (air < -1.f && now - h.born > life);
+                          return !frozen || now < h.born - 1.0 || (frost && now - h.born > life);
                       }),
         s_holes.end());
 }

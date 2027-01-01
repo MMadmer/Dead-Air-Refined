@@ -26,8 +26,8 @@ IC MagicBox3& moving_objects::continuous_box(
 
     if (use_box_enlargement && (object->action() != moving_object::action_move))
     {
-        result.Extent(0) *= wait_radius_factor;
-        result.Extent(2) *= wait_radius_factor;
+        result.Extent(0) *= g_giving_way->wide;
+        result.Extent(2) *= g_giving_way->wide;
     }
 
     return (result);

@@ -9,10 +9,17 @@
 #include "object/seats/TurretDef.h"
 #include "object/ShootingObject.h"
 #include "base/weapon_def.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-constexpr float aimed = 5.f * PI / 180.f; // so near to where it was told to point it fires by itself
+struct NobodyAtGun
+{
+    float fires_within; // degrees
+
+    void Read(const Tuning::Section& in) { in(fires_within, "fires_within"); }
+};
+const Tuning::Table<NobodyAtGun> g_nobody_at_gun{"engine_gunners_nobody"};
 constexpr pcstr of_the_model = "mounted_weapon_definition";
 } // namespace
 
@@ -87,7 +94,7 @@ void TurretGun::frame()
     m_mount.platform().MakeMeCrow();
 
     m_mount.update(Device.fTimeDelta);
-    m_on_target = m_mount.turret().on_target(aimed);
+    m_on_target = m_mount.turret().on_target(g_nobody_at_gun->fires_within * PI / 180.f);
     if (m_fires_itself)
         m_on_target ? FireStart() : FireEnd();
     UpdateGun(Device.fTimeDelta, IsWorking());

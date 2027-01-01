@@ -6,13 +6,23 @@
 #include "xrCommon/xr_vector.h"
 #include "xrCore/xrstring.h"
 #include "xrCore/_vector2.h"
+#include "xrCore/Tuning.h"
 
 // What the configuration says of an item that holds items (docs/dead-air/CONTAINERS.md): sections alone, no object is
 // needed. The items themselves are item/item_container.h.
 namespace item_container
 {
-// Containers in one another, the outermost counted.
-constexpr u32 max_depth{4};
+// configs\engine\containers.ltx
+struct Containers
+{
+    u32 depth;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(depth, "depth", 1);
+    }
+};
+inline const Tuning::Table<Containers> g_containers{"engine_containers"};
 
 struct Rules
 {
@@ -47,6 +57,10 @@ void enlist(const shared_str& section);
 // Compared as a text. Whoever tells eatables apart asks here: the filters of the inventory and the containers have one
 // rule.
 [[nodiscard]] pcstr kind_of(const shared_str& section);
+
+// Whether the item goes onto a weapon: some weapon names it among its scopes, silencers and launchers, or it has the picture
+// of a scope itself.
+[[nodiscard]] bool is_addon(const shared_str& section);
 
 // "<item>_<container>", where the second is a container and the first fits it: the pair written as one item. False, and
 // nothing changed, for any other section.

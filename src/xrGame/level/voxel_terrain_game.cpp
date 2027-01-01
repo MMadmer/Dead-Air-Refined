@@ -12,6 +12,7 @@
 #include "object/debris.h"
 #include "level/level_air.h"
 #include "level/level_surfaces.h"
+#include "level/level_tiles.h"
 #include "base/save_extension_chunk_ids.h"
 #include "xrEngine/VoxelTerrain.h"
 #include "xrEngine/VoxelTerrainEdits.h"
@@ -27,7 +28,6 @@
 
 namespace
 {
-constexpr float kNavBudget = 0.75f; // milliseconds a frame
 constexpr u16 kChunkVersion = 1;
 constexpr size_t kChunkLimit = 16u << 20; // SAVE_COMPATIBILITY.md: a chunk's most
 
@@ -105,7 +105,7 @@ void OnLevelUnload()
     Nav::Reset();
 }
 
-void OnFrame() { Nav::Process(kNavBudget); }
+void OnFrame() { Nav::Process(g_level_ways->mended_for); }
 
 void OnChanged(const Fbox& box)
 {
@@ -120,7 +120,7 @@ void OnChanged(const Fbox& box)
     da_shells::ground_changed(box);
     // What lay on the ground or in it finds its place again.
     physics_world()->level_changed(box);
-    constexpr float reach = 1.f;
+    const float reach = g_level_ways->woken_within;
     CObjectList& objects = g_pGameLevel->Objects;
     for (u32 i = 0; i < objects.o_count(); ++i)
     {

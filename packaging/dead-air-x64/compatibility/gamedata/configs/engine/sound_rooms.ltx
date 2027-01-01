@@ -1,0 +1,36 @@
+; The room a sound is made in and the one the listener is in, as their walls give it: rays go out from a place, from wall
+; to wall, and what comes back, and when, is the reverb. docs/dead-air/SOUND.md.
+
+; How a place is listened to.
+[engine_sound_rooms]
+rays = 64                     ; that go out from one place; no multiple of 29
+farthest = 120                ; metres a wall is looked for at
+bounces = 8                   ; from wall to wall that are followed
+off_wall = 0.02               ; metres from a wall the way goes on from
+faint = 0.0001                ; of the energy of a ray: it is over
+floor = 0.7                   ; how much a surface faces up to be one: what it alone throws back is no room
+furnished = 0.08              ; of the energy a wall swallows at least: levels are bare, what stands and hangs in a room is not there
+path = 0.3                    ; metres between two walls at least
+decay = 0.15, 8               ; seconds to -60 dB, the least and the most
+deaf = 1e-7                   ; of the energy that comes back: under it there is no room
+highs = 0.03                  ; of the energy the highs are left at least
+diffuse = 0.7                 ; how even the echoes of smooth walls are, 0 to 1
+diffuse_rough = 2             ; and by how much more for each share of the energy the walls scatter
+reach = 0.3                   ; metres at least from a source to where the room is as loud as the source itself
+extent = 3                    ; how wide a room is, of the way between two of its walls
+
+; How what was found is heard.
+[engine_sound_rooms_heard]
+share = 0.4                   ; of the reverberation that physics gives: a recording has a place of its own in it already
+share_most = 2                ; of it at the most, far from the source
+closest = 0.5                 ; metres from a source: nearer the room is heard no less
+cell = 4                      ; metres: places so near to each other are one room
+alike = 0.3                   ; octaves the decay and the reach of two rooms may lie apart to be heard as one
+listener_moved = 0.75         ; metres after which the room of the listener is measured anew
+change_takes = 0.4            ; seconds from a change of the walls until the rooms are measured anew
+glide = 0.5                   ; seconds to 63 % of the way from one room of the listener to the next
+rays_at_once = 16             ; of each of the two rooms that are measured, at an update at most
+rays_a_second = 1000          ; of each of them
+energy_glide = 0.3            ; seconds to 63 % of a change of how much is heard of a room and from where
+louder = 2                    ; a room takes the place of another when so many times more of it is heard
+focus = 0.8                   ; of what comes through an opening comes from its side, the rest from everywhere

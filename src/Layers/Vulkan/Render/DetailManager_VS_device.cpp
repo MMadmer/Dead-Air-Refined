@@ -16,6 +16,8 @@ CDetailManager::DumpInputs CDetailManager::hw_DumpInputs(const u32 dump) const
     using namespace detail_manager;
 
     const float scale = 1.f / float(quant);
+    const auto& first = g_grass_cards_wind->wave_first;
+    const auto& second = g_grass_cards_wind->wave_second;
     DumpInputs in;
     // The shadow passes take the same wind as the screen: a blade's shadow follows the blade. The
     // *_prev pair is the same wave one frame back, for the motion vectors of the G-buffer pass.
@@ -23,8 +25,8 @@ CDetailManager::DumpInputs CDetailManager::hw_DumpInputs(const u32 dump) const
     {
     case 0: // Wave0
         in.consts.set(scale, scale, ps_r__Detail_l_aniso, ps_r__Detail_l_ambient);
-        in.wave.set(1.f / 5.f, 1.f / 7.f, 1.f / 3.f, m_time_pos);
-        in.wave_prev.set(1.f / 5.f, 1.f / 7.f, 1.f / 3.f, m_time_pos_prev);
+        in.wave.set(1.f / first[0], 1.f / first[1], 1.f / first[2], m_time_pos);
+        in.wave_prev.set(1.f / first[0], 1.f / first[1], 1.f / first[2], m_time_pos_prev);
         in.wind = m_wind_dir1;
         in.wind_prev = m_wind_dir1_prev;
         in.var_id = 1;
@@ -32,8 +34,8 @@ CDetailManager::DumpInputs CDetailManager::hw_DumpInputs(const u32 dump) const
         break;
     case 1: // Wave1
         in.consts.set(scale, scale, ps_r__Detail_l_aniso, ps_r__Detail_l_ambient);
-        in.wave.set(1.f / 3.f, 1.f / 7.f, 1.f / 5.f, m_time_pos);
-        in.wave_prev.set(1.f / 3.f, 1.f / 7.f, 1.f / 5.f, m_time_pos_prev);
+        in.wave.set(1.f / second[0], 1.f / second[1], 1.f / second[2], m_time_pos);
+        in.wave_prev.set(1.f / second[0], 1.f / second[1], 1.f / second[2], m_time_pos_prev);
         in.wind = m_wind_dir2;
         in.wind_prev = m_wind_dir2_prev;
         in.var_id = 2;
@@ -41,8 +43,8 @@ CDetailManager::DumpInputs CDetailManager::hw_DumpInputs(const u32 dump) const
         break;
     default: // Still (the wave of Wave1, which the still shader ignores)
         in.consts.set(scale, scale, scale, 1.f);
-        in.wave.set(1.f / 3.f, 1.f / 7.f, 1.f / 5.f, m_time_pos);
-        in.wave_prev.set(1.f / 3.f, 1.f / 7.f, 1.f / 5.f, m_time_pos_prev);
+        in.wave.set(1.f / second[0], 1.f / second[1], 1.f / second[2], m_time_pos);
+        in.wave_prev.set(1.f / second[0], 1.f / second[1], 1.f / second[2], m_time_pos_prev);
         in.wind = m_wind_dir2;
         in.wind_prev = m_wind_dir2_prev;
         in.var_id = 0;

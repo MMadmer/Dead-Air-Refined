@@ -9,6 +9,7 @@
 #include "xrEngine/xr_level_controller.h"
 #include "xrInterface/Model/Container.h"
 #include "xrInterface/Stage/PadStage.h"
+#include "xrInterface/Views/Inventory/BagWindowLook.h"
 #include "xrInterface/Views/Items/UICellItem.h"
 #include "xrInterface/Views/Items/UIDragDropListEx.h"
 #include "xrInterface/Views/Items/UIItemInfo.h"
@@ -198,7 +199,7 @@ bool CUIContainerWnd::OnLook(CUICellItem* const cell)
         m_card->Show(cell->id());
         Stale();
     }
-    fit_in_rect(m_card.get(), Frect().set(0.f, 0.f, UI_BASE_WIDTH, UI_BASE_HEIGHT), 10.f);
+    fit_in_rect(m_card.get(), Frect().set(0.f, 0.f, UI_BASE_WIDTH, UI_BASE_HEIGHT), g_bag_window_look->card_edge);
     return true;
 }
 

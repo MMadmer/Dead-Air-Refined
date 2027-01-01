@@ -11,7 +11,7 @@
 
 namespace env
 {
-// One byte per triangle of the model's own: 1 where it is a liquid surface (no steeper than 45 degrees) that is drawn.
+// One byte per triangle of the model's own: 1 where it is a liquid surface (not too steep for it) that is drawn.
 // `materials` holds the flags of SGameMtl by the triangle's material, `drawn` the boxes of the water surfaces.
 [[nodiscard]] xr_vector<u8> drawn_water(
     const CDB::MODEL& model, const xr_vector<u32>& materials, const xr_vector<Fbox>& drawn);

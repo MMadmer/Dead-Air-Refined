@@ -14,15 +14,26 @@ closed over gaps up to a metre wide; its body leaves out the outer 0.3 m, the fr
 single leaves ends in.
 """
 import math
+import re
 import struct
 import sys
+from pathlib import Path
 
 import numpy as np
 
-# The engine's thinning (da_trees.cpp: kStPx of the Extreme preset, kStStep, kStLevels, kStZTop, kStLeafPx,
-# kStLeafThin, kStThinEdge, kStTriPx) and the cover of an oak's leaf layers, the default.
-TOP_PX, STEP, LEVELS, Z_TOP = 520.0, 0.45, 8, 2
-LEAF_PX, LEAF_THIN, THIN_EDGE, TRI_PX = 11.0, 1.0, 0.2, 16.0
+CONFIGS = Path(__file__).resolve().parents[3] / "packaging/dead-air-x64/compatibility/gamedata/configs"
+
+
+def detail(key):
+    """The last number of a key of [engine_trees_detail]: of a list by the presets, the Extreme one's."""
+    section = (CONFIGS / "engine/trees.ltx").read_text("ascii").split("[engine_trees_detail]")[1].split("\n[")[0]
+    return float(re.search(rf"^{key} *=([^;\n]*)", section, re.M)[1].split(",")[-1])
+
+
+# The engine's thinning (configs/engine/trees.ltx; da_trees.cpp: kStLevels, kStZTop, kStThinEdge) and the cover of an
+# oak's leaf layers, the default.
+TOP_PX, STEP, LEVELS, Z_TOP = detail("finest_px"), detail("next_level"), 8, 2
+LEAF_PX, LEAF_THIN, THIN_EDGE, TRI_PX = detail("leaf_px"), detail("leaf_grows"), 0.2, detail("triangle_px")
 COVER = 0.41
 
 

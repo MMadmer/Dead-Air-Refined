@@ -6,6 +6,7 @@
 #include "xms_level_things.h"
 #include "xms_core.h"
 #include "xrCore/DiskFiles.h"
+#include "xrCore/Tuning.h"
 #include "xrNet/Text.h"
 
 #include <algorithm>
@@ -24,12 +25,145 @@ constexpr long max_bytes = 4l << 20;
 constexpr size_t max_things = 4096;
 constexpr size_t max_lines = 32;
 constexpr size_t max_name = 260;
-// a volume of fog is a simulation of its own: a level holds a handful
-constexpr size_t max_fogs = 16;
-constexpr size_t max_occluders = 16;
 // `[things] version`: a file without it is version 1. A newer file is refused whole, by name; an
 // older one goes through the steps of the versions after it (none yet: 1 is the only one).
 constexpr int things_version = 1;
+
+// configs\engine\module_things.ltx: what a thing is where its block is silent, and how far
+// what the block says may go.
+struct ThingBox
+{
+    Fvector2 size;
+
+    void Read(const Tuning::Section& in) { in(size, "size", EPS, flt_max); }
+};
+const Tuning::Table<ThingBox> g_thing_box{"engine_module_box"};
+
+struct ThingSound
+{
+    Fvector2 volume, frequency;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(volume, "volume", 0.f, flt_max);
+        in(frequency, "frequency", EPS, flt_max);
+    }
+};
+const Tuning::Table<ThingSound> g_thing_sound{"engine_module_sound"};
+
+struct ThingLight
+{
+    Fvector direction;
+    float range, cone, fire_size;
+    Fvector2 range_limits, cone_limits, fire_size_limits, colour_limits;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(direction, "direction");
+        in(range, "range");
+        in(range_limits, "range_limits", EPS, flt_max);
+        in(cone, "cone");
+        in(cone_limits, "cone_limits", EPS, PI);
+        in(fire_size, "fire_size");
+        in(fire_size_limits, "fire_size_limits", EPS, flt_max);
+        in(colour_limits, "colour_limits", 0.f, flt_max);
+    }
+};
+const Tuning::Table<ThingLight> g_thing_light{"engine_module_light"};
+
+struct ThingSurroundings
+{
+    float radius;
+    Fvector2 radius_limits;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(radius, "radius");
+        in(radius_limits, "radius_limits", EPS, flt_max);
+    }
+};
+const Tuning::Table<ThingSurroundings> g_thing_surroundings{"engine_module_surroundings"};
+
+struct ThingGlow
+{
+    float radius;
+    Fvector2 radius_limits, fixed_limits, colour_limits;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(radius, "radius");
+        in(radius_limits, "radius_limits", EPS, flt_max);
+        in(fixed_limits, "fixed_limits", EPS, flt_max);
+        in(colour_limits, "colour_limits", 0.f, flt_max);
+    }
+};
+const Tuning::Table<ThingGlow> g_thing_glow{"engine_module_glow"};
+
+struct ThingFog
+{
+    u32 fogs, occluders, emitters;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fogs, "fogs");
+        in(occluders, "occluders");
+        in(emitters, "emitters");
+    }
+};
+const Tuning::Table<ThingFog> g_thing_fog{"engine_module_fog"};
+
+struct ThingModel
+{
+    Fvector2 scale, speed;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(scale, "scale", EPS, flt_max);
+        in(speed, "speed", 0.f, flt_max);
+    }
+};
+const Tuning::Table<ThingModel> g_thing_model{"engine_module_model"};
+
+struct ThingCamera
+{
+    float fov;
+    Fvector2 fov_limits;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fov, "fov");
+        in(fov_limits, "fov_limits", 1.f, 179.f);
+    }
+};
+const Tuning::Table<ThingCamera> g_thing_camera{"engine_module_camera"};
+
+struct ThingTrodden
+{
+    Fvector2 radius;
+    float longest;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(radius, "radius", EPS, flt_max);
+        in(longest, "longest");
+    }
+};
+const Tuning::Table<ThingTrodden> g_thing_trodden{"engine_module_trodden"};
+
+struct ThingLink
+{
+    Fvector2 cost;
+
+    void Read(const Tuning::Section& in) { in(cost, "cost", EPS, flt_max); }
+};
+const Tuning::Table<ThingLink> g_thing_link{"engine_module_link"};
+
+void keep_within(float& value, const Fvector2& limits) { clamp(value, limits.x, limits.y); }
+void keep_within(Fvector& value, const Fvector2& limits)
+{
+    for (float* part : {&value.x, &value.y, &value.z})
+        keep_within(*part, limits);
+}
 
 struct Block
 {
@@ -152,8 +286,7 @@ void read_box(const Block& b, const Fvector& position, LevelBox& out)
     Fvector size;
     if (read_vector(b, "size", size))
         out.size = size;
-    for (float* s : {&out.size.x, &out.size.y, &out.size.z})
-        clamp(*s, 0.01f, 4000.f);
+    keep_within(out.size, g_thing_box->size);
 }
 
 // One optional colour of an environment modifier: said, it is used.
@@ -183,8 +316,8 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
         read_pair(b, "active", s.active);
         read_pair(b, "play", s.play);
         read_pair(b, "pause", s.pause);
-        clamp(s.volume, 0.f, 4.f);
-        clamp(s.frequency, 0.1f, 4.f);
+        keep_within(s.volume, g_thing_sound->volume);
+        keep_within(s.frequency, g_thing_sound->frequency);
         out.sounds.push_back(std::move(s));
         return nullptr;
     }
@@ -203,13 +336,16 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
     if (b.kind == "light")
     {
         LevelLight l;
+        l.range = g_thing_light->range;
+        l.cone = g_thing_light->cone;
+        l.fire_size = g_thing_light->fire_size;
         l.position = position;
         pcstr type = b.value("type");
         l.spot = type && 0 == xr_strcmp(type, "spot");
         if (read_vector(b, "direction", l.direction) && l.direction.square_magnitude() > 1e-6f)
             l.direction.normalize();
         else
-            l.direction.set(0.f, -1.f, 0.f);
+            l.direction = g_thing_light->direction;
         read_vector(b, "color", l.color);
         read_number(b, "range", l.range);
         read_number(b, "cone", l.cone);
@@ -217,21 +353,21 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
         pcstr flicker = b.value("flicker");
         l.fire = flicker && 0 == xr_strcmp(flicker, "fire");
         read_number(b, "fire_size", l.fire_size);
-        clamp(l.fire_size, 0.1f, 5.f);
-        clamp(l.range, 0.1f, 200.f);
-        clamp(l.cone, 0.05f, 3.1f);
-        for (float* c : {&l.color.x, &l.color.y, &l.color.z})
-            clamp(*c, 0.f, 16.f);
+        keep_within(l.fire_size, g_thing_light->fire_size_limits);
+        keep_within(l.range, g_thing_light->range_limits);
+        keep_within(l.cone, g_thing_light->cone_limits);
+        keep_within(l.color, g_thing_light->colour_limits);
         out.lights.push_back(l);
         return nullptr;
     }
     if (b.kind == "env")
     {
         LevelEnv e;
+        e.radius = g_thing_surroundings->radius;
         e.position = position;
         read_number(b, "radius", e.radius);
         read_number(b, "power", e.power);
-        clamp(e.radius, 0.1f, 10000.f);
+        keep_within(e.radius, g_thing_surroundings->radius_limits);
         clamp(e.power, 0.f, 1.f);
         float far_plane = 0.f;
         if (numbers(b.value("far_plane"), &far_plane, 1) && far_plane > 0.f)
@@ -257,6 +393,7 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
     if (b.kind == "glow")
     {
         LevelGlow g;
+        g.radius = g_thing_glow->radius;
         g.position = position;
         pcstr texture = b.value("texture");
         if (!PlainThingName(texture))
@@ -272,18 +409,14 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
         read_number(b, "radius", g.radius);
         read_vector(b, "color", g.color);
         g.fixed = truth(b, "fixed");
-        if (g.fixed)
-            clamp(g.radius, 0.001f, 1.f);
-        else
-            clamp(g.radius, 0.01f, 50.f);
-        for (float* c : {&g.color.x, &g.color.y, &g.color.z})
-            clamp(*c, 0.f, 4.f);
+        keep_within(g.radius, g.fixed ? g_thing_glow->fixed_limits : g_thing_glow->radius_limits);
+        keep_within(g.color, g_thing_glow->colour_limits);
         out.glows.push_back(std::move(g));
         return nullptr;
     }
     if (b.kind == "fog")
     {
-        if (out.fogs.size() - fogs_before >= max_fogs)
+        if (out.fogs.size() - fogs_before >= g_thing_fog->fogs)
             return "one fog volume too many for a module's level";
         LevelFog f;
         pcstr profile = b.value("profile");
@@ -294,7 +427,7 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
         // `occluder = position, rotation, size`: nine numbers a line, any number of lines
         for (const auto& line : b.lines)
         {
-            if (line.first != "occluder" || f.occluders.size() >= max_occluders)
+            if (line.first != "occluder" || f.occluders.size() >= g_thing_fog->occluders)
                 continue;
             float v[9];
             if (!numbers(line.second.c_str(), v, 9))
@@ -303,8 +436,7 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
             o.position.set(v[0], v[1], v[2]);
             o.rotation.set(v[3], v[4], v[5]);
             o.size.set(v[6], v[7], v[8]);
-            for (float* s : {&o.size.x, &o.size.y, &o.size.z})
-                clamp(*s, 0.01f, 4000.f);
+            keep_within(o.size, g_thing_box->size);
             f.occluders.push_back(o);
         }
         out.fogs.push_back(std::move(f));
@@ -328,8 +460,8 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
         read_vector(b, "rotation", m.rotation);
         read_number(b, "scale", m.scale);
         read_number(b, "speed", m.speed);
-        clamp(m.scale, 0.01f, 100.f);
-        clamp(m.speed, 0.f, 10.f);
+        keep_within(m.scale, g_thing_model->scale);
+        keep_within(m.speed, g_thing_model->speed);
         if (pcstr parent = b.value("parent"); parent && parent[0])
         {
             pcstr bone = b.value("bone");
@@ -344,13 +476,14 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
     if (b.kind == "camera")
     {
         LevelCamera c;
+        c.fov = g_thing_camera->fov;
         c.name = b.name;
         c.position = position;
         if (!read_vector(b, "direction", c.direction) || c.direction.square_magnitude() < 1e-6f)
             return "no direction";
         c.direction.normalize();
         read_number(b, "fov", c.fov);
-        clamp(c.fov, 5.f, 140.f);
+        keep_within(c.fov, g_thing_camera->fov_limits);
         read_number(b, "bank", c.bank);
         out.cameras.push_back(std::move(c));
         return nullptr;
@@ -364,9 +497,9 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
         read_vector(b, "to", t.to);
         if (!numbers(b.value("radius"), &t.radius, 1))
             return "no radius";
-        clamp(t.radius, 0.3f, 50.f);
+        keep_within(t.radius, g_thing_trodden->radius);
         // (a path longer than a level's side is no path)
-        if (t.to.distance_to(t.position) > 4000.f)
+        if (t.to.distance_to(t.position) > g_thing_trodden->longest)
             return "a path out of the level";
         out.trodden.push_back(std::move(t));
         return nullptr;
@@ -384,7 +517,7 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
         if (b.value("cost"))
         {
             read_number(b, "cost", l.cost);
-            clamp(l.cost, 0.1f, 1000.f);
+            keep_within(l.cost, g_thing_link->cost);
         }
         out.links.push_back(std::move(l));
         return nullptr;
@@ -507,15 +640,13 @@ bool PlainThingFile(pcstr name)
 
 bool FogProfileReads(const CInifile& profile, xr_string& why)
 {
-    // a volume simulates every emitter each frame: more than this is no profile of a fog
-    constexpr u32 max_emitters = 64;
     if (!profile.section_exist("volume") || !profile.line_exist("volume", "EmittersNum"))
     {
         why = "it has no [volume] with EmittersNum";
         return false;
     }
     const u32 count = profile.r_u32("volume", "EmittersNum");
-    if (count > max_emitters)
+    if (count > g_thing_fog->emitters)
     {
         why = "it names more emitters than a volume takes";
         return false;

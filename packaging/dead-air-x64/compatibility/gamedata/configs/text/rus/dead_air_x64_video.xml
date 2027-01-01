@@ -248,9 +248,6 @@
 	<string id="st_da_x64_video_hint_low_latency">
 		<text>Игра быстрее отзывается на управление. С ускорением видеокарта держит высокую частоту и расходует больше энергии.</text>
 	</string>
-	<string id="st_da_x64_video_hint_low_latency_unsupported">
-		<text>Видеокарта или её драйвер не поддерживают снижение задержки.</text>
-	</string>
 	<string id="st_opt_st_hdr_off">
 		<text>Выключен</text>
 	</string>

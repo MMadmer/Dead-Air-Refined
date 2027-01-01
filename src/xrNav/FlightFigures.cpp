@@ -4,6 +4,7 @@
 
 #include "FlightFigures.h"
 
+#include "xrCore/Tuning.h"
 #include "xrXms/xms_level_things.h"
 
 #include <algorithm>
@@ -13,6 +14,38 @@ namespace Nav
 {
 namespace
 {
+// configs\engine\flight_figures.ltx.
+struct Figures
+{
+    float round_widest, aside_away;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(round_widest, "round_widest");
+        in(aside_away, "aside_away");
+    }
+};
+const Tuning::Table<Figures> g_figures{"engine_flight_figures"};
+
+struct Attack
+{
+    float height_from;
+    Fvector2 run_from;
+    float turned_within, leads_most, aims_ahead, breaks_off_up, comes_up_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(height_from, "height_from");
+        in(run_from, "run_from");
+        in(turned_within, "turned_within");
+        in(leads_most, "leads_most");
+        in(aims_ahead, "aims_ahead");
+        in(breaks_off_up, "breaks_off_up");
+        in(comes_up_within, "comes_up_within");
+    }
+};
+const Tuning::Table<Attack> g_attack{"engine_flight_attack"};
+
 Fvector flattened(const Fvector& way) { return Fvector{way.x, 0.f, way.z}.normalize_safe(); }
 
 // How far it goes while it comes out of its climb or its dive into level flight.
@@ -26,8 +59,7 @@ float way_to_level(const FlightModel& model, const FlightState& self)
 Fvector place_round(
     const Fvector& centre, const float radius, const bool clockwise, const Fvector& from, const float ahead)
 {
-    constexpr float widest = 1.f; // radians at once
-    const float step = std::min(ahead / std::max(radius, EPS_L), widest);
+    const float step = std::min(ahead / std::max(radius, EPS_L), g_figures->round_widest);
     const float heading = Fvector().sub(from, centre).getH() + (clockwise ? -step : step);
     return Fvector().setHP(heading, 0.f).mul(radius).add(centre);
 }
@@ -40,7 +72,7 @@ Fvector place_aside(const Fvector& from, const Fvector& course, const Fvector& t
     Fvector aside{away.z, 0.f, -away.x};
     if (aside.dotproduct(course) < 0.f)
         aside.invert();
-    aside.mad(away, .5f).normalize_safe();
+    aside.mad(away, g_figures->aside_away).normalize_safe();
     return Fvector().mad(from, aside, distance);
 }
 
@@ -74,20 +106,19 @@ void Stoop::break_off(const FlightState& self)
     if (m_phase >= Phase::PullOut)
         return;
     pass(self.course());
-    pull_out(self.position.y + m_plan.height / 2.f);
+    pull_out(self.position.y + m_plan.height * g_attack->breaks_off_up);
 }
 
 FlightOrder Stoop::order(const FlightModel& model, const FlightState& self, const Prey& prey)
 {
-    constexpr float longest_lead = 2.f; // s
-    constexpr float turned_to = .3f; // radians
     const Fvector between = Fvector().sub(prey.position, self.position);
     const float distance = between.magnitude(), across = std::hypot(between.x, between.z);
     const float run = m_plan.height / std::tan(m_plan.angle);
 
-    if (m_phase == Phase::Climb && -between.y >= .8f * m_plan.height && across >= .7f * run && across <= 2.f * run)
+    if (m_phase == Phase::Climb && -between.y >= g_attack->height_from * m_plan.height && across >= g_attack->run_from.x * run &&
+        across <= g_attack->run_from.y * run)
         m_phase = Phase::Turn;
-    if (m_phase == Phase::Turn && angle_difference(between.getH(), self.heading) < turned_to)
+    if (m_phase == Phase::Turn && angle_difference(between.getH(), self.heading) < g_attack->turned_within)
         m_phase = Phase::Dive;
     // Down to the height of the prey as it comes there, or past it already.
     if (m_phase == Phase::Dive && (distance <= way_to_level(model, self) || between.dotproduct(self.course()) <= 0.f))
@@ -97,11 +128,11 @@ FlightOrder Stoop::order(const FlightModel& model, const FlightState& self, cons
         m_strikes = distance <= m_plan.reach;
         pull_out(prey.position.y + m_plan.height);
     }
-    if (m_phase == Phase::PullOut && self.position.y >= m_up - 1.f)
+    if (m_phase == Phase::PullOut && self.position.y >= m_up - g_attack->comes_up_within)
         m_phase = Phase::Over;
 
     // What it steers at lies past what it has to turn within.
-    const float ahead = std::max(2.f * way_to_level(model, self), self.speed);
+    const float ahead = std::max(g_attack->aims_ahead * way_to_level(model, self), self.speed);
     FlightOrder order{.end_speed = m_plan.speed, .pace = m_plan.speed};
     switch (m_phase)
     {
@@ -118,7 +149,7 @@ FlightOrder Stoop::order(const FlightModel& model, const FlightState& self, cons
         break;
     case Phase::Dive:
         order.aim = Fvector().mad(
-            prey.position, prey.velocity, std::min(distance / std::max(self.speed, EPS_L), longest_lead));
+            prey.position, prey.velocity, std::min(distance / std::max(self.speed, EPS_L), g_attack->leads_most));
         break;
     case Phase::Pass:
         order.aim = Fvector().mad(self.position, m_through, ahead);

@@ -38,6 +38,41 @@ enum StockClass : u8
 };
 constexpr pcstr kClassNames[clCount] = {"NONE", "BUSH", "BUSH_GROUP", "THICKET", "CONIFER_BUSH"};
 
+// configs\engine\bushes.ltx
+struct SingleBush
+{
+    float height, width, ground_from, ground_reach;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(height, "height");
+        in(width, "width");
+        in(ground_from, "ground_from");
+        in(ground_reach, "ground_reach");
+    }
+};
+const Tuning::Table<SingleBush> g_single{"engine_bushes_single"};
+
+struct BushClump
+{
+    u32 most;
+    float spread, turn;
+    Fvector2 height;
+    float width, widest, ground_reach;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(most, "most", 1, 1000);
+        in(spread, "spread");
+        in(turn, "turn");
+        in(height, "height");
+        in(width, "width");
+        in(widest, "widest");
+        in(ground_reach, "ground_reach");
+    }
+};
+const Tuning::Table<BushClump> g_clump{"engine_bushes_clump"};
+
 StockClass class_by_name(pcstr s)
 {
     s = skip_space(s);
@@ -84,10 +119,9 @@ struct Data
     xr_node_hash_map<u64, Kind> kinds;
     std::unordered_multimap<u64, FamilyRow> families;
     // The size policy and the stand of a group's or a thicket's clump.
-    float max_top[clCount]{0.f, 8.5f, 8.5f, 10.5f, 8.5f};
-    float min_scale{0.05f};
-    float spacing{2.6f};
-    float dry_dead{0.12f}; // the share of the dry stock that stands dead
+    float max_top[clCount]{};
+    float min_scale{}, spacing{};
+    float dry_dead{}; // the share of the dry stock that stands dead
 };
 Data g_data;
 
@@ -100,6 +134,10 @@ bool shrubs_read(Species* species, xr_vector<shared_str>* models)
 {
     shrubs_drop();
     g_data.species = species;
+    std::copy(g_bushes->max_top.begin(), g_bushes->max_top.end(), g_data.max_top + 1);
+    g_data.min_scale = g_bushes->min_scale;
+    g_data.spacing = g_bushes->spacing;
+    g_data.dry_dead = g_bushes->dry_dead;
     std::fill(std::begin(g_data.grass_comm), std::end(g_data.grass_comm), s8(-1));
     std::fill(std::begin(g_data.class_comm), std::end(g_data.class_comm), s8(-1));
     if (!FS.exist("$game_config$", "dead_air_x64_shrubs.ltx"))
@@ -240,6 +278,14 @@ void shrubs_drop()
     new (&g_data) Data();
 }
 
+StockLight stock_light(const FTreeVisual& part)
+{
+    const float sbc = ps_r__Tree_SBC * g_level_trees->light, lit = g_bushes->vertex_light;
+    const FTreeVisualColors col = part.colors();
+    return {std::clamp(sbc * (col.scale.w * lit + col.bias.w) * g_bushes->stock_hemi, 0.f, 1.f),
+        std::clamp(sbc * (col.sun_scale * lit + col.sun_bias), 0.f, 1.f)};
+}
+
 namespace
 {
 // Every stock bush of the level: the census's FLODs whose content the data names; the size policy keeps the ones
@@ -250,7 +296,8 @@ void collect(xr_vector<BushSite>& out)
 {
     Census& C = census();
     u32 known = 0, oversize = 0, lying = 0;
-    const float sbc = ps_r__Tree_SBC * 1.3333f;
+    const SingleBush& single = *g_single;
+    const BushClump& law = *g_clump;
     for (u32 ci = 0; ci < C.candidates.size(); ++ci)
     {
         const Candidate& c = C.candidates[ci];
@@ -278,24 +325,23 @@ void collect(xr_vector<BushSite>& out)
             ++lying;
             continue;
         }
-        // The static lighting the stock tree shader gives a vertex at mid height (hemi x H_MODELS).
-        const FTreeVisualColors col = first->colors();
+        const StockLight baked = stock_light(*first);
         BushSite base;
         base.cls = kind->cls;
         base.dry = kind->dry;
         base.red = kind->red;
         base.flod = c.flod;
         base.parent = c.parent;
-        base.hemi = std::clamp(sbc * (col.scale.w * 0.7f + col.bias.w) * 1.4f, 0.f, 1.f);
-        base.sun = std::clamp(sbc * (col.sun_scale * 0.7f + col.sun_bias), 0.f, 1.f);
+        base.hemi = baked.hemi;
+        base.sun = baked.sun;
         base.candidate = ci;
         if (kind->clumps == 0 || (kind->clumps == 1 && kind->cls != clThicket))
         {
             BushSite P = base;
             // (Its stock root may hang over the ground or lie under it.)
-            P.root.set(xf.c.x, ground_at(xf.c.x, xf.c.z, xf.c.y + 0.6f, 2.f, xf.c.y, true), xf.c.z);
-            P.height = top * 0.96f;
-            P.width = std::max(box.vMax.x - box.vMin.x, box.vMax.z - box.vMin.z) * 0.86f;
+            P.root.set(xf.c.x, ground_at(xf.c.x, xf.c.z, xf.c.y + single.ground_from, single.ground_reach, xf.c.y, true), xf.c.z);
+            P.height = top * single.height;
+            P.width = std::max(box.vMax.x - box.vMin.x, box.vMax.z - box.vMin.z) * single.width;
             out.push_back(P);
             continue;
         }
@@ -307,17 +353,17 @@ void collect(xr_vector<BushSite>& out)
             Fvector centre;
             xf.transform_tiny(centre, Fvector{cl.x, 0.f, cl.y});
             const float r = cl.z * scale_x, h = cl.w * scale_y;
-            const u32 n = std::clamp(u32(std::lround(r * r / (g_data.spacing * g_data.spacing))), 1u, 14u);
+            const u32 n = std::clamp(u32(std::lround(r * r / (g_data.spacing * g_data.spacing))), 1u, law.most);
             const u32 hsh = pos_hash(centre);
             for (u32 i = 0; i < n; ++i)
             {
                 BushSite P = base;
-                const float rr = n > 1 ? r * 0.8f * std::sqrt((float(i) + 0.5f) / float(n)) : 0.f;
-                const float az = float(i) * 2.39996323f + hash01(hsh + i) * 0.8f;
+                const float rr = n > 1 ? r * law.spread * std::sqrt((float(i) + 0.5f) / float(n)) : 0.f;
+                const float az = float(i) * 2.39996323f + hash01(hsh + i) * law.turn;
                 const float x = centre.x + std::cos(az) * rr, z = centre.z + std::sin(az) * rr;
-                P.root.set(x, ground_at(x, z, xf.c.y + h, h + 4.f, centre.y, true), z);
-                P.height = h * (n > 1 ? 0.6f + 0.35f * hash01(hsh * 7u + i) : 0.96f);
-                P.width = n > 1 ? std::min(2.f * r / std::sqrt(float(n)) * 1.3f, P.height * 1.6f) : 2.f * r * 0.86f;
+                P.root.set(x, ground_at(x, z, xf.c.y + h, h + law.ground_reach, centre.y, true), z);
+                P.height = h * (n > 1 ? law.height.x + law.height.y * hash01(hsh * 7u + i) : single.height);
+                P.width = n > 1 ? std::min(2.f * r / std::sqrt(float(n)) * law.width, P.height * law.widest) : 2.f * r * single.width;
                 out.push_back(P);
             }
         }
@@ -361,7 +407,7 @@ s32 pick_species(const BushSite& P, u32 h, s32 level)
             for (u32 i = 0; i < C->count; ++i)
             {
                 const Species& S = g_data.species[C->species[i]];
-                if (!(S.classes & (1u << P.cls)) || (!any && (P.height < S.height[0] * 0.75f || P.height > S.height[1] * 1.25f)))
+                if (!(S.classes & (1u << P.cls)) || (!any && (P.height < S.height[0] * g_bushes->grows.x || P.height > S.height[1] * g_bushes->grows.y)))
                     continue;
                 float share = C->share[i];
                 if (within)

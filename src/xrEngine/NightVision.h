@@ -10,13 +10,13 @@ class CNightVision
 public:
     struct SLook
     {
-        float gain{4.f}; // times the light of the scene, before the tone curve
+        float gain{1.f}; // times the light of the scene, before the tone curve
         Fvector3 tint{1.f, 1.f, 1.f}; // the phosphor, scaled to a luminance of one
         float colour{}; // the share of the scene's own colour
-        float limit{0.8f}; // the brightest the phosphor gets, before the tone curve
-        float noise{0.5f};
-        float vignette{0.4f};
-        float halo{0.5f}; // the share of the bloom round bright light
+        float limit{1.f}; // the brightest the phosphor gets, before the tone curve
+        float noise{};
+        float vignette{};
+        float halo{}; // the share of the bloom round bright light
         float disturbance{1.f}; // how much an emission or a psi field shakes the picture
     };
 

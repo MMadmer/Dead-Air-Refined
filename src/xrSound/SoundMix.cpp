@@ -6,20 +6,33 @@
 #include "SoundAcoustics.h"
 #include "SoundMix.h"
 
+#include "xrCore/Tuning.h"
+
 namespace
 {
-constexpr float VOLUME_SETTLES = .1f; // seconds to 63 % of a change of a volume
+// configs\engine\sound_mixing.ltx
+struct SoundMixingData
+{
+    float volume_settles, let_go, faintest;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(volume_settles, "volume_settles", .001f);
+        in(let_go, "let_go", .001f);
+        in(faintest, "faintest", 1e-6f);
+    }
+};
+const Tuning::Table<SoundMixingData> g_sound_mixing{"engine_sound_mixing"};
+
 constexpr float VOLUME_THERE = 1e-3f;
-constexpr float LET_GO = .5f;    // seconds to 63 % of the way back from under the ceiling
-constexpr float MOMENT = .4f;    // seconds a meter looks back over (EBU R 128, momentary)
-constexpr float FAINTEST = 1e-3f; // what a state that takes a bus away altogether goes through on its way there
+constexpr float MOMENT = .4f; // seconds a meter looks back over (EBU R 128, momentary)
 
 [[nodiscard]] float settled(float dt, float seconds) { return 1.f - std::exp(-dt / seconds); }
 
 // Even steps for the ear: decibels, not shares of the wave.
 [[nodiscard]] float part_of(float change, float share)
 {
-    return share >= 1.f ? change : std::pow(std::max(change, FAINTEST), share);
+    return share >= 1.f ? change : std::pow(std::max(change, g_sound_mixing->faintest), share);
 }
 } // namespace
 
@@ -62,7 +75,7 @@ void SoundMix::follow_states(const Shares& wanted)
 void SoundMix::begin(const Gains& volumes, const Shares& states, float dt)
 {
     m_dt = dt;
-    const float share = std::exchange(m_begun, true) ? settled(dt, VOLUME_SETTLES) : 1.f;
+    const float share = std::exchange(m_begun, true) ? settled(dt, g_sound_mixing->volume_settles) : 1.f;
     m_gliding = false;
     for (size_t i = 0; i < volumes.size(); ++i)
     {
@@ -113,7 +126,8 @@ void SoundMix::finish(const SoundRange& range)
     const float peak = m_highest + std::sqrt(m_others);
     const float ceiling = decibels_to_gain(range.ceiling);
     const float aim = peak > ceiling ? ceiling / peak : 1.f;
-    m_held_back = aim < m_held_back ? aim : m_held_back + (aim - m_held_back) * settled(m_dt, LET_GO);
+    m_held_back =
+        aim < m_held_back ? aim : m_held_back + (aim - m_held_back) * settled(m_dt, g_sound_mixing->let_go);
 
     for (size_t i = 0; i < buses.size(); ++i)
     {

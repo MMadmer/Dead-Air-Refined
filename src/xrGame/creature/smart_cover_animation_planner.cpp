@@ -28,6 +28,7 @@
 #include "object/Entity.h"
 #include "creature/stalker_movement_manager_base.h"
 #include "xrAICore/Components/problem_solver.h"
+#include "creature/smart_cover_data.h"
 
 namespace smart_cover
 {
@@ -98,7 +99,8 @@ void animation_planner::add_evaluators()
     add_evaluator(
         eWorldPropertySmartCoverActual, xr_new<evaluators::cover_actual_evaluator>(m_object, "smart cover actual"));
     add_evaluator(
-        eWorldPropertyReadyToKill, xr_new<CStalkerPropertyEvaluatorReadyToKillSmartCover>(m_object, "ready to kill", 6));
+        eWorldPropertyReadyToKill, xr_new<CStalkerPropertyEvaluatorReadyToKillSmartCover>(
+            m_object, "ready to kill", g_smart_cover->rounds_to_look_out));
     add_evaluator(eWorldPropertyLookedOut, xr_new<CStalkerPropertyEvaluatorConst>(false, "looked out"));
     add_evaluator(
         eWorldPropertyLoopholeActual, xr_new<evaluators::loophole_actual_evaluator>(m_object, "loophole actual"));

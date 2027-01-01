@@ -187,7 +187,7 @@ public:
         const xr_token* tok = GetToken();
         while (tok->name)
         {
-            if (tok->id == (int)(*value))
+            if (tok->id == (int)GetValue())
             {
                 xr_strcpy(S, tok->name);
                 return;
@@ -222,7 +222,7 @@ public:
         }
     }
     virtual const xr_token* GetToken() noexcept { return tokens; }
-    [[nodiscard]] u32 GetValue() const noexcept { return *value; }
+    [[nodiscard]] virtual u32 GetValue() const noexcept { return *value; }
     void fill_tips(vecTips& tips, u32 /*mode*/) override
     {
         TStatus str;
@@ -230,7 +230,7 @@ public:
         const xr_token* tok = GetToken();
         while (tok->name && !res)
         {
-            if (tok->id == (int)(*value))
+            if (tok->id == (int)GetValue())
             {
                 xr_sprintf(str, sizeof(str), "%s (current)", tok->name);
                 tips.push_back(str);
@@ -447,7 +447,7 @@ protected:
     int min, max;
 
 public:
-    int GetValue() const { return *value; }
+    [[nodiscard]] virtual int GetValue() const { return *value; }
     void GetBounds(int& imin, int& imax) const
     {
         imin = min;
@@ -464,12 +464,12 @@ public:
         else
             *value = v;
     }
-    void GetStatus(TStatus& S) override { xr_itoa(*value, S, 10); }
+    void GetStatus(TStatus& S) override { xr_itoa(GetValue(), S, 10); }
     void Info(TInfo& I) override { xr_sprintf(I, sizeof(I), "integer value in range [%d,%d]", min, max); }
     void fill_tips(vecTips& tips, u32 mode) override
     {
         TStatus str;
-        xr_sprintf(str, sizeof(str), "%d (current) [%d,%d]", *value, min, max);
+        xr_sprintf(str, sizeof(str), "%d (current) [%d,%d]", GetValue(), min, max);
         tips.push_back(str);
         IConsole_Command::fill_tips(tips, mode);
     }
@@ -489,6 +489,40 @@ public:
 };
 using CCC_RetiredFloat = CCC_RetiredNumber<CCC_Float, float>;
 using CCC_RetiredInteger = CCC_RetiredNumber<CCC_Integer, int>;
+
+// A setting another owner gives - a preset, the look, the code: the console changes it for the session, and a line of user.ltx
+// never stands against the owner.
+class CCC_RuntimeInteger final : public CCC_Integer
+{
+public:
+    using CCC_Integer::CCC_Integer;
+    void Save(IWriter*) override {}
+};
+
+class CCC_RuntimeFloat final : public CCC_Float
+{
+public:
+    using CCC_Float::CCC_Float;
+    void Save(IWriter*) override {}
+};
+
+class CCC_RuntimeToken final : public CCC_Token
+{
+public:
+    using CCC_Token::CCC_Token;
+    void Save(IWriter*) override {}
+};
+
+// A second name of a setting: it reads and changes the same value, and the setting is saved under its first name alone.
+template <typename Command>
+class CCC_Alias final : public Command
+{
+public:
+    using Command::Command;
+    void Save(IWriter*) override {}
+};
+using CCC_MaskAlias = CCC_Alias<CCC_Mask>;
+using CCC_FloatAlias = CCC_Alias<CCC_Float>;
 
 class CCC_String : public IConsole_Command
 {

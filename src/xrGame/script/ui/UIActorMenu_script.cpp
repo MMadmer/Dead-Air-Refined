@@ -176,6 +176,7 @@ void CUIActorMenu::script_register(lua_State* luaState)
         // the dose a dosimeter measured last (the actor's radiation, 0..1; below zero: none) and when
         def("set_measured_radiation", +[](float radiation, pcstr when) { measured_dose::set(radiation, when); }),
         def("get_measured_radiation", +[]() { return measured_dose::value(); }),
+        def("get_measured_radiation_time", +[]() { return measured_dose::when(); }),
         def("get_menu_mode", +[](){ return CurrentGameUI()->GetActorMenu().GetMenuMode(); }),
         def("get_maingame", +[](){ return CurrentGameUI()->UIMainIngameWnd; })
     ];

@@ -12,6 +12,7 @@
 #include "alife/save_catalog.h"
 #include "alife/save_files.h"
 #include "xrCore/Platform/System.h"
+#include "xrCore/Tuning.h"
 #include "xrScriptEngine/script_method.hpp"
 
 LPCSTR get_file_age_str(CLocatorAPI* fs, LPCSTR nm);
@@ -144,15 +145,25 @@ public:
 
 static bool fs_allowed(pcstr what, const xr_string& path, XMS::Protect::Access access);
 
+namespace
+{
+// configs\engine\saves.ltx
+struct SavesList
+{
+    u32 read_ahead;
+    void Read(const Tuning::Section& in) { in(read_ahead, "read_ahead"); }
+};
+const Tuning::Table<SavesList> g_saves_list{"engine_saves_list"};
+} // namespace
+
 // Who lists the saves shows them, and asks what is in the one that is looked at: the newest are read ahead.
 static void expect_lines_of(const xr_vector<FS_item>& files)
 {
-    constexpr size_t kPage = 24;
     xr_vector<const FS_item*> newest;
     for (const FS_item& file : files)
         if (std::string_view(file.name).ends_with(SAVE_EXTENSION))
             newest.push_back(&file);
-    const auto page = newest.begin() + std::min(kPage, newest.size());
+    const auto page = newest.begin() + std::min<size_t>(g_saves_list->read_ahead, newest.size());
     std::partial_sort(newest.begin(), page, newest.end(),
         [](const FS_item* a, const FS_item* b) { return a->modif > b->modif; });
     for (auto file = newest.begin(); file != page; ++file)

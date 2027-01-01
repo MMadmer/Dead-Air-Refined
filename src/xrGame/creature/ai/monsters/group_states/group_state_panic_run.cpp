@@ -9,6 +9,7 @@
 #include "creature/ai/monsters/monster_sound_defs.h"
 #include "creature/ai/monsters/state.h"
 #include "object/GameObject.h"
+#include "creature/ai/monsters/states/monster_fear.h"
 
 void CStateGroupPanicRun::initialize()
 {
@@ -37,9 +38,9 @@ bool CStateGroupPanicRun::check_completion()
     const float dist_to_enemy = object->Position().distance_to(object->EnemyMan.get_enemy_position());
     const u32 time_delta = Device.dwTimeGlobal - object->EnemyMan.get_enemy_time_last_seen();
 
-    if (dist_to_enemy < MIN_DIST_TO_ENEMY)
+    if (dist_to_enemy < g_monster_fear->safe_beyond)
         return false;
-    if (time_delta < MIN_UNSEEN_TIME)
+    if (time_delta < g_monster_fear->safe_after)
         return false;
 
     return true;

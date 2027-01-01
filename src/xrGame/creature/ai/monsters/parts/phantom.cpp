@@ -25,6 +25,23 @@
 #include "xrEngine/ObjectRef.h"
 #include "base/xrMessages.h"
 #include "alife/xrServer_Object_Base.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct PhantomRules
+{
+    float farthest, turned_within, leaps_ahead, leaps_up;
+    void Read(const Tuning::Section& in)
+    {
+        in(farthest, "farthest");
+        in(turned_within, "turned_within");
+        in(leaps_ahead, "leaps_ahead");
+        in(leaps_up, "leaps_up");
+    }
+};
+const Tuning::Table<PhantomRules> g_phantom_copy{"engine_phantoms_copy"};
+} // namespace
 
 void Phantom::load(pcstr section)
 {
@@ -65,7 +82,7 @@ void Phantom::think()
 {
     if (!m_master)
         find_master();
-    if (!m_master || m_master->master().Position().distance_to(body.Position()) > 30.f)
+    if (!m_master || m_master->master().Position().distance_to(body.Position()) > g_phantom_copy->farthest)
     {
         go();
         return;
@@ -75,7 +92,8 @@ void Phantom::think()
 
     body.EnemyMan.transfer_enemy(&m_master->master());
     if (!body.EnemyMan.get_enemy() ||
-        body.control().direction().is_face_target(body.EnemyMan.known_position(), PI_DIV_6))
+        body.control().direction().is_face_target(
+            body.EnemyMan.known_position(), deg2rad(g_phantom_copy->turned_within)))
         appear();
 }
 
@@ -84,7 +102,7 @@ void Phantom::appear()
     m_appeared = true;
 
     const Fvector& position = body.Position();
-    Fvector target = Fvector().mad(position, body.Direction(), 10.f);
+    Fvector target = Fvector().mad(position, body.Direction(), g_phantom_copy->leaps_ahead);
     auto& builder = body.control().path_builder();
     builder.restrictions().add_border(position, target);
     const u32 node =
@@ -92,7 +110,7 @@ void Phantom::appear()
     builder.restrictions().remove_border();
     if (ai().level_graph().valid_vertex_id(node) && builder.accessible(node))
     {
-        target.y += 1.f;
+        target.y += g_phantom_copy->leaps_up;
         body.com_man().jump(target);
     }
 

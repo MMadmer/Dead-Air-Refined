@@ -1,0 +1,13 @@
+; What people and monsters take for a danger, and which of several they answer to: the one with the least weight, older
+; ones giving way to fresh ones.
+
+[engine_dangers]
+ricochet = 3000               ; weights of the kinds: a bullet struck nearby
+shot_heard = 2500             ; somebody shoots
+other_hit = 2000              ; somebody else was hit
+other_died = 3000             ; somebody died before the eyes
+corpse = 2250                 ; a fresh body was found
+hit = 2000                    ; he was hit himself
+grenade = 1000                ; a grenade lies near
+enemy_heard = 1000            ; an enemy was heard
+freshness = 10                ; milliseconds of age that weigh as much as one unit of the weights above

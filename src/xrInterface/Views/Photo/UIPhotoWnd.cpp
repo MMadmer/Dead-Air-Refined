@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Photo/UIPhotoWnd.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Stage/Narrator.h"
 #include "xrInterface/Stage/UIHintStrip.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
@@ -19,10 +20,27 @@
 namespace
 {
 constexpr pcstr layout = "ui_photo.xml";
-constexpr u32 first_repeat = 350, next_repeat = 60; // ms
-constexpr u32 notice_length = 2500;
-constexpr u32 shutter_length = 90;
 constexpr float screen_shape = float(UI_BASE_WIDTH) / float(UI_BASE_HEIGHT);
+
+struct PhotoScreenData
+{
+    u32 first_repeat, next_repeat, notice_length, shutter_length;
+    float mark, key, key_gap, shade_margin, row_height, tab_gap;
+    void Read(const Tuning::Section& in)
+    {
+        in(first_repeat, "first_repeat");
+        in(next_repeat, "next_repeat");
+        in(notice_length, "notice_length");
+        in(shutter_length, "shutter_length");
+        in(mark, "mark");
+        in(key, "key");
+        in(key_gap, "key_gap");
+        in(shade_margin, "shade_margin");
+        in(row_height, "row_height", 1.f);
+        in(tab_gap, "tab_gap");
+    }
+};
+const Tuning::Table<PhotoScreenData> g_photo_screen{"engine_photo_screen"};
 
 // A key the player flies by is not a key of the panel. Those of leaning roll the camera while the panel is away.
 bool flies(int key)
@@ -58,7 +76,7 @@ public:
         UIShape::Read(xml, "frame:line", 0, m_line);
         UIShape::Read(xml, "frame:mark", 0, m_mark);
         m_line_width = xml.ReadAttribFlt("frame:line", 0, "height", 1.f);
-        m_mark_size = xml.ReadAttribFlt("frame:mark", 0, "height", 30.f);
+        m_mark_size = xml.ReadAttribFlt("frame:mark", 0, "height", g_photo_screen->mark);
     }
 
     UIShown<float> aspect{this}; // 0: the picture is the screen
@@ -135,7 +153,7 @@ public:
     {
         CUIXmlInit::InitWindow(xml, path, 0, this);
         m_line = xml.ReadAttribFlt(path, 0, "line", GetHeight());
-        m_size = xml.ReadAttribFlt(path, 0, "sign", 20.f);
+        m_size = xml.ReadAttribFlt(path, 0, "sign", g_photo_screen->key);
         m_shade = xml.ReadAttribInt(path, 0, "shade", 1) != 0;
     }
 
@@ -147,7 +165,7 @@ public:
         CUIWindow::Draw();
         Frect rect;
         GetAbsoluteRect(rect);
-        const float kx = UI().get_current_kx(), between = m_size * 0.15f * kx;
+        const float kx = UI().get_current_kx(), between = m_size * g_photo_screen->key_gap * kx;
         for (size_t i = 0; i < m_lines.size(); ++i)
         {
             const Line& line = m_lines[i];
@@ -158,7 +176,7 @@ public:
             Fvector2 at{rect.lt.x, rect.rb.y - m_line * (float(m_lines.size() - i) - 0.5f)};
             if (const SUIShapeSkin* const shade = m_shade ? UITheme::Skin("hint_shade") : nullptr)
             {
-                constexpr float around = 6.f;
+                const float around = g_photo_screen->shade_margin;
                 const float half = m_size * 0.5f + around * 0.5f;
                 UIShape::Draw(Frect().set(at.x - around * kx, at.y - half, at.x + width + around * kx, at.y + half), shade->looks[SUIShapeSkin::Normal]);
             }
@@ -307,7 +325,7 @@ bool CUIPhotoWnd::Init()
     MakeTabs(xml);
 
     CUIWindow* const rows = UIHelper::CreateNormalWindow(xml, "main:rows", m_panel);
-    const float height = xml.ReadAttribFlt("main:rows", 0, "row_height", 40.f);
+    const float height = xml.ReadAttribFlt("main:rows", 0, "row_height", g_photo_screen->row_height);
     for (size_t i = 0; i < std::max<size_t>(size_t(rows->GetHeight() / height + 0.01f), 1); ++i)
     {
         auto* const row = taken(*rows, xr_new<CUIPhotoRow>(*this, xml, i));
@@ -335,7 +353,7 @@ bool CUIPhotoWnd::Init()
     m_shown.Bind(model.shots, [this](u32 shots)
     {
         if (std::exchange(m_shots, shots) != shots)
-            m_notice_till = Device.dwTimeContinual + notice_length;
+            m_notice_till = Device.dwTimeContinual + g_photo_screen->notice_length;
     });
     return true;
 }
@@ -364,7 +382,7 @@ void CUIPhotoWnd::LayTabs(const CUIXml& xml)
     const TABS_VECTOR& tabs = *m_tabs->GetButtonsVector();
     if (tabs.empty())
         return;
-    const float gap = xml.ReadAttribFlt("main:tabs", 0, "gap", 2.f);
+    const float gap = xml.ReadAttribFlt("main:tabs", 0, "gap", g_photo_screen->tab_gap);
     const float room = m_tabs->GetWidth() - gap * float(tabs.size() - 1);
     const auto words = [](CUITabButton* tab)
     {
@@ -466,11 +484,12 @@ void CUIPhotoWnd::Update()
     ui::Photo& model = ui::photo();
     if (m_held && Device.dwTimeContinual >= m_repeat_at)
     {
-        m_repeat_at = Device.dwTimeContinual + next_repeat;
+        m_repeat_at = Device.dwTimeContinual + g_photo_screen->next_repeat;
         Press(m_held);
     }
     m_shown.Show(model);
-    m_frame->shut = m_notice_till && m_notice_till - Device.dwTimeContinual > notice_length - shutter_length &&
+    m_frame->shut = m_notice_till &&
+        m_notice_till - Device.dwTimeContinual > g_photo_screen->notice_length - g_photo_screen->shutter_length &&
         Device.dwTimeContinual < m_notice_till;
     if (m_notice_till && Device.dwTimeContinual >= m_notice_till)
         m_notice_till = 0;
@@ -561,7 +580,7 @@ bool CUIPhotoWnd::OnKeyboardAction(int key, EUIMessages action)
     if (repeats(key))
     {
         m_held = key;
-        m_repeat_at = Device.dwTimeContinual + first_repeat;
+        m_repeat_at = Device.dwTimeContinual + g_photo_screen->first_repeat;
     }
     Press(key);
     return true;

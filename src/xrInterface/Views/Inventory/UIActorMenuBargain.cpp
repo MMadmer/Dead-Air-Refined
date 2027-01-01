@@ -15,14 +15,11 @@
 
 namespace
 {
-// The last of a button's keys; a layout gives the first ones.
-constexpr size_t PadKey = 3;
-
 void set_pad_key(CUI3tButton* button, bool has)
 {
     if (!button)
         return;
-    button->SetAccelerator(has ? kUI_ACTION_2 : -1, false, PadKey);
+    button->SetAccelerator(has ? kUI_ACTION_2 : -1, false, CUIActorMenu::PadKey);
     button->Stale();
 }
 } // namespace

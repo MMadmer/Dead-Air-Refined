@@ -11,6 +11,7 @@
 #include "object/entity_alive.h"
 
 #include <algorithm>
+#include "creature/ai/monsters/rats/rat_rules.h"
 
 void RatBite::learn(const MotionID clip, const float distance)
 {
@@ -35,8 +36,7 @@ void RatBite::look(const BlendRef& playing, const CEntityAlive* const victim)
 
 float RatBite::lands_within() const
 {
-    constexpr float least = .7f; // m, the two stand no nearer
-    return plain() ? std::max(m_strike->lands_within(), least) : flt_max;
+    return plain() ? std::max(m_strike->lands_within(), g_rat->nearest_bite) : flt_max;
 }
 
 bool RatBite::lands(const strike::Strike& stroke, const CEntityAlive& victim)

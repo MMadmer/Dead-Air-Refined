@@ -1,0 +1,12 @@
+; Who sits at a gun and nobody steers for.
+
+[engine_gunners]
+pace = 1.6                    ; radians a second he turns the gun with
+burst = 1.4                   ; seconds
+rest = 0.6                    ; seconds between two bursts
+error = 0.45                  ; metres: the barrel is on the point when its line passes so near it,
+error_far = 0.01              ; and so many more with every metre of the way
+
+; A gun on an object that is told where to point, by nobody at it.
+[engine_gunners_nobody]
+fires_within = 5              ; degrees

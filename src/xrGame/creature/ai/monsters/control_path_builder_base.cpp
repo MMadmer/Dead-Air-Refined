@@ -10,8 +10,18 @@
 #include "object/GameObject.h"
 #include "creature/movement_manager.h"
 #include "level/restricted_object.h"
+#include "xrCore/Tuning.h"
 
-const u32 pmt_global_failed_duration = 3000;
+namespace
+{
+// configs\engine\monster_ways.ltx
+struct PathFailure
+{
+    u32 failed_for; // ms
+    void Read(const Tuning::Section& in) { in(failed_for, "failed_for"); }
+};
+const Tuning::Table<PathFailure> g_path_failure{"engine_beast_path"};
+} // namespace
 
 //////////////////////////////////////////////////////////////////////////
 // Construction / Destruction
@@ -159,5 +169,5 @@ void CControlPathBuilderBase::travel_point_changed()
 
 bool CControlPathBuilderBase::global_failed()
 {
-    return (m_time_global_failed_started + pmt_global_failed_duration > time());
+    return (m_time_global_failed_started + g_path_failure->failed_for > time());
 }

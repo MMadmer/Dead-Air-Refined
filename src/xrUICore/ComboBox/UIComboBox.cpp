@@ -5,19 +5,65 @@
 #include "Cursor/UICursor.h"
 #include "Buttons/UIBtnHint.h"
 #include "xrCore/xr_token.h"
+#include "ControlDefaults.h"
+#include "StickStep.h"
+#include "TunedColor.h"
 
 CUIComboBox* CUIComboBox::s_open = nullptr;
 
 namespace
 {
-// interface units
-constexpr int MaxShownRows = 10;
-constexpr float ListGap = 2.f; // between the field and its list
-constexpr float ListPad = 3.f; // round the rows
-constexpr float TextPad = 6.f;
-constexpr float ScrollWidth = 3.f;
-constexpr float ScreenMargin = 6.f;
-constexpr float DefaultHeight = 20.f;
+struct DropList
+{
+    s32 rows_most;
+    float height, gap, edge, words_edge, scroll_bar, scroll_gap, thumb_least, screen_edge, arrow, arrow_alone;
+    u32 words, words_off;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(rows_most, "rows_most", 1);
+        in(height, "height");
+        in(gap, "gap");
+        in(edge, "edge");
+        in(words_edge, "words_edge");
+        in(scroll_bar, "scroll_bar");
+        in(scroll_gap, "scroll_gap");
+        in(thumb_least, "thumb_least");
+        in(screen_edge, "screen_edge");
+        in(arrow, "arrow");
+        in(arrow_alone, "arrow_alone");
+        ui::tuned::Color(in, words, "words");
+        ui::tuned::Color(in, words_off, "words_off");
+    }
+};
+const Tuning::Table<DropList> g_list{"engine_drop_list"};
+
+struct DropListLook
+{
+    u32 field, field_line, field_line_lit, field_off, field_line_off, row_lit, row_lit_words, row_chosen, list, list_line, track, thumb;
+    float line, corner, arrow_line, bar_corner;
+
+    void Read(const Tuning::Section& in)
+    {
+        ui::tuned::Color(in, field, "field");
+        ui::tuned::Color(in, field_line, "field_line");
+        ui::tuned::Color(in, field_line_lit, "field_line_lit");
+        ui::tuned::Color(in, field_off, "field_off");
+        ui::tuned::Color(in, field_line_off, "field_line_off");
+        ui::tuned::Color(in, row_lit, "row_lit");
+        ui::tuned::Color(in, row_lit_words, "row_lit_words");
+        ui::tuned::Color(in, row_chosen, "row_chosen");
+        ui::tuned::Color(in, list, "list");
+        ui::tuned::Color(in, list_line, "list_line");
+        ui::tuned::Color(in, track, "track");
+        ui::tuned::Color(in, thumb, "thumb");
+        in(line, "line");
+        in(corner, "corner");
+        in(arrow_line, "arrow_line");
+        in(bar_corner, "bar_corner");
+    }
+};
+const Tuning::Table<DropListLook> g_drop_look{"engine_drop_list_look"};
 
 STRING_VALUE GetOptionTokenText(pcstr token)
 {
@@ -48,27 +94,29 @@ SUIShapeStyle box(u32 fill, u32 line, float border, float radius)
     return s;
 }
 
-// The menus' own look, for a theme that has none: a black field with a light line, light rows.
+// The menus' own look, for a theme that has none.
 SUIShapeSkin default_field()
 {
     SUIShapeSkin skin;
-    skin.looks[SUIShapeSkin::Normal] = box(color_rgba(0, 0, 0, 179), color_rgba(232, 230, 224, 153), 1.f, 2.f);
-    skin.looks[SUIShapeSkin::Highlight] = box(color_rgba(0, 0, 0, 179), color_rgba(232, 230, 224, 255), 1.f, 2.f);
+    const DropListLook& own = *g_drop_look;
+    skin.looks[SUIShapeSkin::Normal] = box(own.field, own.field_line, own.line, own.corner);
+    skin.looks[SUIShapeSkin::Highlight] = box(own.field, own.field_line_lit, own.line, own.corner);
     skin.looks[SUIShapeSkin::Pushed] = skin.looks[SUIShapeSkin::Highlight];
     skin.looks[SUIShapeSkin::Checked] = skin.looks[SUIShapeSkin::Highlight];
-    skin.looks[SUIShapeSkin::Disabled] = box(color_rgba(0, 0, 0, 120), color_rgba(232, 230, 224, 46), 1.f, 2.f);
+    skin.looks[SUIShapeSkin::Disabled] = box(own.field_off, own.field_line_off, own.line, own.corner);
     return skin;
 }
 
 SUIShapeSkin default_row()
 {
     SUIShapeSkin skin;
-    skin.looks[SUIShapeSkin::Normal] = box(0, 0, 0.f, 2.f);
-    skin.looks[SUIShapeSkin::Highlight] = box(color_rgba(232, 230, 224, 51), 0, 0.f, 2.f);
-    skin.text[SUIShapeSkin::Highlight] = color_rgba(255, 255, 255, 255);
+    const DropListLook& own = *g_drop_look;
+    skin.looks[SUIShapeSkin::Normal] = box(0, 0, 0.f, own.corner);
+    skin.looks[SUIShapeSkin::Highlight] = box(own.row_lit, 0, 0.f, own.corner);
+    skin.text[SUIShapeSkin::Highlight] = own.row_lit_words;
     skin.set[SUIShapeSkin::Highlight] = SUIShapeSkin::TextSet;
     skin.looks[SUIShapeSkin::Pushed] = skin.looks[SUIShapeSkin::Highlight];
-    skin.looks[SUIShapeSkin::Checked] = box(color_rgba(232, 230, 224, 26), 0, 0.f, 2.f);
+    skin.looks[SUIShapeSkin::Checked] = box(own.row_chosen, 0, 0.f, own.corner);
     skin.looks[SUIShapeSkin::Disabled] = skin.looks[SUIShapeSkin::Normal];
     return skin;
 }
@@ -92,7 +140,7 @@ u32 text_of(const SUIShapeSkin& skin, SUIShapeSkin::Look look, u32 fallback)
 }
 } // namespace
 
-CUIComboBox::CUIComboBox() : CUIWindow("CUIComboBox")
+CUIComboBox::CUIComboBox() : CUIWindow("CUIComboBox"), m_textColor{g_list->words, g_list->words_off}
 {
     AttachChild(&m_text);
     UI().Focus().RegisterFocusable(this);
@@ -145,16 +193,16 @@ void CUIComboBox::InitComboBox(Fvector2 pos, float width)
 {
     m_bInited = true;
     if (!m_iListHeight)
-        m_iListHeight = 4;
+        m_iListHeight = ui::g_control_defaults->drop_list_rows;
 
     // a layout's height, else the stock one
-    const float height = GetHeight() > 0.f ? GetHeight() : DefaultHeight;
+    const float height = GetHeight() > 0.f ? GetHeight() : g_list->height;
     CUIWindow::SetWndPos(pos);
     CUIWindow::SetWndSize({ width, height });
 
     // the choice at the left, the arrow in a square at the right (square on the screen)
-    m_text.SetWndPos({ TextPad, 0.f });
-    m_text.SetWndSize({ std::max(width - TextPad - height * UI().get_current_kx(), 1.f), height });
+    m_text.SetWndPos({ g_list->words_edge, 0.f });
+    m_text.SetWndSize({ std::max(width - g_list->words_edge - height * UI().get_current_kx(), 1.f), height });
     m_text.SetVTextAlignment(valCenter);
     m_text.SetEllipsis(true);
     m_text.Enable(false);
@@ -168,14 +216,14 @@ void CUIComboBox::InitComboBox(Fvector2 pos, float width)
     m_list_box.SetMessageTarget(this);
 
     if (!m_font)
-        SetFont(m_text.GetFont() ? m_text.GetFont() : UI().Font().pFontLetterica16Russian);
+        SetFont(m_text.GetFont() ? m_text.GetFont() : UI().Font().Usual());
     if (!m_looksSet)
     {
         SUIShapeStyle chevron;
         chevron.kind = SUIShapeStyle::Kind::Chevron;
-        chevron.border = 1.5f;
+        chevron.border = g_drop_look->arrow_line;
         SetLooks(skin_or("combo", default_field()),
-            style_or("combo_list", box(color_rgba(10, 10, 10, 255), color_rgba(232, 230, 224, 204), 1.f, 2.f)),
+            style_or("combo_list", box(g_drop_look->list, g_drop_look->list_line, g_drop_look->line, g_drop_look->corner)),
             skin_or("combo_row", default_row()), style_or("combo_arrow", chevron));
     }
 }
@@ -406,16 +454,16 @@ void CUIComboBox::LayoutList()
     const int count = int(GetSize());
     m_rowHeight = field.height();
 
-    // all of a short list, up to ten rows of a long one (a layout asking more gets more), within the screen
-    const int wanted = std::max(1, std::min(count, std::max(m_iListHeight, MaxShownRows)));
+    // all of a short list, up to so many rows of a long one (a layout asking more gets more), within the screen
+    const int wanted = std::max(1, std::min(count, std::max(m_iListHeight, g_list->rows_most)));
     const Frect screen = UI().Room();
-    const float below = screen.rb.y - ScreenMargin - (field.rb.y + ListGap);
-    const float above = field.lt.y - ListGap - ScreenMargin - screen.lt.y;
-    const float wantedHeight = wanted * m_rowHeight + 2.f * ListPad;
+    const float below = screen.rb.y - g_list->screen_edge - (field.rb.y + g_list->gap);
+    const float above = field.lt.y - g_list->gap - g_list->screen_edge - screen.lt.y;
+    const float wantedHeight = wanted * m_rowHeight + 2.f * g_list->edge;
     const bool upwards = wantedHeight > below && above > below;
     const float room = upwards ? above : below;
-    m_visibleRows = std::clamp(int((room - 2.f * ListPad) / m_rowHeight), 1, wanted);
-    const float height = m_visibleRows * m_rowHeight + 2.f * ListPad;
+    m_visibleRows = std::clamp(int((room - 2.f * g_list->edge) / m_rowHeight), 1, wanted);
+    const float height = m_visibleRows * m_rowHeight + 2.f * g_list->edge;
 
     // as wide as the field, or as the longest row
     float width = field.width();
@@ -426,12 +474,13 @@ void CUIComboBox::LayoutList()
         {
             float w = font->SizeOf_(m_list_box.GetText(i));
             UI().ClientToScreenScaledWidth(w);
-            width = std::max(width, w + 2.f * (TextPad + ListPad) + (scrolls ? ScrollWidth + 3.f : 0.f));
+            width = std::max(width,
+                w + 2.f * (g_list->words_edge + g_list->edge) + (scrolls ? g_list->scroll_bar + g_list->scroll_gap : 0.f));
         }
     }
-    width = std::min(width, screen.width() - 2.f * ScreenMargin);
-    const float x = std::clamp(field.lt.x, screen.lt.x + ScreenMargin, screen.rb.x - ScreenMargin - width);
-    const float y = upwards ? field.lt.y - ListGap - height : field.rb.y + ListGap;
+    width = std::min(width, screen.width() - 2.f * g_list->screen_edge);
+    const float x = std::clamp(field.lt.x, screen.lt.x + g_list->screen_edge, screen.rb.x - g_list->screen_edge - width);
+    const float y = upwards ? field.lt.y - g_list->gap - height : field.rb.y + g_list->gap;
     m_listRect.set(x, y, x + width, y + height);
     if (m_firstRow >= std::max(count - m_visibleRows, 0))
         ScrollTo(count);
@@ -469,13 +518,13 @@ int CUIComboBox::RowAt(const Fvector2& cursor) const
 {
     if (!m_listRect.in(cursor.x, cursor.y) || OnScrollBar(cursor))
         return -1;
-    const int row = m_firstRow + int(std::floor((cursor.y - m_listRect.lt.y - ListPad) / m_rowHeight + m_past));
+    const int row = m_firstRow + int(std::floor((cursor.y - m_listRect.lt.y - g_list->edge) / m_rowHeight + m_past));
     return row >= m_firstRow && row < std::min(m_firstRow + m_visibleRows + (m_past > 0.f ? 1 : 0), int(GetSize())) ? row : -1;
 }
 
 bool CUIComboBox::OnScrollBar(const Fvector2& cursor) const
 {
-    return int(GetSize()) > m_visibleRows && cursor.x >= m_listRect.rb.x - ListPad - ScrollWidth - 3.f &&
+    return int(GetSize()) > m_visibleRows && cursor.x >= m_listRect.rb.x - g_list->edge - g_list->scroll_bar - g_list->scroll_gap &&
         cursor.x <= m_listRect.rb.x && cursor.y >= m_listRect.lt.y && cursor.y <= m_listRect.rb.y;
 }
 
@@ -518,20 +567,20 @@ void CUIComboBox::DrawList()
     const int count = int(GetSize());
     const int current = GetSelectedIDX();
     const bool scrolls = count > m_visibleRows;
-    const float rowRight = m_listRect.rb.x - ListPad - (scrolls ? ScrollWidth + 3.f : 0.f);
-    const float top = m_listRect.lt.y + ListPad - m_past * m_rowHeight;
-    UI().PushScissor(Frect().set(m_listRect.lt.x, m_listRect.lt.y + ListPad, m_listRect.rb.x, m_listRect.rb.y - ListPad));
+    const float rowRight = m_listRect.rb.x - g_list->edge - (scrolls ? g_list->scroll_bar + g_list->scroll_gap : 0.f);
+    const float top = m_listRect.lt.y + g_list->edge - m_past * m_rowHeight;
+    UI().PushScissor(Frect().set(m_listRect.lt.x, m_listRect.lt.y + g_list->edge, m_listRect.rb.x, m_listRect.rb.y - g_list->edge));
     for (int i = 0; i < m_visibleRows + (m_past > 0.f ? 1 : 0) && m_firstRow + i < count; ++i)
     {
         const int row = m_firstRow + i;
         Frect r;
-        r.set(m_listRect.lt.x + ListPad, top + i * m_rowHeight, rowRight, top + (i + 1) * m_rowHeight);
+        r.set(m_listRect.lt.x + g_list->edge, top + i * m_rowHeight, rowRight, top + (i + 1) * m_rowHeight);
         const SUIShapeSkin::Look look =
             row == m_hoverRow ? SUIShapeSkin::Highlight : (row == current ? SUIShapeSkin::Checked : SUIShapeSkin::Normal);
         UIShape::Draw(r, m_rowLook.looks[look]);
 
-        m_rowText.SetWndPos({ r.lt.x + TextPad, r.lt.y });
-        m_rowText.SetWndSize({ r.width() - 2.f * TextPad, r.height() });
+        m_rowText.SetWndPos({ r.lt.x + g_list->words_edge, r.lt.y });
+        m_rowText.SetWndSize({ r.width() - 2.f * g_list->words_edge, r.height() });
         m_rowText.SetText(m_list_box.GetText(row));
         m_rowText.SetTextColor(text_of(m_rowLook, look, m_textColor[0]));
         m_rowText.Draw();
@@ -541,15 +590,15 @@ void CUIComboBox::DrawList()
     if (scrolls)
     {
         // a thin bar: the track, and the thumb over the part shown
-        const float x1 = m_listRect.rb.x - ListPad - ScrollWidth;
-        const float from = m_listRect.lt.y + ListPad, to = m_listRect.rb.y - ListPad;
+        const float x1 = m_listRect.rb.x - g_list->edge - g_list->scroll_bar;
+        const float from = m_listRect.lt.y + g_list->edge, to = m_listRect.rb.y - g_list->edge;
         const float span = to - from;
-        const float thumb = std::max(span * m_visibleRows / count, 8.f);
+        const float thumb = std::max(span * m_visibleRows / count, g_list->thumb_least);
         const float at = from + (span - thumb) * (m_firstRow + m_past) / float(std::max(count - m_visibleRows, 1));
-        SUIShapeStyle track = style_or("combo_scroll_track", box(color_rgba(232, 230, 224, 20), 0, 0.f, 1.f));
-        SUIShapeStyle bar = style_or("combo_scroll_thumb", box(color_rgba(232, 230, 224, 128), 0, 0.f, 1.f));
-        UIShape::Draw(Frect().set(x1, from, x1 + ScrollWidth, to), track);
-        UIShape::Draw(Frect().set(x1, at, x1 + ScrollWidth, at + thumb), bar);
+        SUIShapeStyle track = style_or("combo_scroll_track", box(g_drop_look->track, 0, 0.f, g_drop_look->bar_corner));
+        SUIShapeStyle bar = style_or("combo_scroll_thumb", box(g_drop_look->thumb, 0, 0.f, g_drop_look->bar_corner));
+        UIShape::Draw(Frect().set(x1, from, x1 + g_list->scroll_bar, to), track);
+        UIShape::Draw(Frect().set(x1, at, x1 + g_list->scroll_bar, at + thumb), bar);
     }
 }
 
@@ -563,7 +612,7 @@ void CUIComboBox::Update()
 
     // the hint of the closed field, as a button's
     if (g_btnHint && m_hint.size() && !IsOpen() && CursorOverWindow() && g_btnHint->Vacant() &&
-        Device.dwTimeContinual > m_dwFocusReceiveTime + 700)
+        Device.dwTimeContinual > m_dwFocusReceiveTime + g_button_hint->after)
         g_btnHint->ShowFor(this, m_hint.c_str());
     if (g_btnHint && g_btnHint->Owner() == this)
         g_btnHint->Draw_();
@@ -588,7 +637,8 @@ void CUIComboBox::Draw()
     if (!(arrow.fill >> 24))
         arrow.fill = text;
     const float kx = UI().get_current_kx();
-    const float side = m_arrowOnly ? std::min(field.height() * 0.42f, field.width() / kx * 0.64f) : field.height() * 0.42f;
+    const float side = m_arrowOnly ? std::min(field.height() * g_list->arrow, field.width() / kx * g_list->arrow_alone) :
+                                    field.height() * g_list->arrow;
     const float cx = m_arrowOnly ? (field.lt.x + field.rb.x) * 0.5f : field.rb.x - field.height() * 0.5f * kx;
     const float cy = (field.lt.y + field.rb.y) * 0.5f;
     UIShape::Draw(Frect().set(cx - side * 0.5f * kx, cy - side * 0.5f, cx + side * 0.5f * kx, cy + side * 0.5f), arrow);
@@ -625,9 +675,9 @@ bool CUIComboBox::OnMouseAction(float x, float y, EUIMessages mouse_action)
         if (m_draggingThumb)
         {
             const int count = int(GetSize());
-            const float span = m_listRect.height() - 2.f * ListPad;
-            const float thumb = std::max(span * m_visibleRows / count, 8.f);
-            const float along = (cursor.y - m_dragOffset - m_listRect.lt.y - ListPad) / std::max(span - thumb, 1.f);
+            const float span = m_listRect.height() - 2.f * g_list->edge;
+            const float thumb = std::max(span * m_visibleRows / count, g_list->thumb_least);
+            const float along = (cursor.y - m_dragOffset - m_listRect.lt.y - g_list->edge) / std::max(span - thumb, 1.f);
             ScrollTo(int(std::round(along * (count - m_visibleRows))));
         }
         else
@@ -647,9 +697,10 @@ bool CUIComboBox::OnMouseAction(float x, float y, EUIMessages mouse_action)
         {
             // the thumb is dragged from where it was taken; a click on the track pages
             const int count = int(GetSize());
-            const float span = m_listRect.height() - 2.f * ListPad;
-            const float thumb = std::max(span * m_visibleRows / count, 8.f);
-            const float at = m_listRect.lt.y + ListPad + (span - thumb) * (m_firstRow + m_past) / float(std::max(count - m_visibleRows, 1));
+            const float span = m_listRect.height() - 2.f * g_list->edge;
+            const float thumb = std::max(span * m_visibleRows / count, g_list->thumb_least);
+            const float at =
+                m_listRect.lt.y + g_list->edge + (span - thumb) * (m_firstRow + m_past) / float(std::max(count - m_visibleRows, 1));
             if (cursor.y >= at && cursor.y <= at + thumb)
             {
                 m_draggingThumb = true;
@@ -741,13 +792,14 @@ bool CUIComboBox::OnControllerAction(int axis, const ControllerAxisState& state,
 
     if (IsOpen())
     {
-        if (std::abs(state.y) > 0.5f && std::abs(state.x) < 0.2f)
+        if (std::abs(state.y) > ui::g_stick_step->along && std::abs(state.x) < ui::g_stick_step->across)
         {
             StepTo((m_hoverRow >= 0 ? m_hoverRow : GetSelectedIDX()) + (state.y > 0 ? 1 : -1));
         }
         return true;
     }
-    if (!m_arrowOnly && UI().Focus().GetFocused() == this && std::abs(state.x) > 0.5f && std::abs(state.y) < 0.2f)
+    if (!m_arrowOnly && UI().Focus().GetFocused() == this && std::abs(state.x) > ui::g_stick_step->along &&
+        std::abs(state.y) < ui::g_stick_step->across)
     {
         SetNextItemSelected(state.x > 0, false);
         return true;

@@ -2,6 +2,7 @@
 #include "xrCore/Debug/CrashReport.h"
 #include "xrCore/Hitches.h"
 #include "xrCore/Platform/File.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/Platform/Window.h"
 #include "xrEngine/renderer_required.h"
 
@@ -27,6 +28,15 @@ namespace xray::render
 {
 namespace
 {
+// configs\engine\taskbar_picture.ltx
+struct TaskbarPicture
+{
+    u32 every;
+
+    void Read(const Tuning::Section& in) { in(every, "every"); }
+};
+const Tuning::Table<TaskbarPicture> g_taskbar_picture{"engine_taskbar_picture"};
+
 // What the SDKs sharing the Vulkan device need of the instance: Streamline's, then XeSS's.
 void da_vk_requirements(gvk::ExternalRequirements& out)
 {
@@ -584,7 +594,8 @@ bool CHW::BackgroundPreviewDue()
         return false;
     }
     ReadBackgroundPreview();
-    return !backgroundPreviewCopyPending && m_taskbar.wanted() && CPU::Microseconds() / 1000 - backgroundPreviewLastCapture >= 33;
+    return !backgroundPreviewCopyPending && m_taskbar.wanted() &&
+        CPU::Microseconds() / 1000 - backgroundPreviewLastCapture >= g_taskbar_picture->every;
 }
 
 // The picture taken last goes to the taskbar once the card is done with it: the render thread never waits for one.

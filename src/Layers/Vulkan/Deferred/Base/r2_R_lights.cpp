@@ -9,6 +9,7 @@
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
+#include "LampShadows.h"
 
 namespace xray::render
 {
@@ -20,10 +21,19 @@ namespace xray::render
 // query and the caster set is unchanged. The bounds are taken from the spheres and not the frusta
 // on purpose: a tighter volume would drop casters at the edges of lights, quietly.
 static SharedCasters s_light_dynamic_casters;
-// The lamps' slope-scaled bias stops at this much depth (about 2.5 cm two metres off a lamp, 10 cm at four). Unclamped,
-// a wall the lamp saw edge-on - a flashlight lying on the floor beside it - was pushed back by a metre and more in the
-// map, and the ground behind it took the light through the wall.
-constexpr float kLampSlopeBiasClamp = 0.0005f;
+
+// configs\engine\bounced_light.ltx
+struct BouncedLight
+{
+    float steps, least_reach;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(steps, "steps", 1.f);
+        in(least_reach, "least_reach");
+    }
+};
+static const Tuning::Table<BouncedLight> g_bounced_light{"engine_bounced_light"};
 
 void CRender::render_lights(light_Package& LP)
 {
@@ -192,11 +202,12 @@ void CRender::render_lights(light_Package& LP)
             !dsgraph.mapSorted.empty();
         // Detail objects never render into local light shadow maps in the reference: CoC and Dead Air 1.0 reserve
         // them for the sun cascades. The pass is a High/Maximum preset feature (r__light_details), gated by the grass
-        // shadow option itself, and only for the lamps within 40 m: beyond that their grass shadows are sub-texel.
+        // shadow option itself, and only for the lamps near enough: beyond that their grass shadows are sub-texel.
         // With the blade grass on the level the cards left are the litter and the decals lying on the ground, and the
         // blades cast into no lamp (GRASS.md, Shadows): no detail casters then (3.7 ms of the workers' time at the
         // lamp hall).
-        const bool light_near_enough = L->position.distance_to_sqr(Device.vCameraPosition) < (40.f * 40.f);
+        const bool light_near_enough =
+            L->position.distance_to_sqr(Device.vCameraPosition) < _sqr(g_lamp_shadows->grass_reach);
         const bool renderDetails = !da_grass_active() && ps_r__light_details && ps_r_sun_details >= detail_shadow_high &&
             Details && light_near_enough && Details->HasRenderableDetails();
         // The plants cast into the lights near the camera as the stock trees and bushes did.
@@ -213,7 +224,8 @@ void CRender::render_lights(light_Package& LP)
         if (cache == DaSmapCache::fill)
         {
             da_smap_cache_fill_begin(cmd, L);
-            cmd.StateManager.OverrideDepthBias(true, ps_r__smap_depth_bias, ps_r__smap_slope_bias, kLampSlopeBiasClamp);
+            cmd.StateManager.OverrideDepthBias(
+                true, ps_r__smap_depth_bias, ps_r__smap_slope_bias, g_lamp_shadows->bias_most);
             cmd.set_xform_world(Fidentity);
             cmd.set_xform_view(L->X.S.view);
             cmd.set_xform_project(L->X.S.project);
@@ -225,7 +237,7 @@ void CRender::render_lights(light_Package& LP)
         frame_target()->phase_smap_spot(cmd, L);
         if (cache != DaSmapCache::off)
             da_smap_cache_copy(cmd, L);
-        cmd.StateManager.OverrideDepthBias(true, ps_r__smap_depth_bias, ps_r__smap_slope_bias, kLampSlopeBiasClamp);
+        cmd.StateManager.OverrideDepthBias(true, ps_r__smap_depth_bias, ps_r__smap_slope_bias, g_lamp_shadows->bias_most);
         cmd.set_xform_world(Fidentity);
         cmd.set_xform_view(L->X.S.view);
         cmd.set_xform_project(L->X.S.project);
@@ -425,9 +437,9 @@ void CRender::render_indirect(light* L) const
         // dist^2 / range^2 = A - has infinity number of solutions
         // approximate energy by linear fallof Emax / (1 + x) = Emin
         const float Emax = LIE;
-        const float Emin = 1.f / 255.f;
+        const float Emin = 1.f / g_bounced_light->steps;
         const float x = (Emax - Emin) / Emin;
-        if (x < 0.1f)
+        if (x < g_bounced_light->least_reach)
             continue;
         LIGEN.set_range(x);
 

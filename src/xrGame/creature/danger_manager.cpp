@@ -23,6 +23,29 @@
 #include "object/GameObject.h"
 #include "xrEngine/ObjectRef.h"
 #include "base/alife_space.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct DangerWeights
+{
+    float ricochet, shot_heard, other_hit, other_died, corpse, hit, grenade, enemy_heard, freshness;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(ricochet, "ricochet");
+        in(shot_heard, "shot_heard");
+        in(other_hit, "other_hit");
+        in(other_died, "other_died");
+        in(corpse, "corpse");
+        in(hit, "hit");
+        in(grenade, "grenade");
+        in(enemy_heard, "enemy_heard");
+        in(freshness, "freshness");
+    }
+};
+const Tuning::Table<DangerWeights> g_danger_weights{"engine_dangers"};
+} // namespace
 
 struct CRemoveByTimePredicate
 {
@@ -149,48 +172,48 @@ float CDangerManager::do_evaluate(const CDangerObject& object) const
     {
     case CDangerObject::eDangerTypeBulletRicochet:
     { // I perceived bullet(knife) ricochet
-        result += 3000.f;
+        result += g_danger_weights->ricochet;
         break;
     }
     case CDangerObject::eDangerTypeAttackSound:
     { // someone is shooting
-        result += 2500.f;
+        result += g_danger_weights->shot_heard;
         break;
     }
     case CDangerObject::eDangerTypeEntityAttacked:
     { // someone is hit
-        result += 2000.f;
+        result += g_danger_weights->other_hit;
         break;
     }
     case CDangerObject::eDangerTypeEntityDeath:
     { // someone becomes dead
-        result += 3000.f;
+        result += g_danger_weights->other_died;
         break;
     }
     case CDangerObject::eDangerTypeFreshEntityCorpse:
     { // I see a corpse
-        result += 2250.f;
+        result += g_danger_weights->corpse;
         break;
     }
     case CDangerObject::eDangerTypeAttacked:
     { // someone is attacked
-        result += 2000.f;
+        result += g_danger_weights->hit;
         break;
     }
     case CDangerObject::eDangerTypeGrenade:
     { // grenade to explode nearby
-        result += 1000.f;
+        result += g_danger_weights->grenade;
         break;
     }
     case CDangerObject::eDangerTypeEnemySound:
     { // grenade to explode nearby
-        result += 1000.f;
+        result += g_danger_weights->enemy_heard;
         break;
     }
     default: NODEFAULT;
     }
 
-    result *= 10.f;
+    result *= g_danger_weights->freshness;
     result += float(Device.dwTimeGlobal - object.time());
 
     return (result);

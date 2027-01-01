@@ -1,0 +1,9 @@
+; What blows and falls do to things.
+
+[engine_struck_things]
+hurts_from = 5                ; the power of a fall on a bone of [collision_damage]: a weaker one does no harm
+breaks_from = 0.1             ; of health: a hit of so much breaks a fragile thing
+sounds_from = 0.01            ; square metres a second squared: a slower body falls in silence
+piece = ph_skeleton_object    ; the section of what comes off something
+piece_stays = 5000            ; ms, of what has come off something without a remove_time
+let_go = 4                    ; metres a second ahead, of a thing that is let go and nobody has said how fast

@@ -6,35 +6,55 @@
 #include "SoundGeometry.h"
 #include "SoundRoutes.h"
 
+#include "xrCore/Tuning.h"
+
 #include <array>
 #include <numbers>
 #include <tuple>
 
 namespace
 {
-constexpr u32 MOST_POINTS = 256;
-constexpr float FARTHEST_WAY = 80.f; // metres
-constexpr float LONGEST_STEP = 12.f, SHORTEST_STEP = 1.f;
-constexpr float OFF_THE_WALL = .4f;
-constexpr float SPACING = 1.2f, SPACING_GROWS = .06f; // metres between points; the farther, the thinner they are
-constexpr float LEVEL_RISE = .3f, STEEP_RISE = .9f; // rooms lie beside each other more than over
-constexpr u32 STEEP_ONE_IN = 4;
+// configs\engine\sound_ways.ltx
+struct SoundRoutesData
+{
+    u32 points, steep_one_in, unknown, candidates;
+    u32 grows, grows_changed, checks, checks_changed; // in an update at most
+    float farthest, longest_step, shortest_step, off_the_wall, spacing, spacing_grows, level_rise, steep_rise;
+    float updates_a_second, quiet_after, quiet_share;
+    float metres_a_try, step, jump, further_bends;
 
-// Tries in an update at most, and in a second.
-constexpr u32 GROWS = 6, GROWS_OF_A_CHANGE = 32, CHECKS = 8, CHECKS_OF_A_CHANGE = 48;
-constexpr float UPDATES_A_SECOND = 62.5f;
-constexpr float QUIET_AFTER = 3.f, QUIET_SHARE = .25f; // seconds after which so much of them is enough
-constexpr u32 UNKNOWN = 1200; // tries to go on after a change: of three rooms in a row they find the last one
-constexpr u32 CANDIDATES = 6;
-constexpr float METRES_A_TRY = 6.f;
+    void Read(const Tuning::Section& in)
+    {
+        in(points, "points");
+        in(farthest, "farthest");
+        in(longest_step, "longest_step");
+        in(shortest_step, "shortest_step");
+        in(off_the_wall, "off_the_wall");
+        in(spacing, "spacing");
+        in(spacing_grows, "spacing_grows");
+        in(level_rise, "level_rise", 0.f, 1.f);
+        in(steep_rise, "steep_rise", 0.f, 1.f);
+        in(steep_one_in, "steep_one_in", 1);
+        in(grows, "grows");
+        in(grows_changed, "grows_changed");
+        in(checks, "checks");
+        in(checks_changed, "checks_changed");
+        in(updates_a_second, "updates_a_second");
+        in(quiet_after, "quiet_after");
+        in(quiet_share, "quiet_share");
+        in(unknown, "unknown");
+        in(candidates, "candidates");
+        in(metres_a_try, "metres_a_try", .001f);
+        in(step, "step");
+        in(jump, "jump");
+        in(further_bends, "further_bends");
+    }
+};
+const Tuning::Table<SoundRoutesData> g_sound_routes{"engine_sound_routes"};
+
 constexpr u32 PARENTS = 3; // the points with a shorter way that a new one may hang on, beside the one it was seen from
-
-constexpr float STEP = 1.f; // metres the listener goes between two places he is known at
-constexpr float JUMP = 4.f; // he was put there: nothing is known
-
 constexpr u32 BY_THE_SOURCE = 5, SHORTEST_WAYS = 3; // the points a sound is looked for from
 constexpr u32 MOST_BENDS = 8;
-constexpr float FURTHER_BENDS = .3f; // of what they take beside the sharpest: the rooms between carry a sound on
 
 // The few least of many.
 template <u32 COUNT>
@@ -57,6 +77,7 @@ struct Least
 
 void SoundRoutes::update(const SoundGeometry& geometry, const Fvector& listener, float dt)
 {
+    const SoundRoutesData& routes = *g_sound_routes;
     m_rays = 0;
     m_quiet += dt;
     if (!geometry)
@@ -64,15 +85,15 @@ void SoundRoutes::update(const SoundGeometry& geometry, const Fvector& listener,
         m_points.clear();
         return;
     }
-    if (m_points.empty() || m_points[ROOT].at.distance_to(listener) > JUMP)
+    if (m_points.empty() || m_points[ROOT].at.distance_to(listener) > routes.jump)
     {
         m_points.clear();
         m_points.push_back({ .at = listener });
         m_checked = m_to_check = 0;
-        m_to_grow = UNKNOWN;
+        m_to_grow = routes.unknown;
         m_quiet = 0.f;
     }
-    if (m_points[ROOT].at.distance_to(listener) > STEP)
+    if (m_points[ROOT].at.distance_to(listener) > routes.step)
     {
         // All hangs on where he was until check() sees it from where he is.
         const u32 left = u32(m_points.size());
@@ -87,14 +108,15 @@ void SoundRoutes::update(const SoundGeometry& geometry, const Fvector& listener,
     if (const u32 state = geometry.state(); std::exchange(m_state, state) != state)
     {
         m_to_check = u32(m_points.size());
-        m_to_grow = UNKNOWN;
+        m_to_grow = routes.unknown;
         m_quiet = 0.f;
     }
-    const auto take = [dt, share = m_quiet > QUIET_AFTER ? QUIET_SHARE : 1.f](SoundPace& pace, u32 most) {
-        return pace.take(dt * share, UPDATES_A_SECOND * float(most), most);
+    const float share = m_quiet > routes.quiet_after ? routes.quiet_share : 1.f;
+    const auto take = [dt, share, &routes](SoundPace& pace, u32 most) {
+        return pace.take(dt * share, routes.updates_a_second * float(most), most);
     };
-    const u32 checks = take(m_checking, m_to_check ? CHECKS_OF_A_CHANGE : CHECKS);
-    const u32 grows = take(m_growing, m_to_grow ? GROWS_OF_A_CHANGE : GROWS);
+    const u32 checks = take(m_checking, m_to_check ? routes.checks_changed : routes.checks);
+    const u32 grows = take(m_growing, m_to_grow ? routes.grows_changed : routes.grows);
     m_to_check -= std::min(m_to_check, checks);
     m_to_grow -= std::min(m_to_grow, grows);
     check(geometry, checks);
@@ -128,13 +150,14 @@ void SoundRoutes::check(const SoundGeometry& geometry, u32 count)
 
 void SoundRoutes::grow(const SoundGeometry& geometry)
 {
+    const SoundRoutesData& routes = *g_sound_routes;
     // From one of them to somewhere in sight: of a few the one least was tried from, sooner a near one.
     u32 before = ROOT;
     float least = flt_max;
-    for (u32 i = 0; i < CANDIDATES; ++i)
+    for (u32 i = 0; i < routes.candidates; ++i)
     {
         const u32 any = m_random.next() % u32(m_points.size());
-        const float tired = float(m_points[any].tries) + m_points[any].length / METRES_A_TRY;
+        const float tired = float(m_points[any].tries) + m_points[any].length / routes.metres_a_try;
         if (tired < least)
         {
             least = tired;
@@ -144,15 +167,17 @@ void SoundRoutes::grow(const SoundGeometry& geometry)
     ++m_points[before].tries;
     const Fvector from = m_points[before].at;
     const float angle = m_random.unit() * 2.f * std::numbers::pi_v<float>;
-    const float rise = (m_random.unit() * 2.f - 1.f) * (m_random.next() % STEEP_ONE_IN ? LEVEL_RISE : STEEP_RISE);
+    const float rise = (m_random.unit() * 2.f - 1.f) *
+        (m_random.next() % routes.steep_one_in ? routes.level_rise : routes.steep_rise);
     const float level = std::sqrt(1.f - rise * rise);
     const Fvector way{ std::cos(angle) * level, rise, std::sin(angle) * level };
     SoundGeometry::Hit hit;
     ++m_rays;
-    const float free = geometry.nearest(from, way, LONGEST_STEP, hit) ? hit.range - OFF_THE_WALL : LONGEST_STEP;
-    if (free < SHORTEST_STEP)
+    const float longest = routes.longest_step, shortest = routes.shortest_step;
+    const float free = geometry.nearest(from, way, longest, hit) ? hit.range - routes.off_the_wall : longest;
+    if (free < shortest)
         return;
-    const float reach = SHORTEST_STEP + (free - SHORTEST_STEP) * std::sqrt(m_random.unit());
+    const float reach = shortest + (free - shortest) * std::sqrt(m_random.unit());
     const Fvector at = Fvector(from).mad(way, reach);
 
     // Beside one there is already another tells nothing.
@@ -162,9 +187,9 @@ void SoundRoutes::grow(const SoundGeometry& geometry)
     {
         const Point& point = m_points[i];
         const float distance = point.at.distance_to(at);
-        if (distance < SPACING + SPACING_GROWS * point.length)
+        if (distance < routes.spacing + routes.spacing_grows * point.length)
             return;
-        if (i != before && distance < LONGEST_STEP && point.length + distance < length)
+        if (i != before && distance < longest && point.length + distance < length)
             shorter.offer(point.length + distance, i);
     }
     for (u32 i = 0; i < shorter.count; ++i)
@@ -176,7 +201,7 @@ void SoundRoutes::grow(const SoundGeometry& geometry)
             break;
         }
     }
-    if (length <= FARTHEST_WAY)
+    if (length <= routes.farthest)
         m_points.push_back({ .at = at, .length = length, .before = before });
 }
 
@@ -203,13 +228,14 @@ void SoundRoutes::finish()
     m_order[ROOT] = ROOT;
     for (u32 i = 0; i < count; ++i)
         measure(i);
+    const u32 most = g_sound_routes->points;
     u32 alive = 0;
     for (Point& point : m_points)
     {
         point.gone = point.gone || (point.left_behind && point.leaf);
         alive += !point.gone;
     }
-    for (; alive > MOST_POINTS; --alive)
+    for (; alive > most; --alive)
     {
         u32 farthest = ROOT;
         for (u32 i = 0; i < count; ++i)
@@ -300,6 +326,7 @@ SoundRoutes::Way SoundRoutes::find(
         all += loss;
         sharpest = SoundBands::each([](float a, float b) { return std::max(a, b); }, sharpest, loss);
     }
-    found.loss = all * FURTHER_BENDS + sharpest * (1.f - FURTHER_BENDS);
+    const float further = g_sound_routes->further_bends;
+    found.loss = all * further + sharpest * (1.f - further);
     return found;
 }

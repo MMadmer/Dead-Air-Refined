@@ -1,0 +1,27 @@
+; The pictures of things the interface shows, taken of their models: how a thing is turned for its picture, and how long
+; the picture is kept.
+
+[engine_item_pictures]
+margin = 0.035               ; of the picture's side, left free round the thing
+motion = idle                ; the motion a model with a skeleton of motions stands in
+begun_a_frame = 3            ; models begun in a frame
+finished_a_frame = 3         ; and pictures finished
+unwanted_frames = 30         ; frames after which one the window shows no more is not made
+memory = 48                  ; megabytes of all pictures, past which the one unused longest goes
+kept = 600000                ; milliseconds a picture nobody draws stays
+workplace_kept = 10000       ; milliseconds what they are made in stays after the last one
+
+; The way an icon shows a thing: a gun from its side, a flat thing from above, a long one along the picture, the rest three
+; quarters from in front with their wide side to the viewer. A turn is its heading away from that side, its pitch and its
+; bank, degrees.
+[engine_item_pictures_turn]
+gun = 6, 8, 0
+long = 12, 18, -38           ; the bank in a square picture alone: across its corners
+long_by_width = 2.5          ; a thing is long when it is that many times longer than wide
+long_by_height = 1.8         ; and that many times longer than high
+square_to = 1.5              ; a picture less than that many times wider than high is square
+flat = 25, 55, 0
+flat_by_width = 0.45         ; a thing is flat when it is lower than this share of its shorter side
+tall = 30, 12, 0
+tall_by_length = 1.5         ; a thing is tall when it is that many times higher than long
+other = 30, 24, 0

@@ -5,6 +5,14 @@ function bind(obj)
 	obj:bind_object(artefact_binder(obj))
 end
 
+-- What se_artefact keeps of an artefact's birth as the object takes it; the radiation goes with the shield of its section.
+-- What a script has given the object itself is above it.
+local BIRTH_VALUES = {
+	"weight", "health_restore_speed", "satiety_restore_speed", "power_restore_speed", "bleeding_restore_speed",
+	"additional_inventory_weight", "burn_immunity", "strike_immunity", "shock_immunity", "wound_immunity",
+	"radiation_immunity", "telepatic_immunity", "chemical_burn_immunity", "explosion_immunity", "fire_wound_immunity"
+}
+
 class "artefact_binder" (object_binder)
 function artefact_binder:__init(obj) super(obj)
 	db.storage[self.object:id()] = { }
@@ -51,23 +59,10 @@ function artefact_binder:update(delta)
 				
 			local rad_res = (se_obj.radiation_restore_speed or 0)+antirad
 			rad_res = utils.clamp(rad_res,0,1)
-			self.object:set_artefact_radiation(rad_res)
-			
-			self.object:set_artefact_weight(se_obj.weight or 0)
-			self.object:set_artefact_health(se_obj.health_restore_speed or 0)
-			self.object:set_artefact_satiety(se_obj.satiety_restore_speed or 0)
-			self.object:set_artefact_power(se_obj.power_restore_speed or 0)
-			self.object:set_artefact_bleeding(se_obj.bleeding_restore_speed or 0)
-			self.object:set_artefact_additional_weight(se_obj.additional_inventory_weight or 0)
-			self.object:set_artefact_burn_immunity(se_obj.burn_immunity or 0)
-			self.object:set_artefact_strike_immunity(se_obj.strike_immunity or 0)
-			self.object:set_artefact_shock_immunity(se_obj.shock_immunity or 0)
-			self.object:set_artefact_wound_immunity(se_obj.wound_immunity or 0)
-			self.object:set_artefact_radiation_immunity(se_obj.radiation_immunity or 0)
-			self.object:set_artefact_telepatic_immunity(se_obj.telepatic_immunity or 0)
-			self.object:set_artefact_chemical_burn_immunity(se_obj.chemical_burn_immunity or 0)
-			self.object:set_artefact_explosion_immunity(se_obj.explosion_immunity or 0)
-			self.object:set_artefact_fire_wound_immunity(se_obj.fire_wound_immunity or 0)
+			self.object:set_artefact_birth_value("radiation_restore_speed", rad_res)
+			for i = 1, #BIRTH_VALUES do
+				self.object:set_artefact_birth_value(BIRTH_VALUES[i], se_obj[BIRTH_VALUES[i]] or 0)
+			end
 		end
 		
 		local ini = self.object:spawn_ini()
@@ -95,6 +90,13 @@ end
 
 
 function artefact_binder:net_destroy(server_object)
+	-- It comes back with the condition it leaves with.
+	local sim = alife()
+	local se_obj = sim and not self.first_call and sim:object(self.object:id())
+	if se_obj then
+		se_obj.offline_condition = self.object:condition()
+	end
+
 	db.del_obj(self.object)
 	object_binder.net_destroy(self)
 end

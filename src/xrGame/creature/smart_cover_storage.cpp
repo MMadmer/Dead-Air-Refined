@@ -12,6 +12,7 @@
 
 #include "Common/object_broker.h"
 #include "base/restriction_space.h"
+#include "creature/smart_cover_data.h"
 
 namespace smart_cover
 {
@@ -44,7 +45,7 @@ void storage::collect_garbage()
             if (!object->released())
                 return (false);
 
-            if (Device.dwTimeGlobal < object->m_last_time_dec + TIME_TO_REMOVE_GARBAGE)
+            if (Device.dwTimeGlobal < object->m_last_time_dec + g_smart_cover->kept_for)
                 return (false);
 
             auto* temp = object;

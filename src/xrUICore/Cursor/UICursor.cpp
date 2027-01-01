@@ -18,7 +18,7 @@ void CUICursor::InitInternal()
     if (m_shown)
     {
         const XMS::ScreenLayer& picture = m_shown->picture;
-        const float height = m_shown->size * 0.01f * UI_BASE_HEIGHT;
+        const float height = m_shown->Size() * 0.01f * UI_BASE_HEIGHT;
         sz.set(height, height);
         if (picture.kind == XMS::ScreenLayer::Shader)
             m_static->InitTextureEx(picture.base.empty() ? "ui" DELIMITER "ui_common" : picture.base.c_str(), picture.name.c_str());
@@ -33,9 +33,9 @@ void CUICursor::InitInternal()
     }
     else
     {
-        m_static->InitTextureEx("ui" DELIMITER "ui_ani_cursor", "hud" DELIMITER "cursor");
+        m_static->InitTextureEx((xr_string("ui" DELIMITER) + g_mouse_cursor->picture).c_str(), "hud" DELIMITER "cursor");
         Frect rect;
-        rect.set(0.0f, 0.0f, 40.0f, 40.0f);
+        rect.set(0.0f, 0.0f, g_mouse_cursor->size, g_mouse_cursor->size);
         m_static->SetTextureRect(rect);
         sz.set(rect.rb);
         m_point = {};
@@ -186,8 +186,8 @@ void CUICursor::WarpToWindow(const CUIWindow* wnd, bool center /*= false*/)
     }
     else
     {
-        const Fvector2 sizeOfThird = Fvector2(size).div(3.0f);
-        pos.add(size).sub(sizeOfThird);
+        const Fvector2 left = Fvector2(size).div(g_mouse_cursor->stands_from_corner);
+        pos.add(size).sub(left);
     }
     SetUICursorPosition(pos);
 }

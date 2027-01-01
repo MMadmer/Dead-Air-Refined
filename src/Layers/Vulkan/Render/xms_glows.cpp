@@ -8,6 +8,7 @@
 #include "Layers/Vulkan/Render/ResourceManager.h"
 #include "xrXms/xms_level_things.h"
 #include "xrCDB/xr_area.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/IGame_Level.h"
 
 #include <algorithm>
@@ -29,12 +30,23 @@ struct Glow
     collide::ray_cache cache{};
 };
 
-// Past this a glow is not drawn, and it fades over the last third of the way.
-constexpr float far_distance = 90.f;
-// Seconds a glow takes to come up or to go.
-constexpr float fade_time = 0.25f;
-// How many glows have their line of sight tested a frame; the rest keep what they had.
-constexpr u32 tests_a_frame = 24;
+// configs\engine\lamp_glows.ltx.
+struct LampGlows
+{
+    float far_distance, fades_over, fade_time, at_the_eye, glass;
+    u32 tests_a_frame;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(far_distance, "far");
+        in(fades_over, "fades_over", EPS);
+        in(fade_time, "fade_time", EPS);
+        in(tests_a_frame, "tests_a_frame", 1);
+        in(at_the_eye, "at_the_eye", EPS);
+        in(glass, "glass");
+    }
+};
+const Tuning::Table<LampGlows> g_lamp_glows{"engine_lamp_glows"};
 // One draw's quads.
 constexpr u32 max_drawn = 256;
 
@@ -119,24 +131,25 @@ void xms_glows_render()
         return;
     const Fvector eye = Device.vCameraPosition;
     const Fvector look = Device.vCameraDirection;
+    const LampGlows& lit = *g_lamp_glows;
 
     // the line of sight of a few glows a frame, in turn: nothing of the level between the eye and
     // the glow's place. A glow too far to be drawn costs no test, so the near ones keep their
     // turn however many glows a level has.
     const u32 count = u32(g_glows.size());
-    for (u32 looked = 0, tested = 0; looked < count && tested < tests_a_frame; ++looked)
+    for (u32 looked = 0, tested = 0; looked < count && tested < lit.tests_a_frame; ++looked)
     {
         Glow& g = g_glows[g_next_test % count];
         ++g_next_test;
         Fvector way;
         way.sub(g.position, eye);
         const float distance = way.magnitude();
-        if (distance > far_distance)
+        if (distance > lit.far_distance)
         {
             g.seen = false;
             continue;
         }
-        if (distance < 0.05f)
+        if (distance < lit.at_the_eye)
         {
             g.seen = true;
             continue;
@@ -145,10 +158,10 @@ void xms_glows_render()
         ++tested;
         // a glow stands at a lamp's glass: the last few centimetres are the lamp's own
         g.seen = !g_pWorld->ObjectSpace.RayTest(
-            eye, way, std::max(distance - 0.1f, 0.f), collide::rqtStatic, &g.cache, nullptr);
+            eye, way, std::max(distance - lit.glass, 0.f), collide::rqtStatic, &g.cache, nullptr);
     }
 
-    const float step = Device.fTimeDelta / fade_time;
+    const float step = Device.fTimeDelta / lit.fade_time;
     struct Drawn
     {
         Glow* glow;
@@ -167,7 +180,7 @@ void xms_glows_render()
         if (way.dotproduct(look) <= 0.f)
             continue;
         const float distance = way.magnitude();
-        const float fade = std::clamp((far_distance - distance) / (far_distance / 3.f), 0.f, 1.f);
+        const float fade = std::clamp((lit.far_distance - distance) / lit.fades_over, 0.f, 1.f);
         if (fade <= 0.f)
             continue;
         drawn.push_back({&g, g.shown * fade, distance});

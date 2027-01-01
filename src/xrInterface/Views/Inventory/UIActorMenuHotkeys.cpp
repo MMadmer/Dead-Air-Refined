@@ -17,6 +17,7 @@
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 
 #include "xrCore/Text/PathParts.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_input.h"
 #include "xrUICore/Buttons/UI3tButton.h"
 #include "xrUICore/Cursor/UICursor.h"
@@ -28,6 +29,32 @@
 
 namespace
 {
+struct BagKeysLook
+{
+    float row_height, chip_inside, chip_least, keys_width, chip_gap, chip_padding, plus_width;
+    float cross, cross_line, words_right, words_least, words_under, rule, hover_still;
+    shared_str cross_color;
+    void Read(const Tuning::Section& in)
+    {
+        in(row_height, "row_height");
+        in(chip_inside, "chip_inside");
+        in(chip_least, "chip_least");
+        in(keys_width, "keys_width");
+        in(chip_gap, "chip_gap");
+        in(chip_padding, "chip_padding");
+        in(plus_width, "plus_width");
+        in(cross, "cross");
+        in(cross_line, "cross_line");
+        in(cross_color, "cross_color");
+        in(words_right, "words_right");
+        in(words_least, "words_least");
+        in(words_under, "words_under");
+        in(rule, "rule");
+        in(hover_still, "hover_still");
+    }
+};
+const Tuning::Table<BagKeysLook> g_bag_keys_look{"engine_bag_keys"};
+
 constexpr pcstr hotkeys_xml = "inventory_hotkeys.xml";
 constexpr pcstr panel_xml = "actor_menu_hotkeys.xml";
 constexpr pcstr panel_node = "hotkeys_panel";
@@ -200,7 +227,8 @@ xr_string key_words(int dik)
     const keyboard_key* key = DikToPtr(dik, true);
     if (!key)
         return "?";
-    return key->key_local_name.empty() ? xr_string(key->key_name) : key->key_local_name;
+    const pcstr name = KeyLocalName(*key);
+    return *name ? name : key->key_name;
 }
 
 bool held(SDL_Scancode left, SDL_Scancode right)
@@ -378,12 +406,13 @@ bool CUIInventoryHotkeysPanel::InitFrom(CUIXml& xml)
     CUIXmlInit::InitWindow(xml, panel_node, 0, this);
     m_place = GetWndRect();
     const auto number = [&](pcstr name, float usual) { return xml.ReadAttribFlt(panel_node, 0, name, usual); };
-    m_row_height = number("row_height", 20.f);
-    m_chip_height = number("chip_height", std::max(m_row_height - 6.f, 10.f));
-    m_keys_width = number("keys_width", 120.f);
-    m_chip_gap = number("chip_gap", 3.f);
-    m_chip_padding = number("chip_padding", 5.f);
-    m_plus_width = number("plus_width", 8.f);
+    const BagKeysLook& tuned = *g_bag_keys_look;
+    m_row_height = number("row_height", tuned.row_height);
+    m_chip_height = number("chip_height", std::max(m_row_height - tuned.chip_inside, tuned.chip_least));
+    m_keys_width = number("keys_width", tuned.keys_width);
+    m_chip_gap = number("chip_gap", tuned.chip_gap);
+    m_chip_padding = number("chip_padding", tuned.chip_padding);
+    m_plus_width = number("plus_width", tuned.plus_width);
     m_slash_width = number("slash_width", m_plus_width);
     m_group_gap = number("group_gap", 0.f);
 
@@ -431,15 +460,15 @@ void CUIInventoryHotkeysPanel::InitClose(CUIXml& xml, pcstr path)
     cross->SetAutoDelete(true);
     m_close->AttachChild(cross);
     const Fvector2 size = m_close->GetWndSize();
-    const float side = size.y * 0.5f;
+    const float side = size.y * g_bag_keys_look->cross;
     const float kx = UI().get_current_kx();
     cross->SetWndPos({(size.x - side * kx) * 0.5f, (size.y - side) * 0.5f});
     cross->SetWndSize({side * kx, side});
     auto skin = std::make_unique<SUIShapeSkin>();
     SUIShapeStyle& look = skin->looks[SUIShapeSkin::Normal];
     look.kind = SUIShapeStyle::Kind::Cross;
-    look.fill = UIShape::ParseColor(xml.ReadAttrib(path, 0, "cross", "$text_dim"), 0xFFFFFFFF);
-    look.border = 1.5f;
+    look.fill = UIShape::ParseColor(xml.ReadAttrib(path, 0, "cross", g_bag_keys_look->cross_color.c_str()), 0xFFFFFFFF);
+    look.border = g_bag_keys_look->cross_line;
     cross->SetShapeSkin(std::move(skin));
     cross->Enable(false);
 }
@@ -556,6 +585,7 @@ void CUIInventoryHotkeysPanel::Fill(u8 window)
     }
 
     const float kx = UI().get_current_kx();
+    const BagKeysLook& tuned = *g_bag_keys_look;
     const float width = m_list->GetDesiredChildWidth();
     shared_str group;
     for (bool first = true; const SLine& line : lines)
@@ -580,16 +610,16 @@ void CUIInventoryHotkeysPanel::Fill(u8 window)
         // What it does, in the rest of the line, as many lines of text as it takes.
         const float from = std::max(m_keys_width * kx, x + 2.f * m_chip_padding * kx);
         CUIStatic* caption = MakeWords(row, "caption", StringTable().translate(line.first->Caption(window)).c_str(),
-            m_caption_words, {from, top}, {std::max(width - from - 8.f * kx, 20.f), m_row_height});
+            m_caption_words, {from, top}, {std::max(width - from - tuned.words_right * kx, tuned.words_least), m_row_height});
         caption->SetTextComplexMode(true);
         caption->AdjustHeightToText();
-        const float height = std::max(m_row_height, caption->GetHeight() + 4.f);
+        const float height = std::max(m_row_height, caption->GetHeight() + tuned.words_under);
         caption->SetHeight(height);
         row->SetHeight(top + height);
 
         if (m_rule_skin)
         {
-            CUIStatic* rule = MakeWords(row, "rule", "", m_caption_words, {0.f, top + height - 1.f}, {width, 1.f});
+            CUIStatic* rule = MakeWords(row, "rule", "", m_caption_words, {0.f, top + height - tuned.rule}, {width, tuned.rule});
             rule->SetShapeSkin(std::make_unique<SUIShapeSkin>(*m_rule_skin));
         }
         m_list->AddWindow(row, true);
@@ -837,7 +867,7 @@ bool CUIActorMenu::TryHoverHotkey(CUICellItem* itm)
         return false;
     m_hover_refused = ui::ItemView::NoObject;
     const Fvector2 cursor = GetUICursor().GetCursorPosition();
-    if (cursor.similar(m_hover_cursor, 0.5f))
+    if (cursor.similar(m_hover_cursor, g_bag_keys_look->hover_still))
         return false;
     m_hover_cursor = cursor;
     m_pending_hover = {hotkey->action, id};

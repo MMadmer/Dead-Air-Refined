@@ -1,0 +1,47 @@
+; The voice of a stalker. The names of his phrases stand in his own section by the keys below; here is which of them goes
+; before which, and how long he waits with one and keeps silent after it.
+
+[engine_stalker_voice]
+most_takes = 100              ; recordings of one phrase: <name>, <name>_0, <name>_1 and on
+; The place of a phrase, 0 the first of all: one is said over those of a higher number and waits for the rest to end.
+sound_death = 0                         ; his own death
+sound_anomaly_death = 0                 ; his death in an anomaly
+sound_hit = 1                           ; he is hit
+sound_friendly_fire = 1                 ; he is hit by one of his own
+sound_panic_human = 2                   ; panic before a man
+sound_panic_monster = 2                 ; panic before a beast
+sound_grenade_alarm = 3                 ; a grenade of the enemy
+sound_friendly_grenade_alarm = 3        ; a grenade of his own side
+sound_tolls = 4                         ; of a mate who has died
+sound_wounded = 4                       ; of a mate who is badly wounded
+sound_alarm = 5                         ; he tells his mates of an enemy
+sound_attack_no_allies = 5              ; an attack, alone
+sound_attack_allies_single_enemy = 5    ; an attack with his mates, on one enemy
+sound_attack_allies_several_enemies = 5 ; the same, on several
+sound_backup = 5                        ; he covers a mate
+sound_detour = 5                        ; he goes round the enemy
+sound_search1_no_allies = 5             ; the search for an enemy, alone
+sound_search1_with_allies = 5           ; the same with his mates
+sound_enemy_lost_no_allies = 5          ; the enemy is lost, alone
+sound_enemy_lost_with_allies = 5        ; the same with his mates
+sound_humming = 6                       ; he hums by himself
+sound_need_backup = 4                   ; he asks for cover
+sound_running_in_danger = 6             ; he runs in danger
+sound_kill_wounded = 5                  ; he is about to finish a wounded enemy
+sound_enemy_critically_wounded = 4      ; an enemy is badly hurt
+sound_enemy_killed_or_wounded = 4       ; an enemy has fallen
+sound_throw_grenade = 5                 ; he throws a grenade
+
+; Milliseconds, the least and the most of a roll: before a phrase is heard, and after it.
+[engine_stalker_voice_pauses]
+after_attack = 4000, 6000
+after_backup = 4000, 6000
+before_need_backup = 3000, 3000
+after_need_backup = 10000, 10000
+after_panic = 0, 10000
+after_search = 10000, 10000
+after_enemy_lost = 10000, 10000
+before_tolls = 2000, 3000
+before_wounded = 2000, 3000
+before_humming = 10000, 60000
+before_friendly_grenade = 1000, 1500 ; more than the time left until the grenade bursts

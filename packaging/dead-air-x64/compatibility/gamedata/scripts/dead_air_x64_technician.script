@@ -67,7 +67,7 @@ local function when_ready(script)
 		local minutes = math.floor(soonest / 60)
 		local hours = math.floor(minutes / 60)
 		local name = thing and game.translate_string(system_ini():r_string_ex(thing:section(), "inv_name") or "") or ""
-		local drinks = npc:section() == "zat_a2_stalker_mechanic"
+		local drinks = npc:section() == system_ini():r_string("engine_repair_scripts", "drinks")
 		if minutes <= 1 then
 			return reply(9)
 		elseif hours < 1 then
@@ -119,7 +119,7 @@ local function complete(script)
 		local his = npc and npc:section() .. "_upgr"
 		if not his or not rules:line_exist(his, section) then return "" end
 		for info, tier in string.gmatch(rules:r_string_ex(his, section) or "", "%+([%w_]+_tier_(%d+))") do
-			local kit = "itm_repairkit_tier_" .. tier
+			local kit = system_ini():r_string("engine_repair_scripts", "kit") .. tier
 			if not has_alife_info(info) and system_ini():section_exist(kit) then return kit end
 		end
 		return ""
@@ -127,7 +127,7 @@ local function complete(script)
 
 	-- For the engine: what is to be known before an upgrade is installed.
 	script.install_note = script.install_note or function()
-		local keeps = axr_main.config:r_value("mm_options", "enable_mechanic_feature", 1, false) == true
+		local keeps = axr_main.config:r_value("mm_options", "enable_mechanic_feature", 1) == true
 		return keeps and "st_workshop_stays" or ""
 	end
 end

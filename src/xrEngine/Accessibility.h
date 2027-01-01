@@ -57,7 +57,7 @@ struct AccessibilityOptions
     float message_time{ 1.f };
 
     // The share of a sudden light that is left.
-    float flash() const { return calm_lights ? 0.25f : 1.f; }
+    float flash() const;
 };
 
 extern AccessibilityOptions g_accessibility;

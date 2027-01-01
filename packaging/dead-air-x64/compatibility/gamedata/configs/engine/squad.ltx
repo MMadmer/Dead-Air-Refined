@@ -1,0 +1,11 @@
+; How the people of one squad keep clear of each other and of a grenade.
+
+[engine_squad]
+update_ms = 1000               ; ms between two looks of a squad at its people, enemies and dangers
+covers_apart_m = 5             ; metres, the cover of another one is no nearer than this
+cover_claim_sqr_m = 2          ; metres squared: the other one keeps his while he is no more than so much farther from it
+detour_one_of = 2              ; one of so many may go round the enemy at once, at least 1
+throw_from_people_m = 5        ; metres, no grenade is thrown nearer to a man of the squad
+throw_from_covers_m = 5        ; metres, nor nearer to his cover
+grenade_danger_m = 10          ; metres around a grenade they run from
+grenade_danger_after_ms = 1000 ; ms after it has gone off that they still do

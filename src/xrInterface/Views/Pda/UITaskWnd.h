@@ -44,7 +44,7 @@ private:
     CUIStatic* m_step{}; // the words of the step
     shared_str m_task;
     float m_caption_width{}, m_step_gap{};
-    u32 m_hint_wait{500}, m_over{};
+    u32 m_hint_wait{}, m_over{};
     bool m_hinted{};
 };
 
@@ -58,19 +58,9 @@ public:
     ~CUITaskWnd() override;
 
     bool Init();
-    void ReloadTaskInfo();
     void DrawHint();
     void Switch_ShowMapLegend() const;
     void Show_TaskListWnd(bool status) const;
-
-    [[nodiscard]] bool IsTreasuresEnabled() const;
-    [[nodiscard]] bool IsQuestNpcsEnabled() const;
-    [[nodiscard]] bool IsSecondaryTasksEnabled() const;
-    [[nodiscard]] bool IsPrimaryObjectsEnabled() const;
-    void TreasuresEnabled(bool enable);
-    void QuestNpcsEnabled(bool enable);
-    void SecondaryTasksEnabled(bool enable);
-    void PrimaryObjectsEnabled(bool enable);
 
     // The stick moves the map while no sheet lies over it.
     [[nodiscard]] bool PointsFreely() const;
@@ -100,7 +90,6 @@ private:
 
     CUIXml m_xml;
     ui::Binder m_binder;
-    xr_vector<std::pair<shared_str, u16>> m_steps; // of the tasks, when the marks were last chosen
 
     CUIMapWnd* m_map{};
     CUIMapFilters* m_filters{};

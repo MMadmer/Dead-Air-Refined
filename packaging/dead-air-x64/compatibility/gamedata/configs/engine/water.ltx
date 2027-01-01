@@ -1,0 +1,128 @@
+; The water of a level as the engine works it out: where a point is in it, its rings and wakes, its waves. What a level's
+; water is made of is dead_air_x64_water.ltx.
+
+[engine_water]
+unmeasured_depth = 1.5        ; metres, of a sheet whose bed nothing has met
+depth = 0.05, 40              ; metres, the least and the most the waves are worked out by
+unspoken = pond, algae        ; the two materials of a level of which dead_air_x64_water.ltx says nothing
+
+; What the two materials are until a level has named its own.
+[engine_water_before_level]
+sigma_t = 0.30, 0.24, 0.87    ; extinction of red, green and blue, a metre
+body_r = 0.018, 0.029, 0.012  ; of the light is scattered back by the column
+scum = 0                      ; cover of the floating film, 0..1
+fetch_max = 500               ; metres of open water the wind has to work over at the most
+wave_damp = 1                 ; of the waves is left by what grows in the water
+
+; The same for each material. A line of a module in [water_profile_<name>] of dead_air_x64_water.ltx goes before the key of
+; its name here.
+[engine_water_material_clear]
+sigma_t = 0.35, 0.09, 0.15
+body_r = 0.004, 0.013, 0.012
+scum = 0.00
+fetch_max = 500
+wave_damp = 1.00
+
+[engine_water_material_pond]
+sigma_t = 0.30, 0.24, 0.87
+body_r = 0.018, 0.029, 0.012
+scum = 0.05
+fetch_max = 300
+wave_damp = 0.85
+
+[engine_water_material_swamp]
+sigma_t = 0.44, 1.05, 5.24
+body_r = 0.014, 0.010, 0.003
+scum = 0.35
+fetch_max = 40
+wave_damp = 0.35
+
+[engine_water_material_bog]
+sigma_t = 0.81, 2.81, 15.3
+body_r = 0.005, 0.002, 0.001
+scum = 0.55
+fetch_max = 20
+wave_damp = 0.20
+
+[engine_water_material_muddy]
+sigma_t = 0.53, 0.77, 2.31
+body_r = 0.065, 0.059, 0.024
+scum = 0.10
+fetch_max = 300
+wave_damp = 0.90
+
+[engine_water_material_algae]
+sigma_t = 0.37, 0.44, 1.55
+body_r = 0.036, 0.041, 0.015
+scum = 0.50
+fetch_max = 60
+wave_damp = 0.45
+
+; Whether a point is in the water: one ray goes up from it. All in metres.
+[engine_water_column]
+lift = 0.10                   ; the ray starts so much above the point: one on a floor would take that floor for a roof
+reach = 0.25                  ; past the sheet of the map: a sloped stream stands higher at the point than over its texel
+flush = 0.02                  ; a solid face this near under the water is a bank modelled flush with it, no roof
+remembered = 0.05             ; an answer stays good while who asks has not gone farther
+
+; What falls into the water.
+[engine_water_impacts]
+same_within = 0.25            ; seconds between two hits of one spot that are one ring
+same_place = 0.35             ; metres, the same
+plainly_seen = 0.30           ; of a ring's first height: one that still has more gives its place to no other
+blast_radius = 2.5            ; metres of a ring's reach, wider is a blast's
+blast_speed = 4.5             ; m/s a blast's ring runs at where no field of ripples carries it
+speed = 0.9                   ; m/s any other does
+fades = 60                    ; seconds
+thins = 1.5                   ; a metre of the ring's radius
+gone = 0.02                   ; of its first height
+; The dimple the field of ripples digs: a narrow one makes the hand-wide crests of a bullet's ring.
+dimple = 0.045                ; metres for each of the reach
+dimple_blast_over = 2         ; metres of the reach, past it only a blast comes
+dimple_blast = 0.08           ; metres more for each past that
+dimple_size = 0.04, 1         ; metres, the least and the most
+
+; The ground a blast has thrown a puddle out of.
+[engine_water_drains]
+dry = 6                       ; seconds, then the water seeps back
+fills_in = 90                 ; seconds without rain
+rain_from = 0.05              ; of the weather's rain, with more of it the rain fills it
+fills_by_least_rain = 0.030   ; of it a second
+fills_by_rain = 0.09          ; of it a second more in the heaviest rain
+
+; The feet in the water.
+[engine_water_wakes]
+narrowest = 0.02              ; metres of radius
+held = 0.05                   ; seconds since anyone said the foot, the wake is whole yet
+fades = 0.15                  ; seconds after that
+
+; The square of water round the eye whose ripples are simulated.
+[engine_water_ripples]
+size = 32                     ; metres
+speed = 0.6                   ; m/s the ring of an impact runs on at past its edge: the waves of half a metre that lead it
+
+[engine_water_sea]
+inertia = 3                   ; seconds: a gust that goes through raises no sea
+fetch_without_water = 120     ; metres of open water where the map has none
+least_fetch = 5               ; metres
+least_height = 0.0005         ; metres
+least_length = 0.06           ; metres of a wave
+; The waves are drawn anew when the weather has moved, not a gust: every new length shifts the crests.
+redrawn_by_wind = 0.20        ; of the wind they were drawn for
+redrawn_least_wind = 1        ; m/s that wind counts for at least
+redrawn_by_turn = 15          ; degrees of the heading
+
+[engine_water_waves]
+shortest = 0.10               ; metres: no pixel tells a shorter one
+next = 0.75                   ; of a wave's length is the next band's
+share = 0.5                   ; of the surface's mean square slope is in the waves, the rest is the width of the glint
+steepest = 0.8                ; the sum of all slopes: past it the sea would fold over
+; Where the waves of one band lie across the wind, by its spread; the first of every band, then the second...
+across = 1, -1, 0.45, -0.45, 0.8, -0.8, 0.2, -0.2
+spread = 0.35                 ; radians off the wind, of the longest band
+spread_by_band = 0.10         ; radians more for each shorter one
+
+; Which of a level's liquid faces are water: those something is drawn over.
+[engine_water_drawn]
+level = 0.7071                ; the y of a face's normal: a steeper one is a wall's or a fall's, and nothing floats on it
+slack = 0.1                   ; metres the surface drawn may be off its collision

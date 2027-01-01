@@ -7,6 +7,7 @@
 
 #include "xrCore/xrCore.h"
 #include "xrCore/FixedVector.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <cmath>
@@ -46,6 +47,15 @@ struct RoadPose
     float distance_to(const RoadPose& other) const { return std::hypot(other.x - x, other.z - z); }
 };
 
+// configs\engine\vehicle_ways.ltx.
+struct VehicleHold
+{
+    float balls;
+
+    void Read(const Tuning::Section& in) { in(balls, "balls"); }
+};
+inline const Tuning::Table<VehicleHold> g_vehicle_hold{"engine_vehicle_way_body"};
+
 // Balls in a row along its axis that hold the body: from above it is never wider than they are.
 struct VehicleBalls
 {
@@ -55,7 +65,7 @@ struct VehicleBalls
 inline VehicleBalls balls_of(const Vehicle& vehicle)
 {
     VehicleBalls balls;
-    const u32 count = std::clamp(u32(std::ceil(vehicle.length / vehicle.width * 1.25f)), 1u, 8u);
+    const u32 count = std::clamp(u32(std::ceil(vehicle.length / vehicle.width * g_vehicle_hold->balls)), 1u, 8u);
     const float part = vehicle.length / float(count);
     for (u32 i = 0; i < count; ++i)
         balls.ahead.push_back((float(i) + .5f) * part - vehicle.behind);

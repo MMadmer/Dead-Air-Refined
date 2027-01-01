@@ -255,6 +255,13 @@ void CEnvAmbient::load(
         Msg("! Invalid '%s' in env-section '%s'", #C, identifier); \
     }
 
+CEnvDescriptor::CEnvDescriptor(shared_str const& identifier) : m_identifier(identifier)
+{
+    const env::WeatherFrame before = env::NoWeather();
+    far_plane = before.far_plane;
+    fog_distance = before.fog_distance;
+}
+
 void CEnvDescriptor::load(env::Weather& weather, const CInifile& config, pcstr section /*= nullptr*/)
 {
     const bool old_style               = section;

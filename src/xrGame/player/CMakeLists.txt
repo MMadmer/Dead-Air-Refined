@@ -77,6 +77,7 @@ xray_game_module(xrGamePlayer
     BodyMotion.cpp
     BodyClips.h
     BodyMotion.h
+    MouseTurn.h
     ObstacleMotion.cpp
     ObstacleMotion.h
     ObstacleSearch.cpp
@@ -99,6 +100,7 @@ xray_game_module(xrGamePlayer
     PhraseScript.cpp
     PlayerCommand.cpp
     PlayerCommand.h
+    PlayerData.h
     PlayerMovement.cpp
     PlayerMovement.h
     PostprocessAnimator.cpp

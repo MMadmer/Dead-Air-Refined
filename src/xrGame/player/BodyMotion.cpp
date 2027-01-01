@@ -4,25 +4,34 @@
 
 #include "player/BodyMotion.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 
 namespace
 {
+// configs\engine\body_motions.ltx
+struct BodyMotionData
+{
+    float foot_aside;
+
+    void Read(const Tuning::Section& in) { in(foot_aside, "foot_aside"); }
+};
+const Tuning::Table<BodyMotionData> g_body_motion{"engine_body_motion"};
+
 struct RowInfo
 {
     pcstr name;
-    float otherwise;
-    bool needed;
+    bool needed{};
+    float stands_aside{}; // of who stands still: to the right, in places of a foot
 };
 
-constexpr RowInfo rows[]{{"travel", 0.f, true}, {"rise", 0.f, false}, {"stage", 0.f, false}, {"eye_turn", 0.f, false},
-    {"eye_height", 0.f, true}, {"eye_way", 0.f, true}, {"eye_aside", 0.f, false}, {"eye_bank", 0.f, false},
-    {"hips_turn", 0.f, false}, {"hips_height", 0.f, true}, {"hips_way", 0.f, true}, {"hips_aside", 0.f, false},
-    {"hips_bank", 0.f, false}, {"hips_yaw", 0.f, false}, {"curl", 0.f, false}, {"back_twist", 0.f, false},
-    {"head_nod", 0.f, false}, {"left_foot_height", 0.f, true}, {"left_foot_way", 0.f, true}, {"left_foot_aside", -0.11f, false},
-    {"left_foot_turn", 0.f, false}, {"right_foot_height", 0.f, true}, {"right_foot_way", 0.f, true}, {"right_foot_aside", 0.11f, false},
-    {"right_foot_turn", 0.f, false}, {"left_hand_aside", 0.f, false}, {"left_hand_height", 0.f, false}, {"left_hand_way", 0.f, false},
-    {"right_hand_aside", 0.f, false}, {"right_hand_height", 0.f, false}, {"right_hand_way", 0.f, false}};
+constexpr RowInfo rows[]{{"travel", true}, {"rise"}, {"stage"}, {"eye_turn"}, {"eye_height", true}, {"eye_way", true},
+    {"eye_aside"}, {"eye_bank"}, {"hips_turn"}, {"hips_height", true}, {"hips_way", true}, {"hips_aside"}, {"hips_bank"},
+    {"hips_yaw"}, {"curl"}, {"back_twist"}, {"head_nod"}, {"left_foot_height", true}, {"left_foot_way", true},
+    {"left_foot_aside", false, -1.f}, {"left_foot_turn"}, {"right_foot_height", true}, {"right_foot_way", true},
+    {"right_foot_aside", false, 1.f}, {"right_foot_turn"}, {"left_hand_aside"}, {"left_hand_height"}, {"left_hand_way"},
+    {"right_hand_aside"}, {"right_hand_height"}, {"right_hand_way"}};
 static_assert(std::size(rows) == BodyMotion::Rows);
 
 bool read_keys(const CInifile& settings, pcstr section, pcstr row, xr_vector<float>& values)
@@ -125,7 +134,7 @@ float BodyMotion::Value(Row row, const Span& at) const
 {
     const Curve& curve = m_rows[row];
     if (curve.values.empty())
-        return rows[row].otherwise;
+        return rows[row].stands_aside * g_body_motion->foot_aside;
     const float from = curve.values[at.key], way = curve.values[at.key + 1] - from;
     const float leaves = curve.slopes[at.key] * at.length, comes = curve.slopes[at.key + 1] * at.length;
     const float s = at.share;

@@ -4,6 +4,7 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "Common/object_broker.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
 
@@ -18,6 +19,23 @@
 #include "xrUICore/XML/UIXmlInitBase.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 
+namespace
+{
+// configs\engine\tutorials.ltx
+struct TutorialFilm
+{
+    float wide_stretch;
+    Fvector left, right;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(wide_stretch, "wide_stretch");
+        in(left, "left");
+        in(right, "right");
+    }
+};
+const Tuning::Table<TutorialFilm> g_tutorial_film{"engine_tutorials_film"};
+} // namespace
 
 //-----------------------------------------------------------------------------
 // Tutorial Item
@@ -89,7 +107,7 @@ void CUISequenceVideoItem::Load(CUIXml* xml, int idx)
         wnd_size.x = UI_BASE_WIDTH;
         wnd_size.y = texture_coords.height() * kw_image;
         if (is_16_9)
-            wnd_size.y *= 1.2f;
+            wnd_size.y *= g_tutorial_film->wide_stretch;
 
         m_wnd->SetWndSize(wnd_size);
     }
@@ -159,8 +177,8 @@ void CUISequenceVideoItem::Update()
             {
                 if (m_sound[1]._handle())
                 {
-                    m_sound[0].play_at_pos(nullptr, Fvector().set(-0.5f, 0.f, 0.3f), sm_2D);
-                    m_sound[1].play_at_pos(nullptr, Fvector().set(+0.5f, 0.f, 0.3f), sm_2D);
+                    m_sound[0].play_at_pos(nullptr, g_tutorial_film->left, sm_2D);
+                    m_sound[1].play_at_pos(nullptr, g_tutorial_film->right, sm_2D);
                 }
                 else
                 {
@@ -200,16 +218,16 @@ void CUISequenceVideoItem::OnKeyboardPress(int)
 void CUISequenceVideoItem::Start()
 {
     inherited::Start();
-    m_flags.set(etiStoredPauseState, Device.Paused());
 
-    if (m_flags.test(etiNeedPauseOn) && !m_flags.test(etiStoredPauseState))
-        Device.Pause(TRUE, TRUE, TRUE, "videoitem_start");
+    const bool stands = Device.Paused();
+    if (m_flags.test(etiNeedPauseOn) && !stands)
+        Device.Pause(true, true, true, "tutorial item", this);
 
-    if (m_flags.test(etiNeedPauseOff) && m_flags.test(etiStoredPauseState))
-        Device.Pause(FALSE, TRUE, TRUE, "videoitem_start");
+    if (m_flags.test(etiNeedPauseOff) && stands)
+        Device.Run(true, true, "tutorial item", this);
 
     if (m_flags.test(etiNeedPauseSound))
-        Device.Pause(TRUE, FALSE, TRUE, "videoitem_start");
+        Device.Pause(true, false, true, "tutorial item", this);
 
     m_flags.set(etiPlaying, TRUE);
     m_flags.set(etiNeedStart, TRUE);
@@ -244,14 +262,7 @@ bool CUISequenceVideoItem::Stop(bool bForce)
         channel.stop();
     m_texture->ResetTexture();
 
-    if (m_flags.test(etiNeedPauseOn) && !m_flags.test(etiStoredPauseState))
-        Device.Pause(FALSE, TRUE, TRUE, "videoitem_stop");
-
-    if (m_flags.test(etiNeedPauseOff) && m_flags.test(etiStoredPauseState))
-        Device.Pause(TRUE, TRUE, TRUE, "videoitem_stop");
-
-    if (m_flags.test(etiNeedPauseSound))
-        Device.Pause(FALSE, FALSE, TRUE, "videoitem_stop");
+    leave_the_clock();
 
     inherited::Stop();
     return true;

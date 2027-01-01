@@ -1531,8 +1531,8 @@ COLOUR_ORDER = ['c_young', 'c_summer', 'c_autumn_a', 'c_autumn_b', 'c_dead', 'c_
 # trees' by up to young_lead days (AAA_TREES.md 7: sub-canopy juveniles about 8 days ahead), its marcescence is its
 # species' share scaled by its youth, and it bears 1 - y of its flowers, fruit and cones (the engine's); red_community:
 # the community of the Red Forest's pines (a red kind draws from it; the engine knows no name of its own).
-POLICY = [('min_scale', 0.05), ('young_h0', 4), ('young_h1', 10),
-          ('young_lead', 8), ('red_community', 'red_forest'),
+# (The amounts of the policy stand in [engine_trees] of configs\engine\trees.ltx.)
+POLICY = [('red_community', 'red_forest'),
           ('wet_ground', 'wet_meadow, sedge_marsh, reed_bed, wet_margin, cattail_bed'),
           ('wet_species', 'aln_glu, sal_alb, sal_fra, bet_pub, pop_nig, pop_alb, fra_exc'), ('wet_pull', 5)]
 
@@ -1661,7 +1661,7 @@ def main():
     for n, (name, shares) in enumerate(COMMUNITIES.items(), 1):
         sp = ['%s:%g' % (k, v) for k, v in sorted(shares.items(), key=lambda kv: -kv[1]) if v > 0]
         out += ['[tree_community_%d]' % n, 'name = %s' % name, 'species = %s' % ', '.join(sp), '']
-    out += ['[tree_policy]'] + ['%s = %s' % (k, fmt(v)) for k, v in POLICY] + ['']
+    out += ['[tree_policy]', '; The amounts stand in [engine_trees] of configs\\engine\\trees.ltx. A line of a module with the same key goes before them.'] + ['%s = %s' % (k, fmt(v)) for k, v in POLICY] + ['']
     out += ['[tree_levels]'] + ['%s = %s' % kv for kv in sorted(LEVEL_COMM.items())] + ['']
     out += ['[tree_kinds]'] + kinds + ['', '[tree_trunks]'] + trunk_lines() + ['', '[tree_families]'] + fams + ['']
     text = '\r\n'.join(out)

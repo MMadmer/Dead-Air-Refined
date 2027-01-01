@@ -19,9 +19,36 @@
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/IGame_Level.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
+struct FlyingThingsRules
+{
+    float reach, radius, lightest, heaviest;
+    u32 count, rests, holds, between_raises, between_throws, longest;
+    float height, raise_speed, throw_speed, damage, blow_from;
+    void Read(const Tuning::Section& in)
+    {
+        in(reach, "reach");
+        in(radius, "radius");
+        in(lightest, "lightest");
+        in(heaviest, "heaviest");
+        in(count, "count");
+        in(rests, "rests");
+        in(holds, "holds");
+        in(between_raises, "between_raises");
+        in(between_throws, "between_throws");
+        in(longest, "longest");
+        in(height, "height");
+        in(raise_speed, "raise_speed");
+        in(throw_speed, "throw_speed", 0.01f);
+        in(damage, "damage");
+        in(blow_from, "blow_from");
+    }
+};
+const Tuning::Table<FlyingThingsRules> g_flying_things{"engine_flying_things"};
+
 // The first blow a thrown thing deals is worth so much, whatever the thing is.
 struct ThrownBlow final : ICollisionHitCallback
 {
@@ -33,7 +60,7 @@ struct ThrownBlow final : ICollisionHitCallback
     void call(IPhysicsShellHolder* /*struck*/, float min_cs, float /*max_cs*/, float& cs, float& hl,
         ICollisionDamageInfo* info) override
     {
-        if (cs > min_cs * 0.5f)
+        if (cs > min_cs * g_flying_things->blow_from)
             hl = damage;
         if (info)
             info->SetInitiated();
@@ -45,20 +72,23 @@ struct ThrownBlow final : ICollisionHitCallback
 
 void FlyingThings::load(pcstr section)
 {
-    m_reach = pSettings->read_if_exists<float>(section, "Tele_Distance", 50.f);
-    m_radius = pSettings->read_if_exists<float>(section, "Tele_Find_Radius", 10.f);
-    m_lightest = pSettings->read_if_exists<float>(section, "Tele_Object_Min_Mass", 40.f);
-    m_heaviest = pSettings->read_if_exists<float>(section, "Tele_Object_Max_Mass", 500.f);
-    m_most = pSettings->read_if_exists<u32>(section, "Tele_Object_Count", 10);
-    m_rests = pSettings->read_if_exists<u32>(section, "Tele_Wait_Time", 3000);
-    m_holds = pSettings->read_if_exists<u32>(section, "Tele_Hold_Time", 3000);
-    m_between_raises = pSettings->read_if_exists<u32>(section, "Tele_Delay_Between_Objects_Raise_Time", 500);
-    m_between_throws = pSettings->read_if_exists<u32>(section, "Tele_Delay_Between_Objects_Time", 500);
-    m_longest = pSettings->read_if_exists<u32>(section, "Tele_Time_Object_Keep", 10000);
-    m_height = pSettings->read_if_exists<float>(section, "Tele_Object_Height", 10.f);
-    m_raise_speed = pSettings->read_if_exists<float>(section, "Tele_Raise_Speed", 3.f);
-    m_throw_speed = pSettings->read_if_exists<float>(section, "Tele_Fly_Velocity", 30.f);
-    m_damage = pSettings->read_if_exists<float>(section, "Tele_Collision_Damage", 0.5f);
+    m_reach = pSettings->read_if_exists<float>(section, "Tele_Distance", g_flying_things->reach);
+    m_radius = pSettings->read_if_exists<float>(section, "Tele_Find_Radius", g_flying_things->radius);
+    m_lightest = pSettings->read_if_exists<float>(section, "Tele_Object_Min_Mass", g_flying_things->lightest);
+    m_heaviest = pSettings->read_if_exists<float>(section, "Tele_Object_Max_Mass", g_flying_things->heaviest);
+    m_most = pSettings->read_if_exists<u32>(section, "Tele_Object_Count", g_flying_things->count);
+    m_rests = pSettings->read_if_exists<u32>(section, "Tele_Wait_Time", g_flying_things->rests);
+    m_holds = pSettings->read_if_exists<u32>(section, "Tele_Hold_Time", g_flying_things->holds);
+    m_between_raises =
+        pSettings->read_if_exists<u32>(
+            section, "Tele_Delay_Between_Objects_Raise_Time", g_flying_things->between_raises);
+    m_between_throws =
+        pSettings->read_if_exists<u32>(section, "Tele_Delay_Between_Objects_Time", g_flying_things->between_throws);
+    m_longest = pSettings->read_if_exists<u32>(section, "Tele_Time_Object_Keep", g_flying_things->longest);
+    m_height = pSettings->read_if_exists<float>(section, "Tele_Object_Height", g_flying_things->height);
+    m_raise_speed = pSettings->read_if_exists<float>(section, "Tele_Raise_Speed", g_flying_things->raise_speed);
+    m_throw_speed = pSettings->read_if_exists<float>(section, "Tele_Fly_Velocity", g_flying_things->throw_speed);
+    m_damage = pSettings->read_if_exists<float>(section, "Tele_Collision_Damage", g_flying_things->damage);
     m_hold_sound.create(pSettings->r_string(section, "sound_tele_hold"), st_Effect, SOUND_TYPE_WORLD);
     m_throw_sound.create(pSettings->r_string(section, "sound_tele_throw"), st_Effect, SOUND_TYPE_WORLD);
 }

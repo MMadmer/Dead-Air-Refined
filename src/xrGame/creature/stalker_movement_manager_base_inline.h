@@ -29,11 +29,6 @@ IC void stalker_movement_manager_base::set_desired_direction(Fvector const* dire
     m_target.desired_direction(direction);
 }
 
-IC void stalker_movement_manager_base::add_velocity(int mask, float linear, float compute_angular)
-{
-    add_velocity(mask, linear, compute_angular, compute_angular);
-}
-
 IC bool stalker_movement_manager_base::turn_in_place() const
 {
     return (!path_completed() && fis_zero(speed()) &&

@@ -27,7 +27,7 @@ struct SearchSquad;
 
 struct NpcState
 {
-    const Profile* profile{}; // cached, re-resolved when the community index changes
+    const Profile* profile{}; // cached, re-resolved when his community or his rank changes
     u16 squad_id{u16(-1)}; // sim squad (m_group_id) or own id
     u8 band{}; // rank band 1..4
     bool has_radio{}; // rolled once per lifetime (Traits)
@@ -43,7 +43,7 @@ struct NpcState
     CAI_Stalker* owner{};
     u16 id{u16(-1)};
     int community{-1}; // community index the profile was resolved for
-    int rank{}; // rank value at resolution (the real rating)
+    int rank{}; // and the rank value
     u32 squad_check_time{};
     float pre_us{}; // time of this update's pre-memory hook, for p_max_us
     // Level of detail, judged at the start of each update: beyond [ai_config] lod_near_m of the player's camera, and
@@ -56,9 +56,8 @@ struct NpcState
 struct SquadState // keyed by sim squad id, level lifetime
 {
     u16 id{};
-    u16 commander{u16(-1)}; // engine order: lowest id alive
     u8 community{};
-    u16 leader{u16(-1)}; // highest band alive; orders, radio bonus, leader death
+    u16 leader{u16(-1)}; // LeaderChoice of `members`, made anew with every change of them and every step of the squad
     xr_vector<u16> members; // online alive stalkers of the squad
     CommsSquad* comms{};
     TacticsSquad* tactics{};
@@ -76,7 +75,7 @@ SquadState* squad_of(const CAI_Stalker& npc);
 // The community the profile was resolved for, the column of the statistics; -1 without state and for whoever is no NPC.
 int community_of(const CAI_Stalker& npc);
 int community_of(const IGameObject* object);
-// AI leader of a squad (C22): the alive member with the highest band; ties by rank value, then engine order.
+// AI leader of a squad: the choice of LeaderChoice (da_ai_profile.h) among the members who are online and alive.
 bool is_leader(const CAI_Stalker& npc);
 // Per-squad step, at most every [ai_config] squad_tick_ms; called from da_ai_post_memory.
 void squad_tick(CAI_Stalker& npc);
@@ -91,7 +90,7 @@ namespace Registry
 NpcState* add(CAI_Stalker& npc);
 void remove(CAI_Stalker& npc);
 void died(CAI_Stalker& npc);
-// Re-reads the sim squad and the community every [ai_config] squad_refresh_ms.
+// Re-reads the sim squad, the community and the rank every [ai_config] squad_refresh_ms.
 void refresh(CAI_Stalker& npc);
 void clear();
 } // namespace Registry

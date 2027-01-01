@@ -36,7 +36,6 @@ bool CExplosiveRocket::net_Spawn(CSE_Abstract* DC)
     BoundingBox().getsize(box);
     float max_size = _max(_max(box.x, box.y), box.z);
     box.set(max_size, max_size, max_size);
-    box.mul(3.f);
     CExplosive::SetExplosionSize(box);
     return result;
 }

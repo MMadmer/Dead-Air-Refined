@@ -6,6 +6,7 @@
 #pragma once
 
 #include "xrCore/xrCore.h"
+#include "xrCore/Tuning.h"
 #include "Common/world/ObjectHandle.h"
 
 #include <optional>
@@ -16,6 +17,36 @@ namespace combat
 {
 enum class Outcome : u8;
 }
+
+// configs\engine\script_bullets.ltx
+struct ScriptBulletNumbers
+{
+    float speed, power, impulse, distance;
+    Fvector2 speed_within, power_within, impulse_within, distance_within, air_resistance_within;
+    float spread_most;
+    u32 bullets_most;
+    float of_one, of_all;
+    u32 told_a_frame;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(speed, "speed");
+        in(power, "power");
+        in(impulse, "impulse");
+        in(distance, "distance");
+        in(speed_within, "speed_within", 0.1f, 1e5f);
+        in(power_within, "power_within", 0.f, 1e5f);
+        in(impulse_within, "impulse_within", 0.f, 1e6f);
+        in(distance_within, "distance_within", 0.1f, 1e5f);
+        in(air_resistance_within, "air_resistance_within", 0.f, 1e3f);
+        in(spread_most, "spread_most", 0.f, 180.f);
+        in(bullets_most, "bullets_most", 1, 256);
+        in(of_one, "of_one", 0.f);
+        in(of_all, "of_all", 0.f);
+        in(told_a_frame, "told_a_frame");
+    }
+};
+inline const Tuning::Table<ScriptBulletNumbers> g_script_bullets{"engine_script_bullets"};
 
 // So much a second, and never more at once than a second gives.
 class Allowance
@@ -45,17 +76,15 @@ struct ScriptShot
     shared_str ammo;
     ObjectHandle owner;
     u16 weapon{ObjectHandle::no_id}; // none: the owner himself
-    float speed{800.f}; // m/s
-    float power{0.5f};
-    float impulse{50.f};
-    float distance{300.f};
+    float speed{g_script_bullets->speed}; // m/s
+    float power{g_script_bullets->power};
+    float impulse{g_script_bullets->impulse};
+    float distance{g_script_bullets->distance};
     float air_resistance{1.f};
     float spread{}; // degrees
     u32 count{}; // 0: as many as the round holds
     std::optional<bool> tracer;
 
-    static constexpr u32 most_bullets = 32;
-    static constexpr float widest_spread = 45.f;
     void confine();
 };
 
@@ -87,12 +116,8 @@ private:
         u32 number;
     };
 
-    static constexpr float of_one = 100.f; // bullets a second
-    static constexpr float of_all = 300.f;
-    static constexpr u32 told_a_frame = 64;
-
     xr_vector<Shooter> m_shooters;
-    Allowance m_all{of_all};
+    Allowance m_all{g_script_bullets->of_all};
     xr_vector<Waiting> m_waiting;
     RandomStream m_random;
     u32 m_last{};

@@ -91,8 +91,8 @@ Moment asked(const Moment& shown, const Rule& speed, const Rule& turn)
     for (u32 i = 0; i <= 100; ++i)
     {
         const float now = float(i) * tick;
-        for (size_t at = 0; at < pose_search::way_times.size(); ++at)
-            if (std::fabs(pose_search::way_times[at] - now) < 0.5f * tick)
+        for (size_t at = 0; at < pose_search::way_count; ++at)
+            if (std::fabs(pose_search::g_way_ahead->times[at] - now) < 0.5f * tick)
                 moment.way[at] = body;
         body = pose_search::after(body, {0.f, speed(now) * tick, turn(now) * tick});
     }

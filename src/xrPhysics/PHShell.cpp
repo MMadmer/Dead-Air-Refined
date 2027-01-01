@@ -24,6 +24,24 @@
 #include <algorithm>
 #include <ranges>
 
+namespace
+{
+// A part that is cut off (configs\engine\breaking.ltx).
+struct CutPart
+{
+    float thinnest, density, lightest, whole_form;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(thinnest, "thinnest", 0.001f);
+        in(density, "density", 0.f);
+        in(lightest, "lightest", 0.001f);
+        in(whole_form, "whole_form", 0.f);
+    }
+};
+const Tuning::Table<CutPart> g_cut_off{"engine_cut_off"};
+} // namespace
+
 CPHShell::~CPHShell()
 {
     m_pKinematics = nullptr;
@@ -495,7 +513,7 @@ static bool is_end(const IBoneData& bone)
 
 CPHElement* CPHShell::add_end(const IBoneData& bone, const Fbox& form)
 {
-    constexpr float thinnest = 0.015f, density = 700.f, lightest = 0.05f;
+    const float thinnest = g_cut_off->thinnest;
     auto* const element = static_cast<CPHElement*>(P_create_Element());
     element->m_SelfID = bone.GetSelfID();
     const u16 material = bone.get_game_mtl_idx();
@@ -506,7 +524,7 @@ CPHElement* CPHShell::add_end(const IBoneData& bone, const Fbox& form)
     box.m_halfsize.max(Fvector{thinnest, thinnest, thinnest});
     element->add_Box(box);
     element->last_shape()->set_bone(element->m_SelfID);
-    element->setMass(std::max(density * element->getVolume(), lightest));
+    element->setMass(std::max(g_cut_off->density * element->getVolume(), g_cut_off->lightest));
     // What is so light would be pressed through the ground by a body that lies on it.
     element->set_contact_rules({.alone = true});
     add_Element(element);
@@ -804,7 +822,7 @@ void CPHShell::set_DynamicLimits(float l_limit, float w_limit)
         it->set_DynamicLimits(l_limit, w_limit);
 }
 
-void CPHShell::set_DynamicScales(float l_scale /* =default_l_scale */, float w_scale /* =default_w_scale */)
+void CPHShell::set_DynamicScales(float l_scale, float w_scale)
 {
     for (auto& it : elements)
         it->set_DynamicScales(l_scale, w_scale);
@@ -1056,7 +1074,7 @@ bool CPHShell::CutOff(const u16 bone, const Fbox& form, const u16 number)
             self(self, one.GetChild(i));
     };
     collect(collect, data);
-    const float most = 2.f * element->getVolume();
+    const float most = g_cut_off->whole_form * element->getVolume();
     xr_vector<IPhysicsGeometry*> gone;
     for (u16 i = 0; i < of->numberOfGeoms(); ++i)
         if (CPHElementShape* const shape = of->Shape(i);
@@ -1114,12 +1132,12 @@ void CPHShell::SetJointRootGeom(CPhysicsElement* root_e, CPhysicsJoint* J)
     j->RootShape() = e->Shape(f_holder->LastFracture().m_start_geom_num);
 }
 
-void CPHShell::set_ApplyByGravity(bool flag)
+void CPHShell::set_ApplyByGravity(bool flag, const void* by)
 {
     auto i = elements.begin();
     auto e = elements.end();
     for (; i != e; ++i)
-        (*i)->set_ApplyByGravity(flag);
+        (*i)->set_ApplyByGravity(flag, by);
 }
 
 bool CPHShell::get_ApplyByGravity()

@@ -19,6 +19,7 @@
 #include "xrNav/SurfaceSpace.h"
 #include "xrNav/SurfaceTile.h"
 #include "xrNav/TileStore.h"
+#include "xrCore/Tuning.h"
 
 // ---- The ground ----
 
@@ -40,13 +41,42 @@ bool CCrawlerFloor::go_straight(const u32 from_node, const Fvector& from, const 
 
 namespace
 {
-constexpr Nav::Patience NoWayUpRests{.failures = 1, .rest = 5000, .of_the_question = true};
-constexpr u32 LookAgainForWayUp = 1000; // ms
-constexpr u32 WaitsForRoom = 2000;
+// configs\engine\creature_drives.ltx
+struct ClimbWayData
+{
+    u32 rests_for;      // ms
+    u32 looks_again;    // ms
+    u32 waits_for_room; // ms
+    float others_for;   // seconds
+    float looks_ahead;  // seconds
+    u32 tries;
+    float steep;
+    float same_within;
+    float stands_under;
+    float held_back;
+    float ground_from; // the cosine of a slope
+
+    void Read(const Tuning::Section& in)
+    {
+        in(rests_for, "rests_for");
+        in(looks_again, "looks_again");
+        in(waits_for_room, "waits_for_room");
+        in(others_for, "others_for", EPS_L);
+        in(looks_ahead, "looks_ahead");
+        in(tries, "tries");
+        in(steep, "steep");
+        in(same_within, "same_within");
+        in(stands_under, "stands_under");
+        in(held_back, "held_back", 1.f);
+        in(ground_from, "ground_from");
+    }
+};
+const Tuning::Table<ClimbWayData> g_climb_way{"engine_drives_climb_way"};
 } // namespace
 
 CSurfaceRoute::CSurfaceRoute(const CRestrictedObject* restrictions)
-    : Agent(GameFrame::paths, NoWayUpRests), m_restrictions(restrictions), m_floor(restrictions), m_pursuit(LookAgainForWayUp)
+    : Agent(GameFrame::paths, {.failures = 1, .rest = g_climb_way->rests_for, .of_the_question = true}),
+      m_restrictions(restrictions), m_floor(restrictions), m_pursuit(g_climb_way->looks_again)
 {
 }
 
@@ -104,9 +134,6 @@ std::optional<MotionTarget> CSurfaceRoute::step(const Fvector& from, const float
 
 void CSurfaceRoute::pass_others(const Fvector& from, const Fvector& velocity, const float distance, MotionTarget& target)
 {
-    constexpr float horizon = 2.f, looks_ahead = .5f; // seconds
-    constexpr u32 tries = 5;
-
     const Fvector way = Fvector().sub(target.point, from);
     const float length = way.magnitude();
     if (length < EPS_L || distance < EPS_L || target.speed < EPS_L)
@@ -115,11 +142,11 @@ void CSurfaceRoute::pass_others(const Fvector& from, const Fvector& velocity, co
     m_velocity = wanted;
     // Nobody steps aside in the air or on an edge.
     const bool goes = target.mode == Locomotion::Walk || target.mode == Locomotion::Surface;
-    if (!goes || std::abs(way.dotproduct(target.up)) > .3f * length)
+    if (!goes || std::abs(way.dotproduct(target.up)) > g_climb_way->steep * length)
         return;
 
     const Nav::Traveller self{from, velocity, m_space->radius()};
-    Nav::Avoidance avoidance(self, horizon, target.speed, &target.up);
+    Nav::Avoidance avoidance(self, g_climb_way->others_for, target.speed, &target.up);
     m_among_others.mind_others(avoidance, self, target.up, m_pursuit.goal());
     const auto go_by = [&](const Fvector& another) {
         target.point.mad(from, another, std::min(length, distance) / target.speed);
@@ -127,39 +154,39 @@ void CSurfaceRoute::pass_others(const Fvector& from, const Fvector& velocity, co
         target.last = false;
         m_velocity = another;
     };
-    for (u32 i = 0; i < tries; ++i)
+    for (u32 i = 0; i < g_climb_way->tries; ++i)
     {
         const Fvector another = avoidance.velocity(wanted);
-        if (another.similar(wanted, target.speed * .05f))
+        if (another.similar(wanted, target.speed * g_climb_way->same_within))
         {
             m_waits_since.reset();
             return;
         }
         const float pace = another.magnitude();
-        if (pace < target.speed * .01f)
+        if (pace < target.speed * g_climb_way->stands_under)
             break;
-        if (is_open(from, Fvector().mad(from, another, looks_ahead), target.up))
+        if (is_open(from, Fvector().mad(from, another, g_climb_way->looks_ahead), target.up))
         {
             go_by(another);
             return;
         }
-        avoidance.hold_back(Fvector().mul(another, 1.f / pace), pace / 4.f);
+        avoidance.hold_back(Fvector().mul(another, 1.f / pace), pace / g_climb_way->held_back);
     }
     // There is no room to pass: it lets the others by, but does not wait for ever for one who waits as well.
     if (!m_waits_since)
         m_waits_since = Device.dwTimeGlobal;
-    if (Device.dwTimeGlobal - *m_waits_since < WaitsForRoom)
+    if (Device.dwTimeGlobal - *m_waits_since < g_climb_way->waits_for_room)
         go_by({});
 }
 
 bool CSurfaceRoute::is_open(const Fvector& from, const Fvector& to, const Fvector& up)
 {
-    constexpr float floor = .7f; // of the cosine
     const float near_ground = m_space->grid().cell / 2.f;
     const u32 here = m_floor.node_under(from), there = m_floor.node_under(to);
     if (there != Nav::SurfaceFloor::None && !m_floor.is_open_above(there))
         return false;
-    if (up.y > floor && here != Nav::SurfaceFloor::None && std::abs(m_floor.height(here, from) - from.y) < near_ground)
+    if (up.y > g_climb_way->ground_from && here != Nav::SurfaceFloor::None &&
+        std::abs(m_floor.height(here, from) - from.y) < near_ground)
     {
         if (there == Nav::SurfaceFloor::None)
             return false;

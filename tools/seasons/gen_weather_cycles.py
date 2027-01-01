@@ -162,7 +162,9 @@ def rain_steady(items, night=False):
         put(kv, 'fog_distance', '%.6f' % min(fd * 2.5, 900.0))
         fp = floats(get(kv, 'far_plane') or '200')[0]
         put(kv, 'far_plane', '%.6f' % max(fp, min(fd * 2.5, 900.0)))
-        put(kv, 'fog_density', '0.900000')
+        # (People see by it: the nights keep the density of the base game's.)
+        if not night:
+            put(kv, 'fog_density', '0.900000')
         scale(kv, 'hemisphere_color', 1.2)
         scale(kv, 'sky_color', 1.05)
         put(kv, 'rain_density', '0.600000')
@@ -188,7 +190,8 @@ def snow(items, night=False):
         scale(kv, 'hemisphere_color', list(SNOW_TINT))
         fd = floats(get(kv, 'fog_distance') or '800')[0]
         put(kv, 'fog_distance', '%.6f' % min(fd * 0.75, 700.0))
-        put(kv, 'fog_density', '0.950000')
+        if not night:
+            put(kv, 'fog_density', '0.950000')
         put(kv, 'rain_density', '0.500000')
         put(kv, 'rain_color', '0.850000, 0.870000, 0.900000')
         put(kv, 'thunderbolt_collection', '')

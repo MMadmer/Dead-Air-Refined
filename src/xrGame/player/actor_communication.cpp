@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "player/Actor.h"
+#include "xrCore/Tuning.h"
 #include "object/Level.h"
 #include "player/PhraseDialog.h"
 #include "object/relation_registry.h"
@@ -34,6 +35,15 @@
 
 namespace
 {
+// configs\engine\dialogs.ltx
+struct UsualDialogsData
+{
+    shared_str gives_back;
+
+    void Read(const Tuning::Section& in) { in(gives_back, "gives_back"); }
+};
+const Tuning::Table<UsualDialogsData> g_usual_dialogs{"engine_dialogs"};
+
 // XMS/NQ: quest topics for this partner. Lua `xms.dialogs_for(partner, actor)`
 // returns an array of dialog ids; nothing here runs unless a module is mounted
 // AND the runtime defined the function (raw lookups - no autoload, no logs).
@@ -200,7 +210,7 @@ void CActor::UpdateAvailableDialogs(CPhraseDialogManager* partner)
         AddAvailableDialog(dialog, partner);
 
     // Who has taken a thing to mend gives it back, be the topic among his own or not; its condition knows who has.
-    if (const shared_str kept_things{"dm_tech_repair"}; dialog_definitions().find(kept_things))
+    if (const shared_str& kept_things = g_usual_dialogs->gives_back; dialog_definitions().find(kept_things))
         AddAvailableDialog(kept_things, partner);
 
     // XMS/NQ quest topics of this partner

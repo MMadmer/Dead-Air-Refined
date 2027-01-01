@@ -1,0 +1,23 @@
+; How creatures on their feet follow a way: what every one of them has in common. Speeds, turns and gaits are their own.
+
+[engine_movement]
+no_way_rest = 2000            ; milliseconds after a search in vain before a creature looks for a way again
+visits_at_once = 2048         ; places of the level a search may look at within the frame it is asked for in
+alone_within = 2              ; metres: with nothing so near to it a creature is put along its way, otherwise it is pushed
+alone_margin = 0.5            ; metres more, for one that is pushed already
+way_precision = 0.5           ; metres it is pushed from its way at most
+steepest = 0.9                ; the rise of a way, of its length, from which it is taken for straight up or down
+leans = 0.8                   ; the rise such a way is given
+off_crossing = 1              ; metres from a jump or a climb it is on: somebody has put it elsewhere
+point_distance = 0.1          ; metres between the points of an arc, at least
+arc_points = 10               ; of a second on an arc, at most
+beyond_way = 8                ; metres a way by points goes on straight behind the last one
+same_place = 0.1              ; metres: an end of a way so near to the one before is the same end
+at_point = 0.1                ; metres from the point of a patrol way it begins with: it is there already
+; A move to a place without a way, as scripts order it.
+script_same_place = 0.1       ; metres the place may shift without a new order
+script_there = 0.2            ; metres from the place it has come there
+; What stands in the way of people and is gone around.
+obstacles_near = 2            ; metres around that are looked through at first
+obstacles_far = 100           ; metres around later
+obstacles_far_after = 1000    ; milliseconds of the game's clock, the metres of the first added, from which it is later

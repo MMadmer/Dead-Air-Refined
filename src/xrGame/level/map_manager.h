@@ -13,6 +13,19 @@
 class CInventoryOwner;
 class CMapLocationWrapper;
 
+// Which kinds of marks the player has on his maps.
+struct KindsOfMarks
+{
+    bool treasures{true};
+    bool quest_people{true};
+    bool secondary_tasks{true};
+    bool primary_objects{true};
+
+    bool Has(MarkKind kind) const;
+    // A mark is seen while its kind is and while nobody put it away by itself.
+    bool Show(const CMapLocation& location) const { return location.SpotEnabled() && Has(location.Kind()); }
+};
+
 // The marks on the player's maps. They belong to the simulation, which saves them; what they look like and which of
 // them are still due is worked out here, on the main thread. Everybody but the maps knows a location by its name.
 class CMapManager final
@@ -27,12 +40,21 @@ public:
     CMapLocation* Find(MapLocationId id) { return Locations().Find(id); }
     CMapLocation* GetMapLocation(const shared_str& type, u16 object_id) { return Locations().Find(type, object_id); }
     bool HasMapLocation(const shared_str& type, u16 object_id) { return GetMapLocation(type, object_id) != nullptr; }
+    // The first one that no task has put there.
+    CMapLocation* GetFreeMapLocation(const shared_str& type, u16 object_id);
 
     MapLocationId AddMapLocation(const shared_str& type, u16 object_id);
 
     void RemoveMapLocation(MapLocationId id);
+    // The mark of a task only when there is no free one.
     void RemoveMapLocation(const shared_str& type, u16 object_id);
     void RemoveMapLocationByObjectID(u16 object_id);
+
+    // Kept in the save of the actor.
+    const KindsOfMarks& ShownKinds() const { return m_shown_kinds; }
+    void ShowKinds(const KindsOfMarks& kinds) { m_shown_kinds = kinds; }
+    void RestoreKinds(const KindsOfMarks& kinds);
+    bool Shows(const CMapLocation& location) const { return m_shown_kinds.Show(location); }
 
     // The maps point at these locations and at no others.
     using Pointed = std::array<MapLocationId, eTaskTypeCount>;
@@ -61,6 +83,7 @@ private:
     MapLocationList* m_locations{};
     MapSpotStyles m_styles;
     MapRoutes m_routes;
+    KindsOfMarks m_shown_kinds;
     Pointed m_pointed;
     bool m_pointers_known{};
 };

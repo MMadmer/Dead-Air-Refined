@@ -1,0 +1,81 @@
+; The legs of the creatures on the ground: where a foot stands, what it does on a stair and how the body comes along. Lengths
+; of a foot are those of a leg as long as leg_of.
+
+[engine_legs]
+unseen = 0.25                 ; seconds: the feet of a creature that was not drawn for longer begin anew
+knee_range = 120              ; degrees, of a joint without limits
+turn_of_two = 50              ; degrees of the stride from the body: more would twist the hips out of it
+turn_of_more = 30             ; the same of four legs, which have no pelvis to turn with them
+pelvis_share = 0.5            ; of that turn
+leg_of = 0.9                  ; metres
+steep = 0.5                   ; the cosine of a slope nobody stands on
+aloft = 0.1                   ; seconds in the air
+aloft_speed = 0.3             ; m/s up or down of a leap
+unknown_gait = 0.5            ; how much a motion whose feet are not known counts against one whose feet are, by what is seen of it
+staying_motion = 2            ; what one that stays counts more than one that goes out
+
+[engine_legs_foot]
+look_ahead = 1.5              ; seconds
+same_moment = 0.03            ; seconds, of a landing that is foreseen again
+settle = 0.2                  ; seconds of a foot whose next step is not known
+rise = 0.5                    ; metres of such a foot with the ground under it
+rise_steepest = 0.5           ; the cosine of the steepest ground its height is told of
+stays = 0.25                  ; seconds: a foot that stands for longer may take a step of its own
+rests = 0.15                  ; m/s of a body that goes nowhere
+slow = 0.5                    ; m/s of a foot that is put down,
+slow_share = 0.3              ; and a share of the body's speed
+swift = 1.5                   ; m/s of one that no body drags so fast: it swings,
+swift_share = 1.1             ; and a share of the body's
+floor_under = 0.06            ; metres the floor of a motion may lie under that of the model
+floor_over = 0.04             ; metres over it
+floor_near = 0.1              ; metres over it a foot of a motion still stands
+floor_told = 1                ; of the way to it, a second
+lands_soon = 1                ; seconds: one that comes down later is not waited for
+
+; The body comes over its feet.
+[engine_legs_body]
+within = 0.214                ; seconds
+aside_share = 0.3             ; of the way of the feet from where the motion has them
+aside_most = 0.1              ; metres
+aside_swings = 2.98           ; a second
+
+; A leg that is nearly straight raises its heel, or its toe where it reaches ahead.
+[engine_legs_reach]
+stretched = 0.96              ; of its length
+heel_most = 50                ; degrees
+toe_most = 20                 ; degrees
+out_of_reach = 0.03           ; metres between a foot and the place it is to stand at
+
+; The bones of a leg, and its sole where no model describes it.
+[engine_legs_bones]
+left_leg = bip01_l_thigh, bip01_l_calf, bip01_l_foot, bip01_l_toe0 ; those every person has
+right_leg = bip01_r_thigh, bip01_r_calf, bip01_r_foot, bip01_r_toe0 ; the same
+left_arm = bip01_l_upperarm, bip01_l_forearm, bip01_l_hand ; of a hand that holds on to something
+right_arm = bip01_r_upperarm, bip01_r_forearm, bip01_r_hand ; the same
+toe_words = toe, finger       ; in the name of the last bone of a leg
+shoulder_words = clavicle, shoulder, sholder, scapula ; in the name of the first one
+foot_highest = 0.35           ; over the floor, of the height of its hip: more is a hand in the air
+toe_behind = 0.1              ; of the height of the hip: what lies so far behind the ankle is no toe to roll over
+person_sole_down = 0.9        ; of the axis of a person's foot that leads out of the sole, how much of it goes down
+person_toe_ahead = 0.5        ; of the axis that leads to the toe, how much of it goes ahead
+heel_edge = 0.2               ; of the sole: its edge behind is round
+side = 0.4                    ; of the sole, how far to the side of its middle it is looked at
+ahead_least = 0.02            ; of the length of the leg between ankle and toe, for the foot to lead somewhere
+ahead_share = 0.3             ; of that way, how much of it goes ahead
+sole_skin = 0.035             ; of the length of the leg, the thickness of the skin that is the sole
+sole_least = 0.05             ; of the same, the length of the sole
+
+; The ground under a foot, as rays from over its sole find it. It is told again for a foot that has gone aside, up or down.
+[engine_legs_ground]
+step_up = 0.5                 ; metres over the sole a foot steps onto
+step_down = 0.5               ; metres under it
+passes_most = 16              ; things a foot goes through, after which a ray gives up
+same_height = 0.2             ; metres
+same_lean = 0.9995            ; the cosine between two ways up
+same_passing = 0.15           ; metres aside of a foot in the air
+same_foreseen = 0.12          ; metres aside of a place where one will come down
+same_standing = 0.02          ; metres aside of one that stands, at least,
+same_standing_share = 0.2     ; and a share of its sole
+asks_level = 0.4              ; seconds the level is believed
+asks_level_more = 0.2         ; seconds more at most, so that not all who stand ask in one frame
+asks_object = 0.15            ; seconds a thing is: a lift may have come, a door may have closed

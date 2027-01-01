@@ -12,8 +12,17 @@
 namespace
 {
 // The suspension of a wheel, by which its factors are given.
-constexpr float wheel_spring = 20000.f;
-constexpr float wheel_damping = 1000.f;
+struct WheelSprings
+{
+    float stiffness, damping;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(stiffness, "stiffness", 0.f);
+        in(damping, "damping", 0.f);
+    }
+};
+const Tuning::Table<WheelSprings> g_wheel_springs{"engine_wheels_springs"};
 
 // Of an angle: the pose the joint is made in is always within them.
 Solver::JointLimits angle_limits(Solver::JointLimits limits)
@@ -230,7 +239,10 @@ Solver::JointDrive CPHJoint::drive_for_solver(u32 axis) const
     return m_muscle ? own.muscle : Solver::JointDrive{own.velocity * solver_axis(axis).sense, std::max(own.force, 0.f)};
 }
 
-Solver::JointSpring CPHJoint::spring_for_solver() const { return {wheel_spring * m_spring, wheel_damping * m_damping}; }
+Solver::JointSpring CPHJoint::spring_for_solver() const
+{
+    return {g_wheel_springs->stiffness * m_spring, g_wheel_springs->damping * m_damping};
+}
 
 void CPHJoint::set_holding(bool holds) { ph_world->Bodies().set_holding(m_joint, holds); }
 

@@ -1,0 +1,12 @@
+; Reflections in glossy surfaces: which of them mirror, and how far the screen itself is asked for the picture.
+
+; Of the traced ones and of the screen's alike.
+[engine_glossy_reflections]
+least = 0.03   ; gloss from which a surface mirrors
+full = 0.12    ; gloss from which it mirrors in full
+spread = 0.35  ; tangent the mirrored rays spread by, per square of the roughness
+
+; Of the screen (r__ssr).
+[engine_screen_reflections]
+steps = 40, 64  ; steps of a ray over the screen at most: the low tier, the high one
+kept = 60       ; frames without a use before their memory is given back

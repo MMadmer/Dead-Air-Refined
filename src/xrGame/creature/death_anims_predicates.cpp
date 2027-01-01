@@ -18,6 +18,27 @@
 #include "item/Weapon.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
+#include "object/human_bones.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct SpecialDeaths
+{
+    shared_str neck_bone;
+    float running_speed, running_angle, running_distance, shotgun_distance;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(neck_bone, "neck_bone");
+        in(running_speed, "running_speed");
+        in(running_angle, "running_angle");
+        in(running_distance, "running_distance");
+        in(shotgun_distance, "shotgun_distance");
+    }
+};
+const Tuning::Table<SpecialDeaths> g_special_deaths{"engine_death_motions"};
+} // namespace
 
 Fvector& global_hit_position(Fvector& gp, CEntityAlive& ea, const SHit& H)
 {
@@ -70,8 +91,8 @@ type_motion::edirection type_motion::dir(CEntityAlive& ea, const SHit& H, float&
 
 bool is_bone_head(IKinematics& K, u16 bone)
 {
-    const u16 head_bone = K.LL_BoneID("bip01_head");
-    const u16 neck_bone = K.LL_BoneID("bip01_neck");
+    const u16 head_bone = K.LL_BoneID(g_human_bones->head);
+    const u16 neck_bone = K.LL_BoneID(g_special_deaths->neck_bone);
     return (bone != BI_NONE && neck_bone == bone) || find_in_parents(head_bone, bone, K);
 }
 
@@ -103,15 +124,14 @@ class type_motion0 : public type_motion
 
         const Fvector stalker_velocity = chs->movement()->GetVelocity();
         const float stalker_speed = stalker_velocity.magnitude();
-        const float min_stalker_speed = 3.65f;
-        if (stalker_speed < min_stalker_speed)
+        if (stalker_speed < g_special_deaths->running_speed)
             return false;
 
         const Fvector stalker_velocity_dir = Fvector().mul(stalker_velocity, 1.f / stalker_speed);
 
         const Fvector dir_to_actor = Fvector().sub(H.initiator()->Position(), ea.Position()).normalize_safe();
 
-        const float front_angle_cos = _cos(deg2rad(20.f));
+        const float front_angle_cos = _cos(deg2rad(g_special_deaths->running_angle));
 
         if (stalker_velocity_dir.dotproduct(dir_to_actor) < front_angle_cos)
             return false;
@@ -119,7 +139,8 @@ class type_motion0 : public type_motion
         if (type_motion::front != type_motion::dir(ea, H, angle))
             return false;
         Fvector p;
-        if (Fvector().sub(H.initiator()->Position(), global_hit_position(p, ea, H)).magnitude() > 30.f)
+        if (Fvector().sub(H.initiator()->Position(), global_hit_position(p, ea, H)).magnitude() >
+            g_special_deaths->running_distance)
             return false;
 
         m = motion(front);
@@ -155,8 +176,8 @@ class type_motion2 : public type_motion
         if (!smart_cast<CWeaponShotgun*>(O) && !smart_cast<CWeaponAutomaticShotgun*>(O))
             return false;
         Fvector p;
-        const float max_distance = 20.f;
-        if (Fvector().sub(H.initiator()->Position(), global_hit_position(p, ea, H)).magnitude() > max_distance)
+        if (Fvector().sub(H.initiator()->Position(), global_hit_position(p, ea, H)).magnitude() >
+            g_special_deaths->shotgun_distance)
             return false;
         edirection dr = dir(ea, H, angle);
         m = motion(dr);

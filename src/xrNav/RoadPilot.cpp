@@ -4,6 +4,8 @@
 
 #include "RoadPilot.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -11,11 +13,31 @@ namespace Nav
 {
 namespace
 {
-constexpr float Slowest = .35f; // metres a second it still gets anywhere with
-constexpr float Stands = .3f; // and less than that is none
-constexpr float Arrived = .1f; // metres
-constexpr float Within = .5f; // seconds, in which it is to have the speed
-constexpr float Eased = .75f; // of the brakes, by which a line is planned: the rest is for what goes otherwise
+// configs\engine\vehicle_steering.ltx.
+struct Steering
+{
+    float slowest, stands, arrived, speed_within, speed_about, brakes, brakes_after, wheels_lag, turning_least, arc_ahead,
+        back_within, waits_off, slows_off, slows_least;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(slowest, "slowest");
+        in(stands, "stands");
+        in(arrived, "arrived");
+        in(speed_within, "speed_within", .01f);
+        in(speed_about, "speed_about");
+        in(brakes, "brakes", .01f, 1.f);
+        in(brakes_after, "brakes_after", 0.f);
+        in(wheels_lag, "wheels_lag");
+        in(turning_least, "turning_least");
+        in(arc_ahead, "arc_ahead", .01f);
+        in(back_within, "back_within", .01f);
+        in(waits_off, "waits_off");
+        in(slows_off, "slows_off");
+        in(slows_least, "slows_least");
+    }
+};
+const Tuning::Table<Steering> g_steering{"engine_vehicle_steering"};
 
 bool turns_back(const std::span<const RoadPoint> line, const u32 point)
 {
@@ -48,7 +70,7 @@ float speed_after(const std::span<const RoadPoint> line, u32 point, const float 
 
 void set_speeds(const Vehicle& vehicle, const std::span<RoadPoint> line)
 {
-    constexpr float lag = 1.6f; // metres the wheels may take to a new arc
+    const Steering& rules = *g_steering;
     const float turning = 2.f / (vehicle.turn * vehicle.wheels); // of the curvature in a second
     float after = 0.f;
     for (size_t i = line.size(); i-- > 0;)
@@ -65,27 +87,28 @@ void set_speeds(const Vehicle& vehicle, const std::span<RoadPoint> line)
         if (sharpest > 0.f)
             speed = std::min(speed, std::sqrt(vehicle.sideways / sharpest));
         if (const float change = std::abs(next.curvature - before); change > 0.f)
-            speed = std::min(speed, std::max(turning * lag / change, 1.f));
+            speed = std::min(speed, std::max(turning * rules.wheels_lag / change, rules.turning_least));
         const float length = point.pose.distance_to(next.pose);
-        point.speed = after = std::min(speed, std::sqrt(after * after + 2.f * Eased * vehicle.slows_down * length));
+        point.speed = after = std::min(speed, std::sqrt(after * after + 2.f * rules.brakes * vehicle.slows_down * length));
     }
 }
 
 Driving drive_along(const Vehicle& vehicle, const std::span<const RoadPoint> line, u32& point, const RoadPose& at,
     const float speed, const float curvature)
 {
+    const Steering& rules = *g_steering;
     float share = 0.f;
     for (;;)
     {
         if (size_t(point) + 1 >= line.size())
-            return {.curvature = curvature, .is_there = std::abs(speed) < Stands};
+            return {.curvature = curvature, .is_there = std::abs(speed) < rules.stands};
         share = share_of(line, point, at);
         const bool stops = size_t(point) + 2 == line.size() || turns_back(line, point + 1);
         const float left = (1.f - share) * line[point].pose.distance_to(line[point + 1].pose);
-        if (stops ? left > Arrived : share < 1.f)
+        if (stops ? left > rules.arrived : share < 1.f)
             break;
         // Where it goes the other way it has to stand first.
-        if (stops && std::abs(speed) > Stands)
+        if (stops && std::abs(speed) > rules.stands)
             return {.curvature = curvature};
         ++point;
     }
@@ -101,7 +124,7 @@ Driving drive_along(const Vehicle& vehicle, const std::span<const RoadPoint> lin
 
     // The arc of the line where the vehicle is by the time the wheels have turned, and back to the line within about so
     // many metres.
-    const float ahead = std::abs(speed) * vehicle.wheels / 6.f, reach = .6f * vehicle.base;
+    const float ahead = std::abs(speed) * vehicle.wheels / rules.arc_ahead, reach = rules.back_within * vehicle.base;
     u32 there = point;
     for (float left = ahead + share * begin.pose.distance_to(end.pose);
          size_t(there) + 2 < line.size() && !turns_back(line, there + 1); ++there)
@@ -116,38 +139,38 @@ Driving drive_along(const Vehicle& vehicle, const std::span<const RoadPoint> lin
     Driving driving{.curvature = std::clamp(wanted, -tightest, tightest), .aside = aside};
     // It waits for its wheels.
     const float off = std::abs(driving.curvature - curvature) * vehicle.turn;
-    if (std::abs(speed) < Stands && off > .5f)
+    if (std::abs(speed) < rules.stands && off > rules.waits_off)
         return driving;
     // What it is told now it does a while later.
-    const float allowed = std::max(
-        std::min(speed_after(line, point, share, 0.f), speed_after(line, point, share, std::abs(speed) * Within)), Slowest);
-    driving.speed = direction * std::max(allowed * (1.f - std::clamp(off - .15f, 0.f, 1.f)), Slowest * .5f);
+    const float allowed = std::max(std::min(speed_after(line, point, share, 0.f),
+                                       speed_after(line, point, share, std::abs(speed) * rules.speed_within)),
+        rules.slowest);
+    driving.speed = direction *
+        std::max(allowed * (1.f - std::clamp(off - rules.slows_off, 0.f, 1.f)), rules.slowest * rules.slows_least);
     return driving;
 }
 
 float speed_within(const Vehicle& vehicle, const float metres)
 {
-    constexpr float moment = .7f; // seconds
-    const float gone = vehicle.slows_down * moment;
+    const float gone = vehicle.slows_down * g_steering->brakes_after;
     return std::sqrt(gone * gone + 2.f * vehicle.slows_down * std::max(metres, 0.f)) - gone;
 }
 
 ControlIntent pedals(const Vehicle& vehicle, const Driving& driving, const float speed)
 {
-    constexpr float near_enough = .05f; // metres a second
-
+    const Steering& rules = *g_steering;
     ControlIntent intent;
     intent.steer = std::clamp(-std::atan(driving.curvature * vehicle.base) / std::atan(vehicle.base / vehicle.turn), -1.f, 1.f);
-    if (driving.speed == 0.f && std::abs(speed) < Stands)
+    if (driving.speed == 0.f && std::abs(speed) < rules.stands)
     {
         intent.held |= ControlIntent::Handbrake;
         return intent;
     }
     const float change = driving.speed - speed;
-    if (std::abs(change) < near_enough)
+    if (std::abs(change) < rules.speed_about)
         return intent;
     const auto pedal = [&](const bool slows) {
-        return std::min(std::abs(change) / Within / (slows ? vehicle.slows_down : vehicle.speeds_up), 1.f);
+        return std::min(std::abs(change) / rules.speed_within / (slows ? vehicle.slows_down : vehicle.speeds_up), 1.f);
     };
     if (change > 0.f)
         intent.throttle = pedal(speed < 0.f);

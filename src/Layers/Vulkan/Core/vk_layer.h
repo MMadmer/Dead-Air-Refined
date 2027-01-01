@@ -91,15 +91,16 @@ constexpr u32 kMaxViewports = 16;
 // The contexts a device has at most: what an object and a resource keep for each of them (Context::Mark).
 constexpr u32 kMaxContexts = 16;
 
-// SPIR-V bindings of the register classes (docs/dead-air/vulkan-native/SHADERS.md section 2: class base plus register,
-// all in set 0, which the layer moves to the stage's set at shader creation; the shared blocks of constant_sets.h have
-// their index for a binding in the set of their own).
-constexpr u32 kBindingCB = 0;       // b0..b13
-constexpr u32 kBindingSRV = 16;     // t0..t31
-constexpr u32 kBindingSampler = 48; // s0..s15
-constexpr u32 kBindingUAV = 64;     // u0..u7
-constexpr u32 kBindingCounter = 72; // the counter of u<n> at 72 + n
-constexpr u32 kBindingLimit = 96;
+// SPIR-V bindings of the register classes as the compiler gives them (gvk_shader.h;
+// docs/dead-air/vulkan-native/SHADERS.md section 2: class base plus register, all in set 0, which the layer moves to the
+// stage's set at shader creation; the shared blocks of constant_sets.h have their index for a binding in the set of their
+// own).
+constexpr u32 kBindingCB = shader::kBindingCBuffer;
+constexpr u32 kBindingSRV = shader::kBindingTexture;
+constexpr u32 kBindingSampler = shader::kBindingSampler;
+constexpr u32 kBindingUAV = shader::kBindingUav;
+constexpr u32 kBindingCounter = shader::kBindingCounter;
+constexpr u32 kBindingLimit = shader::kBindingLimit;
 // The RT lane (vk_raytracing.cpp): compute layouts of shaders with bindless arrays carry the device's bindless set
 // at this index (the shaders' kBindlessSet is moved here).
 constexpr u32 kComputeBindlessSet = 1;

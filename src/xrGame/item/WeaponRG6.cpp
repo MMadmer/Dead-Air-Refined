@@ -22,7 +22,7 @@ bool CWeaponRG6::net_Spawn(CSE_Abstract* DC)
     if (!l_res)
         return l_res;
 
-    if (iAmmoElapsed && !getCurrentRocket())
+    if (GetAmmoElapsed() && !getCurrentRocket())
     {
         for (const CCartridge& round : m_magazine)
         {

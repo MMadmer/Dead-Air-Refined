@@ -15,9 +15,6 @@ enum class hud_takeover : u8
     carried, // the pose of this moment goes over into it: every change of an idle, and whatever cuts another clip short
 };
 
-// Seconds in which the pose the hands were in goes over into a cycle that is carried.
-constexpr float hud_carry_time = 0.2f;
-
 // Whether a cycle of that model is carried on from the one before it.
 [[nodiscard]]
 bool hud_cycle_carried(IKinematicsAnimated& model, const MotionID& motion, hud_takeover how);

@@ -9,6 +9,7 @@
 
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "xrCore/Threading/ScopeLock.hpp"
+#include "xrCore/Tuning.h"
 
 #include <chrono>
 #include <numeric>
@@ -24,6 +25,8 @@ float psSoundCull = 0.01f;
 float psSoundVEffects = 1.0f;
 float psSoundVFactor = 1.0f;
 float psSoundVMusic = 1.f;
+HeldVolume psSoundHeldEffects, psSoundHeldMusic;
+float psSoundVShock = 1.f;
 int psSoundCacheSizeMB = 96;
 u32 psSoundHeadphones = 0;
 u32 psSoundMono = 0;
@@ -34,11 +37,22 @@ CSoundRender_Core* SoundRender = nullptr;
 
 namespace
 {
-constexpr double ZONE_PERIOD = .2; // seconds between two looks at the zone the listener is in
+// configs\engine\sound_ways.ltx: the looks for the ways of sounds in one update.
+struct SoundLooksData
+{
+    u32 most, kept, thorough;
+    double zone_period;
 
-// Looks for the ways of sounds in one update, those that are kept for the sounds that have looked before when many begin
-// at once, and those of new ones that try many ways.
-constexpr size_t LOOKS = 40, LOOKS_KEPT = 16, THOROUGH = 24;
+    void Read(const Tuning::Section& in)
+    {
+        in(most, "most");
+        in(kept, "kept", 0, most);
+        in(thorough, "thorough");
+        read_seconds(in, zone_period, "zone_period");
+    }
+};
+const Tuning::Table<SoundLooksData> g_sound_looks{"engine_sound_looks"};
+
 constexpr size_t LOOKS_OF_A_TASK = 4;
 
 // The game's name of a sound, whatever extension it is asked for with.
@@ -80,6 +94,7 @@ bool CSoundRender_Core::opened(bool device)
     m_free_places.resize(m_voices.size());
     std::iota(m_free_places.rbegin(), m_free_places.rend(), 0u);
     m_now = m_mixer.now();
+    m_air.rest();
     return device;
 }
 
@@ -111,23 +126,14 @@ void CSoundRender_Core::stop_emitters()
     publish();
 }
 
-int CSoundRender_Core::pause_emitters(bool pauseState)
+void CSoundRender_Core::follow_pauses()
 {
     ScopeLock lock(&m_update_lock);
-    int cnt = 0;
     for (CSoundRender_Scene* scene : m_scenes)
-    {
-        cnt += scene->pause_emitters(pauseState);
         for (CSoundRender_Emitter* emitter : scene->get_emitters())
             if (emitter->has_voice() && emitter->isPlaying())
                 emitter->tell_held();
-    }
-    m_pauses += pauseState ? 1 : -1;
-    m_music.pauses = std::min(m_music.pauses, m_pauses);
-    for (MusicClaim& claim : m_music_beneath)
-        claim.pauses = std::min(claim.pauses, m_pauses);
     publish();
-    return cnt;
 }
 
 void CSoundRender_Core::_restart()
@@ -388,7 +394,7 @@ CSoundRender_Core::Moment CSoundRender_Core::advance(double real_dt)
     if (m_zone_stale && m_now >= m_next_zone)
     {
         m_zone_stale = false;
-        m_next_zone = m_now + ZONE_PERIOD;
+        m_next_zone = m_now + g_sound_looks->zone_period;
         now.ask_zone = true;
     }
     m_looks.clear();
@@ -430,15 +436,16 @@ u32 CSoundRender_Core::look_for_ways()
     const auto looked = std::partition(
         m_looks.begin(), m_looks.end(), [](const Look& look) { return look.lateness == flt_max; });
     const size_t fresh = size_t(looked - m_looks.begin()), known = m_looks.size() - fresh;
-    const size_t first = std::min(fresh, LOOKS - std::min(known, LOOKS_KEPT));
-    const size_t again = std::min(known, LOOKS - first);
+    const size_t most = g_sound_looks->most, kept = g_sound_looks->kept, thorough = g_sound_looks->thorough;
+    const size_t first = std::min(fresh, most - std::min(known, kept));
+    const size_t again = std::min(known, most - first);
     std::partial_sort(m_looks.begin(), m_looks.begin() + first, looked,
         [](const Look& a, const Look& b) { return a.volume > b.volume; });
     std::partial_sort(looked, looked + again, m_looks.end(),
         [](const Look& a, const Look& b) { return a.lateness > b.lateness; });
     for (size_t i = 0; i < fresh + again; ++i)
-        m_looks[i].tries = i < std::min(first, THOROUGH) ? SoundPath::FIRST_TRIES :
-            i < first || i >= fresh                      ? SoundPath::TRIES :
+        m_looks[i].tries = i < std::min(first, thorough) ? SoundPath::first_tries() :
+            i < first || i >= fresh                      ? SoundPath::usual_tries() :
                                                            0;
     const TaskRange<size_t> all(0, fresh + again, LOOKS_OF_A_TASK);
     xr_parallel_for("sound: ways", all, [this](const TaskRange<size_t>& part) {
@@ -559,7 +566,7 @@ void CSoundRender_Core::publish()
     frame.volumes = mix().volumes();
     frame.states = wanted_states();
     frame.range = SoundRanges(std::min(psSoundRange, u32(SoundRanges::Night)));
-    frame.music_held = m_pauses > m_music.pauses;
+    frame.music_held = g_pauseMngr().Holds(m_music.begun);
     frame.effects = psSoundFlags.test(ss_EFX);
     for (u32 slot = 0; slot < SoundRooms::HEARD; ++slot)
         frame.rooms[slot] = m_rooms_heard[slot];
@@ -628,6 +635,10 @@ void CSoundRender_Core::drop_states()
 {
     ScopeLock lock(&m_states_lock);
     m_states.clear();
+    psSoundVFactor = 1.f;
+    psSoundHeldEffects.release();
+    psSoundHeldMusic.release();
+    psSoundVShock = 1.f;
 }
 
 void CSoundRender_Core::set_air(float temperature, float humidity, const Fvector& wind)
@@ -674,7 +685,7 @@ void CSoundRender_Core::claim_music(const void* owner)
     if (m_music.owner && m_music.owner != owner)
         m_music_beneath.push_back(m_music);
     m_music.owner = owner;
-    m_music.pauses = m_pauses;
+    m_music.begun = g_pauseMngr().SoundBegins();
 }
 
 void CSoundRender_Core::play_music(const void* owner, const SoundMusicList& list)

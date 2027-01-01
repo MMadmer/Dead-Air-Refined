@@ -49,6 +49,15 @@
 
 static bool s_modsDialogRequested = false;
 
+// The names the menu stops the world under, and lets the one under itself live.
+static constexpr pcstr MenuPause = "main menu";
+static constexpr pcstr MenuWorldLives = "menu world";
+
+static void LetWorldGo()
+{
+    Device.Pause(false, true, false, MenuWorldLives);
+    Device.Pause(false, true, true, MenuPause);
+}
 
 extern bool b_shniaganeed_pp;
 
@@ -150,7 +159,7 @@ void CMainMenu::Activate(bool bActivate)
     {
         GamepadFeel::Rest();
         b_shniaganeed_pp = true;
-        Device.Pause(TRUE, FALSE, TRUE, "mm_activate1");
+        Device.Pause(true, false, true, MenuPause);
         m_Flags.set(flActive | flNeedChangeCapture, TRUE);
 
         m_Flags.set(flRestoreCursor, GetUICursor().IsVisible());
@@ -175,13 +184,11 @@ void CMainMenu::Activate(bool bActivate)
 
         m_Flags.set(flRestoreConsole, Console->bVisible);
 
-        m_Flags.set(flRestorePause, Device.Paused());
-
         Console->Hide();
 
         // A world under the menu goes on living: its fire burns, its clock runs.
-        if (!m_Flags.test(flRestorePause) && !XmsMenuWorld::Wanted())
-            Device.Pause(TRUE, TRUE, FALSE, "mm_activate2");
+        if (!XmsMenuWorld::Wanted())
+            Device.Pause(true, true, false, MenuPause);
 
         g_da_ui_shader.opened = da_media_time();
         if (g_pGameLevel)
@@ -237,13 +244,12 @@ void CMainMenu::Activate(bool bActivate)
         if (m_Flags.test(flRestoreConsole))
             Console->Show();
 
-        if (!m_Flags.test(flRestorePause))
-            Device.Pause(FALSE, TRUE, FALSE, "mm_deactivate1");
-
         if (m_Flags.test(flRestoreCursor))
             GetUICursor().Show();
 
-        Device.Pause(FALSE, TRUE, TRUE, "mm_deactivate2");
+        // Out of the menu the player goes back into a game that goes on, whatever held it before.
+        LetWorldGo();
+        Device.Resume();
     }
 }
 
@@ -260,6 +266,7 @@ bool CMainMenu::ReloadUI()
     IFactoryObject* dlg = xrGame::CreateObject(xray::make_clsid("MAIN_MNU"));
     if (!dlg)
     {
+        LetWorldGo();
         m_Flags.set(flActive | flNeedChangeCapture, FALSE);
         return false;
     }
@@ -285,6 +292,7 @@ bool CMainMenu::ReloadUI()
     {
         Msg("! CMainMenu::ReloadUI: MAIN_MNU did not produce a dialog, the menu stays down");
         xr_delete(dlg);
+        LetWorldGo();
         m_Flags.set(flActive | flNeedChangeCapture, FALSE);
         return false;
     }
@@ -626,7 +634,7 @@ void CMainMenu::OnFrame()
     // A world under the main menu lives. The pause the menu took over a game, or over a screen without a world, is
     // let go once a world is there and no game is: the world would stand still, its camera where the last one was.
     if (IsActive() && !g_pGameLevel && XmsMenuWorld::Shown() && Device.Paused())
-        Device.Pause(FALSE, TRUE, FALSE, "menu world");
+        Device.Run(true, false, MenuWorldLives);
     if (!IsActive())
         EndQuiet();
     else if (m_Flags.test(flSeen))

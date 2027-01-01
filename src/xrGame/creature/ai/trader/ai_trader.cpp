@@ -29,6 +29,33 @@
 #include "xrEngine/xr_object_list.h"
 #include "base/xrMessages.h"
 #include "alife/xrServer_Object_Base.h"
+#include "object/human_bones.h"
+
+namespace
+{
+// configs\engine\trader.ltx
+struct TraderData
+{
+    float looks_within;    // metres
+    float turns_head;      // radians
+    Ivector2 thinks_every; // ms
+    float fov, range;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(looks_within, "looks_within");
+        in(turns_head, "turns_head", 0.f);
+        in(thinks_every, "thinks_every", 1, type_max<s32>);
+        in(fov, "fov");
+        in(range, "range");
+        turns_head = deg2rad(turns_head);
+    }
+};
+const Tuning::Table<TraderData> g_trader{"engine_trader"};
+} // namespace
+
+float CAI_Trader::ffGetFov() const { return g_trader->fov; }
+float CAI_Trader::ffGetRange() const { return g_trader->range; }
 
 CAI_Trader::CAI_Trader() { AnimMan = xr_new<CTraderAnimation>(this); }
 CAI_Trader::~CAI_Trader()
@@ -81,7 +108,7 @@ void CAI_Trader::LookAtActor()
 {
     Fmatrix turn = Fidentity;
     const IGameObject* actor = Level().CurrentEntity();
-    if (actor && actor->Position().distance_to(Position()) <= 20.f)
+    if (actor && actor->Position().distance_to(Position()) <= g_trader->looks_within)
     {
         float yaw, pitch;
         Fvector().sub(actor->Position(), Position()).getHP(yaw, pitch);
@@ -89,7 +116,7 @@ void CAI_Trader::LookAtActor()
         float h, p, b;
         XFORM().getHPB(h, p, b);
         const float aside = angle_normalize_signed(yaw - h);
-        turn.setHPB(0.f, std::clamp(aside, -1.f, 1.f), 0.f);
+        turn.setHPB(0.f, std::clamp(aside, -g_trader->turns_head, g_trader->turns_head), 0.f);
     }
     smart_cast<IKinematics*>(Visual())->SetLayer(m_head_turn, turn);
 }
@@ -115,10 +142,10 @@ bool CAI_Trader::net_Spawn(CSE_Abstract* DC)
     set_money(l_tpTrader->m_dwMoney, false);
 
     IKinematics* model = smart_cast<IKinematics*>(Visual());
-    m_head_turn = model->AddLayer({.bone = model->LL_BoneID("bip01_head"), .kind = poses::LayerKind::BoneTurn});
+    m_head_turn = model->AddLayer({.bone = model->LL_BoneID(g_human_bones->head), .kind = poses::LayerKind::BoneTurn});
 
-    shedule.t_min = 100;
-    shedule.t_max = 2500;
+    shedule.t_min = g_trader->thinks_every.x;
+    shedule.t_max = g_trader->thinks_every.y;
 
     return (TRUE);
 }
@@ -204,9 +231,9 @@ void CAI_Trader::shedule_Update(u32 dt)
 void CAI_Trader::g_WeaponBones(int& L, int& R1, int& R2)
 {
     IKinematics* V = smart_cast<IKinematics*>(Visual());
-    R1 = V->LL_BoneID("bip01_r_hand");
-    R2 = V->LL_BoneID("bip01_r_finger2");
-    L = V->LL_BoneID("bip01_l_finger1");
+    R1 = V->LL_BoneID(g_human_bones->right_hand);
+    R2 = V->LL_BoneID(g_human_bones->right_finger);
+    L = V->LL_BoneID(g_human_bones->left_finger);
 }
 
 combat::Line CAI_Trader::line_of_fire(const Fvector&)

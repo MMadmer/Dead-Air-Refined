@@ -10,6 +10,7 @@ end
 -- (dead_air_x64_option_list.script); the options window lays them on its pages. The rows others put into
 -- handler.gameplay_options come besides, on whichever page they belong to.
 local GAMEPLAY_LAYOUT = "dead_air_x64_gameplay_options.ltx"
+local PAGE = system_ini():r_vector("engine_options_window", "page")
 
 -- An add-on may have put an older script in place of the game's atmosfear_options.script, which knows no rows here: its own
 -- window stays the way to them.
@@ -29,7 +30,7 @@ end
 
 function opt_gameplay:InitControls(x, y, xml, handler)
 	self:SetWndPos(vector2():set(x,y))
-	self:SetWndSize(vector2():set(738,416))
+	self:SetWndSize(vector2():set(PAGE.x,PAGE.y))
 	self:SetAutoDelete(true)
 
 	self.scroll_v = xml:InitScrollView("tab_gameplay:scroll_v", self)

@@ -5,6 +5,7 @@
 
 #include "StdAfx.h"
 #include "level/da_ice_game.h"
+#include "level/da_water_impact.h"
 #include "player/Actor.h"
 #include "object/Level.h"
 #include "object/presence.h"
@@ -20,6 +21,7 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrCommon/xr_hash_map.h"
 #include "xrCore/AnyButLast.h"
+#include "xrCore/Tuning.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
@@ -35,6 +37,69 @@
 
 namespace
 {
+// configs\engine\weak_ice.ltx
+struct WeakIce
+{
+    float reach, man; // bodies beyond the reach are heard by nobody, and their holes would crowd out the near ones
+    Fvector2 size;
+    float over, in_water, channel_step, channel_volume, channel_louder;
+    float load_by_speed, landing, crack_volume, crack_louder, crack_every, crack_sooner;
+    Fvector2 crack_roll;
+    float ring;
+    float creak_under, creak_speed, creak_first;
+    Fvector2 creak_every;
+    float creak_volume;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(reach, "reach");
+        in(man, "man", 1.f);
+        in(size, "size", 0.01f, 100.f);
+        in(over, "over");
+        in(in_water, "in_water");
+        in(channel_step, "channel_step");
+        in(channel_volume, "channel_volume");
+        in(channel_louder, "channel_louder");
+        in(load_by_speed, "load_by_speed");
+        in(landing, "landing");
+        in(crack_volume, "crack_volume");
+        in(crack_louder, "crack_louder");
+        in(crack_every, "crack_every");
+        in(crack_sooner, "crack_sooner");
+        in(crack_roll, "crack_roll", 0.f, 1000.f);
+        in(ring, "ring");
+        in(creak_under, "creak_under");
+        in(creak_speed, "creak_speed");
+        in(creak_first, "creak_first");
+        in(creak_every, "creak_every", 0.f, 1000.f);
+        in(creak_volume, "creak_volume");
+    }
+};
+const Tuning::Table<WeakIce> g_weak_ice{"engine_weak_ice"};
+
+struct ShotIce
+{
+    float chipped, cracked, volume;
+    float blast;
+    Fvector2 blast_radius;
+    float blast_through;
+    Fvector2 blast_part;
+    float blast_cracks;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(chipped, "chipped");
+        in(cracked, "cracked");
+        in(volume, "volume");
+        in(blast, "blast");
+        in(blast_radius, "blast_radius", 0.f, 1000.f);
+        in(blast_through, "blast_through");
+        in(blast_part, "blast_part", 0.f, 1.f);
+        in(blast_cracks, "blast_cracks");
+    }
+};
+const Tuning::Table<ShotIce> g_shot_ice{"engine_shot_ice"};
+
 // A set of sounds named in a comma list of [ice] (dead_air_x64_water.ltx), created on first use.
 struct SSoundSet
 {
@@ -99,21 +164,16 @@ void break_at(const Fvector& surface, float radius, float volume)
     s_break.play(surface, volume);
     particles(cfg.ps_break, surface);
     particles(cfg.ps_splash, surface);
-    env::services().water.Ring(surface, radius * 1.6f);
+    env::services().water.Ring(surface, radius * g_weak_ice->ring);
 }
-
-// Bodies farther from the eye than this are heard by nobody, and their holes would crowd out the near ones.
-constexpr float bearing_reach = 60.f;
-// The strength of the ice is told by the weight of a man (da_ice.h), kilograms; it grows with the square of the thickness.
-constexpr float man_mass = 80.f;
 
 // A body on the ice: the weight on weak ice, the cracks it makes, the break; the channel one in the water breaks.
 struct SBurden
 {
-    float load = 0.f;       // s of weight on weak ice
-    float next_crack = 0.f; // s to the next crack while on it
-    float creak = 8.f;      // s to the next creak of sound ice under a walk
-    Fvector trail{};        // where the channel last broke
+    float load = 0.f;                      // s of weight on weak ice
+    float next_crack = 0.f;                // s to the next crack while on it
+    float creak = g_weak_ice->creak_first; // s to the next creak of sound ice under a walk
+    Fvector trail{};                       // where the channel last broke
     bool has_trail = false;
 };
 xr_flat_hash_map<u16, SBurden> s_burdens;
@@ -133,9 +193,10 @@ void da_ice_forget(u16 object) { s_burdens.erase(object); }
 void da_ice_bear(const Presence& body, CPhysicsShellHolder& object)
 {
     const SDaIceCfg& cfg = da_ice_cfg();
+    const WeakIce& weak = *g_weak_ice;
     const bool player = body.kind == Presence::Kind::Player;
     if (!body.treads || !da_climate_enabled() ||
-        (!player && body.place.distance_to_sqr(Device.vCameraPosition) > _sqr(bearing_reach)))
+        (!player && body.place.distance_to_sqr(Device.vCameraPosition) > _sqr(weak.reach)))
     {
         da_ice_forget(body.object);
         return;
@@ -145,7 +206,7 @@ void da_ice_bear(const Presence& body, CPhysicsShellHolder& object)
     const float dt = Device.fTimeDelta;
 
     float surface, bed;
-    if (!water.At(feet, surface, bed) || feet.y > surface + 0.4f)
+    if (!water.At(feet, surface, bed) || feet.y > surface + weak.over)
     {
         // What it has cracked is not whole again at once: a step back onto the ice goes on where it was.
         if (const auto known = s_burdens.find(body.object); known != s_burdens.end())
@@ -158,7 +219,7 @@ void da_ice_bear(const Presence& body, CPhysicsShellHolder& object)
     SBurden& burden = s_burdens[body.object];
     Fvector at = feet;
     at.y = surface;
-    if (water.IceAt(at) <= 0.5f)
+    if (da_water_open_at(at))
     {
         burden.has_trail = false;
         return;
@@ -166,17 +227,19 @@ void da_ice_bear(const Presence& body, CPhysicsShellHolder& object)
     make_sounds();
     float strength = 0.f;
     EDaIce state = da_ice_at(at, &strength);
-    const float weight = player ? 1.f : std::max(body.mass, 1.f) / man_mass;
-    const float size = clampr(_sqrt(weight), 1.f, 3.f);
+    // The strength of the ice is told by the weight of a man (da_ice.h); it grows with the square of the thickness.
+    const float weight = player ? 1.f : std::max(body.mass, 1.f) / weak.man;
+    const float size = clampr(_sqrt(weight), weak.size.x, weak.size.y);
 
     // In the water under the ice's plane (one who went through, or wades where it never held): he breaks a
     // channel as he goes, thin ice crunching, thick ice in slabs.
-    if (feet.y < surface - 0.15f)
+    if (feet.y < surface - weak.in_water)
     {
-        if (!burden.has_trail || Fvector2().set(feet.x - burden.trail.x, feet.z - burden.trail.z).magnitude() > 0.45f * size)
+        if (!burden.has_trail ||
+            Fvector2().set(feet.x - burden.trail.x, feet.z - burden.trail.z).magnitude() > weak.channel_step * size)
         {
             da_ice_hole_add(at, cfg.trail_radius * size, 0);
-            s_break.play(at, 0.35f + 0.4f * clampr(strength / cfg.safe, 0.f, 1.f));
+            s_break.play(at, weak.channel_volume + weak.channel_louder * clampr(strength / cfg.safe, 0.f, 1.f));
             particles(cfg.ps_break, at);
             burden.trail = feet;
             burden.has_trail = true;
@@ -206,15 +269,16 @@ void da_ice_bear(const Presence& body, CPhysicsShellHolder& object)
         // A landing hits it at once; a walk loads it, a run more, and it cracks louder as it goes.
         const float limit = cfg.crack_min + (cfg.crack_max - cfg.crack_min) *
             clampr((strength - cfg.hold) / std::max(cfg.safe - cfg.hold, 1e-3f), 0.f, 1.f);
-        burden.load += dt * (1.f + 0.25f * speed);
-        if (body.velocity.y < -4.f)
+        burden.load += dt * (1.f + weak.load_by_speed * speed);
+        if (body.velocity.y < -weak.landing)
             burden.load = limit;
         burden.next_crack -= dt;
         if (burden.next_crack <= 0.f)
         {
             const float k = clampr(burden.load / limit, 0.f, 1.f);
-            s_crack.play(at, 0.4f + 0.6f * k);
-            burden.next_crack = (1.2f - 0.9f * k) * ::Random.randF(0.6f, 1.3f);
+            s_crack.play(at, weak.crack_volume + weak.crack_louder * k);
+            burden.next_crack =
+                (weak.crack_every - weak.crack_sooner * k) * ::Random.randF(weak.crack_roll.x, weak.crack_roll.y);
         }
         if (burden.load >= limit)
         {
@@ -227,13 +291,13 @@ void da_ice_bear(const Presence& body, CPhysicsShellHolder& object)
     case da_ice_solid:
         // Sound ice that is not much past what carries him still talks under a walk: a creak now and then.
         burden.load = 0.f;
-        if (strength < cfg.safe * 2.f && speed > 0.5f)
+        if (strength < cfg.safe * weak.creak_under && speed > weak.creak_speed)
         {
             burden.creak -= dt;
             if (burden.creak <= 0.f)
             {
-                s_crack.play(at, 0.25f);
-                burden.creak = ::Random.randF(6.f, 18.f);
+                s_crack.play(at, weak.creak_volume);
+                burden.creak = ::Random.randF(weak.creak_every.x, weak.creak_every.y);
             }
         }
         break;
@@ -258,27 +322,29 @@ void da_ice_bullet_hit(const Fvector& p, bool solid)
     {
         // The ice holds: a crater of crushed ice where it struck, its chips thrown 15 cm or so (the pair plays the
         // chips and the crack).
-        da_ice_hole_add(p, cfg.bullet_radius * 2.5f, 1);
+        da_ice_hole_add(p, cfg.bullet_radius * g_shot_ice->chipped, 1);
         return;
     }
     // Ice too thin to stop it: a small hole, a splash of the water under it, the crack of the skin.
     da_ice_hole_add(p, cfg.bullet_radius, 0);
-    da_ice_hole_add(p, cfg.bullet_radius * 4.f, 1);
-    s_bullet_thin.play(p, 0.8f);
+    da_ice_hole_add(p, cfg.bullet_radius * g_shot_ice->cracked, 1);
+    s_bullet_thin.play(p, g_shot_ice->volume);
     particles(cfg.ps_bullet_thin, p);
 }
 
 bool da_ice_blast(const Fvector& p, float blast_radius)
 {
-    if (!g_pGamePersistent || !da_climate_enabled() || env::frame().water.map->IceAt(p) <= 0.5f)
+    if (!g_pGamePersistent || !da_climate_enabled() || da_water_open_at(p))
         return false;
     float strength = 0.f;
     if (da_ice_at(p, &strength) == da_ice_none)
         return false;
     // A grenade breaks a hole through ice a man stands on; thick winter ice only cracks round a small one.
-    const float r = clampr(0.35f * blast_radius, 0.8f, 4.f) * clampr(0.12f / std::max(strength, 0.01f), 0.25f, 1.f);
+    const ShotIce& shot = *g_shot_ice;
+    const float r = clampr(shot.blast * blast_radius, shot.blast_radius.x, shot.blast_radius.y) *
+        clampr(shot.blast_through / std::max(strength, 0.01f), shot.blast_part.x, shot.blast_part.y);
     break_at(p, r, 1.f);
-    da_ice_hole_add(p, r * 2.2f, 1);
+    da_ice_hole_add(p, r * shot.blast_cracks, 1);
     return true;
 }
 

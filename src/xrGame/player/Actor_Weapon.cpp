@@ -27,6 +27,7 @@
 #include "object/PHMovementControl.h"
 #include "item/HandsDirector.h"
 #include "item/HandsHold.h"
+#include "player/PlayerData.h"
 #include "player/PlayerMovement.h"
 #include "object/Interaction.h"
 #include "object/ShootingObject.h"
@@ -35,8 +36,35 @@
 #include "base/inventory_space.h"
 #include "base/xrMessages.h"
 
-static const float VEL_MAX = 10.f;
-static const float VEL_A_MAX = 10.f;
+namespace
+{
+// configs\engine\player.ltx
+struct PlayerSpreadData
+{
+    float walk_whole_at, turn_whole_at;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(walk_whole_at, "walk_whole_at", EPS);
+        in(turn_whole_at, "turn_whole_at", EPS);
+    }
+};
+const Tuning::Table<PlayerSpreadData> g_player_spread{"engine_player_spread"};
+
+struct PlayerCarryingData
+{
+    float ahead, lowered, of_height, to_middle;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(ahead, "ahead");
+        in(lowered, "lowered");
+        in(of_height, "of_height");
+        in(to_middle, "to_middle");
+    }
+};
+const Tuning::Table<PlayerCarryingData> g_player_carrying{"engine_player_carrying"};
+} // namespace
 
 #define GetWeaponParam(pWeapon, func_name, def_value) ((pWeapon) ? (pWeapon->func_name) : def_value)
 
@@ -62,10 +90,10 @@ float CActor::GetWeaponAccuracy() const
     {
         // fAVelocity = angle velocity
         dispersion *=
-            (1.0f + (state.fAVelocity / VEL_A_MAX) * m_fDispVelFactor * GetWeaponParam(W, Get_PDM_Vel_F(), 1.0f));
+            (1.0f + (state.fAVelocity / g_player_spread->turn_whole_at) * m_fDispVelFactor * GetWeaponParam(W, Get_PDM_Vel_F(), 1.0f));
         // fVelocity = linear velocity
         dispersion *=
-            (1.0f + (state.fVelocity / VEL_MAX) * m_fDispVelFactor * GetWeaponParam(W, Get_PDM_Vel_F(), 1.0f));
+            (1.0f + (state.fVelocity / g_player_spread->walk_whole_at) * m_fDispVelFactor * GetWeaponParam(W, Get_PDM_Vel_F(), 1.0f));
 
         bool bAccelerated = isActorAccelerated(MovingState(), IsZoomAimingMode());
         if (bAccelerated || !state.bCrouch)
@@ -127,16 +155,14 @@ void CActor::SetCantRunState(bool bDisable)
 // Before him, where he looks: lower when he looks down or crouches.
 bool CActor::ObjectHands(Fvector& at, float& reach)
 {
-    constexpr float ahead = 0.65f, lowered = 0.35f, of_height = 0.6f;
-    // From the hands to the middle of what they take, which lies deeper than the look has met it.
-    constexpr float to_middle = 0.4f;
     Fvector look = WayOfLook();
     const float up = look.y;
     look.y = 0.f;
     look.normalize_safe();
-    at.mul(look, ahead);
-    at.y = CameraHeight() * of_height + up * lowered;
-    reach = Interaction::arm_reach + to_middle;
+    at.mul(look, g_player_carrying->ahead);
+    at.y = CameraHeight() * g_player_carrying->of_height + up * g_player_carrying->lowered;
+    // What he takes lies deeper than the look has met it.
+    reach = g_use_key->arm_reach + g_player_carrying->to_middle;
     return true;
 }
 
@@ -148,9 +174,7 @@ void CActor::HideAllWeapons(bool hide)
     else
         m_load_hands.give_back();
 }
-static constexpr u16 BestWeaponSlots[]{INV_SLOT_3, INV_SLOT_2, GRENADE_SLOT, KNIFE_SLOT};
 
-#define ENEMY_HIT_SPOT "mp_hit_sector_location"
 BOOL g_bShowHitSectors = TRUE;
 
 void CActor::HitSector(IGameObject* who, IGameObject* weapon)
@@ -181,7 +205,7 @@ void CActor::HitSector(IGameObject* who, IGameObject* weapon)
 
     if (!bShowHitSector)
         return;
-    Level().MapManager().AddMapLocation(ENEMY_HIT_SPOT, who->ID());
+    Level().MapManager().AddMapLocation(g_player_map->shooter, who->ID());
 }
 
 void CActor::on_weapon_shot_start(CWeapon* weapon)

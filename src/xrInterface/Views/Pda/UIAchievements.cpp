@@ -4,11 +4,24 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Pda/UIAchievements.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Model/PdaPages.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrInterface/Views/Pda/UIPdaPage.h"
 #include "xrUICore/Static/UIStatic.h"
+
+namespace
+{
+// configs\engine\pda_look.ltx
+struct FeatRow
+{
+    float margin;
+
+    void Read(const Tuning::Section& in) { in(margin, "margin"); }
+};
+const Tuning::Table<FeatRow> g_feat_row{"engine_pda_achievements"};
+} // namespace
 
 void CUIAchievements::Init(CUIXml& xml, const pcstr path)
 {
@@ -30,6 +43,5 @@ void CUIAchievements::Show(const ui::FeatView& feat)
         return;
     m_words->SetText(feat.words.c_str());
     m_words->AdjustHeightToText();
-    constexpr float margin = 30.f;
-    SetHeight(std::max(m_height, m_words->GetHeight() + margin));
+    SetHeight(std::max(m_height, m_words->GetHeight() + g_feat_row->margin));
 }

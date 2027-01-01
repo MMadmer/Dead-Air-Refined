@@ -8,6 +8,37 @@
 #include "player/Actor.h"
 #include "item/CameraEffector.h"
 #include "xrCore/Animation/PostProcess.hpp"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\player_condition.ltx
+struct PlayerEffectsData
+{
+    Fvector2 strength;
+
+    void Read(const Tuning::Section& in) { in(strength, "strength", EPS_S, 1000.f); }
+};
+const Tuning::Table<PlayerEffectsData> g_player_effects{"engine_player_effects"};
+
+struct PlayerDeafnessData
+{
+    shared_str effect;
+    float quietest;
+    Fvector2 power;
+    float seconds, fades_from;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(effect, "effect");
+        in(quietest, "quietest");
+        in(power, "power", EPS, 1000.f);
+        in(seconds, "seconds", EPS);
+        in(fades_from, "fades_from", EPS);
+    }
+};
+const Tuning::Table<PlayerDeafnessData> g_player_deafness{"engine_player_deafness"};
+} // namespace
 
 void AddEffector(CameraRig& cameras, int type, const shared_str& sect_name)
 {
@@ -113,7 +144,7 @@ void AddEffector(CameraRig& cameras, int type, const shared_str& sect_name, GET_
 
 void AddEffector(CameraRig& cameras, int type, const shared_str& sect_name, float factor)
 {
-    clamp(factor, 0.001f, 1.5f);
+    clamp(factor, g_player_effects->strength.x, g_player_effects->strength.y);
     if (pSettings->line_exist(sect_name, "pp_eff_name"))
     {
         bool bCyclic = !!pSettings->r_bool(sect_name, "pp_eff_cyclic");
@@ -222,13 +253,11 @@ CCameraEffectorControlled::CCameraEffectorControlled(CEffectorController* c) : m
 
 CCameraEffectorControlled::~CCameraEffectorControlled() { m_controller->SetCam(nullptr); }
 bool CCameraEffectorControlled::Valid() { return m_controller->Valid(); }
-#define SND_MIN_VOLUME_FACTOR (0.1f)
 
 SndShockEffector::SndShockEffector() : m_end_time(0), m_life_time(0)
 {
     m_snd_length = 0.0f;
     m_cur_length = 0.0f;
-    m_stored_volume = -1.0f;
     m_actor = nullptr;
 }
 
@@ -247,28 +276,23 @@ float SndShockEffector::GetFactor()
 {
     float f = (m_end_time - Device.fTimeGlobal) / m_life_time;
 
-    float ff = f * m_life_time / 8.0f;
+    float ff = f * m_life_time / g_player_deafness->fades_from;
     return clampr(ff, 0.0f, 1.0f);
 }
 
 void SndShockEffector::Start(CActor* A, float snd_length, float power)
 {
-    clamp(power, 0.1f, 1.5f);
+    clamp(power, g_player_deafness->power.x, g_player_deafness->power.y);
     m_actor = A;
     m_snd_length = snd_length;
-
-    if (m_stored_volume < 0.0f)
-        m_stored_volume = psSoundVFactor;
 
     m_cur_length = 0;
     set_share(1.f);
 
-    static float xxx = 6.0f / 1.50f; // 6sec on max power(1.5)
-
-    m_life_time = power * xxx;
+    m_life_time = power * g_player_deafness->seconds;
     m_end_time = Device.fTimeGlobal + m_life_time;
 
-    AddEffector(A->Cameras(), effHit, "snd_shock_effector", this);
+    AddEffector(A->Cameras(), effHit, g_player_deafness->effect, this);
 }
 
 void SndShockEffector::Update()
@@ -282,11 +306,11 @@ void SndShockEffector::Update()
 
 void SndShockEffector::set_share(float share)
 {
-    if (GEnv.Sound->has_state(SoundStates::STUNNED))
+    const bool mixed = GEnv.Sound->has_state(SoundStates::STUNNED);
+    if (mixed)
         GEnv.Sound->set_state(SoundStates::STUNNED, "shock", share);
     // A mix that says nothing of it is as quiet all through.
-    else if (m_stored_volume >= 0.f)
-        psSoundVFactor = m_stored_volume * (1.f - share * (1.f - SND_MIN_VOLUME_FACTOR));
+    psSoundVShock = mixed ? 1.f : 1.f - share * (1.f - g_player_deafness->quietest);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -299,8 +323,8 @@ CControllerPsyHitCamEffector::CControllerPsyHitCamEffector(ECamEffectorType type
     m_dest_fov = dest_fov;
     m_time_total = time;
     m_time_current = 0;
-    m_dangle_target.set(angle_normalize(Random.randFs(DELTA_ANGLE_X)), angle_normalize(Random.randFs(DELTA_ANGLE_Y)),
-        angle_normalize(Random.randFs(DELTA_ANGLE_Z)));
+    m_dangle_target.set(angle_normalize(Random.randFs(SwayAngle())), angle_normalize(Random.randFs(SwayAngle())),
+        angle_normalize(Random.randFs(SwayAngle())));
 
     m_dangle_current.set(0.f, 0.f, 0.f);
     m_position_source = src_pos;
@@ -311,19 +335,19 @@ CControllerPsyHitCamEffector::CControllerPsyHitCamEffector(ECamEffectorType type
 
 bool CControllerPsyHitCamEffector::ProcessCam(CameraPose& view)
 {
-    if (angle_lerp(m_dangle_current.x, m_dangle_target.x, ANGLE_SPEED, Device.fTimeDelta))
+    if (angle_lerp(m_dangle_current.x, m_dangle_target.x, g_psy_strike_view->sway_speed, Device.fTimeDelta))
     {
-        m_dangle_target.x = angle_normalize(Random.randFs(DELTA_ANGLE_X));
+        m_dangle_target.x = angle_normalize(Random.randFs(SwayAngle()));
     }
 
-    if (angle_lerp(m_dangle_current.y, m_dangle_target.y, ANGLE_SPEED, Device.fTimeDelta))
+    if (angle_lerp(m_dangle_current.y, m_dangle_target.y, g_psy_strike_view->sway_speed, Device.fTimeDelta))
     {
-        m_dangle_target.y = angle_normalize(Random.randFs(DELTA_ANGLE_Y));
+        m_dangle_target.y = angle_normalize(Random.randFs(SwayAngle()));
     }
 
-    if (angle_lerp(m_dangle_current.z, m_dangle_target.z, ANGLE_SPEED, Device.fTimeDelta))
+    if (angle_lerp(m_dangle_current.z, m_dangle_target.z, g_psy_strike_view->sway_speed, Device.fTimeDelta))
     {
-        m_dangle_target.z = angle_normalize(Random.randFs(DELTA_ANGLE_Z));
+        m_dangle_target.z = angle_normalize(Random.randFs(SwayAngle()));
     }
 
     //////////////////////////////////////////////////////////////////////////

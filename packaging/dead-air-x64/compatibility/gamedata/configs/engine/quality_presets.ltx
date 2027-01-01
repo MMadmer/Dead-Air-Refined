@@ -1,0 +1,142 @@
+; Quality presets: what a tier pays for with the GPU's time and memory. Five values a line: Minimum, Low, Default, High and
+; Extreme. What costs nothing is the look, below. The settings of the stock presets stand in rspec_*.ltx, the columns of the
+; grass, the plants, the snow, the prints and the texture streaming with their subjects.
+
+[engine_quality_presets]
+; What a preset brings of the player's own choices; he moves both after it.
+grass_distance = 0, 1, 2, 3, 4                   ; the tier of the grass's distance, least to farthest
+anti_aliasing = 1, 1, 2, 2, 3                    ; 0 none, 1 FXAA, 2 SMAA, 3 SMAA and the temporal resolve
+; The grass's radius by the tier of its own distance, metres. The density is one for every tier, so a tier draws what a
+; denser field of a shorter reach did.
+grass_radius = 60, 90, 105, 133, 200
+
+; The sun. The reach is the far box, faded before its edge. The middle box is exactly as far as grass casts: in the far map a
+; texel is a third of a metre at 2048 and a blade a few centimetres, so its shadow there switched on and off with the wind. A
+; 4096 map cost 2.9 ms at 1080p, the longer boxes 0.1.
+sun_map = 1024, 1024, 1536, 2048, 3072           ; texels a side
+sun_middle_box = 40, 50, 60, 75, 95              ; metres a side
+sun_far_box = 160, 200, 240, 300, 360            ; the same
+grass_shadow_distance = 40, 50, 60, 75, 95       ; metres
+sun_maps_kept = 50, 33, 0, 0, 0                  ; milliseconds the middle and the far map stay; the near one is drawn every frame
+; Contact shadows: a depth ray a lit pixel of the near pass. At full strength their steps show; twice the steps halve the
+; rough edge.
+contact_shadows = 0, 0, 0, 0.6, 0.7              ; strength, 0 none
+contact_shadow_steps = 8, 8, 8, 8, 16
+hands_shadow = 0, 0, 0, 0, 1                     ; the hands and the item drawn once more into a map of their own
+own_body_shadow = 0, 1, 1, 1, 1                  ; the player's body in every shadow map
+
+; The lights.
+lamp_shadow_faces = 4, 16, 32, 48, 0             ; of their maps drawn in a frame, 0 all
+lamp_shadow_grass = 0, 0, 0, 1, 1                ; grass in their maps
+
+; Ambient occlusion, gathered over the frames.
+occlusion_half = 1, 0, 0, 0, 0                   ; the pass at half the picture's size
+occlusion_slices = 2, 1, 2, 2, 3
+
+; The scene.
+far_geometry_cut = 2, 1, 0, 0, 0                 ; what is dropped by its distance: 0 nothing, 3 the most
+voxel_detail = 1, 1, 1.25, 1.5, 2                ; the voxel terrain's levels
+foliage_alpha_test = 180, 160, 128, 110, 100     ; of 255, lower is denser
+grass_card_shrink_from = 0, 0.5, 0.7, 0.95, 0.95 ; of the radius, where the stock cards begin to shrink
+grass_card_flat = 0, 0, 0, 0.5, 0.5              ; of that, by their height alone
+; What lies about at once: past the count the farthest resting one goes.
+spent_cases = 32, 64, 128, 192, 256
+broken_pieces = 48, 96, 160, 256, 384
+
+; The sky and the air. The shafts in screen space are five passes over the whole picture.
+clouds = 0, 1, 1, 2, 3                           ; a flat deck, one lit by the sun, the volumetric slab of 14 and of 24 steps
+screen_sun_shafts = 0, 0, 0, 1, 1
+
+; Water. The reflection's tier is its distance - the cubemap alone, 150, 250, 350 and 500 m -, the samples follow it. Of the
+; waves the last are the short ones: texture, not silhouette.
+water_reflection = 0, 1, 2, 3, 4
+water_waves = 2, 4, 6, 8, 8
+water_ripple_grid = 256, 256, 512, 512, 1024     ; cells a side over 32 m, a power of two
+under_water = 1, 2, 3, 3, 4                      ; a tint, then its fog, its warp and the whole of it
+water_caustics = 0, 0, 1, 1, 1                   ; read again a lit pixel
+
+; Rain.
+rain = 1, 1, 2, 3, 4                             ; the base, splashes along the ground, lit streaks, all of it
+puddle_distance = 20, 40, 60, 90, 120            ; metres
+puddle_mirror = 0, 0, 1, 2, 2                    ; nothing, the sky, the world
+puddle_filling = 0, 0, 1, 1, 1                   ; by the rain's own map
+wet_distance = 20, 30, 45, 65, 90                ; metres
+wet_map = 512, 512, 1024, 1024, 2048             ; texels a side of the map of what the rain does not reach
+wet_detail = 0, 1, 2, 2, 2                       ; the ground's wet layer, drops on characters and gear, streaks and damp on walls
+visor_water = 0, 0, 1, 1, 1
+visor_drop_field = 256, 384, 512, 768, 1024      ; cells across: 0.23 mm at 512, and a bead of a millimetre needs four
+
+; The picture. Variable rate shading pays where the frame is bound by its pixels and costs its rate image elsewhere.
+local_exposure = 0, 0, 1, 1, 1
+variable_rate_shading = 0, 0, 0, 1, 1
+
+; The look every preset has.
+[engine_quality_look]
+sun_near_box = 20                ; metres a side
+sun_fade_from = 0.875            ; of the far box
+grass_density = 0.5              ; the spacing of the cards
+
+occlusion_over_frames = 1
+occlusion_blend = 0.12           ; towards the frame
+
+lamp_shadow_cache = 1            ; the static casters kept between the frames
+lamp_falloff = 1                 ; the share of the inverse square
+lamp_falloff_core = 4
+lamp_falloff_gain = 1.7
+
+decal_surface = 1                ; decals with a normal and a gloss of their own
+decal_bump = 3
+decal_gloss_blood = 0.03
+decal_gloss = 0
+
+foliage_vibrance = 1.1
+far_tree_saturation = 1.4
+saturation = 0.9
+green = 0.8                      ; the same of the greens, over it
+olive = 0.3                      ; how far they are drawn to olive
+contrast = 1.05
+bloom = 0.3
+bloom_threshold = 0.5
+bloom_knee = 0.5
+shutter = 0.5                    ; of a frame's motion
+air_light = 1
+air_torch = 1
+
+stock_gloss = 1                  ; the GGX highlight of the stock materials
+stock_reflectance = 0.8          ; for a unit of gloss
+stock_reflectance_most = 0.16
+stock_smoothness = 3             ; for a unit of gloss
+metal_hue = 0.5
+lit_particles = 1
+fade_time = 0.35                 ; seconds a thing takes to appear or to vanish at its distance
+
+puddles = 1
+puddle_size = 0.6                ; of the surface, at full wetness
+puddle_dark = 0.65
+puddle_mirror_power = 1
+puddle_facing = 0.03             ; what a puddle seen from above mirrors
+puddle_sky = 1                   ; of the sky, where the ray finds nothing
+puddle_flat_normal = 0
+
+rain_length = 2
+rain_width = 0.2
+rain_bright = 2.2
+rain_splash_bright = 0.9
+rain_radius = 14                 ; metres round the eye
+rain_splash = 1                  ; of the landed drops
+rain_splash_time = 0.1           ; seconds
+rain_drops = 6000                ; before the share of the rain's tier
+
+visor_dirt = 1
+
+; What every preset (_preset) sets alike before its own file, rspec_*.ltx: a command of the console and its value.
+[engine_quality_every]
+r2_sun = on                 ; the sun lights the world
+r2_sun_tsm_bias = -0.01     ; metres the far map of the sun's shadows is moved along the light
+r2_gi = off                 ; the old bounced light
+r2_exp_donttest_shad = off  ; on: a lamp with a shadow is drawn without asking whether anything hides it
+r2_dof = -0.4,1.4,500       ; metres: before the sharp place, the sharp place, beyond it where all is blurred
+r2_dof_far = 800            ; metres, the last of the three, set after them
+r2_dof_kernel = 2           ; pixels of the blur
+r2_dof_sky = 100            ; metres, the distance the sky is blurred by
+r__dtex_range = 175         ; metres the fine pattern of the ground is seen to

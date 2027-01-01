@@ -4,6 +4,7 @@
 #include "stdafx.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
+#include "xrCore/Tuning.h"
 
 // Declared before the render namespace opens, or the externs would name
 // xray::render::*::symbols that nothing defines. Both live in the engine (xr_ioc_cmd.cpp).
@@ -58,7 +59,7 @@ public:
 // One frame's ripple solve as the CPU prepared it.
 struct DaRippleStep
 {
-    int steps{}; // fixed 30 Hz steps this frame, 1-3
+    int steps{}; // fixed steps this frame
     u32 texels{}; // across the window
     float win{}; // metres across the window
     float texel_m{};
@@ -68,6 +69,54 @@ struct DaRippleStep
     float speed{}, edge{}; // the ring clock's speed and the absorbing rim, from the environment
 };
 
+struct WaterRings
+{
+    float rate{}; // steps a second
+    int most_steps{}; // a frame
+    // A field nobody fed for so long has run out through the window's rim and is cleared.
+    float settled_after{};
+    float least_depth{}; // of the water body
+    // Losses. In the solver, per wavelength: a wavelength-blind trickle that keeps a ring for
+    // half a minute, and a viscosity that takes the short waves first - a few times water's
+    // own, because a pond's surface film damps by k^2 as well. Dry ground is a rain puddle:
+    // centimetres deep over a bed that takes the energy out in a second.
+    float loss{}, viscosity{}, puddle_keeps{};
+    float impact_time{}; // an impact's depth is spread over
+
+    void Read(const Tuning::Section& in)
+    {
+        in(rate, "rate", 1.f);
+        in(most_steps, "most_steps", 1);
+        in(settled_after, "settled_after");
+        in(least_depth, "least_depth", 0.001f);
+        in(loss, "loss");
+        in(viscosity, "viscosity");
+        in(puddle_keeps, "puddle_keeps");
+        in(impact_time, "impact_time");
+    }
+    float step() const { return 1.f / rate; }
+};
+static const Tuning::Table<WaterRings> g_water_rings{"engine_water_rings"};
+
+// The drops of a rain that leave a ring of their own.
+struct RainRings
+{
+    float least_rain{}; // mm/h
+    float least_drop{}, fall_speed{}; // mm, m/s
+    float crater{}; // metres
+    float most_chance{}; // of a texel a step
+
+    void Read(const Tuning::Section& in)
+    {
+        in(least_rain, "least_rain", 0.001f);
+        in(least_drop, "least_drop");
+        in(fall_speed, "fall_speed");
+        in(crater, "crater");
+        in(most_chance, "most_chance", 0.001f);
+    }
+};
+static const Tuning::Table<RainRings> g_rain_rings{"engine_water_rings_rain"};
+
 // The sim's own state. File scope like the cloud map's window centre: it belongs to this pass
 // and to nothing else, and it is five values.
 static float g_ripple_acc = 0.f; // fixed-step accumulator
@@ -76,10 +125,9 @@ static float g_ripple_prev_x = 0.f; // the window centre the field currently hol
 static float g_ripple_prev_z = 0.f;
 static gvk::Texture2D* g_ripple_primed = nullptr; // the surface that holds the state
 // A field nothing was fed into since its clear is flat, and a step of a flat field is that flat field: no step is taken
-// until a source runs. One left alone for ripple_settle seconds has run out through the window's rim and is cleared.
+// until a source runs.
 static bool g_ripple_flat = true;
 static float g_ripple_quiet = 0.f; // seconds since a source last ran
-static constexpr float ripple_settle = 180.f;
 
 // Everything above belongs to ONE level. The targets are not recreated between levels, so the
 // prime test below - keyed on the surface, which does not change - would never fire again and
@@ -114,15 +162,6 @@ static void da_ripple_compute(CBackend& cmd_list, ref_selement& element, gvk::Un
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
 }
 
-// The fixed step, and the losses and constants every step of the solver shares.
-static constexpr float ripple_dt = 1.f / 30.f;
-// Losses. In the solver, per wavelength: a wavelength-blind trickle that keeps a ring for
-// half a minute, and a viscosity that takes the short waves first - a few times water's
-// own, because a pond's surface film damps by k^2 as well. Dry ground is a rain puddle:
-// centimetres deep over a bed that takes the energy out in a second.
-static constexpr float ripple_loss_flat = 0.03f; // 1/s
-static constexpr float ripple_viscosity = 5e-5f; // m^2/s
-static constexpr float ripple_damping_land = 0.97f; // per step, at 30 Hz
 // Surface tension over density, m^3/s^2: what makes a 6 cm ripple faster than a 15 cm one.
 static constexpr float ripple_tension = 7.28e-5f;
 
@@ -142,7 +181,7 @@ static bool da_ripple_active(const CRenderTarget& target)
 static bool da_ripple_fed()
 {
     const env::EnvironmentFrame& now = env::frame();
-    return now.water.hits || now.water.wakes || (ps_r__rain_quality >= 4 && now.precipitation.rain_mmh > 0.05f);
+    return now.water.hits || now.water.wakes || (ps_r__rain_quality >= 4 && now.precipitation.rain_mmh > g_rain_rings->least_rain);
 }
 
 // Created on first use rather than in the render target's constructor, the way rt_ui is:
@@ -206,7 +245,7 @@ static bool da_ripple_prepare(CRenderTarget& target, DaRippleStep& step)
         g_ripple_flat = false;
         g_ripple_quiet = 0.f;
     }
-    else if (!g_ripple_flat && (g_ripple_quiet += Device.fTimeDelta) >= ripple_settle)
+    else if (!g_ripple_flat && (g_ripple_quiet += Device.fTimeDelta) >= g_water_rings->settled_after)
     {
         RCache.ClearRT(target.rt_WaterRipple, {});
         RCache.ClearRT(target.rt_WaterRippleFFT[0], {});
@@ -223,13 +262,15 @@ static bool da_ripple_prepare(CRenderTarget& target, DaRippleStep& step)
     }
 
     g_ripple_acc += Device.fTimeDelta;
+    const WaterRings& rings = *g_water_rings;
+    const float ripple_dt = rings.step();
     int steps = int(g_ripple_acc / ripple_dt);
-    if (steps >= 3)
+    if (steps >= rings.most_steps)
     {
-        // A tenth of a second of backlog. Past that the frame is already stuttering and
+        // Past this backlog the frame is already stuttering and
         // simulating the arrears only makes the next one later still, so the debt is written
         // off instead of carried - the field slows down for a moment, which nobody can see.
-        steps = 3;
+        steps = rings.most_steps;
         g_ripple_acc = 0.f;
     }
     else
@@ -240,7 +281,7 @@ static bool da_ripple_prepare(CRenderTarget& target, DaRippleStep& step)
 
     // The water body's mean depth, from the bake. Waves longer than a few times it slow down
     // and lose their dispersion, which is why a marsh pool carries no swell at all.
-    step.depth = std::max(water.body.x, 0.05f);
+    step.depth = std::max(water.body.x, rings.least_depth);
     step.speed = water.ripple_speed;
     step.edge = env::WaterFrame::ripple_edge;
 
@@ -251,24 +292,25 @@ static bool da_ripple_prepare(CRenderTarget& target, DaRippleStep& step)
     if (ps_r__rain_quality >= 4)
     {
         const float R = env::frame().precipitation.rain_mmh;
-        if (R > 0.05f)
+        const RainRings& drops = *g_rain_rings;
+        if (R > drops.least_rain)
         {
             // Marshall-Palmer: N(D) = N0*exp(-lambda*D) with N0 = 8000 /m3/mm and lambda in
             // 1/mm, so the drop count is N0/lambda and the flux is that times the fall speed.
-            // Counted over D > 3 mm on purpose: a texel here is 3-12 cm and the crater of a
+            // Counted over the larger drops alone on purpose: a texel here is 3-12 cm and the crater of a
             // 1 mm drop is half a centimetre, so the small stuff cannot be resolved as a ring
             // at all and stays where it already is - the rain-ripple normal map in
             // settings_da_water.h. What is left is the drops that genuinely leave a ring.
             const float lambda = 4.1f * powf(R, -0.21f);
-            const float flux = (8000.f / lambda) * 5.f * expf(-lambda * 3.f); // drops/m2/s
+            const float flux = (8000.f / lambda) * drops.fall_speed * expf(-lambda * drops.least_drop); // drops/m2/s
             step.rain_p = flux * step.texel_m * step.texel_m * ripple_dt;
-            step.rain_amp = 0.006f;
-            // Past a third of a chance per texel per step the drops stop being separable, so
+            step.rain_amp = drops.crater;
+            // Past that chance per texel per step the drops stop being separable, so
             // the surplus goes into the depth of each crater instead of into more of them.
-            if (step.rain_p > 0.35f)
+            if (step.rain_p > drops.most_chance)
             {
-                step.rain_amp *= step.rain_p / 0.35f;
-                step.rain_p = 0.35f;
+                step.rain_amp *= step.rain_p / drops.most_chance;
+                step.rain_p = drops.most_chance;
             }
         }
     }
@@ -343,9 +385,9 @@ void CRenderTarget::phase_water_ripple_step(CBackend& cmd_list, const DaRippleSt
     // Every source in the sim is a depth in metres; sim2.yz say how many steps that depth is
     // spread over. Feeding it once per step instead drives the field into its clamp. sim2.w is
     // the clock the slots' ring radius runs on.
-    cmd_list.set_c("da_ripple_sim", ripple_damping_land, 0.f, float(texels), float(g_ripple_step));
+    cmd_list.set_c("da_ripple_sim", g_water_rings->puddle_keeps, 0.f, float(texels), float(g_ripple_step));
     cmd_list.set_c("da_ripple_src", shift_u, shift_v, step.rain_p, step.rain_amp);
-    cmd_list.set_c("da_ripple_sim2", ripple_dt, 0.10f, 0.15f, step.speed);
+    cmd_list.set_c("da_ripple_sim2", g_water_rings->step(), g_water_rings->impact_time, 0.15f, step.speed);
     cmd_list.set_c("da_ripple_sim3", step.edge, step.texel_m, 0.f, 0.f);
     cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
@@ -367,8 +409,8 @@ void CRenderTarget::phase_water_ripple_step(CBackend& cmd_list, const DaRippleSt
     fft(1, rt_WaterRippleFFT[0]->pUAView, 1.f, 0.f, 1.f);
     da_ripple_compute(cmd_list, s_water_ripple_prop->E[0], rt_WaterRippleFFT[1]->pUAView, groups_prop,
         groups_prop, [&] {
-            cmd_list.set_c("da_ripple_disp", k_per_index, step.depth, ripple_dt, float(texels));
-            cmd_list.set_c("da_ripple_disp2", ripple_tension, ripple_viscosity, ripple_loss_flat, 0.f);
+            cmd_list.set_c("da_ripple_disp", k_per_index, step.depth, g_water_rings->step(), float(texels));
+            cmd_list.set_c("da_ripple_disp2", ripple_tension, g_water_rings->viscosity, g_water_rings->loss, 0.f);
         });
     fft(1, rt_WaterRippleFFT[0]->pUAView, 0.f, 1.f, scale_inv);
     fft(0, rt_WaterRippleFFT[1]->pUAView, 1.f, 1.f, scale_inv);

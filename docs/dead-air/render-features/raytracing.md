@@ -85,7 +85,7 @@ ones are such instances too, their wood and their crowns out of the vegetation's
 `0x10 DYNAMIC`, `0x20 SKINNED`, `0x40 NOSHADOW` (static geometry without a shadow pass), `0x80 ACTOR` (the player's
 shadow model). Ray masks: shadow `RT_RAYS_SHADOW` = static | static alpha | dynamic | skinned | actor (the eye ray and
 a lamp the player carries leave out `ACTOR`); AO `RT_RAYS_AO` = static | static alpha | trunk | dynamic | skinned |
-noshadow, trunk candidates accepted only below 1.2 m above the tree root (`kTrunkHeight`) and on their front faces;
+noshadow, trunk candidates accepted only below 1.2 m above the tree root (`trunk_height`) and on their front faces;
 reflections `0xFF`. The voxel terrain's chunks (up to 2048) join the top level with the moving objects.
 **TLAS**: static instances + MU instances; while moving objects are traced it is rebuilt per frame, a frame that only
 moves or refits what it holds updates it in place, a frame that changes nothing builds nothing.
@@ -95,7 +95,7 @@ else the first frame that wants one does. The first frame that needs the scene b
 compacted sizes queried, one wait, compacting copies into exact-size structures, uncompacted storage released. The
 material table is built in the same step. Log: `* [rt] scene: <n> BLAS, <tris> tris, <MB> MB compacted (<MB> before),
 TLAS <k> instances, <t> textures, <ms> ms GPU wait, <ms> ms total; video memory <used> of <budget> MB in use`.
-**Memory budget**: estimated before building; if budget - usage - estimate < 256 MB (`kVramReserve`), the
+**Memory budget**: estimated before building; if budget - usage - estimate < 256 MB (`memory_reserve`), the
 FOLIAGE+TRUNK instances are dropped first (`~ [rt] scene: trees left out of the reflections ...`), else the scene is
 refused (`! [rt] scene refused: ...`) and tried again (3.15).
 
@@ -187,9 +187,9 @@ No denoiser; the anti-aliasing or the upscaler resolves aliasing; water is alrea
 
 ### 3.8 Dynamic and skinned objects
 - Rigid dynamic renderables (`MT_NORMAL`/`MT_HIERRARHY`/`MT_SKELETON_RIGID` children) within the tier's rigid radius
-  (3.14): BLAS per model mesh, built on first use (at most `blas_per_frame` new ones a frame) and cached, instanced per
+  (3.14): BLAS per model mesh, built on first use (at most `new_objects` new ones a frame) and cached, instanced per
   frame with the renderable's world (bone world for rigid bone parts), mask `DYNAMIC`.
-- Skinned: the parts of the nearest `skinned_max` characters within `skinned_radius` that hang on more than one bone,
+- Skinned: the parts of the nearest `characters_most` characters within `characters_radius` that hang on more than one bone,
   over the very vertices the views draw (`VULKAN_RENDERER.md`, section 17); BLAS fast build with update, refitted every
   frame, rebuilt every 30 frames; mask `SKINNED`.
 - Since 3.10 both cast the traced sun shadow too.
@@ -227,7 +227,7 @@ the result in place of the probes in the specular term. Here the opaque surfaces
 The characters, the player and every moving object are in every effect, the sun's rays included:
 - **Selection** (`da_rt_select_moving`, `da_rt_scene.cpp`, on the main thread before the frame's jobs): the renderables
   around the camera (`q_sphere`, the tier's rigid radius), supported visual types only; characters within the skinned
-  radius, the nearest `skinned_max`, chosen before any of them is asked what he carries or is posed; the player's
+  radius, the nearest `characters_most`, chosen before any of them is asked what he carries or is posed; the player's
   first-person shadow model (`CCustomHUD::Actor_Shadow_Parts` -> `CActor::shadow_parts`, mirrored when the left-handed
   mode mirrors the HUD) as instances of their own with mask `ACTOR`. A root whose casting part could not be taken (a BLAS
   not built yet) is left to the cascades whole for that frame.
@@ -243,7 +243,7 @@ The characters, the player and every moving object are in every effect, the sun'
   trees and bushes standing still, for reflections, AO and GI (`TREES.md`), and the reeds as clumps of the blades that grow there (`GRASS.md`, reed beds).
 
 ### 3.11 Diffuse global illumination (`r__rt_gi`; its consumer is 3.15)
-- **Trace** (`rt/rt_gi.hlsl`, half resolution): cosine rays around the G-buffer normal (`gi_rays`), `gi_tmax` metres,
+- **Trace** (`rt/rt_gi.hlsl`, half resolution): cosine rays around the G-buffer normal (`gi_rays`), `gi_reach` metres,
   mask 0x7B (the world without the crowns' cards and the player's shadow model). One pixel of each 2x2 block is traced a
   frame (the glossy pass's pattern), on Ultra by two rays.
   - Miss: counts toward the share of rays that reached the sky. From Medium a canopy test (one opaque any-hit query
@@ -274,7 +274,7 @@ atlas packing; the mask target exists while `r__rt_shadows` is on and the tier t
 - **Choice**: the owners (a point lamp's six faces go together) sorted by the distance from the camera to their sphere,
   `lamps_max` of them (Medium 8, High 16, Ultra 32), shadowed or not. A lamp keeps its map when the procedural shrubs
   cast into it (`da_veg_light_casts`) or its sphere reaches past the characters the scene traces round the camera
-  (`skinned_radius`). A lamp's light in the air is traced on its own (3.18) and holds no map.
+  (`characters_radius`). A lamp's light in the air is traced on its own (3.18) and holds no map.
 - **Trace** (`rt/rt_light_shadow.hlsl`, render resolution, after the G-buffer, every lamp in one dispatch
   `da_rt_lamps_pass`): two bits a lamp in one `R32G32_UINT` texel (`$user$rt_lamps`) - the count of its rays that
   reached the pixel, the volume dividing by the rays (`da_lv_axes[0].w`) -, 30 MB at 2560x1440. A ray from every pixel
@@ -297,7 +297,7 @@ atlas packing; the mask target exists while `r__rt_shadows` is on and the tier t
   off-screen hits the same way (`rt_fog_apply`, camera to hit) so both blend without a seam. The water's reflections
   stay in the exposed, fogged space of `rt_SSR` (3.7).
 
-### 3.14 Quality tiers (`kTiers`, `da_rt_passes.cpp`; latched per frame)
+### 3.14 Quality tiers (`configs\engine\ray_tracing.ltx`, where every number of the tracing stands; latched per frame)
 | | Low | Medium | High | Ultra |
 |---|---|---|---|---|
 | Sun: jitter, denoise, rays a pixel | no, no, 1 hard | yes, yes, 1 | yes, yes, 1 | yes, yes, 2 in a penumbra |
@@ -319,9 +319,9 @@ the player's torch bouncing, and what blocks the sky that the bake never resolve
 traced sky light only halved a room's brightness: the level's bake is generous, and the sun is weak under the cloud deck
 most of the time.)
 - **The stock ambient stays and the traced light goes over it** (`combine_1.ps`, constants `da_rt_gi`): where the rays
-  saw less of the sky than the baked hemisphere says (`seen = (sky share + 0.1) / (hemi + 0.1)`), `kRtGiOcclusion` (0.7)
-  of the shortfall comes off, to `kRtGiFloor` (0.4) of the stock at least (the procedural foliage keeps its own baked
-  occlusion); then the bounced light is added at `kRtGiGain` (1). The contact occlusion keeps half its share where the
+  saw less of the sky than the baked hemisphere says (`seen = (sky share + 0.1) / (hemi + 0.1)`), `occlusion` (0.7)
+  of the shortfall comes off, to `floor` (0.4) of the stock at least (the procedural foliage keeps its own baked
+  occlusion); then the bounced light is added at `gain` (1). The contact occlusion keeps half its share where the
   GI ran. The HUD keeps the stock ambient.
 - **The bounced light is the direct light's** (`rt/rt_gi.hlsl`): a ray's hit sends back its albedo times the direct
   light on it - where the screen shows it, this frame's accumulator (every lamp with its shadow and projector, the sun

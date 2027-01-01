@@ -1,0 +1,23 @@
+; Subject: what a crowd of small creatures knows of the level: the ground, the ways over it, the places one of them can
+; take, and those it makes room for. Read by src/xrCrowd; what each creature does stands in its effect.
+
+[engine_crowds_ground]
+storey = 2.5              ; metres up or down from which a place is on another floor of the house
+
+; The ways to a goal: a field of distances over the nodes of the ground, grown from the goal and kept for all who go there.
+[engine_crowds_ways]
+near_wall = 5             ; tenths of a node's side a step costs more where there is no room on some side
+same_goal = 3             ; metres: a field to a goal that has just moved so far is as good for a moment
+most_nodes = 24000        ; nodes a field grows by in one turn
+patience = 300            ; ticks a field is kept that nobody asks for
+most_memory = 96          ; megabytes of fields, the oldest go above that
+
+; A seat, a spot at a fire, a hole to come out of.
+[engine_crowds_places]
+lease = 3000              ; milliseconds one holds a place for after he last looked at it
+
+; People and beasts who are no part of the crowd: all of it makes room for them.
+[engine_crowds_bodies]
+storey = 2                ; metres up or down beyond which a body is on another floor
+ahead = 0.5               ; seconds the body goes on for: who would be in its way steps aside
+told_for = 120            ; ticks the bodies are gathered for after somebody last asked for them

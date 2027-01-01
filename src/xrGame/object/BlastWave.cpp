@@ -10,6 +10,7 @@
 #include "Include/xrRender/FactoryPtr.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/WallMarkArray.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -21,11 +22,20 @@
 
 namespace
 {
-// A blast that has lost this much on its way is spent.
-constexpr float spent = 0.01f;
-// A skeleton of fewer shapes is looked at as a box.
-constexpr size_t fewest_parts = 5;
-constexpr size_t marks_per_frame = 8;
+// configs\engine\explosions.ltx
+struct BlastWave
+{
+    float spent_under;
+    u32 fewest_parts, marks_a_frame;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(spent_under, "spent_under");
+        in(fewest_parts, "fewest_parts", 1);
+        in(marks_a_frame, "marks_a_frame", 1);
+    }
+};
+const Tuning::Table<BlastWave> g_blast_wave{"engine_blast_wave"};
 
 // Every face on the way lets through what its material does. What has no material stops the blast.
 bool PassThrough(collide::rq_result& result, void* params)
@@ -43,7 +53,7 @@ bool PassThrough(collide::rq_result& result, void* params)
     float& share = *static_cast<float*>(params);
     const SGameMtl* mtl = GMLib.GetMaterialByIdx(material);
     share *= mtl ? 1.f - mtl->fShootFactor : 0.f;
-    return share > spent;
+    return share > g_blast_wave->spent_under;
 }
 
 void AddParts(IKinematics& skeleton, const Fmatrix& place, xr_vector<combat::BlastPart>& parts)
@@ -141,7 +151,7 @@ void CBlastWave::Start(IGameObject& what_explodes, const combat::BlastSource& so
         {
             parts.clear();
             AddParts(*skeleton, object->XFORM(), parts);
-            if (parts.size() >= fewest_parts)
+            if (parts.size() >= g_blast_wave->fewest_parts)
                 victim.body.look_at(parts);
         }
     }
@@ -244,7 +254,7 @@ void CBlastWave::LeaveMarks()
 {
     if (!m_measured)
         return;
-    size_t most = marks_per_frame;
+    size_t most = g_blast_wave->marks_a_frame;
     for (; most && !m_scorched_things.empty(); m_scorched_things.pop_back(), --most)
     {
         const ScorchedThing& place = m_scorched_things.back();

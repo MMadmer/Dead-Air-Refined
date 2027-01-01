@@ -7,45 +7,102 @@
 #include "Environment.h"
 #include "IGame_Persistent.h"
 #include "IGame_Level.h"
+#include "xrCore/Tuning.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrSound/MaterialSounds.h"
 
 namespace
 {
-// Type voicing: grass whispers high and quiet, bushes sit in the middle, trees roar low.
-// Calibrated twice in the field: the first set drowned under rain ambience, the raised set
-// was clearly audible even in near-calm - this is that set divided by ~1.7, with the volume
-// floor lowered too, so calm-weather rustle is a barely-there whisper.
-//
-// That calibration was done against the BUSH source - the stock actor-through-vegetation
-// collide sound. The dedicated grass and canopy recordings arrived later and went in behind
-// the very same multipliers while sitting 15-20 dB below stock level (grass peaked at
-// -35 dB, leaves at -20 dB, against -15 dB for a sound the player hears fine), so those two
-// layers were inaudible no matter what these numbers said - twice reported from the field.
-// Both files are now normalized to a -8 dB peak, i.e. stock loudness, which is what this
-// ladder always assumed. Keep it that way: a replacement sample must be normalized too, or
-// this whole table silently stops meaning anything.
-const float k_volume[] = {0.26f, 0.50f, 0.78f};
-// Mild per-type pitch shifts only: grass and canopy now carry their OWN recordings, so the
-// heavy shifts that faked three plants out of one bush sound are no longer needed (and they
-// still sit right when a missing asset falls back to the bush set).
-const float k_pitch[] = {1.05f, 1.00f, 0.94f};
-// Audible ranges by type, replacing the couple-of-metres range baked into the source file
-// (the walk-through-bush collide sound). Matched to how far these are really heard: a big
-// canopy in wind carries the better part of a hundred metres - it is one of the
-// longest-carrying natural sounds - a bush tens of metres, grass only nearby. min is the
-// full-volume core (a canopy is a WIDE source, not a point).
-const float k_range_min[] = {1.f, 2.f, 4.f};
-const float k_range_max[] = {22.f, 40.f, 90.f};
-const float k_size[] = {0.5f, 0.8f, 3.f}; // the radius of what rustles, metres
-// The local wind strength a spot needs before it can rustle at all. (First calibration sat
-// above what a storm actually produced after the field multiplies in - the world went mute.)
-// Trigger floor: low on purpose - a light breeze already whispers. LOUDNESS carries the
-// wind strength (see play_one): near the floor the rustle is barely audible, a gale is
-// full volume, and a true calm fires nothing at all.
-constexpr float k_threshold = 0.10f;
-// Global polyphony cap across all types - the anti-cacophony valve.
-constexpr u32 k_max_active = 5;
+struct RustleLaw
+{
+    // Of the grass, a bush, a tree.
+    std::array<float, 3> volume, pitch, nearest, farthest, size;
+    shared_str grass, leaves, bush_walker;
+    xr_vector<xr_string> bush_plants;
+    float faintest, silent_at, full_over, curve, unknown_length, every, shaken;
+    Fvector2 pitch_spread;
+    u32 most_heard;
+    void Read(const Tuning::Section& in)
+    {
+        in(volume, "volume");
+        in(pitch, "pitch");
+        in(nearest, "near");
+        in(farthest, "far");
+        in(size, "size");
+        in(grass, "grass");
+        in(leaves, "leaves");
+        in(bush_walker, "bush_walker");
+        in(bush_plants, "bush_plants");
+        in(faintest, "faintest");
+        in(most_heard, "most_heard");
+        in(silent_at, "silent_at");
+        in(full_over, "full_over", 0.001f);
+        in(curve, "curve", 0.01f);
+        in(pitch_spread, "pitch_spread", 0.01f, 100.f);
+        in(unknown_length, "unknown_length");
+        in(every, "every");
+        in(shaken, "shaken");
+    }
+};
+const Tuning::Table<RustleLaw> g_rustle{"engine_rustle"};
+
+struct RustleTrees
+{
+    float within, look_every, chance, chance_by_wind, crown;
+    Fvector2 rests;
+    u32 most;
+    void Read(const Tuning::Section& in)
+    {
+        in(within, "within");
+        in(most, "most");
+        in(look_every, "look_every");
+        in(chance, "chance");
+        in(chance_by_wind, "chance_by_wind");
+        in(crown, "crown");
+        in(rests, "rests", 0.f, 3600.f);
+    }
+};
+const Tuning::Table<RustleTrees> g_rustle_trees{"engine_rustle_trees"};
+
+struct RustleGround
+{
+    float least_green, aside, height, chance, chance_by_wind, bushes;
+    Fvector2 distance, rests;
+    void Read(const Tuning::Section& in)
+    {
+        in(least_green, "least_green");
+        in(aside, "aside");
+        in(distance, "distance", 0.f, 1000.f);
+        in(height, "height");
+        in(chance, "chance");
+        in(chance_by_wind, "chance_by_wind");
+        in(bushes, "bushes");
+        in(rests, "rests", 0.f, 3600.f);
+    }
+};
+const Tuning::Table<RustleGround> g_rustle_ground{"engine_rustle_ground"};
+
+struct RustleSteps
+{
+    float slowest, full_over, within, height, volume, volume_by_speed, pitch, unknown_length, overlap;
+    Fvector2 pitch_spread, range, every;
+    void Read(const Tuning::Section& in)
+    {
+        in(slowest, "slowest");
+        in(full_over, "full_over", 0.001f);
+        in(within, "within");
+        in(height, "height");
+        in(volume, "volume");
+        in(volume_by_speed, "volume_by_speed");
+        in(pitch, "pitch");
+        in(pitch_spread, "pitch_spread", 0.01f, 100.f);
+        in(range, "range", 0.f, 10000.f);
+        in(unknown_length, "unknown_length");
+        in(overlap, "overlap");
+        in(every, "every", 0.f, 3600.f);
+    }
+};
+const Tuning::Table<RustleSteps> g_rustle_steps{"engine_rustle_steps"};
 } // namespace
 
 void CEffect_WindVeg::lazy_init()
@@ -60,15 +117,16 @@ void CEffect_WindVeg::lazy_init()
     // hardcoded ids.
     xr_vector<shared_str> mtl_files;
     int idx_actor = -1, idx_veg = -1;
+    const auto& plants = g_rustle->bush_plants;
     const auto& mtls = GMLib.Materials();
     for (u32 i = 0; i < mtls.size(); ++i)
     {
         if (!mtls[i])
             continue;
         cpcstr name = mtls[i]->m_Name.c_str();
-        if (idx_actor < 0 && strstr(name, "actor"))
+        if (idx_actor < 0 && strstr(name, g_rustle->bush_walker.c_str()))
             idx_actor = int(i);
-        if (idx_veg < 0 && (strstr(name, "bush") || strstr(name, "grass")))
+        if (idx_veg < 0 && std::ranges::any_of(plants, [&](const xr_string& word) { return strstr(name, word.c_str()); }))
             idx_veg = int(i);
     }
 
@@ -94,12 +152,10 @@ void CEffect_WindVeg::lazy_init()
         return ok;
     };
 
-    constexpr pcstr k_grass_file = "dead_air_x64\\grass_rustle";
-    constexpr pcstr k_leaves_file = "dead_air_x64\\leaves_rustle";
-    if (probe(k_grass_file))
-        m_files[type_grass].emplace_back(k_grass_file);
-    if (probe(k_leaves_file))
-        m_files[type_tree].emplace_back(k_leaves_file);
+    if (probe(g_rustle->grass.c_str()))
+        m_files[type_grass].emplace_back(g_rustle->grass);
+    if (probe(g_rustle->leaves.c_str()))
+        m_files[type_tree].emplace_back(g_rustle->leaves);
     m_files[type_bush] = mtl_files;
     // Fallbacks: dedicated files missing -> bush set; no bush set either -> that type is mute.
     if (m_files[type_grass].empty())
@@ -138,13 +194,14 @@ void CEffect_WindVeg::lazy_init()
 
 bool CEffect_WindVeg::play_one(int type, const Fvector& pos, float strength)
 {
+    const RustleLaw& law = *g_rustle;
     // Global cap first: trees may steal the last voice from grass, never the other way round.
     u32 active = 0;
     for (int t = 0; t < type_count; ++t)
         for (auto& v : m_voices[t])
             if (Device.fTimeGlobal < v.busy_until)
                 ++active;
-    if (active >= k_max_active)
+    if (active >= law.most_heard)
         return false;
 
     for (auto& v : m_voices[type])
@@ -156,15 +213,15 @@ bool CEffect_WindVeg::play_one(int type, const Fvector& pos, float strength)
             // quietest possible rustle clearly audible in near-calm. The curve starts at
             // near-zero just above the trigger floor and eases up to full in a gale.
             const float vol =
-                k_volume[type] * powf(clampr((strength - 0.08f) / 0.72f, 0.f, 1.f), 1.4f);
+                law.volume[type] * powf(clampr((strength - law.silent_at) / law.full_over, 0.f, 1.f), law.curve);
             v.snd.set_volume(vol);
-            v.snd.set_frequency(k_pitch[type] * ::Random.randF(0.92f, 1.08f));
+            v.snd.set_frequency(law.pitch[type] * ::Random.randF(law.pitch_spread.x, law.pitch_spread.y));
             // The source file is the walk-through-bush collide sound, whose baked audible
             // range is a couple of metres - played from a canopy 30 m away it was silently
             // culled ("no rustle from anything"). Per-type realistic ranges above.
-            v.snd.set_range(k_range_min[type], k_range_max[type]);
-            v.snd.set_size(k_size[type]);
-            const float len = v.snd._handle() ? v.snd._handle()->length_sec() : 1.f;
+            v.snd.set_range(law.nearest[type], law.farthest[type]);
+            v.snd.set_size(law.size[type]);
+            const float len = v.snd._handle() ? v.snd._handle()->length_sec() : law.unknown_length;
             v.busy_until = Device.fTimeGlobal + len;
             return true;
         }
@@ -178,7 +235,8 @@ void CEffect_WindVeg::OnFrame()
         return;
     if (Device.fTimeGlobal < m_next_think)
         return;
-    m_next_think = Device.fTimeGlobal + 0.25f;
+    const RustleLaw& law = *g_rustle;
+    m_next_think = Device.fTimeGlobal + law.every;
 
     lazy_init();
     if (!m_sound_ok)
@@ -194,19 +252,20 @@ void CEffect_WindVeg::OnFrame()
     const auto& trees = env::services().level_trees;
     if (!trees.empty())
     {
+        const RustleTrees& crowns = *g_rustle_trees;
         if (Device.fTimeGlobal >= m_next_tree_sort || m_near_trees.empty())
         {
-            m_next_tree_sort = Device.fTimeGlobal + 2.f;
+            m_next_tree_sort = Device.fTimeGlobal + crowns.look_every;
             m_near_trees.clear();
             for (u32 i = 0; i < trees.size(); ++i)
-                if (trees[i].distance_to_sqr(cam) < 70.f * 70.f)
+                if (trees[i].distance_to_sqr(cam) < _sqr(crowns.within))
                     m_near_trees.push_back(i);
-            if (m_near_trees.size() > 24)
+            if (m_near_trees.size() > crowns.most)
             {
                 std::sort(m_near_trees.begin(), m_near_trees.end(), [&](u32 a, u32 b) {
                     return trees[a].distance_to_sqr(cam) < trees[b].distance_to_sqr(cam);
                 });
-                m_near_trees.resize(24);
+                m_near_trees.resize(crowns.most);
             }
             m_tree_cool.resize(trees.size(), 0.f);
         }
@@ -218,20 +277,20 @@ void CEffect_WindVeg::OnFrame()
             // rustle even on a windless day - the sound rides the visible bend, and a strong
             // enough blast punches through the retrigger cooldown.
             const float motors = air.ShakeAt(tp);
-            if (Device.fTimeGlobal < m_tree_cool[ti] && motors < 0.3f)
+            if (Device.fTimeGlobal < m_tree_cool[ti] && motors < law.shaken)
                 continue;
             const float local = air.norm * air.FieldAt(tp.x, tp.z) + motors;
-            if (local < k_threshold)
+            if (local < law.faintest)
                 continue;
             // A stochastic gate on top of the field keeps simultaneous fronts from firing
             // every crown at once - but it opens with the wind: in a gale the canopy MUST
             // be heard, silence there reads as a bug, not as restraint.
-            if (::Random.randF() > 0.35f + 0.65f * clampr(local, 0.f, 1.f))
+            if (::Random.randF() > crowns.chance + crowns.chance_by_wind * clampr(local, 0.f, 1.f))
                 continue;
             Fvector crown = tp;
-            crown.y += 4.f; // the rustle lives in the canopy, not at the root
+            crown.y += crowns.crown; // the rustle lives in the canopy, not at the root
             if (play_one(type_tree, crown, local))
-                m_tree_cool[ti] = Device.fTimeGlobal + ::Random.randF(4.f, 9.f);
+                m_tree_cool[ti] = Device.fTimeGlobal + ::Random.randF(crowns.rests.x, crowns.rests.y);
         }
     }
 
@@ -239,6 +298,7 @@ void CEffect_WindVeg::OnFrame()
     // The wind service knows who walks and where, the renderer which of them stand in grass. A soft, footstep-paced
     // rustle at the feet - silent when standing still, a light swish walking, a touch more running. Direct volume:
     // unlike the wind layer this must sound in a dead calm.
+    const RustleSteps& steps = *g_rustle_steps;
     static const bool dbg = !!strstr(Core.Params, "-wvdbg");
     for (u32 mi = 0; mi < env::WindFrame::max_motors; ++mi)
     {
@@ -249,30 +309,28 @@ void CEffect_WindVeg::OnFrame()
         if (dbg && m.speed > 0.1f)
             Msg("* [wind-veg] press[%u]: veg=%.0f speed=%.2f dist=%.1f", mi, vegetation, m.speed,
                 m.pos.distance_to(cam));
-        if (vegetation <= 0.f || m.speed < 0.6f)
+        if (vegetation <= 0.f || m.speed < steps.slowest)
             continue;
         if (Device.fTimeGlobal < m_press_cool[mi])
             continue;
-        if (m.pos.distance_to_sqr(cam) > 20.f * 20.f)
+        if (m.pos.distance_to_sqr(cam) > _sqr(steps.within))
             continue;
         for (auto& v : m_press_voices)
         {
             if (Device.fTimeGlobal < v.busy_until)
                 continue;
             Fvector feet = m.pos;
-            feet.y += 0.25f;
+            feet.y += steps.height;
             v.snd.play_at_pos(nullptr, feet, 0);
-            // Half (-6 dB) of what it was: players heard every tuft as loud as walking into a
-            // bush. A walk is a hiss at the feet, a sprint a little more. Speed 0.6 m/s is the
-            // "actually moving" floor.
-            const float k = clampr((m.speed - 0.6f) / 4.4f, 0.f, 1.f);
-            const float vol = 0.075f + 0.10f * k;
+            // A walk is a hiss at the feet, a sprint a little more.
+            const float k = clampr((m.speed - steps.slowest) / steps.full_over, 0.f, 1.f);
+            const float vol = steps.volume + steps.volume_by_speed * k;
             v.snd.set_volume(vol);
-            v.snd.set_frequency(1.10f * ::Random.randF(0.94f, 1.06f));
-            v.snd.set_range(1.f, 12.f);
-            const float len = v.snd._handle() ? v.snd._handle()->length_sec() : 0.6f;
-            v.busy_until = Device.fTimeGlobal + len * 0.55f; // overlap: continuous while moving
-            m_press_cool[mi] = Device.fTimeGlobal + ::Random.randF(0.28f, 0.45f);
+            v.snd.set_frequency(steps.pitch * ::Random.randF(steps.pitch_spread.x, steps.pitch_spread.y));
+            v.snd.set_range(steps.range.x, steps.range.y);
+            const float len = v.snd._handle() ? v.snd._handle()->length_sec() : steps.unknown_length;
+            v.busy_until = Device.fTimeGlobal + len * steps.overlap; // continuous while moving
+            m_press_cool[mi] = Device.fTimeGlobal + ::Random.randF(steps.every.x, steps.every.y);
             if (dbg)
                 Msg("* [wind-veg] press PLAY vol=%.2f", vol);
             break;
@@ -282,28 +340,29 @@ void CEffect_WindVeg::OnFrame()
     // ---- Grass and bushes: eight azimuth sectors around the listener. ---------------------
     // Gate on the published green density so bare concrete yards stay silent; the field
     // decides which sector speaks. Bush voice at ground level, grass slightly quieter still.
-    if (green > 0.10f)
+    const RustleGround& ground = *g_rustle_ground;
+    if (green > ground.least_green)
     {
         for (u32 s = 0; s < 8; ++s)
         {
-            const float ang = float(s) * (PI_MUL_2 / 8.f) + ::Random.randF(-0.2f, 0.2f);
-            const float dist = ::Random.randF(6.f, 16.f);
+            const float ang = float(s) * (PI_MUL_2 / 8.f) + ::Random.randF(-ground.aside, ground.aside);
+            const float dist = ::Random.randF(ground.distance.x, ground.distance.y);
             Fvector p;
-            p.set(cam.x + _sin(ang) * dist, cam.y + 0.4f, cam.z + _cos(ang) * dist);
+            p.set(cam.x + _sin(ang) * dist, cam.y + ground.height, cam.z + _cos(ang) * dist);
             // Motors count here too: a grenade going off in the grass makes the grass answer,
             // cooldown or not.
             const float motors = air.ShakeAt(p);
-            if (Device.fTimeGlobal < m_sector_cool[s] && motors < 0.3f)
+            if (Device.fTimeGlobal < m_sector_cool[s] && motors < law.shaken)
                 continue;
             const float local = (air.norm * air.FieldAt(p.x, p.z) + motors) * green;
-            if (local < k_threshold)
+            if (local < law.faintest)
                 continue;
             // Same wind-opened gate as the trees: strong wind guarantees ground rustle.
-            if (::Random.randF() > 0.30f + 0.70f * clampr(local, 0.f, 1.f))
+            if (::Random.randF() > ground.chance + ground.chance_by_wind * clampr(local, 0.f, 1.f))
                 continue;
-            const int type = (::Random.randF() < 0.6f) ? type_bush : type_grass;
+            const int type = (::Random.randF() < ground.bushes) ? type_bush : type_grass;
             if (play_one(type, p, local))
-                m_sector_cool[s] = Device.fTimeGlobal + ::Random.randF(3.f, 7.f);
+                m_sector_cool[s] = Device.fTimeGlobal + ::Random.randF(ground.rests.x, ground.rests.y);
         }
     }
 }

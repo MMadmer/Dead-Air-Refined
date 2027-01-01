@@ -206,6 +206,8 @@ protected:
 
 public:
     virtual void net_Export(NET_Packet& P); // export to server
+    // What the entity has to keep of the item besides its update.
+    virtual void TellEntity(CSE_Abstract& entity) const;
 
 public:
     virtual void activate_physic_shell();

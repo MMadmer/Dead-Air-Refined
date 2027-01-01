@@ -28,13 +28,26 @@
 #include "creature/stalker_movement_manager_base.h"
 
 #include "creature/stalker_animation_manager_impl.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 
-const u32 need_look_back_time_interval = 2000;
-
 namespace
 {
+// configs\engine\stalker_gait.ltx
+struct ArmsData
+{
+    u32 looks_back_again; // ms
+    float reload_left;    // seconds
+
+    void Read(const Tuning::Section& in)
+    {
+        in(looks_back_again, "looks_back_again");
+        in(reload_left, "reload_left", EPS);
+    }
+};
+const Tuning::Table<ArmsData> g_arms{"engine_stalker_arms"};
+
 // He aims to fire, fires or waits between two bursts.
 bool is_firing(const u32 state)
 {
@@ -102,7 +115,7 @@ void CStalkerAnimationManager::torso_play_callback(CBlend* blend)
 
     if (animation.m_looking_back)
     {
-        animation.m_change_direction_time = Device.dwTimeGlobal + need_look_back_time_interval;
+        animation.m_change_direction_time = Device.dwTimeGlobal + g_arms->looks_back_again;
         animation.m_looking_back = 0;
     }
 }
@@ -219,10 +232,10 @@ void CStalkerAnimationManager::pace_reload()
         return;
     const float left = float(weapon->StateLeft()) / 1000.f;
     const float to_go = chest->timeTotal - (SAMPLE_SPF + EPS) - chest->timeCurrent;
-    if (left < 0.1f || to_go <= 0.f)
+    if (left < g_arms->reload_left || to_go <= 0.f)
         return;
     const float authored = m_skeleton_animated->LL_GetMotionDef(chest->motionID)->Speed();
-    chest->speed = clampr(to_go / left, authored * gait::least_rate, authored * gait::most_rate);
+    chest->speed = clampr(to_go / left, authored * gait::g_pace->least_rate, authored * gait::g_pace->most_rate);
 }
 
 MotionID CStalkerAnimationManager::weapon_animation(CWeapon& weapon, const EBodyState& body_state)

@@ -90,7 +90,7 @@ Duty, Freedom and Monolith from R2), detected from the NPC's own bark keys, neve
 | Monolith | 800-1100 -> 350-500 | 0/.7/.9/1; no HQ, no telepathy | loud rookies, hushed from R2; gestures from R2 | aggression 0.75-0.9, trades cover for pressure | fanatics: no fear, never rout or surrender, relocate sideways at most | straight at the last known spot, 180-300 s |
 | Ecologists (`ecolog`) | scientists 1300-1800, staff 700-1000 | everyone; HQ relay | loud, no gestures | scientists do not fight; staff suppress and cover | scientists withdraw on contact, often surrender | none (report) |
 | Ecologist guards | 700-1000 | everyone; HQ relay | loud; gestures from R2 | disciplined guards | orderly | single |
-| Zombified | 1500-2500 | none | none | aggression 1, no cover | never | none |
+| Zombified | none | none | none | aggression 1, no cover | never | none |
 | Unknown communities | 950-1350 -> 450-650 | .2/.2/.3/.4, leader +.2 | loud; gestures from R3 | scales with the band | orderly | single |
 
 Anchors kept through tuning: a military private reacts like a loner veteran; a bandit master matches a loner R3-R4
@@ -108,7 +108,10 @@ plane and by `fog_density_factor x fog_density`), the rays (front faces only, ev
 rank, the brightness of the target, its speed, and the value a look gives. A look *sets* that value, it does not add up;
 the target is seen once it reaches `visibility_threshold`, at once inside `always_visible_distance`. The base game's
 `visual_memory_manager.get_visible_value` answers for the formula, the actor's torch bonus included, and a mod that
-replaces that script or the vision keys changes the sight of every stalker as it did in the original game. Awareness as
+replaces that script or the vision keys changes the sight of every stalker as it did in the original game. A look is
+worth as much as the turn it is made in is long, so the turn counts as long as the original's for that distance to the
+camera (`CCustomMonster::sight_time`) where a fight or a scope makes it shorter: who thinks more often sees no worse.
+This holds for the mutants too. Awareness as
 the HUD and `npc:ai_awareness` show it is that value over the threshold.
 
 What an NPC *does* with a sighting is this lane's: an unseen enemy is a belief, not a live position (see Knowledge). The
@@ -731,8 +734,9 @@ of the ladders there, where no stalker is online too), and `da_ai_forget` when t
 
 State: `CAI_Stalker` holds one `DaAi::NpcState*` (profile, sim squad id, band, radio trait and one pointer per part:
 knowledge, senses, comms, tactics, morale, search, the player's weapon). Squads are keyed by the sim squad id (`m_group_id`; an NPC without
-one is a squad of one); the AI leader is the alive member with the highest band (ties: rank, then the engine
-commander order), not the engine's lowest-id commander. Offline NPCs have no state and receive nothing. Budget: 48 new
+one is a squad of one); the leader is the one the life of the world has at the head of the squad (LIFE.md), and where it
+names none of the members asked, the alive one with the highest band (ties: rank, then the lowest id), not the engine's
+lowest-id commander. Offline NPCs have no state and receive nothing. Budget: 48 new
 rays per frame round-robin (`[ai_config] rays_per_frame`); rays that already existed and only changed flags are
 outside it and never deferred.
 
@@ -825,7 +829,7 @@ directives patch any key of it. A loose copy replaces the whole file.
    profile id), longest prefix;
 2. `ai_profile_<community>_r<band>`, `ai_profile_<community>` - the community after `[ai_community_alias]`;
 3. `ai_profile_default_r<band>`, `ai_profile_default`;
-4. the compiled-in defaults (equal to `ai_profile_default`).
+4. `[engine_npc_profile]` of `configs\engine\npc_profile.ltx` (equal to `ai_profile_default`).
 
 Missing sections are skipped. A faction's base section is its R2 row; bands 1, 3 and 4 override. The chain is walked
 in code rather than through `[a]:b` parents, because ltx parents copy at parse time and a later `.ltxp` patch of a
@@ -853,6 +857,11 @@ name), `[ai_errors]`, `[ai_noise]`, `[ai_light]`, `[ai_comms]`,
 `[ai_morale_weapons]`, `[ai_morale_monsters]`, `[ai_modifiers]`, `[ai_search]`, `[ai_social]`, `[ai_social_ladder]`,
 `[ai_social_follow]`, `[ai_social_temper]`, `[ai_social_glance]`, `[ai_social_script]`, `[ai_social_voice]`,
 `[ai_sworn_enemies]`, `[ai_script]`. A file without `[ai_social]` leaves the player's weapon out of it.
+
+The amounts stand in `configs\engine`: `npc_profile.ltx` (the default profile), `npc_gear.ltx`, `npc_knowledge.ltx`,
+`npc_senses.ltx`, `npc_tactics.ltx`, `npc_morale.ltx`, `npc_search.ltx`, `npc_comms.ltx`, `blow_feel.ltx`. The sections
+above keep the lists and what one people or one man has of his own; a key written there, by a module or an older copy of the
+file, goes before the engine's.
 
 A module patches it like any other config (`patch\*.ltxp`):
 
@@ -905,7 +914,7 @@ rest for stalkers; any other object returns the neutral value:
 | `npc:ai_enemy_sees_me(enemy)` | bool estimate |
 | `npc:ai_inform(obj, pos, err, source)` | - (an honest scripted report at `pos`; `seen` becomes `script`) |
 | `npc:ai_has_radio()` | bool |
-| `npc:ai_is_leader()` | bool (the AI leader: highest band alive) |
+| `npc:ai_is_leader()` | bool (the leader: the one the life of the world names, else the highest band alive of those online, then the highest rank, then the lowest id) |
 | `npc:ai_morale()` | 0 panicked, 1 worried, 2 steady, 3 confident, 4 heroic, 5 surrendered |
 | `npc:ai_fear()` | 0..1 |
 | `npc:ai_role()` | 0 opportunist, 1 suppressor, 2 flanker, 3 grenadier, 4 rearguard |
@@ -930,7 +939,7 @@ Globals: `level.ai_noise(pos, loudness, kind, who)` with `kind` one of `step`, `
 `item`, `torch_click`, `impact`, `voice`, `shot`, `explosion` (loudness 1.0 is heard within 36 m for steps
 and landings, 40 m otherwise; `who` may be nil: an unattributed noise is a possible enemy to everyone who hears it); `level.ai_line_vis(from, to)` (the vision
 transparency product of the AI's full-test static line between two points: 1 clear, 0 blocked, which is less than
-`[ai_light] opaque_below`; outside the ray budget); `level.ai_darkness()` (0 day .. 1 night); `ai_stat(key)` (a counter's current value); `ai_feature_enabled(name)`.
+`[ai_light] opaque_below`; outside the ray budget); `level.ai_darkness()` (0 day .. 1 night); `ai_stat(key)` (a counter's current value); `ai_squad_leader(squad_id)` (the id of the leader by the same rule over the whole squad, online or offline; 65535 = no people); `ai_feature_enabled(name)`.
 
 Reports: `dead_air_x64_ai.subscribe_report(fn)` / `unsubscribe_report(fn)`; `fn(receiver, target, kind, channel,
 sender)` is called for a delivery, at most once per receiver and target per 2 s, with the kind and channel indices

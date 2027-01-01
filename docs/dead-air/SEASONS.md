@@ -71,9 +71,9 @@ Layout:
 - Folders: `winter`, `spring_early`, `spring_mid`, `spring_late`, `summer`. Autumn is the base set itself
   (`-`): Dead Air's look and the 1.6.0 base textures. `level_lods` has no look, the engine draws it (below).
 
-Every texture belongs to a category: the longest `[season_categories]` prefix of its logical name
+Every texture belongs to a category: the longest `[engine_season_categories]` prefix (`configs\engine\seasons.ltx`) of its logical name
 (either slash, any case), `default` when none matches. Each category has its own bands in
-`[season_folders]`: `<first day>:<folder>, ...` with `-` for the base set; a band runs to the next
+`[engine_season_folders]`: `<first day>:<folder>, ...` with `-` for the base set; a band runs to the next
 one, the last into the first. The shipped table:
 
 | Category (prefixes) | 1 Nov - 14 Dec | 15 Dec - 15 Feb | 16 Feb - 9 Apr | 10 - 30 Apr | May | 1 Jun - 19 Sep | 20 Sep - 31 Oct |

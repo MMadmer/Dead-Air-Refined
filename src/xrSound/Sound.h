@@ -11,6 +11,7 @@
 #include "xrCommon/xr_vector.h" // DEFINE_VECTOR
 #include "xrCommon/xr_string.h"
 #include "xrCommon/xr_smart_pointers.h"
+#include "VolumeHold.h"
 
 #include <array>
 #include <atomic>
@@ -50,6 +51,10 @@ class SoundOutputs;
 extern float psSoundVEffects;
 extern float psSoundVFactor;
 extern float psSoundVMusic;
+// What the scripts of the running game have left of the two.
+extern HeldVolume psSoundHeldEffects, psSoundHeldMusic;
+// What a shock leaves of the effects where the mix has no state for it.
+extern float psSoundVShock;
 // The music of the main menu, of the menu over a game and of the loading screens.
 extern float psSoundVMenu;
 // Of what belongs to the effects, beside their own volume: voices, ambience, the interface and the radio.
@@ -265,7 +270,6 @@ public:
         const SoundPart& part = {}) = 0;
 
     virtual void stop_emitters() const = 0;
-    virtual int pause_emitters(bool pauseState) = 0;
 
     virtual void set_handler(sound_event* E) = 0;
     virtual void set_geometry_env(IReader* I) = 0;
@@ -277,7 +281,7 @@ public:
     // How much of the sky there is over a place: 0 under a roof and on a level without one, 1 in a field.
     [[nodiscard]] virtual float open_sky(const Fvector& at) const = 0;
 
-    virtual float get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt, float dispersion = 0.2f) = 0;
+    virtual float get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt) = 0;
 };
 
 inline ISoundScene::~ISoundScene() = default;
@@ -302,7 +306,7 @@ struct SoundOwners
 // The states of the mix the game itself goes into, where the table has them.
 namespace SoundStates
 {
-constexpr pcstr STUNNED = "stunned", PSI = "psi", PAUSE = "pause", TALK = "talk";
+constexpr pcstr STUNNED = "stunned", PSI = "psi", PAUSE = "pause", TALK = "talk", BREATH = "breath";
 }
 
 class XR_NOVTABLE ISoundManager
@@ -342,7 +346,8 @@ public:
     virtual void _restart() = 0;
 
     virtual void stop_emitters() = 0;
-    virtual int pause_emitters(bool pauseState) = 0;
+    // Somebody has taken hold of the sounds or has let go of them (pauseMngr).
+    virtual void follow_pauses() = 0;
 
     // Of everything but the music.
     virtual void set_master_volume(float f = 1.f) = 0;
@@ -354,11 +359,11 @@ public:
     // wants counts, and it comes and goes over the seconds the table gives it.
     virtual void set_state(pcstr state, pcstr owner, float share) = 0;
     [[nodiscard]] virtual float state(pcstr state) const = 0;
-    // Nobody wants any.
+    // Nobody wants any, and whatever the scripts have turned down is let go.
     virtual void drop_states() = 0;
     // Degrees Celsius and the share of the water the air could hold: how fast sound goes in it, and what is left of it
-    // far away; and the wind over open country in metres a second, SoundWind::HEIGHT over the ground: what comes with it
-    // carries farther than what comes against it.
+    // far away; and the wind over open country in metres a second, SoundWindData::height over the ground: what comes
+    // with it carries farther than what comes against it.
     virtual void set_air(float temperature, float humidity, const Fvector& wind) = 0;
 
     // One list plays at a time, for whoever asked last. The list that plays already goes on where it is; another one

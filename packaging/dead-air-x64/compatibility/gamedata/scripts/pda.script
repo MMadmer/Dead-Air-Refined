@@ -13,11 +13,10 @@ dialog_closed = false
 -- You can use ActorMenu.get_pda_menu():GetActiveSection() to find out active pda tab
 -- UI returned must be CUIScriptWnd
 -- A jammed PDA shows nothing in place of these pages.
-local jammed_pages = {
-	eptTasks = true,
-	eptRelations = true,
-	eptContacts = true,
-}
+local jammed_pages = {}
+for page in string.gmatch(system_ini():r_string("engine_pda_jam", "shows_nothing"), "[^,%s]+") do
+	jammed_pages[page] = true
+end
 
 function set_active_subdialog(section)
 	if (jammed_pages[section] and axr_battery.is_jammed()) then
@@ -100,6 +99,15 @@ function get_time_elapsed()
 	return string.format("%d %s",seconds/60/60/24,game.translate_string("ui_st_days"))
 end 
 
+-- The list of xr_statistic knows the levels of the Zone and every other one the player has been to. fake_start is none.
+local function levels_of_the_zone()
+	local count = 0
+	for level in pairs(xr_statistic.actor_statistic.visited) do
+		if (level ~= "fake_start") then count = count + 1 end
+	end
+	return count
+end
+
 function get_stat(index) -- index= int        return string
 	if(index==0) then
 		return get_time_elapsed()
@@ -136,7 +144,7 @@ function get_stat(index) -- index= int        return string
 	elseif(index==16) then 
 		return ""
 	elseif(index==17) then 
-		return tostring(xr_statistic.get_levels_visited_count()) .. "/" .. tostring(32)
+		return tostring(xr_statistic.get_levels_visited_count()) .. "/" .. tostring(levels_of_the_zone())
 	elseif(index==18) then 
 		return tostring(db.actor:money()) .. " RU"
 	end
@@ -517,7 +525,7 @@ function coc_rankings_set_hint(index)
 			local return_str = ""
 			
 			-- DEBUG REMOVE ME LATER
-			if(DEV_DEBUG_DEV and axr_main.config:r_value("mm_options","enable_debug_hud",1,false) == true) then
+			if(DEV_DEBUG_DEV and axr_main.config:r_value("mm_options","enable_debug_hud",1) == true) then
 				return_str = se_obj:profile_name() .. [[ \n]] .. se_obj:character_icon() .. [[ \n]]
 			end 
 			

@@ -8,6 +8,7 @@
 
 #include "base/combat/WeaponStats.h"
 #include "base/alife_space.h"
+#include "xrCore/Tuning.h"
 
 #include <cmath>
 #include <optional>
@@ -27,6 +28,21 @@ struct MuzzleLook
     MuzzleFlash flash;
     shared_str flame, smoke;
 };
+
+// configs\engine\weapons.ltx: what holds for a weapon whose own section is silent.
+struct UsualWeapon
+{
+    float ironsight_zoom, zoom_time, crosshair_inertion, silencer_spread_most;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(ironsight_zoom, "ironsight_zoom");
+        in(zoom_time, "zoom_time", EPS_S);
+        in(crosshair_inertion, "crosshair_inertion");
+        in(silencer_spread_most, "silencer_spread_most", 0.f);
+    }
+};
+inline const Tuning::Table<UsualWeapon> g_usual_weapon{"engine_weapon"};
 
 // Whatever shoots, a gun of a helicopter or of a car too.
 class GunDef
@@ -165,7 +181,6 @@ public:
     // Of a launcher the weapon is made with.
     float launch_speed{};
 
-    int loaded{};
     bool auto_spawn_ammo{true};
     bool tri_state_reload{};
     bool detachable_magazine{};
@@ -192,12 +207,12 @@ public:
     xr_vector<shared_str> magazine_bones;
     std::optional<Ivector2> magazine_icon;
 
-    float zoom_time{0.25f};
+    float zoom_time{};
     bool crosshair_hidden_in_zoom{true};
     std::optional<Fvector> zoom_dof;
     Fvector4 reload_dof{-1.f, -1.f, -1.f, -1.f};
     Fvector4 empty_reload_dof{-1.f, -1.f, -1.f, -1.f};
-    float crosshair_inertion{5.91f};
+    float crosshair_inertion{};
     float first_bullet_dispersion{};
 
     float hud_fov_change{};
@@ -209,9 +224,11 @@ public:
     float hud_fov{};
     struct NearWall
     {
-        float nearest{0.5f}, farthest{1.f};
-        float hud_fov{0.27f};
-        float speed{10.f};
+        float nearest{}, farthest{};
+        float hud_fov{};
+        float speed{};
+
+        void Read(const Tuning::Section& in);
     } near_wall;
 
     bool tracers{true};
@@ -223,11 +240,13 @@ public:
     // What wear does, in rounds between two faults.
     struct Faults
     {
-        float fouling{50.f}, repeated_fouling{0.5f};
-        float deformation{100.f};
-        float breakage{250.f};
+        float fouling{}, repeated_fouling{};
+        float deformation{};
+        float breakage{};
         float quality{1.f};
         u32 possible{};
+
+        void Read(const Tuning::Section& in);
     } faults;
 };
 
@@ -264,8 +283,8 @@ struct KnifeBlow
     // It lands on what is in a ball ahead of the hand: where the ball is, how wide it is, how many bones in it are
     // struck and how many of them one victim may have, 0 for any.
     Fvector direction{};
-    float distance{1.f};
-    float radius{1.f};
+    float distance{};
+    float radius{};
     u32 hits{};
     u32 hits_per_victim{};
 };
@@ -277,11 +296,10 @@ public:
     KnifeDef(const CInifile& ini, const shared_str& section);
 
     // The light one is as strong as the section's shot is.
-    KnifeBlow light{.direction = {0.f, -0.3f, 1.f}, .hits = 3, .hits_per_victim = 1};
-    KnifeBlow heavy{.direction = {0.f, 0.f, 1.f}, .hits = 2};
-    // Without the ball a blow lands where the knife points.
+    KnifeBlow light, heavy;
+    // Without the ball a blow lands where the knife points, and nothing of the ball is said.
     bool wide{};
-    float next_hit_factor{0.75f};
+    float next_hit_factor{};
     float mark_size{};
-    shared_str material{"objects" DELIMITER "knife"};
+    shared_str material;
 };

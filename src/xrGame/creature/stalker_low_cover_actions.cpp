@@ -34,6 +34,7 @@
 #include "base/sight_manager_space.h"
 #include "creature/stalker_base_action.h"
 #include "creature/stalker_movement_manager_base.h"
+#include "creature/stalker_data.h"
 #include "xrEngine/ObjectRef.h"
 
 using namespace StalkerDecisionSpace;
@@ -89,7 +90,7 @@ void CStalkerActionKillEnemyLowCover::initialize()
 
     object().brain().affect_cover(true);
 
-    play_attack_sound(0, 0, 6000, 4000);
+    play_attack_sound(0, 0, g_stalker_pauses->after_attack.most, g_stalker_pauses->after_attack.least);
 }
 
 void CStalkerActionKillEnemyLowCover::execute()
@@ -137,7 +138,7 @@ void CStalkerActionHoldPositionLowCover::initialize()
 
     aim_ready();
 
-    set_inertia_time(1000 + Random.randI(2000));
+    set_inertia_time(Random.randI(g_stalker_combat->holds.x, g_stalker_combat->holds.y));
 }
 
 void CStalkerActionHoldPositionLowCover::execute()
@@ -167,7 +168,12 @@ void CStalkerActionHoldPositionLowCover::execute()
     {
         // The mate who needs cover asks for it; a holder covering him keeps quiet.
         if (!DaAi::Tactics::quiet_cover_fire(object()))
-            object().sound().play(StalkerSpace::eStalkerSoundNeedBackup, 3000, 3000, 10000, 10000);
+        {
+            const auto& before = g_stalker_pauses->before_need_backup;
+            const auto& after = g_stalker_pauses->after_need_backup;
+            object().sound().play(
+                StalkerSpace::eStalkerSoundNeedBackup, before.most, before.least, after.most, after.least);
+        }
         // Suppression aims at the own last-seen point, never at a refreshed belief (F5).
         if (Fvector point; !DaAi::Know::sees_now(object(), mem_object.m_object) &&
             DaAi::Tactics::suppress_point(object(), point))

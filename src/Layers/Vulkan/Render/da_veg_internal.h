@@ -10,6 +10,7 @@
 #include "da_grass_data.h"
 #include "xrRender_console.h"
 #include "xrCommon/xr_fnv.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/da_season.h"
 
 #include <atomic>
@@ -51,10 +52,14 @@ constexpr u32 kInstRec = 112, kAxisRec = 32;
 // The bounding sphere's margin for the sway: the wind bends a crown about its trunk by a part of its size (r3\da_tree_mesh_cut.cs
 // CUT_SWAY).
 constexpr float kSwayMargin = 1.1f;
+// L_SCALE of lod.vs (2 x 1.55): the facets' vertex hemisphere light times this, then r__lod_hemi (lod.ps).
+constexpr float kLodScale = 3.1f;
 // The species rows of the one tables buffer: the shrubs' first, the trees' after them (a record's species is 8 bits).
 constexpr u32 kShrubSpecies = 48, kTreeSpecies = 80, kSpecies = kShrubSpecies + kTreeSpecies;
 constexpr u32 kProfF4 = 12, kSeasF4 = 16;
-constexpr u32 kTabSeas = kSpecies * kProfF4, kTabTotal = kTabSeas + kSpecies * kSeasF4;
+// The cards of the leaves' layers (fill_cards), after the species.
+constexpr u32 kLeafLayers = 256, kCardF4 = 4;
+constexpr u32 kTabSeas = kSpecies * kProfF4, kTabCards = kTabSeas + kSpecies * kSeasF4, kTabTotal = kTabCards + kLeafLayers * kCardF4;
 // The frame's instances at most.
 constexpr u32 kMaxInstances = 16384;
 // The bushes' bends (r3\da_tree_mesh_bend.h): an axis's record, the most records of a frame and of the nearest bushes' a
@@ -78,11 +83,35 @@ enum MeshPart : u32
 };
 // Passes: the view, the sun cascades, the rain's occlusion map (the crowns from above).
 constexpr u32 kCascades = 3, kRainPass = 1 + kCascades, kPasses = kRainPass + 1;
-// The local lights (flashlights, lamps, fires) the vegetation casts into: the shadowed ones within this distance of the
-// camera, as the grass details' light shadows (r2_R_lights.cpp).
-constexpr float kLightReach = 40.f;
-// The crossfade band of a tier switch, as a share of its distance.
-constexpr float kBand = 0.15f;
+
+struct PlantSight
+{
+    float fade_band, lamp_reach;
+    xr_vector<xr_string> not_ground;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fade_band, "fade_band", 0.001f, 1.f);
+        in(lamp_reach, "lamp_reach");
+        in(not_ground, "not_ground");
+    }
+};
+inline const Tuning::Table<PlantSight> g_plant_sight{"engine_plants"};
+
+struct PlantTextures
+{
+    shared_str leaf, leaf_relief, bark, bark_relief;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(leaf, "leaf");
+        in(leaf_relief, "leaf_relief");
+        in(bark, "bark");
+        in(bark_relief, "bark_relief");
+    }
+};
+inline const Tuning::Table<PlantTextures> g_plant_textures{"engine_plants_textures"};
+
 // ======================================================================================================
 // GPU buffers
 // ======================================================================================================
@@ -152,11 +181,12 @@ enum LeafKind : u32
     lkNeedles
 };
 
+// (What a section leaves out comes from [engine_plants_species] where it is not neutral: parse_species.)
 struct Species
 {
     bool used{};
     shared_str name;
-    float height[2]{1.f, 3.f}; // the real plant's height range (m)
+    float height[2]{}; // the real plant's height range (m)
     LeafKind leaf_kind{lkSimple};
     // The flowers and the fruits they set: the share of the leaves' anchors that bear one - or how many a square metre of
     // the crown's surface bears (bloom_m2, a bush's key) -, its size and the fruit's (m),
@@ -167,31 +197,31 @@ struct Species
     float bloom_floret{}, bloom_width{}; // a flower of an inflorescence (its diameter, m), a long one's breadth over its length
     float catkin_share{}, catkin_m2{}, catkin_len{}, catkin_droop{1.f};
     // The leaves' season order over the crown: the height's weight in it and the shade's (1: the inner leaves first).
-    float autumn_order[2]{0.4f, 0.f};
+    float autumn_order[2]{};
     u32 classes{};             // stock classes it stands in for (bit per class, the population's)
     float dead{};              // share of the plants standing dead (no leaves, grey wood)
-    float spread_days{6.f};    // phenology spread between plants (days)
+    float spread_days{};       // phenology spread between plants (days)
     // Drawing (the profile rows, r3\da_shrub_common.h shrub_prof); evergreen (0/1) only tells a conifer.
-    float translucency{0.6f}, gloss{0.15f}, flutter{0.1f};
-    float under_light{1.2f}, under_blue{0.f}, jitter_value{0.08f}, jitter_hue{0.03f};
-    float bloom_shape{}, petals{5.f}, fruit_shape{}, fruits{1.f};
-    float catkin_shape{}, twig_gloss{0.1f}, evergreen{};
+    float translucency{}, gloss{}, flutter{};
+    float under_light{}, under_blue{}, jitter_value{}, jitter_hue{};
+    float bloom_shape{}, petals{}, fruit_shape{}, fruits{1.f};
+    float catkin_shape{}, twig_gloss{}, evergreen{};
     // The texture layers (row 5, tools/shrubs/textures): the first and the last of the species' leaves, the bark layer
     // and its lichen; the leaf layer's coverage of its square (row 6 w).
     float leaf_tex[2]{};
     float bark_tex{}, lichen{}, leaf_cover{};
     // The bark texture as the species wears it (rows 6 y, 7, 8 w), its prickles' colour (row 8).
-    float young_relief{0.25f}, bark_tint[3]{1.f, 1.f, 1.f}, bark_contrast{1.f}, bark_scale{1.f}, prickle_colour[3]{};
+    float young_relief{}, bark_tint[3]{1.f, 1.f, 1.f}, bark_contrast{1.f}, bark_scale{1.f}, prickle_colour[3]{};
     // The young growth's flush on its upper, sunlit side (row 9: linear rgb and its share).
     float twig_blush[4]{};
     // Trees: the radius (m) under which the wood wears the young twig's skin, not its bark (row 10 w; 0 none).
     float twig_r{};
-    float autumn_mix[4]{0.f, 0.5f, 0.5f, 0.3f};
+    float autumn_mix[4]{};
     // Trees (row 11): the upper bark's layer (-1 none) and the zone it takes over in (height above the ground in
     // metres; the wood's radius in metres: bark_zone_mode age, 1; shares of the tree's height above the ground: share,
     // 2 - a young tree's rough foot as low as its height asks), 4 more where the upper bark takes the lower's ridges
     // first (bark_zone_order ridges: a poplar's smooth bark over its rough foot, the fissures left as dark lenses).
-    float bark_tex_upper{-1.f}, bark_zone[2]{4.f, 7.f}, bark_zone_age{};
+    float bark_tex_upper{-1.f}, bark_zone[2]{}, bark_zone_age{};
     // Row 6: the share of its leaves a sapling keeps withered through the winter, the last to fall (a young oak's, a
     // hornbeam's; an old tree keeps a twelfth of it); the upper bark's tile scale (-1: the lower's).
     float marcescent{}, bark_scale_upper{-1.f};
@@ -206,6 +236,7 @@ struct Species
 void parse_species(const CInifile::Sect& sect, Species& s, u32 (*class_bits)(pcstr list));
 // Profile rows (kProfF4) and season rows (kSeasF4) of species S at the day; lead: the days a young tree's spring leads by
 // (season rows 3 w, 4 w and 5 w: the leaf out, growth and fall then while that day has more leaves on, else today's).
+void fill_cards(Fvector4* rows);
 void fill_profile(const Species& S, Fvector4* rows);
 void fill_season(const Species& S, float day, Fvector4* rows, float lead = 0.f);
 
@@ -447,8 +478,7 @@ bool record_room(const Population& P, u32 i);
 // The season tables of the species row (CPU side): its leaves are on, it blooms, fruits or carries catkins.
 bool leafy(u32 species);
 bool blooming(u32 species);
-// A cascade's box (render_phase_sun.cpp).
-float cascade_size(u32 c);
+// A sun cascade's texel, metres.
 float cascade_texel(u32 c);
 // The culling grid over the instances.
 void build_grid(Population& P);
@@ -470,7 +500,7 @@ struct MeshShaders
 {
     // leaf_depth, leaf_far_depth: a map's foliage depth-only (no pixel shader), each card shrunk to its coverage. stamp: a
     // plant's shadow in a sun cascade as a card (r3\da_tree_stamp.vs).
-    ref_shader wood, wood_far, wood_shadow, leaf, leaf_shadow, leaf_far, leaf_far_shadow, leaf_depth, leaf_far_depth, bloom, stamp, cut;
+    ref_shader wood, wood_far, wood_shadow, leaf, leaf_shadow, leaf_far, leaf_far_shadow, leaf_depth, leaf_far_depth, bloom, stamp, cut, pick;
 };
 bool create_mesh_shaders(MeshShaders& s);
 // The view's cut of the SpeedTree models runs (r__trees_cut, its shader there).
@@ -483,6 +513,13 @@ bool mesh_cut_ready(const MeshShaders& s);
 // item).
 bool mesh_cut(CBackend& cmd, const MeshShaders& s, const GpuBuffer& items, const GpuBuffer& table, const GpuBuffer& out, const GpuBuffer& args,
     u32 row0, u32 rows, const Fvector4* planes = nullptr, bool restore = true);
+// The view's leaves and flowers picked one by one (da_trees.cpp plan_picks; r3\da_tree_mesh_pick.cs), after the cut in the
+// same break of the scene: `jobs` groups of the table, the runs' pieces into `out`, their draws' counts into `args`.
+struct PickBuffers
+{
+    const GpuBuffer &items, &records, &jobs, &leaves, &sites, &out, &args, &tally;
+};
+void mesh_pick(CBackend& cmd, const MeshShaders& s, const PickBuffers& b, u32 jobs);
 // The season tables of the frame (the billboards' bake).
 Fvector4* tables();
 
@@ -491,7 +528,7 @@ Fvector4* tables();
 // ======================================================================================================
 float smoothstep(float a, float b, float x);
 // The share of a shadow that ends at the distance `end`: whole up to the band of the end, none at the end itself.
-inline float fade_out(float end, float d) { return 1.f - smoothstep((1.f - kBand) * end, end, d); }
+inline float fade_out(float end, float d) { return 1.f - smoothstep((1.f - g_plant_sight->fade_band) * end, end, d); }
 float box_distance(const Fbox& b, const Fvector& p);
 // The non-empty cells of P whose boxes meet box, in the grid's order: the grid's rectangle under it, grown by the
 // instances' overhang (a walk of every cell of the level took a hundred lamp faces 0.4 ms).

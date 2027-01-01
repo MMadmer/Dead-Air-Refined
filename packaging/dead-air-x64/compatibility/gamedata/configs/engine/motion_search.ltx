@@ -1,0 +1,44 @@
+; A body goes on with the moment of its motions that is the nearest to what it does now: where it was and is to be soon, how
+; fast it goes, how its feet stand and swing. Which motions a stalker has for that stands in motion_matching.ltx.
+
+; What each of them weighs; all weights together are about one. Of what hardly differs between the motions the least
+; difference that is seen is counted, lest it be blown up.
+[engine_motion_search]
+speed_weight = 0.12           ; how the body goes, ahead and aside
+feet_weight = 0.01            ; where the feet are
+feet_speed_weight = 0.01      ; how they go
+hands_weight = 0.005          ; how high the hands are
+place_seen = 0.05             ; metres on the ground
+turn_seen = 0.1               ; radians
+speed_seen = 0.1              ; metres a second
+height_seen = 0.03            ; metres, of the feet and the hands
+
+[engine_motion_search_way]
+times = 0.7, 0.4, 1, 0.2, -0.2 ; seconds from now the way is looked at, five of them within one second to both
+                              ; sides, the ones that tell most first
+place_weights = 0.05, 0.06, 0.03, 0.04, 0.03 ; where the body is then
+turn_weights = 0.05, 0.06, 0.03, 0.04, 0.03 ; where it faces then
+
+; When another moment is taken than the next one of the motion that plays. Keys are a thirtieth of a second.
+[engine_motion_search_choice]
+for_going = 0.01              ; of the weights, what speaks for going on
+for_loop = 0.005              ; the same, for a motion that repeats
+better_by = 0.8               ; of what the next moment is off: another one has to be off by less than that
+closed_at_end = 9             ; keys before the end of a motion, where nothing is begun any more
+left_at_end = 3               ; keys at the end that are left to the change into the next motion
+near_going = 6                ; keys: a step to a moment so near in the same motion is not worth one
+
+; Which pieces of the motions of a model belong to a way of going.
+[engine_motion_search_alike]
+looks_around = 0.1            ; seconds to both sides a speed is taken over
+slower_by = 0.75              ; what a motion may be slowed down by to the speed of the body
+faster_by = 1.55              ; what it may be sped up by
+hips_off = 0.07               ; metres the hips may be higher or lower
+floor_off = 0.12              ; metres, the same of the lower foot
+feet_off = 0.35               ; metres from the middle of the body to the middle between the feet
+faces_off = 0.8               ; radians the hips may be turned aside
+stands_under = 0.25           ; of the speed of the body: what is slower stands
+stands_for = 15               ; keys to both sides in which it has to go somewhere
+least_stretch = 30            ; keys a piece is long
+limps_over = 1.5              ; one foot is on the ground so many times longer than the other
+goes_as = 0.75                ; of its moments are slower than the speed a piece is taken for

@@ -14,6 +14,7 @@
 #include "player/Actor.h"
 #include "xrCore/Platform/File.h"
 #include "xrCore/Platform/System.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrLocalization/StringTable.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -28,7 +29,12 @@ extern string_path g_last_saved_game;
 
 namespace
 {
-constexpr u32 SavesAreCounted = 1000; // ms
+struct MenuSaves
+{
+    u32 counted_every;
+    void Read(const Tuning::Section& in) { in(counted_every, "counted_every"); }
+};
+const Tuning::Table<MenuSaves> g_saves{"engine_menu_saves"};
 
 shared_str menu_notice()
 {
@@ -171,7 +177,7 @@ void sources::attach_menu()
 {
     ui::Menu& menu = ui::menu();
     menu.SetSource([&menu, counted = 0u, mods = size_t(-1), words = 0u]() mutable {
-        if (!counted || Device.dwTimeContinual - counted > SavesAreCounted)
+        if (!counted || Device.dwTimeContinual - counted > g_saves->counted_every)
         {
             counted = _max(1u, Device.dwTimeContinual);
             count_saves(menu);

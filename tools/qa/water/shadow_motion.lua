@@ -76,7 +76,7 @@ local function on_update()
 	elseif stage == "sky" and now - t0 > 1000 then
 		local wm = level_weathers and level_weathers.get_weather_manager and level_weathers.get_weather_manager()
 		if wm and wm.select_weather then
-			wm.climate_level_set, wm.climate_cycle = nil, nil
+			wm.climate_level_set = nil
 			wm:select_weather(true)
 		end
 		place(0)

@@ -1,0 +1,37 @@
+; How a pack attacks: it comes up to the enemy step by step, growls, and then falls on him from several sides.
+
+[engine_pack_attack]
+each_own = 0, 3               ; metres added to the distances below, rolled for each of the pack
+falls_on_within = 6           ; metres to an enemy at its home, where it waits no more
+runs_up_to = 15               ; metres to the enemy, where the run ends
+runs_up_again = 17            ; metres, from where it runs again
+walks_up_to = 10              ; metres, where the walk ends
+walks_up_again = 11           ; metres, from where it walks again
+growls_up_to = 6              ; metres, to where it comes growling
+growls_up_again = 7           ; metres, from where it comes up again
+drives_out_to = 1             ; metres, to where it comes when growling was of no use
+behind_from = 120             ; degrees from before it, where the enemy is behind it
+behind_until = 90             ; degrees from before it, where he is so no more
+behind_for = 2000             ; milliseconds of that, after which it runs away from the blows
+runs_away_for = 3000          ; milliseconds
+
+; The ring about the enemy they come up in.
+[engine_pack_attack_ring]
+spread = 90                   ; degrees of the ring from the first to the last of them
+begins = 60                   ; degrees of it on the other side of the way to their home
+astray = 60                   ; degrees, shared out among them, each may be off its place, rolled
+there_within = 2              ; metres to its place, or nearer to the enemy than it, where it is there
+straight_within = 1           ; metres to its place, where one that comes straight up to him is there
+
+; The last run.
+[engine_pack_attack_run]
+first_aside = 3000, 7000      ; milliseconds it keeps to the first side it took, rolled
+aside = 2000, 6000            ; milliseconds it keeps to each next one, rolled
+aside_share = 0.5             ; of the distance to the enemy, it aims aside of him
+encircles = 2000, 6000        ; milliseconds it comes from the side its pack gave it, rolled
+encircles_again = 8000, 16000 ; milliseconds after which it may do so again, rolled
+measured_every = 250          ; milliseconds between two looks at how fast he goes
+fastest = 10                  ; metres a second along each axis he is taken to go at most
+farthest_ahead = 5000         ; seconds ahead at most, for which it is reckoned where he will be
+ahead_share = 0.5             ; of the way he goes meanwhile, by which it turns ahead of him
+fastest_way_from = 5          ; metres to him, from where it goes the fastest way

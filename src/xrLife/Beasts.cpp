@@ -16,8 +16,94 @@ namespace life::beasts
 namespace
 {
 constexpr s64 most_packs = 2000;       // of one family in one region, the bound of the arithmetic
-constexpr u32 last_bodies = 256;       // entries of the journal that are looked through for one
 constexpr u16 of_no_account = Flags::Held | Flags::Asked | Flags::Protected | Flags::Player;
+
+// configs\engine\life_packs.ltx
+struct Packs
+{
+    s32 grade_adds, hungry_reach, starving_reach, graze_chance, roam_chance, wider_hungry, wider_most, wave_certain,
+        lair_weight, flight_weight, roam_weight, calmer, named_lair, abroad_chance;
+    u32 starves_after, least_reach, farther, smells, smells_least, bodies_looked, crowd, company_near, overfull_from;
+    s64 way_thins, body_weight, prey_weight, people_weight, walls_count, lair_near;
+    Ivector2 away_hunting, away_roaming, at_home, hours_begin, flees_for, lies_down;
+    Time no_hours, flees_more, cut_off, settles;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(grade_adds, "grade_adds", 0);
+        in(starves_after, "starves_after", 1, 1000);
+        in(hungry_reach, "hungry_reach", 0);
+        in(starving_reach, "starving_reach", 0);
+        in(least_reach, "least_reach", 0, 100000);
+        in(farther, "farther", 0, 1000);
+        in(graze_chance, "graze_chance", 0, 1000);
+        in(roam_chance, "roam_chance", 0, 1000);
+        in(wider_hungry, "wider_hungry", 0, 23);
+        in(wider_most, "wider_most", 0, 23);
+        in(wave_certain, "wave_certain", 1);
+        in(way_thins, "way_thins", 0);
+        in(lair_weight, "lair_weight", 0);
+        in(flight_weight, "flight_weight", 0);
+        in(roam_weight, "roam_weight", 0);
+        in(body_weight, "body_weight", 0);
+        in(prey_weight, "prey_weight", 0);
+        in(people_weight, "people_weight", 0);
+        in(smells, "smells", 0, 1000);
+        in(smells_least, "smells_least");
+        in(bodies_looked, "bodies_looked");
+        in(calmer, "calmer", 0);
+        in(crowd, "crowd");
+        in(walls_count, "walls_count", 0);
+        in(company_near, "company_near");
+        in(named_lair, "named_lair", 0);
+        in(lair_near, "lair_near", 1);
+        in(overfull_from, "overfull_from");
+        in(abroad_chance, "abroad_chance", 0, 1000);
+        read_time(in, away_hunting, "away_hunting", hour);
+        read_time(in, away_roaming, "away_roaming", minute);
+        read_time(in, at_home, "at_home", hour);
+        read_time(in, settles, "settles", hour);
+        read_time(in, hours_begin, "hours_begin", minute);
+        read_time(in, no_hours, "no_hours", hour);
+        read_time(in, flees_for, "flees_for", hour);
+        read_time(in, flees_more, "flees_more", minute);
+        read_time(in, cut_off, "cut_off", hour);
+        read_time(in, lies_down, "lies_down", hour);
+    }
+};
+const Tuning::Table<Packs> g_packs{"engine_life_packs"};
+
+struct Births
+{
+    u32 first_hunger, breeds_from, at_once, fear_many, fear_part;
+    Time asked_again;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(first_hunger, "first_hunger", 0, 1000);
+        in(breeds_from, "breeds_from", 1);
+        in(at_once, "at_once");
+        read_time(in, asked_again, "asked_again", hour);
+        in(fear_many, "fear_many");
+        in(fear_part, "fear_part", 1);
+    }
+};
+const Tuning::Table<Births> g_births{"engine_life_births"};
+
+struct Driven
+{
+    Ivector2 away;
+    u32 there_part;
+    s32 near;
+
+    void Read(const Tuning::Section& in)
+    {
+        read_time(in, away, "away", hour);
+        in(there_part, "there_part", 1);
+        in(near, "near", 1);
+    }
+};
+const Tuning::Table<Driven> g_driven{"engine_life_driven"};
 
 [[nodiscard]] const BeastMeasures& measures(const Life& life) { return life.r.measures.beasts; }
 
@@ -279,7 +365,7 @@ struct Aim
 {
     Index goal = none;
     Urgency urgency = Urgency::Wish;
-    Time stays = hour;
+    Time stays = 0;
     u32 body = 0;      // the entry of the journal about whom it goes to eat
     Index home = none; // a new one
 };
@@ -317,7 +403,8 @@ struct Aim
 
 [[nodiscard]] s64 might(const Life& life, const Company& pack)
 {
-    return s64(pack.count) * life.r.families[pack.family].weight * (whole + 250 * (s32(pack.strength) - 1)) / whole;
+    return s64(pack.count) * life.r.families[pack.family].weight *
+        (whole + g_packs->grade_adds * (s32(pack.strength) - 1)) / whole;
 }
 
 class Mind
@@ -333,14 +420,16 @@ class Mind
 
     [[nodiscard]] bool feeds_on_something() const { return m_kind.eats || m_kind.carrion || m_kind.people; }
     [[nodiscard]] bool hungry() const { return m_fasting >= m_kind.hungry_after; }
-    [[nodiscard]] bool starving() const { return m_fasting >= 3 * m_kind.hungry_after; }
+    [[nodiscard]] bool starving() const { return starves(m_life, c, m_life.s.now); }
 
     // From its lair, and farther with the age of the Zone and with hunger.
     [[nodiscard]] u32 reach() const
     {
         const s64 metres = s64(m_kind.range) * std::max(m_bold, 0) / whole;
-        return u32(metres * (starving() ? 3 : hungry() ? 2 : 1));
+        return u32(metres * (starving() ? g_packs->starving_reach : hungry() ? g_packs->hungry_reach : 1));
     }
+
+    [[nodiscard]] u32 far_reach() const { return g_packs->farther * std::max(reach(), g_packs->least_reach); }
 
     template <typename Function>
     void each_place(const Function& run) const
@@ -358,7 +447,7 @@ class Mind
     [[nodiscard]] bool shuns(const Index place) const
     {
         const u16 kinds = m_life.m.places[place].kinds;
-        return ((kinds & (Kinds::Base | Kinds::Neutral)) && !starving()) || people_at(m_life, place) > 2 ||
+        return ((kinds & (Kinds::Base | Kinds::Neutral)) && !starving()) || people_at(m_life, place) > g_packs->crowd ||
             (place != c.home && !starving() && under_walls(m_life, place));
     }
 
@@ -375,7 +464,7 @@ class Mind
                 against += companies::strength(m_life, company);
         });
         if (kinds & Kinds::Base)
-            against *= 2;
+            against *= g_packs->walls_count;
         return s64(companies::strength(m_life, c)) * std::max(m_bold, whole) >= against * measures(m_life).outmatched;
     }
 
@@ -385,8 +474,8 @@ class Mind
         const Time begun = now - now % hour;
         for (u32 i = 1; i < 24; ++i)
             if (out(m_life, c, begun + i * hour))
-                return since(begun + i * hour, now) + m_dice.below(40) * minute + minute;
-        return 12 * hour;
+                return since(begun + i * hour, now) + by_minutes(m_dice, g_packs->hours_begin);
+        return g_packs->no_hours;
     }
 
     struct Chances
@@ -407,7 +496,7 @@ class Mind
     // The way there makes everything less worth it.
     [[nodiscard]] static s64 thinned(const s64 weight, const u32 metres, const u32 within)
     {
-        return weight * within / (s64(within) + 2 * s64(metres) + 1);
+        return weight * within / (s64(within) + g_packs->way_thins * s64(metres) + 1);
     }
 
 public:
@@ -438,17 +527,18 @@ public:
         {
             const Index place = Index(ground.first_place + i);
             if (place == c.home || !has_room(m_life, nests, place) || !suits(m_life, place, c.family) ||
-                people_at(m_life, place) > 2 || (cleared && (!m_life.s.places[place].cleared || nests.packs[place])))
+                people_at(m_life, place) > g_packs->company_near ||
+                (cleared && (!m_life.s.places[place].cleared || nests.packs[place])))
                 continue;
             const u32 metres = from < m_life.m.places.size() ? m_life.m.metres(from, place) : 0;
             if (metres == ~0u)
                 continue;
             const bool named = admitted(m_life, place, c.family) > nests.kin[place];
-            const s64 weight = (named ? 2 : 1) * s64(1'000'000) / (1000 + s64(metres));
+            const s64 weight = (named ? g_packs->named_lair : 1) * s64(1'000'000) / (g_packs->lair_near + s64(metres));
             if (weight <= best)
                 continue;
             best = weight;
-            aim = {.goal = place, .urgency = Urgency::Need, .stays = hour, .home = place};
+            aim = {.goal = place, .urgency = Urgency::Need, .stays = g_packs->settles, .home = place};
         }
         return aim;
     }
@@ -493,7 +583,7 @@ public:
         for (const Company& other : m_life.s.companies)
             if (other.family == c.family && counted(other) && region_of(m_life, other) == region)
                 ++packs;
-        if (packs < 2 || packs * whole <= u32(fed(m_life, region, c.family)) + whole)
+        if (packs < g_packs->overfull_from || packs * whole <= u32(fed(m_life, region, c.family)) + whole)
             return false;
         const Nests nests = nests_of(m_life, c.family);
         return nests.kin[c.home] > std::max(admitted(m_life, c.home, c.family), 1u);
@@ -504,18 +594,20 @@ public:
     {
         const Time now = m_life.s.now;
         const s32 fear = read::fear(m_life.s, m_life.r, c.home, now);
-        const Time stays = std::clamp<Time>(since(c.afraid, now), 2 * hour, 8 * hour) + m_dice.below(60) * minute;
+        const Time stays = std::clamp<Time>(since(c.afraid, now), g_packs->flees_for.x, g_packs->flees_for.y) +
+            m_dice.below(g_packs->flees_more / minute) * minute;
         if (fear < measures(m_life).frightful || m_kind.holds_ground)
             return {.goal = c.home, .urgency = Urgency::Danger, .stays = stays};
         Chances chances;
-        const u32 within = 4 * std::max<u32>(reach(), 300);
+        const u32 within = far_reach();
         each_place([&](const Index place, const u32 metres) {
             const s32 there = read::fear(m_life.s, m_life.r, place, now);
-            if (place == c.home || metres > within || there * 2 > fear || shuns(place))
+            if (place == c.home || metres > within || there * g_packs->calmer > fear || shuns(place))
                 return;
             const bool lair = (m_life.m.places[place].kinds & Kinds::Lair) != 0;
             chances.add({.goal = place, .urgency = Urgency::Danger, .stays = stays},
-                thinned((lair ? 1000 : 400) * (whole - there) / whole, metres, within));
+                thinned((lair ? g_packs->lair_weight : g_packs->flight_weight) * (whole - there) / whole, metres,
+                    within));
         });
         return draw(chances);
     }
@@ -524,13 +616,13 @@ public:
     {
         const State& s = m_life.s;
         const u32 within = reach();
-        const Time stays = hour + m_dice.below(120) * minute;
+        const Time stays = by_minutes(m_dice, g_packs->away_hunting);
         Chances chances;
         if (m_kind.carrion)
         {
-            const u32 smells = std::max<u32>(2 * within, 600);
+            const u32 smells = std::max(g_packs->smells * within, g_packs->smells_least);
             u32 seen = 0;
-            for (size_t i = s.journal.size(); i-- && seen < last_bodies; ++seen)
+            for (size_t i = s.journal.size(); i-- && seen < g_packs->bodies_looked; ++seen)
             {
                 const Entry& entry = s.journal[i];
                 if (since(s.now, entry.time) > m_life.r.limit.body_lies)
@@ -543,7 +635,7 @@ public:
                     continue;
                 if (const u32 metres = m_life.m.metres(c.home, place); metres <= smells)
                     chances.add({.goal = place, .urgency = Urgency::Need, .stays = stays, .body = entry.number},
-                        thinned(900, metres, smells));
+                        thinned(g_packs->body_weight, metres, smells));
             }
         }
         if (m_kind.holds_ground)
@@ -564,13 +656,13 @@ public:
                 if ((m_kind.eats >> other.family & 1) && might(m_life, other) <= own && !shuns(other.place) &&
                     !last_nest(m_life, other.home))
                     chances.add({.goal = other.place, .urgency = Urgency::Need, .stays = stays},
-                        thinned(700, metres, within));
+                        thinned(g_packs->prey_weight, metres, within));
             }
             // A man alone before a company.
             else if (m_kind.people && other.family == none8 && overpowers(other.place))
                 chances.add({.goal = other.place, .urgency = Urgency::Need, .stays = stays},
-                    thinned(
-                        s64(500) * (whole + m_kind.courage) / whole / std::max<u32>(other.count, 1), metres, within));
+                    thinned(g_packs->people_weight * (whole + m_kind.courage) / whole / std::max<u32>(other.count, 1),
+                        metres, within));
         }
         return draw(chances);
     }
@@ -582,14 +674,14 @@ public:
             return {};
         Chances chances;
         const u32 within = reach();
-        const Time stays = hour + m_dice.below(90) * minute;
+        const Time stays = by_minutes(m_dice, g_packs->away_roaming);
         each_place([&](const Index place, const u32 metres) {
             if (place == c.place || metres > within || shuns(place) || people_at(m_life, place) ||
                 read::fear(m_life.s, m_life.r, place, m_life.s.now) >= measures(m_life).frightful)
                 return;
             const bool lair = (m_life.m.places[place].kinds & Kinds::Lair) != 0;
             chances.add({.goal = place, .urgency = hungry() ? Urgency::Need : Urgency::Wish, .stays = stays},
-                thinned(lair ? 1000 : 600, metres, within));
+                thinned(lair ? g_packs->lair_weight : g_packs->roam_weight, metres, within));
         });
         return draw(chances);
     }
@@ -609,7 +701,7 @@ public:
         if (!m_kind.holds_ground && under_walls(m_life, c.home))
             if (const Aim aim = house(m_level, false); aim.goal != none)
                 return aim;
-        if (m_dice.chance(100) && overfull())
+        if (m_dice.chance(g_packs->abroad_chance) && overfull())
             if (const Aim aim = abroad(); aim.goal != none)
                 return aim;
         if (out(m_life, c, now))
@@ -621,15 +713,15 @@ public:
                 // The hungriest go where a lair stands empty.
                 if (!m_kind.holds_ground)
                     if (const Aim aim = house(m_level, true); aim.goal != none &&
-                        m_life.m.metres(c.home, aim.goal) <= 4 * std::max<u32>(reach(), 300))
+                        m_life.m.metres(c.home, aim.goal) <= far_reach())
                         return aim;
             }
             // Whoever lives on roots finds them on the way; a starving hunter, now and then, what no account holds.
-            grazed = m_kind.prey || !feeds_on_something() || (starving() && m_dice.chance(250));
-            if (hungry() || m_dice.chance(600))
+            grazed = m_kind.prey || !feeds_on_something() || (starving() && m_dice.chance(g_packs->graze_chance));
+            if (hungry() || m_dice.chance(g_packs->roam_chance))
                 if (const Aim aim = roam(); aim.goal != none)
                     return aim;
-            return {.goal = c.home, .stays = hour + m_dice.below(60) * minute};
+            return {.goal = c.home, .stays = by_minutes(m_dice, g_packs->at_home)};
         }
         return {.goal = c.home, .stays = rest_until_out()};
     }
@@ -676,8 +768,8 @@ void moved_in(Life& life, const Index pack)
     if (c.place >= life.s.places.size() || c.place != c.home || !life.s.places[c.place].cleared)
         return;
     life.s.places[c.place].cleared = 0;
-    journal::write(life, {.kind = EntryKind::NestSettled, .cause = Cause::Beast, .weight = 25, .place = c.place,
-        .vertex = c.vertex, .about = c.family, .flags = EntryFlags::Beasts, .amount = c.count});
+    journal::write(life, {.kind = EntryKind::NestSettled, .cause = Cause::Beast, .weight = g_weights->nest_settled,
+        .place = c.place, .vertex = c.vertex, .about = c.family, .flags = EntryFlags::Beasts, .amount = c.count});
 }
 
 // The levels a wave goes through, two at most: one by the number of packs that lived there at the start, and one that
@@ -743,7 +835,7 @@ void compose(Life& life)
             continue;
         const Time hungry_after = life.r.families[pack.family].hungry_after;
         if (!pack.hungry)
-            pack.hungry = s.now - std::min(s.now, life.dice(pack).below(hungry_after * 3 / 2));
+            pack.hungry = s.now - std::min(s.now, life.dice(pack).below(hungry_after * g_births->first_hunger / 2));
         const Index region = region_of(life, pack);
         if (!counted(pack) || region >= s.regions.size())
             continue;
@@ -819,7 +911,7 @@ void day(Life& life, const Index region)
             continue;
         }
         // Where nobody lives the first come out of the neighbourhood, so half of the room counts as if it bred.
-        const s64 breeds = std::clamp<s64>(had + std::max(account.due, 0), most / 2, most);
+        const s64 breeds = std::clamp<s64>(had + std::max(account.due, 0), most / g_births->breeds_from, most);
         const s64 more = grown(breeds, most + whole / 2, kind.growth, elapsed) - breeds;
         account.due = s32(std::min(std::max(account.due, 0) + more, most - had));
 
@@ -838,7 +930,7 @@ void day(Life& life, const Index region)
         s64 room = 0;
         for (size_t i = 0; i < s.regions.size(); ++i)
             room += feeds(life, Index(i), family, first);
-        const u32 at_once = kind.rare ? 1 : 2;
+        const u32 at_once = kind.rare ? 1 : g_births->at_once;
         for (u32 asked = 0; asked < at_once && account.due >= whole && s64(world[f] + asked) * whole < room; ++asked)
         {
             if (!bear(life, region, family))
@@ -851,7 +943,8 @@ void day(Life& life, const Index region)
     // What the terrains admit is known to scripts alone: their answers are there for the next day.
     for (size_t i = 0; i < life.m.places.size(); ++i)
     {
-        if (life.m.places[i].region != region || (s.places[i].asked && since(s.now, s.places[i].asked) < life::day / 2))
+        if (life.m.places[i].region != region ||
+            (s.places[i].asked && since(s.now, s.places[i].asked) < g_births->asked_again))
             continue;
         s.places[i].asked = s.now;
         life.intend(intent::AskLines{Index(i)});
@@ -886,8 +979,8 @@ void born(Life& life, const Index pack)
     account.born = s.now;
     if (c.home < s.places.size())
         s.places[c.home].cleared = 0;
-    journal::write(life, {.kind = EntryKind::NestSettled, .cause = Cause::Beast, .weight = 45, .place = c.home,
-        .vertex = c.vertex, .about = c.family, .flags = EntryFlags::Beasts, .amount = c.count});
+    journal::write(life, {.kind = EntryKind::NestSettled, .cause = Cause::Beast, .weight = g_weights->nest_settled_rare,
+        .place = c.home, .vertex = c.vertex, .about = c.family, .flags = EntryFlags::Beasts, .amount = c.count});
 }
 
 void died(Life& life, const Index pack, const fact::Died& what, const Eyes* const eyes)
@@ -903,7 +996,8 @@ void died(Life& life, const Index pack, const fact::Died& what, const Eyes* cons
 
     // Whoever is left keeps away from there.
     const Time fright = measures(life).fright;
-    s.companies[pack].afraid = std::max(s.companies[pack].afraid, s.now + (was.count > 3 ? fright / 4 : fright));
+    s.companies[pack].afraid = std::max(s.companies[pack].afraid,
+        s.now + (was.count > g_births->fear_many ? fright / g_births->fear_part : fright));
     if (was.count)
         companies::count(life, pack, was.count - 1u);
     if (was.count > 1)
@@ -916,9 +1010,9 @@ void died(Life& life, const Index pack, const fact::Died& what, const Eyes* cons
             --account.alive;
     if (by != nobody)
         journal::write(life, {.kind = EntryKind::Hunted, .cause = by == the_player ? Cause::Player : Cause::Person,
-            .weight = 30, .place = what.place, .vertex = what.vertex == none ? was.vertex : what.vertex, .who = by,
-            .about = was.family, .flags = u8(EntryFlags::Beasts | (what.seen ? EntryFlags::Seen : 0)), .amount = 1,
-            .eyes = eyes});
+            .weight = g_weights->hunted, .place = what.place,
+            .vertex = what.vertex == none ? was.vertex : what.vertex, .who = by, .about = was.family,
+            .flags = u8(EntryFlags::Beasts | (what.seen ? EntryFlags::Seen : 0)), .amount = 1, .eyes = eyes});
     if (ours)
         nest_destroyed(life, was.home, was.family, by);
 }
@@ -936,12 +1030,17 @@ void nest_destroyed(Life& life, const Index place, const u8 family, const Serial
     s.places[place].cleared = std::max<Time>(s.now, 1);
     zone::mark(life, life.m.places[place].region, life.r.zone.nest_destroyed);
     journal::write(life, {.kind = EntryKind::NestCleared,
-        .cause = by == the_player ? Cause::Player : by != nobody ? Cause::Person : Cause::Unknown, .weight = 45,
-        .place = place, .vertex = life.m.places[place].vertex, .who = by, .about = family,
-        .flags = EntryFlags::Beasts});
+        .cause = by == the_player ? Cause::Player : by != nobody ? Cause::Person : Cause::Unknown,
+        .weight = g_weights->nest_cleared, .place = place, .vertex = life.m.places[place].vertex, .who = by,
+        .about = family, .flags = EntryFlags::Beasts});
 }
 
 // ---- the day of a pack ----------------------------------------------------------------------------------------------
+
+bool starves(const Life& life, const Company& pack, const Time at)
+{
+    return since(at, pack.hungry) >= g_packs->starves_after * life.r.families[pack.family].hungry_after;
+}
 
 bool out(const Life& life, const Company& pack, const Time at)
 {
@@ -950,14 +1049,14 @@ bool out(const Life& life, const Company& pack, const Time at)
     const Family& kind = life.r.families[pack.family];
     const bool eats = kind.eats || kind.carrion || kind.people;
     const Time fasting = eats ? since(at, pack.hungry) : 0;
-    if (fasting >= 3 * kind.hungry_after)
+    if (eats && starves(life, pack, at))
         return true;
     // Its hours grow at both ends with the age of the Zone, and with hunger.
     const u32 hours = kind.hours & 0xffffff;
     s32 wider = s32(std::popcount(hours)) * (zone::curve(life, Curves::Boldness) - whole) / (2 * whole);
     if (fasting >= kind.hungry_after)
-        ++wider;
-    wider = std::clamp(wider, 0, 12);
+        wider += g_packs->wider_hungry;
+    wider = std::clamp(wider, 0, g_packs->wider_most);
     const s32 now = s32(hour_of(at));
     for (s32 i = -wider; i <= wider; ++i)
         if (hours >> ((now + i + 24) % 24) & 1)
@@ -998,13 +1097,13 @@ void next(Life& life, const Index pack)
     bool grazed = false;
     Aim aim = Mind(life, pack, dice).choose(grazed);
     if (!reachable(life, pack, aim.goal))
-        aim = {.goal = s.companies[pack].home, .stays = 4 * hour};
+        aim = {.goal = s.companies[pack].home, .stays = g_packs->cut_off};
     if (grazed)
         ate(life, pack);
     if (reachable(life, pack, aim.goal))
         send(life, pack, aim);
     else
-        lie_down(life, pack, s.now + 4 * hour + dice.below(120) * minute);
+        lie_down(life, pack, s.now + by_minutes(dice, g_packs->lies_down));
 }
 
 // ---- after an emission ----------------------------------------------------------------------------------------------
@@ -1013,8 +1112,7 @@ void next(Life& life, const Index pack)
 // ground and wherever the player is.
 [[nodiscard]] Index in_its_way(const Life& life, const Index level, Dice& dice)
 {
-    constexpr s32 always = 2 * whole; // of the curve
-    if (!dice.chance(std::clamp(zone::curve(life, Curves::Wave) * whole / always, 0, whole)))
+    if (!dice.chance(std::clamp(zone::curve(life, Curves::Wave) * whole / g_packs->wave_certain, 0, whole)))
         return none;
     xr_vector<Index> held;
     const Level& ground = life.m.levels[level];
@@ -1085,12 +1183,12 @@ void wave(Life& life, const Index level, const u8 number)
         Dice dice = life.dice(s.companies[pack]);
         if (driven >= least && !dice.chance(hazard.driven))
             continue;
-        const Time away = 3 * hour + dice.below(180) * minute;
+        const Time away = by_minutes(dice, g_driven->away);
         if (target != none && driven < least && reachable(life, pack, target))
         {
             ++driven;
             s.companies[pack].hazard = number;
-            send(life, pack, {.goal = target, .urgency = Urgency::Danger, .stays = away / 2});
+            send(life, pack, {.goal = target, .urgency = Urgency::Danger, .stays = away / g_driven->there_part});
             continue;
         }
         const Company c = s.companies[pack];
@@ -1107,14 +1205,14 @@ void wave(Life& life, const Index level, const u8 number)
                 continue;
             const s32 away_from = s32(std::min(metres, 100'000u));
             goals.push_back(place);
-            weights.push_back(in_wave ? away_from + 1 : 1'000'000 / (200 + away_from));
+            weights.push_back(in_wave ? away_from + 1 : 1'000'000 / (g_driven->near + away_from));
         }
         const u32 drawn = dice.among(weights);
         if (drawn >= goals.size() || !reachable(life, pack, goals[drawn]))
             continue;
         ++driven;
         s.companies[pack].afraid = std::max(s.companies[pack].afraid, s.now + away);
-        send(life, pack, {.goal = goals[drawn], .urgency = Urgency::Danger, .stays = away / 2});
+        send(life, pack, {.goal = goals[drawn], .urgency = Urgency::Danger, .stays = away / g_driven->there_part});
     }
     if (in_wave && driven)
         life.intend(intent::Wave{.packs = u8(std::min(driven, 0xffu)), .level = level});

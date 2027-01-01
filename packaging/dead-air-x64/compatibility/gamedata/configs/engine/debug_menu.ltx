@@ -1,0 +1,68 @@
+; The debug menu (dead_air_x64_debug_menu.script): what its tabs list and how much they give, and what is taken where the
+; script does not say. The names of things, squads and classes are patterns of Lua: ^ is the beginning of the name, $ its
+; end.
+
+; Where the script does not say.
+[engine_debug_menu]
+count_most = 100              ; of a thing that is given by number
+
+[engine_debug_things]
+most = 500                    ; of a thing given at once or kept in a set
+left_out = ^mp_, _hud$        ; sections of things that are not listed
+knife_ammo = ^ammo_knife      ; sections of the swings of a knife: never boxes of their own
+ahead = 1.6                   ; metres before the player things are laid out
+height = 0.4                  ; metres over the ground there
+spread = 0.4                  ; metres across in which they are strewn
+height_step = 0.05            ; metres each next one lies higher
+
+; The kinds of things by their class. A thing is of the first kind that has a pattern of it, in this order: ammo, weapons,
+; helmets, outfits, artefacts, medicine, food, devices; whatever is left is among the others.
+[engine_debug_kinds]
+ammo = ^AMMO, ^S_AMMO, ^S_OG7B$, ^S_VOG25$, ^S_M209$ ; rounds and grenades of launchers
+boxed = ^AMMO, ^S_AMMO        ; those of them that come in boxes
+weapons = ^WP_, ^G_, ^W_BINOC$, ^II_BOLT$ ; weapons, grenades, binoculars, the bolt
+grenades = ^G_                ; those of them a set does not put into a slot
+helmets = ^E_HLMET$, ^EQ_HLMET$, ^E_HELMET$ ; helmets
+outfits = STLK, ^E_STLK$, ^EQU_STLK$ ; outfits; the picture of a set is the first of them in it
+artefacts = ^ART, ^SCRPTART$, ARTEF ; artefacts
+medicine = ^II_MEDKI$, ^II_BANDG$, ^II_ANTIR$, ^S_MEDKI$, ^S_BANDG$, ^S_ANTIR$ ; medicine
+food = ^II_FOOD$, ^S_FOOD$, ^II_BOTTL$, ^S_BOTTL$ ; food and drinks
+devices = ^DET, ^D_, ^TORCH_S$, ^TORCH$, ^II_DOC$ ; detectors, torches, papers
+
+[engine_debug_squads]
+most = 10                     ; squads made at once
+ahead = 6                     ; metres before the player the first one stands
+apart = 2                     ; metres each next one stands farther
+mutants = ^monster            ; factions that share one category
+ranks = novice, advanced, experienced, veteran, expert, master, elite ; words of a section that say the rank of a squad
+simulation = sim_squad, ^simulation_ ; sections of the squads of the simulation: the first in their faction
+kind_of_mutants = ^simulation_(.+)$ ; the part of a section that names its mutants when nothing else does
+left_out = online_offline_group ; the section all squads are made of
+
+; The names of mutants in the encyclopedia where they are not their species.
+[engine_debug_mutant_names]
+psy_dog = psydog              ; of encyclopedia_mutants_<name>
+controller = controler        ; the same
+
+[engine_debug_points]
+left_out = fake_start         ; levels that are none
+
+; What the numbers of the player's tab may be.
+[engine_debug_player]
+money = 1, 1000000, 10000     ; the least, the most and the first shown
+weight = 10, 10000, 200       ; kilograms he can carry: the same
+
+[engine_debug_world]
+speeds = 1, 5, 10, 20, 50, 100 ; of the game's time against the clock
+
+[engine_debug_surroundings]
+radius = 80                   ; metres to the player: what is listed as near
+
+; The sets of equipment.
+[engine_debug_sets]
+kept_things = wpn_upd, device_pda, device_torch, bolt ; the power bank, the PDA, the torch the lamps shine through, the bolt
+kept_kinds = ^anm_, ^animation_ ; sections of the same: a replace leaves them, a captured set does not hold them
+name_things = 2               ; things a new set is named after, at most
+put_on_within = 5000          ; milliseconds the things of a set have to come into the inventory and be put on
+ammo_boxes = 4                ; of every weapon's ammo in a new empty set
+ammo_boxes_most = 50          ; of them in any set

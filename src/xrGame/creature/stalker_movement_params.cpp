@@ -16,8 +16,7 @@
 #include "object/GameObject.h"
 #include "creature/smart_cover_loophole.h"
 #include "creature/stalker_movement_manager_base.h"
-
-static const u32 time_before_selection = 2000;
+#include "creature/smart_cover_data.h"
 
 stalker_movement_params& stalker_movement_params::operator=(stalker_movement_params const& rhs)
 {
@@ -189,7 +188,7 @@ void stalker_movement_params::actualize_loophole() const
     {
         if (!m_cover || !m_cover_selected_loophole || m_cover->get_description()->get_loophole(m_cover_selected_loophole->id()))
         {
-            if (m_last_selection_time + time_before_selection > Device.dwTimeGlobal)
+            if (m_last_selection_time + g_smart_cover->chosen_for > Device.dwTimeGlobal)
                 return;
         }
     }

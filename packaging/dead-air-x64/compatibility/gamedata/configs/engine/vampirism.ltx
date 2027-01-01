@@ -1,0 +1,25 @@
+; How a thirsty monster seizes the player and drinks. It may have the first ones in its own section (Vampire_*); what stands
+; here is for the one that is silent.
+
+[engine_vampirism]
+gain = 0.5                                ; of its health, from one drink
+distance = 1                              ; metres from the player, where it stops
+strikes_wanted = 5                        ; that hit him before it may drink
+strikes_more = -1, 2                      ; added to them, rolled; the second is not reached
+motions = vampire_0, vampire_1, vampire_2 ; it seizes, drinks and lets go
+
+; The picture before the eyes of the player: it swells, throbs and fades.
+[engine_vampirism_picture]
+time = 6                      ; seconds
+edge = 0.2                    ; the share of the time it swells in, and fades in
+throbs = 2                    ; between the two
+strength = 0.5                ; about which it throbs
+throb = 0.25                  ; either way from it, so the whole swell is the sum
+least = 0.01                  ; of the strength
+
+; The seizing itself.
+[engine_vampirism_seizing]
+holds = 4000                  ; milliseconds it drinks
+in_front = 90                 ; degrees either way from before it, where the player may be seized
+follows_within = 20           ; degrees either way, where the player has to be for it to run after him
+rebuild = 100                 ; milliseconds between two ways it looks for to him

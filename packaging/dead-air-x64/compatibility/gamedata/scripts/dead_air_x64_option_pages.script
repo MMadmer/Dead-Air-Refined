@@ -376,7 +376,9 @@ local function is_rare(known, row)
 end
 
 -- A button is worth its press on a page too long to be seen at a glance, for more than a few rows.
-local GLANCE, FEW = 18, 5
+local GLANCE = system_ini():r_u32("engine_option_pages", "glance")
+local FEW = system_ini():r_u32("engine_option_pages", "few")
+local COUNTED_EVERY = system_ini():r_float("engine_option_pages", "counted_every")
 
 function Pages:is_folded(ids)
 	local all, rare = 0, 0
@@ -879,7 +881,7 @@ function Pages:update()
 
 	local now = time_global_async()
 	if (now >= (self.count_at or 0)) then
-		self.count_at = now + 200
+		self.count_at = now + COUNTED_EVERY
 		self.is_changed = self:changed()
 	end
 end

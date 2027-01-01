@@ -1,0 +1,209 @@
+; Blade grass (docs/dead-air/GRASS.md): how far and how densely it stands, how it looks and moves, what it is where the data
+; of the seasons (dead_air_x64_seasons.ltx) are silent. Five values a line are Minimum, Low, Default, High and Extreme.
+
+[engine_grass_presets]
+blade_pixels = 1.5, 1.5, 1.25, 1, 1    ; pixels, the thinnest a blade is drawn: a thinner one stands for several
+near_to = 8, 9, 10, 11, 12             ; metres to which a blade has its whole shape and the stand every blade
+middle_to = 25, 30, 35, 40, 45         ; metres to which it is a coarser one, past them a triangle
+middle_shadow = 0, 0, 1, 1, 1          ; blades in the middle one of the sun's maps
+blades = 192, 256, 400, 640, 1152      ; the most of a frame, times 1024
+heads = 16, 16, 24, 32, 48             ; the most seed heads, times 1024
+
+[engine_grass_reach]
+of_radius = 1.5               ; the blades reach so many times as far as the grass distance
+least_radius = 8              ; metres, whatever the grass distance
+thins_over = 0.75             ; of near_to: how much further on the stand is down to a half of its blades
+cover_at_radius = 0.85        ; of the stand's cover, what is left at the grass distance
+fade_from = 0.85              ; of the reach, where the last blades begin to sink into the ground
+fade_least = 0.5              ; metres that takes at the least
+spacing = 0.25                ; the density setting at which the stand is as dense as its species are
+density = 0.25, 1.6           ; of that density, the least and the most the setting gives
+typical_leaf = 0.006          ; metres, its width, by which the blades of the far stand are counted
+typical_caster = 0.012        ; the same of what casts into the middle one of the sun's maps
+without_smoothing = 1.75      ; how many times wider the thinnest blade is where nothing smooths the picture over the frames
+longest_shadow = 40           ; metres a stand out of sight is looked for that casts a shadow into the view
+still_pixel = 0.25            ; of a pixel: a far blade that sways less in a frame is taken to stand still
+ground_texel = 0.25           ; metres between the heights the blades stand on: coarser, a slope reads as a kerb and is bare
+
+; Far off one blade is grown and drawn several times over, each time at a place, a turn and a height of its own.
+[engine_grass_copies]
+from = 40                     ; metres, or middle_to where that is farther
+grow = 0.15                   ; of that distance, over which the copies come in
+shadow_grow = 0.5             ; the same in the middle one of the sun's maps, of the reach of the nearest one
+spread = 0.7                  ; of the way between two blades that are grown
+
+; When a frame asks for more blades than there may be, the thinnest blade is made wider, and fewer stand for the field.
+[engine_grass_budget]
+full = 0.9                    ; of the most blades: past it they get wider
+aim = 0.85                    ; of the most blades, what the widening aims at
+overflow_step = 1.25          ; the most it grows at once when blades were left out
+growth = 0.03                 ; the most it grows a second before that
+widest = 3                    ; times
+spare = 0.7                   ; of the most blades: under it they get thinner again
+recovery = 0.01               ; a second
+
+[engine_grass_motion]
+flutter = 0.05                ; of a blade's height, what its tip moves at the full wind
+forb_flutter = 0.03           ; the same of a flowering herb's stiffer stem
+flutter_rate = 3.2            ; radians a second
+wind = 0.65                   ; of the sway the stock tufts have: tall thin blades carry less of it
+bend = 0.35                   ; how far a blade bends for it
+push = 1                      ; how far it gives way to what presses it
+downhill = 0.25               ; how much it leans down a slope
+
+; The grass pressed down by whoever walks or lies in it.
+[engine_grass_press]
+side = 512                    ; texels of the window round the player, whole numbers of 8
+texel = 0.125                 ; metres
+attack = 0.06                 ; seconds in which a boot presses its grass
+release = 2.5                 ; seconds in which it rises by two thirds
+forgotten = 17.5              ; seconds after the last step when nothing is left to see
+foot_radius = 2.2             ; of a foot's print: what its leg pushes aside
+foot_least = 0.35             ; metres
+body_least = 0.1              ; metres
+body_press = 0.85             ; of a foot's press, what lies on the grass
+
+[engine_grass_light]
+gloss = 0.02                  ; of a green blade: over a few hundredths the sun paints them white
+gloss_dead = 0.012
+through_root = 0.6            ; of the light from behind, what comes through a blade at its foot
+through_tip = 0.85
+fold = 15                     ; degrees between the two leaves a folded blade stands for
+facing = 0.3                  ; how much the blades of a tuft face one way
+even_height = 0.5             ; how much the height follows the tuft and not the blade
+
+; How deep the shade at the foot of the stand is.
+[engine_grass_shade]
+thatch = 0.35                 ; of its height, what last year's lodged grass shades like
+stem_leaves = 0.6             ; of the height of a stem, up to where its leaves shade
+full_height = 0.45            ; metres: a stand as tall lets no more light through by growing
+tuft = 0.6                    ; of a tuft's cell, how far its foot shades
+spread = 0.3                  ; of its leaves' height, how far beyond that they do
+side = 2048                   ; texels of the window of the tufts' shade round the player, whole numbers of 32
+texel = 0.0625                ; metres
+
+; The ground under the grass takes the colour of the stand. All but the last four may stand in [ground_tint] of a module's
+; dead_air_x64_seasons.ltx, which goes first.
+[engine_grass_ground]
+near = 0.45                   ; how much of it, under the blades
+far = 0.75                    ; the same past them
+start = 0.7                   ; of the blades' reach, where the far tint begins
+end = 1                       ; of the reach, where it is whole, and end_margin beyond it
+end_margin = 20               ; metres
+ref_autumn = 287.5            ; days of the year the sets of terrain textures were painted for
+ref_spring_early = 73.5
+ref_spring_mid = 109.5
+ref_spring_late = 134.5
+ref_summer = 195.5
+litter_fades = 0.35           ; of the way from near_to to middle_to, over which the litter between the tufts goes
+mixed_again = 0.02            ; days after which the colours are mixed anew
+dead_yellowing = 0.25         ; of the dead blades' colour, what is the yellowing leaves'
+dead_straw = 0.75             ; and what is the straw's
+
+[engine_grass_reed_beds]
+whole_within = 0.75           ; of a bed's radius
+edge = 0.75                   ; metres past the radius where the last reed stands
+sunk = 0.3                    ; metres under the bed the stand is rooted from
+least_height = 0.6            ; metres over it
+open_sky = 12                 ; of 15, the light of the sky over a marsh the level says nothing of
+
+; What is heard of the grass: whether who walks brushes it, and how much of it stands around.
+[engine_grass_heard]
+least_visible = 0.01          ; of the grass, what the snow has to leave
+least_cover = 0.2             ; of the ground at the feet
+thatch_from = 0.3             ; the share of last year's grass from which it stands
+thatch_height = 0.4           ; of its height, what of it stands
+blade_height = 0.94           ; of a leaf's length, what stands over the ground
+snowed_under = 0.8            ; of its height: deeper snow silences it
+around = 6                    ; cells of two metres, every way
+
+; A season key a species does not have: a meadow in summer.
+[engine_grass_season]
+new_growth_h = 1
+green = 1
+cohort_green = 1
+thatch = 0
+thatch_lodge = 0
+straw_lodge = 0
+heads = 0
+seed_stage = 0
+tip_dry = 0.1
+wet = 0.2
+frost = 0
+density = 1
+flood = 0
+flood_ice = 0
+wear = 0.4
+laid = 0.15
+live_color = 0x4D5433         ; red, green, blue
+yellowing_color = 0x6A6B3A
+straw_color = 0x968355
+thatch_color = 0x88785F
+seed_color = 0xA08A64
+; The seed heads of the last season ride on its dead stems.
+old_heads_from = 348.5        ; day of the year whose heads they are
+old_heads_last = 7            ; months
+old_heads_lost = 0.15         ; of them a month
+
+; A stock card of grass and the snow, where the class of it says nothing ([stock_keys_*]).
+[engine_grass_stock]
+hide_abs = 0.03               ; metres
+hide_margin = 0.03            ; metres
+
+; A plant community where it says nothing ([grass_community_N]).
+[engine_grass_community]
+forb_patch = 4                ; metres, a patch of one flowering herb
+patch = 3                     ; metres, a patch of one grass
+scattered = 0.3               ; of the blades, what stands outside the patches of its kind
+presence = 0.4                ; of the level's own density, from which the stand is complete
+litter_h = 0.08, 0.2          ; metres
+litter_w = 0.004              ; metres
+most_forbs = 0.33             ; of the blades, what the herbs outside their patches take at the most: the stand stays a sward
+
+; A species where it says nothing ([grass_species_N]): a meadow grass. A pair is the least and the most.
+[engine_grass_plant]
+leaf_h = 0.3, 0.6             ; metres
+leaf_w = 0.004, 0.008         ; metres
+leaf_tilt = 10, 30            ; degrees
+leaf_bend = 0.2, 0.4          ; of its length
+leaf_stiff = 0.4
+culm_h = 0.6, 1               ; metres, the stem
+culm_w = 0.003, 0.003         ; metres
+culm_tilt = 0, 10             ; degrees
+culm_bend = 0.05, 0.1         ; of its length
+culm_stiff = 0.6
+cauline_h = 0.1, 0.2          ; metres, a leaf on the stem
+cauline_w = 0.005, 0.01       ; metres
+cauline_tilt = 40, 70         ; degrees from the stem
+cauline_span = 0.25, 0.76     ; of the stem, where they grow
+cauline_bend = 0.3
+cauline_droop = 0.2
+basal_h = 0.12, 0.3           ; metres, the short leaves at the foot of a tuft
+basal_w = 0.003, 0.006        ; metres
+basal_tilt = 25, 60           ; degrees
+basal_bend = 0.4, 0.7
+basal_droop = 0.1, 0.3
+clump_cell = 0.25             ; metres from tuft to tuft
+clump_pull = 0.2              ; how much the blades gather into one
+density_leaf = 200            ; a square metre
+density_culm = 40             ; the same
+density_cal = 0.55            ; of these, what is drawn
+head_type = 6                 ; 1 to 15
+head_len = 0.1, 0.2           ; metres
+head_w = 0.01, 0.02           ; metres
+fold_h = 0.15                 ; metres: two leaves of a shorter grass are drawn as one blade
+water_depth = 0.05            ; metres, the deepest it stands in
+leaf_splay = 0.2, 70          ; the share of leaves that splay out of the tuft, and degrees from upright
+leaf_fold = 0.12, 0.45        ; the share of broken leaves in a fresh stand and in a worn one
+leaf_twist = 0.3              ; turns
+leaf_curl = 70                ; degrees at the tip of a dead leaf
+leaf_sweep = 0.1              ; of its length, sideways
+leaf_arch = 45                ; degrees its upper part turns over
+culm_lean = 0.25, 30          ; the share of stems that lean out, and degrees
+culm_snap = 0.12              ; the share of worn stems that are snapped
+culm_wave = 0.012             ; of its length
+height_var = 0.2              ; from patch to patch, either way
+runts = 0.2                   ; the share of short young leaves
+laid_depth = 0.6              ; how far down the laid patches go
+stand_set = 10                ; degrees a whole stretch of it leans one way
+seed_color = 0.63, 0.54, 0.39 ; red, green, blue of the seed heads at every stage

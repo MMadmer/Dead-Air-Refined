@@ -32,9 +32,6 @@ using TTime = u32;
 #define AA_FLAG_ATTACK_RAT (1 << 0) // аттака крыс?
 #define AA_FLAG_FIRE_ANYWAY (1 << 1) // трассировка не нужна
 
-#define CRITICAL_STAND_TIME 1400
-#define TIME_STAND_RECHECK 2000
-
 #define HIT_SIDE_COUNT 2
 #define HIT_BACK 0
 #define HIT_FRONT 1
@@ -60,10 +57,6 @@ enum EnemyFlags : u16
     FLAG_ENEMY_STATS_NOT_READY      = 1 << 12,
 };
 
-#define SOUND_ATTACK_HIT_MIN_DELAY 1000
-#define MORALE_NORMAL 0.5f
-
-#define STANDART_ATTACK -PI_DIV_6, PI_DIV_6, -PI_DIV_6, PI_DIV_6, 3.5f
 #define SIMPLE_ENEMY_HIT_TEST
 
 struct SAttackEffector
@@ -391,12 +384,6 @@ enum EAccelValue : u8
         varLastTime = m_dwCurrentTime;
 #define DO_IN_TIME_INTERVAL_END() }
 ///////////////////////////////////////////////////////////////////////////////
-
-#define PATH_NEED_REBUILD() m_object->IsPathEnd(2, 0.5f)
-
-// тип монстра (по количеству ног)
-#define QUADRUPEDAL 4
-#define BIPEDAL 2
 
 struct SMonsterHit
 {

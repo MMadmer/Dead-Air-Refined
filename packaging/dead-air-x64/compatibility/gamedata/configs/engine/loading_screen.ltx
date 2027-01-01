@@ -1,0 +1,24 @@
+; The loading screen: what its layout (ui_mm_loading_screen.xml) does not say, how it is drawn and when it goes. How the
+; time of a loading is shared with it is in loading_pace.ltx.
+
+; Its picture over the layout.
+[engine_loading_picture]
+; The loading moves in steps, and the bar eases after them.
+bar_ease = 7                  ; the larger, the faster: half of the way is gone in 0.7 / bar_ease seconds
+bar_step = 0.25               ; seconds: a longer frame moves the bar as one of this length
+; The name of the level, where the layout has a place for it (loading_level).
+level_font = ui_font_letter_25 ; the font a face of its own is set on
+level_size = 32               ; units of the interface: the height of the letters, unless the layout says
+; A text may reach past its window: the picture it is drawn into is larger, in pixels.
+letters_margin = 8            ; at the left, at the top and at the right
+letters_under = 48            ; at the bottom, or as much as the window is high
+
+; Its frames where a thread of its own draws it over the window of the game.
+[engine_loading_frames]
+rate = 60                     ; frames a second
+slow = 50                     ; milliseconds: a longer wait between two of them is counted in the log
+saved_every = 250             ; milliseconds from one picture loading_screen_capture saves to the next
+
+; Over a level that is there already.
+[engine_loading_screen]
+frames = 60                   ; of the level drawn behind it before it may go

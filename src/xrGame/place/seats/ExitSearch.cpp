@@ -3,12 +3,26 @@
 
 #include "StdAfx.h"
 #include "place/seats/ExitSearch.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-constexpr float exit_beside = 0.15f; // between the object and the body next to it
-constexpr float exit_further = 0.8f; // the second way round is made this much further off
-constexpr int exit_directions = 12;
+// configs\engine\seats.ltx
+struct WaysOut
+{
+    float beside, further;
+    int directions;
+    float in_middle;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(beside, "beside");
+        in(further, "further");
+        in(directions, "directions", 1);
+        in(in_middle, "in_middle");
+    }
+};
+const Tuning::Table<WaysOut> g_ways_out{"engine_seats_exit"};
 } // namespace
 
 bool ExitSearch::find(const ExitRoom& room, Fvector& feet) const
@@ -36,17 +50,18 @@ bool ExitSearch::find(const ExitRoom& room, Fvector& feet) const
     // His side of the object; who sits in the middle of it gets out to the right.
     Fvector side = Fvector(from).sub(centre);
     side.y = 0.f;
-    if (side.magnitude() < 0.1f)
+    if (side.magnitude() < g_ways_out->in_middle)
         side.set(object.i.x, 0.f, object.i.z);
     const float his = side.magnitude() < EPS_L ? 0.f : side.getH();
 
-    for (const float off : {exit_beside, exit_beside + exit_further})
+    const int directions = g_ways_out->directions;
+    for (const float off : {g_ways_out->beside, g_ways_out->beside + g_ways_out->further})
     {
-        for (int i = 0; i < exit_directions; ++i)
+        for (int i = 0; i < directions; ++i)
         {
             // One step to the one hand, one to the other, and so on to the far side.
             const int step = i % 2 ? (i + 1) / 2 : -(i / 2);
-            const Fvector away = Fvector().setHP(his + float(step) * PI_MUL_2 / float(exit_directions), 0.f);
+            const Fvector away = Fvector().setHP(his + float(step) * PI_MUL_2 / float(directions), 0.f);
             Fvector point = Fvector(centre).mad(away, reach(away) + radius + off);
             point.y = from.y - middle;
             if (suits(point))

@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Pda/UILogsWnd.h"
 
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_input.h"
 #include "xrInterface/Views/Items/UICharacterInfo.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
@@ -13,6 +14,20 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Windows/UIFrameLineWnd.h"
 #include "xrUICore/Windows/UIFrameWindow.h"
+
+namespace
+{
+struct PdaNewsData
+{
+    float name_gap, sign_gap;
+    void Read(const Tuning::Section& in)
+    {
+        in(name_gap, "name_gap");
+        in(sign_gap, "sign_gap");
+    }
+};
+const Tuning::Table<PdaNewsData> g_pda_news{"engine_pda_news"};
+} // namespace
 
 // ---- a message
 void CUILogsItem::Init(CUIXml& xml, const pcstr path)
@@ -46,13 +61,12 @@ void CUILogsItem::Show(const ui::NewsView& news)
     pda::write(m_time, news.time);
     if (m_caption)
     {
-        constexpr float gap = 5.f;
         // Where the time stands first, the name goes on after it.
         float width = m_caption_width;
         if (m_time && m_time->GetWndPos().x < m_caption->GetWndPos().x && m_words)
         {
             m_time->AdjustWidthToText();
-            const float from = m_time->GetWndPos().x + m_time->GetWidth() + gap;
+            const float from = m_time->GetWndPos().x + m_time->GetWidth() + g_pda_news->name_gap;
             m_caption->SetWndPos({from, m_caption->GetWndPos().y});
             width = std::min(width, m_words->GetWndPos().x + m_words->GetWidth() - from);
         }
@@ -61,7 +75,8 @@ void CUILogsItem::Show(const ui::NewsView& news)
         const float written = std::min(m_caption->GetWidth(), width);
         m_caption->SetWidth(width);
         if (m_faction)
-            m_faction->SetWndPos({m_caption->GetWndPos().x + written + gap * 2.f, m_faction->GetWndPos().y});
+            m_faction->SetWndPos(
+                {m_caption->GetWndPos().x + written + g_pda_news->sign_gap, m_faction->GetWndPos().y});
     }
     pda::show_picture(m_faction, news.sign);
 

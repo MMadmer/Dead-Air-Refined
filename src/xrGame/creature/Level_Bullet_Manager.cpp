@@ -19,6 +19,7 @@
 #include "base/Cartridge.h"
 #include "item/InventoryOwner.h"
 #include "xrCDB/xr_area.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/env/Wind.h"
 #include "xrEngine/Frame/WorkQueue.h"
@@ -30,10 +31,38 @@ float g_bullet_time_factor = 1.f;
 
 namespace
 {
-// A bullet slower than this is one no more, m/s.
-constexpr float slowest_bullet = 1.f;
-// How many things one bullet may meet within a frame.
-constexpr u32 contacts_per_frame = 32;
+// configs\engine\bullet_flight.ltx
+struct BulletTuning
+{
+    float slowest;
+    u32 contacts_most;
+    shared_str ricochet_sounds;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(slowest, "slowest");
+        in(contacts_most, "contacts_most", 1);
+        in(ricochet_sounds, "ricochet_sounds");
+    }
+};
+const Tuning::Table<BulletTuning> g_bullet_tuning{"engine_bullets"};
+
+// configs\engine\bullet_traces.ltx, beside what a tracer is drawn with (Tracer.cpp).
+struct SeenTracer
+{
+    int tracer_every;
+    float thinner_within, thinnest_within, ends_before_eyes;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(tracer_every, "tracer_every", 1);
+        in(thinner_within, "thinner_within", EPS_L);
+        in(thinnest_within, "thinnest_within");
+        in(ends_before_eyes, "ends_before_eyes");
+    }
+};
+const Tuning::Table<SeenTracer> g_seen_tracer{"engine_tracers"};
+
 // So many bullets one thread flies as fast as many would. More are shared out in blocks.
 constexpr size_t bullets_alone = 64;
 constexpr size_t bullets_of_block = 16;
@@ -83,9 +112,8 @@ void CBulletManager::Load()
     }
 
     // The configs of the game name none; a mod may bring its own list or an empty one.
-    LPCSTR ricochet_sounds = READ_IF_EXISTS(pSettings, r_string, bullet_manager_sect, "ricochet_sounds",
-        "dead_air_x64\\ricochet\\ricochet_1, dead_air_x64\\ricochet\\ricochet_2, dead_air_x64\\ricochet\\ricochet_3, "
-        "dead_air_x64\\ricochet\\ricochet_4, dead_air_x64\\ricochet\\ricochet_5, dead_air_x64\\ricochet\\ricochet_6");
+    LPCSTR ricochet_sounds = READ_IF_EXISTS(
+        pSettings, r_string, bullet_manager_sect, "ricochet_sounds", g_bullet_tuning->ricochet_sounds.c_str());
     cnt = ricochet_sounds ? _GetItemCount(ricochet_sounds) : 0;
     m_RicochetSounds.reserve(cnt);
     for (int k = 0; k < cnt; ++k)
@@ -127,9 +155,8 @@ CBulletManager::SLaunch CBulletManager::Prepare(const SVolley& volley)
     shot.weapon_id = volley.weapon_id;
     shot.material_idx = cartridge.bullet_material_idx;
     shot.color_id = cartridge.param_s.u8ColorID;
-    // A belt of one tracer to four plain rounds shows every fifth.
     shot.tracer = cartridge.m_flags.test(CCartridge::cfTracer) &&
-        (!cartridge.m_flags.test(CCartridge::cf4to1Tracer) || volley.number % 5 == 0);
+        (!cartridge.m_flags.test(CCartridge::cf4to1Tracer) || volley.number % g_seen_tracer->tracer_every == 0);
     shot.explosive = cartridge.m_flags.test(CCartridge::cfExplosive);
     shot.dust = volley.dust;
     shot.hit_type = volley.hit_type;
@@ -149,7 +176,7 @@ CBulletManager::SLaunch CBulletManager::Prepare(const SVolley& volley)
 
     // The wind this shot drifts by, decided at the muzzle: the air of the shooter's spot at chest height. Sheltered means
     // no drift, exactly as the grenade thrown from the same spot.
-    bullet.flight.wind = env::frame().AirAt(volley.position, 1.5f);
+    bullet.flight.wind = env::frame().AirAt(volley.position);
     bullet.flight.gravity = m_fGravityConst;
     bullet.flight.drag = m_fAirResistanceK;
 
@@ -165,7 +192,7 @@ CBulletManager::SLaunch CBulletManager::Prepare(const SVolley& volley)
     }
 
     // Near the camera alone: it is a detail of metres.
-    if (volley.position.distance_to_sqr(Device.vCameraPosition) < 50.f * 50.f)
+    if (volley.position.distance_to_sqr(Device.vCameraPosition) < _sqr(g_bullet_wake->shiver_within))
         launch.shiver = std::min(volley.max_dist, volley.shiver);
     return launch;
 }
@@ -186,7 +213,7 @@ void CBulletManager::ShiverPlants(const SLaunch& launch, const Fvector& ways)
 {
     if (launch.shiver > 0.f && ways.magnitude() > EPS)
         env::services().wind.Shot(
-            launch.bullet.position, Fvector().normalize(ways), launch.shiver, 0.5f);
+            launch.bullet.position, Fvector().normalize(ways), launch.shiver, g_bullet_wake->shiver_strength);
 }
 
 void CBulletManager::Restart(SBullet& bullet, const Fvector& position, const Fvector& direction, float speed)
@@ -206,10 +233,11 @@ bool CBulletManager::Fly(SLane& lane, SBullet& bullet, float dt) const
     float left = dt + bullet.late * g_bullet_time_factor;
     bullet.late = 0.f;
 
-    for (u32 contacts = 0; contacts < contacts_per_frame;)
+    const float slowest = g_bullet_tuning->slowest;
+    for (u32 contacts = 0, most = g_bullet_tuning->contacts_most; contacts < most;)
     {
         const float reach = bullet.max_dist - bullet.fly_dist;
-        if (bullet.speed < slowest_bullet || reach <= EPS)
+        if (bullet.speed < slowest || reach <= EPS)
             return false;
         if (left <= EPS)
             return true;
@@ -229,7 +257,7 @@ bool CBulletManager::Fly(SLane& lane, SBullet& bullet, float dt) const
             bullet.speed = bullet.flight.velocity_at(moment).magnitude() -
                 bullet.water * (bullet.fly_dist - bullet.water_from);
             bullet.water_from = bullet.fly_dist;
-            if (bullet.speed < slowest_bullet)
+            if (bullet.speed < slowest)
                 return false;
             if (!(contact.object ? StrikeObject(lane, bullet, chord, contact) :
                                    StrikeLevel(lane, bullet, chord, contact, left)))
@@ -352,8 +380,8 @@ void CBulletManager::Render()
         float width = m_fTracerWidth;
         float dist2segSqr = SqrDistancePointToSegment(Device.vCameraPosition, piece.head, tracer);
         //---------------------------------------------
-        float MaxDistSqr = 1.0f;
-        float MinDistSqr = 0.09f;
+        const float MaxDistSqr = g_seen_tracer->thinner_within;
+        const float MinDistSqr = g_seen_tracer->thinnest_within;
         if (dist2segSqr < MaxDistSqr)
         {
             if (dist2segSqr < MinDistSqr)
@@ -363,7 +391,7 @@ void CBulletManager::Render()
         }
         if (Device.vCameraPosition.distance_to_sqr(piece.head) < (length * length))
         {
-            length = Device.vCameraPosition.distance_to(piece.head) - 0.3f;
+            length = Device.vCameraPosition.distance_to(piece.head) - g_seen_tracer->ends_before_eyes;
         }
 
         Fvector center;

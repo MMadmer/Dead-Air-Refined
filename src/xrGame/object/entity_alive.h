@@ -84,7 +84,7 @@ public:
     virtual void shedule_Update(u32 dt) override;
     float shedule_Scale() const override;
     virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation) override;
-    virtual void destroy_anim_mov_ctrl() override;
+    bool ObjectIsLed() const override { return bool(animation_movement()); }
 
     virtual void HitImpulse(float amount, Fvector& vWorldDir, Fvector& vLocalDir) override;
     virtual void Hit(SHit* pHDS) override;

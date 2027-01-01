@@ -14,17 +14,42 @@ namespace Nav
 {
 namespace
 {
-// What a slice looks at, in nodes and links, and the nodes and tiles a way is worth.
-constexpr u32 LookedInSlice = 15000;
-constexpr size_t NodesOfWay = 40000;
-constexpr size_t TilesOfWay = 64;
-// How much the search prefers what leads to the goal.
-constexpr float TowardsGoal = 1.5f;
-// A node of the ground is about as high as the ground is there, metres, and the ground is no steeper, by the cosine.
-constexpr float AboutHeight = .5f;
-constexpr float Steepest = .7f;
-// Nodes of the ground or surfels in a row that are gone past in one straight piece.
-constexpr size_t LongestPiece = 48;
+// configs\engine\climbing.ltx. The number of a tile that is held has fifteen bits in a node.
+struct SurfaceWork
+{
+    u32 looked_in_frame, nodes, tiles;
+    float towards_goal, about_height, steepest, in_the_air, lets_go, fall;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(looked_in_frame, "looked_in_frame", 1);
+        in(nodes, "nodes");
+        in(tiles, "tiles", 1, 32767);
+        in(towards_goal, "towards_goal");
+        in(about_height, "about_height");
+        in(steepest, "steepest");
+        in(in_the_air, "in_the_air");
+        in(lets_go, "lets_go");
+        in(fall, "fall");
+    }
+};
+const Tuning::Table<SurfaceWork> g_surface_work{"engine_climb_way"};
+
+struct SurfaceLine
+{
+    u32 longest_piece;
+    float at_edge, even, aside, deep;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(longest_piece, "longest_piece", 1);
+        in(at_edge, "at_edge");
+        in(even, "even");
+        in(aside, "aside");
+        in(deep, "deep");
+    }
+};
+const Tuning::Table<SurfaceLine> g_surface_line{"engine_climb_line"};
 
 const Fvector Upright{0.f, 1.f, 0.f};
 } // namespace
@@ -41,7 +66,7 @@ void SurfaceSearch::begin(const SurfaceSpace& space, const SurfaceFloor& floor, 
     m_stage = Stage::Ends;
     m_since = space.changes();
     m_wide = taste.by_choice;
-    m_greed = TowardsGoal * std::min({1.f, taste.wall, taste.ceiling});
+    m_greed = g_surface_work->towards_goal * std::min({1.f, taste.wall, taste.ceiling});
     m_line.clear();
 }
 
@@ -84,7 +109,7 @@ SurfaceSearch::Found SurfaceSearch::hold(const SurfaceCell& cell, const bool ask
     for (held = 0; held < m_held.size(); ++held)
         if (m_held[held].tile == tile)
             return Found::Yes;
-    if (!ask || m_held.size() == TilesOfWay)
+    if (!ask || m_held.size() >= g_surface_work->tiles)
         return Found::No;
     std::shared_ptr<const SurfaceTile> surfaces = m_space->tile(tile);
     if (!surfaces)
@@ -129,8 +154,8 @@ const SurfaceSearch::Below& SurfaceSearch::below(const Node node)
         result.open = true;
         return result;
     }
-    result.stands = surfel.normal.y > Steepest &&
-        std::abs(m_floor->height(result.node, surfel.position) - surfel.position.y) < AboutHeight;
+    result.stands = surfel.normal.y > g_surface_work->steepest &&
+        std::abs(m_floor->height(result.node, surfel.position) - surfel.position.y) < g_surface_work->about_height;
     result.open = result.stands ? m_floor->is_open(result.node) : m_floor->is_open_above(result.node);
     return result;
 }
@@ -138,22 +163,22 @@ const SurfaceSearch::Below& SurfaceSearch::below(const Node node)
 // The node of the ground a place is on, or no higher over it than so much.
 u32 SurfaceSearch::ground_at(const Fvector& place, const float up_to) const
 {
-    const u32 node = m_floor->node_under({place.x, place.y + AboutHeight, place.z});
+    const float about = g_surface_work->about_height;
+    const u32 node = m_floor->node_under({place.x, place.y + about, place.z});
     if (node == SurfaceFloor::None)
         return node;
     const float over = place.y - m_floor->height(node, place);
-    return over > -AboutHeight && over < up_to ? node : SurfaceFloor::None;
+    return over > -about && over < up_to ? node : SurfaceFloor::None;
 }
 
 // ---- The search ----
 
 SurfaceSearch::Found SurfaceSearch::settle(const SurfacePlace& place, Node& node)
 {
-    constexpr float in_the_air = 2.f; // metres over the ground: somebody who jumps is still looked for on it
     constexpr s32 around = SurfaceTile::Side / 2;
-    const bool upright = place.up.y > Steepest;
+    const bool upright = place.up.y > g_surface_work->steepest;
     if (upright)
-        if (const u32 ground = ground_at(place.position, AboutHeight); ground != SurfaceFloor::None)
+        if (const u32 ground = ground_at(place.position, g_surface_work->about_height); ground != SurfaceFloor::None)
         {
             node = Ground | ground;
             return Found::Yes;
@@ -190,7 +215,7 @@ SurfaceSearch::Found SurfaceSearch::settle(const SurfacePlace& place, Node& node
                 }
     if (nearest != FLT_MAX)
         return Found::Yes;
-    const u32 ground = upright ? ground_at(place.position, in_the_air) : SurfaceFloor::None;
+    const u32 ground = upright ? ground_at(place.position, g_surface_work->in_the_air) : SurfaceFloor::None;
     node = Ground | ground;
     return ground != SurfaceFloor::None ? Found::Yes : Found::No;
 }
@@ -220,7 +245,7 @@ void SurfaceSearch::start()
 
 Outcome SurfaceSearch::search()
 {
-    while (m_looked < LookedInSlice)
+    while (m_looked < g_surface_work->looked_in_frame)
     {
         if (m_unfinished)
         {
@@ -228,7 +253,7 @@ Outcome SurfaceSearch::search()
                 return Outcome::More;
             m_unfinished.reset();
         }
-        if (m_open.empty() || m_steps.size() > NodesOfWay)
+        if (m_open.empty() || m_steps.size() > g_surface_work->nodes)
         {
             // The ground does not lead there: now over anything that stands on it.
             if (m_wide)
@@ -281,7 +306,7 @@ bool SurfaceSearch::enter_from_ground(const u32 step)
 
     // The surfels on the node.
     const Fvector middle = m_floor->place_of(ground);
-    const Fvector half{m_floor->cell() / 2.f, AboutHeight, m_floor->cell() / 2.f};
+    const Fvector half{m_floor->cell() / 2.f, g_surface_work->about_height, m_floor->cell() / 2.f};
     const SurfaceCell low = m_space->grid().cell_of(middle - half), high = m_space->grid().cell_of(middle + half);
     bool known = true;
     for (s32 y = low[1]; y <= high[1]; ++y)
@@ -360,8 +385,8 @@ bool SurfaceSearch::enter_below(const u32 step)
         return true;
     Fvector landing = surfel.position + surfel.normal * radius;
     landing.y -= surfel.fall;
-    const float cost = 1.f + surfel.fall / 2.f;
-    if (const u32 ground = ground_at(landing, AboutHeight); ground != SurfaceFloor::None)
+    const float cost = g_surface_work->lets_go + surfel.fall * g_surface_work->fall;
+    if (const u32 ground = ground_at(landing, g_surface_work->about_height); ground != SurfaceFloor::None)
     {
         if (m_floor->is_open(ground))
             enter(step, Ground | ground, landing, cost, By::Fall);
@@ -401,7 +426,8 @@ void SurfaceSearch::enter(const u32 from, const Node node, const Fvector& positi
 
 float SurfaceSearch::worth(const Surfel& surfel) const
 {
-    return surfel.normal.y > Steepest ? 1.f : surfel.normal.y < -Steepest ? m_taste.ceiling : m_taste.wall;
+    const float steepest = g_surface_work->steepest;
+    return surfel.normal.y > steepest ? 1.f : surfel.normal.y < -steepest ? m_taste.ceiling : m_taste.wall;
 }
 
 // ---- The line ----
@@ -453,7 +479,7 @@ size_t SurfaceSearch::draw_ground(const std::span<const u32> way, size_t at)
     {
         const Step& from = m_steps[way[at]];
         size_t next = at;
-        for (size_t to = at + 1; to <= std::min(last, at + LongestPiece); ++to)
+        for (size_t to = at + 1; to <= std::min(last, at + g_surface_line->longest_piece); ++to)
         {
             const Step& there = m_steps[way[to]];
             longer.clear();
@@ -493,12 +519,13 @@ size_t SurfaceSearch::draw_surface(const std::span<const u32> way, size_t at)
             const Surfel &before = surfel_of(from), &after = surfel_of(beside);
             const Fvector there = *bend - before.position, back = *bend - after.position;
             Fvector out = before.normal + after.normal;
-            if (std::min(there.magnitude(), back.magnitude()) > .1f * m_space->radius() || out.magnitude() < EPS_L)
+            if (std::min(there.magnitude(), back.magnitude()) > g_surface_line->at_edge * m_space->radius() ||
+                out.magnitude() < EPS_L)
                 out = Fvector(there).normalize_safe() + Fvector(back).normalize_safe();
             put(*bend, out.normalize_safe(), from, Locomotion::Surface);
         }
         else
-            while (next < std::min(last, at + LongestPiece) && leads_straight(from, m_steps[way[next + 1]].node))
+            while (next < std::min(last, at + g_surface_line->longest_piece) && leads_straight(from, m_steps[way[next + 1]].node))
                 ++next;
 
         const Step& there = m_steps[way[next]];
@@ -524,10 +551,9 @@ const Fvector* SurfaceSearch::bend_between(const Node from, const Node to)
 // that link straight to each other and to all around them, so nothing thin stands between them on the line.
 bool SurfaceSearch::leads_straight(const Node from, const Node to)
 {
-    constexpr float even = .98f; // the cosine between the normals
-    constexpr float widest = .55f, deepest = .15f; // cells off the line, along the surface and into it
     constexpr u32 all_around = 8;
     const float cell = m_space->grid().cell;
+    const float even = g_surface_line->even, aside_most = g_surface_line->aside * cell, deepest = g_surface_line->deep * cell;
     const Surfel &begin = surfel_of(from), &end = surfel_of(to);
     const Fvector way = end.position - begin.position;
     const float length = way.magnitude();
@@ -539,7 +565,7 @@ bool SurfaceSearch::leads_straight(const Node from, const Node to)
     for (Node at = from; at != to;)
     {
         Node best = NoNode;
-        float least = widest * cell, further = passed;
+        float least = aside_most, further = passed;
         u32 around = 0;
         const std::span<const SurfaceLink> links = m_held[at >> 16].surfaces->links_of(surfel_of(at));
         for (const SurfaceLink link : links)
@@ -557,7 +583,7 @@ bool SurfaceSearch::leads_straight(const Node from, const Node to)
                 continue;
             const Fvector aside = off - along * ahead;
             const float distance = next == to ? 0.f : aside.magnitude();
-            if (distance >= least || std::abs(aside.dotproduct(begin.normal)) > deepest * cell)
+            if (distance >= least || std::abs(aside.dotproduct(begin.normal)) > deepest)
                 continue;
             best = next;
             least = distance;

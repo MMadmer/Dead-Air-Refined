@@ -1,11 +1,11 @@
 -- Copyright (c) 2026 Grizzly
 -- Released under the MIT licence, see License.txt
 --
--- What only the scripts can do of the way out of life (docs/dead-air/LIFE.md, 6): the counters of the
--- one who has killed, the bodies near the player, another body for one who has turned. src/xrGame/run/life_bodies.cpp and
+-- What only the scripts can do of the way out of life (docs/dead-air/LIFE.md, 6): the bodies near the
+-- player, another body for one who has turned. src/xrGame/run/life_bodies.cpp and
 -- src/xrGame/alife/life_death.cpp call here.
 
-local bodies_near = 5 -- the bound of release_body_manager
+local bodies_near = system_ini():r_u32("engine_bodies", "kept_near")
 
 local fell = {}  -- who fell far away and has not been seen since: true, or "seen" when the level has made him a second ago
 local held = {}  -- bodies somebody remembers, in the order they were found
@@ -47,16 +47,8 @@ end
 
 -- Somebody died where nobody saw it. By himself, when nobody killed him.
 function fallen(id, killer_id, leaves_body)
-	local sim = alife()
-	local dead, killer = sim:object(id), sim:object(killer_id)
-	if (dead == nil) then return end
-	local person = IsStalker(nil, dead:clsid())
-	if (killer and id ~= killer_id and killer_id ~= 0 and IsStalker(nil, killer:clsid()) and killer:alive()) then
-		local state = state_of(killer_id, true)
-		local counter = person and "stalkers_killed" or "mutants_killed"
-		state[counter] = (state[counter] or 0) + 1
-	end
-	if (person and leaves_body) then
+	local dead = alife():object(id)
+	if (dead and leaves_body and IsStalker(nil, dead:clsid())) then
 		state_of(id, true).life_fell = true
 		fell[id] = true
 	end
@@ -86,10 +78,16 @@ local function is_body(id, handle)
 	return se_obj ~= nil and se_obj:name() == handle.name and not se_obj:alive()
 end
 
+local function counts_its_bodies(manager)
+	local ok, method = pcall(function() return manager.take_handle and manager.drop_handle end)
+	return ok and method ~= nil
+end
+
 -- Near the player the base lets the bodies beyond its bound go. A body somebody remembers waits until there are too many of
--- such bodies alone.
+-- such bodies alone. The table of a manager that somebody else has written is left to him.
 local function look_at_remembered()
 	local manager = release_body_manager.get_release_body_manager()
+	if not (counts_its_bodies(manager)) then return end
 	local bodies = manager.release_objects_table
 	for at = #held, 1, -1 do
 		local body = held[at]
@@ -97,16 +95,14 @@ local function look_at_remembered()
 	end
 	for id, handle in pairs(bodies) do
 		if (not given[id] and life_engine.bodies_remembered(id)) then
-			bodies[id] = nil
-			manager.size = math.max(0, manager.size - 1)
+			manager:drop_handle(id)
 			held[#held + 1] = {id = id, handle = handle}
 		end
 	end
 	while (#held > bodies_near) do
 		local body = table.remove(held, 1)
 		given[body.id] = true
-		bodies[body.id] = body.handle
-		manager.size = manager.size + 1
+		manager:take_handle(body.id, body.handle)
 	end
 end
 

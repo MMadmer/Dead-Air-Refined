@@ -4,6 +4,7 @@
 #include "GameFont.h"
 #include "xr_level_controller.h"
 #include "Render.h"
+#include "xrCore/Tuning.h"
 #include "xrLocalization/Languages.h"
 #include "xrLocalization/StringTable.h"
 
@@ -15,6 +16,24 @@ namespace
 // How many lines the screen has that a texel of a font is a pixel of. On any other a text takes the same share of the
 // screen, and its letters come from their outlines, as sharp as the screen can show them.
 constexpr u32 kTextureLines = 1080;
+
+// The textures of letters that go by a rule of their own, by a part of their names (configs\engine\font_textures.ltx).
+struct FontTextures
+{
+    xr_vector<shared_str> of_all_languages, of_whole_pixels;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(of_all_languages, "of_all_languages");
+        in(of_whole_pixels, "of_whole_pixels");
+    }
+};
+const Tuning::Table<FontTextures> g_font_textures{"engine_font_textures"};
+
+bool has_one_of(pcstr texture, const xr_vector<shared_str>& names)
+{
+    return std::ranges::any_of(names, [texture](const shared_str& name) { return strstr(texture, name.c_str()) != nullptr; });
+}
 
 // What texts of the language are made of: the letters 0x20 to 0xff of its page, or, for one that has no page, those of ASCII
 // and of its keyboard.
@@ -69,8 +88,7 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName, float em)
     string_path cTexture;
 
     const shared_str _lang = StringTable().GetCurrentFontPrefix();
-    bool is_di = strstr(cTextureName, "ui_font_hud_01") || strstr(cTextureName, "ui_font_hud_02") ||
-        strstr(cTextureName, "ui_font_console_02");
+    const bool is_di = has_one_of(cTextureName, g_font_textures->of_all_languages);
     if (_lang && !is_di)
         strconcat(cTexture, cTextureName, _lang.c_str());
     else
@@ -215,7 +233,7 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName, float em)
             m_face = m_faces->OfAtlas(cTexture);
     }
     // Letters of whole pixels stay so.
-    if (strstr(cTextureName, "ui_font_hud_01"))
+    if (has_one_of(cTextureName, g_font_textures->of_whole_pixels))
         m_scale = std::max(float(iFloor(m_scale + 0.5f)), 1.f);
     fHeight *= m_scale;
     fXStep *= m_scale;

@@ -32,6 +32,7 @@
 #include "creature/stalker_animation_pair.h"
 #include "item/WeaponAmmo.h"
 #include "base/inventory_space.h"
+#include "creature/weapon_handling.h"
 
 //////////////////////////////////////////////////////////////////////////
 // CObjectActionCommand
@@ -837,26 +838,12 @@ void CObjectActionThrowMissile::initialize()
 
     object().inventory().Action(kWPN_ZOOM, CMD_START);
 
-    float distance = object().throw_target().distance_to(object().Position());
-    if (distance > 45)
-    {
-        set_inertia_time(2500);
-        return;
-    }
-
-    if (distance > 30)
-    {
-        set_inertia_time(2000);
-        return;
-    }
-
-    if (distance > 15)
-    {
-        set_inertia_time(1500);
-        return;
-    }
-
-    set_inertia_time(1000);
+    const float distance = object().throw_target().distance_to(object().Position());
+    const WeaponHandling& times = *g_weapon_handling;
+    const auto far_throw =
+        std::ranges::find_if(times.throw_far, [distance](const float metres) { return distance > metres; });
+    set_inertia_time(far_throw != times.throw_far.end() ? times.throw_far_time[size_t(far_throw - times.throw_far.begin())] :
+                                                          times.throw_time);
 }
 
 void CObjectActionThrowMissile::execute()

@@ -30,8 +30,12 @@ inline constexpr Component Lessons{5, 1};
 inline constexpr Component NamedBoosters{6, 1};
 inline constexpr Component QuickSlots{7, 1};
 inline constexpr Component Scope{8, 1};
+inline constexpr Component Uses{9, 1};
+inline constexpr Component FireMode{10, 1};
+inline constexpr Component SecondMagazine{11, 1};
 
-inline constexpr std::array registered{Vehicle, ShownBones, Seats, Torn, Lessons, NamedBoosters, QuickSlots, Scope};
+inline constexpr std::array registered{
+    Vehicle, ShownBones, Seats, Torn, Lessons, NamedBoosters, QuickSlots, Scope, Uses, FireMode, SecondMagazine};
 
 using SaveBytes::Reader;
 using SaveBytes::Writer;

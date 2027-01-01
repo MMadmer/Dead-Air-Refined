@@ -12,6 +12,7 @@
 #include "alife/alife_object_registry.h"
 #include "alife/alife_registry_container.h"
 #include "alife/alife_simulator.h"
+#include "alife/life_facts.h"
 #include "creature/enemy_manager.h"
 #include "base/factions.h"
 #include "object/group_hierarchy_holder.h"
@@ -31,9 +32,24 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
 #include "object/character_info.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
+struct RelationMarks
+{
+    shared_str friendly, neutral, enemy, dead;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(friendly, "friend");
+        in(neutral, "neutral");
+        in(enemy, "enemy");
+        in(dead, "dead");
+    }
+};
+const Tuning::Table<RelationMarks> g_relation_marks{"engine_map_marks"};
+
 // Of a level that runs without the simulation.
 std::unique_ptr<Relations> g_level_relations;
 
@@ -111,7 +127,11 @@ CHARACTER_GOODWILL RELATION_REGISTRY::GetAttitude(const Person& from, const Pers
 
 ALife::ERelationType RELATION_REGISTRY::GetRelationType(const Person& from, const Person& to)
 {
-    const CHARACTER_GOODWILL attitude = GetAttitude(from, to);
+    return TypeOf(GetAttitude(from, to));
+}
+
+ALife::ERelationType RELATION_REGISTRY::TypeOf(const CHARACTER_GOODWILL attitude)
+{
     if (attitude == NO_GOODWILL)
         return ALife::eRelationTypeNeutral;
     if (attitude < relation_rules().neutral_from)
@@ -175,25 +195,25 @@ CHARACTER_GOODWILL RELATION_REGISTRY::GetCommunityRelation(CHARACTER_COMMUNITY_I
 
 void RELATION_REGISTRY::SetCommunityRelation(CHARACTER_COMMUNITY_INDEX from, CHARACTER_COMMUNITY_INDEX to, CHARACTER_GOODWILL goodwill)
 {
+    if (goodwill != GetCommunityRelation(from, to))
+        LifeFacts::Related(from, to, goodwill);
     factions().communities.set_relation(from, to, goodwill);
 }
 
 const shared_str& RELATION_REGISTRY::GetSpotName(ALife::ERelationType relation)
 {
-    static const shared_str friend_spot = "friend_location", neutral = "neutral_location", enemy = "enemy_location";
     switch (relation)
     {
-    case ALife::eRelationTypeFriend: return friend_spot;
+    case ALife::eRelationTypeFriend: return g_relation_marks->friendly;
     case ALife::eRelationTypeEnemy:
-    case ALife::eRelationTypeWorstEnemy: return enemy;
-    default: return neutral;
+    case ALife::eRelationTypeWorstEnemy: return g_relation_marks->enemy;
+    default: return g_relation_marks->neutral;
     }
 }
 
 const shared_str& RELATION_REGISTRY::GetDeadSpotName()
 {
-    static const shared_str dead = "deadbody_location";
-    return dead;
+    return g_relation_marks->dead;
 }
 
 void RELATION_REGISTRY::Action(CEntityAlive* from, CEntityAlive* to, ERelationAction action)
@@ -272,7 +292,10 @@ void RELATION_REGISTRY::FightRegister(u16 attacker, u16 defender)
 
 void RELATION_REGISTRY::Reset()
 {
+    const xr_vector<RelationTable::Change> changes = factions().communities.changes();
     factions().communities.forget_changes();
+    for (const RelationTable::Change& change : changes)
+        LifeFacts::Related(change.from, change.to, GetCommunityRelation(change.from, change.to));
     relations().clear();
     g_fights.clear();
 }

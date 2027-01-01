@@ -5,19 +5,32 @@
 #include "player/PlayerMovement.h"
 
 #include "base/actor_defs.h"
+#include "xrCore/Tuning.h"
 
 using namespace ACTOR_DEFS;
 
 namespace
 {
-constexpr float soft_landing_time = 0.1f;
-constexpr float hard_landing_time = 0.3f;
-constexpr float felt_landing_speed = 4.f;
-constexpr float jump_rest_time = 0.3f;
-constexpr float jump_takeoff_time = 0.1f; // still on the feet after it, the jump has come to nothing
-constexpr float fall_after = 0.2f;
-constexpr float standstill_pace = 0.2f;
-constexpr float resume_time = 0.6f;
+// configs\engine\player_gait.ltx
+struct PlayerFootingData
+{
+    float soft_landing, hard_landing, felt_landing;
+    float jump_rest, jump_takeoff;
+    float falls_after, stands_below, resumes_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(soft_landing, "soft_landing");
+        in(hard_landing, "hard_landing");
+        in(felt_landing, "felt_landing");
+        in(jump_rest, "jump_rest");
+        in(jump_takeoff, "jump_takeoff");
+        in(falls_after, "falls_after");
+        in(stands_below, "stands_below");
+        in(resumes_within, "resumes_within");
+    }
+};
+const Tuning::Table<PlayerFootingData> g_footing{"engine_player_footing"};
 
 constexpr u32 in_mode(MoveMode mode) { return 1u << u32(mode); }
 
@@ -103,7 +116,7 @@ u32 PlayerMovement::Change(MoveMode to)
         news |= RollEnded;
     }
     if (in_mode(m_mode) & motion_modes)
-        m_resume_left = resume_time;
+        m_resume_left = g_footing->resumes_within;
     if (to != MoveMode::Climb)
         m_climbs = m_strides = false;
     if (to != MoveMode::Slide)
@@ -285,7 +298,7 @@ PlayerMovement::Request PlayerMovement::Plan(
 
     if (sense.support != SupportKind::None)
         m_air_time = 0.f;
-    else if (m_leap != Leap::Fall && (m_air_time += dt) >= fall_after)
+    else if (m_leap != Leap::Fall && (m_air_time += dt) >= g_footing->falls_after)
         m_leap = Leap::Fall;
 
     const auto pull = [wish](u32 one, u32 other) { return float(!!(wish & one)) - float(!!(wish & other)); };
@@ -320,7 +333,7 @@ void PlayerMovement::Step(u32 wish, const MoveSense& sense, StanceBody& body, fl
     {
         m_leap = Leap::Jump;
         m_jump_spent = true;
-        m_jump_rest = jump_rest_time;
+        m_jump_rest = g_footing->jump_rest;
         request.jumps = true;
     }
 
@@ -387,23 +400,23 @@ u32 PlayerMovement::Settle(
         m_landing = Landing::None;
     if (contact.landed)
     {
-        if (m_leap == Leap::Fall && contact.speed > felt_landing_speed)
+        if (m_leap == Leap::Fall && contact.speed > g_footing->felt_landing)
         {
             m_landing = contact.hurts ? Landing::Hard : Landing::Soft;
-            m_landing_left = contact.hurts ? hard_landing_time : soft_landing_time;
+            m_landing_left = contact.hurts ? g_footing->hard_landing : g_footing->soft_landing;
             news |= contact.hurts ? LandedHard : LandedSoft;
         }
         m_leap = Leap::None;
         m_air_time = 0.f; // the touch comes a step of the physics before the ground does
-        m_jump_rest = jump_rest_time;
+        m_jump_rest = g_footing->jump_rest;
     }
     // Set down on the ground, he has come to it without a touch.
     else if (sense.support != SupportKind::None && m_leap == Leap::Fall)
         m_leap = Leap::None;
-    if (sense.support != SupportKind::None && m_leap == Leap::Jump && jump_rest_time - m_jump_rest > jump_takeoff_time)
+    if (sense.support != SupportKind::None && m_leap == Leap::Jump && g_footing->jump_rest - m_jump_rest > g_footing->jump_takeoff)
     {
         m_leap = Leap::None;
-        m_jump_rest = jump_rest_time;
+        m_jump_rest = g_footing->jump_rest;
     }
 
     // Both ways at once is neither.
@@ -411,7 +424,7 @@ u32 PlayerMovement::Settle(
     m_lean = lean == mcLookout || m_leap != Leap::None || m_landing != Landing::None ? 0 : lean;
 
     // Whoever runs against a wall stands.
-    if (contact.pace < standstill_pace && m_leap == Leap::None)
+    if (contact.pace < g_footing->stands_below && m_leap == Leap::None)
         m_ways = 0;
 
     if (Crouches() && sense.lowered == Stance::Upright && (!(wish & mcCrouch) || m_mode == MoveMode::Ladder) &&

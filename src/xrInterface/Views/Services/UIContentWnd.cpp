@@ -183,7 +183,7 @@ void CUIContentWnd::ShowStage(ui::ContentStage stage)
     if (m_progress)
     {
         m_progress->Show(m_running || loading || failed);
-        ServiceParts::SetScaleColor(*m_progress, ServiceParts::Color(failed ? "bad" : "accent"));
+        ServiceParts::SetScaleState(*m_progress, failed);
         if (!m_running)
             m_progress->ForceSetProgressPos(static_cast<float>(m_model->load->percent));
     }

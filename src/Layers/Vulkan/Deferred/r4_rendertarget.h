@@ -42,19 +42,12 @@ public:
     // into it, so it is not a render target: it is a CPU bake uploaded as a plain immutable
     // texture under "$user$water_field" by r4_water_field.cpp.
     // Ripple simulation ping-pong ("$user$water_ripple0/1"): R = height now, G = height one
-    // step back, over a window of env::WaterFrame::ripple_size metres snapped to whole
+    // step back, over a window of env::WaterFrame::ripple_window.z metres snapped to whole
     // texels around the camera (da_water_rip). Empty below the tier that runs the field.
     // The ripple field's state, (height, velocity) - the name every reader binds - and the two
     // complex scratch buffers its spectral solver ping-pongs through (see the phase).
     ref_rt rt_WaterRipple;
     ref_rt rt_WaterRippleFFT[2];
-    // How much of the visor the screen spans, metres. Not the visor's width: the eye is a few
-    // centimetres behind the glass and the game's field of view cuts a window out of it, and that
-    // window is what the screen shows edge to edge. Twelve centimetres puts a millimetre of glass
-    // at sixteen pixels of a 1080p screen, which is where a two-millimetre bead stops being a dot
-    // and starts having an inside - the scale every photograph of rain on a window is taken at.
-    // Shared by the step (cell size, and from it the step length) and the optics (slope per mm).
-    static constexpr float visor_width_m = 0.12f;
     ref_rt rt_VisorDrops; // the water on the visor: the finished step, under the name readers bind
     ref_rt rt_VisorDropsTmp; // what a step is drawn into; the two then exchange their images
     ref_rt rt_SunShaftsMask;

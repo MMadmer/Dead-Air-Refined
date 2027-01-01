@@ -4,6 +4,7 @@
 #include "pch_script.h"
 #include "script/ItemContainerScript.h"
 
+#include "item/Artefact.h"
 #include "item/inventory_item.h"
 #include "item/item_container.h"
 #include "object/PhysicsShellHolder.h"
@@ -67,6 +68,12 @@ CScriptGameObject* container_of(CScriptGameObject* item)
     const CInventoryItem* const thing = item_of(item);
     const CInventoryItem* const box = thing ? item_container::container_of(*thing) : nullptr;
     return box ? box->object().lua_game_object() : nullptr;
+}
+
+float shielded_radiation(CScriptGameObject* artefact)
+{
+    const auto* const thing = smart_cast<const CArtefact*>(item_of(artefact));
+    return thing ? item_container::shielded_radiation(*thing) : 0.f;
 }
 } // namespace ItemContainerScript
 

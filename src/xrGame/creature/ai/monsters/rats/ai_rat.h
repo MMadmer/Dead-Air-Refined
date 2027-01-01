@@ -133,7 +133,6 @@ public:
     };
     ERatStates get_state();
     float m_newPitch;
-    u32 time_to_next_attack;
     u32 time_old_attack;
     u32 time_attack_rebuild;
     u32 m_squad_count;
@@ -149,9 +148,6 @@ protected:
 //////////////////////////
 // STRUCTURES
 //////////////////////////
-#define TIME_TO_GO 2000
-#define TIME_TO_RETURN 500
-
     struct SNormalGlobalAnimations
     {
         MotionID tpaDeath[2];

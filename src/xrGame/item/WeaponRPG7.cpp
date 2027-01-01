@@ -34,7 +34,7 @@ float CWeaponRPG7::ScopeZoom(const ScopeDef& scope) const
     return m_weapon_def->fit.scope == ALife::eAddonPermanent ? m_rocket_def->zoom : inherited::ScopeZoom(scope);
 }
 
-bool CWeaponRPG7::AllowBore() { return inherited::AllowBore() && 0 != iAmmoElapsed; }
+bool CWeaponRPG7::AllowBore() { return inherited::AllowBore() && 0 != GetAmmoElapsed(); }
 void CWeaponRPG7::FireTrace(const combat::Line& line)
 {
     inherited::FireTrace(line);
@@ -50,17 +50,17 @@ void CWeaponRPG7::on_a_hud_attach()
 void CWeaponRPG7::UpdateMissileVisibility()
 {
     bool vis_hud, vis_weap;
-    vis_hud = (!!iAmmoElapsed || GetState() == eReload);
-    vis_weap = !!iAmmoElapsed;
+    vis_hud = (!!GetAmmoElapsed() || GetState() == eReload);
+    vis_weap = !!GetAmmoElapsed();
 
     if (GetHUDmode())
     {
-        HudItemData()->set_bone_visible("grenade", vis_hud, TRUE);
+        HudItemData()->set_bone_visible(g_weapon_bones->grenade, vis_hud, TRUE);
     }
 
     IKinematics* pWeaponVisual = smart_cast<IKinematics*>(Visual());
     VERIFY(pWeaponVisual);
-    pWeaponVisual->LL_SetBoneVisible(pWeaponVisual->LL_BoneID("grenade"), vis_weap, TRUE);
+    pWeaponVisual->LL_SetBoneVisible(pWeaponVisual->LL_BoneID(g_weapon_bones->grenade), vis_weap, TRUE);
 }
 
 bool CWeaponRPG7::net_Spawn(CSE_Abstract* DC)
@@ -68,7 +68,7 @@ bool CWeaponRPG7::net_Spawn(CSE_Abstract* DC)
     BOOL l_res = inherited::net_Spawn(DC);
 
     UpdateMissileVisibility();
-    if (iAmmoElapsed && !getCurrentRocket())
+    if (GetAmmoElapsed() && !getCurrentRocket())
         CRocketLauncher::SpawnRocket(m_rocket_def->rocket, this);
 
     return l_res;
@@ -90,7 +90,7 @@ void CWeaponRPG7::ReloadMagazine()
 {
     inherited::ReloadMagazine();
 
-    if (iAmmoElapsed && !getRocketCount())
+    if (GetAmmoElapsed() && !getRocketCount())
         CRocketLauncher::SpawnRocket(m_rocket_def->rocket, this);
 }
 

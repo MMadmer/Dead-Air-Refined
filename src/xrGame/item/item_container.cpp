@@ -135,7 +135,7 @@ bool can_hold(const CInventoryItem& container, const CInventoryItem& item)
         const Rules* const limits = rules(outer->s_name);
         if (!limits)
             break;
-        if (outer == thing || ++depth > max_depth)
+        if (outer == thing || ++depth > g_containers->depth)
             return false;
         if (limits->weight > 0.f && !lies_in(*thing, *outer) &&
             weight_inside(*outer) + weight > limits->weight + EPS_L)

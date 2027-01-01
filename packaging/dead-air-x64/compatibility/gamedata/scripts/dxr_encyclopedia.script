@@ -96,7 +96,7 @@ function unlock_article(section)
 	
 	if (index) then
 		
-		-- Update the required tables.
+		-- The page of a mod may hold on to its list.
 		table.remove(locked_articles, index)
 		xr_statistic.actor_statistic.guide_articles[section] = true
 		

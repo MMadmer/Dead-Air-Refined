@@ -15,6 +15,8 @@
 namespace
 {
 constexpr float degree = PI / 180.f;
+// Of a man: how long his leg is, and how slow a foot is that is put down.
+constexpr float mans_leg = 0.9f, slow_foot = 0.6f;
 
 struct Leg
 {
@@ -332,7 +334,8 @@ TEST(limbs, a_planted_foot_stands)
     constexpr float frame = 1.f / 60.f;
     const auto show = [&](const Fvector& ankle, const bool step) {
         return foot.place(
-            {.motion = footing(at(Fidentity, ankle)), .contact = floor, .up = up, .step = step, .passed = frame});
+            {.motion = footing(at(Fidentity, ankle)), .contact = floor, .up = up, .leg = mans_leg, .step = step,
+                .slow = slow_foot, .passed = frame});
     };
     // The motion swings the foot, puts it down and slides it back a little: it stays where it came down.
     Fmatrix shown = show({0.f, 0.3f, 0.f}, false);
@@ -383,7 +386,7 @@ TEST(limbs, a_foot_is_put_down_near_the_ground_and_slow)
     for (int i = 0; i < 30; ++i)
     {
         const Fmatrix shown = high.place({.motion = footing(at(Fidentity, {0.f, 0.3f, 0.f})), .contact = floor, .up = up,
-            .lift = 0.2f, .step = true, .passed = 0.016f});
+            .lift = 0.2f, .leg = mans_leg, .step = true, .slow = slow_foot, .passed = 0.016f});
         CHECK(shown.c.distance_to({0.f, 0.3f, 0.f}) < 1e-5f && !high.stands());
     }
     limbs::Foot fast;
@@ -391,20 +394,22 @@ TEST(limbs, a_foot_is_put_down_near_the_ground_and_slow)
     {
         const Fvector ankle{0.f, 0.1f, 0.05f * float(i)};
         const Fmatrix shown = fast.place(
-            {.motion = footing(at(Fidentity, ankle)), .contact = floor, .up = up, .step = i > 2, .passed = 0.016f});
+            {.motion = footing(at(Fidentity, ankle)), .contact = floor, .up = up, .leg = mans_leg, .step = i > 2,
+                .slow = slow_foot, .passed = 0.016f});
         CHECK(shown.c.distance_to(ankle) < 1e-4f && !fast.holds());
     }
     CHECK(fast.stands());
     // Faster than the body can drag it, it swings.
     limbs::Foot swift;
     for (int i = 0; i < 30; ++i)
-        swift.place({.motion = footing(at(Fidentity, {0.f, 0.1f, 0.05f * float(i)})), .contact = floor, .up = up, .step = true,
-            .slow = 0.5f, .swift = 2.f, .passed = 0.016f});
+        swift.place({.motion = footing(at(Fidentity, {0.f, 0.1f, 0.05f * float(i)})), .contact = floor, .up = up,
+            .leg = mans_leg, .step = true, .slow = 0.5f, .swift = 2.f, .passed = 0.016f});
     CHECK(!swift.stands());
     // It is held as soon as it is slow.
     const Fvector last{0.f, 0.1f, 1.45f};
     for (int i = 0; i < 10; ++i)
-        fast.place({.motion = footing(at(Fidentity, last)), .contact = floor, .up = up, .step = true, .passed = 0.016f});
+        fast.place({.motion = footing(at(Fidentity, last)), .contact = floor, .up = up, .leg = mans_leg, .step = true,
+            .slow = slow_foot, .passed = 0.016f});
     CHECK(fast.holds());
 }
 
@@ -423,7 +428,8 @@ TEST(limbs, a_foot_rolls_from_the_heel_to_the_toe)
         ankle.c = {0.f, 0.2f, 0.002f * float(i)};
         const limbs::Footing motion = footing(ankle);
         const Fmatrix shown =
-            foot.place({.motion = motion, .contact = floor, .up = up, .step = true, .passed = 0.015f});
+            foot.place({.motion = motion, .contact = floor, .up = up, .leg = mans_leg, .step = true, .slow = slow_foot,
+                .passed = 0.015f});
         CHECK_NEAR(lowest(motion, shown, floor), 0.f, 1e-3f);
         CHECK(turned(shown, lean) < 2e-3f, "it turns by %g with the motion", turned(shown, lean));
         Fvector toe;
@@ -446,7 +452,7 @@ TEST(limbs, a_stand_too_far_away_is_left_by_a_step)
     {
         const Fvector ankle{0.f, 0.1f, way};
         const Fmatrix shown = foot.place({.motion = footing(at(Fidentity, ankle)), .contact = floor, .up = up,
-            .step = true, .rests = rests, .passed = 0.01f});
+            .leg = mans_leg, .step = true, .rests = rests, .slow = slow_foot, .passed = 0.01f});
         farthest = std::max(farthest, shown.c.distance_to(ankle));
         highest = std::max(highest, shown.c.y - 0.1f);
         fastest = std::max(fastest, shown.c.distance_to(before));
@@ -553,7 +559,7 @@ TEST(limbs, a_walk_of_any_speed_does_not_slide)
                         ankle.mad(body, time);
                         const limbs::Footing foot = footing(at(Fidentity, ankle));
                         const Fmatrix shown = feet[n].place({.motion = foot, .contact = floor, .up = up, .lift = is.height,
-                            .step = is.stands, .stays = is.stands && walk::foot(moment + 0.25f).stands,
+                            .leg = mans_leg, .step = is.stands, .stays = is.stands && walk::foot(moment + 0.25f).stands,
                             .slow = 0.5f + 0.2f * body.magnitude(), .passed = 1.f / rate});
                         if (time < walk::step)
                             continue;
@@ -596,8 +602,9 @@ TEST(limbs, a_turn_on_the_spot_steps)
             for (int n = 0; n < 2; ++n)
             {
                 motion[n] = footing(Fmatrix().mul_43(body, at(Fidentity, {n ? 0.1f : -0.1f, 0.1f, -0.05f})));
-                shown[n] = feet[n].place({.motion = motion[n], .contact = floor, .up = up, .step = true, .rests = true,
-                    .may_step = all_stand && next == n, .may_leave = !feet[1 - n].steps(), .passed = frame});
+                shown[n] = feet[n].place({.motion = motion[n], .contact = floor, .up = up, .leg = mans_leg,
+                    .step = true, .rests = true, .may_step = all_stand && next == n, .may_leave = !feet[1 - n].steps(),
+                    .slow = slow_foot, .passed = frame});
                 steps[n] += feet[n].steps() && !stepped[n] ? 1 : 0;
                 stepped[n] = feet[n].steps();
                 if (feet[n].holds())
@@ -639,8 +646,9 @@ TEST(limbs, a_quick_turn_steps_too)
                 for (int n = 0; n < 2; ++n)
                 {
                     motion[n] = footing(Fmatrix().mul_43(body, at(Fidentity, {n ? 0.25f : -0.25f, 0.1f, -0.05f})));
-                    shown[n] = feet[n].place({.motion = motion[n], .contact = floor, .up = up, .step = true, .rests = true,
-                        .may_step = all_stand && next == n, .may_leave = !feet[1 - n].steps(), .passed = 1.f / rate});
+                    shown[n] = feet[n].place({.motion = motion[n], .contact = floor, .up = up, .leg = mans_leg,
+                        .step = true, .rests = true, .may_step = all_stand && next == n,
+                        .may_leave = !feet[1 - n].steps(), .slow = slow_foot, .passed = 1.f / rate});
                     // On its ball a foot may turn, so it is the toe that stays.
                     const Fvector toe = motion[n].at(shown[n]).toe;
                     if (feet[n].stands() && stands[n])
@@ -672,7 +680,8 @@ TEST(limbs, a_foot_of_a_body_that_stops_does_not_slide)
     {
         const float way = 0.3f * std::min(float(i) / 12.f, 1.f);
         const limbs::Footing motion = footing(at(Fidentity, {0.f, 0.1f, way}));
-        shown = foot.place({.motion = motion, .contact = floor, .up = up, .step = i > 2, .rests = i > 2, .passed = 1.f / 60.f});
+        shown = foot.place({.motion = motion, .contact = floor, .up = up, .leg = mans_leg, .step = i > 2, .rests = i > 2,
+            .slow = slow_foot, .passed = 1.f / 60.f});
         const Fvector toe = motion.at(shown).toe;
         if (foot.stands() && stands)
             slid = std::max(slid, toe.distance_to(stood));
@@ -702,7 +711,7 @@ TEST(limbs, a_foot_steps_on_ground_that_goes)
             const float aside = i < 30 ? 0.f : 0.2f;
             const Fvector ankle{floor.ground_place.c.x, 0.1f, aside};
             const Fmatrix shown = foot.place({.motion = footing(at(Fidentity, ankle)), .contact = floor, .up = up,
-                .step = true, .rests = true, .passed = 1.f / 60.f});
+                .leg = mans_leg, .step = true, .rests = true, .slow = slow_foot, .passed = 1.f / 60.f});
             lies.sub(shown.c, ankle);
         }
         CHECK(foot.holds() && lies.magnitude() < 0.05f, "at %g m/s it is left %g m aside", speed, lies.magnitude());
@@ -719,8 +728,8 @@ TEST(limbs, a_step_ends_on_any_ground)
     {
         const limbs::Contact floor = ground({0.f, i % 2 ? 0.02f : 0.f, 0.f}, up);
         const Fvector ankle{0.f, 0.1f, 0.02f * float(std::min(i, 60))};
-        foot.place({.motion = footing(at(Fidentity, ankle)), .contact = floor, .up = up, .step = true, .rests = true,
-            .passed = 1.f / 60.f});
+        foot.place({.motion = footing(at(Fidentity, ankle)), .contact = floor, .up = up, .leg = mans_leg,
+            .step = true, .rests = true, .slow = slow_foot, .passed = 1.f / 60.f});
         stepped = foot.steps() ? stepped + 1 : 0;
         longest = std::max(longest, stepped);
     }

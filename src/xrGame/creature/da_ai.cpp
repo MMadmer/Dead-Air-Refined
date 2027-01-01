@@ -19,6 +19,7 @@
 #include "base/Hit.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
+#include "xrCore/Tuning.h"
 
 #include <array>
 #include "creature/CustomMonster.h"
@@ -245,10 +246,25 @@ u32 left()
 }
 } // namespace RayBudget
 
+namespace
+{
+struct DefaultConfig : Config
+{
+    void Read(const Tuning::Section& in)
+    {
+        in(rays_per_frame, "rays_per_frame");
+        in(squad_tick_ms, "squad_tick_ms");
+        in(squad_refresh_ms, "squad_refresh_ms");
+        in(lod_near_m, "lod_near_m");
+    }
+};
+const Tuning::Table<DefaultConfig> g_default_config{"engine_npc_minds"};
+} // namespace
+
 void load_config()
 {
     constexpr pcstr section = "ai_config";
-    g_config = {};
+    g_config = *g_default_config;
     g_config.rays_per_frame = READ_IF_EXISTS(pSettings, r_u32, section, "rays_per_frame", g_config.rays_per_frame);
     g_config.squad_tick_ms = READ_IF_EXISTS(pSettings, r_u32, section, "squad_tick_ms", g_config.squad_tick_ms);
     g_config.squad_refresh_ms =

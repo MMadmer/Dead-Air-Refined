@@ -1,0 +1,23 @@
+; A recording as a file: what it has where it says nothing of itself, which are decoded whole, and how two pieces are joined
+; so that nobody hears it. docs/dead-air/SOUND.md.
+
+; A recording without the parameters of the game in it.
+[engine_sound_recording]
+near = 1                      ; metres it is as loud as recorded up to
+far = 300                     ; metres it is not heard from
+creatures = 300               ; metres creatures do not hear it from
+
+[engine_sound_samples]
+longest = 3                   ; seconds: a longer sound is streamed
+longest_shared = 120          ; seconds, of a steady noise that many voices play at once
+loop_step = 0.01              ; of the full scale: a smaller step where a loop begins again is not heard
+
+; Where one part of a stream goes over into the next.
+[engine_sound_joints]
+step = 0.004                  ; of the full scale: a smaller step of the wave is not heard
+steeper = 2                   ; times the steepest step of the wave around it: one that is no more is not heard either
+around = 256                  ; frames that count as around it
+let_go = 0.01                 ; seconds the wave takes to come from the end of one part to the beginning of another
+
+[engine_sound_cuts]
+after = 64                    ; frames a recording comes in over behind what is cut of it, and goes out before

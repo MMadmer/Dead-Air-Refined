@@ -1,0 +1,27 @@
+; What the weapon and the suit of a person are worth in a fight where [ai_weapon_classes], [ai_weapon_class_rules] and
+; [ai_armour_classes] of dead_air_x64_ai.ltx are silent.
+
+; Metres: how far a weapon of the class hits well, how far it is fired at all, how near it is no longer used.
+[engine_npc_weapon_bands]
+pistol = 25, 40, 0
+smg = 60, 100, 0
+shotgun = 20, 35, 0
+rifle_old = 200, 300, 10 ; bolt, lever and early self-loading rifles
+rifle = 200, 300, 0
+mg = 400, 500, 10        ; machine guns
+dmr = 600, 800, 30       ; marksman rifles
+launcher = 200, 300, 30  ; grenade launchers
+
+; What makes a weapon one of a class.
+[engine_npc_weapon_rules]
+mg_mag = 45              ; rounds: an automatic weapon with so large a magazine is a machine gun
+dmr_zoom = 4             ; times: a rifle with a scope this strong is a marksman rifle
+dmr_max_mag = 20         ; rounds: and its magazine is not larger than this, 0: any
+scoped_range_mult = 1.33 ; times farther an assault rifle with such a scope is fired
+slug_engage_max = 60     ; metres a shotgun loaded with slugs is fired at
+
+; The protection from a bullet, 0..1, a class of armour begins at.
+[engine_npc_armour]
+light = 0.15
+heavy = 0.35
+exo = 0.55

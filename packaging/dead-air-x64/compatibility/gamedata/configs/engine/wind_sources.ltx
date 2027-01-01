@@ -1,0 +1,19 @@
+; The local sources of wind: blasts, anomalies, rotors, fans. What the shaders work out of them is r3\da_wind_source.h.
+
+[engine_wind_sources]
+silent_after = 0.15           ; seconds an owner has not said his source: he has let it go
+same_place = 1                ; metres between two nobody owns: nearer they are one source
+same_place_by_radius = 0.5    ; of its radius, where that is more
+longest_frame = 0.1           ; seconds of a frame a source rises and falls by at the most
+push_reach = 1.6              ; of its radius, how far a push is felt
+push_width = 0.55             ; of its radius
+vortex_least = 0.5            ; metres of half the height of a whirl
+downwash_reach = 3            ; radii of the rotor its wash runs out to
+downwash_halves = 4           ; radii of the rotor from the ground up: from there half of the wash comes down
+downwash_waves = 11           ; radians a second the waves run out at
+
+[engine_wind_sources_blast]
+tail = 0.85                   ; seconds the air swings after the front has reached the rim
+width = 1                     ; metres of the front where it starts
+widens = 1.5                  ; metres more a second
+behind = 2                    ; of its first widths the front starts behind the centre: the middle gets all of it too

@@ -29,38 +29,91 @@ struct Kind
     float weight;
     float least;
 };
-constexpr float place_seen = 0.05f, turn_seen = 0.1f, speed_seen = 0.1f, height_seen = 0.03f;
-constexpr std::array kinds{
-    Kind{0, 2, 0.05f, place_seen}, Kind{2, 1, 0.05f, turn_seen}, // the way, in the order of way_times
-    Kind{3, 2, 0.06f, place_seen}, Kind{5, 1, 0.06f, turn_seen},
-    Kind{6, 2, 0.03f, place_seen}, Kind{8, 1, 0.03f, turn_seen},
-    Kind{9, 2, 0.04f, place_seen}, Kind{11, 1, 0.04f, turn_seen},
-    Kind{12, 2, 0.03f, place_seen}, Kind{14, 1, 0.03f, turn_seen},
-    Kind{15, 2, 0.12f, speed_seen}, // how the body goes
-    Kind{17, 6, 0.01f, height_seen}, // the feet
-    Kind{23, 6, 0.01f, speed_seen},
-    Kind{29, 2, 0.005f, height_seen}, // the hands
-};
+constexpr u32 kind_count = 2 * way_count + 4;
 static_assert(offsetof(Moment, goes_right) == 15 * sizeof(float) && offsetof(Moment, feet) == 17 * sizeof(float) &&
     offsetof(Moment, feet_go) == 23 * sizeof(float) && offsetof(Moment, hands) == 29 * sizeof(float));
 
-// What speaks for the row that plays and for a clip that goes on for ever, in the measure of the cost: all weights together
-// are about one. A better row has to be better by a share too, so that two of a kind do not take turns.
-constexpr float for_going = 0.01f, for_loop = 0.005f;
-constexpr float better_by = 0.8f;
-// Rows: nothing is begun so near the end of a clip, and the last ones are left to the transition into the next one.
-constexpr u32 closed_at_end = 9, left_at_end = 3;
-// A step to a moment so near in the same clip is no change worth one.
-constexpr u32 near_going = 6;
+// configs\engine\motion_search.ltx
+struct Likings
+{
+    float speed_weight, feet_weight, feet_speed_weight, hands_weight;
+    float place_seen, turn_seen, speed_seen, height_seen;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(speed_weight, "speed_weight", 0.f);
+        in(feet_weight, "feet_weight", 0.f);
+        in(feet_speed_weight, "feet_speed_weight", 0.f);
+        in(hands_weight, "hands_weight", 0.f);
+        in(place_seen, "place_seen", EPS_L);
+        in(turn_seen, "turn_seen", EPS_L);
+        in(speed_seen, "speed_seen", EPS_L);
+        in(height_seen, "height_seen", EPS_L);
+    }
+
+    std::array<Kind, kind_count> kinds() const
+    {
+        std::array<Kind, kind_count> all{};
+        u32 made = 0;
+        for (u32 i = 0; i < way_count; ++i)
+        {
+            all[made++] = {i * 3, 2, g_way_ahead->place_weights[i], place_seen};
+            all[made++] = {i * 3 + 2, 1, g_way_ahead->turn_weights[i], turn_seen};
+        }
+        all[made++] = {15, 2, speed_weight, speed_seen}; // how the body goes
+        all[made++] = {17, 6, feet_weight, height_seen};
+        all[made++] = {23, 6, feet_speed_weight, speed_seen};
+        all[made++] = {29, 2, hands_weight, height_seen};
+        return all;
+    }
+};
+const Tuning::Table<Likings> g_likings{"engine_motion_search"};
+
+// When another moment is gone on from.
+struct ChoiceRules
+{
+    float for_going, for_loop, better_by;
+    u32 closed_at_end, left_at_end, near_going;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(for_going, "for_going");
+        in(for_loop, "for_loop");
+        in(better_by, "better_by");
+        in(closed_at_end, "closed_at_end");
+        in(left_at_end, "left_at_end");
+        in(near_going, "near_going");
+    }
+};
+const Tuning::Table<ChoiceRules> g_choice{"engine_motion_search_choice"};
 
 // The clips of a way of going, see alike().
-constexpr float looks_around = 0.1f; // seconds to both sides a speed is taken over
-constexpr float slower_by = 0.75f, faster_by = 1.55f; // what a clip is brought to the speed of the body by
-constexpr float hips_off = 0.07f, floor_off = 0.12f, feet_off = 0.35f; // metres, the last one of the middle of the feet
-constexpr float faces_off = 0.8f; // radians
-constexpr float stands_under = 0.25f; // of the speed of the body
-constexpr u32 stands_for = 15, least_stretch = 30; // keys
-constexpr float limps_over = 1.5f; // one foot is on the ground so much longer than the other
+struct AlikeRules
+{
+    float looks_around;
+    float slower_by, faster_by;
+    float hips_off, floor_off, feet_off, faces_off;
+    float stands_under;
+    u32 stands_for, least_stretch;
+    float limps_over, goes_as;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(looks_around, "looks_around", EPS_L);
+        in(slower_by, "slower_by", EPS_L);
+        in(faster_by, "faster_by");
+        in(hips_off, "hips_off");
+        in(floor_off, "floor_off");
+        in(feet_off, "feet_off");
+        in(faces_off, "faces_off");
+        in(stands_under, "stands_under", 0.f);
+        in(stands_for, "stands_for");
+        in(least_stretch, "least_stretch", 2);
+        in(limps_over, "limps_over");
+        in(goes_as, "goes_as", 0.f, 0.999f);
+    }
+};
+const Tuning::Table<AlikeRules> g_alike{"engine_motion_search_alike"};
 
 Ground evenly(const gait::Gait& gait, const float seconds)
 {
@@ -114,7 +167,7 @@ bool on_both_feet_alike(const gait::Gait& gait, const u32 from, const u32 to)
         return false;
     const float begins = float(from) * SAMPLE_SPF, ends = float(to) * SAMPLE_SPF;
     const float left = stood(gait.feet[0], begins, ends), right = stood(gait.feet[1], begins, ends);
-    return left > 0.f && right > 0.f && std::max(left, right) < std::min(left, right) * limps_over;
+    return left > 0.f && right > 0.f && std::max(left, right) < std::min(left, right) * g_alike->limps_over;
 }
 } // namespace
 
@@ -167,7 +220,7 @@ Ground Clip::place(const float seconds) const
     };
     const float inside = clampr(seconds, 0.f, measured.seconds);
     Ground here = at(inside);
-    const float run = std::min(looks_around, measured.seconds);
+    const float run = std::min(g_alike->looks_around, measured.seconds);
     if (inside != seconds && run > 0.f)
     {
         const float begins = seconds < 0.f ? 0.f : measured.seconds - run;
@@ -181,10 +234,10 @@ Ground Clip::place(const float seconds) const
 
 Ground Clip::goes(const float seconds, const gait::Pace& pace) const
 {
-    const float reach = looks_around * authored * pace.rate;
+    const float around = g_alike->looks_around, reach = around * authored * pace.rate;
     const Ground here = place(seconds);
     const Ground ahead = step_between(here, place(seconds + reach)), behind = step_between(here, place(seconds - reach));
-    const float by = 1.f / (2.f * looks_around);
+    const float by = 1.f / (2.f * around);
     return {(ahead.x - behind.x) * by * pace.stride, (ahead.z - behind.z) * by * pace.stride,
         (ahead.heading - behind.heading) * by};
 }
@@ -195,9 +248,9 @@ Moment Clip::moment(const u32 key, const gait::Pace& pace) const
     const Ground here = place(now);
 
     Moment shown;
-    for (size_t i = 0; i < way_times.size(); ++i)
+    for (u32 i = 0; i < way_count; ++i)
     {
-        shown.way[i] = step_between(here, place(now + way_times[i] * rate));
+        shown.way[i] = step_between(here, place(now + g_way_ahead->times[i] * rate));
         shown.way[i].x *= pace.stride;
         shown.way[i].z *= pace.stride;
     }
@@ -245,6 +298,7 @@ void Likeness::stands_by(const Clip& clip)
 
 xr_vector<Stretch> alike(const Clip& clip, const Likeness& like)
 {
+    const AlikeRules& rules = *g_alike;
     xr_vector<Stretch> found;
     const u32 count = u32(clip.keys.size());
     if (!like.known || !clip.measured.travels || !clip.measured.known())
@@ -257,17 +311,19 @@ xr_vector<Stretch> alike(const Clip& clip, const Likeness& like)
         const Key& key = clip.keys[i];
         const Ground goes = clip.goes(float(i) * SAMPLE_SPF);
         speeds[i] = length(goes);
-        const bool stands = speeds[i] < stands_under * like.speed;
-        fits[i] = speeds[i] < like.speed / slower_by && (stands || _abs(std::atan2(goes.x, goes.z)) < faces_off) &&
-            key.hips > like.least_hips - hips_off && key.hips < like.most_hips + hips_off &&
-            _abs(key.floor - like.floor) < floor_off && angle_difference(key.faces, like.faces) < faces_off &&
-            std::hypot(key.feet[0].x + key.feet[1].x, key.feet[0].z + key.feet[1].z) < 2.f * feet_off;
+        const bool stands = speeds[i] < rules.stands_under * like.speed;
+        fits[i] = speeds[i] < like.speed / rules.slower_by &&
+            (stands || _abs(std::atan2(goes.x, goes.z)) < rules.faces_off) &&
+            key.hips > like.least_hips - rules.hips_off && key.hips < like.most_hips + rules.hips_off &&
+            _abs(key.floor - like.floor) < rules.floor_off && angle_difference(key.faces, like.faces) < rules.faces_off &&
+            std::hypot(key.feet[0].x + key.feet[1].x, key.feet[0].z + key.feet[1].z) < 2.f * rules.feet_off;
     }
 
     const auto goes_about = [&](const u32 key)
     {
-        const auto first = speeds.begin() + (key > stands_for ? key - stands_for : 0);
-        return *std::max_element(first, speeds.begin() + std::min(key + stands_for + 1, count)) >= stands_under * like.speed;
+        const auto first = speeds.begin() + (key > rules.stands_for ? key - rules.stands_for : 0);
+        return *std::max_element(first, speeds.begin() + std::min(key + rules.stands_for + 1, count)) >=
+            rules.stands_under * like.speed;
     };
     xr_vector<float> going;
     for (u32 from = 0; from < count;)
@@ -283,12 +339,13 @@ xr_vector<Stretch> alike(const Clip& clip, const Likeness& like)
 
         going.clear();
         std::copy_if(speeds.begin() + from, speeds.begin() + to, std::back_inserter(going),
-            [&](const float speed) { return speed >= stands_under * like.speed; });
-        if (to - from >= least_stretch && going.size() >= least_stretch / 2 && on_both_feet_alike(clip.measured, from, to))
+            [&](const float speed) { return speed >= rules.stands_under * like.speed; });
+        if (to - from >= rules.least_stretch && going.size() >= rules.least_stretch / 2 &&
+            on_both_feet_alike(clip.measured, from, to))
         {
-            const auto most = going.begin() + going.size() * 3 / 4;
+            const auto most = going.begin() + size_t(float(going.size()) * rules.goes_as);
             std::nth_element(going.begin(), most, going.end());
-            if (like.speed < *most * faster_by)
+            if (like.speed < *most * rules.faster_by)
                 found.push_back({from, to, gait::pace(like.speed, *most)});
         }
         from = to;
@@ -298,7 +355,7 @@ xr_vector<Stretch> alike(const Clip& clip, const Likeness& like)
 
 void Table::add(const u32 motion, const u32 first_key, const bool loops, const std::span<const Moment> moments)
 {
-    const u32 count = u32(moments.size()), open = loops ? count : count - std::min(count, closed_at_end);
+    const u32 count = u32(moments.size()), open = loops ? count : count - std::min(count, g_choice->closed_at_end);
     if (!open)
         return;
 
@@ -319,6 +376,7 @@ void Table::add(const u32 motion, const u32 first_key, const bool loops, const s
 
 void Table::settle()
 {
+    const std::array kinds = g_likings->kinds();
     const float all = std::accumulate(kinds.begin(), kinds.end(), 0.f,
         [](const float sum, const Kind& kind) { return sum + kind.weight * float(kind.count); });
     m_scale.fill(0.f);
@@ -364,7 +422,7 @@ u32 Table::row_of(const u32 motion, const float seconds) const
         const int count = int(part.count), index = key - int(part.first_key);
         if (part.loops)
             return part.first + u32((index % count + count) % count);
-        if (index >= 0 && index < count - int(left_at_end))
+        if (index >= 0 && index < count - int(g_choice->left_at_end))
             return part.first + u32(index);
     }
     return nobody;
@@ -412,6 +470,10 @@ Table::Answer Table::search(const Question& question) const
     if (!scaled(question.wanted, asked))
         return best;
 
+    // What speaks for the row that plays and for a clip that goes on for ever is in the measure of the cost. A better row has
+    // to be better by a share too, so that two of a kind do not take turns.
+    const float for_going = g_choice->for_going, for_loop = g_choice->for_loop;
+    const u32 near_going = g_choice->near_going;
     const u32 going = question.going < size() ? question.going : nobody;
     const Part* const goes_on = going != nobody ? &part_of(going) : nullptr;
     float limit = FLT_MAX;
@@ -419,7 +481,7 @@ Table::Answer Table::search(const Question& question) const
     {
         best = {going, apart(m_rows[going].of.data(), asked.of.data(), 0.f, FLT_MAX)};
         const bool favoured = !question.changed && !runs_out(going);
-        limit = (favoured ? best.cost * better_by - for_going : best.cost) - (goes_on->loops ? for_loop : 0.f);
+        limit = (favoured ? best.cost * g_choice->better_by - for_going : best.cost) - (goes_on->loops ? for_loop : 0.f);
     }
 
     const auto barred = [&](const Part& part, const u32 row)

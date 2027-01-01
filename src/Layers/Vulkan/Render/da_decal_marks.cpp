@@ -18,9 +18,10 @@ DecalBox decal_box(const Fvector& point, const Fvector& normal, float size, floa
     up.crossproduct(right, normal);
     const float s = _sin(angle), c = _cos(angle);
 
-    // As deep as it is wide, so the picture bends with the surface; a large one half of that, or it would reach through
-    // the floor it lies on.
-    const float depth = size > .5f ? _max(.5f, size * .5f) : _max(size, .05f);
+    // As deep as it is wide, so the picture bends with the surface; a large one less, or it would reach through the floor
+    // it lies on.
+    const MarkRules& rules = *g_mark_rules;
+    const float depth = size > rules.large_from ? _max(rules.large_from, size * rules.large_depth) : _max(size, rules.least_depth);
     DecalBox box;
     box.x.mul(right, c * size).mad(up, -s * size);
     box.y.mul(right, s * size).mad(up, c * size);
@@ -88,22 +89,24 @@ DecalHold DecalHold::of(const SkinVertex (&face)[3], const float (&at)[3])
 
 void DecalMarks::add(const DecalMark& mark, const Fvector& at)
 {
+    const u32 budget = g_mark_rules->budget;
+    const float same = g_mark_rules->same;
     if (!m_marks.capacity())
     {
-        m_marks.reserve(kBudget);
-        m_points.reserve(kBudget);
+        m_marks.reserve(budget);
+        m_points.reserve(budget);
     }
     const u32 count = size();
     u32 place = count;
     for (u32 i = 0; i < count; ++i)
     {
-        if (m_points[i].similar(at, kSame) && m_marks[i].look == mark.look && m_marks[i].body == mark.body)
+        if (m_points[i].similar(at, same) && m_marks[i].look == mark.look && m_marks[i].body == mark.body)
         {
             place = i;
             break;
         }
     }
-    if (place == count && count == kBudget)
+    if (place == count && count >= budget)
     {
         place = u32(std::min_element(m_marks.begin(), m_marks.end(),
             [](const DecalMark& a, const DecalMark& b) { return a.born < b.born; }) - m_marks.begin());

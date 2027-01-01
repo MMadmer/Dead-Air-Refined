@@ -8,8 +8,6 @@ class CStateMonsterAttackCamp : public CState
 {
     using inherited = CState;
 
-    static constexpr float MIN_DISTANCE_TO_ENEMY = 20.f;
-
 private:
     u32 m_target_node{};
 

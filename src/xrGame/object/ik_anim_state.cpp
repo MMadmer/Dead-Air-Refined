@@ -9,11 +9,25 @@
 #include "xrCore/Animation/Gait.h"
 #include "xrCore/Animation/Motion.hpp"
 #include "xrCore/MotionFlags.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 
 namespace
 {
+// configs\engine\legs.ltx
+struct LeadingMotion
+{
+    float unknown_gait, staying_motion;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(unknown_gait, "unknown_gait");
+        in(staying_motion, "staying_motion");
+    }
+};
+const Tuning::Table<LeadingMotion> g_leading_motion{"engine_legs"};
+
 const gait::Gait* known_gait(IKinematicsAnimated& model, const CBlend& blend)
 {
     const gait::Gait* const gait = model.LL_Gait(blend.motionID);
@@ -57,10 +71,9 @@ void ik_anim_state::follow(IKinematicsAnimated& model, const u16 part)
         const gait::Gait* const gait = known_gait(model, *blend);
         const bool by_marks = has_marks(*def);
         // One that goes out counts for less than any that stays. Of the rest the one that is seen the most leads, and one whose
-        // feet are not known has to be seen twice as much.
-        constexpr float unknown = 0.5f, stays = 2.f;
-        const float weight = clampr(blend->blendAmount, 0.f, 1.f) * (by_marks || gait ? 1.f : unknown) +
-            (blend->blend_state() == CBlend::eFalloff ? 0.f : stays);
+        // feet are not known has to be seen more.
+        const float weight = clampr(blend->blendAmount, 0.f, 1.f) * (by_marks || gait ? 1.f : g_leading_motion->unknown_gait) +
+            (blend->blend_state() == CBlend::eFalloff ? 0.f : g_leading_motion->staying_motion);
         if (weight <= most)
             continue;
         most = weight;

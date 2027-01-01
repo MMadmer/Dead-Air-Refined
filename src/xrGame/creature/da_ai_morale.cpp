@@ -4,6 +4,7 @@
 #include "StdAfx.h"
 #include "creature/da_ai_morale.h"
 #include "creature/da_ai_comms.h"
+#include "creature/da_ai_defaults.h"
 #include "creature/da_ai_npc.h"
 #include "creature/da_ai_profile.h"
 #include "creature/da_ai_senses.h"
@@ -79,136 +80,138 @@ struct Death
     Fvector position;
 };
 
-// [ai_morale], [ai_morale_weapons], [ai_morale_monsters] and [ai_modifiers]. The initial values mirror the shipped
-// dead_air_x64_ai.ltx and apply only when a key is missing.
+// [ai_morale], [ai_morale_weapons], [ai_morale_monsters] and [ai_modifiers]. Where a key is missing, the one of
+// [engine_npc_morale], [engine_npc_morale_weapons] and [engine_npc_modifiers] holds.
 struct Config
 {
     bool loaded{};
 
-    u32 update_ms{250};
-    u32 quiet_update_ms{1000};
-    float levels[4]{.15f, .35f, .65f, .85f};
-    float hysteresis{.04f};
-    float conf_base{.5f};
-    float ratio_k{.15f};
-    float ratio_max{4.f};
-    float courage_k{.4f};
-    float health_k{.3f};
-    float ammo_k{.1f};
-    float fear_k{.5f};
-    float loss_k{.4f};
-    float kill_k{.05f};
-    float kill_max{.15f};
-    float leader_conf{.05f};
+    u32 update_ms{};
+    u32 quiet_update_ms{};
+    std::array<float, 4> levels{};
+    float hysteresis{};
+    float courage_middle{}; // of [engine_npc_morale] alone, and so is the next one
+    float least_fitness{};
+    float conf_base{};
+    float ratio_k{};
+    float ratio_max{};
+    float courage_k{};
+    float health_k{};
+    float ammo_k{};
+    float fear_k{};
+    float loss_k{};
+    float kill_k{};
+    float kill_max{};
+    float leader_conf{};
 
-    float unknown_enemy_strength{1.f};
-    float monster_strength{.6f};
-    float band_strength[4]{.8f, 1.f, 1.25f, 1.5f};
-    float armour_strength[size_t(ArmourClass::count)]{.8f, 1.f, 1.25f, 1.6f};
-    float weapon_strength[size_t(WeaponClass::count)]{.3f, .6f, .9f, 1.f, .85f, 1.f, 1.4f, 1.2f, 1.5f};
-    float wounded_health{.5f};
-    float wounded_strength{.6f};
-    float ally_weight{.7f};
-    float ally_radius{50.f};
-    u32 sightings_max{16};
-    float sighting_memory_s{120.f};
+    float unknown_enemy_strength{};
+    float monster_strength{};
+    std::array<float, 4> band_strength{};
+    std::array<float, size_t(ArmourClass::count)> armour_strength{};
+    std::array<float, size_t(WeaponClass::count)> weapon_strength{};
+    float wounded_health{};
+    float wounded_strength{};
+    float ally_weight{};
+    float ally_radius{};
+    u32 sightings_max{};
+    float sighting_memory_s{};
 
-    float threat_window_s{15.f};
-    float threat_distance_m{60.f};
-    float threat_suppression{.2f};
-    float ratio_hold_s{3.f};
-    float calm_reset_s{30.f};
-    float leader_contact_m{40.f};
-    float death_memory_s{600.f};
-    u32 death_records{64};
-    float enemy_death_seen_s{10.f};
-    float safe_record_s{5.f};
-    float rally_max_m{200.f};
+    float threat_window_s{};
+    float threat_distance_m{};
+    float threat_suppression{};
+    float ratio_hold_s{};
+    float calm_reset_s{};
+    float leader_contact_m{};
+    float death_memory_s{};
+    u32 death_records{};
+    float enemy_death_seen_s{};
+    float safe_record_s{};
+    float rally_max_m{};
 
-    float fear_courage_base{1.5f};
-    float fear_band[4]{1.3f, 1.f, .8f, .65f};
-    float fear_hit{.12f};
-    float fear_hit_dmg{.4f};
-    float fear_friendly_hit{.5f};
-    float fear_supp{.25f};
-    float fear_casualty{.2f};
-    float fear_report_mult{.6f};
-    float fear_close_m{20.f};
-    float fear_close_mult{1.5f};
-    float fear_leader{.25f};
-    float fear_ally_death{.1f};
-    float fear_contagion{.15f};
-    float fear_mate_fallback{.08f};
-    float fear_grenade{.2f};
-    float fear_grenade_m{8.f};
-    float order_relief{.1f};
-    float fear_decay_k{.35f};
-    float cover_decay_mult{1.5f};
-    float in_cover_protection{.6f};
+    float fear_courage_base{};
+    std::array<float, 4> fear_band{};
+    float fear_hit{};
+    float fear_hit_dmg{};
+    float fear_friendly_hit{};
+    float fear_supp{};
+    float fear_casualty{};
+    float fear_report_mult{};
+    float fear_close_m{};
+    float fear_close_mult{};
+    float fear_leader{};
+    float fear_ally_death{};
+    float fear_contagion{};
+    float fear_mate_fallback{};
+    float fear_grenade{};
+    float fear_grenade_m{};
+    float order_relief{};
+    float fear_decay_k{};
+    float cover_decay_mult{};
+    float in_cover_protection{};
 
-    float arrive_m{1.5f};
-    float replan_s{4.f};
-    float orderly_step_m{35.f};
-    float orderly_min_gain_m{5.f};
-    Range orderly_hold_s{2.f, 5.f};
-    float orderly_safe_m{80.f};
-    float retreat_min_enemy_m{15.f};
-    float retreat_back_angle{60.f};
-    Range scatter_angle{20.f, 70.f};
-    float scatter_search_m{50.f};
-    float scatter_dist{45.f};
-    float scatter_cone{50.f};
-    float scatter_hide_s{2.f};
-    float scatter_hide_radius{15.f};
-    float scatter_respot_m{30.f};
-    float relocate_radius{25.f};
-    float relocate_tolerance_m{3.f};
-    float relocate_min_angle{15.f};
-    float relocate_min_travel_m{6.f};
-    float relocate_min_enemy_m{8.f};
-    float relocate_max_s{12.f};
-    float relocate_cooldown_s{10.f};
-    float surrender_health{.5f};
-    float surrender_cornered_m{12.f};
-    float cover_w_gain{1.f};
-    float cover_w_protect{1.f};
-    float cover_w_rally{.5f};
-    float cover_w_travel{.4f};
-    float cover_w_danger{2.f};
-    float cover_max_dy{3.f};
+    float arrive_m{};
+    float replan_s{};
+    float orderly_step_m{};
+    float orderly_min_gain_m{};
+    Range orderly_hold_s{};
+    float orderly_safe_m{};
+    float retreat_min_enemy_m{};
+    float retreat_back_angle{};
+    Range scatter_angle{};
+    float scatter_search_m{};
+    float scatter_dist{};
+    float scatter_cone{};
+    float scatter_hide_s{};
+    float scatter_hide_radius{};
+    float scatter_respot_m{};
+    float relocate_radius{};
+    float relocate_tolerance_m{};
+    float relocate_min_angle{};
+    float relocate_min_travel_m{};
+    float relocate_min_enemy_m{};
+    float relocate_max_s{};
+    float relocate_cooldown_s{};
+    float surrender_health{};
+    float surrender_cornered_m{};
+    float cover_w_gain{};
+    float cover_w_protect{};
+    float cover_w_rally{};
+    float cover_w_travel{};
+    float cover_w_danger{};
+    float cover_max_dy{};
 
-    float acc_withdraw{.3f};
-    float stamina_run_s{40.f};
-    float stamina_sprint_mult{1.6f};
-    float stamina_jog_mult{.3f};
-    float stamina_rest_s{12.f};
-    float stamina_walk_s{40.f};
-    float stamina_move_speed{.3f};
-    float stamina_wound_k{1.f};
-    float stamina_armour[size_t(ArmourClass::count)]{.9f, 1.f, 1.3f, .8f};
-    float stamina_tired{.35f};
-    float stamina_exhausted{.1f};
-    float stamina_max_dt_s{2.f};
-    float help_health{.3f};
-    float help_repeat_s{20.f};
-    u32 help_max{3};
+    float acc_withdraw{};
+    float stamina_run_s{};
+    float stamina_sprint_mult{};
+    float stamina_jog_mult{};
+    float stamina_rest_s{};
+    float stamina_walk_s{};
+    float stamina_move_speed{};
+    float stamina_wound_k{};
+    std::array<float, size_t(ArmourClass::count)> stamina_armour{};
+    float stamina_tired{};
+    float stamina_exhausted{};
+    float stamina_max_dt_s{};
+    float help_health{};
+    float help_repeat_s{};
+    u32 help_max{};
     bool help_fanatic{};
 
     xr_vector<std::pair<CLASS_ID, float>> monsters; // by the monster's class id (the section's class key)
 
-    float armour_break[size_t(ArmourClass::count)]{-.1f, 0.f, .1f, .1f};
-    float armour_aggr[size_t(ArmourClass::count)]{0.f, 0.f, .1f, .1f};
-    float armour_cover[size_t(ArmourClass::count)]{.1f, 0.f, -.1f, -.1f};
-    float wounded_break{-.15f};
-    float wounded_aggr{-.3f};
-    float low_ammo_aggr{-.2f};
-    float fear_aggr{-.4f};
-    float leader_alive_break{.1f};
-    float sworn_break{.1f};
-    float level_aggr[5]{0.f, 0.f, 0.f, .05f, .1f}; // panicked .. heroic
-    float fanatic_push_aggr{.9f};
-    u8 wounded_max_level{1}; // Level::worried
-    Range leader_handover_s{3.f, 6.f};
+    std::array<float, size_t(ArmourClass::count)> armour_break{};
+    std::array<float, size_t(ArmourClass::count)> armour_aggr{};
+    std::array<float, size_t(ArmourClass::count)> armour_cover{};
+    float wounded_break{};
+    float wounded_aggr{};
+    float low_ammo_aggr{};
+    float fear_aggr{};
+    float leader_alive_break{};
+    float sworn_break{};
+    std::array<float, 5> level_aggr{}; // panicked .. heroic
+    float fanatic_push_aggr{};
+    u8 wounded_max_level{}; // a Level
+    Range leader_handover_s{};
     xr_vector<int> leader_alive; // community indices whose followers take heart from a leader in contact
     xr_vector<int> leader_handover; // community indices where the next in rank takes over
     xr_vector<std::pair<int, int>> sworn; // [ai_sworn_enemies]
@@ -222,21 +225,22 @@ void read(pcstr section, pcstr key, float& value) { value = READ_IF_EXISTS(pSett
 void read(pcstr section, pcstr key, u32& value) { value = READ_IF_EXISTS(pSettings, r_u32, section, key, value); }
 void read(pcstr section, pcstr key, bool& value) { value = READ_IF_EXISTS(pSettings, r_bool, section, key, value); }
 
-void read(pcstr section, pcstr key, float* values, size_t count)
+template <size_t N>
+void read(pcstr section, pcstr key, std::array<float, N>& values)
 {
     if (!pSettings->line_exist(section, key))
         return;
     const pcstr line = pSettings->r_string(section, key);
     const size_t items = _GetItemCount(line);
     string64 item;
-    for (size_t index = 0; index < count && index < items; ++index)
+    for (size_t index = 0; index < N && index < items; ++index)
         values[index] = float(atof(_GetItem(line, int(index), item)));
 }
 
 void read(pcstr section, pcstr key, Range& range)
 {
-    float values[2]{range.lo, range.hi};
-    read(section, key, values, 2);
+    std::array<float, 2> values{range.lo, range.hi};
+    read(section, key, values);
     range = {values[0], _max(values[0], values[1])};
 }
 
@@ -274,120 +278,165 @@ void read(pcstr section, pcstr key, xr_vector<int>& communities)
     }
 }
 
+// The keys of [ai_morale].
+template <typename F>
+void each_morale_key(Config& c, F&& f)
+{
+    f("update_ms", c.update_ms);
+    f("quiet_update_ms", c.quiet_update_ms);
+    f("levels", c.levels);
+    f("hysteresis", c.hysteresis);
+    f("conf_base", c.conf_base);
+    f("ratio_k", c.ratio_k);
+    f("ratio_max", c.ratio_max);
+    f("courage_k", c.courage_k);
+    f("health_k", c.health_k);
+    f("ammo_k", c.ammo_k);
+    f("fear_k", c.fear_k);
+    f("loss_k", c.loss_k);
+    f("kill_k", c.kill_k);
+    f("kill_max", c.kill_max);
+    f("leader_conf", c.leader_conf);
+    f("unknown_enemy_strength", c.unknown_enemy_strength);
+    f("monster_strength", c.monster_strength);
+    f("band_strength", c.band_strength);
+    f("armour_strength", c.armour_strength);
+    f("wounded_health", c.wounded_health);
+    f("wounded_strength", c.wounded_strength);
+    f("ally_weight", c.ally_weight);
+    f("ally_radius", c.ally_radius);
+    f("sightings_max", c.sightings_max);
+    f("sighting_memory_s", c.sighting_memory_s);
+    f("threat_window_s", c.threat_window_s);
+    f("threat_distance_m", c.threat_distance_m);
+    f("threat_suppression", c.threat_suppression);
+    f("ratio_hold_s", c.ratio_hold_s);
+    f("calm_reset_s", c.calm_reset_s);
+    f("leader_contact_m", c.leader_contact_m);
+    f("death_memory_s", c.death_memory_s);
+    f("death_records", c.death_records);
+    f("enemy_death_seen_s", c.enemy_death_seen_s);
+    f("safe_record_s", c.safe_record_s);
+    f("rally_max_m", c.rally_max_m);
+    f("fear_courage_base", c.fear_courage_base);
+    f("fear_band", c.fear_band);
+    f("fear_hit", c.fear_hit);
+    f("fear_hit_dmg", c.fear_hit_dmg);
+    f("fear_friendly_hit", c.fear_friendly_hit);
+    f("fear_supp", c.fear_supp);
+    f("fear_casualty", c.fear_casualty);
+    f("fear_report_mult", c.fear_report_mult);
+    f("fear_close_m", c.fear_close_m);
+    f("fear_close_mult", c.fear_close_mult);
+    f("fear_leader", c.fear_leader);
+    f("fear_ally_death", c.fear_ally_death);
+    f("fear_contagion", c.fear_contagion);
+    f("fear_mate_fallback", c.fear_mate_fallback);
+    f("fear_grenade", c.fear_grenade);
+    f("fear_grenade_m", c.fear_grenade_m);
+    f("order_relief", c.order_relief);
+    f("fear_decay_k", c.fear_decay_k);
+    f("cover_decay_mult", c.cover_decay_mult);
+    f("in_cover_protection", c.in_cover_protection);
+    f("arrive_m", c.arrive_m);
+    f("replan_s", c.replan_s);
+    f("orderly_step_m", c.orderly_step_m);
+    f("orderly_min_gain_m", c.orderly_min_gain_m);
+    f("orderly_hold_s", c.orderly_hold_s);
+    f("orderly_safe_m", c.orderly_safe_m);
+    f("retreat_min_enemy_m", c.retreat_min_enemy_m);
+    f("retreat_back_angle", c.retreat_back_angle);
+    f("scatter_angle", c.scatter_angle);
+    f("scatter_search_m", c.scatter_search_m);
+    f("scatter_dist", c.scatter_dist);
+    f("scatter_cone", c.scatter_cone);
+    f("scatter_hide_s", c.scatter_hide_s);
+    f("scatter_hide_radius", c.scatter_hide_radius);
+    f("scatter_respot_m", c.scatter_respot_m);
+    f("relocate_radius", c.relocate_radius);
+    f("relocate_tolerance_m", c.relocate_tolerance_m);
+    f("relocate_min_angle", c.relocate_min_angle);
+    f("relocate_min_travel_m", c.relocate_min_travel_m);
+    f("relocate_min_enemy_m", c.relocate_min_enemy_m);
+    f("relocate_max_s", c.relocate_max_s);
+    f("relocate_cooldown_s", c.relocate_cooldown_s);
+    f("surrender_health", c.surrender_health);
+    f("surrender_cornered_m", c.surrender_cornered_m);
+    f("cover_w_gain", c.cover_w_gain);
+    f("cover_w_protect", c.cover_w_protect);
+    f("cover_w_rally", c.cover_w_rally);
+    f("cover_w_travel", c.cover_w_travel);
+    f("cover_w_danger", c.cover_w_danger);
+    f("cover_max_dy", c.cover_max_dy);
+    f("acc_withdraw", c.acc_withdraw);
+    f("stamina_run_s", c.stamina_run_s);
+    f("stamina_sprint_mult", c.stamina_sprint_mult);
+    f("stamina_jog_mult", c.stamina_jog_mult);
+    f("stamina_rest_s", c.stamina_rest_s);
+    f("stamina_walk_s", c.stamina_walk_s);
+    f("stamina_move_speed", c.stamina_move_speed);
+    f("stamina_wound_k", c.stamina_wound_k);
+    f("stamina_armour", c.stamina_armour);
+    f("stamina_tired", c.stamina_tired);
+    f("stamina_exhausted", c.stamina_exhausted);
+    f("stamina_max_dt_s", c.stamina_max_dt_s);
+    f("help_health", c.help_health);
+    f("help_repeat_s", c.help_repeat_s);
+    f("help_max", c.help_max);
+    f("help_fanatic", c.help_fanatic);
+}
+
+// The keys of [ai_modifiers] that hold an amount.
+template <typename F>
+void each_modifier_key(Config& c, F&& f)
+{
+    f("armour_break", c.armour_break);
+    f("armour_aggr", c.armour_aggr);
+    f("armour_cover", c.armour_cover);
+    f("wounded_break", c.wounded_break);
+    f("wounded_aggr", c.wounded_aggr);
+    f("low_ammo_aggr", c.low_ammo_aggr);
+    f("fear_aggr", c.fear_aggr);
+    f("leader_alive_break", c.leader_alive_break);
+    f("sworn_break", c.sworn_break);
+    f("level_aggr", c.level_aggr);
+    f("fanatic_push_aggr", c.fanatic_push_aggr);
+    f("leader_handover_s", c.leader_handover_s);
+}
+
+// What holds where those sections are silent.
+struct Defaults : Config
+{
+    void Read(const Tuning::Section& in)
+    {
+        each_morale_key(*this, [&](pcstr key, auto& value) { read_default(in, key, value); });
+        in(courage_middle, "courage_middle");
+        in(least_fitness, "least_fitness", .001f);
+
+        const Tuning::Section weapons = in.beside("engine_npc_morale_weapons");
+        for (size_t index = 0; index < weapon_strength.size(); ++index)
+            weapons(weapon_strength[index], weapon_class_name(WeaponClass(index)));
+
+        const Tuning::Section modifiers = in.beside("engine_npc_modifiers");
+        each_modifier_key(*this, [&](pcstr key, auto& value) { read_default(modifiers, key, value); });
+        u32 level{};
+        modifiers(level, "wounded_max_level", 0, u32(level_aggr.size() - 1));
+        wounded_max_level = u8(level);
+    }
+};
+const Tuning::Table<Defaults> g_defaults{"engine_npc_morale"};
+
 void load_config()
 {
     Config& c = g_cfg;
-    c = {};
+    c = *g_defaults;
     c.loaded = true;
 
     constexpr pcstr m = "ai_morale";
     if (pSettings->section_exist(m))
-    {
-        read(m, "update_ms", c.update_ms);
-        read(m, "quiet_update_ms", c.quiet_update_ms);
-        read(m, "levels", c.levels, std::size(c.levels));
-        read(m, "hysteresis", c.hysteresis);
-        read(m, "conf_base", c.conf_base);
-        read(m, "ratio_k", c.ratio_k);
-        read(m, "ratio_max", c.ratio_max);
-        read(m, "courage_k", c.courage_k);
-        read(m, "health_k", c.health_k);
-        read(m, "ammo_k", c.ammo_k);
-        read(m, "fear_k", c.fear_k);
-        read(m, "loss_k", c.loss_k);
-        read(m, "kill_k", c.kill_k);
-        read(m, "kill_max", c.kill_max);
-        read(m, "leader_conf", c.leader_conf);
-        read(m, "unknown_enemy_strength", c.unknown_enemy_strength);
-        read(m, "monster_strength", c.monster_strength);
-        read(m, "band_strength", c.band_strength, std::size(c.band_strength));
-        read(m, "armour_strength", c.armour_strength, std::size(c.armour_strength));
-        read(m, "wounded_health", c.wounded_health);
-        read(m, "wounded_strength", c.wounded_strength);
-        read(m, "ally_weight", c.ally_weight);
-        read(m, "ally_radius", c.ally_radius);
-        read(m, "sightings_max", c.sightings_max);
-        read(m, "sighting_memory_s", c.sighting_memory_s);
-        read(m, "threat_window_s", c.threat_window_s);
-        read(m, "threat_distance_m", c.threat_distance_m);
-        read(m, "threat_suppression", c.threat_suppression);
-        read(m, "ratio_hold_s", c.ratio_hold_s);
-        read(m, "calm_reset_s", c.calm_reset_s);
-        read(m, "leader_contact_m", c.leader_contact_m);
-        read(m, "death_memory_s", c.death_memory_s);
-        read(m, "death_records", c.death_records);
-        read(m, "enemy_death_seen_s", c.enemy_death_seen_s);
-        read(m, "safe_record_s", c.safe_record_s);
-        read(m, "rally_max_m", c.rally_max_m);
-        read(m, "fear_courage_base", c.fear_courage_base);
-        read(m, "fear_band", c.fear_band, std::size(c.fear_band));
-        read(m, "fear_hit", c.fear_hit);
-        read(m, "fear_hit_dmg", c.fear_hit_dmg);
-        read(m, "fear_friendly_hit", c.fear_friendly_hit);
-        read(m, "fear_supp", c.fear_supp);
-        read(m, "fear_casualty", c.fear_casualty);
-        read(m, "fear_report_mult", c.fear_report_mult);
-        read(m, "fear_close_m", c.fear_close_m);
-        read(m, "fear_close_mult", c.fear_close_mult);
-        read(m, "fear_leader", c.fear_leader);
-        read(m, "fear_ally_death", c.fear_ally_death);
-        read(m, "fear_contagion", c.fear_contagion);
-        read(m, "fear_mate_fallback", c.fear_mate_fallback);
-        read(m, "fear_grenade", c.fear_grenade);
-        read(m, "fear_grenade_m", c.fear_grenade_m);
-        read(m, "order_relief", c.order_relief);
-        read(m, "fear_decay_k", c.fear_decay_k);
-        read(m, "cover_decay_mult", c.cover_decay_mult);
-        read(m, "in_cover_protection", c.in_cover_protection);
-        read(m, "arrive_m", c.arrive_m);
-        read(m, "replan_s", c.replan_s);
-        read(m, "orderly_step_m", c.orderly_step_m);
-        read(m, "orderly_min_gain_m", c.orderly_min_gain_m);
-        read(m, "orderly_hold_s", c.orderly_hold_s);
-        read(m, "orderly_safe_m", c.orderly_safe_m);
-        read(m, "retreat_min_enemy_m", c.retreat_min_enemy_m);
-        read(m, "retreat_back_angle", c.retreat_back_angle);
-        read(m, "scatter_angle", c.scatter_angle);
-        read(m, "scatter_search_m", c.scatter_search_m);
-        read(m, "scatter_dist", c.scatter_dist);
-        read(m, "scatter_cone", c.scatter_cone);
-        read(m, "scatter_hide_s", c.scatter_hide_s);
-        read(m, "scatter_hide_radius", c.scatter_hide_radius);
-        read(m, "scatter_respot_m", c.scatter_respot_m);
-        read(m, "relocate_radius", c.relocate_radius);
-        read(m, "relocate_tolerance_m", c.relocate_tolerance_m);
-        read(m, "relocate_min_angle", c.relocate_min_angle);
-        read(m, "relocate_min_travel_m", c.relocate_min_travel_m);
-        read(m, "relocate_min_enemy_m", c.relocate_min_enemy_m);
-        read(m, "relocate_max_s", c.relocate_max_s);
-        read(m, "relocate_cooldown_s", c.relocate_cooldown_s);
-        read(m, "surrender_health", c.surrender_health);
-        read(m, "surrender_cornered_m", c.surrender_cornered_m);
-        read(m, "cover_w_gain", c.cover_w_gain);
-        read(m, "cover_w_protect", c.cover_w_protect);
-        read(m, "cover_w_rally", c.cover_w_rally);
-        read(m, "cover_w_travel", c.cover_w_travel);
-        read(m, "cover_w_danger", c.cover_w_danger);
-        read(m, "cover_max_dy", c.cover_max_dy);
-        read(m, "acc_withdraw", c.acc_withdraw);
-        read(m, "stamina_run_s", c.stamina_run_s);
-        read(m, "stamina_sprint_mult", c.stamina_sprint_mult);
-        read(m, "stamina_jog_mult", c.stamina_jog_mult);
-        read(m, "stamina_rest_s", c.stamina_rest_s);
-        read(m, "stamina_walk_s", c.stamina_walk_s);
-        read(m, "stamina_move_speed", c.stamina_move_speed);
-        read(m, "stamina_wound_k", c.stamina_wound_k);
-        read(m, "stamina_armour", c.stamina_armour, std::size(c.stamina_armour));
-        read(m, "stamina_tired", c.stamina_tired);
-        read(m, "stamina_exhausted", c.stamina_exhausted);
-        read(m, "stamina_max_dt_s", c.stamina_max_dt_s);
-        read(m, "help_health", c.help_health);
-        read(m, "help_repeat_s", c.help_repeat_s);
-        read(m, "help_max", c.help_max);
-        read(m, "help_fanatic", c.help_fanatic);
-    }
+        each_morale_key(c, [&](pcstr key, auto& value) { read(m, key, value); });
     else
-        Msg("! [ai] section [%s] is missing, morale uses its compiled-in defaults", m);
+        Msg("! [ai] section [%s] is missing, morale goes by [engine_npc_morale]", m);
 
     constexpr pcstr weapons = "ai_morale_weapons";
     for (size_t index = 0; index < size_t(WeaponClass::count); ++index)
@@ -404,19 +453,8 @@ void load_config()
     }
 
     constexpr pcstr mods = "ai_modifiers";
-    read(mods, "armour_break", c.armour_break, std::size(c.armour_break));
-    read(mods, "armour_aggr", c.armour_aggr, std::size(c.armour_aggr));
-    read(mods, "armour_cover", c.armour_cover, std::size(c.armour_cover));
-    read(mods, "wounded_break", c.wounded_break);
-    read(mods, "wounded_aggr", c.wounded_aggr);
-    read(mods, "low_ammo_aggr", c.low_ammo_aggr);
-    read(mods, "fear_aggr", c.fear_aggr);
-    read(mods, "leader_alive_break", c.leader_alive_break);
-    read(mods, "sworn_break", c.sworn_break);
-    read(mods, "level_aggr", c.level_aggr, std::size(c.level_aggr));
-    read(mods, "fanatic_push_aggr", c.fanatic_push_aggr);
+    each_modifier_key(c, [&](pcstr key, auto& value) { read(mods, key, value); });
     read_level(mods, "wounded_max_level", c.wounded_max_level);
-    read(mods, "leader_handover_s", c.leader_handover_s);
     read(mods, "leader_alive", c.leader_alive);
     read(mods, "leader_handover", c.leader_handover);
 
@@ -904,7 +942,7 @@ void update_stamina(CAI_Stalker& npc, MoraleState& s, const Profile& p, float el
         return;
 
     const auto& movement = npc.movement();
-    const float fitness = _max(.05f, p.stamina);
+    const float fitness = _max(g_cfg.least_fitness, p.stamina);
     const bool moving = movement.speed() > g_cfg.stamina_move_speed;
     float gait = 0.f;
     if (moving && movement.movement_type() == eMovementTypeRun)
@@ -1630,10 +1668,10 @@ void update(CAI_Stalker& npc, float)
     // confidence (Days Gone form) and its level
     const float loss_fraction = s->baseline ? _min(1.f, float(s->losses) / float(s->baseline)) : 0.f;
     const bool contact = leader_in_contact(npc, *s);
-    float confidence = g_cfg.conf_base + g_cfg.ratio_k * std::log2(s->ratio) + g_cfg.courage_k * (p.courage - .5f) -
-        g_cfg.health_k * (1.f - health) - (s->low_ammo ? g_cfg.ammo_k : 0.f) - g_cfg.fear_k * s->fear -
-        g_cfg.loss_k * loss_fraction + _min(g_cfg.kill_max, g_cfg.kill_k * s->enemy_kills) +
-        (contact ? g_cfg.leader_conf : 0.f);
+    float confidence = g_cfg.conf_base + g_cfg.ratio_k * std::log2(s->ratio) +
+        g_cfg.courage_k * (p.courage - g_cfg.courage_middle) - g_cfg.health_k * (1.f - health) -
+        (s->low_ammo ? g_cfg.ammo_k : 0.f) - g_cfg.fear_k * s->fear - g_cfg.loss_k * loss_fraction +
+        _min(g_cfg.kill_max, g_cfg.kill_k * s->enemy_kills) + (contact ? g_cfg.leader_conf : 0.f);
     if (p.fanatic)
         confidence = _max(confidence, g_cfg.levels[size_t(Level::worried)] + g_cfg.hysteresis);
     s->raw_level = u8(level_of(confidence, s->raw_level));

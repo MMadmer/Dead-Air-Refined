@@ -24,9 +24,26 @@
 #include "creature/stalker_base_action.h"
 #include "creature/stalker_movement_manager_base.h"
 #include "xrAICore/Components/problem_solver.h"
+#include "xrCore/Tuning.h"
 
 using namespace StalkerSpace;
 using namespace StalkerDecisionSpace;
+
+namespace
+{
+// configs\engine\stalker_combat.ltx
+struct FinishTimesData
+{
+    u32 aims_for, stands_after; // ms
+
+    void Read(const Tuning::Section& in)
+    {
+        in(aims_for, "aims_for");
+        in(stands_after, "stands_after");
+    }
+};
+const Tuning::Table<FinishTimesData> g_finish_times{"engine_stalker_finish"};
+} // namespace
 
 CStalkerKillWoundedPlanner::CStalkerKillWoundedPlanner(CAI_Stalker* object, LPCSTR action_name)
     : inherited(object, action_name)
@@ -107,7 +124,7 @@ void CStalkerKillWoundedPlanner::add_actions()
     add_condition(action, eWorldPropertyWoundedEnemyAimed, false);
     add_effect(action, eWorldPropertyWoundedEnemyAimed, true);
     add_operator(eWorldOperatorAimWoundedEnemy, action);
-    action->set_inertia_time(1000);
+    action->set_inertia_time(g_finish_times->aims_for);
 
     action = xr_new<CStalkerActionPrepareWounded>(m_object, "prepare wounded enemy");
     add_condition(action, eWorldPropertyPausedAfterKill, false);
@@ -128,5 +145,5 @@ void CStalkerKillWoundedPlanner::add_actions()
     add_condition(action, eWorldPropertyPausedAfterKill, true);
     add_effect(action, eWorldPropertyPausedAfterKill, false);
     add_operator(eWorldOperatorPauseAfterKill, action);
-    action->set_inertia_time(1000);
+    action->set_inertia_time(g_finish_times->stands_after);
 }

@@ -5,9 +5,26 @@
 #include "xrInterface/Views/Services/ModSearch.h"
 
 #include "xrCore/Text/CodePage.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
+struct ModsSearchData
+{
+    float name, tags, author, description, mistyped;
+    u32 mistyped_from;
+    void Read(const Tuning::Section& in)
+    {
+        in(name, "name");
+        in(tags, "tags");
+        in(author, "author");
+        in(description, "description");
+        in(mistyped, "mistyped");
+        in(mistyped_from, "mistyped_from", 2);
+    }
+};
+const Tuning::Table<ModsSearchData> g_mods_search{"engine_mods_search"};
+
 // At most one substitution, insertion, deletion or swap of neighbours apart.
 bool within_one_edit(std::u32string_view a, std::u32string_view b)
 {
@@ -29,16 +46,16 @@ bool within_one_edit(std::u32string_view a, std::u32string_view b)
     return a.substr(i) == b.substr(i + 1);
 }
 
-// How well a query word starts a word: 1 exactly, 0.6 with one typo, 0 not at all.
+// How well a query word starts a word: 1 exactly, less with one typo, 0 not at all.
 float match_word(std::u32string_view query, std::u32string_view word)
 {
     if (word.starts_with(query))
         return 1.f;
-    if (query.size() < 5)
+    if (query.size() < g_mods_search->mistyped_from)
         return 0.f;
     for (size_t length = query.size() - 1; length <= query.size() + 1; ++length)
         if (length <= word.size() && within_one_edit(query, word.substr(0, length)))
-            return 0.6f;
+            return g_mods_search->mistyped;
     return 0.f;
 }
 
@@ -96,11 +113,13 @@ xr_vector<std::u32string_view> ModSearch::Words(const std::u32string_view folded
 
 float ModSearch::Score(const xr_vector<std::u32string>& query, const Fields& fields)
 {
+    const ModsSearchData& worth = *g_mods_search;
     float total = 0.f;
     for (const std::u32string& word : query)
     {
-        const float best = std::max({8.f * match_field(word, fields.name), 4.f * match_field(word, fields.tags),
-            3.f * match_field(word, fields.author), 1.f * match_field(word, fields.description)});
+        const float best = std::max({worth.name * match_field(word, fields.name),
+            worth.tags * match_field(word, fields.tags), worth.author * match_field(word, fields.author),
+            worth.description * match_field(word, fields.description)});
         if (best <= 0.f)
             return 0.f;
         total += best;

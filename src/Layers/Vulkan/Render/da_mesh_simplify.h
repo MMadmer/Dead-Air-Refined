@@ -52,17 +52,7 @@ struct SimplifyOptions
     float position_scale{0.f};
 };
 
-struct SimplifyResult
-{
-    // The deviation of the input's vertices from the simplified surface, in the input's units: for every position a
-    // collapse removed, its distance to the triangles round the position it went into (or to that position, where they
-    // are all gone) - the one-sided Hausdorff distance over a vertex's own neighbourhood, which bounds it from above.
-    float deviation{};
-    // The largest collapse cost taken (the quadric's, unscaled), for diagnostics.
-    float max_cost{};
-    uint32_t tris{};
-};
-
-// Simplifies `indices` (three per triangle, into the input's vertices) in place toward the target.
-SimplifyResult simplify(const SimplifyInput& in, std::vector<uint32_t>& indices, const SimplifyOptions& opt);
+// Simplifies `indices` (three per triangle, into the input's vertices) in place toward the
+// target: how many are left. What the surface has lost by it is measured apart (da_mesh_deviation.h).
+uint32_t simplify(const SimplifyInput& in, std::vector<uint32_t>& indices, const SimplifyOptions& opt);
 } // namespace da_mesh

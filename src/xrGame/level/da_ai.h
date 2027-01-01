@@ -181,13 +181,13 @@ bool take(u32 count = 1);
 u32 left();
 } // namespace RayBudget
 
-// [ai_config] of dead_air_x64_ai.ltx, read at the first spawn of a level.
+// [ai_config] of dead_air_x64_ai.ltx, read at the first spawn of a level, over [engine_npc_minds] of configs\engine.
 struct Config
 {
-    u32 rays_per_frame{48};
-    u32 squad_tick_ms{250};
-    u32 squad_refresh_ms{1000};
-    float lod_near_m{60.f};
+    u32 rays_per_frame{};
+    u32 squad_tick_ms{};
+    u32 squad_refresh_ms{};
+    float lod_near_m{};
     bool loaded{};
 };
 

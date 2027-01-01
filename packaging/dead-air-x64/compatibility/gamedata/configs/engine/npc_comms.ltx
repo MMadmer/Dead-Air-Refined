@@ -1,0 +1,72 @@
+; How people of the Zone tell each other what they know: by voice, by radio, by hand signs and on the PDA. The same keys of
+; [ai_comms] in dead_air_x64_ai.ltx are asked first; these are the answers where that file, or the older copy of it a mod carries,
+; is silent. ms: milliseconds, us: microseconds; a pair is the least and the most of a roll.
+
+[engine_npc_comms]
+; The voice.
+hushed_volume = 0.3          ; loudness of a hushed voice
+voice_base_section = stalker ; the section whose sounds say what a silent one leaves empty
+voice_length_ms = 800, 1500  ; ms, a line whose length is not known
+voice_retry_ms = 2000        ; ms a call waits for a moment of silence in the squad
+hushed_understand_mult = 1.5 ; times longer a hushed word is taken in
+masked_understand_mult = 1.5 ; times longer any word is, while shots deafen
+masked_ratio = 3             ; times the hearing threshold stands above its floor when they do
+; The radio.
+radio_voice_volume = 0.3     ; loudness of the words spoken into a radio
+radio_squelch_range = 8      ; metres the click and the voice of a radio are heard at
+squelch_margin = 1.25        ; times that range somebody must be near for the sound to be made
+squelch_full = 0.5           ; share of that range at full loudness
+radio_key_ms = 300, 600      ; ms from the click to the words
+radio_message_ms = 600, 2000 ; ms a message lasts
+device_height = 1.2          ; metres above the feet where a radio or a PDA sounds
+relay_range = 40             ; metres, a carrier passes news to those without a radio so near
+hq_min_interval_ms = 20000   ; ms between two words of a people to its other squads about one thing
+sound_variants = 32          ; files of one sound looked for, by the number at the end of the name
+; The PDA.
+pda_typing_ms = 3000, 6000   ; ms a message is typed
+pda_delay_ms = 5000, 20000   ; ms until it is read
+pda_fire_block_ms = 5000     ; ms after a hit without typing
+pda_max_wait_ms = 30000      ; ms, a message not typed by then is dropped
+pda_min_distance = 40        ; metres, nearer ones are told by voice
+pda_suppression_max = 0.2    ; suppression above which nobody types
+; Hand signs.
+gesture_range = 25           ; metres a sign is seen at
+gesture_cos = 0.5            ; cosine of the angle from the middle of the view the sign may be made at
+gesture_ms = 400, 800        ; ms a sign lasts
+; What is told, and how often.
+latency_floor_ms = 250       ; ms nothing is learned sooner than
+min_interval_ms = 4000       ; ms between two words of a squad of one kind about one target
+report_callback_ms = 2000    ; ms between two calls of the scripts about one target
+urgent_decide_mult = 0.35    ; times the time to decide, for an urgent word
+update_interval_ms = 6000    ; ms between two words of where the enemy is now
+update_min_move = 8          ; metres he has moved since the last one
+lost_after_ms = 3000         ; ms without a sight of him: lost
+lost_window_ms = 30000       ; ms, when one saw him oneself no longer ago
+lost_repeat_ms = 60000       ; ms between two such words about one enemy
+report_confidence = 0.8      ; times the confidence of the one who tells
+; How much of it one turn of a person does; the rest waits for the next one.
+deliveries_per_update = 3    ; messages taken in
+sounds_per_update = 2        ; sounds of a radio or a PDA started
+transmits_per_update = 2     ; messages sent, urgent ones always
+send_budget_us = 100         ; us, after the first one only while they took less
+take_budget_us = 100         ; us, the same for those taken in
+; What the look of a fighting friend tells.
+witness_ms = 300, 700        ; ms to take it in
+witness_interval_ms = 3000   ; ms between two looks at one friend
+witness_fresh_ms = 4000      ; ms since the friend saw the enemy himself: he fights, later he is only alarmed
+witness_range = 100          ; metres his bearing can be read at
+witness_confidence = 0.4     ; confidence of what it tells
+
+; How many of each are kept at once; what is over goes, the oldest first.
+[engine_npc_comms_memory]
+inbox = 32           ; messages a person has not taken in yet
+outgoing = 8         ; messages he has not sent yet
+delivered = 16       ; messages he knows already
+heard = 16           ; messages he has heard of
+sent = 32            ; words of a squad, and as many it has said aloud
+relayed = 16         ; messages passed on
+witnessed = 4        ; friends looked at
+stamps = 8           ; times of the last word about somebody
+spoken = 4           ; lines of a person that may still be heard
+decoded = 8          ; lines he is listening to
+script_reports = 256 ; messages waiting for the scripts in one frame

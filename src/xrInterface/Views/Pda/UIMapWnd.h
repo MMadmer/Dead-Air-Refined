@@ -117,7 +117,8 @@ private:
 
     void MoveMap(const Fvector2& by);
     void UpdateButtons();
-    void UpdateZoom(bool more, float by = 1.2f);
+    void UpdateZoom(bool more);
+    void UpdateZoom(bool more, float by);
     void UpdateScroll();
     void FlyTo(const Fvector2& centre, float zoom);
     void ShiftFlight(const Fvector2& before);
@@ -148,6 +149,6 @@ private:
     Flight m_flight;
     Fvector2 m_target{}; // what stands in the middle, in units of the Zone
     float m_zoom{1.f};
-    float m_move_step{10.f}; // sixty times a second while a key is held
+    float m_move_step{}; // of a key that is held; how many a second stands in engine_map_window
     std::optional<Fvector2> m_player_at; // where he stood when the map was last opened
 };

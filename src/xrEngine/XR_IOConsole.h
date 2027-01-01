@@ -59,11 +59,6 @@ public:
     {
         CONSOLE_BUF_SIZE = 1024
     };
-    enum
-    {
-        VIEW_TIPS_COUNT = 12,
-        MAX_TIPS_COUNT = 220
-    };
 
 protected:
     bool m_disable_tips;
@@ -72,7 +67,6 @@ private:
     EVENT eConsole{};
 
     vecHistory m_cmd_history;
-    u32 m_cmd_history_max;
     int m_cmd_history_idx;
     shared_str m_last_cmd;
 
@@ -92,12 +86,13 @@ public:
     CConsole& operator=(CConsole&&) = delete;
 
 public:
-    // The colours it is drawn with. The interface stands over the engine and gives those of its theme (UITheme).
+    // The colours it is drawn with. The interface stands over the engine and gives those of its theme (UITheme); before
+    // that they are its table's.
     struct Look
     {
-        u32 panel = 0xFF0C0C0B, edge = 0xFF393733, tips = 0xF7080807;
-        u32 text = 0xFFDEDAD1, text_dim = 0xFFABA79E, text_muted = 0xFF858178, accent = 0xFFCBC6BA;
-        u32 good = 0xFF8FAE74, warn = 0xFFD1A24A, negative = 0xFFD9705F;
+        u32 panel, edge, tips;
+        u32 text, text_dim, text_muted, accent;
+        u32 good, warn, negative;
     };
     static Look look;
 

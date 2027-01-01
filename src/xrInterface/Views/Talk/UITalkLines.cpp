@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Talk/UITalkLines.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/Lines/UILines.h"
@@ -15,11 +16,23 @@ namespace
 {
 constexpr int talk_digits = 10;
 
+struct TalkLinesData
+{
+    float height_least;
+    shared_str thing_colour;
+    void Read(const Tuning::Section& in)
+    {
+        in(height_least, "height_least");
+        in(thing_colour, "thing_colour");
+    }
+};
+const Tuning::Table<TalkLinesData> g_talk_lines{"engine_talk_lines"};
+
 // The name of the thing under the words of what happened to it, both in one text.
 xr_string talk_thing_text(const ui::TalkLine& line)
 {
     u32 color = 0xFFFFFFFF;
-    UITheme::Color("text", color);
+    UITheme::Color(g_talk_lines->thing_colour.c_str(), color);
     string64 tint;
     xr_sprintf(tint, "\\n %%c[%u,%u,%u,%u]", color_get_A(color), color_get_R(color), color_get_G(color),
         color_get_B(color));
@@ -70,7 +83,7 @@ CUIQuestionItem::CUIQuestionItem(
     : CUIWindow("CUIQuestionItem"), m_id(reply.id), m_number(number)
 {
     CUIXmlInit::InitWindow(xml, path, 0, this);
-    m_min_height = xml.ReadAttribFlt(path, 0, "min_height", 15.f);
+    m_min_height = xml.ReadAttribFlt(path, 0, "min_height", g_talk_lines->height_least);
 
     string512 part;
     m_text = xr_new<CUIReplyButton>();
@@ -161,6 +174,6 @@ CUIAnswerItem::CUIAnswerItem(CUIXml& xml, const pcstr path, const ui::TalkLine& 
     text->AdjustHeightToText();
     if (only_text)
         text->SetHeight(_max(height, text->GetHeight()));
-    SetHeight(_max(xml.ReadAttribFlt(path, 0, "min_height", 15.f), text->GetWndPos().y + text->GetHeight()) +
-        xml.ReadAttribFlt(path, 0, "bottom_footer", 0.f));
+    const float least = xml.ReadAttribFlt(path, 0, "min_height", g_talk_lines->height_least);
+    SetHeight(_max(least, text->GetWndPos().y + text->GetHeight()) + xml.ReadAttribFlt(path, 0, "bottom_footer", 0.f));
 }

@@ -28,6 +28,7 @@
 #include "player/Actor.h"
 #include "xrLocalization/StringTable.h"
 
+#include "xrCore/Tuning.h"
 #include "xrLife/Names.h"
 
 namespace LifeAir
@@ -38,14 +39,46 @@ using life::Index;
 using life::none;
 using life::none8;
 
-constexpr u32 turn_pause = 500;        // milliseconds, all of these
-constexpr u32 quiet_after_news = 9000; // of anybody, the line before included
-constexpr u32 quiet_after_fight = 20000;
-constexpr u32 waits_most = 150000;     // then a line goes to the log
-constexpr u32 calm = 240000;           // after so much silence whatever is written is worth a look
-constexpr s32 worth_now = 100, worth_calm = 15; // what a line must be worth right after another one, and after the calm
-constexpr life::Time remembered = life::day;    // who wrote may be asked of it that long
-constexpr u32 same_talk = 90000;                 // so long the player waits for the next line of what he is reading
+struct Hearing
+{
+    u32 turn_every, quiet_after_news, quiet_after_fight, waits_most, calm, same_talk;
+    float hurt_by;
+    s32 worth_now, worth_calm;
+    life::Time remembered;
+    shared_str mark;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(turn_every, "turn_every");
+        in(quiet_after_news, "quiet_after_news");
+        in(quiet_after_fight, "quiet_after_fight");
+        in(hurt_by, "hurt_by");
+        in(waits_most, "waits_most");
+        in(calm, "calm", 1);
+        in(worth_calm, "worth_calm", 0);
+        in(worth_now, "worth_now", worth_calm);
+        in(same_talk, "same_talk");
+        in(remembered, "remembered", 0, 10'000);
+        remembered *= life::hour;
+        in(mark, "mark");
+    }
+};
+const Tuning::Table<Hearing> g_hearing{"engine_life_air"};
+
+struct Worth
+{
+    s32 followed, about_him, tied, on_his_level, asks;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(followed, "followed");
+        in(about_him, "about_him");
+        in(tied, "tied");
+        in(on_his_level, "on_his_level");
+        in(asks, "asks");
+    }
+};
+const Tuning::Table<Worth> g_worth{"engine_life_air_worth"};
 
 struct Line
 {
@@ -60,7 +93,6 @@ struct Mark // of whoever calls, on the map of the PDA
     u16 object = 0xffff;
     auto operator<=>(const Mark&) const = default;
 };
-constexpr pcstr mark_type = "dead_air_x64_life_call";
 
 xr_vector<Line> s_waiting;
 xr_vector<Mark> s_marks;
@@ -179,38 +211,38 @@ s32 worth_of(const LifeView::World& world, const life::Said& said)
     const life::State& s = *world.state;
     s32 worth = said.loud;
     if (std::ranges::contains(s_followed, said.talk))
-        worth += 30;
+        worth += g_worth->followed;
     if (said.to == life::the_player || std::ranges::contains(said.cast, life::the_player))
-        worth += 40;
+        worth += g_worth->about_him;
     const Index who = s.person(said.who);
     if (who == none)
         return worth;
     if (life::read::tie(s, who, life::the_player))
-        worth += 20;
+        worth += g_worth->tied;
     if (const Index company = s.people[who].company; company < s.companies.size())
     {
         const Index vertex = s.companies[company].vertex;
         if (vertex < world.map->vertices.size() && world.map->vertices[vertex].level == s.player.level)
-            worth += 20;
+            worth += g_worth->on_his_level;
     }
     if (const life::Talk* const talk = talk_of(s, said.talk); talk && talk->flags & life::TalkFlags::Asks)
-        worth += 10;
+        worth += g_worth->asks;
     return worth;
 }
 
 // The longer it was quiet, the less a line needs to be worth. A talk he is reading goes on before his eyes.
 s32 worth_asked(const u32 now, const u32 talk)
 {
-    if (!s_followed.empty() && s_followed.back() == talk && now - s_last_shown < same_talk)
-        return worth_calm;
-    const u32 quiet = std::min(now - s_last_shown, calm);
-    return worth_now - s32(u64(worth_now - worth_calm) * quiet / calm);
+    if (!s_followed.empty() && s_followed.back() == talk && now - s_last_shown < g_hearing->same_talk)
+        return g_hearing->worth_calm;
+    const u32 calm = g_hearing->calm, quiet = std::min(now - s_last_shown, calm);
+    return g_hearing->worth_now - s32(u64(g_hearing->worth_now - g_hearing->worth_calm) * quiet / calm);
 }
 
 void look_for_a_fight(const u32 now)
 {
     const float health = Actor()->GetfHealth();
-    if (health < s_health - 0.01f)
+    if (health < s_health - g_hearing->hurt_by)
         s_last_fight = now;
     s_health = health;
 }
@@ -220,9 +252,9 @@ bool has_an_eye_for_it(const u32 now)
     if (!Actor() || !Actor()->g_Alive())
         return false;
     look_for_a_fight(now);
-    if (now - Actor()->last_news_shown() < quiet_after_news && Actor()->last_news_shown())
+    if (now - Actor()->last_news_shown() < g_hearing->quiet_after_news && Actor()->last_news_shown())
         return false;
-    if (s_last_fight && now - s_last_fight < quiet_after_fight)
+    if (s_last_fight && now - s_last_fight < g_hearing->quiet_after_fight)
         return false;
     const CGameUI* const ui = CurrentGameUI();
     if (!ui || ui->TalkMenu->IsShown())
@@ -262,12 +294,12 @@ void mark(const LifeView::World& world)
     CMapManager& maps = Level().MapManager();
     for (const Mark& old : s_marks)
         if (!std::ranges::contains(marks, old.object, &Mark::object))
-            maps.RemoveMapLocation(mark_type, old.object);
+            maps.RemoveMapLocation(g_hearing->mark, old.object);
     for (const Mark& mark : marks)
     {
         if (std::ranges::contains(s_marks, mark.object, &Mark::object))
             continue;
-        if (CMapLocation* const location = maps.Find(maps.AddMapLocation(mark_type, mark.object)))
+        if (CMapLocation* const location = maps.Find(maps.AddMapLocation(g_hearing->mark, mark.object)))
             location->SetHint(s.name(s.name_of(s.people[s.person_of(mark.object)].serial)));
     }
     s_marks = std::move(marks);
@@ -280,7 +312,7 @@ void turn(const LifeView::World& world, const u32 now)
     for (size_t i = 0; i < s_waiting.size();)
     {
         const Line line = s_waiting[i];
-        if (line.direct || now - line.since < waits_most)
+        if (line.direct || now - line.since < g_hearing->waits_most)
         {
             ++i;
             continue;
@@ -391,7 +423,8 @@ bool matter_of(const LifeView::World& world, const u16 object, Matter& matter)
     }
     // Of his own lines the last the player may have read.
     const life::Serial serial = s.people[person].serial;
-    for (auto it = s.said.rbegin(); it != s.said.rend() && life::since(LifeView::Moment(), it->time) < remembered; ++it)
+    for (auto it = s.said.rbegin();
+         it != s.said.rend() && life::since(LifeView::Moment(), it->time) < g_hearing->remembered; ++it)
         if (it->who == serial && is_for_player(world, *it))
         {
             matter.said = *it;
@@ -512,7 +545,7 @@ void Air(const LifeView::World& world, const Spent spent)
 {
     if (Device.dwTimeGlobal < LifeAir::s_next_turn || spent())
         return;
-    LifeAir::s_next_turn = Device.dwTimeGlobal + LifeAir::turn_pause;
+    LifeAir::s_next_turn = Device.dwTimeGlobal + LifeAir::g_hearing->turn_every;
     LifeAir::turn(world, Device.dwTimeGlobal);
 }
 } // namespace LifeTurns

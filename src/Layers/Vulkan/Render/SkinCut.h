@@ -27,7 +27,7 @@ public:
     {
         u16 parent; // none for the first one
         Fvector place; // in the bind pose of the model
-        const SkinSlice* slice{}; // of the limb that begins with it; a bone in the middle of the whole texture without one
+        const SkinSlice* slice{}; // of the limb that begins with it; the plain one without it
     };
 
     // The model looks to the front in its bind pose.
@@ -45,7 +45,7 @@ private:
         u16 holds; // what is left next to it
         Fvector place;
         Fvector out; // from what is left to what is gone
-        const SkinSlice* slice;
+        const SkinSlice* slice; // as the bone has it
     };
     // Of the cut, one triangle wide, as what is left of the triangle goes round.
     struct Edge

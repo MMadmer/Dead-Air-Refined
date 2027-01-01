@@ -14,6 +14,19 @@
 #include "base/alife_space.h"
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_ALife.h"
+#include "xrCore/Tuning.h"
+
+// configs\engine\offline_pace.ltx
+struct OfflineTurn
+{
+    float arrivals;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(arrivals, "arrivals", 0, 1);
+    }
+};
+inline const Tuning::Table<OfflineTurn> g_offline_turn{"engine_offline_turn"};
 
 IC CALifeLevelRegistry::CALifeLevelRegistry(const GameGraph::_LEVEL_ID& level_id) { m_level_id = level_id; }
 IC GameGraph::_LEVEL_ID CALifeLevelRegistry::level_id() const { return (m_level_id); }
@@ -62,9 +75,10 @@ void CALifeLevelRegistry::update(const Visit& visit, const Fvector& actor, float
             m_order.see(id, seen->switch_position(actor), seen->m_bOnline);
     };
 
-    // A crowd the actor comes to takes half of the time at most: the round of all the objects goes on.
+    // A crowd the actor comes to takes a part of the time at most: the round of all the objects goes on.
     start_timer();
-    const float time_limit = m_first_update || CTimerBase::FrameClockActive() ? flt_max : m_max_process_time * .5f;
+    const float time_limit = m_first_update || CTimerBase::FrameClockActive() ? flt_max :
+        m_max_process_time * g_offline_turn->arrivals;
     for (const auto& due : m_order.find(actor, online_distance, offline_distance))
     {
         CSE_ALifeDynamicObject* object = m_order.object(due.id);

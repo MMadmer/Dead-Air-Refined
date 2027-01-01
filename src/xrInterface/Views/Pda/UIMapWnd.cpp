@@ -5,6 +5,7 @@
 #include "xrInterface/Views/Pda/UIMapWnd.h"
 
 #include "Common/object_broker.h"
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrInterface/Views/Pda/UIMap.h"
@@ -25,8 +26,34 @@
 
 namespace
 {
-// Steps of the map, of its zoom and of its buttons are of a sixtieth of a second.
-float map_steps() { return Device.fTimeDeltaUnscaled * 60.f; }
+struct MapWindowData
+{
+    float move_step, steps_a_second;
+    float zoom_step, held_zoom, stick_zoom, stick_zoom_way;
+    float flight_speed, zoom_time, least_time, player_moved;
+    Fvector2 menu_size, bars_inside;
+    float bar_step;
+    void Read(const Tuning::Section& in)
+    {
+        in(move_step, "move_step");
+        in(steps_a_second, "steps_a_second");
+        in(zoom_step, "zoom_step", EPS);
+        in(held_zoom, "held_zoom", EPS);
+        in(stick_zoom, "stick_zoom", EPS);
+        in(stick_zoom_way, "stick_zoom_way", EPS);
+        in(flight_speed, "flight_speed", EPS);
+        in(zoom_time, "zoom_time");
+        in(least_time, "least_time");
+        in(player_moved, "player_moved");
+        in(menu_size, "menu_size");
+        in(bars_inside, "bars_inside");
+        in(bar_step, "bar_step");
+    }
+};
+const Tuning::Table<MapWindowData> g_map_window{"engine_map_window"};
+
+// How many steps of what is held this frame makes.
+float map_steps() { return Device.fTimeDeltaUnscaled * g_map_window->steps_a_second; }
 } // namespace
 
 CUIMapWnd::~CUIMapWnd() { delete_data(m_levels); }
@@ -43,7 +70,7 @@ bool CUIMapWnd::InitFromXml(CUIXml& xml, cpcstr start_from, const bool critical 
 {
     string512 path;
     CUIXmlInit::InitWindow(xml, strconcat(path, start_from, ":main_wnd"), 0, this);
-    m_move_step = xml.ReadAttribFlt(start_from, 0, "map_move_step", 10.f);
+    m_move_step = xml.ReadAttribFlt(start_from, 0, "map_move_step", g_map_window->move_step);
 
     m_frame = UIHelper::CreateFrameWindow(xml, strconcat(path, start_from, ":main_map_frame"), this, false);
     if (!m_frame)
@@ -71,7 +98,7 @@ bool CUIMapWnd::InitFromXml(CUIXml& xml, cpcstr start_from, const bool critical 
 
     m_menu = xr_new<CUIPropertiesBox>();
     m_menu->SetAutoDelete(true);
-    m_menu->InitPropertiesBox({0.f, 0.f}, {300.f, 300.f});
+    m_menu->InitPropertiesBox({0.f, 0.f}, g_map_window->menu_size);
     AttachChild(m_menu);
     m_menu->Hide();
     m_menu->SetWindowName("property_box");
@@ -84,8 +111,8 @@ void CUIMapWnd::InitScroll(CUIXml& xml, cpcstr start_from)
     strconcat(path, start_from, ":main_map_frame");
     const float dx = xml.ReadAttribFlt(path, 0, "dx", 0.f);
     const float dy = xml.ReadAttribFlt(path, 0, "dy", 0.f);
-    const float sx = xml.ReadAttribFlt(path, 0, "sx", 5.f);
-    const float sy = xml.ReadAttribFlt(path, 0, "sy", 5.f);
+    const float sx = xml.ReadAttribFlt(path, 0, "sx", g_map_window->bars_inside.x);
+    const float sy = xml.ReadAttribFlt(path, 0, "sy", g_map_window->bars_inside.y);
     const Frect frame = m_frame->GetWndRect();
 
     const auto make = [&](const Fvector2& at, const float length, const bool horizontal) -> CUIScrollBar* {
@@ -99,7 +126,7 @@ void CUIMapWnd::InitScroll(CUIXml& xml, cpcstr start_from)
             bar->InitScrollBar(at, length, horizontal, "pda");
         }
         const float page = horizontal ? m_level_frame->GetWidth() : m_level_frame->GetHeight();
-        bar->SetStepSize(std::max(1, int(page * 0.1f)));
+        bar->SetStepSize(std::max(1, int(page * g_map_window->bar_step)));
         bar->SetPageSize(int(page));
         bar->SetAutoDelete(true);
         AttachChild(bar);
@@ -211,7 +238,7 @@ void CUIMapWnd::Show(const bool status)
 
     ui::Map& map = ui::map();
     map.Refresh();
-    if (!m_player_at || m_player_at->distance_to(map.player->at) > 3.f)
+    if (!m_player_at || m_player_at->distance_to(map.player->at) > g_map_window->player_moved)
         ViewActor();
     map.shown();
 }
@@ -299,8 +326,8 @@ void CUIMapWnd::FlyTo(const Fvector2& centre, const float zoom)
 
 void CUIMapWnd::Take(const Flight::Leg leg)
 {
-    constexpr float speed = 700.f; // units a second
-    constexpr float zoom_time = 0.25f, least_time = 0.125f;
+    const float speed = g_map_window->flight_speed;
+    const float zoom_time = g_map_window->zoom_time, least_time = g_map_window->least_time;
 
     const float zoom = leg == Flight::Leg::Away ? m_zone->GetMinZoom() : m_zoom;
     const float way = m_zone->CalcOpenRect(m_target, zoom, m_flight.rect);
@@ -337,6 +364,8 @@ void CUIMapWnd::UpdateFlight()
     }
     UpdateScroll();
 }
+
+void CUIMapWnd::UpdateZoom(const bool more) { UpdateZoom(more, g_map_window->zoom_step); }
 
 void CUIMapWnd::UpdateZoom(const bool more, const float by)
 {
@@ -557,7 +586,7 @@ bool CUIMapWnd::OnKeyboardAction(const int dik, const EUIMessages keyboard_actio
         else if (keyboard_action == WINDOW_KEY_RELEASED && m_zooms == action)
             m_zooms = kNOTBINDED;
         else if (keyboard_action == WINDOW_KEY_HOLD && m_zooms == action)
-            UpdateZoom(action == kPDA_MAP_ZOOM_IN, powf(4.f, Device.fTimeDeltaUnscaled));
+            UpdateZoom(action == kPDA_MAP_ZOOM_IN, powf(g_map_window->held_zoom, Device.fTimeDeltaUnscaled));
         return true;
     }
     if (keyboard_action == WINDOW_KEY_PRESSED)
@@ -600,12 +629,11 @@ bool CUIMapWnd::OnControllerAction(const int axis, const ControllerAxisState& st
 // The map comes nearer and goes away.
 bool CUIMapWnd::ScrollAt(const Fvector2& at, const float by)
 {
-    constexpr float four_times = 500.f;
     if (inherited::ScrollAt(at, by))
         return true;
     if (!ActiveMapRect().in(GetUICursor().GetCursorPosition()))
         return false;
-    UpdateZoom(by > 0.f, powf(4.f, _abs(by) / four_times));
+    UpdateZoom(by > 0.f, powf(g_map_window->stick_zoom, _abs(by) / g_map_window->stick_zoom_way));
     return true;
 }
 

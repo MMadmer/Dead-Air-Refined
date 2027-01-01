@@ -48,7 +48,7 @@ void ItemObject<Item>::reinit()
 template <typename Item>
 bool ItemObject<Item>::net_Spawn(CSE_Abstract* DC)
 {
-    Item::net_Spawn_install_upgrades(DC);
+    this->net_Spawn_install_upgrades(DC);
     const bool spawned = CPhysicItem::net_Spawn(DC);
     Item::net_Spawn(DC);
     return spawned;

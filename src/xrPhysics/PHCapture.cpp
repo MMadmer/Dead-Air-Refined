@@ -12,12 +12,6 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
 
-namespace
-{
-constexpr float followed = 0.2f; // of the way of the bone, by the hand in a step
-constexpr float strained = 0.1f; // of what the hand holds in a step: a knock does not tear out of it what a pull does
-} // namespace
-
 IPHCapture* phcapture_create(CPHCharacter* ch, IPhysicsShellHolder* object, NearestToPointCallback* cb /*=0*/)
 {
     VERIFY(ch);
@@ -105,7 +99,7 @@ void CPHCapture::Hold(const Fvector& at, const Fvector& way)
     Fvector::generate_orthonormal_basis(joint.along, joint.across, third);
     // What is held turns in the hand, but not freely.
     for (Solver::JointAxis& axis : joint.axes)
-        axis = {Solver::JointLimits::none(), {0.f, m_capture_force * 0.2f}};
+        axis = {Solver::JointLimits::none(), {0.f, m_capture_force * g_dragging->turn_hold}};
     m_joint = bodies.join(joint);
 }
 
@@ -155,7 +149,7 @@ void CPHCapture::CapturedUpdate()
 
     Solver::World& bodies = ph_world->Bodies();
     const Fvector pull = Fvector().invert(bodies.hold(m_joint));
-    m_strain += (pull.magnitude() - m_strain) * strained;
+    m_strain += (pull.magnitude() - m_strain) * g_dragging->strain_follows;
     if (!m_taget_element->isActive() || m_strain > m_capture_force)
     {
         Release();
@@ -164,11 +158,11 @@ void CPHCapture::CapturedUpdate()
 
     // The character feels what it drags.
     if (const float mag = pull.magnitude();
-        m_taget_element->EnabledStateOnStep() && mag > m_capture_force / 2.2f)
-        m_character->ApplyForce(Fvector().mul(pull, m_capture_force / 15.f / mag));
+        m_taget_element->EnabledStateOnStep() && mag > m_capture_force / g_dragging->felt_from)
+        m_character->ApplyForce(Fvector().mul(pull, m_capture_force / g_dragging->felt / mag));
 
     // The body moves by frames, the hand by steps.
-    m_reach.mad(Fvector().sub(HandReach(), m_reach), followed);
+    m_reach.mad(Fvector().sub(HandReach(), m_reach), g_dragging->hand_follows);
     Fvector at;
     m_character->GetPosition(at);
     bodies.lead(m_hand, Fmatrix().translate(at.add(m_reach)));

@@ -15,7 +15,7 @@ xr_map<shared_str, ui_shader>& shaders()
 
 const ui_shader& ui::icons::Of(const shared_str& texture)
 {
-    const shared_str name = texture.size() ? texture : shared_str(Equipment);
+    const shared_str name = texture.size() ? texture : g_sheets->things;
     const auto [it, first] = shaders().try_emplace(name);
     if (first)
         it->second->create("hud" DELIMITER "default", name.c_str());

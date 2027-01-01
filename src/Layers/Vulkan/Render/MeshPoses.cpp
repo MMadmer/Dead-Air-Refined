@@ -9,11 +9,25 @@
 #include "FSkinned.h"
 #include "SkeletonAnimated.h"
 
+#include "xrCore/Tuning.h"
+
 namespace xray::render
 {
 namespace
 {
-constexpr float longest = 30; // seconds of a motion
+struct PosesOfMotions
+{
+    float a_second, longest;
+    std::array<float, 3> window_sizes;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(a_second, "a_second", 1.f, 1000.f);
+        in(longest, "longest", 0.f, 3600.f);
+        in(window_sizes, "window_sizes");
+    }
+};
+const Tuning::Table<PosesOfMotions> g_poses_of_motions{"engine_effect_meshes_poses"};
 
 void parts_of(CRenderVisual* const visual, std::vector<MeshPoses::Part>& parts)
 {
@@ -55,7 +69,7 @@ VisualDraw MeshPoses::Part::window(const float size) const
         if (!windows)
             return {mesh.rm_geom._get(), mesh.vBase, mesh.vCount, mesh.iBase, mesh.dwPrimitives};
         // How far these stray nobody knows.
-        constexpr float sizes[]{2, 0.2f, 0.1f};
+        const std::array<float, 3>& sizes = g_poses_of_motions->window_sizes;
         const FSlideWindow& window = windows->sw[(windows->count - 1) * level_of(size, sizes) / (std::size(sizes) - 1)];
         return {mesh.rm_geom._get(), mesh.vBase, window.num_verts, mesh.iBase + window.offset, window.num_tris};
     };
@@ -98,8 +112,8 @@ MeshPoses::MeshPoses(CRenderVisual* const whole, const std::string_view name, st
         if (id.valid())
         {
             CMotionDef* const how = m_animated->LL_GetMotionDef(id);
-            const float length = std::min(float(m_animated->LL_MotionFrames(id)) * SAMPLE_SPF, longest);
-            motion.count = std::max(u32(length * a_second), 1u);
+            const float length = std::min(float(m_animated->LL_MotionFrames(id)) * SAMPLE_SPF, g_poses_of_motions->longest);
+            motion.count = std::max(u32(length * g_poses_of_motions->a_second), 1u);
             motion.speed = how->Speed();
             motion.ends = how->StopAtEnd();
         }
@@ -131,7 +145,7 @@ u32 MeshPoses::at(const float motion, const float seconds, const u32 apart) cons
     if (m_motions.empty())
         return 0;
     const Motion& its = m_motions[motion > 0 ? u32(std::min(motion, float(m_motions.size() - 1))) : 0];
-    const float far = std::isfinite(seconds) ? seconds * its.speed * a_second : 0;
+    const float far = std::isfinite(seconds) ? seconds * its.speed * g_poses_of_motions->a_second : 0;
     const float count = float(its.count);
     const float gone = its.ends ? far : far - std::floor(far / count) * count;
     const u32 pose = u32(std::clamp(gone, 0.f, count - 1));
@@ -144,7 +158,7 @@ void MeshPoses::work_out(const Motion& motion, const u32 pose)
     if (!motion.id.valid())
         return stand(bones);
     bones.resize(m_skeleton->LL_BoneCount());
-    m_animated->LL_MotionPose(motion.id, float(pose - motion.first) / a_second, bones);
+    m_animated->LL_MotionPose(motion.id, float(pose - motion.first) / g_poses_of_motions->a_second, bones);
     for (u16 bone = 0; bone < bones.size(); ++bone)
         bones[bone].mulB_43(m_skeleton->LL_GetData(bone).m2b_transform);
 }

@@ -54,7 +54,7 @@ void CRenderDevice::Reset(pcstr what_for)
     UpdateWindowProps(); // hack
 
     SetupStates();
-    picture_settings.Remember();
+    picture_settings.Remember(GEnv.Render->SettingsMadeFrom());
 
     Msg("*** RESET [%u ms], the renderer's %u ms: %s", u32(timer.GetElapsed_ms()), renderer_ms, what_for);
 

@@ -13,6 +13,11 @@
 #include "creature/da_ai_search.h"
 #include "creature/da_ai_social.h"
 
+#include "alife/alife_object_registry.h"
+#include "alife/alife_simulator.h"
+#include "alife/alife_simulator_base.h"
+#include "alife/xrServer_Objects_ALife_Monsters.h"
+#include "base/ai_space.h"
 #include "creature/ai/stalker/ai_stalker.h"
 #include "creature/danger_manager.h"
 #include "creature/sight_manager.h"
@@ -273,6 +278,15 @@ void ai_glance(CScriptGameObject* self, CScriptGameObject* object, float seconds
     npc->sight().glance(target ? target->ID() : u16(-1), u32(std::max(seconds, 0.f) * 1000.f));
 }
 
+// The leader of a squad as a whole, online or offline; 65535: it has no people, or there is no such squad.
+u32 ai_squad_leader(const u32 squad_id)
+{
+    const CALifeSimulator* const alife = squad_id < 0xffff ? ai().get_alife() : nullptr;
+    const auto* const squad =
+        alife ? smart_cast<const CSE_ALifeOnlineOfflineGroup*>(alife->objects().object(u16(squad_id), true)) : nullptr;
+    return squad ? u32(leader_of(*squad)) : 0xffffu;
+}
+
 bool ai_feature_enabled(pcstr name)
 {
     if (name && !xr_strcmp(name, "all"))
@@ -332,6 +346,7 @@ void DaAiScriptExport::script_register(lua_State* luaState)
     module(luaState)
     [
         def("ai_stat", &ai_stat),
+        def("ai_squad_leader", &ai_squad_leader),
         def("ai_feature_enabled", &ai_feature_enabled)
     ];
 }

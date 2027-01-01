@@ -6,7 +6,7 @@ Four checks, exit code 1 when one fails:
   - the stretch of a view ray a lamp lights (shaders/r3/da_air_lamp.h: its reach, its cone) against a sum over fine steps;
   - the light a volumetric spot adds along a view ray against the stack of slices its authored intensities were made for
     (a hundred planes across the sphere about the cone, a fortieth of the light each, times the mean of their noise), with
-    the gain of da_air_lamp (r4_rendertarget_phase_froxels.cpp);
+    the gain of da_air_lamp (configs/engine/air_light.ltx);
   - the round picture the traced pass has for the stock spot's projector against that texture's mean by the radius;
   - a froxel group's test of a point lamp's cube face (shaders/r3/da_froxel_lamps.cs): no group is refused a face one of
     its points falls in.
@@ -19,7 +19,7 @@ import sys
 import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
-PHASE = ROOT / "src/Layers/Vulkan/Deferred/r4_rendertarget_phase_froxels.cpp"
+AIR = ROOT / "packaging/dead-air-x64/compatibility/gamedata/configs/engine/air_light.ltx"
 HEADER = ROOT / "packaging/dead-air-x64/compatibility/gamedata/shaders/r3/da_air_lamp.h"
 LAMPS = ROOT / "packaging/dead-air-x64/compatibility/gamedata/shaders/r3/da_froxel_lamps.cs"
 
@@ -31,8 +31,7 @@ SPOT_PICTURE = (0.84, 0.845, 0.848, 0.848, 0.684, 0.58, 0.459, 0.238, 0.048, 0.0
 
 
 def beam_gain():
-    a, b, c = re.search(r"kBeamGain = ([\d.]+)f / ([\d.]+)f \* ([\d.]+)f", PHASE.read_text(encoding="utf-8")).groups()
-    return float(a) / float(b) * float(c)
+    return float(re.search(r"^beam_gain = ([\d.]+)", AIR.read_text(encoding="ascii"), re.MULTILINE).group(1))
 
 
 def picture():

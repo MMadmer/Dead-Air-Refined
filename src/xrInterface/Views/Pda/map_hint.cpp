@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Pda/map_hint.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Model/Map.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
@@ -12,8 +13,28 @@
 
 #include <algorithm>
 
+namespace
+{
+// configs\engine\map_marks.ltx
+struct MarkCard
+{
+    float margin, room, least, line, paragraph;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(margin, "margin");
+        in(room, "room");
+        in(least, "least");
+        in(line, "line");
+        in(paragraph, "paragraph");
+    }
+};
+const Tuning::Table<MarkCard> g_mark_card{"engine_map_card"};
+} // namespace
+
 void CUIMapLocationHint::Init(CUIXml& xml, const pcstr path)
 {
+    m_margin = g_mark_card->margin;
     if (!CUIXmlInit::InitFrameWindow(xml, path, 0, this, false))
     {
         // A map of a layout without a card of its own.
@@ -60,9 +81,8 @@ void CUIMapLocationHint::TellWords(const shared_str& words)
     if (!m_border)
     {
         // As wide as the words, up to the width of the layout. A line keeps a letter's room at its end.
-        constexpr float letter = 12.f;
         m_words->AdjustWidthToText();
-        m_words->SetWidth(std::min(m_words->GetWidth() + letter, m_words_width));
+        m_words->SetWidth(std::min(m_words->GetWidth() + g_mark_card->room, m_words_width));
         m_words->AdjustHeightToText();
         const Frect inner = m_words->GetWndRect();
         SetWndSize({inner.rb.x + m_margin, inner.rb.y + m_margin});
@@ -70,14 +90,12 @@ void CUIMapLocationHint::TellWords(const shared_str& words)
     }
     m_words->AdjustHeightToText();
     const Frect inner = m_words->GetWndRect();
-    SetWndSize({GetWidth(), std::max(64.f, inner.rb.y + m_margin)});
+    SetWndSize({GetWidth(), std::max(g_mark_card->least, inner.rb.y + m_margin)});
     m_border->SetWndSize(GetWndSize());
 }
 
 void CUIMapLocationHint::TellTask(const ui::MapCard& card)
 {
-    constexpr float line = 7.f, paragraph = 10.f;
-
     // Without a picture the name begins at the edge.
     const bool pictured = card.picture.size() != 0;
     m_picture->Show(pictured);
@@ -102,7 +120,7 @@ void CUIMapLocationHint::TellTask(const ui::MapCard& card)
         if (!words.size())
             return;
         window->SetText(words.c_str());
-        window->SetWndPos({at, bottom + line});
+        window->SetWndPos({at, bottom + g_mark_card->line});
         bottom = window->GetWndRect().rb.y;
     };
     put(m_received, card.received);
@@ -112,6 +130,6 @@ void CUIMapLocationHint::TellTask(const ui::MapCard& card)
 
     m_text->SetText(card.text.c_str());
     m_text->AdjustHeightToText();
-    m_text->SetWndPos({m_edge, bottom + paragraph});
+    m_text->SetWndPos({m_edge, bottom + g_mark_card->paragraph});
     SetWndSize({right + m_margin, m_text->GetWndRect().rb.y + m_margin});
 }

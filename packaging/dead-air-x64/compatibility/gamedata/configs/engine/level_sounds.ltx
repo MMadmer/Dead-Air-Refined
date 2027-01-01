@@ -1,0 +1,11 @@
+; The sounds of a level: those its own file names ([sounds_random]) come one by one round the camera.
+
+[engine_level_sounds]
+pause = 10000, 20000          ; milliseconds from one to the next, the last not reached
+distance = 30, 100            ; metres from the camera, in any direction
+range = 10, 200               ; metres it is heard in full within, and metres it is heard at all
+noticed = 0.1, 500            ; metres: the least and the most any sound can be noticed from by who listens
+
+; The first of them.
+[engine_level_sounds_start]
+first_after = 50000           ; milliseconds from the start of the level

@@ -1,0 +1,9 @@
+; A mutant that throws off the aim of the player, where its section does not say it.
+
+[engine_anti_aim]
+timeout = 5                   ; seconds between two times (anti_aim_timeout)
+freeze_time = 1               ; seconds (anti_aim_freeze_time)
+max_angle = 0.5               ; radians the aim may be off it and still be felt (anti_aim_max_angle)
+gain_speed = 1                ; of the whole a second, the aim straight at it (anti_aim_detection_gain_speed)
+loose_speed = 0.1             ; of the whole a second it is forgotten by (anti_aim_detection_loose_speed)
+seen_within = 70              ; degrees to either side of where it looks

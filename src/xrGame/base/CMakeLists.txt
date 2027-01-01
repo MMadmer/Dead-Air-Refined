@@ -24,6 +24,7 @@ xray_game_module(xrGameBase
     artefact_overrides.cpp
     artefact_overrides.h
     bind_pose.h
+    boosters.h
     Cartridge.h
     character_definitions.cpp
     character_definitions.h
@@ -86,6 +87,7 @@ xray_game_module(xrGameBase
     object_factory_inline.h
     object_factory_space.h
     object_factory_spawner.h
+    spawn_category.cpp
     object_handler_space.h
     object_ids.cpp
     object_ids.h

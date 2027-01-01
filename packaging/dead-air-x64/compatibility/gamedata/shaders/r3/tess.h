@@ -52,17 +52,43 @@ void ComputeTessFactor(float3 P[3], out float Edges[3] : SV_TessFactor, out floa
 	Inside = max(Edges[0], max(Edges[1], Edges[2]));
 }
 
+// Whether a surface at a place of the view's space faces away from the eye: against the way the eye looks at it, which at
+// the sides of the screen is far from the view's axis (a light's view without perspective looks along its axis everywhere).
+bool TurnedAway(float3 at, float3 normal)
+{
+	const float3 way = m_P._m32 * at + float3(0, 0, 1 - m_P._m32);
+	return dot(normal, way) > 0.1f * length(way);
+}
+
+// How much of a curve a triangle takes. The corner of a thing with flat sides has the mean of its sides for a normal, and a
+// curve drawn by it would blow the sides up: past this much between the corners and the triangle it stays flat.
+static const float tess_bend_whole = 0.906f;	// the cosine of 25 degrees
+static const float tess_bend_none = 0.819f;		// ... and of 35
+
+float TessBend(float3 P[3], float3 N[3])
+{
+	const float3 side = cross(P[1] - P[0], P[2] - P[0]);
+	const float3 turned = abs(float3(dot(side, N[0]), dot(side, N[1]), dot(side, N[2]))) / max(length(side), 1e-9f);
+	return smoothstep(tess_bend_none, tess_bend_whole, min(turned.x, min(turned.y, turned.z)));
+}
+
+// A third of the way from one corner to the other, moved into the plane the first one's normal stands on.
+float3 TessThird(float3 from, float3 to, float3 normal, float bend)
+{
+	return (2.0f * from + to - bend * dot(to - from, normal) * normal) / 3.0f;
+}
+
 void ComputePNPatch(float3 P[3], float3 N[3], out PNPatch patch)
 {
-    // Compute the cubic geometry control points
-    // Edge control points
-    patch.f3B210 = (2.0f*P[0].xyz + P[1].xyz - dot(P[1].xyz-P[0].xyz, N[0])*N[0]) / 3.0f;
-    patch.f3B120 = (2.0f*P[1].xyz + P[0].xyz - dot(P[0].xyz-P[1].xyz, N[1])*N[1]) / 3.0f;
-    patch.f3B021 = (2.0f*P[1].xyz + P[2].xyz - dot(P[2].xyz-P[1].xyz, N[1])*N[1]) / 3.0f;
-    patch.f3B012 = (2.0f*P[2].xyz + P[1].xyz - dot(P[1].xyz-P[2].xyz, N[2])*N[2]) / 3.0f;
-    patch.f3B102 = (2.0f*P[2].xyz + P[0].xyz - dot(P[0].xyz-P[2].xyz, N[2])*N[2]) / 3.0f;
-    patch.f3B201 = (2.0f*P[0].xyz + P[2].xyz - dot(P[2].xyz-P[0].xyz, N[0])*N[0]) / 3.0f;
-    
+	// The cubic's control points on the edges
+	const float bend = TessBend(P, N);
+	patch.f3B210 = TessThird(P[0], P[1], N[0], bend);
+	patch.f3B120 = TessThird(P[1], P[0], N[1], bend);
+	patch.f3B021 = TessThird(P[1], P[2], N[1], bend);
+	patch.f3B012 = TessThird(P[2], P[1], N[2], bend);
+	patch.f3B102 = TessThird(P[2], P[0], N[2], bend);
+	patch.f3B201 = TessThird(P[0], P[2], N[0], bend);
+
 	// Center control point
     float3 f3E = ( patch.f3B210 + patch.f3B120 + patch.f3B021 + patch.f3B012 + patch.f3B102 + patch.f3B201 ) / 6.0f;
     float3 f3V = ( P[0].xyz + P[1].xyz + P[2].xyz ) / 3.0f;
@@ -105,25 +131,42 @@ void ComputePatchVertex(float3 P[3], float3 N[3], float3 uvw, in PNPatch patch, 
 }
 
 sampler 	smp_bump_ds;		//	Use D3DTADDRESS_WRAP,	D3DTEXF_ANISOTROPIC, 	D3DTEXF_LINEAR,	D3DTEXF_ANISOTROPIC
-Texture2D 	s_tbump;             	//
-Texture2D 	s_tbumpX;                //
+Texture2D 	s_tbumpX;                //	height in the alpha
 Texture2D 	s_tdetailBumpX;          //	Error for bump detail
 
-void ComputeDisplacedVertex(inout float3 P, float3 N, float2 tc, float2 tcd)
+// The relief of a height map: metres from its deepest to its highest.
+static const float tess_relief = 0.07f;
+// The steepest a relief may rise from an edge. The edges of a triangle stay where they are, for what lies beyond one may
+// have another picture, and relief that stood up at once would be a wall with the picture stretched over it.
+static const float tess_rise = 0.35f;
+
+// uvw: the weights of the corners 2, 1 and 0, as everywhere in tess.ds. Metres to the nearest edge.
+float TessToEdge(float3 P[3], float3 uvw)
+{
+	const float area = length(cross(P[1] - P[0], P[2] - P[0]));
+	const float3 height = area / max(float3(distance(P[0], P[1]), distance(P[2], P[0]), distance(P[1], P[2])), 1e-6f);
+	return min(uvw.x * height.x, min(uvw.y * height.y, uvw.z * height.z));
+}
+
+// How far the relief stands out of the surface. About the mean of its height map, not from its deepest: what is made with
+// flat boards keeps its thickness. span: the texels between two neighbours of the split triangle, for it holds no finer
+// relief than that.
+float TessRelief(float2 tc, float2 tcd, float2 span, float to_edge)
 {
 #ifdef USE_TDETAIL
-	float4 	Nu	= s_tbump.SampleLevel (smp_bump_ds, tc, 0);		// IN:	normal.gloss
-	float4 	NuE	= s_tbumpX.SampleLevel(smp_bump_ds, tc, 0);		// IN:	normal_error.height
-	
-	float3	Ne = Nu.wzy + (NuE.xyz - 1.0h);	//(Nu.wzyx - .5h) + (E-.5)
-	float	height = NuE.w;
+	float2 size;
+	s_tbumpX.GetDimensions(size.x, size.y);
+	const float level = log2(max(max(span.x * size.x, span.y * size.y), 1.0f));
+	float	height = s_tbumpX.SampleLevel(smp_bump_ds, tc, level).w - s_tbumpX.SampleLevel(smp_bump_ds, tc, 16).w;
 
 #	ifdef  USE_TDETAIL_BUMP
-	float4 NDetailX		= s_tdetailBumpX.SampleLevel(smp_bump_ds, tcd, 0);
-	height += (NDetailX.w-0.5)*0.2;
+	height += (s_tdetailBumpX.SampleLevel(smp_bump_ds, tcd, level).w - 0.5f) * 0.2f;
 #	endif
-	
-	P += N*height*0.07;
+
+	const float most = tess_rise * to_edge;
+	return clamp(height * tess_relief, -most, most);
+#else
+	return 0;
 #endif
 }
 

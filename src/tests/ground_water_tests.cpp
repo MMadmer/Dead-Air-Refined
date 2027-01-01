@@ -33,6 +33,7 @@ env::GroundStep mild(float seconds, float rain = 0.f)
 {
     env::GroundStep step;
     step.seconds = seconds;
+    step.temperature = 15.f;
     step.wind_ms = 3.f;
     step.rain.Ask(rain);
     return step;

@@ -14,6 +14,7 @@
 #include "xrScriptEngine/script_space.hpp"
 
 #include "check.h"
+#include "engine_data.h"
 
 #include <algorithm>
 #include <cctype>
@@ -582,7 +583,8 @@ is_squad_monster = { reed_beasts = true }
 function IsStalker(object, class) return class == clsid.person end
 function alife_object(id) return objects[id] end
 function get_story_se_object(name) return name == "miller" and objects[201] or nil end
-function get_object_squad(object) return { commander_id = function() return 201 end } end
+function get_object_squad(object) return { id = 200 } end
+function ai_squad_leader(squad_id) return squad_id == 200 and 201 or 65535 end
 
 local simulator = {}
 function simulator:actor() return objects[0] end
@@ -610,7 +612,9 @@ function action_base:execute() end
 function action_base:finalize() end
 
 -- ---- settings: name = { [section] = { { key, value }, ... } }
-files = { ["system.ltx"] = { tanners_novice = {}, pilots_novice = {} } }
+files = { ["system.ltx"] = {
+	tanners_novice = {}, pilots_novice = {}, engine_bodies = { { "kept_near", "5" } },
+} }
 local Ini = {}
 Ini.__index = Ini
 local function value_of(ini, section, key)
@@ -629,6 +633,7 @@ function Ini:r_string(section, key) return value_of(self, section, key) end
 function Ini:r_string_ex(section, key) return value_of(self, section, key) end
 function Ini:r_float(section, key) return tonumber(value_of(self, section, key)) end
 function Ini:r_float_ex(section, key) return tonumber(value_of(self, section, key)) end
+function Ini:r_u32(section, key) return tonumber(value_of(self, section, key)) end
 function Ini:r_bool(section, key) return value_of(self, section, key) == "true" end
 function ini_file(name) return files[name] and setmetatable({ rows = files[name] }, Ini) or nil end
 function system_ini() return ini_file("system.ltx") end
@@ -643,6 +648,7 @@ local answers = {
 	squads_mark = function(terrain, squad) return life.marks[terrain] or -1 end,
 	squads_places = function() return #life.places end,
 	squads_place = function(i) return life.places[i + 1] end,
+	squads_faction = function(id) return life.factions and life.factions[id] or "" end,
 	squads_held = function(id, held) life.held[id] = held or nil end,
 	squads_chose = function(id, terrain) life.goals[id], life.stays[id] = terrain, nil end,
 	squads_arrived = function(id, terrain) life.stays[id] = true end,
@@ -658,6 +664,7 @@ local answers = {
 	word_keep = function() return true end,
 	goods_rounds = function(id) return -1 end,
 	goods_kind = function(section) return section == "bread" and 0 or -1 end,
+	goods_kinds = function() return { meals = 0, dressings = 1, rounds = 2, arms = 3, kit = 4, artefacts = 5 } end,
 	goods_supply = function(id, kind) return 350 end,
 	day_lives = function() return life.lives end,
 	day_class = function(scheme) return scheme end,
@@ -1199,6 +1206,32 @@ end
     return scripts;
 }
 
+// What the scripts of the life read of configs\engine, as it is shipped; the invented settings go before it.
+const std::string& shipped_sections()
+{
+    static const std::string sections = [] {
+        std::string asked, text;
+        for (const std::string name : facade_scripts)
+            asked += file_text(shipped_data() / "scripts" / (name + ".script"));
+        const auto quoted = [](const shared_str& value) {
+            return "[==[" + std::string(value ? value.c_str() : "") + "]==]";
+        };
+        for (const CInifile::Sect* const section : tests::engine_data().sections())
+        {
+            const std::string name = section->Name.c_str();
+            if (!asked.contains("\"" + name + "\""))
+                continue;
+            const std::string place = "files[\"system.ltx\"]." + name;
+            text += place + " = " + place + " or {\n";
+            for (const CInifile::Item& line : section->Data)
+                text += "\t{ " + quoted(line.first) + ", " + quoted(line.second) + " },\n";
+            text += "}\n";
+        }
+        return text;
+    }();
+    return sections;
+}
+
 // ---- the game's machine ---------------------------------------------------------------------------------------------
 
 void export_nothing(lua_State*) {}
@@ -1221,7 +1254,8 @@ public:
         fs::create_directories(m_folder / "gamedata" / "scripts");
         fs::create_directories(m_folder / "gamedata" / "configs");
         for (const auto& [name, text] : invented_scripts())
-            write(m_folder / "gamedata" / "scripts" / (name + ".script"), text);
+            write(m_folder / "gamedata" / "scripts" / (name + ".script"),
+                name == "_g" ? text + shipped_sections() : text);
         for (const std::string name : facade_scripts)
             write(m_folder / "gamedata" / "scripts" / (name + ".script"),
                 file_text(shipped_data() / "scripts" / (name + ".script")));
@@ -1476,6 +1510,21 @@ TEST(life_facade, every_script_starts)
         local own = type(kept.dead_air_x64_life_word)
         SendScriptCallback("load_state", kept)
         return own .. " " .. tostring(kept.dead_air_x64_life_word) .. " " .. kept.other)lua", "table nil 5");
+    // The numbers of people and needs are of one life: in another one they name nobody that was meant.
+    answers(game, R"lua(
+        task_manager = { get_task_manager = function() return { task_info = {} } end }
+        life_engine.word_now = function() return 50 end
+        local function after(number)
+            life_engine.word_life = function() return number end
+            dead_air_x64_life_word.turn()
+            local kept = {}
+            SendScriptCallback("save_state", kept)
+            local own = kept.dead_air_x64_life_word
+            return own.life .. " " .. tostring(own.met[7] ~= nil) .. " " .. tostring(own.gone[3] ~= nil)
+        end
+        SendScriptCallback("load_state",
+            { dead_air_x64_life_word = { met = { [7] = {} }, gone = { [3] = { giver = 7, at = 40 } } } })
+        return after(5) .. ", " .. after(5) .. ", " .. after(6))lua", "5 true true, 5 true true, 6 false false");
     answers(game, R"lua(
         taken()
         trade_manager.trade_init({ tag = "seller", id = function() return 7 end }, "a file")
@@ -1803,6 +1852,22 @@ TEST(life_facade, people_go_over_in_the_order_of_the_base)
     answers(game, "return said()", "");
 }
 
+TEST(life_facade, a_squad_is_of_the_faction_its_people_joined)
+{
+    const InventedGame game{"squad_turn", "squad_goal"};
+    answers(game, R"lua(
+        squad_community_by_behaviour = { the_tanners = "the_tanners", the_pilots = "the_pilots" }
+        local look = dead_air_x64_life.look_at_next
+        local function after(faction)
+            life.factions = { [101] = faction }
+            look(false) look(false)
+            return walkers.player_id .. " "
+        end
+        return after(nil) .. after("the_pilots") .. after("nobody_knows_them") .. after(nil))lua",
+        "the_tanners the_pilots the_pilots the_tanners ");
+    answers(game, "return tostring(taken():find('squads_community'))", "nil");
+}
+
 TEST(life_facade, a_mode_hunts_the_player)
 {
     const InventedGame game{"squad_turn", "squad_goal", "online_border"};
@@ -1958,11 +2023,12 @@ TEST(life_facade, births_ask_the_lines_of_the_terrain)
 
     answers(game, R"lua(
         taken()
+        relation_registry = { community_relation = function() return 0 end }
         dead_air_x64_life_births.relate("the_tanners", "the_pilots", -500)
         dead_air_x64_life_births.relate("the_tanners", "the_rangers", 400)
         dead_air_x64_life_births.relate("the_tanners", "the_pilots", 0)
         return taken())lua",
-        "set_factions_community_num the_tanners the_pilots -500; change_actor_relation the_tanners 400");
+        "set_factions_community_num the_tanners the_pilots -500; set_factions_community_num the_tanners the_rangers 400");
 }
 
 TEST(life_facade, the_emission_is_that_of_the_game)

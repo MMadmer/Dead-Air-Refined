@@ -28,7 +28,7 @@ public:
         m_contacts.listeners.push_back(listener);
         m_contacts.holder = &holder;
 
-        const Solver::Part part{box, GMLib.GetMaterialIdx("objects\\small_box")};
+        const Solver::Part part{box, GMLib.GetMaterialIdx(g_free_bodies->material.c_str())};
         Solver::BodyDesc desc;
         desc.parts = {&part, 1};
         desc.place = holder.ObjectXFORM();

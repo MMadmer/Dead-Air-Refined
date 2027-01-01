@@ -39,6 +39,15 @@ ICF bool draws_mirrored(const CRenderVisual* visual, const Fmatrix& m)
 
 namespace
 {
+// configs\engine\first_person_hands.ltx.
+struct HandsPicture
+{
+    float sinks;
+
+    void Read(const Tuning::Section& in) { in(sinks, "sinks", 1.f); }
+};
+const Tuning::Table<HandsPicture> g_hands_picture{"engine_hands_picture"};
+
 constexpr u32 TreeInstanceBatchCapacity = 64;
 
 struct TreeBatchItem
@@ -74,7 +83,7 @@ FTreeVisual* get_tree_visual(CRenderVisual* visual)
 
 u32 get_lod_bucket(float lod)
 {
-    return u32(clampr<float>(ceil(lod * lod * lod * lod * lod * 8.0f), 1, 7));
+    return u32(R_LOD::parts(lod));
 }
 
 bool equal_tree_geometry_state(const TreeBatchItem& left, const TreeBatchItem& right)
@@ -1031,13 +1040,12 @@ void R_dsgraph_structure::render_hud(bool among_things)
     // The slice of depth the hands lie in is before everything, and it is what the lights know them by. Hands that hold
     // on to the world are hidden by what stands before them all the same: the first pass marks where they are seen, by
     // their depth in the world. They may lie a little deeper than a surface they rest on: a share of the distance.
-    constexpr float sinks = 1.04f;
     const auto by_depth_of_world = [this](auto pass)
     {
         hud_transform_helper helper{ *this };
         Fmatrix project;
         project.build_projection(
-            deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, VIEWPORT_NEAR * sinks, env::frame().weather.far_plane);
+            deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, VIEWPORT_NEAR * g_hands_picture->sinks, env::frame().weather.far_plane);
         cmd_list.set_xform_project(da_jitter_project(project));
         RImplementation.rmNormal(cmd_list);
         mapHUD.traverse_left_right(context_id, render_item<decltype(pass)::value>);

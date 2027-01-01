@@ -1,0 +1,28 @@
+; The light an open fire throws, as it changes from moment to moment (docs/dead-air/FIRE_LIGHT.md). How often the fire
+; puffs follows from the width of its bed.
+
+[engine_fire_light]
+; How deep each part of the flicker swings the light, of its mean. Together they keep it within about a quarter of the mean
+; most of the time and let it dip or flare by a third now and then.
+puff = 0.13                   ; the flame rises and breaks off at its top
+turbulence = 0.09             ; the burning gas
+drift = 0.06                  ; the fuel settling, a breath of air
+octaves = 3.1, 6.3, 12.7      ; times a second of the turbulence, out of step with each other and with the puffs
+octave_falls = 0.5            ; each of them is so much of the one before
+puff_wanders = 2.2            ; radians the puffs come early or late by
+puff_wander_rate = 0.6        ; times a second
+puff_strength = 0.65, 0.35    ; of a whole puff, and more or less of it
+puff_strength_rate = 0.35     ; times a second
+drift_rate = 0.23             ; times a second
+unsettled = 0.6               ; harder the flame flickers while the drift has drawn it down
+brightness = 0.45, 1.6        ; of the mean, the least and the most
+; How far the centre of the light moves, metres for every metre of the bed.
+rise = 0.14                   ; up and down with the height of the flame
+sway = 0.06                   ; sideways
+turbulence_lifts = 0.3        ; of the rise follows the turbulence
+sway_rate_x = 1.7             ; times a second
+sway_rate_z = 1.9             ; times a second
+; A brighter flame is hotter and yellower, a dimmer one redder.
+warmth = 2.5                  ; of the whole change of the colour for every whole of the brightness over the mean
+green = 0.12                  ; more of it in the yellowest flame, less in the reddest
+blue = 0.25                   ; the same

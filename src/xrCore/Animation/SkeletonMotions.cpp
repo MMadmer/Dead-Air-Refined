@@ -21,24 +21,13 @@
 
 namespace AnimationBlend
 {
-float g_min_time = 0.2f;
-u32 g_curve = Smooth;
-float g_fall_at_end_time = 0.5f;
-float g_default_motion_accrue_time = 0.5f;
-float g_default_motion_falloff_time = 0.5f;
-float g_movement_blend_fraction = 0.2f;
-
 namespace
 {
 constexpr pcstr Section = "animation_blend";
+constexpr float usual_min_time = 0.2f;
 
-float ReadFloat(
-    const CInifile* settings, pcstr key, const float fallback, const bool allow_zero, const float maximum = flt_max)
+float ReadFloat(pcstr raw, pcstr key, const float fallback, const bool allow_zero, const float maximum = flt_max)
 {
-    pcstr raw = READ_IF_EXISTS(settings, r_string, Section, key, nullptr);
-    if (!raw)
-        return fallback;
-
     errno = 0;
     char* end{};
     const float value = std::strtof(raw, &end);
@@ -55,17 +44,31 @@ float ReadFloat(
 }
 }
 
+float g_min_time = usual_min_time;
+u32 g_curve = Smooth;
+
+void Times::Read(const Tuning::Section& in)
+{
+    const Tuning::Section given = in.beside(Section);
+    const auto read = [&](float& value, pcstr key, const bool allow_zero, const float maximum = flt_max) {
+        in(value, key, allow_zero ? 0.f : EPS_S, maximum);
+        if (shared_str raw; given.maybe(raw, key) && raw)
+            value = ReadFloat(raw.c_str(), key, value, allow_zero, maximum);
+    };
+    read(fall_at_end_time, "fall_at_end_time", false);
+    read(default_motion_accrue_time, "default_motion_accrue_time", false);
+    read(default_motion_falloff_time, "default_motion_falloff_time", false);
+    read(movement_blend_fraction, "movement_blend_fraction", true, 1.f);
+}
+
 void LoadSettings(const CInifile* settings)
 {
     if (!settings)
         return;
 
     g_curve = Smooth;
-    g_min_time = ReadFloat(settings, "min_time", 0.2f, true);
-    g_fall_at_end_time = ReadFloat(settings, "fall_at_end_time", 0.5f, false);
-    g_default_motion_accrue_time = ReadFloat(settings, "default_motion_accrue_time", 0.5f, false);
-    g_default_motion_falloff_time = ReadFloat(settings, "default_motion_falloff_time", 0.5f, false);
-    g_movement_blend_fraction = ReadFloat(settings, "movement_blend_fraction", 0.2f, true, 1.f);
+    pcstr min_time = READ_IF_EXISTS(settings, r_string, Section, "min_time", nullptr);
+    g_min_time = min_time ? ReadFloat(min_time, "min_time", usual_min_time, true) : usual_min_time;
 
     pcstr curve = READ_IF_EXISTS(settings, r_string, Section, "curve", "smooth");
     if (xr_stricmp(curve, "linear") == 0)

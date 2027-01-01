@@ -124,13 +124,18 @@ public:
     u64 Frame() const { return m_frame.load(std::memory_order_acquire); }
     // The writer handed a frame end over (after its command); keeps it at most one frame ahead.
     void FrameHandedOver();
-    // How much longer the recording thread was at a frame than the writer, up to the frame's last submission: the
-    // newest frame both are done with. The writer's thread only.
-    std::chrono::nanoseconds FrameTail() const { return m_frameTail; }
+    // How much longer than the writer, which drew it for so long, the recording thread would have been at the newest frame
+    // both are done with, up to the frame's last submission, had the last frame's present not kept it: there it waits for
+    // the card and for the display. The writer's thread only.
+    std::chrono::nanoseconds FrameTail(std::chrono::nanoseconds drawn) const;
     // The recording thread submitted the last work of a frame; what it waits for the display follows.
     void NoteFrameSubmitted() { m_frameSubmittedAt[m_framesDone.load(std::memory_order_relaxed) % kFrameStamps] = Clock::now(); }
     // The recording thread ended a frame (Device::EndFrame).
-    void NoteFrameDone() { m_framesDone.fetch_add(1, std::memory_order_release); }
+    void NoteFrameDone()
+    {
+        m_frameDoneAt[m_framesDone.load(std::memory_order_relaxed) % kFrameStamps] = Clock::now();
+        m_framesDone.fetch_add(1, std::memory_order_release);
+    }
     // A long run without a present (loading) ends a frame once frame memory has grown: it is recycled at frame
     // ends only. Asked before the writer allocates, so memory and the command that uses it share a frame.
     void EndFrameIfLong();
@@ -180,7 +185,6 @@ private:
     u64 m_lastPosition = 0;
     std::atomic<u64> m_frame{0};
     u64 m_framesHanded = 0;
-    std::chrono::nanoseconds m_frameTail{};
     Clock::time_point m_frameHandedAt[kFrameStamps]{};
     u32 m_chunksSinceFrame = 0;
 
@@ -199,7 +203,7 @@ private:
     std::atomic<u64> m_framesDone{0};
 
     // Recording thread.
-    Clock::time_point m_frameSubmittedAt[kFrameStamps]{}; // read by the writer once the frame is done
+    Clock::time_point m_frameSubmittedAt[kFrameStamps]{}, m_frameDoneAt[kFrameStamps]{}; // read by the writer once the frame is done
     u64 m_runningSeq = 0;
     u32 m_runningIndex = 0;
     bool m_inChunk = false;

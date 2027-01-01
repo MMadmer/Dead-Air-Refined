@@ -33,6 +33,9 @@
 #include "Layers/Vulkan/Render/MotionSets.h"
 #include "xrAssets/Cooked.h"
 
+#include "xrCore/Tuning.h"
+
+#include <array>
 #include <variant>
 
 // How many of the eight wave rows the water shader evaluates - a quality tier, set from the
@@ -66,6 +69,8 @@ extern int ps_debris_max;
 
 namespace xray::render
 {
+// A variable without a value here belongs to the presets: configs\engine\quality_presets.ltx gives it, of every tier or of
+// all alike (kPresetLadder, kPresetLook).
 u32 ps_Preset = 2;
 const xr_token qpreset_token[] =
 {
@@ -91,7 +96,7 @@ const xr_token qgrass_distance_token[] =
     { nullptr, 0 }
 };
 
-u32 ps_r2_smapsize = 2048;
+u32 ps_r2_smapsize{};
 const xr_token qsmapsize_token[] =
 {
     { "256", 256 },
@@ -119,13 +124,13 @@ const xr_token qsmapsize_token[] =
     { nullptr, 0 }
 };
 
-u32 ps_r_ssao_mode = ssao_mode_gtao;
+u32 ps_r_ssao_mode{};
 static constexpr xr_token qssao_mode_token[] = {{"disabled", ssao_mode_off}, {"gtao", ssao_mode_gtao}, {nullptr, 0}};
 
 u32 ps_r_sun_shafts = 2;
 const xr_token qsun_shafts_token[] = {{"st_opt_off", 0}, {"st_opt_low", 1}, {"st_opt_medium", 2}, {"st_opt_high", 3}, {nullptr, 0}};
 float ps_r2_sun_shafts_value = 0.f;
-int ps_r2_sss_enable = 0;
+int ps_r2_sss_enable{};
 float ps_r2_sss_intensity = 1.f;
 float ps_r2_sss_blend = 0.066f;
 float ps_r2_sss_phase1 = 0.09f;
@@ -166,7 +171,7 @@ const xr_token qlighting_quality_token[] =
     { nullptr, 0 }
 };
 
-u32 ps_r_water_reflection = 3;
+u32 ps_r_water_reflection{};
 const xr_token qwater_reflection_quality_token[] =
 {
     { "st_opt_off", 0 },
@@ -183,7 +188,7 @@ static constexpr xr_token qmsaa_token[] = {{"st_opt_off", 0}, {"2x", 1}, {"4x", 
 static constexpr xr_token qmsaa_atest_token[] = {
     {"st_opt_off", 0}, {"st_opt_atest_msaa_dx10_0", 1}, {"st_opt_atest_msaa_dx10_1", 2}, {nullptr, 0}};
 
-u32 ps_r_optimize_static = geometry_optimization_medium;
+u32 ps_r_optimize_static{};
 const xr_token q_optimize_static_token[] =
 {
     { "st_optimize_off", geometry_optimization_off },
@@ -199,42 +204,41 @@ extern float r__dtex_range;
 // How many shadow-map faces may render per frame; excess faces keep lighting unshadowed.
 // The unit is a face, not a lamp: light::Export explodes a shadowed point light into six
 // OMNIPART faces, so a scene-wide value below 6 cannot shadow even one world lamp completely.
-// 0 = shadow every light, exact CoC/1.0/x86 parity, and the default: shipping 1 in 1.3.2
+// 0 = shadow every light, exact CoC/1.0/x86 parity: shipping 1 in 1.3.2
 // dropped every lamp shadow but the nearest face (bar arena went shadowless past a few
-// meters) and let NPC headlamps shine through their own wearer's skull. The budget stays as
-// an opt-in runtime cvar for weak machines that prefer frame rate over lamp shadows.
-int ps_r__light_shadow_budget = 0;
+// meters) and let NPC headlamps shine through their own wearer's skull. The presets
+// below the highest have a budget.
+int ps_r__light_shadow_budget{};
 // The lamps' static casters kept between frames (da_smap_cache.cpp): no change to the picture, so on everywhere.
-int ps_r__light_shadow_cache = 1;
+int ps_r__light_shadow_cache{};
 // GTAO's slices (the preset's tier), its temporal pass and that pass's blend toward the frame (gtao_temporal.ps).
-int ps_r__gtao_slices = 3;
-int ps_r__gtao_half = 0; // the raw pass for every other pixel each way
-int ps_r__gtao_temporal = 1;
-float ps_r__gtao_blend = 0.12f;
+int ps_r__gtao_slices{};
+int ps_r__gtao_half{}; // the raw pass for every other pixel each way
+int ps_r__gtao_temporal{};
+float ps_r__gtao_blend{};
 // The local lights' inverse-square falloff (da_light_falloff.h), look constants: its share, core and gain.
-float ps_r__light_falloff = 1.f;
+float ps_r__light_falloff{};
 // The decals' normal and gloss (da_decal_surface.ps), look constants: on, the bump of their coverage, the gloss of blood and
 // of the rest.
-int ps_r__wmark_gbuf = 1;
-float ps_r__wmark_bump = 3.f;
-float ps_r__wmark_gloss_blood = 0.03f;
-float ps_r__wmark_gloss = 0.f;
-float ps_r__light_falloff_core = 4.f;
-float ps_r__light_falloff_gain = 1.7f;
+int ps_r__wmark_gbuf{};
+float ps_r__wmark_bump{};
+float ps_r__wmark_gloss_blood{};
+float ps_r__wmark_gloss{};
+float ps_r__light_falloff_core{};
+float ps_r__light_falloff_gain{};
 // Detail objects (grass) in local light shadow maps: an upstream extra the reference never
-// drew, and on grassy levels the single biggest per-face cost. It follows the quality preset
-// (High and Maximum turn it on, see CCC_Preset) and still needs the grass shadow option
-// (r2_sun_details high) like every other grass shadow. Opt-in at runtime for the rest.
-int ps_r__light_details = 0;
+// drew, and on grassy levels the single biggest per-face cost. It still needs the grass shadow
+// option (r2_sun_details high) like every other grass shadow.
+int ps_r__light_details{};
 int ps_r__light_dyn_shared = 1;
 // Self-shadowing of the first-person hands and item: their own geometry shades them instead
 // of the whole model taking one flat sun value. It uses a small dedicated map rather than a
 // world cascade, so the weapon never drops a second shadow on the ground next to the one the
-// actor's body and the item's world model already cast. Maximum preset only (see CCC_Preset).
-int ps_r__hud_shadow = 0;
-int ps_r__actor_shadow = 0;
+// actor's body and the item's world model already cast.
+int ps_r__hud_shadow{};
+int ps_r__actor_shadow{};
 // Cloud deck tier (da_clouds.h): 0/1 flat deck, 2 volumetric 6 steps, 3 volumetric 12 steps.
-int ps_r__clouds_quality = 1;
+int ps_r__clouds_quality{};
 int ps_r__clouds_debug = 0; // 0 off, 1 the deck transmittance, 2 its raw colour, 3 the reprojection offset
 float ps_r__clouds_temporal = 0.85f; // share of the previous frame kept by the march (0 = none)
 // r__clouds_quality: pin the tier for tuning and QA; -1 follows the preset.
@@ -255,13 +259,12 @@ float ps_r__hud_shadow_slope_bias = 0.003f;
 // The sun map covers tens of metres at one resolution, so anything thinner than a texel -
 // a grass blade at its root - never reaches it and floats above the ground. A short ray
 // marched through the depth buffer toward the sun catches exactly that scale. The strength
-// follows the quality preset (see xrRender_sync_preset_derived: on from High); the console
-// command overrides it for the session only. Ported from the sibling engine, d13e266;
+// follows the quality preset; the console command overrides it for the session only. Ported from the sibling engine, d13e266;
 // length/thickness/steps are its in-game tuned values.
-float ps_r__sss = 0.f;
+float ps_r__sss{};
 float ps_r__sss_len = 0.35f;
 float ps_r__sss_thick = 0.5f;
-float ps_r__sss_steps = 8.f;
+float ps_r__sss_steps{};
 // Haze (ported from the sibling engine, d56f2a2). The stock fog paints one flat colour over
 // the whole frame - the "grey curtain" at the map border, where a far hill and the sky above
 // it get the same fill. The haze takes its colour from the sky cubemaps along the (horizon-
@@ -293,36 +296,36 @@ float ps_r__tonemap_white = 1.7f;
 // detail, greens being what oversaturates first; the AgX-style "punchy" adjustments raise
 // contrast a little after the desaturation. Part of the look: the preset sync re-applies
 // them on every start, the console changes them for the session.
-float ps_r__grade_sat = 0.9f;
-float ps_r__grade_green = 0.8f;
-float ps_r__grade_olive = 0.3f;
-float ps_r__grade_contrast = 1.05f;
+float ps_r__grade_sat{};
+float ps_r__grade_green{};
+float ps_r__grade_olive{};
+float ps_r__grade_contrast{};
 // The bloom pyramid (r4_rendertarget_phase_da_bloom.cpp): its share of the frame at the menu's bloom slider at its
 // default (r2_ls_bloom_kernel_scale 0.7, which scales it), the exposed brightness where it starts and the width over
 // which it reaches full weight. Look constants, re-applied by the preset sync.
-float ps_r__bloom = 0.3f;
-float ps_r__bloom_threshold = 0.5f;
-float ps_r__bloom_knee = 0.5f;
+float ps_r__bloom{};
+float ps_r__bloom_threshold{};
+float ps_r__bloom_knee{};
 // The local exposure (r4_rendertarget_phase_da_local_exposure.cpp): the share of its full strength, by the preset.
-float ps_r__local_exposure = 1.f;
+float ps_r__local_exposure{};
 // Rain on things, by the preset: 0 the full-screen wet layer alone, 1 characters and gear wet by their own exposure to
 // the rain, with drops on them (da_wet_model.h), 2 the streaks and the damp of walls (da_wet_walls.h) and the narrow
 // glint of a water film (da_wet_glint.h) too.
-int ps_r__wet_detail = 2;
+int ps_r__wet_detail{};
 // Motion blur (r4_rendertarget_phase_da_mblur.cpp): the option, a matter of taste that no preset touches, and the
 // share of a frame's motion it spans (a 180-degree shutter), a look constant.
 int ps_r__mblur = 0;
-float ps_r__mblur_shutter = 0.5f;
+float ps_r__mblur_shutter{};
 // The sunlit air (r4_rendertarget_phase_froxels.cpp): its density against the weather's shaft strength, a look constant.
-float ps_r__froxel_strength = 1.f;
+float ps_r__froxel_strength{};
 // The player's torch beam in the froxel volume, a look constant (0: none).
-float ps_r__froxel_torch = 1.f;
+float ps_r__froxel_torch{};
 // The GGX specular of the stock materials (lmodel.h), look constants: on, f0 per unit of gloss and its ceiling,
 // smoothness per unit of gloss.
-int ps_r__spec_ggx = 1;
+int ps_r__spec_ggx{};
 // Lit particles (da_particle_light.cpp), a look constant: 1 on, 0 the stock unlit ones; QA: 2 the light itself, 3 the
 // flipbooks' blend.
-int ps_r__particle_light = 1;
+int ps_r__particle_light{};
 // The screen-space glossy reflections (r4_rendertarget_phase_ssr.cpp), a preset feature: 0 off, 1 Low (12 steps a
 // ray), 2 High (20).
 int ps_r__ssr = 2;
@@ -331,19 +334,19 @@ int ps_r__ssr = 2;
 // tile before its lanes read anything. A hidden one grows only its shadow casters. A session knob for QA, never saved:
 // user.ltx kept the old r__grass_hom 1.
 int ps_r__grass_occlusion = 7;
-float ps_r__spec_f0 = 0.8f;
-float ps_r__spec_f0_max = 0.16f;
-float ps_r__spec_smooth = 3.f;
+float ps_r__spec_f0{};
+float ps_r__spec_f0_max{};
+float ps_r__spec_smooth{};
 // The hue of the base colour a stock material's reflection takes per unit of its texture's metal slices (da_pbr.h), a
 // look constant.
-float ps_r__pbr_metal = 0.5f;
-// Middle/far sun cascade reuse TTL in ms, 0 = rebuild every frame (default). The cascade
+float ps_r__pbr_metal{};
+// Middle/far sun cascade reuse TTL in ms, 0 = rebuild every frame. The cascade
 // volume is fitted to the camera frustum, but cache validity never checks the view direction,
 // so any turn or walk applies sun light through a stale volume: the newly revealed part of
 // the frame stays black until the next rebuild. Proven by an A/B accumulator probe on the
 // light_test save (with 100 ms the frame goes half-dark right after a turn; with 0 it never
 // does). The reference project ships 100 ms, but on our content the hole is plainly visible.
-int ps_r__sun_cache_ms = 0;
+int ps_r__sun_cache_ms{};
 
 float ps_r__Detail_l_ambient = 0.9f;
 float ps_r__Detail_l_aniso = 0.25f;
@@ -361,7 +364,7 @@ float ps_r__GLOD_ssa_start = 256.f;
 float ps_r__GLOD_ssa_end = 64.f;
 float ps_r__LOD = 0.75f;
 // Seconds a visual takes to appear or vanish at its draw distance, dithered (r__dsgraph_build.cpp); 0 = a pop.
-float ps_r__fade_time = 0.35f;
+float ps_r__fade_time{};
 // QA: a share forced on every visual of the main view (0 = off), and frames left to log the fade's counters.
 float ps_r__fade_qa = 0.f;
 int ps_r__fade_stats = 0;
@@ -377,7 +380,7 @@ float ps_r__vegDISCARD = 0.5f;
 // height and past 70% it drops below a pixel and is discarded by area - "no grass far away".
 // Those blades are already paid for (cache, visibility, matrices); this only shows them.
 // Preset-derived: the extra fill has a real cost (their measure: +69% pixels = -5 FPS).
-float ps_r__grass_fade_start = 0.f;
+float ps_r__grass_fade_start{};
 // A screenshot of the finished 3D frame every N frames (0 = off): how the QA rig, which runs
 // on a hidden desktop nobody can see, hands back pictures. Never persisted.
 int ps_r__screenshot_every = 0;
@@ -385,15 +388,14 @@ int ps_r__screenshot_every = 0;
 // blade smaller in every direction until it is discarded by area and the ground bares out;
 // height-only lays the tuft flat while its footprint keeps covering the soil - reads as a
 // carpet to the very edge and is cheaper (tall stems cost vertical pixels). Preset-derived.
-float ps_r__grass_fade_flat = 0.f;
+float ps_r__grass_fade_flat{};
 // Grass shadow distance, metres from the camera. Stock fed ALL visible grass (300 m at
 // radius 299) into the 20 m near sun cascade and let the GPU cull it after vertex work -
 // the sibling measured sun_smap 5.05 ms -> 2.42 ms with near-only grass.
-int ps_r__grass_shadow_dist = 40;
+int ps_r__grass_shadow_dist{};
 // Alpha-test threshold for foliage/lod (da_aref_u uniform), 0..255. 128 = the historical
-// baked literal; the preset ladder lowers it on top tiers (denser leaf silhouettes) and
-// raises it on low tiers (fewer shaded foliage pixels).
-int ps_r__aref_quality = 128;
+// baked literal; lower is a denser leaf silhouette, higher has fewer shaded foliage pixels.
+int ps_r__aref_quality{};
 // SMAA 1x in the FXAA slot of phase_combine (see phase_smaa): morphological AA over the
 // scene's linear frame, three fullscreen passes + two RGBA8 targets. Follows r__aa; the
 // console command overrides for the session only and supersedes r2_fxaa while on.
@@ -406,9 +408,7 @@ int ps_r__taa = 0;
 int ps_r__motion_vectors = 0;
 // Anti-aliasing is the player's own setting since 1.5.0, no longer a step of the quality preset:
 // the persisted choice the three runtime switches above follow (xrRender_apply_aa). An upscaler
-// replaces it while one runs. Until a user.ltx carries it, it is what the player's preset gave
-// (FXAA on Minimum/Low, SMAA on Default/High, SMAA + TAA on Extreme) - SMAA on a fresh install,
-// whose preset is Default.
+// replaces it while one runs. Until a user.ltx carries it, it is what the player's preset gives.
 constexpr u32 da_aa_unset = u32(-1);
 u32 ps_r__aa = da_aa_unset;
 const xr_token qaa_token[] =
@@ -512,7 +512,7 @@ const xr_token qlow_latency_token[] =
 float ps_r__upscale_sharpness = 0.3f;
 
 // Variable rate shading
-int ps_r__vrs = 0;
+int ps_r__vrs{};
 int ps_r__vrs_override = -1;
 float ps_r__vrs_threshold = 1.f;
 int ps_r__vrs_force = 0;
@@ -600,26 +600,26 @@ float ps_r__grass_tint_base = 1.f;
 // Rain puddles (G-buffer half in deffer_impl_flat.ps, reflections in da_puddle_refl.ps).
 // The wetness itself is worked over the level by the engine (env/GroundWater.h), and its settings
 // (r__puddles_buildup, _dry, _force) are kept there.
-int ps_r__puddles = 1;
+int ps_r__puddles{};
 // Puddle look. These are look constants, not quality tiers: the preset sync re-applies them
 // on every start, so a user.ltx line from an earlier build (size 0.8, dark 1.0, reflection
 // 1.5, fresnel floor 0.1, sky 0.15 - a bright overcast noon turned every puddle into a sheet
 // of white) cannot pin them; the console changes them for the session.
-float ps_r__puddles_size = 0.60f; // surface share under water at full wetness
+float ps_r__puddles_size{}; // surface share under water at full wetness
 float ps_r__puddles_gloss = 1.00f;
-float ps_r__puddles_dark = 0.65f; // soil under water is darker than dry soil; the gloss alone read as snow under a bright sky
+float ps_r__puddles_dark{}; // soil under water is darker than dry soil; the gloss alone read as snow under a bright sky
 float ps_r__puddles_damp = 0.10f; // wet-ground gloss, wider and weaker than puddles
 float ps_r__puddles_ripple = 1.f;
 int ps_r__puddles_debug = 0;
-int ps_r__puddles_dist = 20; // metres, puddles fade out on the last quarter; rides the preset
-int ps_r__puddles_gbuf = 0; // 1 = flat water normal in the G-buffer: one sun highlight over a whole puddle at noon; 0 = ground normal, glint in the reflection pass
+int ps_r__puddles_dist{}; // metres, puddles fade out on the last quarter; rides the preset
+int ps_r__puddles_gbuf{}; // 1 = flat water normal in the G-buffer: one sun highlight over a whole puddle at noon; 0 = ground normal, glint in the reflection pass
 float ps_r__puddles_edge = 0.3f; // edge hardness, tuned with the straight-up water normal
 float ps_r__puddles_rim = 0.72f; // dark soaked-soil rim around water
 float ps_r__puddles_rim_width = 0.22f;
-int ps_r__puddles_refl = 1; // 0 = none, 1 = sky only (no ray), 2 = world ray-march; rides the preset
-float ps_r__puddles_refl_power = 1.0f; // the reflection is what the fresnel says it is
-float ps_r__puddles_facing = 0.03f; // Schlick F0 of water is 0.02; the lift keeps a top-down puddle from going black
-float ps_r__puddles_sky = 1.0f; // a ray that finds no geometry sees the sky: full share, the fresnel does the rest
+int ps_r__puddles_refl{}; // 0 = none, 1 = sky only (no ray), 2 = world ray-march; rides the preset
+float ps_r__puddles_refl_power{}; // the reflection is what the fresnel says it is
+float ps_r__puddles_facing{}; // Schlick F0 of water is 0.02; the lift keeps a top-down puddle from going black
+float ps_r__puddles_sky{}; // a ray that finds no geometry sees the sky: full share, the fresnel does the rest
 // Steep parallax (POM) family, sibling's in-game tuned values. The stock numbers were
 // hardcoded in sload.h (25/5 samples, 0.013 depth, 8..12 m fade).
 float ps_r__parallax_start = 8.f; // metres: full-strength relief up to here
@@ -640,10 +640,11 @@ int ps_r__parallax_debug = 0;
 // Distance (metres from camera) where the far sun shadow has fully dissolved into light.
 // Replaces the stock map-edge fade whose border MOVES with every camera turn (the
 // travelling shadow "wedge"). The preset puts it at 7/8 of the far cascade box, before its edge.
-float ps_r__sun_shadow_fade = 140.f;
-// The middle and far sun cascade boxes, metres; the near one stays at 20. The preset's.
-float ps_r__sun_cascade_mid = 40.f;
-float ps_r__sun_cascade_far = 160.f;
+float ps_r__sun_shadow_fade{};
+// The boxes of the sun's cascades, metres. What draws or asks for a cascade takes its box from da_sun_cascade_size.
+float ps_r__sun_cascade_near{};
+float ps_r__sun_cascade_mid{};
+float ps_r__sun_cascade_far{};
 // The seam between two sun cascades: the outer share of a map's square over which its light goes over into the next
 // map's (r3\da_sun_seam.h; 0 a hard seam).
 float ps_r__sun_cascade_blend = 0.2f;
@@ -675,7 +676,7 @@ float ps_r__foliage_gloss = 0.f;
 // Foliage saturation multiplier (Vibrance() in the shader is a plain lerp from luminance):
 // 1 = the texture as is. The sibling's 1.6 was tuned for the old, dull foliage textures;
 // the HD set carries its own saturation and 1.6 on top read as plastic greens.
-float ps_r__foliage_vibrance = 1.1f;
+float ps_r__foliage_vibrance{};
 // Bleached branches: damp bright-AND-colourless in foliage albedo. Found with their light
 // probe: the whiteness survives with specular fully off, i.e. it lives in the albedo itself.
 float ps_r__foliage_debleach = 0.6f;
@@ -685,7 +686,7 @@ float ps_r__foliage_debleach = 0.6f;
 // recover what the small bake texture ate; 1/1/1 = stock. Sibling's in-game tuned values.
 float ps_r__lod_hemi = 2.f;
 // Impostor saturation follows the crown: 2.0 matched crowns at vibrance 1.6, 1.4 at 1.1.
-float ps_r__lod_sat = 1.4f;
+float ps_r__lod_sat{};
 float ps_r__lod_bright = 1.f;
 float ps_r__ssaDONTSORT = 32.f; // RO
 float ps_r__ssaHZBvsTEX = 96.f; // RO
@@ -715,7 +716,6 @@ Flags32 ps_r2_ls_flags = {R2FLAG_SUN | R3FLAG_DYN_WET_SURF | R2FLAG_DETAIL_BUMP 
 Flags32 ps_r2_ls_flags_ext = {R2FLAGEXT_ENABLE_TESSELLATION | R3FLAGEXT_SSR_JITTER};
 
 float ps_r2_df_parallax_h = 0.02f;
-float ps_r2_df_parallax_range = 75.f;
 float ps_r2_tonemap_middlegray = 1.f;
 float ps_r2_tonemap_adaptation = 1.f;
 float ps_r2_tonemap_low_lum = 0.0001f;
@@ -735,7 +735,6 @@ float ps_r__smap_slope_bias = 2.0f;
 int ps_r__smap_depth_bias = 1;
 float ps_r2_ls_squality = 1.0f; // 1.00f
 float ps_r2_sun_tsm_bias = -0.2f;
-float ps_r2_sun_near = 20.f; // 12.0f
 float ps_r2_sun_depth_far_scale = 1.00000f; // 1.00001f
 float ps_r2_sun_depth_near_scale = 1.0000f; // 1.00001f
 float ps_r2_sun_lumscale = 1.0f; // 1.0f
@@ -771,13 +770,10 @@ int ps_r2_vignette = 0;
 BOOL ps_r2_filmgrain = FALSE;
 // The visor's dirt glowing round bright light. Not an option: it is on whenever a mask is up
 // (phase_combine gates it on the glass), and this only turns it off for the session.
-int ps_r2_lensdirt = 1;
-// Droplets on the visor. It is a user-facing checkbox (configs\ui\ui_mm_opt*.xml,
-// check_lenswater), so the preset only moves it when the player applies a preset - but the
-// stock default of 0 meant USE_LENS_WATER was not even compiled and every driver of it, the
-// actor's surfacing accumulator included, wrote into a dead float. The default is the Default
-// preset's rung.
-int ps_r2_lenswater = 1;
+int ps_r2_lensdirt{};
+// Droplets on the visor. With 0 USE_LENS_WATER is not even compiled, and every driver of it, the actor's surfacing
+// accumulator included, writes into a float nothing reads.
+int ps_r2_lenswater{};
 float ps_r2_aberration = 0.f;
 float ps_r2_vibrance = 0.f;
 float ps_r2_lensdirt_value = 0.f;
@@ -799,11 +795,11 @@ float ps_r2_lens_var_w = 0.f;
 BOOL ps_detail_scale_on_fade = FALSE;
 
 float ps_r3_dyn_wet_surf_near = 5.f; // 10.0f
-float ps_r3_dyn_wet_surf_far = 20.f; // 30.0f
-int ps_r3_dyn_wet_surf_sm_res = 256; // 256
+float ps_r3_dyn_wet_surf_far{}; // 30.0f
+int ps_r3_dyn_wet_surf_sm_res{}; // 256
 
 u32 ps_steep_parallax = 0;
-int ps_r__detail_radius = 49;
+int ps_r__detail_radius{};
 
 u32 dm_size = 24;
 u32 dm_cache1_line = 12; //dm_size*2/dm_cache1_count
@@ -816,7 +812,7 @@ u32 dm_current_cache_line = 49; //dm_current_size+1+dm_current_size
 u32 dm_current_cache_size = 2401; //dm_current_cache_line*dm_current_cache_line
 float dm_current_fade = 47.5; //float(2*dm_current_size)-.5f;
 
-float ps_current_detail_density = 0.6f;
+float ps_current_detail_density{};
 float ps_current_detail_height = 1.f;
 
 int ps_r2_mt_calculate = 1;
@@ -843,7 +839,7 @@ public:
         dm_current_fade = float(2 * dm_current_size) - .5f;
     }
 
-    CCC_detail_radius(LPCSTR N, int* V, int _min = 0, int _max = 999) : CCC_Integer(N, V, _min, _max) {};
+    CCC_detail_radius(LPCSTR N, int* V, int _min = 0, int _max = 999) : CCC_Integer(N, V, _min, _max) { apply(); }
 
     void Execute(LPCSTR args) override
     {
@@ -851,36 +847,9 @@ public:
         apply();
     }
 
-    void GetStatus(TStatus& S) override
-    {
-        CCC_Integer::GetStatus(S);
-    }
+    void Save(IWriter*) override {}
 };
 //-AVO
-
-// Runtime-only experiment control: never persisted, so the parity default survives restarts.
-class CCC_RuntimeInteger final : public CCC_Integer
-{
-public:
-    CCC_RuntimeInteger(pcstr name, int* target, int minimum, int maximum)
-        : CCC_Integer(name, target, minimum, maximum)
-    {
-    }
-
-    void Save(IWriter*) override {}
-};
-
-// Same for the look knobs: a session override, never a user.ltx line the look has to fight.
-class CCC_RuntimeFloat final : public CCC_Float
-{
-public:
-    CCC_RuntimeFloat(pcstr name, float* target, float minimum, float maximum)
-        : CCC_Float(name, target, minimum, maximum)
-    {
-    }
-
-    void Save(IWriter*) override {}
-};
 
 // r__aa: the persisted choice, applied to the passes at once (they switch live).
 class CCC_AA final : public CCC_Token
@@ -1076,6 +1045,7 @@ public:
         apply();
     }
 };
+using CCC_tf_MipBiasAlias = CCC_Alias<CCC_tf_MipBias>;
 class CCC_R2GM : public CCC_Float
 {
 public:
@@ -1177,93 +1147,121 @@ public:
         }
         CCC_Token::Execute(args);
     }
+    void Save(IWriter*) override {}
 };
 
 //-----------------------------------------------------------------------
 constexpr u32 kPresetTiers = 5;
-// A setting's values, Minimum to Extreme.
-struct PresetRow
+// A setting of the presets: its line in configs\engine\quality_presets.ltx and the variable it gives.
+struct PresetSetting
 {
+    pcstr key;
     std::variant<int*, u32*, float*> setting;
-    float at[kPresetTiers];
+
+    void Set(float value) const
+    {
+        std::visit([value](auto* place) { *place = std::remove_pointer_t<decltype(place)>(value); }, setting);
+    }
 };
-// The ladder (docs/dead-air/VULKAN_RENDERER.md, "Quality presets"): what a tier pays for with the GPU's time and memory.
-// What costs nothing is not here. The settings of the stock presets stand in rspec_*.ltx, the columns of the grass, the
-// plants, the snow, the prints and the texture streaming in their modules.
-static const PresetRow kPresetLadder[] = {
-    // ---- The sun. The reach is the far box, faded from 7/8 of it. The middle box is exactly as far as grass casts: in
-    // the far map a texel is a third of a metre at 2048 and a blade a few centimetres, so its shadow there switched on and off
-    // with the wind. A 4096 map cost 2.9 ms at 1080p, the longer boxes 0.1.
-    {&ps_r2_smapsize, {1024, 1024, 1536, 2048, 3072}},
-    {&ps_r__sun_cascade_mid, {40, 50, 60, 75, 95}},
-    {&ps_r__grass_shadow_dist, {40, 50, 60, 75, 95}},
-    {&ps_r__sun_cascade_far, {160, 200, 240, 300, 360}},
-    // The milliseconds the middle and the far map are kept; the near one is drawn every frame.
-    {&ps_r__sun_cache_ms, {50, 33, 0, 0, 0}},
-    // Contact shadows: a depth ray a lit pixel of the near pass. At full strength their steps show; twice the steps
-    // halve the rough edge.
-    {&ps_r__sss, {0, 0, 0, 0.6f, 0.7f}},
-    {&ps_r__sss_steps, {8, 8, 8, 8, 16}},
-    // The first-person hands and item drawn once more into a map of their own; the player's body in every shadow map.
-    {&ps_r__hud_shadow, {0, 0, 0, 0, 1}},
-    {&ps_r__actor_shadow, {0, 1, 1, 1, 1}},
-
-    // ---- The lights: how many faces of them keep their shadows in a frame (0: all), and grass in their maps.
-    {&ps_r__light_shadow_budget, {4, 16, 32, 48, 0}},
-    {&ps_r__light_details, {0, 0, 0, 1, 1}},
-
-    // ---- Ambient occlusion: its slices, gathered over the frames, and the pass at half the picture's size.
-    {&ps_r__gtao_half, {1, 0, 0, 0, 0}},
-    {&ps_r__gtao_slices, {2, 1, 2, 2, 3}},
-
-    // ---- The scene: what is dropped by its distance, the voxel terrain's levels, the foliage's alpha test (lower is
-    // denser).
-    {&ps_r_optimize_static, {geometry_optimization_medium, geometry_optimization_low, geometry_optimization_off,
-                                geometry_optimization_off, geometry_optimization_off}},
-    {&ps_r__voxel_detail, {1, 1, 1.25f, 1.5f, 2}},
-    {&ps_r__aref_quality, {180, 160, 128, 110, 100}},
-    // The stock grass cards: where they begin to shrink and how much of it is their height alone.
-    {&ps_r__grass_fade_start, {0, 0.5f, 0.7f, 0.95f, 0.95f}},
-    {&ps_r__grass_fade_flat, {0, 0, 0, 0.5f, 0.5f}},
-    // Spent cases and pieces of broken things that lie about at once: past the count the farthest resting one goes.
-    {&ps_shells_max, {32, 64, 128, 192, 256}},
-    {&ps_debris_max, {48, 96, 160, 256, 384}},
-
-    // ---- The sky and the air: a flat deck, one lit by the sun, the volumetric slab of 14 and 24 steps. The shafts in
-    // screen space are five passes over the whole picture.
-    {&ps_r__clouds_quality, {0, 1, 1, 2, 3}},
-    {&ps_r2_sss_enable, {0, 0, 0, 1, 1}},
-
-    // ---- Water. The reflection's tier is its distance - the cubemap alone, 150, 250, 350 and 500 m -, the samples
-    // follow it. Of the waves' rows the last are the short ones: texture, not silhouette.
-    {&ps_r_water_reflection, {0, 1, 2, 3, 4}},
-    {&ps_r__water_waves, {2, 4, 6, 8, 8}},
-    // The side of the ripples' grid over 32 m (a power of two), made with the renderer.
-    {&ps_r__water_ripple, {256, 256, 512, 512, 1024}},
-    // Below the surface: a tint, then its fog, its warp and the whole of it. The caustics are read again a lit pixel.
-    {&ps_r__water_underwater, {1, 2, 3, 3, 4}},
-    {&ps_r__water_caustics, {0, 0, 1, 1, 1}},
-
-    // ---- Rain. The base, splashes along the ground, lit streaks, all of it; the number of drops follows the tier in
-    // da_rain_sheet.cpp.
-    {&ps_r__rain_quality, {1, 1, 2, 3, 4}},
-    // Puddles: their edge, what they mirror (nothing, the sky, the world), and whether the rain's map fills them.
-    {&ps_r__puddles_dist, {20, 40, 60, 90, 120}},
-    {&ps_r__puddles_refl, {0, 0, 1, 2, 2}},
-    {&ps_r__puddle_fill, {0, 0, 1, 1, 1}},
-    // Wet surfaces: how far, and the side of the map of what the rain does not reach.
-    {&ps_r3_dyn_wet_surf_far, {20, 30, 45, 65, 90}},
-    {&ps_r3_dyn_wet_surf_sm_res, {512, 512, 1024, 1024, 2048}},
-    {&ps_r__wet_detail, {0, 1, 2, 2, 2}},
-    // Drops on the visor and the width of their field: a cell is 0.23 mm at 512, and a bead of a millimetre needs four.
-    {&ps_r2_lenswater, {0, 0, 1, 1, 1}},
-    {&ps_r__visor_drops, {256, 384, 512, 768, 1024}},
-
-    // ---- The picture. Variable rate shading pays where the frame is bound by its pixels and costs its rate image
-    // elsewhere (vrs.md).
-    {&ps_r__local_exposure, {0, 0, 1, 1, 1}},
-    {&ps_r__vrs, {0, 0, 0, 1, 1}},
+// The ladder (docs/dead-air/VULKAN_RENDERER.md, "Quality presets"): what a tier pays for.
+static const PresetSetting kPresetLadder[] = {
+    {"sun_map", &ps_r2_smapsize}, {"sun_middle_box", &ps_r__sun_cascade_mid}, {"sun_far_box", &ps_r__sun_cascade_far},
+    {"grass_shadow_distance", &ps_r__grass_shadow_dist}, {"sun_maps_kept", &ps_r__sun_cache_ms},
+    {"contact_shadows", &ps_r__sss}, {"contact_shadow_steps", &ps_r__sss_steps}, {"hands_shadow", &ps_r__hud_shadow},
+    {"own_body_shadow", &ps_r__actor_shadow},
+    {"lamp_shadow_faces", &ps_r__light_shadow_budget}, {"lamp_shadow_grass", &ps_r__light_details},
+    {"occlusion_half", &ps_r__gtao_half}, {"occlusion_slices", &ps_r__gtao_slices},
+    {"far_geometry_cut", &ps_r_optimize_static}, {"voxel_detail", &ps_r__voxel_detail},
+    {"foliage_alpha_test", &ps_r__aref_quality}, {"grass_card_shrink_from", &ps_r__grass_fade_start},
+    {"grass_card_flat", &ps_r__grass_fade_flat}, {"spent_cases", &ps_shells_max}, {"broken_pieces", &ps_debris_max},
+    {"clouds", &ps_r__clouds_quality}, {"screen_sun_shafts", &ps_r2_sss_enable},
+    {"water_reflection", &ps_r_water_reflection}, {"water_waves", &ps_r__water_waves},
+    {"water_ripple_grid", &ps_r__water_ripple}, {"under_water", &ps_r__water_underwater},
+    {"water_caustics", &ps_r__water_caustics},
+    {"rain", &ps_r__rain_quality}, {"puddle_distance", &ps_r__puddles_dist}, {"puddle_mirror", &ps_r__puddles_refl},
+    {"puddle_filling", &ps_r__puddle_fill}, {"wet_distance", &ps_r3_dyn_wet_surf_far},
+    {"wet_map", &ps_r3_dyn_wet_surf_sm_res}, {"wet_detail", &ps_r__wet_detail}, {"visor_water", &ps_r2_lenswater},
+    {"visor_drop_field", &ps_r__visor_drops},
+    {"local_exposure", &ps_r__local_exposure}, {"variable_rate_shading", &ps_r__vrs},
 };
+// What every preset has alike: set again with each, so that neither a line of an older user.ltx nor an experiment of the
+// session outlives the start.
+static const PresetSetting kPresetLook[] = {
+    {"sun_near_box", &ps_r__sun_cascade_near}, {"grass_density", &ps_current_detail_density},
+    {"occlusion_over_frames", &ps_r__gtao_temporal}, {"occlusion_blend", &ps_r__gtao_blend},
+    {"lamp_shadow_cache", &ps_r__light_shadow_cache}, {"lamp_falloff", &ps_r__light_falloff},
+    {"lamp_falloff_core", &ps_r__light_falloff_core}, {"lamp_falloff_gain", &ps_r__light_falloff_gain},
+    {"decal_surface", &ps_r__wmark_gbuf}, {"decal_bump", &ps_r__wmark_bump},
+    {"decal_gloss_blood", &ps_r__wmark_gloss_blood}, {"decal_gloss", &ps_r__wmark_gloss},
+    {"foliage_vibrance", &ps_r__foliage_vibrance}, {"far_tree_saturation", &ps_r__lod_sat},
+    {"saturation", &ps_r__grade_sat}, {"green", &ps_r__grade_green}, {"olive", &ps_r__grade_olive},
+    {"contrast", &ps_r__grade_contrast}, {"bloom", &ps_r__bloom}, {"bloom_threshold", &ps_r__bloom_threshold},
+    {"bloom_knee", &ps_r__bloom_knee}, {"shutter", &ps_r__mblur_shutter}, {"air_light", &ps_r__froxel_strength},
+    {"air_torch", &ps_r__froxel_torch},
+    {"stock_gloss", &ps_r__spec_ggx}, {"stock_reflectance", &ps_r__spec_f0},
+    {"stock_reflectance_most", &ps_r__spec_f0_max}, {"stock_smoothness", &ps_r__spec_smooth},
+    {"metal_hue", &ps_r__pbr_metal}, {"lit_particles", &ps_r__particle_light}, {"fade_time", &ps_r__fade_time},
+    {"puddles", &ps_r__puddles}, {"puddle_size", &ps_r__puddles_size}, {"puddle_dark", &ps_r__puddles_dark},
+    {"puddle_mirror_power", &ps_r__puddles_refl_power}, {"puddle_facing", &ps_r__puddles_facing},
+    {"puddle_sky", &ps_r__puddles_sky}, {"puddle_flat_normal", &ps_r__puddles_gbuf},
+    {"rain_length", &ps_r__rain_len}, {"rain_width", &ps_r__rain_width}, {"rain_bright", &ps_r__rain_bright},
+    {"rain_splash_bright", &ps_r__rain_splash_bright}, {"rain_radius", &ps_r__rain_radius},
+    {"rain_splash", &ps_r__rain_splash}, {"rain_splash_time", &ps_r__rain_splash_time},
+    {"rain_drops", &ps_r__rain_drops},
+    {"visor_dirt", &ps_r2_lensdirt},
+};
+
+struct PresetTiers
+{
+    std::array<std::array<float, kPresetTiers>, std::size(kPresetLadder)> ladder;
+    std::array<int, kPresetTiers> grass_radius; // by the tier of the grass's own distance
+    std::array<u32, kPresetTiers> grass_distance;
+    std::array<u32, kPresetTiers> anti_aliasing;
+
+    void Read(const Tuning::Section& in)
+    {
+        for (size_t i = 0; i < ladder.size(); ++i)
+            in(ladder[i], kPresetLadder[i].key);
+        in(grass_radius, "grass_radius");
+        in(grass_distance, "grass_distance", 0, kPresetTiers - 1);
+        in(anti_aliasing, "anti_aliasing", 0, 3);
+    }
+};
+static const Tuning::Table<PresetTiers> g_presets{"engine_quality_presets"};
+
+struct PresetLook
+{
+    std::array<float, std::size(kPresetLook)> settings;
+    float sun_fade_from;
+
+    void Read(const Tuning::Section& in)
+    {
+        for (size_t i = 0; i < settings.size(); ++i)
+            in(settings[i], kPresetLook[i].key);
+        in(sun_fade_from, "sun_fade_from", 0.f, 1.f);
+    }
+};
+static const Tuning::Table<PresetLook> g_look{"engine_quality_look"};
+
+static void take_preset(u32 tier)
+{
+    for (size_t i = 0; i < std::size(kPresetLadder); ++i)
+        kPresetLadder[i].Set(g_presets->ladder[i][tier]);
+    for (size_t i = 0; i < std::size(kPresetLook); ++i)
+        kPresetLook[i].Set(g_look->settings[i]);
+    ps_r__sun_shadow_fade = ps_r__sun_cascade_far * g_look->sun_fade_from;
+    ps_r_ssao_mode = ssao_mode_gtao;
+}
+
+// The grass by the tier of its distance. The blades follow at once, the stock detail cards at their next reload; the radius
+// goes through its command, which works out what depends on it.
+static void apply_grass_distance()
+{
+    da_grass_apply_distance(ps_r__grass_distance);
+    string32 radius;
+    xr_sprintf(radius, "r__detail_radius %d", g_presets->grass_radius[ps_r__grass_distance]);
+    Console->Execute(radius);
+}
 
 // The switches derived from the preset and the look every preset shares. None of them serialize into user.ltx: the
 // preset is their single source of truth. They are applied again whenever the renderer comes up, so a value lost or
@@ -1272,74 +1270,14 @@ void xrRender_sync_preset_derived()
 {
     if (ps_Preset >= kPresetTiers)
         return;
-    for (const PresetRow& row : kPresetLadder)
-    {
-        const float value = row.at[ps_Preset];
-        std::visit([value](auto* setting) { *setting = std::remove_pointer_t<decltype(setting)>(value); }, row.setting);
-    }
-    ps_r__sun_shadow_fade = ps_r__sun_cascade_far * 0.875f;
-
-    // The grass's radius by its own row, metres: the density is one for every tier, so a tier draws what a denser field
-    // of a shorter reach did. The blades follow at once, the stock detail cards at their next reload.
-    static constexpr int detail_radius_by_tier[] = {60, 90, 105, 133, 200};
-    if (ps_r__grass_distance > 4)
-        ps_r__grass_distance = ps_Preset;
-    const int detail_radius = detail_radius_by_tier[ps_r__grass_distance];
-    ps_current_detail_density = 0.5f;
-
-    // The look is not a quality tier: applied again here, so that neither a line of an older user.ltx nor an experiment
-    // of the session outlives the start.
-    ps_r_ssao_mode = ssao_mode_gtao;
-    ps_r__gtao_temporal = 1;
-    ps_r__gtao_blend = 0.12f;
-    ps_r__light_shadow_cache = 1;
-    ps_r__light_falloff = 1.f;
-    ps_r__light_falloff_core = 4.f;
-    ps_r__light_falloff_gain = 1.7f;
-    ps_r__wmark_gbuf = 1;
-    ps_r__wmark_bump = 3.f;
-    ps_r__wmark_gloss_blood = 0.03f;
-    ps_r__wmark_gloss = 0.f;
-    ps_r__foliage_vibrance = 1.1f;
-    ps_r__lod_sat = 1.4f;
-    ps_r__grade_sat = 0.9f;
-    ps_r__grade_green = 0.8f;
-    ps_r__grade_olive = 0.3f;
-    ps_r__grade_contrast = 1.05f;
-    ps_r__bloom = 0.3f;
-    ps_r__bloom_threshold = 0.5f;
-    ps_r__bloom_knee = 0.5f;
-    ps_r__mblur_shutter = 0.5f;
-    ps_r__froxel_strength = 1.f;
-    ps_r__froxel_torch = 1.f;
-    ps_r__spec_ggx = 1;
-    ps_r__particle_light = 1;
-    ps_r__spec_f0 = 0.8f;
-    ps_r__spec_f0_max = 0.16f;
-    ps_r__spec_smooth = 3.f;
-    ps_r__pbr_metal = 0.5f;
-    ps_r__fade_time = 0.35f;
-    ps_r__puddles = 1;
-    ps_r__puddles_size = 0.60f;
-    ps_r__puddles_dark = 0.65f;
-    ps_r__puddles_refl_power = 1.0f;
-    ps_r__puddles_facing = 0.03f;
-    ps_r__puddles_sky = 1.0f;
-    ps_r__puddles_gbuf = 0;
-    ps_r__rain_len = 2.0f;
-    ps_r__rain_width = 0.20f;
-    ps_r__rain_bright = 2.2f;
-    ps_r__rain_splash_bright = 0.9f;
-    ps_r__rain_radius = 14.0f;
-    ps_r__rain_splash = 1.0f;
-    ps_r__rain_splash_time = 0.10f;
-    ps_r__rain_drops = 6000;
-    ps_r2_lensdirt = 1;
+    take_preset(ps_Preset);
+    if (ps_r__grass_distance >= kPresetTiers)
+        ps_r__grass_distance = g_presets->grass_distance[ps_Preset];
     // Anti-aliasing is the player's: the passes go back on r__aa after an override of the console.
     xrRender_apply_aa();
 
     da_grass_apply_preset(ps_Preset);
-    da_grass_apply_distance(ps_r__grass_distance);
+    apply_grass_distance();
     da_snow_apply_preset(ps_Preset);
     da_prints_apply_preset(ps_Preset);
     da_veg_apply_preset(ps_Preset);
@@ -1347,16 +1285,11 @@ void xrRender_sync_preset_derived()
 
     // Every report about something that ends too close is answered by these numbers.
     const int vrs_mode = da_vrs_preset_mode();
-    Msg("* [preset] %u: sun shadows=%.0f m (cascades 20/%.0f/%.0f, map %u), grass_shadow=%d m, grass=%d m, "
+    Msg("* [preset] %u: sun shadows=%.0f m (cascades %.0f/%.0f/%.0f, map %u), grass_shadow=%d m, grass=%d m, "
         "grass distance=%u, refl_tier=%u, puddles=%d m, wet=%.0f m, vrs=%d",
-        ps_Preset, ps_r__sun_shadow_fade, ps_r__sun_cascade_mid, ps_r__sun_cascade_far, ps_r2_smapsize,
-        ps_r__grass_shadow_dist, detail_radius, ps_r__grass_distance, ps_r_water_reflection,
+        ps_Preset, ps_r__sun_shadow_fade, da_sun_cascade_size(0), da_sun_cascade_size(1), da_sun_cascade_size(2),
+        ps_r2_smapsize, ps_r__grass_shadow_dist, ps_r__detail_radius, ps_r__grass_distance, ps_r_water_reflection,
         ps_r__puddles_dist, ps_r3_dyn_wet_surf_far, vrs_mode);
-    // Radius goes through the console command so dm_current_size/dm_fade recompute exactly
-    // the way a manual r__detail_radius change does.
-    string32 radius_cmd;
-    xr_sprintf(radius_cmd, "r__detail_radius %d", detail_radius);
-    Console->Execute(radius_cmd);
 
     // QA hook: an optional appdata\qa_autoexec.ltx executes after the derived switches. A measurement runs
     // headless and user.ltx executes before the renderer is created, so what it sets of the ladder does not stay.
@@ -1400,9 +1333,20 @@ static void remember_preset(pcstr path)
 
 // What every preset has alike, before its file, which may say otherwise: a line of an older user.ltx does not stay - the
 // three lower presets once switched the sun off.
-static constexpr pcstr kEveryPreset[] = {"r2_sun on", "r2_sun_near 30", "r2_sun_tsm_bias -0.01", "r2_gi off",
-    "r2_exp_donttest_shad off", "r2_dof -0.4,1.4,500", "r2_dof_far 800", "r2_dof_kernel 2", "r2_dof_sky 100",
-    "r__dtex_range 175"};
+static constexpr pcstr kEveryPreset[] = {"r2_sun", "r2_sun_tsm_bias", "r2_gi", "r2_exp_donttest_shad", "r2_dof",
+    "r2_dof_far", "r2_dof_kernel", "r2_dof_sky", "r__dtex_range"};
+
+struct EveryPreset
+{
+    std::array<shared_str, std::size(kEveryPreset)> settings;
+
+    void Read(const Tuning::Section& in)
+    {
+        for (size_t i = 0; i < std::size(kEveryPreset); ++i)
+            in(settings[i], kEveryPreset[i]);
+    }
+};
+static const Tuning::Table<EveryPreset> g_every_preset{"engine_quality_every"};
 
 // The preset's file plus the derived switches: everything the quality tier decides, in the order
 // that leaves the switches in charge of whatever the file carries.
@@ -1421,8 +1365,12 @@ void xrRender_apply_preset()
     }
     FS.update_path(cfg, "$game_config$", cfg);
 
-    for (const pcstr line : kEveryPreset)
+    for (size_t i = 0; i < std::size(kEveryPreset); ++i)
+    {
+        string256 line;
+        xr_sprintf(line, "%s %s", kEveryPreset[i], g_every_preset->settings[i].c_str());
         Console->Execute(line);
+    }
     string_path cmd;
     strconcat(sizeof(cmd), cmd, "cfg_load", " ", cfg);
     Console->Execute(cmd);
@@ -1435,10 +1383,7 @@ void xrRender_apply_preset()
 void xrRender_apply_aa()
 {
     if (ps_r__aa > 3)
-    {
-        static constexpr u32 aa_by_preset[] = {1, 1, 2, 2, 3};
-        ps_r__aa = aa_by_preset[std::min<u32>(ps_Preset, 4)];
-    }
+        ps_r__aa = g_presets->anti_aliasing[std::min(ps_Preset, kPresetTiers - 1)];
     ps_r2_fxaa = ps_r__aa == 1 ? 1 : 0;
     ps_r__smaa = ps_r__aa >= 2 ? 1 : 0;
     ps_r__taa = ps_r__aa == 3 ? 1 : 0;
@@ -1456,7 +1401,7 @@ public:
         // A new quality preset brings its own grass distance and anti-aliasing; the player may move both after.
         if (*value != before)
         {
-            ps_r__grass_distance = *value;
+            ps_r__grass_distance = da_grass_distance_unset;
             ps_r__aa = da_aa_unset;
         }
         xrRender_apply_preset();
@@ -1489,8 +1434,6 @@ public:
     void Save(IWriter*) override {}
 };
 
-// r__grass_distance: the derived switches again, which take the detail radius from it (the blades follow at once,
-// the stock detail cards at the next detail reload).
 class CCC_GrassDistance final : public CCC_Token
 {
 public:
@@ -1499,14 +1442,8 @@ public:
     void Execute(pcstr args) override
     {
         CCC_Token::Execute(args);
-        // The sync replays qa_autoexec.ltx, which may set the density itself.
-        static bool syncing = false;
-        if (*value <= 4 && !syncing)
-        {
-            syncing = true;
-            xrRender_sync_preset_derived();
-            syncing = false;
-        }
+        if (*value < kPresetTiers)
+            apply_grass_distance();
     }
 };
 
@@ -1759,6 +1696,10 @@ public:
 //-----------------------------------------------------------------------
 void xrRender_initconsole()
 {
+    // What the presets own starts as the preset has it, before a command stands over it: these are the console's defaults.
+    take_preset(ps_Preset);
+    ps_r__detail_radius = g_presets->grass_radius[g_presets->grass_distance[ps_Preset]];
+
     CMD3(CCC_Preset, "_preset", &ps_Preset, qpreset_token);
     CMD1(CCC_PresetKept, "r__preset_kept");
     CMD3(CCC_GrassDistance, "r__grass_distance", &ps_r__grass_distance, qgrass_distance_token);
@@ -1781,14 +1722,14 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeFloat, "r__fade_time", &ps_r__fade_time, 0.f, 2.f);
     CMD4(CCC_RuntimeFloat, "r__fade_qa", &ps_r__fade_qa, 0.f, 1.f);
     CMD4(CCC_RuntimeInteger, "r__fade_stats", &ps_r__fade_stats, 0, 600);
-    CMD3(CCC_Token, "r__optimize_static_geom", &ps_r_optimize_static, q_optimize_static_token);
+    CMD3(CCC_RuntimeToken, "r__optimize_static_geom", &ps_r_optimize_static, q_optimize_static_token);
 
-    CMD4(CCC_Float, "r__detail_density", &ps_current_detail_density/*&ps_r__Detail_density*/, 0.1f, 1.f);
+    CMD4(CCC_RuntimeFloat, "r__detail_density", &ps_current_detail_density/*&ps_r__Detail_density*/, 0.1f, 1.f);
     CMD4(CCC_detail_radius, "r__detail_radius", &ps_r__detail_radius, 49, 300);
     CMD4(CCC_Float, "r__detail_height", &ps_r__Detail_height, 0.1f, 2.f);
 
     CMD2(CCC_tf_Aniso, "r__tf_aniso", &ps_r__tf_Anisotropic); // {1..16}
-    CMD2(CCC_tf_MipBias, "r1_tf_mipbias", &ps_r__tf_Mipbias); // {-3 +3}
+    CMD2(CCC_tf_MipBiasAlias, "r1_tf_mipbias", &ps_r__tf_Mipbias); // {-3 +3}
     CMD2(CCC_tf_MipBias, "r2_tf_mipbias", &ps_r__tf_Mipbias); // {-3 +3}
 
     CMD1(CCC_Retired, "r__clear_models_on_unload");
@@ -1813,10 +1754,10 @@ void xrRender_initconsole()
     CMD4(CCC_Float, "r__clouds_cover", &ps_r__clouds_cover, -1.f, 1.f);
     CMD4(CCC_Float, "r__hud_shadow_normal_offset", &ps_r__hud_shadow_normal_offset, 0.f, 0.3f);
     CMD4(CCC_Float, "r__hud_shadow_slope_bias", &ps_r__hud_shadow_slope_bias, 0.f, 0.05f);
-    CMD4(CCC_Float, "r__sss", &ps_r__sss, 0.f, 1.f);
+    CMD4(CCC_RuntimeFloat, "r__sss", &ps_r__sss, 0.f, 1.f);
     CMD4(CCC_Float, "r__sss_len", &ps_r__sss_len, 0.05f, 2.f);
     CMD4(CCC_Float, "r__sss_thick", &ps_r__sss_thick, 0.05f, 3.f);
-    CMD4(CCC_Float, "r__sss_steps", &ps_r__sss_steps, 2.f, 32.f);
+    CMD4(CCC_RuntimeFloat, "r__sss_steps", &ps_r__sss_steps, 2.f, 32.f);
     CMD4(CCC_Float, "r__fog", &ps_r__fog, 0.f, 1.f);
     CMD4(CCC_Float, "r__fog_sky", &ps_r__fog_sky, 0.f, 1.f);
     CMD4(CCC_Float, "r__fog_sky_mip", &ps_r__fog_sky_mip, 0.f, 10.f);
@@ -1909,7 +1850,7 @@ void xrRender_initconsole()
     CMD1(CCC_Retired, "r2_sun_tsm");
     CMD4(CCC_RetiredFloat, "r2_sun_tsm_proj", 0.3f, .001f, 0.8f);
     CMD4(CCC_Float, "r2_sun_tsm_bias", &ps_r2_sun_tsm_bias, -0.5, +0.5);
-    CMD4(CCC_Float, "r2_sun_near", &ps_r2_sun_near, 1.f, 150.f); //AVO: extended from 50.f to 150.f
+    CMD4(CCC_RetiredFloat, "r2_sun_near", 20.f, 1.f, 150.f);
     CMD4(CCC_RetiredFloat, "r2_sun_far", 100.f, 51.f, 500.f);
     CMD4(CCC_RetiredFloat, "r2_sun_near_border", 0.75f, .5f, 1.0f);
     CMD4(CCC_Float, "r2_sun_depth_far_scale", &ps_r2_sun_depth_far_scale, 0.5, 1.5);
@@ -1949,8 +1890,8 @@ void xrRender_initconsole()
     CMD4(CCC_Float, "r2_parallax_h", &ps_r2_df_parallax_h, .0f, .5f);
 
     CMD4(CCC_Float, "r2_slight_fade", &ps_r2_slight_fade, .2f, 1.f);
-    CMD3(CCC_Token, "r2_smap_size", &ps_r2_smapsize, qsmapsize_token);
-    CMD3(CCC_Token, "r2_shadow_map_size", &ps_r2_smapsize, qsmapsize_token);
+    CMD3(CCC_RuntimeToken, "r2_smap_size", &ps_r2_smapsize, qsmapsize_token);
+    CMD3(CCC_RuntimeToken, "r2_shadow_map_size", &ps_r2_smapsize, qsmapsize_token);
 
     Fvector tw_min, tw_max;
     tw_min.set(0, 0, 0);
@@ -1982,14 +1923,14 @@ void xrRender_initconsole()
     CMD4(CCC_Integer, "r2_filmgrain", &ps_r2_filmgrain, 0, 1);
     CMD4(CCC_RetiredInteger, "r2_reflections", 0, 0, 2);
     CMD4(CCC_RuntimeInteger, "r2_lensdirt", &ps_r2_lensdirt, 0, 1);
-    CMD4(CCC_Integer, "r2_lenswater", &ps_r2_lenswater, 0, 1);
+    CMD4(CCC_RuntimeInteger, "r2_lenswater", &ps_r2_lenswater, 0, 1);
     CMD4(CCC_Float, "r2_aberration_val", &ps_r2_aberration, 0.f, 1.f);
-    CMD4(CCC_Float, "r2_aberration", &ps_r2_aberration, 0.f, 1.f);
+    CMD4(CCC_FloatAlias, "r2_aberration", &ps_r2_aberration, 0.f, 1.f);
     CMD4(CCC_Float, "r2_vibrance_val", &ps_r2_vibrance, -1.f, 1.f);
     CMD4(CCC_Float, "r2_lensdirt_val", &ps_r2_lensdirt_value, 0.f, 1.f);
     // Session override: the droplet AMOUNT is pushed every tick by the engine and by the HUD
     // script, so a config save must never catch a mid-surface value and pin it into user.ltx.
-    // The master r2_lenswater above stays persisted - it is the options checkbox.
+    // The master r2_lenswater above is the preset's.
     CMD4(CCC_RuntimeFloat, "r2_lenswater_val", &ps_r2_lenswater_value, 0.f, 1.f);
     CMD4(CCC_Float, "r2_lumasharpen", &ps_r2_lumasharpen, 0.f, 1.f);
     CMD4(CCC_Float, "r2_tmp_x", &ps_r2_temp.x, -1.f, 1.f);
@@ -2010,10 +1951,10 @@ void xrRender_initconsole()
     CMD4(CCC_Float, "r2_lens_var_w", &ps_r2_lens_var_w, -1.f, 1.f);
     CMD4(CCC_Integer, "r__detail_scale_on_fade", &ps_detail_scale_on_fade, 0, 1);
     CMD4(CCC_Float, "r__veg_discard", &ps_r__vegDISCARD, 0.2f, 16.f);
-    CMD4(CCC_Float, "r__grass_fade_start", &ps_r__grass_fade_start, 0.f, 0.95f);
-    CMD4(CCC_Float, "r__grass_fade_flat", &ps_r__grass_fade_flat, 0.f, 1.f);
-    CMD4(CCC_Integer, "r__grass_shadow_dist", &ps_r__grass_shadow_dist, 8, 150);
-    CMD4(CCC_Integer, "r__aref_quality", &ps_r__aref_quality, 64, 255);
+    CMD4(CCC_RuntimeFloat, "r__grass_fade_start", &ps_r__grass_fade_start, 0.f, 0.95f);
+    CMD4(CCC_RuntimeFloat, "r__grass_fade_flat", &ps_r__grass_fade_flat, 0.f, 1.f);
+    CMD4(CCC_RuntimeInteger, "r__grass_shadow_dist", &ps_r__grass_shadow_dist, 8, 150);
+    CMD4(CCC_RuntimeInteger, "r__aref_quality", &ps_r__aref_quality, 64, 255);
     CMD4(CCC_RuntimeInteger, "r__smaa", &ps_r__smaa, 0, 1);
     CMD4(CCC_RuntimeInteger, "r__taa", &ps_r__taa, 0, 1);
     CMD4(CCC_RuntimeInteger, "r__motion_vectors", &ps_r__motion_vectors, 0, 1);
@@ -2154,7 +2095,7 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeInteger, "r__puddles_refl", &ps_r__puddles_refl, 0, 2);
     CMD4(CCC_RuntimeFloat, "r__puddles_refl_power", &ps_r__puddles_refl_power, 0.f, 4.f);
     CMD4(CCC_RuntimeFloat, "r__puddles_facing", &ps_r__puddles_facing, 0.f, 1.f);
-    CMD4(CCC_Float, "r__puddles_sky", &ps_r__puddles_sky, 0.f, 1.f);
+    CMD4(CCC_RuntimeFloat, "r__puddles_sky", &ps_r__puddles_sky, 0.f, 1.f);
     CMD4(CCC_Float, "r__parallax_start", &ps_r__parallax_start, 0.f, 300.f);
     CMD4(CCC_Float, "r__parallax_stop", &ps_r__parallax_stop, 0.f, 300.f);
     CMD4(CCC_Float, "r__parallax_depth", &ps_r__parallax_depth, 0.f, 0.2f);
@@ -2186,7 +2127,7 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeInteger, "r2_sss_enable", &ps_r2_sss_enable, 0, 1);
     CMD4(CCC_Float, "r2_sss_intensity", &ps_r2_sss_intensity, 0.f, 2.f);
     CMD4(CCC_Float, "r2_sss_blend", &ps_r2_sss_blend, 0.01f, 1.f);
-    CMD4(CCC_Float, "r2_sss_phase0", &ps_r2_sss_phase1, 0.01f, 0.2f);
+    CMD4(CCC_FloatAlias, "r2_sss_phase0", &ps_r2_sss_phase1, 0.01f, 0.2f);
     CMD4(CCC_Float, "r2_sss_phase1", &ps_r2_sss_phase1, 0.01f, 0.2f);
     CMD4(CCC_Float, "r2_sss_phase2", &ps_r2_sss_phase2, 0.01f, 0.2f);
     CMD4(CCC_Float, "r2_sss_radius", &ps_r2_sss_radius, 0.5f, 2.f);
@@ -2199,7 +2140,7 @@ void xrRender_initconsole()
     CMD1(CCC_Retired, "r2_ssao_half_data");
     CMD1(CCC_Retired, "r2_ssao_hbao");
     CMD1(CCC_Retired, "r2_ssao_hdao");
-    CMD3(CCC_Mask, "r4_enable_tessellation", &ps_r2_ls_flags_ext, R2FLAGEXT_ENABLE_TESSELLATION); // Need restart
+    CMD3(CCC_Mask, "r4_enable_tessellation", &ps_r2_ls_flags_ext, R2FLAGEXT_ENABLE_TESSELLATION);
     CMD3(CCC_Mask, "r4_wireframe", &ps_r2_ls_flags_ext, R2FLAGEXT_WIREFRAME); // Need restart
     CMD3(CCC_Mask, "r2_steep_parallax", &ps_r2_ls_flags, R2FLAG_STEEP_PARALLAX);
     CMD3(CCC_Mask, "r2_detail_bump", &ps_r2_ls_flags, R2FLAG_DETAIL_BUMP);
@@ -2211,7 +2152,7 @@ void xrRender_initconsole()
     CMD3(CCC_Mask, "r2_soft_water", &ps_r2_ls_flags, R2FLAG_SOFT_WATER);
     CMD3(CCC_Mask, "r2_soft_particles", &ps_r2_ls_flags, R2FLAG_SOFT_PARTICLES);
 
-    CMD3(CCC_Token, "r3_water_refl", &ps_r_water_reflection, qwater_reflection_quality_token);
+    CMD3(CCC_RuntimeToken, "r3_water_refl", &ps_r_water_reflection, qwater_reflection_quality_token);
     CMD1(CCC_Retired, "r3_water_refl_half_depth");
     CMD3(CCC_Mask, "r3_water_refl_jitter", &ps_r2_ls_flags_ext, R3FLAGEXT_SSR_JITTER);
 
@@ -2223,12 +2164,12 @@ void xrRender_initconsole()
 
     CMD3(CCC_Mask, "r3_dynamic_wet_surfaces", &ps_r2_ls_flags, R3FLAG_DYN_WET_SURF);
     CMD4(CCC_Float, "r3_dynamic_wet_surfaces_near", &ps_r3_dyn_wet_surf_near, 5, 70);
-    CMD4(CCC_Float, "r3_dynamic_wet_surfaces_far", &ps_r3_dyn_wet_surf_far, 20, 100);
-    CMD4(CCC_Integer, "r3_dynamic_wet_surfaces_sm_res", &ps_r3_dyn_wet_surf_sm_res, 64, 2048);
-    CMD3(CCC_Mask, "r2_dynamic_wet_surfaces", &ps_r2_ls_flags, R3FLAG_DYN_WET_SURF);
-    CMD4(CCC_Float, "r2_dynamic_wet_surfaces_near", &ps_r3_dyn_wet_surf_near, 5, 70);
-    CMD4(CCC_Float, "r2_dynamic_wet_surfaces_far", &ps_r3_dyn_wet_surf_far, 20, 100);
-    CMD4(CCC_Integer, "r2_dynamic_wet_surfaces_sm_res", &ps_r3_dyn_wet_surf_sm_res, 64, 2048);
+    CMD4(CCC_RuntimeFloat, "r3_dynamic_wet_surfaces_far", &ps_r3_dyn_wet_surf_far, 20, 100);
+    CMD4(CCC_RuntimeInteger, "r3_dynamic_wet_surfaces_sm_res", &ps_r3_dyn_wet_surf_sm_res, 64, 2048);
+    CMD3(CCC_MaskAlias, "r2_dynamic_wet_surfaces", &ps_r2_ls_flags, R3FLAG_DYN_WET_SURF);
+    CMD4(CCC_FloatAlias, "r2_dynamic_wet_surfaces_near", &ps_r3_dyn_wet_surf_near, 5, 70);
+    CMD4(CCC_RuntimeFloat, "r2_dynamic_wet_surfaces_far", &ps_r3_dyn_wet_surf_far, 20, 100);
+    CMD4(CCC_RuntimeInteger, "r2_dynamic_wet_surfaces_sm_res", &ps_r3_dyn_wet_surf_sm_res, 64, 2048);
 
     CMD1(CCC_memory_stats, "render_memory_stats");
     CMD1(CCC_gpu_stats, "r__gpu_stats");

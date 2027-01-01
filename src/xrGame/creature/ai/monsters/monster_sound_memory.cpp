@@ -4,6 +4,25 @@
 #include "object/Entity.h"
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\beast_senses.ltx
+struct SoundWorth
+{
+    int by_kind, by_metre, by_second, by_power;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(by_kind, "by_kind");
+        in(by_metre, "by_metre");
+        in(by_second, "by_second");
+        in(by_power, "by_power");
+    }
+};
+const Tuning::Table<SoundWorth> g_sound_worth{"engine_beast_sound"};
+} // namespace
 
 #define CHECK_SOUND_TYPE(a, b, c) \
     {                             \
@@ -33,6 +52,14 @@ TSoundDangerValue SoundElem::ConvertSoundType(ESoundTypes stype)
     CHECK_SOUND_TYPE(stype, SOUND_TYPE_WORLD_OBJECT_COLLIDING, OBJECT_FALLING);
 
     return NONE_DANGEROUS_SOUND;
+}
+
+void SoundElem::CalcValue(TTime cur_time, const Fvector& cur_pos)
+{
+    const SoundWorth& worth = *g_sound_worth;
+    value = worth.by_kind * u32(NONE_DANGEROUS_SOUND - WEAPON_SHOOTING) -
+        iFloor(worth.by_metre * cur_pos.distance_to(position)) -
+        worth.by_second * iFloor(float((cur_time - time) / 1000)) + worth.by_power * iFloor(power);
 }
 
 CMonsterSoundMemory::CMonsterSoundMemory() : time_memory(0), monster(nullptr)

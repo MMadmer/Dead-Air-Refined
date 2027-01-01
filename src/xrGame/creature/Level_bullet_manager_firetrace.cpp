@@ -30,6 +30,7 @@
 #include "object/ShootingObject.h"
 #include "xrCDB/xr_area.h"
 #include "xrCore/AnyButLast.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/env/Water.h"
 #include "xrEngine/IGame_Level.h"
@@ -39,10 +40,16 @@ extern int ps_r__WallmarksOnSkeleton;
 
 namespace
 {
-// A bullet leaves its shooter alone until it has flown this far or has bounced.
-constexpr float parent_ignore_distance = 3.f;
+struct BulletOwnWay
+{
+    float length;
+
+    void Read(const Tuning::Section& in) { in(length, "own_way"); }
+};
+const Tuning::Table<BulletOwnWay> g_bullet_own_way{"engine_bullets"};
+
 // A flight that goes on from a surface looks for the next one behind this, so that it does not meet the same again.
-constexpr float contact_skin = combat::one_place;
+float contact_skin() { return combat::g_faces->one_place; }
 
 Fvector along(const Fvector& from, const Fvector& direction, float distance)
 {
@@ -82,7 +89,7 @@ bool CBulletManager::MayStrike(const collide::ray_defs& rd, IGameObject* object,
     const SObjectQuery& query = *static_cast<SObjectQuery*>(params);
     const SBullet& bullet = query.bullet;
     if (object->ID() == bullet.shot.parent_id || object->ID() == bullet.shot.weapon_id)
-        return bullet.bounced || bullet.fly_dist >= parent_ignore_distance;
+        return bullet.bounced || bullet.fly_dist >= g_bullet_own_way->length;
 
     const CEntity* entity = smart_cast<const CEntity*>(object);
     if (!entity || !entity->g_Alive())
@@ -137,7 +144,7 @@ bool CBulletManager::NearestObject(SLane& lane, const SBullet& bullet, const Fve
 
 bool CBulletManager::FirstContact(SLane& lane, SBullet& bullet, const combat::Chord& chord, SContact& contact) const
 {
-    const float skin = bullet.time == 0.f && bullet.fly_dist > 0.f ? contact_skin : 0.f;
+    const float skin = bullet.time == 0.f && bullet.fly_dist > 0.f ? contact_skin() : 0.f;
     const Fvector start = along(chord.from, chord.direction, skin);
     float range = chord.length - skin;
     if (range <= EPS)
@@ -251,8 +258,8 @@ combat::Behind CBulletManager::LookBehind(
 
     // A solid with a body in it is a room, and what the bullet struck is the skin of its wall.
     SContact body;
-    const bool room = NearestObject(lane, bullet, along(point, direction, contact_skin), direction,
-        behind.distance - contact_skin, nullptr, body);
+    const bool room = NearestObject(lane, bullet, along(point, direction, contact_skin()), direction,
+        behind.distance - contact_skin(), nullptr, body);
     return room ? combat::Behind{} : behind;
 }
 
@@ -311,7 +318,7 @@ bool CBulletManager::StrikeLevel(
         }
         else
         {
-            const float thickness = behind.kind == Kind::sheet ? combat::sheet_thickness : behind.distance;
+            const float thickness = behind.kind == Kind::sheet ? combat::g_strikes->sheet_thickness : behind.distance;
             strike.speed = _max(0.f, strike.speed - surface.density * thickness);
             if (behind.kind == Kind::barrier)
             {
@@ -376,11 +383,10 @@ void CBulletManager::FireShotmark(
         const auto& wcfg = da_water_impact_cfg();
         if (tgt && !tgt->Flags.test(SGameMtl::flDynamic) && wcfg.enabled)
         {
-            const env::WaterFrame& water = env::frame().water;
             // The season's ice: a bullet the ice stopped marks it with a star; one through ice too thin to stop it
             // holes it, and the water under it splashes without a ring (da_ice_game.h).
             const bool on_ice = da_ice_material() != u16(GAMEMTL_NONE_IDX) && target_material == da_ice_material();
-            const bool through_ice = da_climate_enabled() && tgt->Flags.test(SGameMtl::flLiquid) && water.map->IceAt(vEnd) > 0.5f;
+            const bool through_ice = da_climate_enabled() && tgt->Flags.test(SGameMtl::flLiquid) && !da_water_open_at(vEnd);
             if (on_ice || through_ice)
                 da_ice_bullet_hit(vEnd, on_ice);
             // Water is water: the liquid material of a lake or a river as much as the rain

@@ -4,6 +4,7 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "alife/save_components.h"
 #include "item/WeaponAmmo.h"
+#include "item/weapon_data.h"
 
 #include "object/ShootingObject.h"
 #include "item/hud_item_object.h"
@@ -58,11 +59,7 @@ static_assert(eWeaponConditionSidecarSaveMask == 0x06000000u);
 static_assert(eWeaponConditionLegacySaveMask == 0x78000000u);
 
 // ---- the fault rework: fouling -> deformation -> breakage ---------------------------------------
-// Fault ids (string id = bit + 1), never bits: a section's condition_avail is tested by id while
-// the fault mask stores id - 1. That asymmetry is the original x86 build's and every stock mask
-// was authored against it (CWeaponMagazined::AddConditionFault keeps it).
-inline constexpr u32 weapon_fault_bit(u32 id) { return 1u << (id - 1); }
-
+// The ids of the faults and what they do: item/weapon_data.h.
 template <size_t N>
 constexpr u32 weapon_fault_mask(const u32 (&ids)[N])
 {
@@ -72,41 +69,27 @@ constexpr u32 weapon_fault_mask(const u32 (&ids)[N])
     return mask;
 }
 
-// Fouling stage: the six "dirty" parts - mainspring, return spring, barrel, sear, firing pin, bolt.
-inline constexpr u32 kWeaponFoulingFaultIds[] = { 3, 5, 11, 16, 19, 22 };
-// Deformation stage (durability): worn receiver and mainspring, the deformed parts, split grip,
-// broken stock. The mounts and the selector (28..31) join the pool only on a weapon that has them.
-inline constexpr u32 kWeaponDeformFaultIds[] = { 1, 4, 6, 7, 8, 9, 12, 14, 17, 20, 23 };
+// The selector and the mounts: they deform only on a weapon that has them.
 inline constexpr u32 kWeaponMountFaultIds[] = { 28, 29, 30, 31 };
-// Breakage stage: a deformed part that keeps being fired breaks into its counterpart.
-struct SWeaponFaultBreakage
-{
-    u32 deformedId;
-    u32 brokenId;
-};
-inline constexpr SWeaponFaultBreakage kWeaponFaultBreakages[] = {
-    { 1, 2 }, { 9, 10 }, { 12, 13 }, { 14, 15 }, { 17, 18 }, { 20, 21 } };
-
-inline constexpr u32 kWeaponFoulingFaultMask = weapon_fault_mask(kWeaponFoulingFaultIds);
-inline constexpr u32 kWeaponDeformFaultMask =
-    weapon_fault_mask(kWeaponDeformFaultIds) | weapon_fault_mask(kWeaponMountFaultIds);
+inline constexpr u32 kWeaponMountFaultMask = weapon_fault_mask(kWeaponMountFaultIds);
 // Everything the original lists as a fault: bits 0-23 and the selector/mount bits 27-30. Bits
 // 24-26 are placeholders in the stock strings, 25-26 this build's chamber and magazine state.
 inline constexpr u32 kWeaponDisplayableFaultMask = 0x78FFFFFFu;
 static_assert((kWeaponDisplayableFaultMask & u32(eWeaponConditionSidecarSaveMask)) == 0);
-static_assert((kWeaponDeformFaultMask & u32(eWeaponConditionLegacySaveMask)) == u32(eWeaponConditionLegacySaveMask));
+static_assert(kWeaponMountFaultMask == u32(eWeaponConditionLegacySaveMask));
 
 // Deformed parts whose counterpart can still break: not broken yet, and allowed by the section.
 inline u32 weapon_breakable_deformations(u32 conditionType, u32 conditionAvailable)
 {
+    const auto& into = g_worn_parts_break->into;
     u32 mask = 0;
-    for (const SWeaponFaultBreakage& breakage : kWeaponFaultBreakages)
+    for (u32 id = 1; id < into.size(); ++id)
     {
-        if ((conditionType & weapon_fault_bit(breakage.deformedId)) &&
-            !(conditionType & weapon_fault_bit(breakage.brokenId)) &&
-            (conditionAvailable & (1u << breakage.brokenId)))
+        const u32 broken = into[id];
+        if (broken && (conditionType & weapon_fault_bit(id)) && !(conditionType & weapon_fault_bit(broken)) &&
+            (conditionAvailable & (1u << broken)))
         {
-            mask |= weapon_fault_bit(breakage.deformedId);
+            mask |= weapon_fault_bit(id);
         }
     }
     return mask;
@@ -269,7 +252,7 @@ public:
         undefined_ammo_type = u8(-1)
     };
 
-    IC BOOL IsValid() const { return iAmmoElapsed; }
+    IC BOOL IsValid() const { return !m_magazine.empty(); }
     // Does weapon need's update?
     BOOL IsUpdating();
 
@@ -320,7 +303,7 @@ public:
         return m_ammoType < m_ammoTypes.size() ? m_ammoTypes[m_ammoType].c_str() : nullptr;
     }
     // The kind of ammunition of its magazine, by the place in `ammo_class`, whatever a launcher under the barrel holds.
-    virtual u8 MagazineAmmoType() const { return m_ammoType; }
+    virtual u8 MagazineAmmoType() const { return LoadedAmmoType(); }
     shared_str MagazineAmmo() const
     {
         const u8 type = MagazineAmmoType();
@@ -585,7 +568,7 @@ public:
     float GetFireDispersion(bool with_cartridge, bool for_crosshair = false);
     virtual float GetFireDispersion(float cartridge_k, bool for_crosshair = false);
     virtual int ShotsFired() { return 0; }
-    virtual int GetCurrentFireMode() { return 1; }
+    virtual int GetCurrentFireMode() const { return 1; }
     //параметы оружия в зависимоти от его состояния исправности
     float GetConditionMisfireProbability() const;
     virtual float GetConditionToShow() const override;
@@ -609,7 +592,10 @@ public:
 protected:
     // The wear every interval between two faults is divided by, always that of a single shot: the wear of a queue
     // would move the interval inside a burst.
-    float ScaledDeterioration() const { return (_max(0.f, m_stats.wear) + 0.0001f) * 1000.f; }
+    float ScaledDeterioration() const
+    {
+        return (_max(0.f, m_stats.wear) + g_worn_parts->wear_least) * g_worn_parts->wear_times;
+    }
 
 public:
     float GetMisfireStartCondition() const { return m_stats.misfire.starts(); }
@@ -635,7 +621,7 @@ protected:
     CWeaponAmmo* GetAmmoForReload(const shared_str& ammo_section) const;
 
 public:
-    IC int GetAmmoElapsed() const { return /*int(m_magazine.size())*/ iAmmoElapsed; }
+    int GetAmmoElapsed() const { return int(m_magazine.size()); }
     virtual int GetAmmoMagSize() const { return m_stats.magazine; }
     int GetSuitableAmmoTotal(bool use_item_to_spawn = false) const;
 
@@ -653,8 +639,6 @@ public:
     virtual float GetCrosshairInertion() const { return m_weapon_def->crosshair_inertion; }
     float GetFirstBulletDisp() const { return m_weapon_def->first_bullet_dispersion; }
 protected:
-    int iAmmoElapsed; // ammo in magazine, currently
-
     bool m_bAmmoWasSpawned;
 
     virtual bool IsNecessaryItem(const shared_str& item_sect) override;
@@ -682,10 +666,12 @@ public:
     void ShowFitBones();
     void SetFitBoneVisible(const shared_str& bone_name, BOOL visible);
 
+    // What is loaded next, until a reload chooses anew; a round in the magazine has a kind of its own.
     u8 m_ammoType;
     u8 m_set_next_ammoType_on_reload;
     // Multitype ammo support
     xr_vector<CCartridge> m_magazine;
+    // A round of m_ammoType, SetAmmoType keeps it.
     CCartridge m_DefaultCartridge;
     float m_fCurrentCartirdgeDisp;
     float m_nearwall_last_hud_fov;
@@ -707,8 +693,10 @@ public:
     int GetAmmoCount_forType(shared_str const& ammo_type) const;
     virtual void set_ef_main_weapon_type(u32 type) { m_ef_main_weapon_type = type; };
     virtual void set_ef_weapon_type(u32 type) { m_ef_weapon_type = type; };
-    virtual void SetAmmoType(u8 type) { m_ammoType = type; };
+    virtual void SetAmmoType(u8 type);
     u8 GetAmmoType() { return m_ammoType; }
+    // The kind of the next round to leave the magazine, the one that is loaded next when there is none.
+    u8 LoadedAmmoType() const { return m_magazine.empty() ? m_ammoType : m_magazine.back().m_LocalAmmoType; }
     //-Alundaio
 
 public:
@@ -730,12 +718,8 @@ public:
     float hit_probability() const { return m_weapon_def->far_hit_chance; }
 
 private:
-    bool m_bRememberActorNVisnStatus;
+    // The save tells that the sight covered the night vision of its owner; he hears of it at the first update.
+    bool m_covered_vision_loaded{};
 
-public:
-    bool GetRememberActorNVisnStatus() { return m_bRememberActorNVisnStatus; };
-    virtual void EnableActorNVisnAfterZoom();
-
-private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
 };

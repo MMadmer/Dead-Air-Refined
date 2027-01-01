@@ -99,9 +99,9 @@ TEST(footwork, a_foot_comes_down_where_he_stops)
         for (float at = 0.f; at < 1.f; at += 0.1f)
         {
             const float rate = footwork::rate_to_land(gait, at, arrives, 1.f);
-            CHECK(rate >= gait::least_rate && rate <= gait::most_rate);
+            CHECK(rate >= gait::g_pace->least_rate && rate <= gait::g_pace->most_rate);
             // Where the feet come down twice a second, one of them is never further off than the rate can help.
-            if (rate > gait::least_rate + 1e-3f && rate < gait::most_rate - 1e-3f)
+            if (rate > gait::g_pace->least_rate + 1e-3f && rate < gait::g_pace->most_rate - 1e-3f)
             {
                 const float phase = std::fmod(at + arrives * rate, 1.f);
                 CHECK(_abs(phase - 0.2f) < 1e-3f || _abs(phase - 0.7f) < 1e-3f);

@@ -17,6 +17,7 @@
 #include "xrAICore/Navigation/game_graph_space.h"
 #include "xrAICore/Navigation/level_graph_manager.h"
 #include "xrCore/_plane.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
 namespace LevelGraph
@@ -33,6 +34,27 @@ enum ELineIntersections
     eLineIntersectionIntersect = u32(1),
     eLineIntersectionEqual = u32(2)
 };
+
+// configs\engine\ground_ways.ltx.
+struct SNodeRules
+{
+    float corner;
+    int guess_around;
+    float guess_height, floor_apart, ahead, link_height, patrol_lift, edit_height;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(corner, "corner");
+        in(guess_around, "guess_around", 0, 1024);
+        in(guess_height, "guess_height");
+        in(floor_apart, "floor_apart");
+        in(ahead, "ahead");
+        in(link_height, "link_height");
+        in(patrol_lift, "patrol_lift");
+        in(edit_height, "edit_height");
+    }
+};
+inline const Tuning::Table<SNodeRules> g_node_rules{"engine_ground_nodes"};
 };
 
 class CCoverPoint;

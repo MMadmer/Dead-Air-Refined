@@ -18,7 +18,27 @@
 #include "creature/CustomMonster.h"
 #include "object/GameObject.h"
 #include "creature/movement_manager.h"
+#include "xrCore/Tuning.h"
 #include "xrNav/Path.h"
+
+namespace
+{
+// configs\engine\beast_gait.ltx
+struct Slopes
+{
+    float pitch_speed;
+    Fvector2 pitch_speeds; // degrees a second
+    float way_piece;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(pitch_speed, "pitch_speed");
+        in(pitch_speeds, "pitch_speeds", 0.f, 360.f);
+        in(way_piece, "way_piece");
+    }
+};
+const Tuning::Table<Slopes> g_slopes{"engine_beast_turn"};
+} // namespace
 
 void CControlDirection::reinit()
 {
@@ -54,8 +74,8 @@ void CControlDirection::update_frame()
     bool pitch_similar = false;
 
     // difference
-    float diff = angle_difference(m_pitch.current_angle, m_data.pitch.target_angle) * 4.0f;
-    clamp(diff, PI_DIV_6, 5 * PI_DIV_6);
+    float diff = angle_difference(m_pitch.current_angle, m_data.pitch.target_angle) * g_slopes->pitch_speed;
+    clamp(diff, deg2rad(g_slopes->pitch_speeds.x), deg2rad(g_slopes->pitch_speeds.y));
 
     m_data.pitch.target_speed = m_pitch.current_speed = diff;
 
@@ -121,7 +141,7 @@ void CControlDirection::pitch_correction()
     }
 
     // extended feature to pitch by path (wall climbing)
-    // distance between two travel point must be more than 1.f
+    // a piece of the way between two travel points has to be long enough to tell it
     if (m_object->control().path_builder().is_moving_on_path() &&
         (m_object->movement().detail().path().size() > m_object->movement().detail().curr_travel_point_index() + 1))
     {
@@ -130,7 +150,7 @@ void CControlDirection::pitch_correction()
         const DetailPathManager::STravelPathPoint next_point =
             m_object->movement().detail().path()[m_object->movement().detail().curr_travel_point_index() + 1];
 
-        if (cur_point.position.distance_to_sqr(next_point.position) > 1)
+        if (cur_point.position.distance_to_sqr(next_point.position) > _sqr(g_slopes->way_piece))
         {
             // получаем искомый вектор направления
             Fvector target_dir;

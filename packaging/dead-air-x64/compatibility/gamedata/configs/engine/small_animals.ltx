@@ -1,0 +1,35 @@
+; Rats, crows and whatever else small a module lets live on the levels (docs/dead-air/MODDING.md, "Small animals").
+
+; What stands for a line the section of a kind does not have.
+[engine_small_animals]
+distance = 20, 60   ; metres from the camera at which a flock appears, at the nearest and at the farthest
+again = 60          ; minutes of the game a place stays empty after its flock has been disturbed
+rush_speed = 3      ; metres a second from which somebody comes fast
+hit_radius = 0.2    ; metres from a bullet that passes within which it hits them
+voice_every = 8, 20 ; seconds between two sounds of one animal
+; What is the same for all of them.
+let_go = 1.3            ; times the farthest distance, beyond which a flock is let go
+runs_from_slow = 0.25   ; of wary_radius: they run from a slow one who is that near
+cell = 32               ; metres a side of the squares a level is parted in; a flock of a kind lives in one a night
+storey = 4              ; metres of height that are one floor
+voices = animals.effect ; the effect that has the modules of their voices
+
+; How places are found for them, and who watches.
+[engine_small_animals_search]
+looks_every = 1000  ; milliseconds between two looks at the hour, the weather, the flocks and the bodies
+frights_every = 250 ; milliseconds between two looks at who comes near them
+tried = 4           ; places of a square that suit are tried at the most
+camera_moved = 8    ; metres the camera goes before the squares round it are searched anew
+sight = 30          ; metres; nearer than this no flock appears before the eyes of the player
+view = 0.5          ; the cosine of the way he looks within which a place is before them
+place_over = 0.3    ; metres over the ground of the point he would see
+deserted = 8        ; metres round a place in which nobody lives and moves when they appear there
+body_moved = 15     ; metres a body may be carried off before its flock leaves
+from_over = 2       ; metres over the camera a place is looked for from, downwards
+sky_over = 1        ; metres over the ground from where the sky is looked for
+bank = 2            ; metres to either side of the line of the water that are its edge
+wood = 0.5          ; how much of what is round a place are plants, for it to be a wood
+
+; Who goes by, as they and the other crowds of the effects see him.
+[engine_crowd_bodies]
+radius = 0.3, 2 ; metres round him, half the narrower side of his box, at the least and at the most

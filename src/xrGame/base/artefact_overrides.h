@@ -8,7 +8,9 @@
 #include "xrCommon/xr_hash_map.h"
 #include "xrCommon/xr_vector.h"
 
+#include <array>
 #include <optional>
+#include <string_view>
 
 // In the order of the save: a bit of its mask and a place among its values each.
 enum class ArtefactValue : u32
@@ -31,6 +33,15 @@ inline constexpr ALife::EHitType artefact_immunities[]{ALife::eHitTypeBurn, ALif
     ALife::eHitTypeWound, ALife::eHitTypeRadiation, ALife::eHitTypeTelepatic, ALife::eHitTypeChemicalBurn,
     ALife::eHitTypeExplosion, ALife::eHitTypeFireWound};
 static_assert(u32(ArtefactValue::Immunities) + std::size(artefact_immunities) == artefactOverrideValueCount);
+
+// What the scripts call each of them in the entity of an artefact.
+inline constexpr std::array<std::string_view, artefactOverrideValueCount> artefact_value_names{"weight",
+    "health_restore_speed", "radiation_restore_speed", "satiety_restore_speed", "power_restore_speed",
+    "bleeding_restore_speed", "additional_inventory_weight", "burn_immunity", "strike_immunity", "shock_immunity",
+    "wound_immunity", "radiation_immunity", "telepatic_immunity", "chemical_burn_immunity", "explosion_immunity",
+    "fire_wound_immunity"};
+
+[[nodiscard]] std::optional<ArtefactValue> artefact_value_named(std::string_view name);
 
 // One artefact's: the bits of `changedMask` say which of the values a script gave, the others are those it had beside them.
 struct SArtefactOverrideSaveState

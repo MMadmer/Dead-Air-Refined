@@ -157,10 +157,10 @@ share of its chunks a light-space pyramid would hide (a CPU estimate from the ca
 `render_sun::calculate` fits three cascades (with a snap hysteresis that keeps last frame's matrix while the refit
 stays within a node); `render_sun::decide_maps` (from `render_sun::init`) decides `m_smap_render`: with
 `r__sun_cache_ms` (0, off, from the Default preset on; 50 on Minimum, 33 on Low) the maps of cascades 1 and 2 are kept and each is drawn again when it expired
-(`cascade_cache_expired`: age in `Device.dwTimeContinual`, the camera turned by three quarters of `da_sun_cache_turn`
-(`Renderer.h`, 0.21 rad), a camera move of 1/32 of the cascade's distance, a sun turn of 0.05 degrees, other render
+(`cascade_cache_expired`: age in `Device.dwTimeContinual`, the camera turned by three quarters of `turn`
+(`[engine_sky_maps_sun]`, `configs\engine\sky_maps.ltx`), a camera move of 1/32 of the cascade's distance, a sun turn of 0.05 degrees, other render
 targets); two maps due in one frame are staggered by half an interval, so they take turns. A kept map's casters are
-culled by the view turned `da_sun_cache_turn` every way (`widen` of `r2_R_sun_support.h`, `da_sun_maps_kept`; the
+culled by the view turned `turn` every way (`widen` of `r2_R_sun_support.h`, `da_sun_maps_kept`; the
 plants and the grass blades the same way), so later views can sample it; `da_sun_cascade_renders` tells the
 vegetation whether a cascade's map is drawn this frame. `render_sun::render` records each cascade on its own context,
 in parallel

@@ -5,9 +5,22 @@
 #include "object/loose_things.h"
 
 #include "xrEngine/xr_object.h"
+#include "xrCore/Tuning.h"
 
 namespace loose
 {
+namespace
+{
+// configs\engine\loose_things.ltx
+struct LooseThings
+{
+    float support_moved;
+
+    void Read(const Tuning::Section& in) { in(support_moved, "support_moved"); }
+};
+const Tuning::Table<LooseThings> g_loose_things{"engine_loose_things"};
+} // namespace
+
 Support::Support(IGameObject* object, const Fvector& place) : m_object(object), m_place(place)
 {
     if (object)
@@ -16,7 +29,6 @@ Support::Support(IGameObject* object, const Fvector& place) : m_object(object), 
 
 bool Support::gone() const
 {
-    constexpr float slack = 0.02f;
     if (!*this)
         return false;
     const IGameObject* object = m_object;
@@ -24,6 +36,6 @@ bool Support::gone() const
         return true;
     Fvector place;
     object->XFORM().transform_tiny(place, m_on_object);
-    return place.distance_to_sqr(m_place) > _sqr(slack);
+    return place.distance_to_sqr(m_place) > _sqr(g_loose_things->support_moved);
 }
 } // namespace loose

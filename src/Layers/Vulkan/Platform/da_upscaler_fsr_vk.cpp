@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// AMD FSR upscaling on Vulkan through the ffx-api of the AMD FSR SDK 2.4 (da_ffx_vk.h). The work is recorded on
-// the immediate context's command buffer between gvk::BeginNative and gvk::EndNative; FSR transitions what it
-// touches and returns every image to the layout it was given.
+// AMD FSR upscaling on Vulkan through the ffx-api of the AMD FSR SDK 2.4 (da_ffx_vk.h). The work is recorded into
+// the immediate context's command buffer between gvk::BeginNative and gvk::EndNative, on the thread that records it; FSR
+// transitions what it touches and returns every image to the layout it was given.
 
 #include "stdafx.h"
 
@@ -16,6 +16,8 @@
 
 #include <ffx_upscale.h>
 #include <vk/ffx_api_vk.h>
+
+#include <atomic>
 
 namespace xray::render
 {
@@ -55,6 +57,7 @@ class fsr_vk_upscaler final : public IUpscaler
     ffxContext m_context{};
     u32 m_displayW{}, m_displayH{};
     bool m_warnedVelocity{};
+    std::atomic<bool> m_failed{}; // set where it is recorded: the next frame falls back
     string64 m_name{ "FSR (Vulkan)" };
 
 public:
@@ -102,6 +105,7 @@ public:
         m_displayW = displayW;
         m_displayH = displayH;
         m_warnedVelocity = false;
+        m_failed = false;
         // Which provider the loader chose: FSR 4.1 or FSR 3.1 is only known from here.
         ffxQueryGetProviderVersion provider{};
         provider.header.type = FFX_API_QUERY_DESC_TYPE_GET_PROVIDER_VERSION;
@@ -132,7 +136,7 @@ public:
     bool Dispatch(const UpscaleFrame& frame) override
     {
         const ffxFunctions* ffx = da_ffx_vk();
-        if (!m_context || !ffx || !frame.color || !frame.depth || !frame.output)
+        if (!m_context || !ffx || !frame.color || !frame.depth || !frame.output || m_failed.exchange(false))
             return false;
         if (frame.renderW > m_displayW || frame.renderH > m_displayH || frame.displayW > m_displayW ||
             frame.displayH > m_displayH)
@@ -147,9 +151,18 @@ public:
             m_warnedVelocity = true;
         }
 
+        // (On the thread that records: this one would stop for everything recorded before it.)
+        return gvk::RunNative(HW.get_context(CHW::IMM_CTX_ID), [this, ffx, frame](gvk::Context* native) {
+            if (!Record(native, *ffx, frame))
+                m_failed = true;
+        });
+    }
+
+private:
+    bool Record(gvk::Context* imm, const ffxFunctions& ffx, const UpscaleFrame& frame)
+    {
         // The inputs in SHADER_READ_ONLY_OPTIMAL, the output in GENERAL: FSR is told those layouts and gives
         // every image back in it.
-        gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID);
         gvk::NativeImage color, depth, velocity, reactive, output;
         if (!gvk::PrepareNativeImage(imm, frame.color, false, color) ||
             !gvk::PrepareNativeImage(imm, frame.depth, false, depth) ||
@@ -194,7 +207,7 @@ public:
         d.viewSpaceToMetersFactor = 1.f;
         d.flags = 0;
 
-        const ffxReturnCode_t code = ffx->Dispatch(&m_context, &d.header);
+        const ffxReturnCode_t code = ffx.Dispatch(&m_context, &d.header);
         // FSR bound its own pipelines and descriptor sets: the layer applies the engine's again.
         gvk::EndNative(imm);
         if (code != FFX_API_RETURN_OK)
@@ -205,6 +218,7 @@ public:
         return true;
     }
 
+public:
     void RenderSize(int quality, u32 displayW, u32 displayH, u32& renderW, u32& renderH) override
     {
         if (quality < 1)

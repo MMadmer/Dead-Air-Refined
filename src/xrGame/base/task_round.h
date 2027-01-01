@@ -2,22 +2,33 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-#include "xrCore/xr_types.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 
+// configs\engine\quests.ltx.
+struct TaskRoundRules
+{
+    u32 longest_wait; // milliseconds
+    s64 budget; // microseconds
+
+    void Read(const Tuning::Section& in)
+    {
+        in(longest_wait, "longest_wait", 1);
+        in(budget, "budget", 1);
+    }
+};
+inline const Tuning::Table<TaskRoundRules> g_task_round{"engine_quest_checks"};
+
 // Asks a list of questions again and again, in its order and a part of it a frame: as many as fit the time a frame has
-// for them, but never so few that a question waits longer than LongestMs for its turn, or than a frame that is longer
+// for them, but never so few that a question waits longer than it may for its turn, or than a frame that is longer
 // itself; the frames ahead are taken to be as long as this one. A list that fits is asked whole in every frame.
 class TaskRound
 {
 public:
-    static constexpr u32 LongestMs = 100;
-    static constexpr s64 BudgetUs = 100;
-
     void BeginFrame(size_t questions, u32 frame_ms)
     {
-        const size_t frames = std::max(1u, LongestMs / std::max(1u, frame_ms));
+        const size_t frames = std::max(1u, g_task_round->longest_wait / std::max(1u, frame_ms));
         m_least = std::max<size_t>(1, (questions + frames - 1) / frames);
         m_asked = 0;
         m_spent = false;
@@ -40,7 +51,7 @@ public:
         }
         if (m_spent || place < m_next)
             return false;
-        if (m_asked >= m_least && spent_us() > BudgetUs)
+        if (m_asked >= m_least && spent_us() > g_task_round->budget)
         {
             m_next = place;
             m_spent = true;

@@ -111,7 +111,7 @@ void EffectsWorld::feel_wind(const effects::Question& question) const
         {
             const Fvector at = point(question.arguments, lane);
             const float exposure = now.WindExposure(at);
-            answer(question.answers, lane, exposure == 0.f ? Fvector{} : now.wind.BreezeAt(at, 1.5f).mul(exposure));
+            answer(question.answers, lane, exposure == 0.f ? Fvector{} : now.wind.BreezeAt(at).mul(exposure));
         }
 }
 

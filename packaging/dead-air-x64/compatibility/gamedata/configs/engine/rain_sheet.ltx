@@ -1,0 +1,47 @@
+; The sheet of what falls round the player: rain, flakes of snow, the grains a wind lifts from loose snow, and the crowns
+; drops leave on what they strike (docs/dead-air/WEATHER.md). How much of it there is the weather says; the radius, the
+; length, the width and the brightness are options.
+
+; A pair is the least and the most among those that fall.
+[engine_rain_sheet]
+full_rain = 25                   ; millimetres an hour of the fullest sheet
+growth = 0.7                     ; the power the sheet grows with the rate by
+least = 0.2                      ; of the fullest sheet, in the faintest rain
+by_quality = 0.45, 0.7, 1, 1.15  ; times as many, by the option of the quality
+wind_height = 6                  ; metres over the ground the wind that carries them is taken at
+beyond = 20                      ; metres past the sheet's radius what shelters from it is looked at
+; The streaks are drawn several times faster than a drop falls: at nine metres a second one would not read as a streak.
+streak_speed = 40, 80            ; m/s
+streak_wind = 0.75, 1.25         ; of the wind's speed, what a drop takes
+streak_slant = 45                ; degrees from upright at most
+streak_scatter = 0.0524          ; radians about that slant
+flake_speed = 0.6, 1.5           ; m/s
+flake_wind = 0.8, 1
+flake_slant = 75
+flake_reach = 0.6                ; of the radius: past some eight metres a flake is under a pixel
+blown_speed = 0.15, 0.5          ; of the grains off loose snow: low, nearly level streams
+blown_wind = 0.8, 1.1
+blown_slant = 86
+; How well they are seen: in the faintest rain or snow, and what the heaviest adds. What changes is rather how many there are.
+streak_seen = 0.55, 0.45
+flake_seen = 0.65, 0.35
+crown_seen = 0.5, 0.5
+flake_bright = 1.15              ; times as bright as a streak
+; A real crown is gone inside a tenth of a second.
+crown_life = 0.06, 0.18          ; seconds, between which the option moves
+crown_life_spread = 0.85, 1.2    ; of it, from crown to crown
+drop_life = 0.376                ; seconds a drop is in the air on the average
+
+; The air round the eye each kind falls through. The values of a line are of rain, flakes, blown grains and, where there is a
+; fourth, crowns.
+[engine_rain_sheet_air]
+foot = -10, -10, -3, -10         ; metres from the eye to its lower end
+height = 50, 24, 5.1             ; metres
+held = 21.7, 8.7, 2              ; metres of it one falls through on the average, from where it is born to the ground
+born_over = 40, 14, 2.5, 40      ; metres over the eye it is born at: what is lower shelters from it
+
+; What they are drawn by, streaks, flakes and crowns: the scripts of a module may take the place of these.
+[engine_rain_sheet_drawn]
+scripts = effects\rain, effects\rain_flake, effects\rain_splash
+textures = fx\fx_rain, fx\fx_rain, fx\fx_rainsplash1
+crown_mesh = dm\rain.dm

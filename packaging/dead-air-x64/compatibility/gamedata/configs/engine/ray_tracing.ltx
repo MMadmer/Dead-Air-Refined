@@ -1,0 +1,97 @@
+; Ray tracing: what every tier of r__rt_quality buys, and how the traced light is gathered, kept and smoothed.
+; What the frames before hold of a pixel is clipped to what this frame sees around it and blended with the fresh light.
+
+; Low, Medium, High, Ultra in every key.
+[engine_ray_tracing]
+sun_jitter = 0, 1, 1, 1             ; 1: soft shadows out of the sun's disc, 0: hard ones
+sun_filter = 0, 1, 1, 1             ; 1: the shadow is gathered over frames and smoothed
+sun_rays = 1, 1, 1, 2               ; rays a pixel sends to the sun
+ao_half = 1, 1, 0, 0                ; 1: the occlusion is traced at half the resolution
+ao_reach = 1.0, 1.5, 2.0, 2.5       ; metres an occlusion ray reaches
+ao_frames = 16, 32, 32, 48          ; frames the occlusion is gathered over at most
+refl_reach = 250, 400, 1000, 1500   ; metres a reflection reaches, the end of the fog beside
+refl_foliage = 0, 1, 1, 1           ; 1: the water and the puddles reflect the crowns' leaves
+refl_sun_rays = 0, 1, 1, 1          ; 1: what a reflection hits off the screen has its sun shadow traced
+refl_steps = 48, 56, 64, 96         ; steps of a reflection over the screen before its traced ray, at most
+gloss = 0, 1, 1, 1                  ; 1: glossy surfaces reflect the traced world, 0: the sky
+gloss_foliage = 0, 0, 0, 1          ; 1: the glossy surfaces reflect the crowns' leaves
+gi_rays = 1, 1, 1, 2                ; rays of the indirect light for a traced pixel, and a frame traces one pixel of each four
+gi_reach = 25, 35, 50, 60           ; metres they reach
+gi_frames = 24, 32, 32, 48          ; frames the indirect light is gathered over at most
+gi_filter = 2, 2, 3, 3              ; passes that smooth it, each twice as wide as the one before
+gi_foliage = 0, 1, 1, 1             ; 1: the crowns dim the indirect light that passes them
+gi_cache = 0, 1, 1, 1               ; 1: the traced light is kept in the world for the bounces after the first
+lamps_max = 0, 8, 16, 32            ; lamps whose shadows are traced, 32 at most; the others keep their maps
+lamp_rays = 1, 1, 1, 2              ; rays a pixel sends to each of them, 3 at most
+lamp_bulb = 0, 0.05, 0.05, 0.05     ; metres, the radius of the bulb the rays are spread over
+objects_radius = 40, 60, 80, 120    ; metres around the camera where moving objects are traced
+characters_radius = 20, 30, 40, 60  ; metres around the camera where characters are traced
+characters_most = 6, 12, 16, 24     ; characters traced, the nearest
+new_objects = 4, 8, 12, 16          ; moving objects met for the first time made ready in a frame
+
+; The sun's shadow.
+[engine_ray_tracing_sun]
+disc = 0.0046542           ; tangent of the radius of the sun's disc: that of 0.27 degrees
+reach = 1000               ; metres
+offset = 0.01              ; metres a ray starts above the surface
+offset_per_metre = 0.0015  ; the same, for each metre from the camera
+history_frames = 32        ; frames gathered at most
+least_fresh = 0.1          ; least share of a frame's own light
+clip_widening = 0.25       ; what the older frames may differ by, of the spread around the pixel
+moving_fresh = 0.5         ; least share of a frame's own light where a moving object casts
+filter_plane = 0.01        ; metres from the surface at a metre from the camera the smoothing takes in
+filter_normal = 16         ; power of the cosine between two surfaces in the smoothing
+
+; The occlusion of the sky's light by what stands near.
+[engine_ray_tracing_occlusion]
+trunk_height = 1.2    ; metres above its root a tree's trunk occludes up to
+clip_widening = 0.25  ; what the older frames may differ by, of the spread around the pixel
+
+; The indirect light over the ambient of the level.
+[engine_ray_tracing_ambient]
+occlusion = 0.7  ; share of the ambient's shortfall of sky taken away
+floor = 0.4      ; least share of the ambient left
+gain = 1         ; of the indirect light; 1: as the lights lit what it comes from
+
+; The gathering of the indirect light and its keeping in the world.
+[engine_ray_tracing_indirect]
+glow = 1             ; of a surface that shines by itself
+clip = 2.5           ; standard deviations around a pixel the older frames may differ by
+least_fresh = 0.02   ; least share of a frame's own light
+own_sample = 0.35    ; least share of a pixel's own fresh sample against those of its neighbours
+canopy = 0.3         ; light a crown lets through to what lies under it
+canopy_reach = 40    ; metres up the crowns are looked for
+filter_plane = 0.02  ; metres from the surface at a metre from the camera the smoothing takes in
+filter_normal = 32   ; power of the cosine between two surfaces in the smoothing
+filter_light = 4     ; standard deviations of light the smoothing takes in
+cache_fresh = 0.15   ; most of a settled cell of the world a frame replaces
+cache_life = 300     ; frames a cell lives that nothing lights anew
+
+; What a lamp hangs from casts no shadow in its own light.
+[engine_ray_tracing_lamps]
+fixture = 0.15             ; metres around a lamp nothing casts within
+fixture_unshadowed = 0.06  ; the same of a lamp the level lights without a shadow, a share of its range
+fixture_most = 0.6         ; metres, the most of that
+
+; The reflections of every kind.
+[engine_ray_tracing_reflections]
+least_reach = 50  ; metres a reflection reaches in the thickest fog
+screen_edge = 8   ; pixels from the edge of the screen where the traced world takes over
+
+; The glossy surfaces, beside [engine_glossy_reflections].
+[engine_ray_tracing_gloss]
+clip = 1.5         ; standard deviations around a pixel the older frames may differ by
+least_fresh = 0.1  ; least share of a frame's own light
+reach = 250        ; metres
+steps = 48         ; steps over the screen before the traced ray, at most
+
+; What of the world is traced and what it may cost.
+[engine_ray_tracing_scene]
+cell_size = 256         ; metres, the side of a cell whose still meshes are traced as one
+memory_reserve = 256    ; MB of the video memory's budget the traced world leaves free
+scene_updates = 30      ; frames in a row the world is refitted before it is built anew
+character_updates = 30  ; frames a character is refitted before it is built anew
+kept = 300              ; frames a moving object is kept after the last one that traced it
+least_texture = 512     ; texels, the larger side a texture seen by the rays keeps in memory
+bare_crown = 0.01       ; share of its leaves up to which a crown is not traced
+object_hemi = 0.5       ; sky's light on a moving object that tracks none

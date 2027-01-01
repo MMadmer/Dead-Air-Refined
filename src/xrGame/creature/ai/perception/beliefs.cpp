@@ -4,10 +4,24 @@
 
 #include "creature/ai/perception/beliefs.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 
 namespace Perception
 {
+namespace
+{
+// configs\engine\creature_senses.ltx
+struct BelievedData
+{
+    float pace_by_new;
+
+    void Read(const Tuning::Section& in) { in(pace_by_new, "pace_by_new"); }
+};
+const Tuning::Table<BelievedData> g_believed{"engine_sight"};
+} // namespace
+
 float error_at(const Estimate& estimate, u32 time, const BeliefRules& rules)
 {
     const float age = time > estimate.t_observed ? float(time - estimate.t_observed) / 1000.f : 0.f;
@@ -74,7 +88,7 @@ Beliefs::Outcome Beliefs::take(const Estimate& estimate, bool enemy, u32 time, u
             const float dt = float(time - belief->t_seen_own) / 1000.f;
             velocity.sub(estimate.pos, belief->e.pos).div(dt);
             velocity.y = 0.f;
-            velocity.lerp(belief->vel, velocity, .5f);
+            velocity.lerp(belief->vel, velocity, g_believed->pace_by_new);
         }
         belief->t_seen_own = time;
         belief->t_seen_frame = frame;

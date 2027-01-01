@@ -85,6 +85,20 @@ void CDetailManager::SSwingValue::lerp(const SSwingValue& A, const SSwingValue& 
 
 namespace
 {
+struct GrassRustle
+{
+    float reach, shortest, below_feet, above_feet;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(reach, "reach", 0.f, dm_slot_size);
+        in(shortest, "shortest");
+        in(below_feet, "below_feet");
+        in(above_feet, "above_feet");
+    }
+};
+const Tuning::Table<GrassRustle> g_grass_rustle{"engine_grass_rustle"};
+
 // The models' content keys (KSPR, docs/dead-air/SEASON_DATA.md): CDetail::Load's K1 folded with the mip-0
 // DXT blocks of the level's BASE atlas ($level$\build_details.dds - season overlays are resolved per
 // texture name, never here) that the model's uv rectangle touches, block rows top to bottom. Byte for byte
@@ -183,8 +197,8 @@ void CDetailManager::StockSeasonConstants(u32 object_id, Fvector4& cur, Fvector4
 
 // Main thread, once per frame (and at load, both with no calc task running): the season classes' keep,
 // height and burial rule at D and at D_prev, and the classes whose keep stays zero over the next days
-// (their parts are not even packed). A slot repacks every 15-30 frames, so the look-ahead covers 32
-// frames of D's current motion (the QA year run, the glide after an r__season change), and a class that
+// (their parts are not even packed). A slot repacks every few frames (GrassCards::refresh), so the look-ahead covers more
+// than those of D's current motion (the QA year run, the glide after an r__season change), and a class that
 // comes back after all (a pin jumping D) repacks every cached slot at once.
 void CDetailManager::StockSeasonUpdate()
 {
@@ -195,7 +209,7 @@ void CDetailManager::StockSeasonUpdate()
     m_stock_snow = snow.active ? 1.f : 0.f;
     // Days per frame along the shorter arc of the year; the look-ahead follows the direction D moves.
     const float rate = da_season_wrap(day - day_prev + 182.5f) - 182.5f;
-    const float ahead_days = std::min(std::max(4.f, std::abs(rate) * 32.f), 365.f);
+    const float ahead_days = std::min(std::max(g_grass_cards->season_ahead, std::abs(rate) * g_grass_cards->season_ahead_frames), 365.f);
     const float dir = rate < 0.f ? -1.f : 1.f;
     bool returned = false;
     for (u32 c = 0; c < season_class_count; ++c)
@@ -349,7 +363,7 @@ void CDetailManager::Load()
     }
     StockSeasonUpdate();
 
-    // The trample-rustle grass test classifies details by height (see k_veg_min_height).
+    // The trample-rustle grass test classifies details by height (see GrassRustle::shortest).
     // Dump what this level actually ships so the threshold can be checked against real
     // models rather than guessed.
     if (strstr(Core.Params, "-wvdbg"))
@@ -473,14 +487,14 @@ extern float r_ssaDISCARD;
 // What is drawn of a slot for the next frames, by its distance and the fade across the draw radius.
 void CDetailManager::RefreshSlot(Slot& slot, const float dist_sq, const float fade, const float fade_flat)
 {
-    slot.frame = Device.dwFrame + Random.randI(15, 30);
+    slot.frame = Device.dwFrame + Random.randI(g_grass_cards->refresh.x, g_grass_cards->refresh.y);
     slot.drawn = 0;
 
     // r__grass_fade_flat splits the fade between uniform shrink and height-only: `uniform` is what the footprint
     // loses, and the height takes what is left of the fade, so the total vertical shrink stays the fade.
     const float uniform = 1.f - (1.f - fade) * fade_flat;
     const float height = uniform > 1e-4f ? fade / uniform : 1.f;
-    const float cheap = 16.f * r_ssaDISCARD;
+    const float cheap = g_grass_cards->cheap_below * r_ssaDISCARD;
 
     for (u32 index = 0; index < dm_obj_in_slot; ++index)
     {
@@ -529,16 +543,13 @@ void CDetailManager::UpdateVisibleM()
 
     float fade_limit = dm_fade;
     fade_limit = fade_limit * fade_limit;
-    // Fade onset as a share of the draw radius (r__grass_fade_start); 0 keeps the stock
-    // shrink-from-one-metre. Whatever the share, the band keeps at least twelve metres: the
-    // 0.95 of the high presets left four to five metres of an 80-100 m radius, and with the
-    // slot cadence of 15-30 frames a bush or a sapling shrank away in three or four visible
-    // steps - the "pop" players reported. Grass at twelve metres from the edge is a few
-    // pixels tall, so the longer band costs it nothing.
-    constexpr float fade_band_min = 12.f;
-    const float fade_share_cap = dm_fade > fade_band_min + 1.f ? 1.f - fade_band_min / (dm_fade - 1.f) : 0.f;
+    // Fade onset as a share of the draw radius (r__grass_fade_start); 0 keeps the stock shrink from fade_from on.
+    // Whatever the share, the band keeps at least fade_least: over a few metres of an 80-100 m radius, with the
+    // cadence of the slots, a bush or a sapling shrinks away in three or four visible steps.
+    const float fade_from = g_grass_cards->fade_from, fade_least = g_grass_cards->fade_least;
+    const float fade_share_cap = dm_fade > fade_least + fade_from ? 1.f - fade_least / (dm_fade - fade_from) : 0.f;
     const float fade_share = std::min(ps_r__grass_fade_start, fade_share_cap);
-    float fade_start = 1.f + (dm_fade - 1.f) * fade_share;
+    float fade_start = fade_from + (dm_fade - fade_from) * fade_share;
     fade_start = fade_start * fade_start;
     float fade_range = fade_limit - fade_start;
 
@@ -624,15 +635,11 @@ void CDetailManager::UpdateRenderState()
 
     const env::WindFrame& air = env::frame().wind;
     // The effective-wind service supplies the real-life variability (minute trends, waves,
-    // discrete gusts) inside the weather envelope; the slope here is deliberately steep,
-    // because a storm read as near-calm through three multiplied moderating layers.
-    //
-    // The floors are the part that had to go. At 0.28 and 0.70 a meadow in a literal dead calm
-    // still ran at a third of its storm amplitude with the oscillator turning at three quarters
-    // speed - the whole range from nothing to a gale bought a 35 per cent change, and tall marsh
-    // reed, whose tip travels with its real height, looked stormy in every weather.
-    const float wind_norm = 0.03f + 1.50f * air.norm;
-    const float whip = 0.30f + 1.20f * air.norm;
+    // discrete gusts) inside the weather envelope; the slope here is deliberately steep and the
+    // floors low, so a dead calm and a storm are far apart.
+    const GrassCardsWind& tuned = *g_grass_cards_wind;
+    const float wind_norm = tuned.bend_calm + tuned.bend_wind * air.norm;
+    const float whip = tuned.pace_calm + tuned.pace_wind * air.norm;
 
     float delta = Device.fTimeGlobal - m_global_time_old;
     if (delta < 0.f || delta > 1.f)
@@ -658,7 +665,7 @@ void CDetailManager::UpdateRenderState()
 
     // Direction comes from the service (weather heading + its own bounded wander); the two wave
     // groups get a small fixed split so the field does not move as one sheet.
-    constexpr float group_split = deg2rad(4.f);
+    const float group_split = deg2rad(tuned.split);
     const float dir1 = air.dir + group_split;
     const float dir2 = air.dir - group_split;
 
@@ -677,14 +684,14 @@ void CDetailManager::UpdateRenderState()
         da_grass_frame_latch();
 
     // Publish "how much green is around" for the vegetation-audio layer: the visible stock parts
-    // (~600 read as a full meadow) weighted by what the season keeps of their class, plus the share of
+    // weighted by what the season keeps of their class, plus the share of
     // blade grass around the camera the calc task measured.
     float visible_count = 0.f;
     for (const auto& list : m_visibles)
         for (u32 object = 0; object < list.size(); ++object)
             visible_count += float(list[object].size()) * m_stock_season[SeasonClass(object)].x;
     const float blades = m_blades ? da_grass_green() : 0.f;
-    env::feedback().green.store(clampr(visible_count / 600.f + blades, 0.f, 1.f), std::memory_order_relaxed);
+    env::feedback().green.store(clampr(visible_count / g_grass_cards->full_meadow + blades, 0.f, 1.f), std::memory_order_relaxed);
 }
 
 void CDetailManager::Render(CBackend& cmd_list, const bool collectStats, const CFrustum* frustum, const u32 dumps)
@@ -719,29 +726,6 @@ void CDetailManager::Render(CBackend& cmd_list, const bool collectStats, const C
 }
 
 void CDetailManager::WaitForCalc() { TaskScheduler->Wait(m_calc); }
-
-namespace
-{
-// How far around a presser to look for a tuft: a boot's reach, matching the press motor's
-// own footprint (Actor.cpp).
-constexpr float k_veg_probe_r = 0.55f;
-// Minimum WORLD height of a detail instance for it to count as something you brush through.
-// Below this it is ground clutter - gravel, twigs, moss patches - which a road is full of
-// and which must not rustle. Picked off the level's own model heights (-wvdbg dumps them).
-constexpr float k_veg_min_height = 0.25f;
-// How far below the feet a tuft's top may be and still be brushed. The shader fades a press
-// out over the metre below the presser (da_wind_motors.h); the sound is one bit, so it stops
-// at the half-way point of that fade - which is what tells a boot in the grass from a boot on
-// a crate standing in it.
-constexpr float k_veg_below_feet = 0.5f;
-// And how far ABOVE the feet a tuft's ROOT may sit and still be brushed. A boot brushes what
-// grows at the height it walks on; grass rooted well over your head grows on whatever you are
-// walking UNDER - a ledge, a roof, the terrain above an interior - and you are not touching it.
-// Reported from the field as a rustle at every step inside a windowless concrete room with the
-// map's grass overhead: only the tuft's TOP was tested, so anything high enough passed.
-// A step's worth of slack, so a verge above a kerb still counts.
-constexpr float k_veg_above_feet = 0.5f;
-} // namespace
 
 void CDetailManager::DispatchMTCalc()
 {
@@ -780,6 +764,7 @@ void CDetailManager::DispatchMTCalc()
         // wide, straddles the verge of a road and holds gravel and litter as well.
         {
             static const bool wvdbg = !!strstr(Core.Params, "-wvdbg");
+            const GrassRustle rustle = *g_grass_rustle;
             for (u32 i = 0; i < std::size(m_wind_probes); ++i)
             {
                 const auto& m = m_wind_probes[i];
@@ -792,10 +777,10 @@ void CDetailManager::DispatchMTCalc()
                 float dbg_root = 0.f, dbg_top = 0.f, dbg_d2 = flt_max;
                 // Only the slots the search disc actually touches (it is smaller than a cell,
                 // so at most four), each clamped into the cache the same way as before.
-                const int lo_x = iFloor((m.pos.x - k_veg_probe_r) / dm_slot_size + .5f) - s_x;
-                const int hi_x = iFloor((m.pos.x + k_veg_probe_r) / dm_slot_size + .5f) - s_x;
-                const int lo_z = iFloor((m.pos.z - k_veg_probe_r) / dm_slot_size + .5f) - s_z;
-                const int hi_z = iFloor((m.pos.z + k_veg_probe_r) / dm_slot_size + .5f) - s_z;
+                const int lo_x = iFloor((m.pos.x - rustle.reach) / dm_slot_size + .5f) - s_x;
+                const int hi_x = iFloor((m.pos.x + rustle.reach) / dm_slot_size + .5f) - s_x;
+                const int lo_z = iFloor((m.pos.z - rustle.reach) / dm_slot_size + .5f) - s_z;
+                const int hi_z = iFloor((m.pos.z + rustle.reach) / dm_slot_size + .5f) - s_z;
                 for (int cz = lo_z; cz <= hi_z && vegetation == 0.f; ++cz)
                 {
                     for (int cx = lo_x; cx <= hi_x && vegetation == 0.f; ++cx)
@@ -825,7 +810,7 @@ void CDetailManager::DispatchMTCalc()
                             for (const SlotItem& it : part.items)
                             {
                                 const Fvector at = it.position();
-                                if (model_h * it.scale < k_veg_min_height)
+                                if (model_h * it.scale < rustle.shortest)
                                     continue;
                                 if (detail_stock_u(at.x, at.z) >= season.x)
                                     continue;
@@ -846,20 +831,20 @@ void CDetailManager::DispatchMTCalc()
                                     const float sx = at.x - m.pos.x;
                                     const float sz = at.z - m.pos.z;
                                     const float s_d2 = sx * sx + sz * sz;
-                                    if (s_d2 <= k_veg_probe_r * k_veg_probe_r && s_d2 < dbg_d2)
+                                    if (s_d2 <= rustle.reach * rustle.reach && s_d2 < dbg_d2)
                                     {
                                         dbg_d2 = s_d2;
                                         dbg_root = root;
                                         dbg_top = top;
                                     }
                                 }
-                                if (top < m.pos.y - k_veg_below_feet)
+                                if (top < m.pos.y - rustle.below_feet)
                                     continue;
-                                if (root > m.pos.y + k_veg_above_feet)
+                                if (root > m.pos.y + rustle.above_feet)
                                     continue;
                                 const float dx = at.x - m.pos.x;
                                 const float dz = at.z - m.pos.z;
-                                if (dx * dx + dz * dz <= k_veg_probe_r * k_veg_probe_r)
+                                if (dx * dx + dz * dz <= rustle.reach * rustle.reach)
                                 {
                                     vegetation = 1.f;
                                     break;
@@ -871,8 +856,8 @@ void CDetailManager::DispatchMTCalc()
                     }
                 }
                 // The blades: no tufts to walk, the slot's grass, the season and the snow decide.
-                if (vegetation == 0.f && m_blades && da_grass_brushes(m.pos, k_veg_probe_r, k_veg_min_height,
-                                                         k_veg_below_feet, k_veg_above_feet))
+                if (vegetation == 0.f && m_blades && da_grass_brushes(m.pos, rustle.reach, rustle.shortest,
+                                                         rustle.below_feet, rustle.above_feet))
                     vegetation = 1.f;
                 if (wvdbg && dbg_d2 < flt_max)
                     Msg("* [wind-veg] probe[%u]: feet=%.2f nearest tuft root=%.2f top=%.2f -> veg=%.0f", i,

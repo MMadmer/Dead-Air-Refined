@@ -97,6 +97,15 @@ stone = zone_mine, 2.5, 0.75
     CHECK_NEAR(def.powers.health, 0.0004f, 1e-9f, "health");
 }
 
+TEST(artefact, every_value_has_the_name_its_entity_gives_it)
+{
+    for (u32 place = 0; place < artefactOverrideValueCount; ++place)
+        CHECK(artefact_value_named(artefact_value_names[place]) == ArtefactValue(place));
+    CHECK(artefact_value_named("additional_inventory_weight") == ArtefactValue::CarryWeight);
+    CHECK(artefact_value_named("fire_wound_immunity") == ArtefactValue(artefactOverrideValueCount - 1));
+    CHECK(!artefact_value_named("condition"));
+}
+
 TEST(artefact, an_override_waits_for_its_artefact)
 {
     constexpr u32 stone = 11, shard = 12;

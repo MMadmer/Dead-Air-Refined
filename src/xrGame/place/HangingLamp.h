@@ -29,8 +29,8 @@ private:
     bool m_useExtraLight{};
     bool m_extraLightShadow{};
     bool m_configVolumetricEnabled{};
-    float m_configVolumetricQuality{.5f};
-    float m_configVolumetricIntensity{.5f};
+    float m_configVolumetricQuality{};
+    float m_configVolumetricIntensity{};
 
     ref_sound m_idle_sound;
     ref_sound m_break_sound;

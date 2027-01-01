@@ -14,6 +14,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "object/GameObject.h"
 #include "creature/smart_cover_loophole.h"
+#include "creature/smart_cover_data.h"
 
 namespace smart_cover
 {
@@ -43,7 +44,7 @@ cover::cover(smart_cover::object const& object, DescriptionPtr description, bool
             m_loopholes.push_back(current);
 
         Fvector position = fov_position(*current);
-        position.y += 2.0f;
+        position.y += g_smart_cover->node_above;
         u32 level_vertex_id = graph.valid_vertex_position(position) ? graph.vertex_id(position) : u32(-1);
         if (!graph.valid_vertex_id(level_vertex_id))
         {
@@ -99,7 +100,7 @@ void cover::evaluate_loophole(Fvector const& position, smart_cover::loophole*& s
 
     Fvector direction = Fvector().sub(position, fov_position);
     VERIFY2(_valid(direction), make_string("[%f][%f][%f]", VPUSH(direction)));
-    if (direction.magnitude() < 1.f)
+    if (direction.magnitude() < g_smart_cover->sees_from)
         return;
 
     direction.normalize();
@@ -146,7 +147,7 @@ static bool in_fov(
     Fvector const& position, Fvector const& fov_position, Fvector const& fov_direction, float const fov_angle)
 {
     Fvector direction = Fvector().sub(position, fov_position);
-    if (direction.magnitude() < 1.f)
+    if (direction.magnitude() < g_smart_cover->sees_from)
         return (false);
 
     direction.normalize();

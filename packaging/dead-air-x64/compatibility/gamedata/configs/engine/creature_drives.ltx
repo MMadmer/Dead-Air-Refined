@@ -1,0 +1,80 @@
+; What moves the body of a creature: it goes, crawls over walls, hangs over the ground or flies.
+
+; What all of them have in common.
+[engine_drives]
+looks_again = 5000            ; milliseconds after a way was found to lead nowhere before the same place is tried again
+speed_by_real = 0.5           ; of the speed that is shown: as much as it has passed, the rest is the speed it wanted
+
+[engine_drives_walk]
+fastest = 15                  ; m/s: a body that goes faster is thrown and not going
+
+; Over the surfaces. The section of a creature gives climb_radius, climb_wall, climb_ceiling, climb_edge, climb_drop,
+; climb_by_choice and climb_leap.
+[engine_drives_climb]
+radius = 0.15, 1.5            ; metres: the least and the most of a climber
+way_lost_for = 300            ; milliseconds without a way before it gives up the old one: another one may be on its way
+leaps_again = 500             ; milliseconds between two looks for a place to cut the way short to
+finds_out = 600               ; milliseconds for the physics to tell whether anything bears it
+settles_within = 0.5          ; metres, where a surface to sit on is looked for
+falls_deepest = 100           ; metres to the ground it lets go of a wall for
+leap_every = 1                ; metres of its way between two places it could leap to
+leap_saves_times = 2          ; the way over the surfaces is so many times the leap
+leap_saves = 2                ; and so many metres more
+lands_within = 1.5            ; metres of the place it leaps to
+lands_short_of = 0, 1, 2      ; of its radius: where there is no room at the place itself it lands so far before it
+looks_ahead = 1               ; metres of its way at least, for those who stand on it
+comes_to_end = 0.1            ; metres to the end of its way
+stands_on = 0.7               ; the cosine of a slope: a steeper one is a wall for it
+
+; Its way over the surfaces and the others on it.
+[engine_drives_climb_way]
+rests_for = 5000              ; milliseconds after there was no way up
+looks_again = 1000            ; milliseconds between two looks for a better way
+waits_for_room = 2000         ; milliseconds it lets the others by, and no longer: one of them may wait as well
+others_for = 2                ; seconds ahead it thinks of the others
+looks_ahead = 0.5             ; seconds: the place it would step aside to has to be open
+tries = 5                     ; ways aside
+steep = 0.3                   ; of a step that leads off its surface: nobody steps aside in the air or on an edge
+same_within = 0.05            ; of its speed: a way so near to the wanted one is the wanted one
+stands_under = 0.01           ; of its speed: a slower way aside is none
+held_back = 4                 ; one part of so many of a speed that leads nowhere is given up for the next try
+ground_from = 0.7             ; the cosine of a slope that is still the ground
+
+; On wings. The section of a creature is asked first: fly_thrust, fly_speed, fly_turn, fly_low_height, fly_height; it gives
+; fly_slowest_speed, perch_range and fly_sound.
+[engine_drives_fly]
+thrust = 8                    ; m/s a second
+thrust_least = 1              ; whatever the section says
+speed = 10                    ; m/s
+speed_least = 1
+turn = 2.5                    ; radians a second
+turn_least = 0.1
+low_height = 1.2              ; metres over the ground, where it hangs and fights
+height = 6                    ; metres over it, where it flies far
+weight = 0.5                  ; of its thrust: what a climb costs it
+upkeep = 0.2                  ; of its thrust, to stay in the air
+lift = 2                      ; times the gravity its wings hold in a turn
+steepest_bank = 1             ; radians
+turn_time = 0.15              ; seconds it gathers the speed of a turn in
+climb = 1.5                   ; radians a second it lifts its way by
+steepest = 0.9                ; of the way straight up or down
+slowest_most = 0.9            ; of its speed: the slowest flight is no faster
+dive = 1.5                    ; times its speed, as it dives
+half_height = 0.5             ; of its radius, the half of its height
+comes_to_end = 0.75           ; metres to the end of its way
+way_lost_for = 0.3            ; seconds without a way before it rests: another one may be on its way
+perch_delay = 3               ; seconds at rest before it looks for a perch
+flies_high_from = 2           ; times the way from its low height to the high one: what is farther it flies high to
+hangs_under = 0.5             ; m/s: so slow
+hangs_within = 0.5            ; metres from where it stops: and so near it hangs still
+seat_within = 2               ; times its height: the end of its way so near is where it comes down
+leans_at = 2                  ; m/s: slower it is held by its wings alone, and level
+
+; Over the ground. The section of a creature is asked first: Height_Change_Velocity, Height_Change_Min_Time,
+; Height_Change_Max_Time, Height_Min, Height_Max.
+[engine_drives_hover]
+height_at_first = 0.3         ; metres
+height_change = 0.5           ; m/s
+changes_every = 3000, 10000   ; milliseconds
+lowest = 0.4                  ; metres
+highest = 2                   ; metres

@@ -1,0 +1,23 @@
+; What modules ask of the life of the world (xms.life), what they wish of it, and how they hear of it.
+
+[engine_life_calls]
+people = 64                   ; people xms.life.people gives when no limit is asked for
+people_most = 1024            ; the most it gives
+incidents = 32                ; entries of the journal xms.life.incidents gives when no limit is asked for
+incidents_most = 1024         ; the most it gives
+said = 20                     ; messages of the air xms.life.air gives when no limit is asked for
+told_weight = 50              ; 0 to 100, of an entry a module tells without a weight of its own
+told_text = 256               ; characters of the text of such an entry at most
+
+; What modules wish people would rather do (xms.life.prefer).
+[engine_life_wishes]
+longest = 30                  ; days of the game a wish may last
+of_one = 16                   ; wishes of an owner at once
+of_all = 64                   ; of all owners together
+
+; The callbacks life_on_..., and the book of what modules order, hold, claim and wish.
+[engine_life_news]
+frame = 500                   ; microseconds of a frame the callbacks may take
+people = 4096                 ; compared in a frame, to find who has changed his seat or what he does
+leap = 10                     ; minutes of the game within a frame: the clock was put on, by sleep or by a script
+mend_every = 2000             ; milliseconds from one clearing of the book to the next

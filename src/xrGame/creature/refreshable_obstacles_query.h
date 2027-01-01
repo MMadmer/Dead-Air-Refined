@@ -9,14 +9,12 @@
 #pragma once
 
 #include "object/obstacles_query.h"
+#include "creature/movement_tuning.h"
 
 class refreshable_obstacles_query : public obstacles_query
 {
 private:
     using inherited = obstacles_query;
-
-private:
-    static const u32 m_large_update_check_time = 1000;
 
 private:
     u32 m_last_update_time;

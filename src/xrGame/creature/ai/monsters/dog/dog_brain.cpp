@@ -29,6 +29,22 @@
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
 #include "xrEngine/ObjectRef.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct PackHome
+{
+    float guards_within;
+    u32 hit_told_for;
+    void Read(const Tuning::Section& in)
+    {
+        in(guards_within, "guards_within");
+        in(hit_told_for, "hit_told_for");
+    }
+};
+const Tuning::Table<PackHome> g_pack_home{"engine_pack_home"};
+} // namespace
 
 static std::span<const StateNode> dog_states()
 {
@@ -45,9 +61,7 @@ static std::span<const StateNode> dog_states()
     return nodes;
 }
 
-static const BrainKind dog_kind{"dog", dog_states, BrainRows::dog, false, BrainRows::round_of_day};
-static constexpr float home_guard_distance = 6.f; // m, an enemy this near is a danger to the home wherever it stands
-static constexpr u32 hit_news_time = 1000; // ms, a hit is told to the pack for so long
+static const BrainKind dog_kind{"dog", dog_states, BrainRows::dog};
 
 CDogState::CDogState(CBaseMonster* monster) : inherited(monster), scenes(*monster->part<PackScenes>()) {}
 
@@ -70,7 +84,7 @@ void CDogBrain::weigh_enemy()
     if (CMonsterSquad* squad = monster_squad().get_squad(object))
     {
         if (object->Home->at_min_home(enemy_position) ||
-            object->Position().distance_to(enemy_position) < home_guard_distance)
+            object->Position().distance_to(enemy_position) < g_pack_home->guards_within)
             squad->set_home_in_danger();
         m_engaged = squad->home_in_danger();
     }
@@ -93,7 +107,7 @@ void CDogBrain::chosen(u32 state)
     if (state == eStateHitted)
     {
         if (current_substate == eStateHitted ||
-            Device.dwTimeGlobal >= object->HitMemory.get_last_hit_time() + hit_news_time)
+            Device.dwTimeGlobal >= object->HitMemory.get_last_hit_time() + g_pack_home->hit_told_for)
             return;
         if (CMonsterSquad* squad = monster_squad().get_squad(object))
             squad->set_home_in_danger();

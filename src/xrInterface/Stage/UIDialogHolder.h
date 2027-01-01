@@ -35,14 +35,9 @@ public:
 class recvItem
 {
 public:
-    enum
-    {
-        eCrosshair = (1 << 0),
-        eIndicators = (1 << 1)
-    };
     recvItem(CUIDialogWnd*);
     CUIDialogWnd* m_item;
-    Flags8 m_flags;
+    bool m_hides_indicators{}; // and the crosshair, while it is open
 };
 
 class CDialogHolder : public CUIDebuggable
@@ -91,7 +86,10 @@ public:
     ~CDialogHolder() override;
 
     // dialogs
-    void OnExternalHideIndicators();
+    // Whether an open window hides the indicators and the crosshair of the game.
+    bool HidesIndicators() const;
+    // The windows that are open hide them no longer.
+    void LetIndicators();
     CUIDialogWnd* TopInputReceiver();
     void AddDialogToRender(CUIWindow* pDialog);
     // 3D PDA focused stage: input focus for an already shown dialog / release it while the
@@ -101,10 +99,6 @@ public:
     void RemoveDialogToRender(CUIWindow* pDialog);
     void SetMainInputReceiver(CUIDialogWnd* ir, bool _find_remove);
     virtual void OnFrame();
-    // The holder over the game's own signs: they are hidden under a window that asks for it and come back after it.
-    virtual bool UseIndicators() { return false; }
-    virtual bool IndicatorsShown() const { return false; }
-    virtual void ShowIndicators(bool /*shown*/) {}
     // A window took the input: the hands of the player let go; with `stop_moves` he stands still.
     virtual void OnTakesOver(bool /*stop_moves*/) {}
     virtual void StartDialog(CUIDialogWnd* pDialog, bool bDoHideIndicators);

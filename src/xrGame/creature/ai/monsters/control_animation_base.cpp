@@ -20,10 +20,28 @@
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
 #include "creature/movement_manager.h"
+#include "xrCore/Tuning.h"
 #include "xrNav/Path.h"
 
 #include <bit>
 #include <utility>
+
+namespace
+{
+// configs\engine\beast_gait.ltx
+struct Moments
+{
+    float struck_at;
+    u32 hurt_again; // ms
+
+    void Read(const Tuning::Section& in)
+    {
+        in(struck_at, "struck_at");
+        in(hurt_again, "hurt_again");
+    }
+};
+const Tuning::Table<Moments> g_moments{"engine_beast_motion"};
+} // namespace
 
 CControlAnimationBase::CControlAnimationBase()
 {
@@ -161,14 +179,13 @@ bool CControlAnimationBase::get_animation_info(EMotionAnim anim, u32 index, Moti
 
 float CControlAnimationBase::get_animation_hit_time(EMotionAnim anim, u32 index) const
 {
-    float const error_default_return_value = 0.5f;
     float animation_time;
     MotionID motion;
     bool res = get_animation_info(anim, index, motion, animation_time);
     VERIFY(res);
     if (!res)
     {
-        return error_default_return_value;
+        return g_moments->struck_at;
     }
 
     // When the clip shows the strike, which is not always when the table tells it.
@@ -176,7 +193,7 @@ float CControlAnimationBase::get_animation_hit_time(EMotionAnim anim, u32 index)
         return *share * animation_time;
 
     VERIFY(false);
-    return error_default_return_value;
+    return g_moments->struck_at;
 }
 
 u32 CControlAnimationBase::get_animation_variants_count(EMotionAnim anim) const
@@ -395,11 +412,9 @@ EPState CControlAnimationBase::GetState(EMotionAnim a)
     return item_it->pos_state;
 }
 
-#define FX_CAN_PLAY_MIN_INTERVAL 50
-
 void CControlAnimationBase::FX_Play(EHitSide side, float amount)
 {
-    if (fx_time_last_play + FX_CAN_PLAY_MIN_INTERVAL > m_object->m_dwCurrentTime)
+    if (fx_time_last_play + g_moments->hurt_again > m_object->m_dwCurrentTime)
         return;
 
     const SAnimItem* anim_it = m_anim_storage[cur_anim_info().get_motion()];

@@ -9,11 +9,21 @@
 #include "Common/Noncopyable.hpp"
 #include "xrCommon/xr_smart_pointers.h"
 #include "xrCommon/xr_vector.h"
+#include "xrCore/Tuning.h"
 
 #include <span>
 
 class IReader;
 struct SoundObstacle;
+
+// configs\engine\sound_walls.ltx
+struct SoundOpenPlaceData
+{
+    float above;
+
+    void Read(const Tuning::Section& in) { in(above, "above"); }
+};
+inline const Tuning::Table<SoundOpenPlaceData> g_sound_open_place{"engine_sound_open_place"};
 
 // The level as a sound meets it: its walls with what each of them lets through and swallows. Asked by rays, from any
 // thread while nobody changes it; an answer allocates nothing.

@@ -1,0 +1,39 @@
+; How the legs of a stalker follow his way: which of the four ways of walking he goes by, where a gait begins, how he
+; turns on the spot.
+
+[engine_stalker_gait]
+kept_over = 10                ; degrees past the middle between two ways of walking, where he goes over to the other one
+across_from = 80              ; degrees from a way of walking: farther the chest would be turned across the pelvis
+begins_before_step = 0.1      ; of a step before a foot comes down, where a gait may begin
+begins_after_step = 0.25      ; of a step after it
+turn_begins = 25              ; degrees left to turn: what is smaller is made by the feet alone
+turn_ends = 5                 ; degrees left
+turn_behind = 150             ; degrees: what is farther may be on either side of him
+too_late = 0.1                ; seconds to the end of his way in which a step can no longer be helped
+turn_measured_over = 0.0666666667 ; seconds of a clip by which the speed of its turn is known
+turn_least_of_mean = 0.5      ; of the mean speed of its turn, where the clip stands for a moment
+turn_slowest = 0.3            ; radians a second of the body
+
+[engine_stalker_legs]
+gait_fades_for = 0.25         ; seconds until nothing is left of the clip the legs had, when a gait begins
+stand_fades_for = 0.3         ; the same when he stops
+match_fades_for = 0.3         ; the same for a clip that was searched for
+direction_lasts = 300         ; milliseconds a way of walking is kept at least
+limps_under = 0.4             ; of health: the clips of who is hurt begin
+limps_until = 0.5             ; of health: and end
+asks_from_speed = 0.1         ; m/s of a change of his speed: another clip is searched for
+asks_from_turn = 30           ; degrees of a change of his way or of where he looks: the same
+lands_at = 20                 ; how soon the last steps are at the rate that brings a foot down where he stops, one over seconds
+danger_turn_most = 360        ; degrees a second of a turn on the spot in danger: half a turn takes six tenths of a second
+danger_turn_pull = 60         ; radians a second in a second
+calm_turn_most = 180          ; degrees a second in calm, where no clip of a turn plays
+calm_turn_pull = 15           ; radians a second in a second
+calm_turn_by_clip = 1.2, 4    ; radians a second: the least and the most of a turn that goes as its clip does
+beyond_spine = 50             ; degrees of the aim from his body, where the body follows it
+
+[engine_stalker_arms]
+looks_back_again = 2000       ; milliseconds from one look over his shoulder to the next, while he goes backwards
+reload_left = 0.1             ; seconds to the end of a reload, in which the pace of his hands is no longer changed
+
+[engine_stalker_bones]
+recoil = 0.1                  ; of the recoil the camera would have, how much his body takes of a shot in the open

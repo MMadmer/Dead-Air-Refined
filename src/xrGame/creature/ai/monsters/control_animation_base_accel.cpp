@@ -10,6 +10,25 @@
 #include "creature/ai/monsters/control_path_builder.h"
 #include "creature/ai/monsters/motion_set.h"
 #include "creature/movement_manager.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\beast_gait.ltx
+struct Hurry
+{
+    float hurries;
+    void Read(const Tuning::Section& in) { in(hurries, "hurries"); }
+};
+const Tuning::Table<Hurry> g_hurry{"engine_beast_held"};
+
+struct Rate
+{
+    float plays_at_least;
+    void Read(const Tuning::Section& in) { in(plays_at_least, "plays_at_least", 0.f); }
+};
+const Tuning::Table<Rate> g_rate{"engine_beast_motion"};
+} // namespace
 
 void CControlAnimationBase::accel_init()
 {
@@ -39,7 +58,7 @@ float CControlAnimationBase::accel_get(EAccelValue val) const
 
     // Whose state does not plan his stops slows down as hard as he can.
     if (val == eAV_Braking && !accel_active(val))
-        return _max(m_accel.aggressive, hard_braking);
+        return _max(m_accel.aggressive, beast::going->hard_braking);
 
     // Who is told nothing of it walks off calmly and runs off with all he has.
     EAccelType type = m_accel.type;
@@ -48,7 +67,7 @@ float CControlAnimationBase::accel_get(EAccelValue val) const
         const float walk =
             _abs(m_object->move().get_velocity(MonsterMovement::eVelocityParameterWalkNormal).velocity.linear);
         const float goes = has(m_asked) ? _abs(m_anim_storage[m_asked]->velocity.velocity.linear) : 0.f;
-        type = goes > 1.5f * walk ? eAT_Aggressive : eAT_Calm;
+        type = goes > g_hurry->hurries * walk ? eAT_Aggressive : eAT_Calm;
     }
     const float accel = type == eAT_Aggressive ? m_accel.aggressive : m_accel.calm;
     return accel > 0.f ? accel : flt_max;
@@ -74,9 +93,8 @@ bool CControlAnimationBase::gait_of_pair(
         const bool fast = beast::goes_fast(speeds_of(pair.from), speeds_of(pair.to), soon, asked == pair.to, shows_fast);
         fit = fast ? pair.to : pair.from;
 
-        constexpr float slowest = 0.5f;
         const float full = _abs(m_anim_storage[fit]->velocity.velocity.linear);
-        rate = full > EPS_L ? _max(GetAnimSpeed(fit) * speed / full, slowest) : -1.f;
+        rate = full > EPS_L ? _max(GetAnimSpeed(fit) * speed / full, g_rate->plays_at_least) : -1.f;
         return true;
     }
     return false;

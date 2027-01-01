@@ -11,6 +11,18 @@
 #include "object/PhysicsShellHolder.h"
 #include "object/seats/SeatDef.h"
 #include "alife/xrServer_Object_Base.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct HolderSeat
+{
+    shared_str camera;
+
+    void Read(const Tuning::Section& in) { in(camera, "camera"); }
+};
+const Tuning::Table<HolderSeat> g_holder_seat{"engine_holder_seat"};
+} // namespace
 
 CHolderEntityObject::CHolderEntityObject() : SeatHost(*part<Parts::Seats>()) {}
 
@@ -44,7 +56,7 @@ void CHolderEntityObject::Hit(SHit* pHDS)
 
 void CHolderEntityObject::describe_seat(SeatDef& seat, u16 /*index*/) const
 {
-    seat.cameras[SeatDef::First] = "holder_entity_object_cam";
+    seat.cameras[SeatDef::First] = g_holder_seat->camera;
 }
 
 void CHolderEntityObject::seat_taken(Seat& seat)

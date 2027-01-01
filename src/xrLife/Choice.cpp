@@ -12,8 +12,48 @@ namespace life::choice
 namespace
 {
 constexpr u32 factors = u32(Reason::Habit) + 1;
-constexpr u32 weighed = 16, drawn = 4;   // candidates (LIFE.md, 8)
-constexpr u32 asked_most = 128;          // of the frame, before nothing is found
+constexpr u32 drawn_most = 16;
+
+// configs\engine\life_choice.ltx
+struct Choosing
+{
+    u32 asked_most, weighed, drawn, pressed_part, toll_road, toll_by_visit, toll_most, beside_enemies;
+    s32 filled, fear_part, strangers, by_tie, missing_most, odds_counted, game_most, presses_from, night, night_used,
+        by_trait, came_from, fear_counts, minds, minds_by_courage;
+    Ivector2 minds_within;
+    Time relieved_before, no_way;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(asked_most, "asked_most", 1);
+        in(weighed, "weighed", 1);
+        in(drawn, "drawn", 1, drawn_most);
+        in(filled, "filled");
+        in(fear_part, "fear_part", 1);
+        in(toll_road, "toll_road");
+        in(toll_by_visit, "toll_by_visit", 0, 1000);
+        in(toll_most, "toll_most", 0, 1000000);
+        in(strangers, "strangers", 0);
+        in(by_tie, "by_tie", 0);
+        in(missing_most, "missing_most", 0);
+        in(odds_counted, "odds_counted", 0);
+        in(game_most, "game_most", 0);
+        in(pressed_part, "pressed_part", 1, 1000);
+        in(presses_from, "presses_from");
+        in(night, "night", 0);
+        in(night_used, "night_used", 0);
+        in(by_trait, "by_trait", 0, 10);
+        in(came_from, "came_from", 0);
+        in(fear_counts, "fear_counts", 1);
+        in(minds, "minds");
+        in(minds_by_courage, "minds_by_courage");
+        in(minds_within, "minds_within", 0, 1000);
+        read_time(in, relieved_before, "relieved_before", hour);
+        read_time(in, no_way, "no_way", day);
+        in(beside_enemies, "beside_enemies", 1, 1000);
+    }
+};
+const Tuning::Table<Choosing> g_choosing{"engine_life_choosing"};
 
 [[nodiscard]] const ChoiceMeasures& measures(const Life& life) { return life.r.measures.choice; }
 
@@ -135,7 +175,7 @@ public:
         for (u32 n = 0; n < Limits::needs; ++n)
         {
             m_needs[n] /= s32(std::max(heads, 1u));
-            m_presses[n] = 2 * m_pressed[n] >= std::max(heads, 1u);
+            m_presses[n] = g_choosing->pressed_part * m_pressed[n] >= std::max(heads, 1u);
         }
         m_household = m_company.flags & Flags::Household ||
             (m_leads != none && life.s.people[m_leads].freedom >= Freedom::Household);
@@ -233,7 +273,8 @@ private:
     {
         const bool met_here = homely(m_life.m.places[m_company.place]);
         for (u32 n = 0; n < Limits::needs; ++n)
-            if (m_presses[n] && row.meets[n] >= 300 && !(met_here && (Need(n) == Need::Rest || Need(n) == Need::Food)))
+            if (m_presses[n] && row.meets[n] >= g_choosing->presses_from &&
+                !(met_here && (Need(n) == Need::Rest || Need(n) == Need::Food)))
                 return true;
         return false;
     }
@@ -248,7 +289,7 @@ private:
         u8 table = person.calling < r.callings.size() ? r.callings[person.calling].day : none8;
         if (table >= r.days.size())
             table = r.communities[m_company.community].day;
-        const s64 second = (s64(second_of_day(m_life.s.now)) - s64(person.shift) * 5 * minute + day) % s64(day);
+        const s64 second = (s64(second_of_day(m_life.s.now)) - s64(person.shift) * Person::shift_unit + day) % s64(day);
         return r.days[table < r.days.size() ? table : 0].at(u32(second) / hour).outing;
     }
 
@@ -266,10 +307,10 @@ private:
             return goods::store_at(s, place) != ~0u && places::friendly(m_life, community, place) ? whole : 0;
         case OutingKind::Visit: return state.stay > state.beasts ? company_there(place) : 0;
         case OutingKind::Search:
-        case OutingKind::Study: return filled_lately() ? 1600 : whole;
+        case OutingKind::Study: return filled_lately() ? g_choosing->filled : whole;
         case OutingKind::Patrol:
             return state.owner == community || m_life.r.communities[community].council == Council::Contract ?
-                whole + read::fear(s, m_life.r, place, s.now) / 2 : 0;
+                whole + read::fear(s, m_life.r, place, s.now) / g_choosing->fear_part : 0;
         case OutingKind::Guide:
         case OutingKind::Leaving:
         {
@@ -279,7 +320,9 @@ private:
         }
         case OutingKind::Relief: return state.owner == community && !state.coming && wants_relief(place) ? whole : 0;
         case OutingKind::Hunt: return state.beasts ? quarry(place) : 0;
-        case OutingKind::Toll: return s32(std::min(600 + state.visits * 10, 2000u)); // a road many use
+        case OutingKind::Toll: // A road many use.
+            return s32(
+                std::min(g_choosing->toll_road + state.visits * g_choosing->toll_by_visit, g_choosing->toll_most));
         case OutingKind::Missing: // by the board of his home, not by the map
         case OutingKind::Caravan:
         case OutingKind::Raid:
@@ -297,9 +340,9 @@ private:
             if (other.family != none8 || other.way != Way::Stays || other.community >= m_life.communities() ||
                 !m_life.r.communities[other.community].speaks || frame::hostile(m_life, m_company, other))
                 return;
-            most = std::max(most, 700);
+            most = std::max(most, g_choosing->strangers);
             for (Index i = other.first; i < s.people.size(); i = s.people[i].next)
-                most = std::max(most, whole + 10 * read::tie(s, m_leads, s.people[i].serial));
+                most = std::max(most, whole + g_choosing->by_tie * read::tie(s, m_leads, s.people[i].serial));
         });
         return most;
     }
@@ -321,13 +364,13 @@ private:
         if (places::garrison(m_life, place) < places::least_garrison(m_life, place))
             return true;
         const u32 metres = m_life.m.metres(m_company.place, place);
-        const Time comes = s.now + (metres == ~0u ? day : roads::travel(m_life, m_company, metres));
+        const Time comes = s.now + (metres == ~0u ? g_choosing->no_way : roads::travel(m_life, m_company, metres));
         bool ends = false;
         places::each_at(s, m_life.m, place, [&](Index, const Company& other) {
             const bool watches = other.outing < m_life.r.outings.size() &&
                 m_life.r.outings[other.outing].kind == OutingKind::Relief;
             ends = ends || (watches && other.community == m_company.community && other.way == Way::Stays &&
-                other.until <= comes + hour);
+                other.until <= comes + g_choosing->relieved_before);
         });
         return ends;
     }
@@ -344,8 +387,9 @@ private:
         });
         if (theirs <= 0)
             return 0;
-        const s32 odds = s32(std::min<s64>(s64(companies::strength(m_life, m_company)) * whole / theirs, 2 * whole));
-        return odds < measures(m_life).clearly_enough ? 0 : std::min(odds, 1500);
+        const s32 odds = s32(std::min<s64>(s64(companies::strength(m_life, m_company)) * whole / theirs,
+            g_choosing->odds_counted));
+        return odds < measures(m_life).clearly_enough ? 0 : std::min(odds, g_choosing->game_most);
     }
 
     // ---- the weight ------------------------------------------------------------------------------------------------
@@ -374,7 +418,7 @@ private:
             if (meant(wish) && (wish.outing == none8 || wish.outing == index) &&
                 (wish.place == none || wish.place == place))
             {
-                const s32 weight = std::clamp(wish.weight, Wish::least, Wish::most);
+                const s32 weight = std::clamp(wish.weight, g_bounds->wish.x, g_bounds->wish.y);
                 more = std::max(more, weight);
                 less = std::min(less, weight);
             }
@@ -409,12 +453,13 @@ private:
             if (row.meets[n] > 0)
                 need = std::max(need, part(m_needs[n], std::min(row.meets[n], whole)));
         if (need >= 0)
-            by(Reason::Need) = 250 + 1750 * need / whole;
+            by(Reason::Need) = s32(pull_of(need));
         if (measures(m_life).night(comes) && row.kind != OutingKind::Visit && row.kind != OutingKind::Relief)
-            by(Reason::Hour) = r.steps[std::min<u32>(m_company.step, Limits::steps - 1)].night_road ? 500 : 200;
+            by(Reason::Hour) = r.steps[std::min<u32>(m_company.step, Limits::steps - 1)].night_road ?
+                g_choosing->night_used : g_choosing->night;
         bool asks = false;
         if (const Trait trait = trait_for(row.kind, asks); asks)
-            by(Reason::Character) = whole + 5 * people::trait(person, trait);
+            by(Reason::Character) = whole + g_choosing->by_trait * people::trait(person, trait);
         if (const u8 dream = s.pasts[m_leads].dream; dream < r.dreams.size())
             by(Reason::Dream) = r.dreams[dream].outings[index];
         const u64 half_way = measures(m_life).half_way;
@@ -422,7 +467,7 @@ private:
         if (takes_room)
             by(Reason::Room) = whole * (rooms - there) / rooms;
         if (place == m_company.came_from)
-            by(Reason::Fresh) = whole / 2;
+            by(Reason::Fresh) = g_choosing->came_from;
         if (index == m_company.outing)
             by(Reason::Habit) = r.limit.habit;
         if (m_wished)
@@ -438,8 +483,10 @@ private:
     {
         const State& s = m_life.s;
         const s32 heard = roads::danger(m_life, s.known[m_index], m_life.m.places[place].level, place) +
-            read::fear(s, m_life.r, place, s.now) / 4;
-        const s32 minds = std::clamp(800 - 4 * people::trait(leads(), Trait::Courage), 300, 950);
+            read::fear(s, m_life.r, place, s.now) / g_choosing->fear_counts;
+        const s32 minds = std::clamp(
+            g_choosing->minds - g_choosing->minds_by_courage * people::trait(leads(), Trait::Courage),
+            g_choosing->minds_within.x, g_choosing->minds_within.y);
         return whole - part(std::min(heard, whole), minds);
     }
 
@@ -473,7 +520,8 @@ private:
             });
             if (found || sought || promised)
                 continue;
-            const s32 dear = std::clamp(whole + 10 * read::tie(s, m_leads, told->who), 0, 2 * whole);
+            const s32 dear = std::clamp(whole + g_choosing->by_tie * read::tie(s, m_leads, told->who), 0,
+                g_choosing->missing_most);
             offer(all, index, told->place, dear, whom);
         }
     }
@@ -519,8 +567,8 @@ private:
         u32 asked = 0;
         for (const Candidate& candidate : all)
         {
-            if (kept.size() == weighed || candidate.weight <= 0 || candidate.weight < part(best, near_best) ||
-                ++asked > asked_most)
+            if (kept.size() == g_choosing->weighed || candidate.weight <= 0 ||
+                candidate.weight < part(best, near_best) || ++asked > g_choosing->asked_most)
                 break;
             if (!frame::may(m_life, m_index, candidate.row, candidate.goal))
                 continue;
@@ -535,8 +583,8 @@ private:
         std::ranges::sort(kept, [](const Candidate& a, const Candidate& b) {
             return std::tie(b.weight, a.row, a.goal, a.purpose) < std::tie(a.weight, b.row, b.goal, b.purpose);
         });
-        s32 weights[drawn]{};
-        const u32 among = u32(std::min<size_t>(kept.size(), drawn));
+        s32 weights[drawn_most]{};
+        const u32 among = u32(std::min<size_t>(kept.size(), g_choosing->drawn));
         for (u32 i = 0; i < among; ++i)
             weights[i] = kept[i].weight;
         const Candidate& taken = kept[std::min(m_dice.among({weights, among}), among - 1)];
@@ -651,7 +699,8 @@ Index shelter(const Life& life, const Index company, const Time within)
         if (metres > reach)
             continue;
         // Under one roof with an enemy only when there is no other.
-        const u64 way = places::friendly(life, c.community, place) ? metres : u64(metres) * 2 + 1;
+        const u64 way =
+            places::friendly(life, c.community, place) ? metres : u64(metres) * g_choosing->beside_enemies + 1;
         if (way < best_way)
         {
             best = place;

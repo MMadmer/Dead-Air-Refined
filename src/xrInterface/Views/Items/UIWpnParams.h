@@ -39,6 +39,8 @@ private:
     CUIShape* m_magazine{};
     Fvector2 m_kind_size{};
     float m_kind_gap{}, m_line_gap{}, m_magazine_least{}, m_tick_most{};
+    // As the layout has them: from the rows down to the ammunition, and the least height of the faults.
+    float m_rounds_apart{}, m_faults_least{};
     u32 m_pale{0xFFFFFFFF};
 
     // The same in words and with a place for each picture.

@@ -7,13 +7,23 @@
 #include "Include/xrRender/Kinematics.h"
 #include "object/IKLimbsController.h"
 #include "player/BodyMotion.h"
+#include "player/PlayerData.h"
 
 namespace
 {
-constexpr pcstr hips_bone = "bip01_pelvis", neck_bone = "bip01_neck";
-constexpr pcstr back[] = {"bip01_spine", "bip01_spine1", "bip01_spine2", "bip01_neck", "bip01_head"};
-constexpr float of_head[] = {0.f, 0.f, 0.f, 0.4f, 0.6f}; // what each of them has of the turn of the head
-constexpr pcstr feet[] = {"bip01_l_foot", "bip01_r_foot"};
+// The chain from the hips up, the head with it.
+constexpr shared_str PlayerBonesData::* back[] = {&PlayerBonesData::spine, &PlayerBonesData::spine1,
+    &PlayerBonesData::spine2, &PlayerBonesData::neck, &PlayerBonesData::head};
+constexpr shared_str PlayerBonesData::* feet[] = {&PlayerBonesData::foot_left, &PlayerBonesData::foot_right};
+
+// configs\engine\body_motions.ltx
+struct PosedBodyData
+{
+    std::array<float, std::size(back)> head_nod;
+
+    void Read(const Tuning::Section& in) { in(head_nod, "head_nod"); }
+};
+const Tuning::Table<PosedBodyData> g_posed_body{"engine_posed_body"};
 
 Fmatrix turned(float forward, float bank = 0.f, float yaw = 0.f)
 {
@@ -45,7 +55,7 @@ Fmatrix put(const Fmatrix& body, const BodyPose::Part& part, const Fmatrix& stan
 
 float PosedBody::Ahead(IKinematics& skeleton, const Fmatrix& model, const Fmatrix& body)
 {
-    const u16 hips = skeleton.LL_BoneID(hips_bone);
+    const u16 hips = skeleton.LL_BoneID(g_player_bones->pelvis);
     if (hips == BI_NONE)
         return 0.f;
     Fvector place;
@@ -55,7 +65,7 @@ float PosedBody::Ahead(IKinematics& skeleton, const Fmatrix& model, const Fmatri
 
 Fvector PosedBody::NeckOverHips(IKinematics& skeleton, const Fmatrix& model)
 {
-    const u16 hips = skeleton.LL_BoneID(hips_bone), neck = skeleton.LL_BoneID(neck_bone);
+    const u16 hips = skeleton.LL_BoneID(g_player_bones->pelvis), neck = skeleton.LL_BoneID(g_player_bones->neck);
     Fvector way{};
     if (hips != BI_NONE && neck != BI_NONE)
         model.transform_dir(way, skeleton.LL_GetTransform(neck).c - skeleton.LL_GetTransform(hips).c);
@@ -65,29 +75,30 @@ Fvector PosedBody::NeckOverHips(IKinematics& skeleton, const Fmatrix& model)
 void PosedBody::Declare(IKinematics& skeleton)
 {
     static_assert(std::size(back) == back_bones);
+    const PlayerBonesData& names = *g_player_bones;
     xr_vector<Fmatrix> stand;
     skeleton.LL_GetBindTransform(stand);
     // A model may be made with its back to where its motions turn it.
-    const u16 left = skeleton.LL_BoneID(feet[BodyPose::Left]), right = skeleton.LL_BoneID(feet[BodyPose::Right]);
+    const u16 left = skeleton.LL_BoneID(names.foot_left), right = skeleton.LL_BoneID(names.foot_right);
     const bool turned_back = left != BI_NONE && right != BI_NONE && stand[left].c.x > stand[right].c.x;
     const Fmatrix faces = Fmatrix().rotateY(turned_back ? PI : 0.f);
     for (Fmatrix& bone : stand)
         bone.mulA_43(faces);
-    const auto turn_of = [&](pcstr name) {
+    const auto turn_of = [&](const shared_str& name) {
         const u16 bone = skeleton.LL_BoneID(name);
         Fmatrix turn = bone == BI_NONE ? Fidentity : stand[bone];
         turn.c = {};
         return turn;
     };
-    m_hips_stand = turn_of(hips_bone);
+    m_hips_stand = turn_of(names.pelvis);
     for (size_t side = 0; side < std::size(feet); ++side)
-        m_feet_stand[side] = turn_of(feet[side]);
+        m_feet_stand[side] = turn_of(names.*feet[side]);
 
-    m_hips = skeleton.AddLayer({.bone = skeleton.LL_BoneID(hips_bone), .kind = poses::LayerKind::ModelPlace});
+    m_hips = skeleton.AddLayer({.bone = skeleton.LL_BoneID(names.pelvis), .kind = poses::LayerKind::ModelPlace});
     // The motions under a roll are those of a crouch, bent the way a roll is not: the back has nothing of them.
     for (size_t i = 0; i < back_bones; ++i)
     {
-        const u16 bone = skeleton.LL_BoneID(back[i]);
+        const u16 bone = skeleton.LL_BoneID(names.*back[i]);
         m_back[i] = {};
         const u16 below = bone == BI_NONE ? BI_NONE : skeleton.LL_GetData(bone).GetParentID();
         if (below == BI_NONE)
@@ -113,7 +124,7 @@ void PosedBody::Show(IKinematics& skeleton, CIKLimbsController* limbs, const Fma
         const Vertebra& bone = m_back[i];
         if (!bone.layer)
             continue;
-        const Fmatrix bend = turned(pose.curl * share + pose.nod * of_head[i], 0.f, pose.twist * share);
+        const Fmatrix bend = turned(pose.curl * share + pose.nod * g_posed_body->head_nod[i], 0.f, pose.twist * share);
         Fmatrix bent = Fmatrix().mul_43(bend, bone.stand);
         bent.c = bone.stand.c;
         const Fmatrix place = Fmatrix().mul_43(bone.below, bent);

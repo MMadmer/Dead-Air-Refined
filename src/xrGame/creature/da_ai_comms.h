@@ -4,6 +4,7 @@
 #pragma once
 
 #include "creature/da_ai_profile.h"
+#include "xrCore/Tuning.h"
 #include "creature/da_ai_knowledge.h"
 #include "creature/ai/perception/beliefs.h"
 
@@ -286,58 +287,64 @@ bool has_radio(const CAI_Stalker& npc);
 // Shared by the comms files only.
 namespace Internal
 {
+// [ai_comms] and its neighbours; where [ai_comms] is silent, [engine_npc_comms] holds.
 struct Config
 {
-    float hushed_volume{.3f};
-    shared_str voice_base_section; // set by load_config (no literal: g_comms is built while the DLL initialises)
+    float hushed_volume{};
+    shared_str voice_base_section;
     xr_vector<u32> silent_probe; // stock barks; all empty in the NPC's section = a silent tier
     xr_vector<shared_str> radio_sounds; // existing files of [ai_comms] radio_sound
     xr_vector<shared_str> pda_sounds;
-    float radio_voice_volume{.3f};
-    float radio_squelch_range{8.f};
-    Range radio_key_ms{300.f, 600.f};
-    Range radio_message_ms{600.f, 2000.f};
-    Range pda_typing_ms{3000.f, 6000.f};
-    Range pda_delay_ms{5000.f, 20000.f};
-    u32 pda_fire_block_ms{5000};
-    u32 pda_max_wait_ms{30000};
-    float pda_min_distance{40.f};
-    float pda_suppression_max{.2f};
-    float device_height{1.2f};
-    u32 latency_floor_ms{250};
-    u32 min_interval_ms{4000};
-    u32 report_callback_ms{2000};
-    u32 deliveries_per_update{3}; // messages and witness cues one NPC update takes in; the rest wait for the next
-    u32 sounds_per_update{2}; // radio or PDA sounds one NPC update starts on its device; the rest wait
-    u32 transmits_per_update{2}; // outgoing messages one NPC update sends; the rest wait
+    float radio_voice_volume{};
+    float radio_squelch_range{};
+    // Of [engine_npc_comms] alone: the files of one sound tried, how many times the range a carrier is asked for hearers
+    // in, the share of the range at full volume.
+    u32 sound_variants{};
+    float squelch_margin{};
+    float squelch_full{};
+    Range radio_key_ms{};
+    Range radio_message_ms{};
+    Range pda_typing_ms{};
+    Range pda_delay_ms{};
+    u32 pda_fire_block_ms{};
+    u32 pda_max_wait_ms{};
+    float pda_min_distance{};
+    float pda_suppression_max{};
+    float device_height{};
+    u32 latency_floor_ms{};
+    u32 min_interval_ms{};
+    u32 report_callback_ms{};
+    u32 deliveries_per_update{}; // messages and witness cues one NPC update takes in; the rest wait for the next
+    u32 sounds_per_update{}; // radio or PDA sounds one NPC update starts on its device; the rest wait
+    u32 transmits_per_update{}; // outgoing messages one NPC update sends; the rest wait
     // After the first message of an update, the next ones only while the update's sending (taking in) took less.
-    float send_budget_us{100.f};
-    float take_budget_us{100.f};
-    Range voice_length_ms{800.f, 1500.f};
-    u32 voice_retry_ms{2000};
-    float hushed_understand_mult{1.5f};
-    float masked_understand_mult{1.5f};
-    float masked_ratio{3.f};
-    float urgent_decide_mult{.35f};
-    u32 hq_min_interval_ms{20000};
-    u32 update_interval_ms{6000};
-    float update_min_move{8.f};
-    u32 lost_after_ms{3000};
-    u32 lost_window_ms{30000};
-    u32 lost_repeat_ms{60000};
-    float relay_range{40.f};
-    float report_confidence{.8f};
-    float gesture_range{25.f};
-    float gesture_cos{.5f}; // cos of half of [ai_comms] gesture_fov
-    Range gesture_ms{400.f, 800.f};
-    Range witness_ms{300.f, 700.f};
-    u32 witness_interval_ms{3000};
-    u32 witness_fresh_ms{4000};
-    float witness_range{100.f};
-    float witness_confidence{.4f};
+    float send_budget_us{};
+    float take_budget_us{};
+    Range voice_length_ms{};
+    u32 voice_retry_ms{};
+    float hushed_understand_mult{};
+    float masked_understand_mult{};
+    float masked_ratio{};
+    float urgent_decide_mult{};
+    u32 hq_min_interval_ms{};
+    u32 update_interval_ms{};
+    float update_min_move{};
+    u32 lost_after_ms{};
+    u32 lost_window_ms{};
+    u32 lost_repeat_ms{};
+    float relay_range{};
+    float report_confidence{};
+    float gesture_range{};
+    float gesture_cos{}; // cos of half of [ai_comms] gesture_fov
+    Range gesture_ms{};
+    Range witness_ms{};
+    u32 witness_interval_ms{};
+    u32 witness_fresh_ms{};
+    float witness_range{};
+    float witness_confidence{};
     // [ai_errors] witness_cone_deg and witness_distance_prior (know's model of a friend's aim seen from outside)
-    float witness_cone{deg2rad(30.f)};
-    Range witness_distance{30.f, 60.f};
+    float witness_cone{};
+    Range witness_distance{};
 
     // [ai_comms_barks]: stock bark -> kind; involuntary barks carry no estimate
     Kind bark_kind[stock_barks]{};
@@ -357,6 +364,28 @@ struct Config
     bool available{}; // [ai_comms] exists; without it comms leaves the stock paths alone
     bool loaded{};
 };
+
+// How many of each are kept at once; what is over goes, the oldest first.
+struct Kept
+{
+    u32 inbox, outgoing, delivered, heard, sent, relayed, witnessed, stamps, spoken, decoded, script_reports;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(inbox, "inbox", 1);
+        in(outgoing, "outgoing", 1);
+        in(delivered, "delivered", 1);
+        in(heard, "heard", 1);
+        in(sent, "sent", 1);
+        in(relayed, "relayed", 1);
+        in(witnessed, "witnessed", 1);
+        in(stamps, "stamps", 1);
+        in(spoken, "spoken", 1);
+        in(decoded, "decoded", 1);
+        in(script_reports, "script_reports", 1);
+    }
+};
+extern const Tuning::Table<Kept> g_kept;
 
 const Config& config();
 pcstr bark_name(u32 bark);

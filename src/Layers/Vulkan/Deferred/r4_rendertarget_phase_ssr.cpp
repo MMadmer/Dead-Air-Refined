@@ -13,6 +13,7 @@
 #include "Layers/Vulkan/Render/blenders/blender_da_ssr.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
+#include "Layers/Vulkan/Deferred/da_reflection_look.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
@@ -36,11 +37,19 @@ struct DaSsr
 
 namespace
 {
-// The ray traced reflections' thresholds (da_rt_passes.cpp): the lowest gloss traced, the gloss of the full weight, the
-// spread of the mirror image by roughness.
-constexpr float kGlossMin = 0.03f, kGlossFull = 0.12f, kGlossSpread = 0.35f;
-// The most looks of a ray into the depth and its pyramid (r3\da_march.h) by tier: Low, High.
-constexpr u32 kLooks[2] = {40u, 64u};
+struct ScreenReflections
+{
+    // The most looks of a ray into the depth and its pyramid (r3\da_march.h) by tier: Low, High.
+    std::array<u32, 2> steps{};
+    u32 kept{}; // frames in a row without a use before the targets go
+
+    void Read(const Tuning::Section& in)
+    {
+        in(steps, "steps", 1u, 4096u);
+        in(kept, "kept");
+    }
+};
+const Tuning::Table<ScreenReflections> g_screen_reflections{"engine_screen_reflections"};
 
 bool allocate(DaSsr& s)
 {
@@ -115,7 +124,7 @@ void CRenderTarget::phase_ssr(CBackend& cmd_list)
 {
     // The traced reflections answer instead when they ran; without last frame's colour there is nothing to show.
     // A cut (a load, a teleport, back from the menu) leaves last frame's colour showing another view.
-    if (m_ssr && m_ssr->scene && m_ssr->scene_frame + 1 < Device.dwFrame && ++m_ssr->idle > 60)
+    if (m_ssr && m_ssr->scene && m_ssr->scene_frame + 1 < Device.dwFrame && ++m_ssr->idle > g_screen_reflections->kept)
         release(*m_ssr);
     if (!m_ssr || !wanted(*m_ssr) || da_rt_constants().x > 1.5f || !ready(*m_ssr) ||
         m_ssr->scene_frame + 1 != Device.dwFrame || da_history_reset())
@@ -134,7 +143,8 @@ void CRenderTarget::phase_ssr(CBackend& cmd_list)
     const auto constants = [&]
     {
         cmd_list.set_c("da_ssr_frame", float(s.phase), history ? 1.f : 0.f, float(tw), float(th));
-        cmd_list.set_c("da_ssr_gloss", kGlossMin, kGlossFull, kGlossSpread, float(kLooks[ps_r__ssr > 1 ? 1 : 0]));
+        cmd_list.set_c("da_ssr_gloss", g_gloss_look->least, g_gloss_look->full, g_gloss_look->spread,
+            float(g_screen_reflections->steps[ps_r__ssr > 1 ? 1 : 0]));
         cmd_list.set_c("m_ssr_reproj", reproj);
     };
     const auto pass = [&](const ref_rt& target, const ref_rt& second, u32 element)

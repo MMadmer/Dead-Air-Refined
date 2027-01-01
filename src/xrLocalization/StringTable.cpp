@@ -9,15 +9,24 @@
 #include "TextFiles.h"
 
 #include "xrCommon/xr_set.h"
+#include "xrCore/Tuning.h"
 #include "xrXms/xms_core.h"
 #include "xrXms/xms_names.h"
 
 #include <algorithm>
-#include <limits>
 
 namespace
 {
 using Localization::TextFile;
+
+// What stands behind a sum of money where the texts do not say.
+struct Money
+{
+    shared_str currency;
+
+    void Read(const Tuning::Section& in) { in(currency, "currency"); }
+};
+const Tuning::Table<Money> g_money{"engine_money"};
 
 // log lines per pair of modules; the ledger and xms_report.json carry every id
 constexpr u32 kClashLines = 16;
@@ -95,6 +104,18 @@ void lay_under(const xr_vector<TextFile>& files, STRING_TABLE_MAP& strings)
         strings.try_emplace(id, value);
 }
 
+xr_string s_chosen; // by the player
+
+bool is_there(const xr_string& folder)
+{
+    return std::ranges::contains(Localization::languages(), folder, &Localization::Language::folder);
+}
+
+xr_string wanted_language()
+{
+    return !s_chosen.empty() && is_there(s_chosen) ? s_chosen : xr_string(CStringTable::LanguageInLtx());
+}
+
 xr_vector<Localization::Language> asked_languages()
 {
     xr_vector<Localization::Language> asked;
@@ -113,8 +134,6 @@ CStringTable& StringTable()
 }
 
 xr_unique_ptr<STRING_TABLE_DATA> CStringTable::pData{};
-u32 CStringTable::LanguageID = std::numeric_limits<u32>::max();
-string32 CStringTable::LanguageIDInLTX{};
 xr_vector<xr_token> CStringTable::languagesToken;
 u32 CStringTable::revision;
 
@@ -167,7 +186,7 @@ void CStringTable::Init()
         !translate("ui_st_money_descr", pData->m_sCurrency) && // OGSR
         !translate("ui_st_money_regional", pData->m_sCurrency)) // xp-dev
     {
-        pData->m_sCurrency = pSettingsGrizzly->read_if_exists<pcstr>("gameplay", "currency", "RU");
+        pData->m_sCurrency = pSettingsGrizzly->read_if_exists<pcstr>("gameplay", "currency", g_money->currency.c_str());
     }
 
     ++revision;
@@ -179,7 +198,7 @@ void CStringTable::ReadTexts()
     const CodePage page = Localization::current().page;
 
     string_path name, path;
-    xr_sprintf(name, "string-table-%s.cache", pData->m_sLanguage.c_str());
+    xr_sprintf(name, "string-table-%s.cache", Localization::current().folder.c_str());
     FS.update_path(path, "$app_data_root$", name);
 
     const u32 signature = Localization::TableCache::signature_of(asked, page);
@@ -192,62 +211,51 @@ void CStringTable::ReadTexts()
         Localization::TableCache::save(path, signature, pData->m_StringTable, clashes);
     }
     report_clashes(clashes);
-    Msg("StringTable: loaded %zu files", Localization::text_files(pData->m_sLanguage.c_str()).size());
+    Msg("StringTable: loaded %zu files", Localization::text_files(Localization::current().folder).size());
 }
 
 void CStringTable::SetLanguage()
 {
-    cpcstr defined_language = pSettings->r_string("string_table", "language");
-    cpcstr defined_prefix   = pSettings->r_string("string_table", "font_prefix");
+    cpcstr defined_prefix = pSettings->r_string("string_table", "font_prefix");
     const std::string_view prefix = defined_prefix ? defined_prefix : "";
 
-    // Before introducing a console command to change the language,
-    // mods used to change localization.ltx. We detect that
-    // by saving the last value in LanguageIDInLTX
-    if (LanguageID != std::numeric_limits<u32>::max() && xr_strcmp(LanguageIDInLTX, defined_language) == 0)
-    {
-        pData->m_sLanguage = languagesToken.at(LanguageID).name;
-        const bool as_in_ltx = pData->m_sLanguage == defined_language;
-        Localization::choose(pData->m_sLanguage.c_str(), as_in_ltx ? std::optional(prefix) : std::nullopt);
-    }
-    else
-    {
-        pData->m_sLanguage = defined_language;
-
-        const auto it = std::ranges::find_if(
-            languagesToken, [](const xr_token& token) { return token.name && pData->m_sLanguage == token.name; });
-
-        R_ASSERT3(it != languagesToken.end(), "Check localization.ltx! Current language: ", pData->m_sLanguage.c_str());
-        if (it != languagesToken.end())
-            LanguageID = it->id;
-        Localization::choose(pData->m_sLanguage.c_str(), prefix);
-    }
-    xr_strcpy(LanguageIDInLTX, defined_language);
-    pData->m_fontPrefix = Localization::current().font_prefix.c_str();
+    const xr_string folder = wanted_language();
+    R_ASSERT3(is_there(folder), "Check localization.ltx! Current language: ", folder.c_str());
+    Localization::choose(folder, folder == LanguageInLtx() ? std::optional(prefix) : std::nullopt);
 }
+
+void CStringTable::Choose(pcstr folder) { s_chosen = folder ? folder : ""; }
+
+void CStringTable::ChosenBeside(pcstr folder)
+{
+    if (xr_strcmp(folder, LanguageInLtx()) != 0)
+        s_chosen.clear();
+}
+
+pcstr CStringTable::LanguageInLtx() { return pSettings->r_string("string_table", "language"); }
 
 shared_str CStringTable::GetCurrentLanguage() const
 {
-    return pData ? pData->m_sLanguage : nullptr;
+    return pData ? shared_str(Localization::current().folder.c_str()) : shared_str();
 }
 
 shared_str CStringTable::GetCurrentFontPrefix() const
 {
-    return pData ? pData->m_fontPrefix : nullptr;
+    return pData ? shared_str(Localization::current().font_prefix.c_str()) : shared_str();
 }
 
 CodePage CStringTable::GetCodePage() const { return TextPage(); }
 
 shared_str CStringTable::GetCurrency() const
 {
-    return pData ? pData->m_sCurrency : "RU";
+    return pData ? pData->m_sCurrency : g_money->currency;
 }
 
 xr_token* CStringTable::GetLanguagesToken() const { return languagesToken.data(); }
 
 void CStringTable::ReloadLanguage()
 {
-    if (0 == xr_strcmp(languagesToken.at(LanguageID).name, pData->m_sLanguage.c_str()))
+    if (!pData || wanted_language() == Localization::current().folder)
         return;
 
     Destroy();

@@ -43,9 +43,6 @@ enum
     LAST_SLOT = NVD_SLOT
 };
 
-#define RUCK_HEIGHT 280
-#define RUCK_WIDTH 7
-
 class CInventoryItem;
 class CInventory;
 

@@ -7,6 +7,24 @@
 #include "creature/ai/monsters/monster_enemy_manager.h"
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\beast_blows.ltx
+struct Threatening
+{
+    float faces_within; // degrees
+    float turn_speed; // radians a second
+
+    void Read(const Tuning::Section& in)
+    {
+        in(faces_within, "faces_within");
+        in(turn_speed, "turn_speed");
+    }
+};
+const Tuning::Table<Threatening> g_threatening{"engine_beast_threat"};
+} // namespace
 
 void CControlThreaten::reinit() { inherited::reinit(); }
 void CControlThreaten::activate()
@@ -24,7 +42,7 @@ void CControlThreaten::activate()
     SControlDirectionData* ctrl_dir = (SControlDirectionData*)m_man->data(this, ControlCom::eControlDir);
     if (!ctrl_dir)
         return;
-    ctrl_dir->heading.target_speed = 1.f;
+    ctrl_dir->heading.target_speed = g_threatening->turn_speed;
     ctrl_dir->heading.target_angle = m_man->direction().angle_to_target(m_object->EnemyMan.known_position());
 
     //////////////////////////////////////////////////////////////////////////
@@ -70,7 +88,7 @@ bool CControlThreaten::check_start_conditions()
     if (!enemy)
         return false;
     // check if faced enemy
-    if (!m_man->direction().is_face_target(m_object->EnemyMan.known_position(), PI_DIV_6))
+    if (!m_man->direction().is_face_target(m_object->EnemyMan.known_position(), deg2rad(g_threatening->faces_within)))
         return false;
 
     return true;

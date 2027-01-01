@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "xrCore/Tuning.h"
+
 class CAgentCorpseManager;
 class CAgentEnemyManager;
 class CAgentExplosiveManager;
@@ -16,6 +18,31 @@ class CAgentMemberManager;
 class CAgentMemoryManager;
 class CAgentManagerPlanner;
 
+// How the people of one squad keep clear of each other, of their enemies and of a grenade.
+struct SquadRules
+{
+    u32 update_ms;
+    float covers_apart_m, cover_claim_sqr_m, enemy_apart_m;
+    float throw_from_people_m, throw_from_covers_m;
+    float grenade_danger_m;
+    u32 grenade_danger_after_ms;
+    u32 detour_one_of;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(update_ms, "update_ms");
+        in(covers_apart_m, "covers_apart_m");
+        in(cover_claim_sqr_m, "cover_claim_sqr_m");
+        in(throw_from_people_m, "throw_from_people_m");
+        in(throw_from_covers_m, "throw_from_covers_m");
+        in(grenade_danger_m, "grenade_danger_m");
+        in(grenade_danger_after_ms, "grenade_danger_after_ms");
+        in(detour_one_of, "detour_one_of", 1);
+        // The choice of a cover keeps the same distance.
+        in.beside("engine_stalker_cover_weapons")(enemy_apart_m, "nearest");
+    }
+};
+extern const Tuning::Table<SquadRules> g_squad_rules;
 
 class CAgentManager
 {
@@ -31,7 +58,6 @@ private:
 
 private:
     u32 m_last_update_time;
-    u32 m_update_rate;
 
 private:
     void init_scheduler();

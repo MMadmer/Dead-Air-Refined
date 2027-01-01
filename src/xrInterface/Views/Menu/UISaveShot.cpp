@@ -5,9 +5,27 @@
 #include "xrInterface/Views/Menu/UISaveShot.h"
 
 #include "Include/xrRender/UIShader.h"
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/Static/UIShape.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
+
+namespace
+{
+// configs\engine\saves.ltx
+struct SavePicture
+{
+    shared_str noise;
+    float cross;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(noise, "noise");
+        in(cross, "cross");
+    }
+};
+const Tuning::Table<SavePicture> g_save_picture{"engine_save_picture"};
+} // namespace
 
 void CUISaveShot::InitFromXml(CUIXml& xml, pcstr path)
 {
@@ -88,7 +106,7 @@ void CUISaveShot::Draw()
     if ((damaged || !DrawPicture(rect)) && !m_quiet && !m_name.empty())
     {
         if (!m_noise.GetShader()->inited())
-            m_noise.CreateShader("ui\\ui_noise");
+            m_noise.CreateShader(g_save_picture->noise.c_str());
         m_noise.SetPos(rect.lt.x, rect.lt.y);
         m_noise.SetSize({rect.width(), rect.height()});
         m_noise.Render();
@@ -96,7 +114,7 @@ void CUISaveShot::Draw()
         const SUIShapeSkin* cross = damaged ? UITheme::Skin("save_damaged") : nullptr;
         if (cross)
         {
-            const float side = rect.height() * 0.5f, half = side * 0.5f;
+            const float side = rect.height() * g_save_picture->cross, half = side * 0.5f;
             Fvector2 unit;
             UI().ClientToScreenScaled(unit, 1.f, 1.f);
             const Fvector2 centre{(rect.lt.x + rect.rb.x) * 0.5f, (rect.lt.y + rect.rb.y) * 0.5f};

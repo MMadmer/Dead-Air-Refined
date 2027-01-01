@@ -36,11 +36,10 @@
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects.h"
 #include "alife/xrServer_Objects_ALife.h"
+#include "alife/xrServer_Objects_ALife_Items.h"
 #include "base/xrServer_Space.h"
 
 #include <utility>
-
-#define ITEM_REMOVE_TIME 30000
 
 CInventoryItem::CInventoryItem()
 {
@@ -277,6 +276,8 @@ void CInventoryItem::net_Export(NET_Packet& P)
     // copy from CPhysicObject
     P.w_u8(0);
 };
+
+void CInventoryItem::TellEntity(CSE_Abstract& entity) const { keep_condition(entity, GetCondition()); }
 
 void CInventoryItem::load(IReader& packet)
 {

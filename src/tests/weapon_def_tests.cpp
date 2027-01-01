@@ -554,6 +554,7 @@ TEST(weapon_def, the_weapons_of_the_original_game_are_read)
                 continue;
             ++upgrades;
             combat::WeaponStats stats;
+            stats.bullet_speed = 1000.f;
             stats.interval = stats.burst_interval = stats.actor_interval = 0.1f;
             def_of<WeaponUpgradeDef>(changes).stats().apply(stats);
             const auto added = [&](pcstr key) {

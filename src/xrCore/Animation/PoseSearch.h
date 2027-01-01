@@ -8,6 +8,7 @@
 
 #include "xrCore/Animation/Bone.hpp"
 #include "xrCore/Animation/Gait.h"
+#include "xrCore/Tuning.h"
 
 #include <array>
 #include <cfloat>
@@ -25,13 +26,26 @@ Ground after(const Ground& from, const Ground& step);
 // The step that leads from the one to the other; it turns by the shorter way.
 Ground step_between(const Ground& from, const Ground& to);
 
-// When the way is looked at, seconds from now.
-constexpr std::array way_times{0.7f, 0.4f, 1.f, 0.2f, -0.2f};
+constexpr u32 way_count = 5;
+// configs\engine\motion_search.ltx. When the way is looked at, seconds from now, and what it weighs there.
+struct WayAhead
+{
+    std::array<float, way_count> times, place_weights, turn_weights;
+
+    void Read(const Tuning::Section& in)
+    {
+        // No farther than whoever asks goes over the way.
+        in(times, "times", -1.f, 1.f);
+        in(place_weights, "place_weights", 0.f, flt_max);
+        in(turn_weights, "turn_weights", 0.f, flt_max);
+    }
+};
+inline const Tuning::Table<WayAhead> g_way_ahead{"engine_motion_search_way"};
 
 // In the space of the body: right, up, ahead. In the order it is compared in: the way tells most moments apart.
 struct Moment
 {
-    std::array<Ground, way_times.size()> way{}; // where the body is at way_times
+    std::array<Ground, way_count> way{}; // where the body is at the times of g_way_ahead
     float goes_right{}, goes_ahead{}; // metres a second
     std::array<Fvector, 2> feet{}; // the left one first
     std::array<Fvector, 2> feet_go{}; // about the body, metres a second

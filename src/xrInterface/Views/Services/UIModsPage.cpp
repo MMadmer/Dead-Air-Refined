@@ -5,6 +5,7 @@
 #include "xrInterface/Views/Services/UIModsPage.h"
 #include "xrInterface/Model/ItemDetails.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/Buttons/UIButton.h"
@@ -19,15 +20,36 @@ namespace
 constexpr pcstr mods_page_links[]{"AP-PRO", "ModDB", "GitHub", "Telegram", "Discord", "Boosty", "Patreon"};
 static_assert(std::size(mods_page_links) == ui::ModPage::Links);
 
+struct ModsPageData
+{
+    float line_gap, block_gap, link_gap, link_padding, stars_down, button_gap;
+    shared_str good, news, warn, bad, plain;
+    void Read(const Tuning::Section& in)
+    {
+        in(line_gap, "line_gap");
+        in(block_gap, "block_gap");
+        in(link_gap, "link_gap");
+        in(link_padding, "link_padding");
+        in(stars_down, "stars_down");
+        in(button_gap, "button_gap");
+        in(good, "good");
+        in(news, "news");
+        in(warn, "warn");
+        in(bad, "bad");
+        in(plain, "plain");
+    }
+};
+const Tuning::Table<ModsPageData> g_mods_page{"engine_mods_page"};
+
 u32 mods_page_tone(ui::ModTone tone)
 {
     switch (tone)
     {
-    case ui::ModTone::Good: return ServiceParts::Color("good");
-    case ui::ModTone::News: return ServiceParts::Color("text");
-    case ui::ModTone::Warn: return ServiceParts::Color("warn");
-    case ui::ModTone::Bad: return ServiceParts::Color("negative");
-    default: return ServiceParts::Color("text_dim");
+    case ui::ModTone::Good: return ServiceParts::Color(g_mods_page->good.c_str());
+    case ui::ModTone::News: return ServiceParts::Color(g_mods_page->news.c_str());
+    case ui::ModTone::Warn: return ServiceParts::Color(g_mods_page->warn.c_str());
+    case ui::ModTone::Bad: return ServiceParts::Color(g_mods_page->bad.c_str());
+    default: return ServiceParts::Color(g_mods_page->plain.c_str());
     }
 }
 } // namespace
@@ -51,8 +73,8 @@ bool CUIModsPage::Init(CUIXml& xml)
         return false;
     m_xml = &xml;
     CUIXmlInit::InitWindow(xml, "main:details", 0, this);
-    m_gap = xml.ReadAttribFlt("main:details", 0, "gap", 3.f);
-    m_block = xml.ReadAttribFlt("main:details", 0, "block", 11.f);
+    m_gap = xml.ReadAttribFlt("main:details", 0, "gap", g_mods_page->line_gap);
+    m_block = xml.ReadAttribFlt("main:details", 0, "block", g_mods_page->block_gap);
 
     const auto words = [&](pcstr path) { return UIHelper::CreateStatic(xml, path, this, false); };
     m_thumb = words("main:details:thumb");
@@ -89,8 +111,8 @@ bool CUIModsPage::Init(CUIXml& xml)
     if (m_buttons[size_t(Press::Report)])
         m_shield = ServiceParts::CreateSign(xml, "main:details:vt_report:shield", m_buttons[size_t(Press::Report)]);
 
-    m_linkGap = xml.ReadAttribFlt("main:details:link", 0, "gap", 4.f);
-    const float padding = xml.ReadAttribFlt("main:details:link", 0, "padding", 6.f);
+    m_linkGap = xml.ReadAttribFlt("main:details:link", 0, "gap", g_mods_page->link_gap);
+    const float padding = xml.ReadAttribFlt("main:details:link", 0, "padding", g_mods_page->link_padding);
     for (size_t kind = 0; kind < ui::ModPage::Links; ++kind)
         if (CUIButton* link = m_links[kind] = ServiceParts::CreateButton(xml, "main:details:link", this))
         {
@@ -281,7 +303,7 @@ void CUIModsPage::Lay()
         m_votes->SetWndPos(Fvector2{m_votes->GetWndPos().x, top});
         if (m_rating)
             m_rating->SetWndPos(Fvector2{m_rating->GetWndPos().x, top + (height - m_rating->GetHeight()) * 0.5f});
-        m_stars.SetTop(top + height * 0.1f);
+        m_stars.SetTop(top + height * g_mods_page->stars_down);
         y = std::max(y, top + height);
     }
     y += m_block;
@@ -303,7 +325,7 @@ void CUIModsPage::Lay()
     }
     if (count)
     {
-        const float gap = m_block * 0.7f * UI().get_current_kx();
+        const float gap = m_block * g_mods_page->button_gap * UI().get_current_kx();
         const float width = (m_width - gap * static_cast<float>(count - 1)) / static_cast<float>(count);
         for (size_t i = 0; i < count; ++i)
         {

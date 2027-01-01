@@ -48,6 +48,13 @@ Recording sines(std::initializer_list<float> levels, double hz, double seconds, 
     return r;
 }
 
+// A table of the game as its file has it.
+std::string text_of(const char* name)
+{
+    std::ifstream file(std::string(TABLES) + "/" + name, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(file), {});
+}
+
 SoundMixTable table_of(std::string text)
 {
     IReader reader(text.data(), text.size());
@@ -295,12 +302,8 @@ TEST(sound, a_series_is_told_by_the_names_of_its_files)
 // those the game does not have yet too.
 TEST(sound, the_tables_of_the_game_are_whole)
 {
-    const auto text = [](const char* name) {
-        std::ifstream file(std::string(TABLES) + "/" + name, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(file), {});
-    };
-    const SoundMixTable mix = table_of(text("dead_air_x64_sound_mix.ltx"));
-    const SoundRules rules = rules_of(text("dead_air_x64_sound_rules.ltx"), mix);
+    const SoundMixTable mix = table_of(text_of("dead_air_x64_sound_mix.ltx"));
+    const SoundRules rules = rules_of(text_of("dead_air_x64_sound_rules.ltx"), mix);
     for (const pcstr name : { "shot", "shot_suppressed", "launch", "explosion", "reload", "draw", "holster", "handling", "click",
              "blade", "layer" })
         CHECK(rules.find(name) != SoundRules::NONE, "%s", name);
@@ -312,7 +315,7 @@ TEST(sound, the_tables_of_the_game_are_whole)
     };
     CHECK(at_once(SOUND_TYPE_WORLD_OBJECT_COLLIDING) == 12 && at_once(SOUND_TYPE_MONSTER_STEP) == 16);
     CHECK(!at_once(SOUND_TYPE_WEAPON_SHOOTING) && !at_once(SOUND_TYPE_MONSTER_TALKING) && !at_once(SOUND_TYPE_NO_SOUND));
-    CHECK(mix.states().empty());
+    CHECK(mix.states().size() == 1 && mix.find_state(SoundStates::BREATH) == 0);
 
     const auto kind = [&rules](pcstr sound, u32 type = SOUND_TYPE_NO_SOUND) {
         for (const u8 rule : { rules.own(sound), rules.named(sound), rules.typed(type) })
@@ -535,6 +538,40 @@ TEST(sound, a_state_of_the_mix_comes_and_goes)
     CHECK(!mix.restless() && now.gains[rain] == 1.f && now.highs[rain] == 1.f && now.gains[inner] == 1.f);
 }
 
+// The breath held for an aim hushes everything in the game's own table, and lets go of all of it.
+TEST(sound, a_held_breath_hushes_and_lets_go)
+{
+    const SoundMixTable table = table_of(text_of("dead_air_x64_sound_mix.ltx"));
+    const u8 breath = table.find_state(SoundStates::BREATH);
+    CHECK(breath != SoundMixTable::NONE);
+    if (breath == SoundMixTable::NONE)
+        return;
+    SoundMix mix(table);
+    SoundMix::Gains volumes;
+    volumes.fill(1.f);
+    SoundMix::Shares wanted{};
+    const auto run = [&](const float share) {
+        wanted[breath] = share;
+        for (int tick = 0; tick < 100; ++tick)
+        {
+            mix.begin(volumes, wanted, .01f);
+            mix.finish({});
+        }
+    };
+    const auto all_at = [&](const float level) {
+        for (size_t bus = 0; bus < table.buses().size(); ++bus)
+            if (const bool world = table.root(u8(bus)) == SoundMixTable::EFFECTS; std::abs(mix.buses().gains[bus] - (world ? level : 1.f)) > 1e-4f)
+                return false;
+        return !mix.restless();
+    };
+    const auto& changes = table.states()[breath].changes;
+    CHECK(changes.size() == 1 && changes[0].bus == SoundMixTable::EFFECTS && changes[0].volume < 1.f);
+    run(1.f);
+    CHECK(all_at(changes[0].volume));
+    run(0.f);
+    CHECK(all_at(1.f));
+}
+
 // Any recording may follow any other, but not itself.
 TEST(sound, a_recording_does_not_follow_itself)
 {
@@ -584,8 +621,7 @@ TEST(sound, an_event_is_read_as_it_is_written)
 // What a module says of the mix goes over the game's own table of it, line by line.
 TEST(sound, a_mix_of_a_module_goes_over_the_games)
 {
-    std::ifstream file(std::string(TABLES) + "/dead_air_x64_sound_mix.ltx", std::ios::binary);
-    std::string text(std::istreambuf_iterator<char>(file), {});
+    std::string text = text_of("dead_air_x64_sound_mix.ltx");
     IReader reader(text.data(), text.size());
     CInifile ini(&reader);
     const auto lay = [&ini](const std::string& path) {
@@ -596,17 +632,18 @@ TEST(sound, a_mix_of_a_module_goes_over_the_games)
     const SoundMixTable before(ini);
     lay(GRIZZLY_TESTS_FOLDER "/data/sound/dream.sndmix");
     const SoundMixTable mix(ini);
-    CHECK(mix.buses().size() == before.buses().size() + 1 && mix.states().size() == 1);
+    CHECK(mix.buses().size() == before.buses().size() + 1 && mix.states().size() == before.states().size() + 1);
     CHECK(mix.limits().size() == before.limits().size() + 1);
     const u8 cave = mix.find("cave"), radio = mix.find("radio"), inner = mix.find("inner");
-    CHECK(cave != SoundMixTable::NONE && mix.find_state("dream") == 0);
-    if (cave == SoundMixTable::NONE || mix.states().empty())
+    const u8 state = mix.find_state("dream");
+    CHECK(cave != SoundMixTable::NONE && state != SoundMixTable::NONE);
+    if (cave == SoundMixTable::NONE || state == SoundMixTable::NONE)
         return;
     CHECK(mix.buses()[cave].parent == mix.find("world") && mix.buses()[cave].room == .5f);
     CHECK_NEAR(mix.buses()[cave].volume, decibels_to_gain(-6.f), 1e-4f);
     CHECK_NEAR(mix.buses()[radio].volume, decibels_to_gain(-2.f), 1e-4f);
     CHECK(mix.buses()[radio].slider == before.buses()[radio].slider && mix.buses()[radio].crossfade == .8f);
-    const SoundState& dream = mix.states()[0];
+    const SoundState& dream = mix.states()[state];
     CHECK(dream.enter == 1.5f && dream.leave == 3.f);
     const auto change = [&dream](const u8 bus) { return *std::ranges::find(dream.changes, bus, &SoundState::Change::bus); };
     CHECK(change(inner).volume == 1.f && change(inner).highs == 1.f && change(cave).highs == .5f);
@@ -615,14 +652,14 @@ TEST(sound, a_mix_of_a_module_goes_over_the_games)
     CHECK(mix.limit_of(SOUND_TYPE_WORLD_OBJECT_COLLIDING) == mix.find_limit("debris"));
     // A module's limit goes over the game's own of the same type; a name is one in any case of its letters.
     CHECK(mix.limit_of(SOUND_TYPE_MONSTER_STEP) == mix.find_limit("flies"));
-    CHECK(mix.find_state("Dream") == 0 && mix.find("CAVE") == cave);
+    CHECK(mix.find_state("Dream") == state && mix.find("CAVE") == cave);
     // What says nothing changes nothing.
     CHECK(mix.buses()[cave].flat_room == 0.f && mix.buses()[cave].fade_out == 0.f);
 
-    // The official module's says the four states the game goes into by itself.
+    // With the official module there are all the states the game goes into by itself.
     lay(GRIZZLY_TESTS_FOLDER "/../../addons/dead_air_refined/gamedata/sounds/dead_air_refined.sndmix");
     const SoundMixTable official(ini);
-    for (const pcstr state : { SoundStates::STUNNED, SoundStates::PSI, SoundStates::PAUSE, SoundStates::TALK })
+    for (const pcstr state : { SoundStates::STUNNED, SoundStates::PSI, SoundStates::PAUSE, SoundStates::TALK, SoundStates::BREATH })
         CHECK(official.find_state(state) != SoundMixTable::NONE, "%s", state);
 }
 

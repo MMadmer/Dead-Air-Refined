@@ -665,6 +665,8 @@ public:
     void torch2_set_offset_x(float value);
     void torch2_set_offset_y(float value);
     void torch2_set_offset_z(float value);
+    void torch2_set_dark(bool value);
+    bool torch2_enabled();
     bool torch_enabled() const;
     void kick_enable(bool value);
 
@@ -715,6 +717,7 @@ public:
     void make_object_visible_somewhen(CScriptGameObject* object);
 
     CScriptGameObject* item_in_slot(u32 slot_id) const;
+    u32 last_slot() const;
     CScriptGameObject* active_detector() const;
     u32 active_slot();
     void activate_slot(u32 slot_id);
@@ -962,6 +965,7 @@ public:
     float GetArtefactPowerRestoreSpeed();
     float GetArtefactBleedingRestoreSpeed();
 
+    void SetArtefactBirthValue(pcstr name, float value);
     void SetArtefactHealthRestoreSpeed(float value);
     void SetArtefactRadiationRestoreSpeed(float value);
     void SetArtefactSatietyRestoreSpeed(float value);

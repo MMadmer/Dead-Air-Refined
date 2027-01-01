@@ -1,0 +1,47 @@
+; How every vehicle drives. What one of them has, its section says (docs/dead-air/MODDING.md, "Vehicles").
+
+; What stands for a line its section does not have, and what its lines are measured in.
+[engine_vehicle_engine]
+watts = 800                   ; the wheels get of a kilowatt of engine_power
+brakes = 100000               ; N m in what break_torque calls 1
+fuel = 0.00001                ; of the tank a radian of the engine burns in what fuel_consumption calls 1
+power_goes = 0.5              ; of the way to where it belongs, the power in a hundredth of a second (power_increment_factor)
+turns_go = 0.5                ; the same of the turns (rpm_increment_factor)
+holds_back = 0.25             ; of its torque slows the wheels while nobody asks it for any (power_neutral_factor)
+brakes_after = 1              ; seconds until the brakes hold with all their force (break_time)
+steers_by = 1                 ; radians a second the wheels are steered with (steering_speed)
+
+[engine_vehicle_pedals]
+stands = 0.05                 ; metres a second: slower than that it does not roll, and is driven back
+rolls_away = 1                ; metres a second against the way it is driven, from which it is braked again
+slips_for = 1                 ; seconds the clutch slips after it has set off, and until the engine keeps its turns
+idle_kept = 0.99              ; of the idle turns: the engine comes ever closer to them and may never reach them
+sets_off = 0.1                ; of the idle turns: no slower ones say what an engine gives wheels that hardly turn
+hands_follow = 0.1            ; of its way in a hundredth of a second, the steering wheel: the hands are slower than the wheels
+
+[engine_vehicle_wheels]
+on_the_spot = 1               ; metres a second of the tracks against each other; what goes faster turns by an arc
+most_steered = 80             ; degrees a wheel is steered, whatever its joint lets it
+torn_off_spin = 100           ; times the usual limit of a body of the physics, how fast a wheel that has come off may turn
+lies_over = 0.3               ; the cosine of what no wheels hold it at
+presses = 1.15                ; of its breadth, the grass it lays
+
+; What a careful driver counts on.
+[engine_vehicle_road]
+grip = 0.7                    ; of the weight, before the wheels slip
+brakes = 0.6                  ; of what they can do: they take their time
+sideways = 0.35               ; of the weight, in a turn
+step = 0.35                   ; of a wheel: what it rolls over
+step_shares = 20              ; of a metre, that step is told in
+steepest = 0.906              ; the cosine of 25 degrees
+track_pace = 0.3              ; seconds until the tracks turn the other way
+heights = 0.25                ; metres: vehicles of about one height share the roads of a level
+
+; The sound of an engine.
+[engine_vehicle_sound]
+pitch = 0.5, 1.25             ; of an engine nobody has described: at no turns, and at so many
+pitch_turns = 1.5             ; times those of its greatest torque
+start = car\test_car_start    ; (engine_start)
+stop = car\test_car_stop      ; (engine_stop)
+start_share = 0.25            ; of the sound of its start, after which the engine itself is heard (engine_sound_start_dellay)
+place = 0, 0.5, -1            ; metres in the frame of the vehicle (relative_pos)

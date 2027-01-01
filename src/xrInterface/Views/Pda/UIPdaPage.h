@@ -108,6 +108,7 @@ shared_str with_spaces(int number);
 u32 color(pcstr name);
 // The colour of an attitude, and its sign: a circle, a square, a triangle.
 u32 attitude_color(ui::Attitude attitude);
+const SUIShapeSkin* attitude_skin(ui::Attitude attitude); // none: no sign
 void set_attitude(CUIShape* sign, ui::Attitude attitude);
 void set_sign(CUIShape* sign, SUIShapeStyle::Kind kind, u32 color);
 

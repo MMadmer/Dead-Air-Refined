@@ -4,7 +4,7 @@
 // Which of the items lying about the player means without pointing at one.
 #pragma once
 
-#include "xrCore/_vector3d.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <array>
@@ -14,13 +14,18 @@
 
 namespace focus
 {
-// Metres to the middle of an item: from the feet and from the line of sight.
-constexpr float reach = 2.f;
-constexpr float widest_miss = 1.f;
-// Of two in one line the nearer is meant.
-constexpr float miss_per_metre = 0.02f;
-// The one that is meant stays it until another is clearly nearer to the line.
-constexpr float kept_for = 0.03f;
+// configs\engine\player_hands.ltx
+struct MeansData
+{
+    float miss_per_metre, kept_for;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(miss_per_metre, "miss_per_metre");
+        in(kept_for, "kept_for");
+    }
+};
+inline const Tuning::Table<MeansData> g_means{"engine_player_means"};
 
 struct Sight
 {
@@ -29,9 +34,10 @@ struct Sight
     Fvector direction;
 };
 
-// The less, the more it is meant; no value: it is out of reach.
-inline std::optional<float> miss(const Sight& sight, const Fvector& middle, const bool meant, const float within = reach,
-    const float beside = widest_miss)
+// The less, the more it is meant; no value: it is out of reach. In metres to the middle of the item: `within` from the feet,
+// `beside` from the line of sight.
+inline std::optional<float> miss(
+    const Sight& sight, const Fvector& middle, const bool meant, const float within, const float beside)
 {
     if (middle.distance_to_sqr(sight.feet) > within * within)
         return {};
@@ -40,7 +46,7 @@ inline std::optional<float> miss(const Sight& sight, const Fvector& middle, cons
     const float off = Fvector(way).mad(sight.direction, -along).magnitude();
     if (off > beside)
         return {};
-    return off + miss_per_metre * along - (meant ? kept_for : 0.f);
+    return off + g_means->miss_per_metre * along - (meant ? g_means->kept_for : 0.f);
 }
 
 // The few with the least miss, the best first; of equal ones the first offered.

@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "place/Car.h"
+#include "place/car_parts.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrPhysics/MathUtils.h"
 #include "xrEngine/game_object_space.h"
@@ -12,7 +13,7 @@
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 bool CCar::DoorHit(float P, s16 element, ALife::EHitType hit_type)
 {
-    if (hit_type == ALife::eHitTypeStrike && P > 20.f)
+    if (hit_type == ALife::eHitTypeStrike && P > g_car_doors->thrown_open)
     {
         xr_map<u16, SDoor>::iterator i = m_doors.begin(), e = m_doors.end();
         for (; e != i; ++i)
@@ -163,19 +164,19 @@ void CCar::SDoor::Init()
     {
         pos_open = 1.f;
         joint->GetLimits(closed_angle, opened_angle, 0);
-        opened_angle -= opened_angle / 4.f;
+        opened_angle -= opened_angle * g_car_doors->not_opened;
     }
     else
     {
         pos_open = -1.f;
         joint->GetLimits(opened_angle, closed_angle, 0);
-        opened_angle += 2.f * M_PI / 180.f;
-        closed_angle -= 2.f * M_PI / 180.f;
+        opened_angle += g_car_doors->ends_within * M_PI / 180.f;
+        closed_angle -= g_car_doors->ends_within * M_PI / 180.f;
     }
     Fvector shoulder;
 
     shoulder.sub(door_transform.c, joint->PSecond_element()->mass_Center());
-    torque = shoulder.magnitude() * joint->PSecond_element()->getMass() * pcar->m_doors_torque_factor * 10.f;
+    torque = shoulder.magnitude() * joint->PSecond_element()->getMass() * pcar->m_doors_torque_factor * g_car_doors->push;
     state = opened;
 }
 void CCar::SDoor::Open()
@@ -265,9 +266,9 @@ void CCar::SDoor::Update()
     }
     case opened:
     {
-        if (Device.dwTimeGlobal - open_time > 1000)
+        if (Device.dwTimeGlobal - open_time > g_car_doors->pushed_for)
         {
-            ApplyTorque(torque / 5.f, a_vel);
+            ApplyTorque(torque / g_car_doors->held_open, a_vel);
             RemoveFromUpdate();
         }
     }
@@ -416,7 +417,7 @@ bool CCar::SDoor::IsInArea(const Fvector& pos, const Fvector& dir)
         Fvector c_to_d;
         c_to_d.sub(pf.c, dif1);
         dif1.sub(pos);
-        return 2.f * abs(c_to_d.dotproduct(pcar->XFORM().i)) > abs(dif1.dotproduct(pcar->XFORM().i));
+        return g_car_doors->beside * abs(c_to_d.dotproduct(pcar->XFORM().i)) > abs(dif1.dotproduct(pcar->XFORM().i));
     }
     Fmatrix closed_door_form, door_form;
     Fvector closed_door_dir, door_dir, anchor_to_pos, door_axis;
@@ -484,7 +485,7 @@ void CCar::SDoor::GetExitPosition(Fvector& pos)
         dir_from_car.y = 0.f;
         if (add1.dotproduct(dir_from_car) < 0.f)
             add1.invert();
-        add1.mul(3.f);
+        add1.mul(g_car_doors->way_out);
         pos.add(add1);
         return;
     }
@@ -625,7 +626,7 @@ void CCar::SDoor::Break()
         [[fallthrough]];
 
     case opening:
-        ApplyTorque(torque / 10.f, 0.f);
+        ApplyTorque(torque / g_car_breakage->door_pushed, 0.f);
         [[fallthrough]];
 
     case broken:
@@ -634,32 +635,34 @@ void CCar::SDoor::Break()
 
     if (joint)
     {
+        const CarBreakage& broken_off = *g_car_breakage;
         Fvector v;
         float sf, df;
         joint->GetAxisDirDynamic(0, v);
 
-        v[0] += 0.1f;
-        v[1] += 0.1f;
-        v[2] += 0.1f;
+        v[0] += broken_off.axis_off;
+        v[1] += broken_off.axis_off;
+        v[2] += broken_off.axis_off;
         VERIFY(v.magnitude() > EPS_S);
         v.normalize();
 
         joint->SetAxisDir(v, 0);
 
         joint->GetJointSDfactors(sf, df);
-        sf /= 30.f;
-        df *= 8.f;
+        sf /= broken_off.door_joint[0];
+        df *= broken_off.door_joint[1];
         joint->SetJointSDfactors(sf, df);
         joint->GetAxisSDfactors(sf, df, 0);
-        sf /= 20.f;
-        df *= 8.f;
+        sf /= broken_off.door_axis[0];
+        df *= broken_off.door_axis[1];
         joint->SetAxisSDfactors(sf, df, 0);
+        const float bent = broken_off.door_bent * M_PI / 180.f;
         float lo, hi;
         joint->GetLimits(lo, hi, 0);
         if (pos_open > 0.f)
-            joint->SetLimits(lo + M_PI / 4.f, hi, 0);
+            joint->SetLimits(lo + bent, hi, 0);
         else
-            joint->SetLimits(lo, hi - M_PI / 4.f, 0);
+            joint->SetLimits(lo, hi - bent, 0);
     }
     state = broken;
 }

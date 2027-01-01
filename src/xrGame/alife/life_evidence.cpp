@@ -15,6 +15,7 @@
 #include "base/character_definitions.h"
 #include "xrCore/LocatorAPI.h"
 #include "xrCore/Threading/TaskManager.hpp"
+#include "xrCore/Tuning.h"
 #include "xrCore/xr_ini.h"
 
 #include "xrLife/Names.h"
@@ -141,9 +142,25 @@ bool is_a_post(const std::string_view list, const size_t open)
     return true;
 }
 
+// configs\engine\life_evidence.ltx
+struct Evidence
+{
+    u32 name_least, part_least, common, hardness;
+    s64 several;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(name_least, "name_least");
+        in(part_least, "part_least");
+        in(several, "several");
+        in(common, "common");
+        in(hardness, "hardness", 0, 1000000);
+    }
+};
+const Tuning::Table<Evidence> g_evidence{"engine_life_evidence"};
+
 void take_names(const std::string_view list, xr_vector<Word>& words)
 {
-    constexpr size_t shortest = 4;
     for (size_t open = list.find('('); open != std::string_view::npos; open = list.find('(', open + 1))
     {
         const size_t end = list.find(')', open);
@@ -153,7 +170,8 @@ void take_names(const std::string_view list, xr_vector<Word>& words)
             continue;
         each_part(list.substr(open + 1, end - open - 1), ':', [&](const std::string_view argument) {
             each_part(argument, ',', [&](const std::string_view name) {
-                if (name.size() >= shortest && name.find_first_not_of("0123456789.-") != std::string_view::npos)
+                if (name.size() >= g_evidence->name_least &&
+                    name.find_first_not_of("0123456789.-") != std::string_view::npos)
                     words.push_back({xr_lowered(name)});
             });
         });
@@ -358,7 +376,6 @@ const Word* word_of(const std::string_view name)
 // What the settings and the map add to the words: who is drawn by lot, and which words name nothing by themselves.
 void settle_lists(const life::Map& map)
 {
-    constexpr size_t shortest = 6;
     static_cast<void>(word_of({}));
     if (s_lists.settled)
         return;
@@ -390,13 +407,12 @@ void settle_lists(const life::Map& map)
     sort_out(s_lists.drawn);
 
     for (const Word& word : s_lists.words)
-        if (word.name.size() >= shortest && word.name.find('_') != xr_string::npos &&
+        if (word.name.size() >= g_evidence->part_least && word.name.find('_') != xr_string::npos &&
             !settings.section_exist(word.name.c_str()) && map.place_named(word.name.c_str()) == life::none)
         {
-            constexpr s64 several = 3;
             const s64 fit = std::ranges::count_if(s_lists.people,
                 [&](const xr_string& section) { return section.find(word.name) != xr_string::npos; });
-            s_lists.parts.push_back({&word, fit > several});
+            s_lists.parts.push_back({&word, fit > g_evidence->several});
         }
 }
 
@@ -526,14 +542,13 @@ int rank_of_section(const pcstr section)
 // Named by his profile, with something to talk about that hardly anybody else has.
 bool has_a_word_of_his_own(const CharacterDefinition& character, const shared_str& profile)
 {
-    constexpr u32 common = 10;
     const ProfileDefinition* const asked = profile_definitions().find(profile);
     if (!asked || asked->character != character.id)
         return false;
     const auto& topics = characters().topics;
     return std::ranges::any_of(character.actor_dialogs, [&](const shared_str& topic) {
         const auto had = topics.find(topic);
-        return had != topics.end() && had->second <= common;
+        return had != topics.end() && had->second <= g_evidence->common;
     });
 }
 
@@ -841,7 +856,6 @@ Brings SquadBrings(const life::Rules& rules, const shared_str squad_section)
 u8 Hardness(const life::Rules& rules, const shared_str squad_section)
 {
     return remembered(s_of.hardness, squad_section, [&] {
-        constexpr u32 of_a_step = 50; // a veteran is what the hardest level asks for
         if (SquadBrings(rules, squad_section).community == life::none8)
             return life::none8;
         u32 count = 0, steps = 0;
@@ -850,7 +864,7 @@ u8 Hardness(const life::Rules& rules, const shared_str squad_section)
             steps += rules.step_of(u32(std::max(rank, 0)));
             ++count;
         });
-        return count ? u8(std::min(steps * of_a_step / count, 100u)) : life::none8;
+        return count ? u8(std::min(steps * g_evidence->hardness / count, 100u)) : life::none8;
     });
 }
 

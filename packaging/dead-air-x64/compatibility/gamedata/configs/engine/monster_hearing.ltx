@@ -1,0 +1,20 @@
+; What monsters do about the sounds they hear. How far they hear stands in the section of the monster.
+
+; A dangerous one.
+[engine_monster_hearing_danger]
+runs_away = 40                ; metres
+stands_scared = 2000          ; milliseconds it stands and looks about then
+
+; The same in a pack.
+[engine_monster_hearing_pack]
+near_leader = 8, 20           ; metres from the leader, where a place to run to is looked for
+attempts = 5                  ; random places looked at
+there_within = 3              ; metres from the place, where it is there
+
+; An interesting one.
+[engine_monster_hearing_interest]
+there_within = 2              ; metres from where it was heard, where it is there
+
+; One it raises its head for.
+[engine_monster_hearing_listens]
+listens = 3000, 5000          ; milliseconds, rolled

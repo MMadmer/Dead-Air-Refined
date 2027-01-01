@@ -206,7 +206,7 @@ void fly(CDB::COLLIDER& collider, const CDB::MODEL& level, Flying& bullet, float
     for (u32 contacts = 0; left > EPS && !bullet.ended; ++contacts)
     {
         const combat::Chord chord = combat::chord(bullet.flight, bullet.time, bullet.time + left, 1000.f);
-        const float skin = bullet.time == 0.f && bullet.contacts ? combat::one_place : 0.f;
+        const float skin = bullet.time == 0.f && bullet.contacts ? combat::g_faces->one_place : 0.f;
         const Fvector start = Fvector().mad(chord.from, chord.direction, skin);
         collider.ray_query(CDB::OPT_ONLYNEAREST, &level, start, chord.direction, std::max(EPS, chord.length - skin));
         if (!collider.r_count())
@@ -236,7 +236,7 @@ void fly(CDB::COLLIDER& collider, const CDB::MODEL& level, Flying& bullet, float
             solid = combat::look_behind(collider, level, point, chord.direction, face.id, 1000.f, [&](const int triangle) {
                 return combat::face_share(armour.armor_piercing, surfaces[level.get_tris()[triangle].face.material].resistance) > 0.f;
             });
-        const float through = solid.kind == Kind::sheet ? combat::sheet_thickness : solid.distance;
+        const float through = solid.kind == Kind::sheet ? combat::g_strikes->sheet_thickness : solid.distance;
         const float speed = strike.speed - surface.density * through;
         bullet.ended = solid.kind == Kind::barrier || speed < 1.f;
         bullet.flight.origin = solid.kind == Kind::solid ? Fvector().mad(point, chord.direction, solid.distance) : point;

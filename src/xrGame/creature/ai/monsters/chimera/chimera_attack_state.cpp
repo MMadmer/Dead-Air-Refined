@@ -16,17 +16,69 @@
 #include "creature/CustomMonster.h"
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
+#include "xrCore/Tuning.h"
 
-float const num_scan_points = 10;
-float const scan_angle = deg2rad(360.f) / num_scan_points;
+namespace
+{
+struct ChimeraRules
+{
+    float attack_radius;
+    u32 prepare_jump_timeout, attack_jump_timeout, stealth_timeout, num_attack_jumps, num_prepare_jumps;
+    void Read(const Tuning::Section& in)
+    {
+        in(attack_radius, "attack_radius");
+        in(prepare_jump_timeout, "prepare_jump_timeout");
+        in(attack_jump_timeout, "attack_jump_timeout");
+        in(stealth_timeout, "stealth_timeout");
+        in(num_attack_jumps, "num_attack_jumps");
+        in(num_prepare_jumps, "num_prepare_jumps");
+    }
+};
+const Tuning::Table<ChimeraRules> g_chimera{"engine_chimera"};
+
+struct ChimeraRunning
+{
+    float behind_within;
+    u32 side_for, directions, rebuild;
+    void Read(const Tuning::Section& in)
+    {
+        in(behind_within, "behind_within");
+        in(side_for, "side_for");
+        in(directions, "directions", 1, 360);
+        in(rebuild, "rebuild");
+    }
+};
+const Tuning::Table<ChimeraRunning> g_chimera_running{"engine_chimera_running"};
+
+struct ChimeraLeaps
+{
+    u32 directions;
+    float turned_within, past, ring_from, farther_than, from_behind_within, from_behind_beyond, aims_within;
+    void Read(const Tuning::Section& in)
+    {
+        in(directions, "directions", 1, 360);
+        in(turned_within, "turned_within");
+        in(past, "past");
+        in(ring_from, "ring_from");
+        in(farther_than, "farther_than");
+        in(from_behind_within, "from_behind_within");
+        in(from_behind_beyond, "from_behind_beyond");
+        in(aims_within, "aims_within");
+    }
+};
+const Tuning::Table<ChimeraLeaps> g_chimera_leaps{"engine_chimera_leaps"};
+} // namespace
+
+// Radians between two places about the enemy it may leap to.
+static float leap_step() { return deg2rad(360.f) / float(g_chimera_leaps->directions); }
 
 ChimeraAttackDef::ChimeraAttackDef(const CInifile& ini, const shared_str& section)
-    : attack_radius(ini.read_if_exists<float>(section, "attack_radius", 10.f)),
-      prepare_jump_timeout(ini.read_if_exists<u32>(section, "prepare_jump_timeout", 2000)),
-      attack_jump_timeout(ini.read_if_exists<u32>(section, "attack_jump_timeout", 1000)),
-      stealth_timeout(ini.read_if_exists<u32>(section, "stealth_timeout", 2000)),
-      num_attack_jumps(ini.read_if_exists<u32>(section, "num_attack_jumps", 4)),
-      num_prepare_jumps(ini.read_if_exists<u32>(section, "num_prepare_jumps", 2))
+    : attack_radius(ini.read_if_exists<float>(section, "attack_radius", g_chimera->attack_radius)),
+      prepare_jump_timeout(ini.read_if_exists<u32>(section, "prepare_jump_timeout", g_chimera->prepare_jump_timeout)),
+      attack_jump_timeout(ini.read_if_exists<u32>(section, "attack_jump_timeout", g_chimera->attack_jump_timeout)),
+      stealth_timeout(ini.read_if_exists<u32>(section, "stealth_timeout", g_chimera->stealth_timeout)),
+      num_attack_jumps(ini.read_if_exists<u32>(section, "num_attack_jumps", g_chimera->num_attack_jumps)),
+      num_prepare_jumps(ini.read_if_exists<u32>(section, "num_prepare_jumps", g_chimera->num_prepare_jumps))
 {
 }
 
@@ -37,6 +89,7 @@ ChimeraAttackState::ChimeraAttackState(CBaseMonster* monster)
 
 float ChimeraAttackState::calculate_min_run_distance() const
 {
+    float const scan_angle = leap_step();
     float const cos_half_scan_angle = _cos(scan_angle);
     float const sin_half_scan_angle = _sin(scan_angle);
 
@@ -132,7 +185,7 @@ bool ChimeraAttackState::jump(Fvector const& target, bool attack_jump)
     float const dir_yaw = object->control().direction().angle_to_target(target);
     float yaw_current, yaw_target;
     object->control().direction().get_heading(yaw_current, yaw_target);
-    if (angle_difference(yaw_current, dir_yaw) > 1.f)
+    if (angle_difference(yaw_current, dir_yaw) > g_chimera_leaps->turned_within)
         return false;
 
     m_allow_jump = true;
@@ -158,7 +211,7 @@ bool ChimeraAttackState::select_target_for_move()
 
     float const dist2attack_pos = magnitude(behind_point - self_pos);
 
-    if (dist2attack_pos < 5.f)
+    if (dist2attack_pos < g_chimera_running->behind_within)
     {
         m_target = behind_point;
         return true;
@@ -177,13 +230,13 @@ bool ChimeraAttackState::select_target_for_move()
             }
 
             m_run_side = left_side ? run_side_left : run_side_right;
-            m_run_side_select_tick = xr_current_time() + 4000;
+            m_run_side_select_tick = xr_current_time() + g_chimera_running->side_for;
         }
 
         Fvector const enemy2self = -attack_radius * normalize(self2enemy);
 
-        float const move_scan_points = 8;
-        float const move_scan_angle = deg2rad(360.f) / move_scan_points;
+        u32 const move_scan_points = g_chimera_running->directions;
+        float const move_scan_angle = deg2rad(360.f) / float(move_scan_points);
         u32 index = 0;
         for (; index < move_scan_points; index++)
         {
@@ -198,7 +251,7 @@ bool ChimeraAttackState::select_target_for_move()
             }
         }
 
-        return index < num_scan_points;
+        return index < g_chimera_leaps->directions;
     }
 }
 
@@ -207,7 +260,7 @@ Fvector ChimeraAttackState::correct_jump_pos(Fvector const& pos)
     Fvector const self_pos = object->Position();
     Fvector const self2pos_norm = normalize(pos - self_pos);
 
-    return pos + self2pos_norm * 1.f;
+    return pos + self2pos_norm * g_chimera_leaps->past;
 }
 
 bool ChimeraAttackState::select_target_for_attack_jump()
@@ -252,7 +305,8 @@ bool ChimeraAttackState::select_target_for_jump(enum_action const action)
     m_attack_jump = false;
 
     VERIFY(self2enemy_mag < m_min_run_distance);
-    float const attack_radius = 3 + float(Random.randI(s32(m_def.attack_radius - 3.f)));
+    const ChimeraLeaps& leaps = *g_chimera_leaps;
+    float const attack_radius = leaps.ring_from + float(Random.randI(s32(m_def.attack_radius - leaps.ring_from)));
 
     Fvector const enemy_dir = normalize(enemy->Direction());
     Fvector const behind_point = enemy_pos - (enemy_dir * attack_radius);
@@ -264,7 +318,8 @@ bool ChimeraAttackState::select_target_for_jump(enum_action const action)
     }
 
     bool left_side_first = true;
-    for (u32 index = 0; index < num_scan_points; ++index)
+    float const scan_angle = leap_step();
+    for (u32 index = 0; index < leaps.directions; ++index)
     {
         if (!(index % 2))
         {
@@ -276,7 +331,7 @@ bool ChimeraAttackState::select_target_for_jump(enum_action const action)
 
         Fvector const scan_point = enemy_pos + rotate_point(behind_point - enemy_pos, angle);
 
-        if (magnitude(self_pos - scan_point) >= 7.f && check_if_jump_possible(scan_point))
+        if (magnitude(self_pos - scan_point) >= leaps.farther_than && check_if_jump_possible(scan_point))
         {
             m_target = scan_point;
             return true;
@@ -307,8 +362,8 @@ void ChimeraAttackState::execute()
     Fvector const enemy_dir = normalize(enemy->Direction());
     float behind_angle_cos = dotproduct(self2enemy_norm, enemy_dir);
     clamp(behind_angle_cos, -1.f, +1.f);
-    bool const behind_enemy = acosf(behind_angle_cos) < deg2rad(30.f);
-    bool const can_attack_from_behind = behind_enemy && self2enemy_mag >= 6;
+    bool const behind_enemy = acosf(behind_angle_cos) < deg2rad(g_chimera_leaps->from_behind_within);
+    bool const can_attack_from_behind = behind_enemy && self2enemy_mag >= g_chimera_leaps->from_behind_beyond;
 
     bool const preparing_state = (m_num_attack_jumps == max_attack_jumps);
 
@@ -342,7 +397,7 @@ void ChimeraAttackState::execute()
         float const self2target_yaw = object->drive().to_level(self2target_norm).getH();
         float const self_dir_yaw = object->drive().to_level(self_dir).getH();
 
-        bool const good_aiming = _abs(self2target_yaw - self_dir_yaw) < deg2rad(20.f);
+        bool const good_aiming = _abs(self2target_yaw - self_dir_yaw) < deg2rad(g_chimera_leaps->aims_within);
         bool const in_stealth = xr_current_time() < m_stealth_end_tick && !object->EnemyMan.enemy_see_me_now();
         if (!in_stealth)
             m_stealth_end_tick = 0;
@@ -481,7 +536,7 @@ void ChimeraAttackState::execute()
     object->path().set_try_min_time(false);
     object->anim().accel_activate(eAT_Aggressive);
     object->anim().accel_set_braking(false);
-    object->path().set_rebuild_time(250);
+    object->path().set_rebuild_time(g_chimera_running->rebuild);
     object->path().extrapolate_path(true);
     object->path().set_target_point(m_target, m_target_vertex);
 }

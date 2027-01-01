@@ -106,14 +106,13 @@ private:
     bool m_zone_stale{ true };
     double m_next_zone{};
 
-    int m_pauses{};
-    // Who the music plays for and what, and how many pauses there were when it was asked for: one that is older is not
-    // its. Without an owner it is the one fading out.
+    // Who the music plays for and what, and when it was asked for, by the count of the pauses. Without an owner it is the
+    // one fading out.
     struct MusicClaim
     {
         const void* owner{};
         SoundMusicList list;
-        int pauses{};
+        u32 begun{};
     };
     MusicClaim m_music;
     xr_vector<MusicClaim> m_music_beneath; // those it was taken over from and who still want theirs, the last one on top
@@ -187,7 +186,7 @@ public:
     void destroy(CSound& S) override;
 
     void stop_emitters() override;
-    int pause_emitters(bool pauseState) override;
+    void follow_pauses() override;
     void set_master_volume(float f) override { m_world_volume = f; }
     bool has_state(pcstr state) const override { return mix().find_state(state) != SoundMixTable::NONE; }
     void set_state(pcstr state, pcstr owner, float share) override;

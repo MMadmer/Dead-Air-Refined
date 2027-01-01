@@ -4,7 +4,17 @@
 // What an object of the level offers a player who looks at it: CGameObject::interaction() says it, InteractionFocus asks.
 #pragma once
 
+#include "xrCore/Tuning.h"
 #include "xrCore/xrstring.h"
+
+// configs\engine\use_key.ltx
+struct UseKey
+{
+    float arm_reach; // metres from the eyes
+
+    void Read(const Tuning::Section& in) { in(arm_reach, "arm_reach", 0.f); }
+};
+inline const Tuning::Table<UseKey> g_use_key{"engine_use_key"};
 
 struct Interaction
 {
@@ -19,11 +29,9 @@ struct Interaction
         Item, // the item the hands would take is told by InteractionFocus::Item()
     };
 
-    static constexpr float arm_reach = 2.f;
-
     Kind kind{Kind::None};
     // A string id, or a text of a script. No value: nothing is shown.
     shared_str tip;
     // Metres from the eyes.
-    float reach{arm_reach};
+    float reach{g_use_key->arm_reach};
 };

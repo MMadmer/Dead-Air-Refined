@@ -16,9 +16,47 @@
 #include "object/ShootingObject.h"
 #include "xrEngine/env/Wind.h"
 #include "xrEngine/Environment.h"
+#include "place/extra_light.h"
+#include "xrCore/Tuning.h"
 
 namespace anomaly
 {
+namespace
+{
+// configs\engine\anomalies.ltx
+struct Looks
+{
+    float particles_begin, particles_end, fire_burns_out;
+    float hum_size, hum_size_most;
+    float own_light, flash_fades, surge_radius;
+    float blast_seen, blast_radius;
+    Fvector2 blast_radius_bounds;
+    float blast_strength;
+    Fvector2 blast_strength_bounds;
+    float seen_from, fire_seen_from;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(particles_begin, "particles_begin");
+        in(particles_end, "particles_end");
+        in(fire_burns_out, "fire_burns_out");
+        in(hum_size, "hum_size");
+        in(hum_size_most, "hum_size_most");
+        in(own_light, "own_light");
+        in(flash_fades, "flash_fades");
+        in(surge_radius, "surge_radius");
+        in(blast_seen, "blast_seen");
+        in(blast_radius, "blast_radius");
+        in(blast_radius_bounds, "blast_radius_bounds");
+        in(blast_strength, "blast_strength");
+        in(blast_strength_bounds, "blast_strength_bounds");
+        in(seen_from, "seen_from");
+        in(fire_seen_from, "fire_seen_from");
+    }
+};
+const Tuning::Table<Looks> g_looks{"engine_anomaly_looks"};
+} // namespace
+
 class LiveEmitter : Noncopyable
 {
 public:
@@ -69,11 +107,10 @@ public:
             drop();
             return;
         }
-        // The bed stops feeding the flame, what burns over it burns out, and the soaked wood steams for ten seconds after
-        // that: all of it is the effect's own, which is given the time for it.
-        constexpr float burns_out = 34.f;
+        // The bed stops feeding the flame, what burns over it burns out, and the soaked wood steams on after that: all
+        // of it is the effect's own, which is given the time for it.
         m_effect->Stop(TRUE);
-        m_effect->PSI_SetLifeTime(burns_out);
+        m_effect->PSI_SetLifeTime(g_looks->fire_burns_out);
         m_effect->SetAutoRemove(true);
         m_effect = nullptr;
     }
@@ -81,9 +118,9 @@ public:
     // One that lasts is there while the camera may see it: a little before it does and a little after.
     void run(const Steps&) override
     {
-        if (m_effect && !within_reach(1.15f))
+        if (m_effect && !within_reach(g_looks->particles_end))
             drop();
-        else if (alive && !m_effect && within_reach(1.05f))
+        else if (alive && !m_effect && within_reach(g_looks->particles_begin))
             play(m_effect = CParticlesObject::Create(m_name.c_str(), FALSE));
         else if (m_effect && (stage.fire || stage.wanders))
             m_effect->UpdateParent(stand(), velocity());
@@ -135,7 +172,7 @@ public:
         m_sound.play_at_pos(nullptr, place(), said.till ? sm_Looped : 0);
         // A small zone hums whole, a wide field in its middle.
         if (said.till)
-            m_sound.set_size(std::min(stage.zone.Radius() * .5f, 5.f));
+            m_sound.set_size(std::min(stage.zone.Radius() * g_looks->hum_size, g_looks->hum_size_most));
         if (stage.wanders)
             carry_sound(m_sound, stage.zone, said.offset);
     }
@@ -156,8 +193,8 @@ public:
         light.set_shadow(m_glow.shadow);
         if (m_glow.wide)
         {
-            m_light.create_ambient(.35f, 3.f).set_shadow(m_glow.shadow);
-            m_light.set_bounce(.7f);
+            m_light.create_ambient(g_extra_light->strength, g_extra_light->reach).set_shadow(m_glow.shadow);
+            m_light.set_bounce(g_looks->own_light);
         }
         if (const CLAItem* track = m_glow.track.size() ? LALib.FindItem(m_glow.track.c_str()) : nullptr)
             m_light.set_color(track, 1.f);
@@ -244,7 +281,7 @@ public:
             return;
         const float left = 1.f - float(Device.dwTimeGlobal - m_began) / (m_flash.time * 1000.f);
         if (left > 0.f)
-            shine(powf(left + EPS_L, 0.15f));
+            shine(powf(left + EPS_L, g_looks->flash_fades));
         else
             m_light->set_active(false);
     }
@@ -272,7 +309,7 @@ public:
         const auto& [power, rise, fall] = std::get<WindEmitter>(said.what);
         env::WindSurge surge;
         surge.pos = place();
-        surge.radius = 4.f * stage.zone.Radius();
+        surge.radius = g_looks->surge_radius * stage.zone.Radius();
         surge.strength = power;
         surge.rise = float(rise) * 0.001f;
         surge.fall = float(fall) * 0.001f;
@@ -288,11 +325,13 @@ public:
 
     void begin() override
     {
-        constexpr float seen = 80.f;
+        const Looks& looks = *g_looks;
         const Fvector middle = place();
-        if (middle.distance_to_sqr(Device.vCameraPosition) < _sqr(seen))
-            env::services().wind.Impulse(middle, clampr(stage.zone.Radius() * 3.f, 3.f, 12.f),
-                clampr(std::get<BlastEmitter>(said.what).power * 2.f, 0.4f, 1.15f));
+        const Fvector2 &radius = looks.blast_radius_bounds, &strength = looks.blast_strength_bounds;
+        if (middle.distance_to_sqr(Device.vCameraPosition) < _sqr(looks.blast_seen))
+            env::services().wind.Impulse(middle,
+                clampr(stage.zone.Radius() * looks.blast_radius, radius.x, radius.y),
+                clampr(std::get<BlastEmitter>(said.what).power * looks.blast_strength, strength.x, strength.y));
     }
 };
 
@@ -351,12 +390,12 @@ void Show::begin(const Archetype& kind)
     m_live.clear();
     m_said = kind.emitters;
     m_live.reserve(m_said->size());
-    m_seen_from = 50.f;
+    m_seen_from = g_looks->seen_from;
     for (const Emitter& emitter : *m_said)
     {
         m_live.push_back(bring_to_life(emitter, m_stage));
         if (const GlowEmitter* glow = std::get_if<GlowEmitter>(&emitter.what); glow && glow->fire.value_or(m_stage.fire))
-            m_seen_from = 150.f;
+            m_seen_from = g_looks->fire_seen_from;
     }
     m_place = m_stage.zone.Position();
 }

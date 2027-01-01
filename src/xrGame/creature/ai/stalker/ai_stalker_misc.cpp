@@ -44,12 +44,29 @@
 #include "xrEngine/ObjectRef.h"
 #include "xrEngine/xr_object_list.h"
 #include "base/alife_space.h"
+#include "creature/stalker_data.h"
 
-const u32 TOLLS_INTERVAL = 2000;
-const u32 GRENADE_INTERVAL = 0 * 1000;
-const float FRIENDLY_GRENADE_ALARM_DIST = 5.f;
-const u32 DANGER_INFINITE_INTERVAL = 60000000;
-const float DANGER_EXPLOSIVE_DISTANCE = 10.f;
+namespace
+{
+// configs\engine\stalker_danger.ltx, milliseconds and metres
+struct ReactionData
+{
+    u32 tolls_after, grenade_after;
+    float friendly_grenade_within;
+    u32 explosive_for;
+    float explosive_around;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(tolls_after, "tolls_after");
+        in(grenade_after, "grenade_after");
+        in(friendly_grenade_within, "friendly_grenade_within");
+        in(explosive_for, "explosive_for");
+        in(explosive_around, "explosive_around");
+    }
+};
+const Tuning::Table<ReactionData> g_reaction{"engine_stalker_reaction"};
+} // namespace
 
 bool CAI_Stalker::useful(const CItemManager* manager, const CGameObject* object) const
 {
@@ -58,7 +75,7 @@ bool CAI_Stalker::useful(const CItemManager* manager, const CGameObject* object)
     // Only the member who sees the explosive keeps its covers away from it (H12).
     if (explosive && smart_cast<const CInventoryItem*>(object))
         agent_manager().location().add(xr_new<CDangerObjectLocation>(object, Device.dwTimeGlobal,
-            DANGER_INFINITE_INTERVAL, DANGER_EXPLOSIVE_DISTANCE,
+            g_reaction->explosive_for, g_reaction->explosive_around,
             DaAi::Tactics::grenade_danger_own_only() ? agent_manager().member().mask(this) :
                                                        MemorySpace::squad_mask_type(-1)));
 
@@ -129,7 +146,7 @@ void CAI_Stalker::react_on_grenades()
     if (!reaction.m_processing || reaction.lost())
         return;
 
-    if (Device.dwTimeGlobal < reaction.m_time + GRENADE_INTERVAL)
+    if (Device.dwTimeGlobal < reaction.m_time + g_reaction->grenade_after)
         return;
 
     const CMissile* missile = smart_cast<const CMissile*>(reaction.m_grenade.get());
@@ -148,14 +165,16 @@ void CAI_Stalker::react_on_grenades()
                 if (!request(*this, Kind::grenade, grenade, 0, urgent, StalkerSpace::eStalkerSoundGrenadeAlarm))
                     sound().play(StalkerSpace::eStalkerSoundGrenadeAlarm);
             }
-            else if (missile->Position().distance_to(Position()) < FRIENDLY_GRENADE_ALARM_DIST)
+            else if (missile->Position().distance_to(Position()) < g_reaction->friendly_grenade_within)
             {
                 if (!request(*this, Kind::grenade, grenade, 1, urgent, StalkerSpace::eStalkerSoundFriendlyGrenadeAlarm))
                 {
                     u32 const time = missile->destroy_time() >= Device.dwTimeGlobal ?
                         u32(missile->destroy_time() - Device.dwTimeGlobal) :
                         0;
-                    sound().play(StalkerSpace::eStalkerSoundFriendlyGrenadeAlarm, time + 1500, time + 1000);
+                    const auto& before = g_stalker_pauses->before_friendly_grenade;
+                    sound().play(
+                        StalkerSpace::eStalkerSoundFriendlyGrenadeAlarm, time + before.most, time + before.least);
                 }
             }
         }
@@ -170,7 +189,7 @@ void CAI_Stalker::react_on_member_death()
     if (!reaction.m_processing || reaction.lost())
         return;
 
-    if (Device.dwTimeGlobal < reaction.m_time + TOLLS_INTERVAL)
+    if (Device.dwTimeGlobal < reaction.m_time + g_reaction->tolls_after)
         return;
 
     if (agent_manager().member().group_behaviour())
@@ -180,10 +199,12 @@ void CAI_Stalker::react_on_member_death()
         if (!reaction.m_member->g_Alive())
         {
             if (!request(*this, Kind::man_down, member))
-                sound().play(StalkerSpace::eStalkerSoundTolls, 3000, 2000);
+                sound().play(StalkerSpace::eStalkerSoundTolls, g_stalker_pauses->before_tolls.most,
+                    g_stalker_pauses->before_tolls.least);
         }
         else if (!request(*this, Kind::man_down, member, 1, 0, StalkerSpace::eStalkerSoundWounded))
-            sound().play(StalkerSpace::eStalkerSoundWounded, 3000, 2000);
+            sound().play(StalkerSpace::eStalkerSoundWounded, g_stalker_pauses->before_wounded.most,
+                g_stalker_pauses->before_wounded.least);
     }
 
     reaction.clear();

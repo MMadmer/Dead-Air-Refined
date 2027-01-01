@@ -176,7 +176,7 @@ end
 -- tells it when that jump is no longer coming, so a later jump of the mod's own is
 -- never taken for it. The new-game screen's world choices are cleared afterwards, the
 -- way the game clears its own new_game_* keys.
-local RULE_KEYS = { "original_npcs", "random_stalkers", "mutants", "npc_quests", "story_quests" }
+local START_JUMP_MS = system_ini():r_u32("engine_start_kit", "start_jump")
 local settle_at = nil
 
 local function on_update()
@@ -195,19 +195,17 @@ end
 -- it - still before the first quest runs (NQ starts one update later), so nothing a quest
 -- gives at its start is taken back. Only a NEW game: new_game_faction is what the game
 -- itself reads to know one, and it is gone before a save is ever loaded.
--- The PDA holds every PDA page and the bolt is thrown forever; the rest are Dead Air's
+-- The PDA holds every PDA page and the bolt is thrown forever; the rest it keeps are Dead Air's
 -- scripted props, the ones its Azazel mode never moves either (azazel_mode.script).
-local KIT_UNTOUCHED = {
-	device_pda = true, bolt = true, detector_fake = true, medkit_script = true,
-	bandage_script = true, anim_binoc = true, anim_knife = true, hand_radio = true,
-	hand_radio_r = true, stick_bred = true, stick_kolbasa = true, stick_kolbasa_bred = true,
-	cigarette = true, guitar_a = true, harmonica_a = true,
-}
+local KIT_UNTOUCHED = {}
+for section in string.gmatch(system_ini():r_string("engine_start_kit", "kept"), "[^,%s]+") do
+	KIT_UNTOUCHED[section] = true
+end
 -- the perks the new-game screen grants as info portions (ui_mm_faction_select, 8..16)
-local SCREEN_PERKS = {
-	"perk_knife_master", "perk_craft", "perk_strong_stomach", "perk_lead_backpack",
-	"perk_steady_hands", "perk_butcher", "perk_authority", "perk_thoroughness", "perk_geologist",
-}
+local SCREEN_PERKS = {}
+for perk in string.gmatch(system_ini():r_string("engine_start_kit", "perks"), "[^,%s]+") do
+	SCREEN_PERKS[#SCREEN_PERKS + 1] = perk
+end
 local kit_new_game = false
 
 local function kit_untouched(section)
@@ -333,7 +331,7 @@ local function on_first_update()
 		local kit = mode_kit()
 		if (kit) then settle_kit(kit) end
 	end
-	settle_at = time_global() + 3000
+	settle_at = time_global() + START_JUMP_MS
 	RegisterScriptCallback("actor_on_update", on_update)
 end
 
@@ -377,10 +375,10 @@ local function wrap_change_level()
 end
 
 local function on_game_load()
-	local cfg = axr_main and axr_main.config
-	if not (cfg) then return end
+	local cfg, w = axr_main and axr_main.config, world()
+	if not (cfg and w and w.rules) then return end
 	local dirty = false
-	for _, key in ipairs(RULE_KEYS) do
+	for _, key in ipairs(w.rules()) do
 		local name = "new_game_xmsw_" .. key
 		if (cfg:r_value("character_creation", name, 3) ~= nil) then
 			cfg:w_value("character_creation", name)

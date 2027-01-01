@@ -4,7 +4,9 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Pda/UICompanions.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Model/Person.h"
+#include "xrUICore/StickStep.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/Cursor/UICursor.h"
@@ -15,6 +17,19 @@
 namespace
 {
 using Kind = SUIShapeStyle::Kind;
+
+// configs\engine\pda_look.ltx
+struct CompanionHealth
+{
+    int well, badly;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(well, "well");
+        in(badly, "badly");
+    }
+};
+const Tuning::Table<CompanionHealth> g_companion_health{"engine_pda_companions"};
 
 struct OrderWords
 {
@@ -101,8 +116,8 @@ void CUICompanionCard::Show(const ui::CompanionView& companion, const u32 star)
 
     const bool known = companion.health.has_value();
     const int health = companion.health.value_or(0);
-    constexpr int well = 70, badly = 30;
-    const u32 color = pda::color(health > well ? "$good" : health < badly ? "$bad" : "$screen_ink");
+    const u32 color = pda::color(
+        health > g_companion_health->well ? "$good" : health < g_companion_health->badly ? "$bad" : "$screen_ink");
     if (m_heart)
     {
         m_heart->SetVisible(known);
@@ -299,7 +314,7 @@ bool CUIOrdersSheet::OnControllerAction(
     const int axis, const ControllerAxisState& state, const EUIMessages controller_action)
 {
     const int row = Hovered();
-    if (controller_action != WINDOW_KEY_PRESSED || _abs(state.x) < 0.5f || row < 0)
+    if (controller_action != WINDOW_KEY_PRESSED || _abs(state.x) < ui::g_stick_step->along || row < 0)
         return inherited::OnControllerAction(axis, state, controller_action);
     Turn(row, state.x < 0.f ? -1 : 1);
     return true;

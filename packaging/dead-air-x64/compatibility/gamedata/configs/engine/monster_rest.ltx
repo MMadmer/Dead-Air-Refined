@@ -1,0 +1,47 @@
+; How monsters rest: alone, about their home, in a pack and under a controller.
+
+[engine_monster_rest]
+lies = 60000                  ; milliseconds it lies before it walks about
+strolls = 30000               ; milliseconds it walks about then
+close_cover = 5, 10           ; metres from it, where a cover to rest in is looked for before any farther one
+looks_out = 2000              ; milliseconds it looks out of it before it lies down
+
+; With a dead body it has found.
+[engine_monster_rest_play]
+runs_past = 2                 ; metres beyond the body, where it runs
+rebuild = 100                 ; milliseconds between two ways it looks for
+rebuild_metre = 50            ; milliseconds more for each metre to the body
+way_end = 0.5                 ; metres to the end of its way, where it stops
+reach_slack = 0.5             ; metres farther than its reach, where it still pushes the body
+pause = 100                   ; milliseconds between two pushes
+push = 15                     ; newton seconds for each kilogram of the body
+push_up = 5                   ; degrees above the line to the body
+lasts = 8000                  ; milliseconds of all this
+
+; About its home: the water, the carrion, the den.
+[engine_monster_rest_round]
+least_walk = 90               ; seconds it may take to a place at least
+slowest = 0.6                 ; metres a second along the straight line: a slow walk by a way twice as long
+arrives_within = 1.5          ; metres to a place, where it stops
+is_there_within = 4           ; metres to a place, where it counts as being there
+at_water = 15000, 40000       ; milliseconds it drinks, rolled
+at_carrion = 10000, 20000     ; milliseconds it looks around, rolled
+at_den = 90000, 240000        ; milliseconds it lies in the den or a shelter, rolled
+
+; In a pack that stays where its leader is.
+[engine_monster_rest_squad]
+lies = 5000, 10000            ; milliseconds, rolled
+near_leader = 8, 20           ; metres from the leader, where a place to walk to is looked for
+attempts = 5                  ; random places looked at
+there_within = 2              ; metres to it, where it is there
+
+; In a pack that follows its leader.
+[engine_monster_rest_follow]
+stays_within = 2, 10          ; metres to its place by the leader, within which it lies, rolled; it comes as near as the first
+lies = 2000, 3000             ; milliseconds, rolled
+
+; Under a controller.
+[engine_monster_rest_controlled]
+stays_within = 2, 10          ; metres to him, within which it lies, rolled; it comes as near to its place as the first
+lies = 4000, 6000             ; milliseconds, rolled
+place_within = 10             ; metres from him, where its place is

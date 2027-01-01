@@ -1,0 +1,71 @@
+; What the game tells the HUD of the player and of what is before him, and from where on it tells it.
+
+; How far the lines of the crosshair stand apart.
+[engine_hud_crosshair]
+still_spread = 0.02           ; radians, of a crosshair that does not open (cl_dynamiccrosshair)
+spread_step = 0.0001          ; radians: an open one moves by whole steps
+
+; A sign at the edge of the screen: who cannot hear sees where a sound came from.
+[engine_hud_sounds]
+bullet_within = 12            ; metres: a bullet that strikes farther away threatens nobody
+
+[engine_hud_answers]
+shown = 1.5                   ; seconds an answer of the game stands on the screen, unless its layout says (ttl)
+
+; The signs of what is wrong with the player and with what he wears: weak, middle and strong.
+[engine_hud_signs]
+bleeding = 0.35, 0.7          ; the speed of the bleeding from which the sign is middle, and strong
+radiation = 0.35, 0.7         ; the same of the dose, of 1
+worn = 0.75, 0.5, 0.25        ; the condition of an outfit and a helmet under which the sign is weak, middle, strong
+hunger = 0.5, 0, -0.5         ; the same of what is left till the hunger is critical: 1 is full, 0 critical, -1 starved
+weight_left = 10              ; kilograms before the most he walks with the sign of the weight comes
+asked_every = 10              ; frames
+
+[engine_hud_body]
+hurt_from = 0.0005            ; of the health lost in a frame: what wears him down frame by frame is less
+hurt_most = 0.99              ; the health shown to one who is hurt at all: he is never told to be whole
+bleeds_from = 0.01            ; the speed of the bleeding
+; The bars of the window of things are made of sticks. One is let go of when the value has gone this part of a stick past it.
+sticks = 55                   ; in a bar
+stick_slack = 0.75            ; of a stick
+
+; What stands before the player, by the id of the string that names the action: the sign of the key of use (take, search,
+; talk, door, locked, skin, no_knife, drive, sleep, fire, switch; words: the text itself says it), then `refused` where the
+; action cannot be done and `drag` where a second key carries the body. A script may give a text in place of the id, so of
+; two ids with the same text the first by the alphabet is meant.
+[engine_hud_tips]
+inventory_item_use = take
+inventory_box_use = search
+actor_inventory_box_use = search
+st_search_treasure = search
+character_use = talk
+dead_character_use = search
+dead_character_use_or_drag = search, drag
+dead_character_dont_use = words, refused
+car_character_use = drive
+st_screen_field_dress = skin
+st_body_knife_weak = no_knife, refused
+st_body_knife_needed = no_knife, refused
+st_body_knife_bad = no_knife, refused
+st_ignite_fire = fire
+st_extinguish_fire = fire
+st_light_switch = switch
+tip_door_open = door
+tip_door_close = door
+tip_door_locked = locked, refused
+tip_door_blocked = locked, refused
+st_codelock = locked
+sleep_zone_tip = sleep
+
+; What the managers of news of the game and of its modules call their news, by the id of the caption: message, task_new,
+; task_changed, task_done, task_failed, task_cancelled, item, money, stash. Every other caption is a message.
+[engine_hud_news]
+general_new_task = task_new
+general_update_task = task_changed
+general_complete_task = task_done
+general_fail_task = task_failed
+general_reverse_task = task_cancelled
+general_in_money = money
+general_out_money = money
+st_found_new_treasure = stash
+st_found_old_treasure = stash

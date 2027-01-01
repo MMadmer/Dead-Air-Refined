@@ -36,8 +36,42 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrNav/Leap.h"
 #include "xrNav/Path.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
+
+namespace
+{
+// configs\engine\beast_leap.ltx
+struct LeapMeasure
+{
+    std::array<float, 3> body;
+    float carried_at, short_of, unchecked_within;
+    Ivector2 hurried_cut; // parts, out of how many
+    float hurried_from, landed_within, hangs_below, under_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(body, "body");
+        in(carried_at, "carried_at");
+        in(short_of, "short_of");
+        in(unchecked_within, "unchecked_within");
+        in(hurried_cut, "hurried_cut", 1, 100);
+        in(hurried_from, "hurried_from");
+        in(landed_within, "landed_within");
+        in(hangs_below, "hangs_below");
+        in(under_within, "under_within");
+    }
+};
+const Tuning::Table<LeapMeasure> g_leap{"engine_beast_leap"};
+
+struct AirControl
+{
+    float air_control;
+    void Read(const Tuning::Section& in) { in(air_control, "air_control"); }
+};
+const Tuning::Table<AirControl> g_air{"engine_beast_leap_aim"};
+} // namespace
 
 void CControlJump::reinit()
 {
@@ -278,7 +312,7 @@ void CControlJump::select_next_anim_state()
 
     if (in_auto_aim())
         m_object->character_physics_support()->movement()->PHCharacter()->SetAirControlFactor(
-            100.f * m_auto_aim_factor);
+            g_air->air_control * m_auto_aim_factor);
 }
 
 float CControlJump::relative_time()
@@ -313,7 +347,7 @@ bool CControlJump::in_auto_aim()
 void CControlJump::update_frame()
 {
     // check if all jump stages are ended
-    if (m_velocity_bounced && m_man->path_builder().is_path_end(0.1f))
+    if (m_velocity_bounced && m_man->path_builder().is_path_end(g_leap->landed_within))
     {
         stop();
         return;
@@ -537,7 +571,7 @@ void CControlJump::hit_test()
     m_nearest = std::min(m_nearest, gap);
     if (!in_air)
         m_front.drop();
-    if (gap > strike::tolerance || victim->Position().distance_to(m_object->Position()) > m_hit_trace_range ||
+    if (gap > strike::measure->tolerance || victim->Position().distance_to(m_object->Position()) > m_hit_trace_range ||
         !strikes.reaches(*victim))
         return;
 
@@ -581,15 +615,16 @@ bool CControlJump::jump_intersect_geometry(Fvector const& target, IGameObject* c
     xr_vector<trajectory_pick>* pass_jump_picks = nullptr;
     xr_vector<Fvector>* pass_collide_tris = nullptr;
 
-    Fvector const sizes = {0.8f, 1.4f, 0.8f};
+    const LeapMeasure& measure = *g_leap;
+    Fvector const sizes = {measure.body[0], measure.body[1], measure.body[2]};
 
     Fvector const start_to_target = target - m_object->Position();
-    if (magnitude(start_to_target) < 1.f)
+    if (magnitude(start_to_target) < measure.unchecked_within)
         return false;
 
-    constexpr float middle = 1.2f; // m over what bears it
-    Fvector const traj_start = Fvector().mad(m_object->Position(), leap->from().up, middle);
-    Fvector const traj_target = Fvector().mad(target, leap->to().up, middle) - (normalize(start_to_target) * 1);
+    Fvector const traj_start = Fvector().mad(m_object->Position(), leap->from().up, measure.carried_at);
+    Fvector const traj_target =
+        Fvector().mad(target, leap->to().up, measure.carried_at) - (normalize(start_to_target) * measure.short_of);
 
     if (trajectory_intersects_geometry(leap->duration(), traj_start, traj_target, leap->velocity(0.f), collide_position,
             m_object, ignored_object, temp_rq_results, pass_jump_picks, pass_collide_tris, sizes))
@@ -604,8 +639,9 @@ bool CControlJump::can_jump(Fvector const& target, bool const aggressive_jump)
 {
     if (m_time_next_allowed != 0)
     {
-        // in aggressive mode we can jump after 1/3 of m_delay_after_jump
-        if (m_time_next_allowed - (int)aggressive_jump * (2 * m_delay_after_jump / 3) > Device.dwTimeGlobal)
+        // in aggressive mode we can jump after a part of m_delay_after_jump
+        const Ivector2& cut = g_leap->hurried_cut;
+        if (m_time_next_allowed - (int)aggressive_jump * (cut.x * m_delay_after_jump / cut.y) > Device.dwTimeGlobal)
         {
             return false;
         }
@@ -620,8 +656,8 @@ bool CControlJump::can_jump(Fvector const& target, bool const aggressive_jump)
     // проверка на dist
     float dist = source_position.distance_to(target_position);
 
-    // in aggressive mode we can jump from distance >= 1
-    const float test_min_distance = aggressive_jump ? std::min(1.f, m_min_distance) : m_min_distance;
+    // in aggressive mode we can jump from nearer
+    const float test_min_distance = aggressive_jump ? std::min(g_leap->hurried_from, m_min_distance) : m_min_distance;
     if ((dist < test_min_distance) || (dist > m_max_distance))
         return false;
 
@@ -633,11 +669,10 @@ bool CControlJump::can_jump(Fvector const& target, bool const aggressive_jump)
     m_object->control().direction().get_heading(yaw_current, yaw_target);
 
     // Who hangs on a wall or a ceiling lets go of it: what is right under him is ahead of him whichever way he looks.
-    constexpr float stands = .7f, right_under = .5f;
     const BodyFrame frame = m_object->drive().frame();
     const Fvector way = Fvector().sub(target_position, source_position);
-    const bool hangs = frame.up.y < stands;
-    const bool under = hangs && frame.flat(way).magnitude() < right_under * frame.height(way);
+    const bool hangs = frame.up.y < g_leap->hangs_below;
+    const bool under = hangs && frame.flat(way).magnitude() < g_leap->under_within * frame.height(way);
     if (!under && angle_difference(yaw_current, dir_yaw) > m_max_angle)
         return false;
 

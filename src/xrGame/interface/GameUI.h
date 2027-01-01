@@ -59,7 +59,8 @@ protected:
     xr_vector<StaticDrawableWrapper*> CustomStatics;
     CUIActorMenu* ActorMenu;
     CUIPdaWnd* PdaMenu;
-    bool showGameIndicators;
+    bool showGameIndicators; // the wish of the game and its scripts; of the crosshair it is HUD_CROSSHAIR_RT
+    xr_vector<u16> m_lent_eyes; // of the creatures the player sees by the eyes of
     CEventNotifierCallback::CID m_script_reset_cid;
     // What each of the windows of the game's own drew.
     UISurface m_window_surface, m_hud_surface, m_aim_surface, m_messages_surface, m_wheel_surface, m_lesson_surface,
@@ -98,13 +99,12 @@ public:
     void ShowMessagesWindow();
     void HideMessagesWindow();
     void ShowGameIndicators(bool show) { showGameIndicators = show; }
-    bool GameIndicatorsShown() { return showGameIndicators; }
-    bool UseIndicators() override { return true; }
-    bool IndicatorsShown() const override { return showGameIndicators; }
-    void ShowIndicators(bool shown) override { showGameIndicators = shown; }
+    bool GameIndicatorsShown() const { return showGameIndicators && !HidesIndicators(); }
     void OnTakesOver(bool stop_moves) override;
     void ShowCrosshair(bool show) { psHUD_Flags.set(HUD_CROSSHAIR_RT, show); }
-    bool CrosshairShown() { return !!psHUD_Flags.test(HUD_CROSSHAIR_RT); }
+    bool CrosshairShown() const { return psHUD_Flags.test(HUD_CROSSHAIR_RT) && !HidesIndicators() && m_lent_eyes.empty(); }
+    // Nobody aims by the eyes of a creature.
+    void LendEyes(u16 creature, bool lent);
     void HideShownDialogs();
     void ReinitDialogs();
     // The debug menu over the game or away.

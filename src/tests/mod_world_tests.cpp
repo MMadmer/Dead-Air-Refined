@@ -187,13 +187,13 @@ TEST(mod_world, a_dry_layer_dries_the_storm_and_a_wet_one_adds_nothing_to_it)
 TEST(mod_world, there_are_so_many_layers_and_no_more)
 {
     Layers layers;
-    for (size_t i = 0; i < Layers::most; ++i)
+    for (size_t i = 0; i < Layers::Most(); ++i)
         CHECK(layers.Set(std::to_string(i).c_str(), one_number(Layers::clouds, 1.f), 0.f));
     CHECK(!layers.Set("more", one_number(Layers::clouds, 1.f), 0.f));
     CHECK(layers.Set("3", one_number(Layers::clouds, 0.f), 0.f), "who has one changes it");
     layers.Remove("5", 60.f);
     CHECK(layers.Set("more", one_number(Layers::clouds, 1.f), 0.f), "one that leaves gives its place up");
-    CHECK(layers.size() == Layers::most);
+    CHECK(layers.size() == Layers::Most());
 }
 
 TEST(mod_world, a_layer_is_read_from_a_table)

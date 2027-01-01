@@ -97,9 +97,22 @@ function get_spawn_table(name)
 	return tbl
 end
 
+local LIST_FONT = system_ini():r_string("engine_window_lists", "font")
+local LIST_SIZE = system_ini():r_float("engine_window_lists", "detail_size")
+local ICON_SHEET = system_ini():r_string("engine_icon_sheets", "things")
+local SHEET_CELL = system_ini():r_vector("engine_icon_sheets", "cell")
+local GROUPS_WITH_ICONS = system_ini():r_u32("engine_developer_window", "groups_with_icons")
+local ROW_WORDS = system_ini():r_vector("engine_developer_window", "row_words")
+local PRESSED_AFTER = system_ini():r_u32("engine_developer_window", "pressed_after")
+local NAME_GAP = system_ini():r_float("engine_developer_window", "name_gap")
+local FACE_PROPORTIONS = system_ini():r_float("engine_developer_window", "face_proportions")
+local ICON_SCALE_MOST = system_ini():r_float("engine_developer_window", "icon_scale_most")
+local ICON_SHARE = system_ini():r_float("engine_developer_window", "icon_share")
+local ANOMALY_RADIUS = system_ini():r_float("engine_developer_window", "anomaly_radius")
+
 -- The groups whose sections have a place on the sheet of icons.
 local function has_icons(id)
-	return id <= 15
+	return id <= GROUPS_WITH_ICONS
 end
 
 local function say(id, ...)
@@ -175,7 +188,7 @@ local function icon_of(section)
 		return ini:r_float_ex(section, key) or 0
 	end
 	return { x = cells("inv_grid_x"), y = cells("inv_grid_y"), w = cells("inv_grid_width"), h = cells("inv_grid_height"),
-		texture = ini:r_string_ex(section, "icons_texture") or "ui\\ui_icon_equipment" }
+		texture = ini:r_string_ex(section, "icons_texture") or ICON_SHEET }
 end
 
 ------------------------------------------------------------
@@ -184,8 +197,8 @@ end
 class "set_list_text" (CUIListBoxItem)
 function set_list_text:__init(height) super(height)
 	self.sect = self:GetTextItem()
-	self.sect:SetWndRect(Frect():set(9,0,300,height))
-	self.sect:SetFont(GetFontOfSize("letterica18", 14.22))
+	self.sect:SetWndRect(Frect():set(ROW_WORDS.x,0,ROW_WORDS.y,height))
+	self.sect:SetFont(GetFontOfSize(LIST_FONT, LIST_SIZE))
 	self.sect:SetEllipsis(true)
 end
 
@@ -347,7 +360,7 @@ end
 
 -- A click of the mouse chooses the row and presses it at once; the gamepad presses the row it has stood on.
 function debug_ui:PressedAgain()
-	return time_global_async() - self.chosen_at > 50
+	return time_global_async() - self.chosen_at > PRESSED_AFTER
 end
 
 function debug_ui:OnCommand()
@@ -364,7 +377,7 @@ function debug_ui:SetHead(which, name, about)
 	head:SetText(name or "")
 	head:AdjustWidthToText()
 	text:SetText(about or "")
-	text:SetWndPos(head:GetWndPos().x + (name and head:GetWidth() + 6 or 0), text:GetWndPos().y)
+	text:SetWndPos(head:GetWndPos().x + (name and head:GetWidth() + NAME_GAP or 0), text:GetWndPos().y)
 end
 
 local function name_of(obj)
@@ -666,7 +679,7 @@ function debug_ui:Create(section, kind)
 	if data then
 		data.object_flags = 31
 		data.restrictor_type = 0
-		data.shapes = { { shtype = 0, offset = vector():set(0,0,0), radius = 5 } }
+		data.shapes = { { shtype = 0, offset = vector():set(0,0,0), radius = ANOMALY_RADIUS } }
 		stpk_utils.set_object_data(data,se_obj)
 	end
 	self:Print(say("st_dev_created", se_obj:name(), se_obj.id), "good")
@@ -815,7 +828,7 @@ function debug_ui:ShowObject(id)
 		local piece = type(face) == "table" and Frect():set(face.x, face.y, face.x + face.w, face.y + face.h) or self.face:GetTextureRect()
 		-- The middle of the picture in the proportions of the frame.
 		local wide, high = piece.x2 - piece.x1, piece.y2 - piece.y1
-		local w, h = math.min(wide, high * 0.8), math.min(high, wide / 0.8)
+		local w, h = math.min(wide, high * FACE_PROPORTIONS), math.min(high, wide / FACE_PROPORTIONS)
 		local x, y = piece.x1 + (wide - w) / 2, piece.y1 + (high - h) / 2
 		self.face:SetTextureRect(Frect():set(x, y, x + w, y + h))
 	end
@@ -1015,7 +1028,7 @@ function debug_ui:OnEditIcon()
 	self:ShowIcon()
 end
 
--- The icon by the numbers in the fields: in its frame and on the sheet. A cell of the sheet is 50 of its pixels.
+-- The icon by the numbers in the fields: in its frame and on the sheet.
 function debug_ui:ShowIcon()
 	self.editor_said:Show(false)
 	self.editor_refused:Show(false)
@@ -1027,12 +1040,12 @@ function debug_ui:ShowIcon()
 
 	local sheet, cell = self.ui_icon_equipment, self.icon_cell
 	local columns, lines = math.floor(sheet:GetWidth() / cell.x + 0.5), math.floor(sheet:GetHeight() / cell.y + 0.5)
-	local texture = shown and self.icon.texture or "ui\\ui_icon_equipment"
+	local texture = shown and self.icon.texture or ICON_SHEET
 	-- The part of the sheet that has the whole icon.
 	local left = shown and x + w > columns and math.floor(x + (w - columns) / 2) or 0
 	local top = shown and y + h > lines and math.floor(y + (h - lines) / 2) or 0
 	sheet:InitTexture(texture)
-	sheet:SetTextureRect(Frect():set(left * 50, top * 50, (left + columns) * 50, (top + lines) * 50))
+	sheet:SetTextureRect(Frect():set(left * SHEET_CELL.x, top * SHEET_CELL.y, (left + columns) * SHEET_CELL.x, (top + lines) * SHEET_CELL.y))
 	if not shown then
 		self.editor_icon_addon:Show(false)
 		return
@@ -1041,12 +1054,12 @@ function debug_ui:ShowIcon()
 	self.icon_square:SetWndSize(w * cell.x, h * cell.y)
 
 	local back = self.editor_icon_back
-	local side = math.min(2.4, back:GetWidth() * 0.94 / (w * cell.x), back:GetHeight() * 0.94 / (h * cell.y))
+	local side = math.min(ICON_SCALE_MOST, back:GetWidth() * ICON_SHARE / (w * cell.x), back:GetHeight() * ICON_SHARE / (h * cell.y))
 	local at_x = back:GetWndPos().x + (back:GetWidth() - w * cell.x * side) / 2
 	local at_y = back:GetWndPos().y + (back:GetHeight() - h * cell.y * side) / 2
 	local function put(static, texture, x, y, w, h, at_x, at_y, scale)
 		static:InitTexture(texture)
-		static:SetTextureRect(Frect():set(x * 50, y * 50, (x + w) * 50, (y + h) * 50))
+		static:SetTextureRect(Frect():set(x * SHEET_CELL.x, y * SHEET_CELL.y, (x + w) * SHEET_CELL.x, (y + h) * SHEET_CELL.y))
 		static:SetWndPos(at_x, at_y)
 		static:SetWndSize(w * cell.x * scale, h * cell.y * scale)
 	end
@@ -1057,7 +1070,7 @@ function debug_ui:ShowIcon()
 	if self.editor_icon_addon:IsShown() then
 		local icon = addon.icon
 		put(self.editor_icon_addon, icon.texture, icon.x, icon.y, icon.w, icon.h,
-			at_x + off_x / 50 * cell.x * side, at_y + off_y / 50 * cell.y * side, side * addon.scale)
+			at_x + off_x / SHEET_CELL.x * cell.x * side, at_y + off_y / SHEET_CELL.y * cell.y * side, side * addon.scale)
 	end
 end
 

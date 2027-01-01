@@ -1,4 +1,5 @@
 #include "base/Hit.h"
+#include "object/struck_things.h"
 
 #ifndef PH_DESTROYABLE
 #define PH_DESTROYABLE
@@ -50,7 +51,7 @@ public:
     void Init();
     void RespawnInit();
     void SetFatalHit(const SHit& hit);
-    void Destroy(u16 ref_id = u16(-1), LPCSTR section = "ph_skeleton_object");
+    void Destroy(u16 ref_id = u16(-1), LPCSTR section = g_struck_things->piece.c_str());
     SHit& FatalHit() { return m_fatal_hit; }
     void Load(LPCSTR section);
     void Load(CInifile* ini, LPCSTR section);

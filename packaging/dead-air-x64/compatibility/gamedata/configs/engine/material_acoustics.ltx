@@ -1,0 +1,60 @@
+; Subject: how the materials of the world take sound, for those gamemtl.xr gives no acoustics of their own. Read by
+; src/xrMaterialSystem/GameMtlLib.cpp.
+;
+; A material = the share of the sound it swallows in the low, the middle and the high band; the share it scatters; the share
+; it lets through in the low, the middle and the high band. All of them 0 to 1. `default` is a material without a line here:
+; that one lets through at least the square of the share of the volume gamemtl.xr states for it.
+
+[engine_material_acoustics]
+default                    = 0.1, 0.2, 0.3, 0.05, 0.1, 0.05, 0.03
+default_object             = 0.1, 0.2, 0.3, 0.05, 0.1, 0.05, 0.03
+
+materials\asphalt          = 0.15, 0.25, 0.35, 0.1, 0.05, 0.02, 0.01
+materials\bricks           = 0.03, 0.04, 0.07, 0.05, 0.015, 0.015, 0.015
+materials\bush             = 0.2, 0.3, 0.4, 0.2, 0.1, 0.05, 0.02
+materials\bush_sux         = 0.3, 0.4, 0.5, 0.3, 0.15, 0.07, 0.03
+materials\cloth            = 0.2, 0.3, 0.4, 0.2, 0.1, 0.05, 0.02
+materials\concrete         = 0.05, 0.07, 0.08, 0.05, 0.015, 0.002, 0.001
+materials\death            = 0, 0, 0, 0, 1, 1, 1
+materials\dirt             = 0.2, 0.3, 0.4, 0.15, 0.08, 0.04, 0.02
+materials\earth            = 0.25, 0.35, 0.45, 0.2, 0.1, 0.05, 0.03
+materials\earth_death      = 0.25, 0.35, 0.45, 0.2, 0.1, 0.05, 0.03
+materials\earth_slide      = 0.25, 0.35, 0.45, 0.2, 0.1, 0.05, 0.03
+materials\flooring_tile    = 0.01, 0.02, 0.02, 0.05, 0.06, 0.044, 0.011
+materials\glass            = 0.06, 0.03, 0.02, 0.05, 0.06, 0.044, 0.011
+materials\grass            = 0.3, 0.4, 0.5, 0.25, 0.12, 0.06, 0.04
+materials\gravel           = 0.6, 0.7, 0.8, 0.05, 0.031, 0.012, 0.008
+materials\metal            = 0.2, 0.07, 0.06, 0.05, 0.2, 0.025, 0.01
+materials\metal_pipe       = 0.15, 0.1, 0.08, 0.1, 0.1, 0.05, 0.02
+materials\metal_plate      = 0.1, 0.05, 0.04, 0.02, 0.3, 0.03, 0.015
+materials\sand             = 0.2, 0.3, 0.4, 0.2, 0.1, 0.05, 0.02
+materials\setka_rabica     = 0.01, 0.01, 0.01, 0.02, 0.98, 0.97, 0.95
+materials\shifer           = 0.02, 0.04, 0.06, 0.2, 0.05, 0.02, 0.01
+materials\stucco           = 0.01, 0.02, 0.02, 0.05, 0.06, 0.044, 0.011
+materials\tin              = 0.05, 0.1, 0.15, 0.2, 0.7, 0.6, 0.5
+materials\tree_trunk       = 0.11, 0.07, 0.06, 0.05, 0.07, 0.014, 0.005
+materials\water            = 0.01, 0.02, 0.03, 0.05, 0.99, 0.98, 0.97
+materials\water_radiation  = 0.01, 0.02, 0.03, 0.05, 0.99, 0.98, 0.97
+materials\wood             = 0.11, 0.07, 0.06, 0.05, 0.07, 0.014, 0.005
+materials\wooden_board     = 0.11, 0.07, 0.06, 0.05, 0.07, 0.014, 0.005
+
+objects\barrel             = 0.2, 0.3, 0.4, 0.2, 0.05, 0.03, 0.02
+objects\bottle             = 0.06, 0.03, 0.02, 0.05, 0.06, 0.04, 0.01
+objects\bullet             = 0.2, 0.07, 0.06, 0.05, 0.2, 0.025, 0.01
+objects\car_cabine         = 0.2, 0.3, 0.4, 0.2, 0.1, 0.05, 0.02
+objects\car_wheel          = 0.2, 0.3, 0.4, 0.2, 0.1, 0.05, 0.02
+objects\clothes            = 0.25, 0.35, 0.45, 0.3, 0.15, 0.07, 0.03
+objects\concrete_box       = 0.05, 0.07, 0.08, 0.05, 0.015, 0.002, 0.001
+objects\dead_body          = 0.1, 0.2, 0.3, 0.05, 0.1, 0.05, 0.03
+objects\fuel_can           = 0.3, 0.4, 0.5, 0.2, 0.1, 0.05, 0.02
+objects\glass              = 0.06, 0.03, 0.02, 0.05, 0.06, 0.044, 0.011
+objects\knife              = 0.2, 0.07, 0.06, 0.05, 0.2, 0.025, 0.01
+objects\large_furniture    = 0.2, 0.3, 0.4, 0.2, 0.05, 0.03, 0.02
+objects\large_metal_trash  = 0.2, 0.07, 0.06, 0.05, 0.2, 0.025, 0.01
+objects\large_weapon       = 0.2, 0.07, 0.06, 0.05, 0.2, 0.025, 0.01
+objects\metal_box          = 0.2, 0.07, 0.06, 0.05, 0.2, 0.025, 0.01
+objects\monster_body       = 0.6, 0.7, 0.8, 0.3, 0.1, 0.05, 0.02
+objects\small_box          = 0.1, 0.05, 0.04, 0.02, 0.3, 0.03, 0.015
+objects\small_metal_trash  = 0.1, 0.05, 0.04, 0.02, 0.3, 0.03, 0.015
+objects\small_weapon       = 0.1, 0.05, 0.04, 0.02, 0.3, 0.03, 0.015
+objects\tin_can            = 0.05, 0.1, 0.15, 0.2, 0.7, 0.6, 0.5

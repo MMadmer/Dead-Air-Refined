@@ -60,7 +60,7 @@ IC const CCoverPoint* CCoverManager::best_cover(const Fvector& position, float r
 
     if (last)
     {
-        if (position.distance_to_sqr(last->position()) < _sqr(3 * radius))
+        if (position.distance_to_sqr(last->position()) < _sqr(g_cover_search->kept_radii * radius))
         {
             if (evaluator.accessible(last->position()))
                 if (restrictor(last))

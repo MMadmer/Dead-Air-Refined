@@ -119,7 +119,7 @@ u32 LongestWait(const size_t questions, const s64 cost_us, const u32 frame_ms, c
     std::vector<u32> asked_at(questions, 0);
     u32 now = 0, longest = 0;
     size_t next = 0;
-    const size_t round_frames = std::max(1u, TaskRound::LongestMs / frame_ms);
+    const size_t round_frames = std::max(1u, g_task_round->longest_wait / frame_ms);
     const size_t least = (questions + round_frames - 1) / round_frames;
     for (int frame = 0; frame < frames; ++frame)
     {
@@ -143,7 +143,7 @@ u32 LongestWait(const size_t questions, const s64 cost_us, const u32 frame_ms, c
         CHECK(asked > 0 && turns.back() == asked - 1, "%zu asked from %zu, and some are passed over", asked, next);
         next = (next + asked) % questions;
         // no more than the budget and the question that crossed it, unless the round would take too long
-        CHECK(asked <= std::max<size_t>(least, size_t(TaskRound::BudgetUs / cost_us) + 1) || asked == questions);
+        CHECK(asked <= std::max<size_t>(least, size_t(g_task_round->budget / cost_us) + 1) || asked == questions);
     }
     return longest;
 }
@@ -161,7 +161,7 @@ TEST(story, a_round_of_questions_asks_everybody_in_time)
             for (const size_t questions : {1u, 7u, 45u, 300u})
             {
                 const u32 wait = LongestWait(questions, cost_us, frame_ms, 400);
-                CHECK(wait <= std::max(TaskRound::LongestMs, frame_ms), "%zu questions of %lld us in frames of %u ms: %u ms",
+                CHECK(wait <= std::max(g_task_round->longest_wait, frame_ms), "%zu questions of %lld us in frames of %u ms: %u ms",
                     questions, static_cast<long long>(cost_us), frame_ms, wait);
             }
         }
@@ -179,7 +179,7 @@ TEST(story, a_round_goes_on_where_it_stopped)
         for (size_t place = 0; place < questions; ++place)
         {
             if (round.Takes(place, [&] { return spent; }))
-                asked.push_back(place), spent += TaskRound::BudgetUs + 1;
+                asked.push_back(place), spent += g_task_round->budget + 1;
         }
         round.EndFrame();
         return asked;
@@ -209,7 +209,8 @@ TEST(story, the_news_keep_their_numbers)
     for (u32 i = 0; i < 5000; ++i)
     {
         log.Add(News(i));
-        CHECK(log.Size() <= NewsLog::Kept + NewsLog::Spare && log.Size() >= std::min<size_t>(i + 1, NewsLog::Kept));
+        CHECK(log.Size() <= g_news_log->kept + g_news_log->spare &&
+            log.Size() >= std::min<size_t>(i + 1, g_news_log->kept));
         CHECK(log.End() == i + 1 && log.End() - log.First() == log.Size());
     }
     for (u32 number = 0; number < 5001; ++number)
@@ -220,7 +221,7 @@ TEST(story, the_news_keep_their_numbers)
     }
 
     log.Trim();
-    CHECK(log.Size() == NewsLog::Kept && log.End() == 5000 && log.Trim() == 0);
+    CHECK(log.Size() == g_news_log->kept && log.End() == 5000 && log.Trim() == 0);
     log.Clear();
     CHECK(log.Size() == 0 && !log.Find(4999));
     log.Add(News(7));

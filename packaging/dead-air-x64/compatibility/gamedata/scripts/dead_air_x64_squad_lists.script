@@ -1,0 +1,45 @@
+-- Where a squad belongs is said by its smart_id, and the save keeps that. The simulation board lists the squads of each
+-- terrain by it (SIMBOARD.smarts[id].squads), and `population` of such a row is the number of those no script leads, counted
+-- when it is asked. The base scripts change the smart_id of a squad they send off, or make, without telling the board.
+
+local counted = {
+	__index = function(row, name)
+		if name == "population" then return smart_terrain.smart_terrain_squad_count(row.squads) end
+	end,
+	__newindex = function(row, name, value)
+		if name ~= "population" then rawset(row, name, value) end
+	end,
+}
+
+local function list(squad, left_id)
+	local smarts = SIMBOARD.smarts
+	local left, here = left_id and smarts[left_id], squad.smart_id and smarts[squad.smart_id]
+	if left and left ~= here then left.squads[squad.id] = nil end
+	if here then here.squads[squad.id] = squad end
+end
+
+function on_game_start()
+	local board = sim_board.simulation_board
+	local register_smart = board.register_smart
+	board.register_smart = function(self, terrain)
+		register_smart(self, terrain)
+		local row = self.smarts[terrain.id]
+		if row and not getmetatable(row) then
+			row.population = nil
+			setmetatable(row, counted)
+		end
+	end
+
+	local squad = sim_squad_scripted.sim_squad_scripted
+	local assign_smart, create_npc = squad.assign_smart, squad.create_npc
+	squad.assign_smart = function(self, terrain, old_id)
+		local left_id = self.smart_id or old_id
+		assign_smart(self, terrain, old_id)
+		list(self, left_id)
+	end
+	squad.create_npc = function(self, ...)
+		local left_id = self.smart_id
+		create_npc(self, ...)
+		list(self, left_id)
+	end
+end

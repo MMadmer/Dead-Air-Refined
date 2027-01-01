@@ -21,9 +21,9 @@ public:
     pcstr GetDebugType() override { return "CUIArtefactPanel"; }
 
 private:
-    Fvector2 m_cell{50.f, 50.f};
-    float m_scale{0.5f};
-    float m_indent{1.f};
+    Fvector2 m_cell{};
+    float m_scale{};
+    float m_indent{};
     bool m_down{};
     bool m_by_option{};
     ui::Binder m_binder;

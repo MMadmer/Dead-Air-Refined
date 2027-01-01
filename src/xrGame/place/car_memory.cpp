@@ -9,8 +9,26 @@
 #include "StdAfx.h"
 #include "place/car_memory.h"
 #include "place/Car.h"
+#include "xrCore/Tuning.h"
 
-car_memory::car_memory(CCar* object) : inherited(object, 100)
+namespace
+{
+// configs\engine\car_body.ltx
+struct CarSight
+{
+    u32 looks_every; // ms
+    float from;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(looks_every, "looks_every");
+        in(from, "from", 0.001f);
+    }
+};
+const Tuning::Table<CarSight> g_car_sight{"engine_car_sight"};
+} // namespace
+
+car_memory::car_memory(CCar* object) : inherited(object, g_car_sight->looks_every)
 {
     m_view_position.set(0, 0, 0);
     m_view_direction.set(0, 0, 1);
@@ -40,7 +58,7 @@ void car_memory::camera(Fvector& position, Fvector& direction, Fvector& normal, 
 
     field_of_view = deg2rad(m_fov_deg);
     aspect_ratio = m_aspect;
-    near_plane = .1f;
+    near_plane = g_car_sight->from;
     far_plane = m_far_plane;
 }
 

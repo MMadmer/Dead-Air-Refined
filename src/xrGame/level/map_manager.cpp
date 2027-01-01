@@ -15,6 +15,18 @@
 #include "object/IPlayer.h"
 #include "xrEngine/IGame_Level.h"
 
+bool KindsOfMarks::Has(const MarkKind kind) const
+{
+    switch (kind)
+    {
+    case MarkKind::Treasure: return treasures;
+    case MarkKind::QuestPerson: return quest_people;
+    case MarkKind::SecondaryTask: return secondary_tasks;
+    case MarkKind::PrimaryObject: return primary_objects;
+    default: return true;
+    }
+}
+
 CMapManager::CMapManager() : m_locations_wrapper(xr_new<CMapLocationWrapper>())
 {
     m_locations_wrapper->registry().init(1);
@@ -58,6 +70,12 @@ MapLocationId CMapManager::AddMapLocation(const shared_str& type, const u16 obje
     return id;
 }
 
+CMapLocation* CMapManager::GetFreeMapLocation(const shared_str& type, const u16 object_id)
+{
+    return Locations().FindOf(object_id,
+        [&type](const CMapLocation& location) { return location.Type() == type && location.OwnerTask().empty(); });
+}
+
 void CMapManager::RemoveMapLocation(const MapLocationId id)
 {
     if (!Find(id))
@@ -68,7 +86,10 @@ void CMapManager::RemoveMapLocation(const MapLocationId id)
 
 void CMapManager::RemoveMapLocation(const shared_str& type, const u16 object_id)
 {
-    if (const CMapLocation* location = GetMapLocation(type, object_id))
+    const CMapLocation* location = GetFreeMapLocation(type, object_id);
+    if (!location)
+        location = GetMapLocation(type, object_id);
+    if (location)
         RemoveMapLocation(location->Id());
 }
 
@@ -76,6 +97,17 @@ void CMapManager::RemoveMapLocationByObjectID(const u16 object_id)
 {
     while (const CMapLocation* location = Locations().FindOf(object_id, [](const CMapLocation&) { return true; }))
         RemoveMapLocation(location->Id());
+}
+
+void CMapManager::RestoreKinds(const KindsOfMarks& kinds)
+{
+    m_shown_kinds = kinds;
+    // The saves before 1.7.1 put away every mark of a kind one by one.
+    for (CMapLocation& location : Locations())
+    {
+        if (!kinds.Has(location.Kind()))
+            location.EnableSpot();
+    }
 }
 
 void CMapManager::PointTo(const Pointed& locations)

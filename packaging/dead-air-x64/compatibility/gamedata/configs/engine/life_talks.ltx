@@ -1,0 +1,114 @@
+; What people write to each other over the air and what they do because of it. The stories have files of their own; a
+; trait or a tie is from -100 to 100.
+
+; How stories are cast and how fast they go. The pauses between them are in [life] of dead_air_x64_life.ltx.
+[engine_life_talks]
+; Who is given a role of a story: of those who fit one is drawn, each by his weight.
+castings = 12                 ; tries of one story before it is left for another time
+role_weight = 2               ; of anybody
+role_knows_player = 1         ; more with a tie to the player
+role_on_his_level = 1         ; more on the level of the player
+role_tie_part = 8             ; more by one for so much of a tie to whoever writes first
+
+; What a story leaves behind.
+tie_back_part = 2             ; a tie it makes: one part in so many of it is made the other way, too
+
+; What a story is drawn by, and its matter.
+uncaused_tried = 12           ; stories tried of those nothing caused
+matters_tried = 8             ; matters tried of those that go on
+with_new_words = 250          ; thousandths of the weight of a story, told before, that has other words left
+with_old_words = 80           ; the same when all of its words were used
+matter_base = 10              ; the chance of an event of no weight against others of its kind
+matter_weight = 700           ; thousandths of the weight of a story about an event of no weight
+matter_by_weight = 10         ; more for each of a hundred of the weight of the event
+needs_first = 500             ; thousandths: the chance that a need is looked for before a matter
+
+; What is asked for and what it is worth.
+few = 2                       ; pieces of one kind: whoever has less asks for more
+kept = 3                      ; pieces nobody sells
+asked = 2                     ; pieces a call for goods asks for
+given_most = 3                ; pieces brought to who called
+worth_selling = 20            ; tens of money: for less nobody offers artefacts
+rounded_to = 50               ; money: what is said over the air is a round sum
+pay_most = 50000              ; money offered with a call
+comrades = 2                  ; people: so small is a company that looks for others, and so small are they
+cheats_from = 40              ; of greed less loyalty: whoever has more may not mean to pay
+cheats_by = 5                 ; thousandths more for each of it
+cheats_most = 500             ; thousandths
+dressed_to = 80               ; of a hundred: the health of a wounded one who was treated after a call
+wound_part = 2                ; a wound treated after a call heals in one part in so many of wound_treated
+death_heard = 100             ; of a hundred: the weight of the news that one of a talk is dead for the others
+
+; How long it takes.
+first = 10, 30                ; minutes from the beginning of a world to the first look at what there is to say
+again = 15, 30                ; minutes from one look to the next
+first_matter = 10, 60         ; minutes of a new world without a matter of what goes on
+first_story = 4, 12           ; hours of a new world without a story nothing caused
+matter_spread = 500           ; thousandths: how far the pause after a matter may be from the usual, either way
+story_spread = 250            ; the same after a story
+fewest_left = 125             ; thousandths of the people of the start: the pauses grow as they become fewer, down to here
+slow_part = 2                 ; a line of a story of days counts for one part in so many of the pause between stories
+answer_first = 3, 12          ; minutes until somebody may answer a call
+reaches = 2                   ; a call waits for so many of the longest ways its story admits
+taken_waits = 2               ; a call the player took upon himself waits for so many of the shortest times of a call
+asleep = 12                   ; hours a line waits at least for a writer who sleeps
+looks = 12                    ; of the time that is left to a line: after one part in so many it is tried again
+look_again = 10, 240          ; minutes until then at least and at most
+news_waits = 6                ; hours: until somebody has heard of the death of one of a talk it is asked after again
+mourned = 1                   ; days a talk of hours is mourned in; [life_air] has it for one of days
+urgent_within = 1             ; hours since an event: an urgent story about it may begin no later
+
+; Who sets out because of a call, and why.
+[engine_life_answers]
+; How gladly somebody goes: each of these is a factor in thousandths, and the product is the chance.
+factor = 50, 5000              ; thousandths: the bounds of each
+hour_tires = 500               ; thousandths: after an hour of way he is less glad by it, as 1000 / (1000 + it)
+safe = 1200                    ; the factor of a way and a place without danger
+danger_counts = 1000           ; thousandths of the danger that are taken from it
+danger_by_courage = 7          ; less of them for each of his courage
+tired_from = 900               ; thousandths of the need of rest
+tired = 300                    ; a factor
+hungry_from = 900              ; thousandths of the need of food
+hungry = 600                   ; a factor
+wounded = 200                  ; a factor
+
+; Where there may be shooting.
+no_rounds = 300                ; the factor of one who has none
+fit_enough = 2                 ; people who can fight
+too_few = 500                  ; the factor of a company with less of them
+by_step = 300, 800, 1200, 1400 ; the factor of each step of rank
+danger_courage = 6             ; thousandths more for each of his courage
+danger_least = 200             ; thousandths of that factor
+
+; Why he goes: pay, a friend, kindness, duty.
+hour_costs = 400               ; money: for so much an hour of his time is well paid
+danger_hours = 3               ; hours more that are to be paid for where it is dangerous
+sale_worth = 400               ; thousandths of the price of what he buys: what he gains by it
+pay_most = 1500                ; thousandths
+pay_by_greed = 7               ; thousandths more for each of his greed
+pay_least = 200                ; thousandths of that factor
+pay_base = 500                 ; thousandths of the worth of pay for one who needs no money; his need is added
+by_tie = 20                    ; thousandths for each of a tie
+kind = 250                     ; thousandths of kindness of anybody
+kind_by_company = 4            ; more for each of his liking for company
+kind_by_loyalty = 3            ; more for each of his loyalty
+kind_by_greed = 4              ; less for each of his greed
+kind_most = 900                ; thousandths
+duty = 500                     ; thousandths, towards his own people
+duty_by_loyalty = 5            ; more for each of his loyalty
+duty_least = 100               ; thousandths
+strongest = 3                  ; the strongest reason counts so many times what all of them together do
+chance_most = 950              ; thousandths
+
+; Who sets out because of what he has read.
+[engine_life_stirs]
+by_tie = 8                    ; thousandths of the chance more for each of a tie to who wrote
+avoids_by_courage = 7         ; less for each of his courage, to turn back from a danger
+home_by_courage = 5           ; less for each of his courage, to break off what he does outside
+joins_by_company = 8          ; more for each of his liking for company
+joins_over = 2                ; people over the largest company of a faction that two may have together
+pursues_by_loyalty = 8        ; more for each of his loyalty
+waylays_by_character = 5      ; more for each of greed and courage less loyalty
+goes_by_trait = 6             ; more for each of his courage for a hunt, of his greed for anything else
+least = 100                   ; thousandths of each of these factors
+chance_most = 950             ; thousandths

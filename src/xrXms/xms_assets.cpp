@@ -8,6 +8,7 @@
 #include "xms_luadata.h"
 #include "xrCore/DiskFiles.h"
 #include "xrCore/MotionFlags.h"
+#include "xrCore/Tuning.h"
 
 #include <charconv>
 
@@ -23,6 +24,15 @@ const LuaDataStep* const kSoundSteps = nullptr;
 const LuaDataStep* const kSoundEventSteps = nullptr;
 const LuaDataStep* const kSoundMixSteps = nullptr;
 const LuaDataStep* const kModelSteps = nullptr;
+
+// configs\engine\sound_events.ltx
+struct UsualSoundEvent
+{
+    float settles;
+
+    void Read(const Tuning::Section& in) { in(settles, "settles"); }
+};
+const Tuning::Table<UsualSoundEvent> g_usual_sound_event{"engine_sound_events"};
 
 struct Registry
 {
@@ -223,10 +233,15 @@ void parse_sound_event(const LuaValue& v, SoundEvent& e)
     e.ai_distance = finite_number(v, "ai_distance", e.ai_distance);
     e.min_distance = finite_number(v, "min_distance", e.min_distance);
     e.max_distance = finite_number(v, "max_distance", e.max_distance);
-    e.settles = finite_number(v, "settles", e.settles);
-    if (const LuaValue* settles = v.get("settles"); settles && settles->type == LuaValue::Table)
+    const auto finite = [](const LuaValue* it) {
+        return it && it->type == LuaValue::Number && std::isfinite(float(it->n));
+    };
+    if (const LuaValue* settles = v.get("settles"); finite(settles))
+        e.settles = float(settles->n);
+    else if (settles && settles->type == LuaValue::Table)
         for (const xr_string& number : settles->keys)
-            e.settle[normal(number)] = finite_number(*settles, number.c_str(), e.settles);
+            if (const LuaValue* own = settles->get(number.c_str()); finite(own))
+                e.settle[normal(number)] = float(own->n);
 
     if (const LuaValue* layers = v.get("layers"))
         for (const LuaValue& row : layers->arr)
@@ -498,6 +513,12 @@ bool ReadSoundMix(pcstr path, SoundMix& mix)
 }
 
 const xr_vector<SoundMix>& SoundMixes() { return registry().sound_mixes; }
+float SoundEvent::Settles(const xr_string& number) const
+{
+    const auto own = settle.find(number);
+    return own != settle.end() ? own->second : settles.value_or(g_usual_sound_event->settles);
+}
+
 const Sound* FindSound(pcstr name) { return find(registry().sounds, name); }
 const SoundEvent* FindSoundEvent(pcstr name) { return find(registry().sound_events, name); }
 const Model* FindModel(pcstr name) { return find(registry().models, name); }

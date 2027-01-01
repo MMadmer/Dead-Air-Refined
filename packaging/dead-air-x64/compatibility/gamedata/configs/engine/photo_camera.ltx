@@ -1,0 +1,25 @@
+; The camera of the photo mode: how it flies, its lens and its film, and how a picture is taken.
+
+[engine_photo_flight]
+soft_way = 0.14               ; seconds in which two thirds of a change of its pace are made
+soft_turn = 0.05              ; the same of a turn
+turn_rate = 1.9               ; radians a second of a stick pushed to its end, through the usual lens
+usual_fov = 55                ; degrees down the picture, of the usual lens: a longer one turns as much slower
+roll_rate = 0.9               ; radians a second
+faster = 5                    ; times, while it is asked to hurry
+short_of_upright = 0.01       ; radians from straight up and straight down, where it stops
+turn_up_high = 0.35           ; the least cosine of its pitch a turn aside is made faster by, as it looks up or down
+longest_frame = 0.1           ; seconds: a longer frame flies no farther
+
+[engine_photo_lens]
+film_height = 0.06            ; metres: that of a medium format camera, for a shallow focus to show
+widest_circle = 0.045         ; the radius of what a point out of focus makes, of the height of the picture
+
+[engine_photo_picture]
+frames_before = 5             ; the window is off the picture so many before it is taken: what is gathered over frames has gathered
+frames_after = 2
+moment = 0.1                  ; seconds the world goes on for by itself
+first_aperture = 2.8          ; of one who asks for the focus while everything is sharp
+fog_power = 3                 ; halvings of the distance of the haze at 100 %, and doublings at -100 %
+body_radius = 0.35            ; metres: the player is stood so far before a wall
+floor_from = 0.5              ; metres over that place the floor is looked for from

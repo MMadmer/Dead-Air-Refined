@@ -74,8 +74,8 @@ public:
     combat::Line line_of_fire(const Fvector& reach);
     bool may_fire() const { return true; }
     void g_WeaponBones(int& L, int& R1, int& R2) override;
-    float ffGetFov() const override { return 150.f; }
-    float ffGetRange() const override { return 30.f; }
+    float ffGetFov() const override;
+    float ffGetRange() const override;
     void OnEvent(const GameEvent& event) override;
     virtual void feel_touch_new(IGameObject* O);
     virtual void DropItemSendMessage(IGameObject* O);

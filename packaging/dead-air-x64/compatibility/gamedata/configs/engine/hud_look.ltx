@@ -1,0 +1,190 @@
+; How the parts of the HUD look, where its layouts (maingame.xml and those beside it) do not say. Lengths are units of the
+; interface, 768 to the height of the screen; a colour named by a word is one of ui_theme.xml, one of four numbers is red,
+; green, blue, opacity, each up to 255; a sign is called as in the "kind" of a shape of a layout. What the signs are
+; shown from stands in hud_state.ltx.
+
+; The crosshair and who is under it.
+[engine_hud_look_aim]
+opacity = 0.75                ; of the strokes and of the dot
+ring_opacity = 0.4            ; of that, of the ring round the dot
+shade_reach = 1.5             ; how far the shade goes round a stroke
+shade = 0.6                   ; the opacity of the shade, of the stroke's own
+name_comes = 0.4              ; seconds the name takes to come out
+colors = text, good, warn, bad ; of nobody, a friend, a neutral one and an enemy
+
+; Where harm comes from, on a ring round the middle of the screen.
+[engine_hud_look_dangers]
+ring = 168                    ; the radius of the ring of the arcs and of the signs of grenades
+merge = 0.45                  ; radians: hits whose sides are closer make one arc
+marks = 8                     ; arcs at once at most
+side_from = 0.05              ; of the length of the way to the harm, on the ground: of less there is no side to show
+strength = 0.4                ; of the arc of the lightest hit, 1 is the strongest
+strength_by_loss = 2.5        ; more for the whole health lost
+life = 0.9                    ; seconds the weakest arc stays
+life_by_strength = 1.4        ; seconds more the strongest one stays
+held = 0.15                   ; of its life an arc is as bright as it can be, then it goes
+opacity = 0.45                ; of the weakest arc
+opacity_by_strength = 0.5     ; more of the strongest one
+width = 0.6                   ; of the width of the style "damage_arc", of the weakest arc
+width_by_strength = 0.4       ; more of the strongest one
+ticks = 0.25                  ; of the length of its ticks in that style, of the weakest arc
+ticks_by_strength = 0.75      ; more of the strongest one
+grenade = 20                  ; the size of the sign of a grenade
+grenade_sign = grenade
+grenade_color = warn
+
+; The sounds of the world as signs round that ring, for who has asked for them.
+[engine_hud_look_sounds]
+ring = 206                    ; the radius they stand at
+size = 22                     ; of the sign of the loudest one
+life = 1.6                    ; seconds
+strength = 0.55               ; the share of the size and of the opacity the faintest one has
+strength_by_loudness = 0.45   ; more of the loudest one
+fade = 1.6                    ; times the share of its life that is left: under 1 it goes
+color = text
+dangerous_color = warn        ; of a shot, a blast, a bullet and a beast
+shot = crosshair              ; the sign of a shot
+blast = burst
+bullet = bullet               ; of one that strikes near by
+beast = paw
+voice = talk
+step = runner
+thing = sound                 ; of anything else
+
+; Health and stamina.
+[engine_hud_look_vitals]
+fades = 0.5                   ; seconds they take to come and to go
+stays_below = 0.5             ; with less of it left it is always seen
+low = 0.25                    ; of the health: under it the bar is red
+spent = 0.95                  ; what is not whole is shown as no more than this
+sticks = 35                   ; the marks of the scale of their bars
+low_color = damage            ; of the bar under "low"
+
+; What is in the hands.
+[engine_hud_look_weapon]
+endless = 1, 0.75, 0.5, 0.3   ; the opacity of each cartridge of the row of a weapon that does not stop
+sign = bullet                 ; one cartridge of the row that tells how the weapon fires
+cartridges = 4                ; of the row of a burst at most
+cartridge_step = 0.5          ; of the height of the row, from one cartridge to the next
+fires_color = 238, 155, 23, 255 ; of the count of the kind that is loaded
+waits_color = 238, 155, 23, 150 ; of the counts of the others
+empty_color = bad             ; of the rounds of a weapon that is empty or jammed
+narrow_over = 5               ; characters: a longer count is written in narrow letters
+cell = 0.8                    ; the size of a cell of the picture, of the picture's own, in a layout that gives none
+longest = 1.5                 ; the length of the picture of a long thing there, in cells of the sheet
+long_over = 2                 ; cells: what is longer has that length
+
+; The fields of anomalies. The name of a picture is that of the field and the word of the degree.
+[engine_hud_look_hazards]
+radiation = ui_inGame2_triangle_Radiation_
+fire = ui_inGame2_triangle_Fire_
+acid = ui_inGame2_triangle_Biological_
+psi = ui_inGame2_triangle_Psy_
+degrees = white, green, yellow, red ; nothing is felt, the protection holds, it is felt, it is dangerous
+color_none = 255, 255, 255, 255 ; of the sign of the layout where there is no picture of the degree
+color_low = 0, 255, 0, 255
+color_middle = 255, 255, 0, 255
+color_high = 255, 0, 0, 255
+
+; The tasks at the top of the screen. A step has a sign, the colour of the sign and that of its words.
+[engine_hud_look_tasks]
+lowest = 0.5                  ; of the height of the screen the tasks may take
+apart = 18                    ; between two tasks
+rows_least = 2                ; rows of steps there is always room for
+ahead = box, text_muted, text_dim
+now = box, text, text
+done = check, good, text_dim
+failed = cross, bad, text_dim
+
+; What can be done with the thing that is looked at: the sign of each deed, then how they stand.
+[engine_hud_look_tip]
+words = hand                  ; nothing of the below: the words tell it
+take = hand
+search = search
+talk = talk
+door = door
+locked = lock
+skin = paw
+no_knife = knife
+drive = steer
+sleep = bed
+fire = flame
+switch = lamp
+crossed = no_knife            ; the deeds whose sign is the thing that is missing, crossed out
+crossing = cross              ; what such a sign is crossed out with
+color = text                  ; of the signs
+refused_color = bad           ; of the sign of a deed that is refused, and of the crossing
+drag = drag                   ; the sign of carrying the thing away
+kill = kill                   ; the sign of killing with the knife
+gap = 10                      ; between a key and its sign, where the layout gives none
+apart = 24                    ; between two deeds, the same
+hold_ring = 1.55              ; the size of the ring of a key that is held, of the key's own
+hold_opacity = 0.35           ; of the part of the ring that is not yet full
+thing_opacity = 192           ; of 255: of the picture of the thing
+
+; The signs of what is wrong with the player and with what he wears. The name of a picture is that of the sign and the word
+; of the degree.
+[engine_hud_look_signs]
+bleeding = ui_inGame2_circle_bloodloose
+radiation = ui_inGame2_circle_radiation
+hunger = ui_inGame2_circle_hunger
+weapon = ui_inGame2_circle_Gunbroken
+helmet = ui_inGame2_circle_Helmetbroken
+outfit = ui_inGame2_circle_Armorbroken
+weight = ui_inGame2_circle_Overweight
+degrees = _green, _yellow, _red ; the lightest, the middle, the worst
+blinking = bleeding, radiation ; the signs that blink, the faster the worse
+blinks = ui_slow_blinking_alpha, ui_medium_blinking_alpha, ui_fast_blinking_alpha ; the animations of the three degrees
+clean_most = 0.95             ; of the way from the middle to an edge blood leaves clean at most
+blood_across = 16             ; cells of the net the blood at the edges is drawn by
+blood_down = 10
+effect_ends = 5               ; seconds before the end of a medicine its sign begins to blink
+effect_ends_blink = ui_slow_blinking_alpha ; the animation of that
+script_colors = text, text, warn, warn, bad ; of a sign of a script, from nothing wrong to the worst
+used_up = 100                 ; of 255: the opacity of a quick slot whose things are used up
+disk_fades = 1                ; second: the sign of reading from the disk goes in it
+
+; The news at the edge. Each kind has a sign ("void": none) and its colour; a mark is a picture of the map in place of it.
+[engine_hud_look_news]
+message = void, text
+task_new = box, text
+mark_task_new = ui_inGame2_PDA_icon_Primary_mission
+task_changed = again, text
+task_done = check, good
+task_failed = cross, bad
+task_cancelled = void, text
+item = void, text
+money = void, text
+stash = box, text
+mark_stash = ui_inGame2_PDA_icon_secret
+animation = ui_main_msgs_short ; of the coming and the going of a piece of news, stretched over its time
+gap = 3                       ; between the time and the caption
+gap_one_line = 6              ; the same in a layout whose news take one line
+under = 3                     ; under a piece of news
+leaves_within = 3             ; how far one may stand over the edge of the list before it leaves
+opacity = 255, 241, 212, 170, 128 ; of 255: of the newest, of the one before it, and so on; the last is of all older ones
+
+; The small map and the gauge of being seen beside it.
+[engine_hud_look_map]
+across = 100                  ; metres the map shows at the zoom 1
+told_from = 0.5               ; metres to the goal: a shorter way is not told
+seen_pace = 2                 ; of the whole gauge a second, how fast it follows
+
+; The artefacts of the belt, by the names of the attributes of "artefact_panel".
+[engine_hud_look_artefacts]
+cell_width = 50               ; of these two the proportion of a cell is taken
+cell_height = 50
+scale = 0.5                   ; of the size of the picture
+indent = 1                    ; between two
+
+; The body in the inventory. What makes a bleeding and a dose light, bad and the worst stands in [engine_hud_signs].
+[engine_hud_look_body]
+sticks = 31                   ; the marks of the scale of a protection
+most = 99                     ; the greatest number a protection is told by
+dose_units = 10000            ; units of the instrument in the whole dose
+dose_colors = good, good, warn, bad ; of no dose, a light one, a bad one and the worst
+
+; The words of who speaks.
+[engine_hud_look_captions]
+gap = 13.5                    ; between the words of two
+opacity = 255, 179, 0         ; of 255: of the last ones said, of those before them, of the rest

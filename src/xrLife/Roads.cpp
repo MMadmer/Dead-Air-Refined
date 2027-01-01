@@ -13,6 +13,20 @@ namespace
 {
 constexpr u32 unknown = ~0u;
 
+// configs\engine\life_world.ltx
+struct Roads
+{
+    s32 blood, fights, tolls;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(blood, "blood", 0);
+        in(fights, "fights", 0);
+        in(tolls, "tolls", 0);
+    }
+};
+const Tuning::Table<Roads> g_roads{"engine_life_roads"};
+
 [[nodiscard]] const RoadMeasures& measures(const Life& life) { return life.r.measures.roads; }
 
 // What a search needs, kept by the thread: a leap of time asks for some hundred ways in a row.
@@ -77,12 +91,12 @@ s32 menace(const EntryKind kind)
     case EntryKind::Killed:
     case EntryKind::Lost:
     case EntryKind::Robbed:
-    case EntryKind::CaravanLost: return whole;
+    case EntryKind::CaravanLost: return g_roads->blood;
     case EntryKind::Fought:
     case EntryKind::Fled:
     case EntryKind::Wounded:
-    case EntryKind::FoundDead: return 500;
-    case EntryKind::PaidToll: return 300;
+    case EntryKind::FoundDead: return g_roads->fights;
+    case EntryKind::PaidToll: return g_roads->tolls;
     default: return 0;
     }
 }

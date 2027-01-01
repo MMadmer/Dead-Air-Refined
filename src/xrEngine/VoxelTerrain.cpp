@@ -6,6 +6,7 @@
 #include "IGame_Level.h"
 #include "VoxelTerrainEdits.h"
 #include "xrCDB/xr_area.h"
+#include "xrCore/Tuning.h"
 #include "xrXms/xms_core.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
@@ -14,8 +15,15 @@ namespace
 constexpr pcstr kFile = "level.voxels";
 // The collision's indices: the level's own triangles and vertices keep the numbers below.
 constexpr u32 kStaticRoom = 1u << 24;
-constexpr u64 kCollisionBudget = 48ull << 20;
 constexpr size_t kChangesKept = 64;
+
+struct VoxelCollision
+{
+    u32 memory;
+
+    void Read(const Tuning::Section& in) { in(memory, "memory", 1); }
+};
+const Tuning::Table<VoxelCollision> g_voxel_collision{"engine_voxel_collision"};
 
 Fbox box_of(const vox_box& b)
 {
@@ -68,7 +76,7 @@ void CVoxelTerrain::Load(pcstr level, CObjectSpace& space)
 
     vox_collider_desc desc{};
     desc.first_triangle = desc.first_vertex = kStaticRoom;
-    desc.budget = kCollisionBudget;
+    desc.budget = u64(g_voxel_collision->memory) << 20;
     const u16 fallback = GMLib.GetMaterialIdx("default");
     for (u32 i = 0; i < vox_material_count(m_field); ++i)
     {

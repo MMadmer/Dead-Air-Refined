@@ -17,7 +17,9 @@
 #include "object/Level.h"
 #include "player/Actor.h"
 #include "run/life_lua.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/Render.h"
+#include "xrEngine/env/EnvironmentFrame.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 #include <algorithm>
@@ -35,10 +37,49 @@ constexpr pcstr script_begin = "dead_air_x64_life_acts.begin";
 
 // ---- a fight beyond the online radius -------------------------------------------------------------------------------
 
-constexpr float farthest_heard = 1100.f; // the recordings of a far shot end there
-constexpr u32 most_waiting = 64;         // shots
-constexpr u32 too_late = 500, flash_time = 60; // milliseconds
-constexpr float opened_night = 21.f, closed_night = 5.f;
+struct Hearing
+{
+    float farthest, height, astray, rounds_a_minute, fewest_rounds_a_minute;
+    u32 of_company, shooters, waiting, too_late;
+    Fvector2 apart;
+    Ivector2 round, bursts, burst_rounds, between_bursts;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(farthest, "farthest");
+        in(height, "height");
+        in(of_company, "of_company");
+        in(shooters, "shooters");
+        in(round, "round", 1, 3'600'000);
+        in(apart, "apart");
+        in(astray, "astray");
+        in(bursts, "bursts", 0, 100);
+        in(burst_rounds, "burst_rounds", 0, 100);
+        in(between_bursts, "between_bursts", 0, 3'600'000);
+        in(rounds_a_minute, "rounds_a_minute");
+        in(fewest_rounds_a_minute, "fewest_rounds_a_minute", 1.f);
+        in(waiting, "waiting");
+        in(too_late, "too_late");
+    }
+};
+const Tuning::Table<Hearing> g_hearing{"engine_far_fight"};
+
+struct FlashLook
+{
+    Fvector2 night;
+    u32 lasts;
+    float range;
+    Fvector color;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(night, "night");
+        in(lasts, "lasts");
+        in(range, "range", EPS);
+        in(color, "color");
+    }
+};
+const Tuning::Table<FlashLook> g_flash{"engine_far_fight_flash"};
 
 struct Gun
 {
@@ -102,7 +143,7 @@ struct Shooter
 
 xr_vector<Shooter> shooters_of(const LifeView::World& world, const life::Fight& fight)
 {
-    constexpr u32 most_of_company = 4;
+    const u32 most_of_company = g_hearing->of_company;
     const life::State& state = *world.state;
     const CALifeObjectRegistry& objects = ai().alife().objects();
     xr_vector<Shooter> found;
@@ -131,10 +172,10 @@ void hear(const LifeView::World& world, const life::intent::Heard& what)
     if (vertex.level >= world.map->levels.size() ||
         xr_strcmp(world.map->levels[vertex.level].name.c_str(), Level().name().c_str()))
         return;
-    const Fvector place = Fvector().set(vertex.x, vertex.y + 1.4f, vertex.z);
+    const Fvector place = Fvector().set(vertex.x, vertex.y + g_hearing->height, vertex.z);
     // Nearer the companies come online and shoot themselves.
     const float distance = actor->Position().distance_to(place);
-    if (distance < ai().alife().online_distance() || distance > farthest_heard)
+    if (distance < ai().alife().online_distance() || distance > g_hearing->farthest)
         return;
     const auto fight = std::ranges::find(world.state->fights, what.vertex, &life::Fight::vertex);
     if (fight == world.state->fights.end())
@@ -147,9 +188,11 @@ void hear(const LifeView::World& world, const life::intent::Heard& what)
 
     // A round of the fight in the time it takes on the game's clock.
     const float speed = std::max(Level().GetGameTimeFactor(), 0.1f);
-    const s32 length = std::clamp(s32(float(world.rules->limit.round) * 1000.f / speed), 4000, 20'000);
-    const u32 count = std::min({u32(what.shooters), u32(shooters.size()), 6u});
-    const float angle = Random.randF(PI_MUL_2), apart = Random.randF(15.f, 30.f);
+    const Hearing& heard = *g_hearing;
+    const s32 length =
+        std::clamp(s32(float(world.rules->limit.round) * 1000.f / speed), heard.round.x, heard.round.y);
+    const u32 count = std::min({u32(what.shooters), u32(shooters.size()), heard.shooters});
+    const float angle = Random.randF(PI_MUL_2), apart = Random.randF(heard.apart.x, heard.apart.y);
     for (u32 n = 0; n < count; ++n)
     {
         const size_t which = size_t(Random.randI(s32(shooters.size())));
@@ -157,18 +200,19 @@ void hear(const LifeView::World& world, const life::intent::Heard& what)
         shooters.erase(shooters.begin() + which);
         const pcstr section = shooter.weapon.c_str();
         const bool automatic = strstr(pSettings->read_if_exists<pcstr>(section, "fire_modes", ""), "-1") != nullptr;
-        const u32 pause = u32(60'000.f / std::max(pSettings->read_if_exists<float>(section, "rpm", 600.f), 30.f));
+        const float rpm = pSettings->read_if_exists<float>(section, "rpm", heard.rounds_a_minute);
+        const u32 pause = u32(60'000.f / std::max(rpm, heard.fewest_rounds_a_minute));
         const float side = shooter.side ? -apart : apart;
-        const Fvector from = Fvector().set(place.x + side * _cos(angle) + Random.randFs(5.f), place.y,
-            place.z + side * _sin(angle) + Random.randFs(5.f));
+        const Fvector from = Fvector().set(place.x + side * _cos(angle) + Random.randFs(heard.astray), place.y,
+            place.z + side * _sin(angle) + Random.randFs(heard.astray));
 
         u32 at = Device.dwTimeGlobal + u32(Random.randI(length));
-        for (s32 bursts = Random.randI(1, 3); bursts > 0; --bursts)
+        for (s32 bursts = Random.randI(heard.bursts.x, heard.bursts.y + 1); bursts > 0; --bursts)
         {
-            const s32 rounds = automatic ? Random.randI(2, 5) : 1;
-            for (s32 i = 0; i < rounds && s_far->shots.size() < most_waiting; ++i)
+            const s32 rounds = automatic ? Random.randI(heard.burst_rounds.x, heard.burst_rounds.y + 1) : 1;
+            for (s32 i = 0; i < rounds && s_far->shots.size() < heard.waiting; ++i)
                 s_far->shots.push_back({at + u32(i) * pause, shooter.weapon, from});
-            at += u32(rounds) * pause + u32(Random.randI(1200, 4000));
+            at += u32(rounds) * pause + u32(Random.randI(heard.between_bursts.x, heard.between_bursts.y));
         }
     }
 }
@@ -198,12 +242,12 @@ void light_up(const Fvector& from, const u32 now)
         dark->light = GEnv.Render->light_create();
         dark->light->set_type(IRender_Light::POINT);
         dark->light->set_shadow(false);
-        dark->light->set_range(18.f);
-        dark->light->set_color(1.f, 0.72f, 0.42f);
+        dark->light->set_range(g_flash->range);
+        dark->light->set_color(g_flash->color.x, g_flash->color.y, g_flash->color.z);
     }
     dark->light->set_position(from);
     dark->light->set_active(true);
-    dark->until = now + flash_time;
+    dark->until = now + g_flash->lasts;
 }
 
 void play_far()
@@ -219,12 +263,12 @@ void play_far()
         }
     if (s_far->shots.empty())
         return;
-    const float hour = Level().GetEnvironmentGameDayTimeSec() / 3600.f;
-    const bool night = hour >= opened_night || hour < closed_night;
+    const float hour = env::frame().weather.clock / 3600.f;
+    const bool night = hour >= g_flash->night.x || hour < g_flash->night.y;
     std::erase_if(s_far->shots, [&](const FarShot& shot) {
         if (now < shot.at)
             return false;
-        if (now - shot.at < too_late)
+        if (now - shot.at < g_hearing->too_late)
         {
             gun_of(shot.section).voice.PlaySound("sndShot", shot.from, nullptr, false);
             if (night)
@@ -236,11 +280,43 @@ void play_far()
 
 // ---- a toll asked of the player -------------------------------------------------------------------------------------
 
-constexpr float watched = 120.f, near_enough = 60.f; // metres
-constexpr u32 look_again = 1000, hold_for = 4000;    // milliseconds
-constexpr life::Time asked_again = 12 * life::hour, refused_for = 10 * life::minute;
-constexpr double toll_seconds = 90.;
-constexpr s32 debtor = 25; // of a tie
+struct TollRules
+{
+    float watched, near_enough, waits;
+    u32 people, hold_for;
+    life::Time asked_again, refused_for;
+    s32 debtor, rounded_to;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(people, "people");
+        in(watched, "watched");
+        in(near_enough, "near_enough");
+        in(hold_for, "hold_for");
+        in(waits, "waits");
+        in(asked_again, "asked_again", 0, 10'000);
+        asked_again *= life::hour;
+        in(refused_for, "refused_for", 0, 600'000);
+        refused_for *= life::minute;
+        in(debtor, "debtor");
+        in(rounded_to, "rounded_to", 1);
+    }
+};
+const Tuning::Table<TollRules> g_toll{"engine_life_toll"};
+
+// The walks through the companies and the offers.
+struct Pace
+{
+    u32 companies, offers, again;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(companies, "companies", 1);
+        in(offers, "offers", 1);
+        in(again, "again");
+    }
+};
+const Tuning::Table<Pace> g_pace{"engine_life_pace_player"};
 
 struct Asked
 {
@@ -268,7 +344,7 @@ bool takes_from_player(const LifeView::World& world, const life::Company& compan
     const u8 his = state.player.community;
     if (!(company.flags & Online) || company.flags & (Hides | Stranger | Led | Player | Home | Held | Foreign) ||
         company.way != life::Way::Stays || company.family != life::none8 || company.object == 0xffff ||
-        company.count < 2 || company.outing >= rules.outings.size() ||
+        company.count < g_toll->people || company.outing >= rules.outings.size() ||
         rules.outings[company.outing].kind != life::OutingKind::Toll ||
         company.community >= communities || his >= communities || his == company.community)
         return false;
@@ -280,11 +356,12 @@ s32 toll_of_player(const LifeView::World& world, const life::Company& company)
 {
     const life::State& state = *world.state;
     for (Index i = company.first; i != life::none; i = state.people[i].next)
-        if (life::read::tie(state, i, life::the_player) >= debtor)
+        if (life::read::tie(state, i, life::the_player) >= g_toll->debtor)
             return 0; // nobody robs whom he owes his life to
     const s32 purse = s32(std::min<u32>(Actor()->get_money(), 1'000'000'000));
     const s32 fee = world.rules->outings[company.outing].pay;
-    return (fee > 0 ? std::min(purse, fee) : life::part(purse, world.rules->limit.toll)) / 10 * 10;
+    const s32 step = g_toll->rounded_to;
+    return (fee > 0 ? std::min(purse, fee) : life::part(purse, world.rules->limit.toll)) / step * step;
 }
 
 Asked* asked_by(const LifeView::World& world, const u32 company)
@@ -299,14 +376,14 @@ Asked* asked_by(const LifeView::World& world, const u32 company)
         return nullptr;
     for (const life::Entry& entry : world.state->journal | std::views::reverse)
     {
-        if (entry.time + asked_again <= now)
+        if (entry.time + g_toll->asked_again <= now)
             break;
         if (entry.kind != life::EntryKind::PaidToll || entry.who != life::the_player)
             continue;
         for (Index i = world.state->companies[index].first; i != life::none; i = world.state->people[i].next)
             if (world.state->people[i].serial == entry.whom)
             {
-                s_asked.push_back({company, entry.time + asked_again, true});
+                s_asked.push_back({company, entry.time + g_toll->asked_again, true});
                 return &s_asked.back();
             }
     }
@@ -319,23 +396,24 @@ void ask_player(const LifeView::World& world, const life::Company& company, cons
         return;
     const CSE_ALifeDynamicObject* const squad = ai().alife().objects().object(company.object, true);
     const float distance = squad ? squad->Position().distance_to(actor.Position()) : flt_max;
-    if (distance > watched)
+    if (distance > g_toll->watched)
         return;
     const Asked* const before = asked_by(world, company.key);
     // They do not shoot at whom they mean to ask, nor at whom they have let through.
-    if ((before && !before->peace) || !HeldFire::hold(company.object, HeldFire::player, hold_for) || before ||
-        distance > near_enough)
+    if ((before && !before->peace) || !HeldFire::hold(company.object, HeldFire::player, g_toll->hold_for) || before ||
+        distance > g_toll->near_enough)
         return;
     const u16 place = company.place < world.map->places.size() ? world.map->places[company.place].object : u16(0xffff);
     const double answer = LifeLua::Number(script_begin, 0., pcstr("toll"), company.object, HeldFire::player,
-        toll_seconds, place, toll_of_player(world, company), true);
+        double(g_toll->waits), place, toll_of_player(world, company), true);
     if (answer != 2.)
-        s_asked.push_back({company.key, LifeView::Moment() + (answer == 1. ? asked_again : refused_for), false});
+        s_asked.push_back(
+            {company.key, LifeView::Moment() + (answer == 1. ? g_toll->asked_again : g_toll->refused_for), false});
 }
 
 void look_for_tolls(const LifeView::World& world, const LifeTurns::Spent spent)
 {
-    constexpr u32 most = 64;
+    const u32 most = g_pace->companies;
     const CActor* const actor = Actor();
     if (Device.dwTimeGlobal < s_companies.next || !actor || !actor->g_Alive())
         return;
@@ -347,7 +425,7 @@ void look_for_tolls(const LifeView::World& world, const LifeTurns::Spent spent)
         ask_player(world, companies[s_companies.at], *actor);
     }
     if (s_companies.at >= companies.size())
-        s_companies = {0, Device.dwTimeGlobal + look_again};
+        s_companies = {0, Device.dwTimeGlobal + g_pace->again};
 }
 
 // ---- whom a task of the player binds --------------------------------------------------------------------------------
@@ -377,7 +455,7 @@ void tell_of(const life::State& state, const life::Offer& offer)
 
 void look_at_offers(const LifeView::World& world, const LifeTurns::Spent spent)
 {
-    constexpr u32 most = 8;
+    const u32 most = g_pace->offers;
     if (Device.dwTimeGlobal < s_offers.next)
         return;
     const xr_vector<life::Offer>& offers = world.state->offers;
@@ -388,7 +466,7 @@ void look_at_offers(const LifeView::World& world, const LifeTurns::Spent spent)
         tell_of(*world.state, offers[s_offers.at]);
     }
     if (s_offers.at >= offers.size())
-        s_offers = {0, Device.dwTimeGlobal + look_again};
+        s_offers = {0, Device.dwTimeGlobal + g_pace->again};
 }
 
 // ---- for the script -------------------------------------------------------------------------------------------------
@@ -418,7 +496,7 @@ void asked(const u32 squad, const bool in_peace)
         return;
     std::erase_if(s_asked, [&](const Asked& one) { return one.company == company->key; });
     if (in_peace)
-        s_asked.push_back({company->key, LifeView::Moment() + asked_again, true});
+        s_asked.push_back({company->key, LifeView::Moment() + g_toll->asked_again, true});
 }
 
 constexpr u16 told(const u32 object) { return object ? u16(object) : u16(0xffff); } // the player is 0 in the scripts

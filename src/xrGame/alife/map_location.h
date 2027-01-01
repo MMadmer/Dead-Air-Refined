@@ -32,6 +32,16 @@ private:
     u32 m_value{}; // generations start with 1, so no name is 0
 };
 
+// The kinds of marks the player may put away, all of a kind together. The others stay on his maps.
+enum class MarkKind : u8
+{
+    Other,
+    Treasure,
+    QuestPerson,
+    SecondaryTask,
+    PrimaryObject,
+};
+
 // A mark on the maps over an object of the game: what it says and when it is shown. What its type looks like is
 // map_spot_style.h's, the windows that draw it belong to the maps (xrInterface/Views/Pda/UIMapSpots.h).
 class CMapLocation
@@ -62,6 +72,7 @@ public:
     u16 ObjectID() const { return m_object_id; }
     // The type it was added as: what it is found and saved by.
     const shared_str& Type() const { return m_type; }
+    MarkKind Kind() const { return m_kind; }
 
     // Takes the look of a type and what the type says of every location of it.
     void Wear(MapSpotStyles& styles, const shared_str& type);
@@ -85,6 +96,7 @@ public:
 
     u32 Flags() const { return m_flags.get(); }
 
+    // The mark by itself. Whether the maps show it is the map manager's to say: its kind may be put away.
     bool SpotEnabled() const { return m_flags.test(eSpotEnabled); }
     void EnableSpot() { m_flags.set(eSpotEnabled, true); }
     void DisableSpot() { m_flags.set(eSpotEnabled, false); }
@@ -145,6 +157,7 @@ private:
     u16 m_style{};
     u16 m_object_id;
     u16 m_relates_to;
+    MarkKind m_kind; // of the type it was added as
     GameGraph::_GRAPH_ID m_level_vertex{GameGraph::_GRAPH_ID(-1)}; // the game vertex the name of the level is of
     bool m_hint_of_style{}; // the hint is its type's own, not one a script, a task or a save gave
     bool m_relation_visible{};

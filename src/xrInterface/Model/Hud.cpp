@@ -4,13 +4,39 @@
 #include "pch.hpp"
 #include "xrInterface/Model/Hud.h"
 
+#include "xrCore/Tuning.h"
 #include "xrEngine/device.h"
 
 namespace
 {
-constexpr size_t hud_news_kept = 32;
-constexpr size_t hud_hits_kept = 8;
-constexpr size_t hud_sounds_kept = 12;
+struct HudMemory
+{
+    u32 news, hits, sounds, same_sound_pause;
+    float same_sound_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(news, "news", 1);
+        in(hits, "hits", 1);
+        in(sounds, "sounds", 1);
+        in(same_sound_within, "same_sound_within");
+        in(same_sound_pause, "same_sound_pause");
+    }
+};
+const Tuning::Table<HudMemory> g_memory{"engine_hud_memory"};
+
+struct ScriptSigns
+{
+    xr_string family;
+    std::array<xr_string, ui::HudScriptSign::Worst + 1> degrees;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(family, "family");
+        in(degrees, "degrees");
+    }
+};
+const Tuning::Table<ScriptSigns> g_script_signs{"engine_hud_script_signs"};
 
 // The rows as they are, for one more.
 template <class T>
@@ -41,11 +67,8 @@ Body& body()
 
 std::optional<HudScriptSign> script_sign(const pcstr picture)
 {
-    constexpr std::string_view family = "ui_ingame2_circle_";
-    constexpr std::string_view degrees[] = {"_empty", "_green", "_yellow", "_orange", "_red"};
-    static_assert(std::size(degrees) == HudScriptSign::Worst + 1);
-
-    if (!picture || xr_strnicmp(picture, family.data(), family.size()) != 0)
+    const auto& [family, degrees] = *g_script_signs;
+    if (!picture || xr_strnicmp(picture, family.c_str(), family.size()) != 0)
         return std::nullopt;
     string128 low;
     xr_strcpy(low, picture + family.size());
@@ -65,7 +88,7 @@ void Hud::Tell(HudNews&& came)
 {
     const u32 now = Device.dwTimeContinual;
     came.told = now;
-    xr_vector<HudNews> rows = hud_rows(news, hud_news_kept);
+    xr_vector<HudNews> rows = hud_rows(news, g_memory->news);
 
     if (came.count != 0)
     {
@@ -91,24 +114,23 @@ void Hud::Tell(HudNews&& came)
 
 void Hud::Hit(const Fvector& from, float lost)
 {
-    xr_vector<HudHit> rows = hud_rows(hits, hud_hits_kept);
+    xr_vector<HudHit> rows = hud_rows(hits, g_memory->hits);
     rows.push_back({++m_number, from, lost});
     hits.Set(std::move(rows));
 }
 
 void Hud::Hear(const HudSoundKind kind, const Fvector& place, const float loud)
 {
-    constexpr float same_place = 3.f; // metres
-    constexpr u32 pause = 350;        // milliseconds
     const u32 now = Device.dwTimeContinual;
-    const auto same = [&](const HudSound& sound) { return sound.kind == kind && sound.place.distance_to(place) < same_place; };
+    const auto same = [&](const HudSound& sound)
+    { return sound.kind == kind && sound.place.distance_to(place) < g_memory->same_sound_within; };
     for (const auto& row : sounds.Rows())
     {
-        if (same(row.value) && now - row.value.told < pause)
+        if (same(row.value) && now - row.value.told < g_memory->same_sound_pause)
             return;
     }
 
-    xr_vector<HudSound> rows = hud_rows(sounds, hud_sounds_kept);
+    xr_vector<HudSound> rows = hud_rows(sounds, g_memory->sounds);
     std::erase_if(rows, same);
     rows.push_back({++m_number, kind, place, clampr(loud, 0.f, 1.f), now});
     sounds.Set(std::move(rows));

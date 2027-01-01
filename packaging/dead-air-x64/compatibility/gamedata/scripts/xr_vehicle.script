@@ -6,10 +6,19 @@ local SCHEME = "vehicle"
 local PROPERTY = stalker_ids.property_script + 9500
 
 local KMH = 3.6
-local PATIENCE = 5000		-- ms without a seat, or without a way, before the logic hears of it
-local DOOR = 2000			-- ms for a door to open; one that stands against a wall is not waited for longer
-local REACH = 1.5			-- m to the place he gets in at
-local REACH_FROM_NODE = 4	-- the same where the last node of the level he can stand on is not nearer
+local LOOKS_EVERY = system_ini():r_float("engine_vehicle_riders", "looks_every")
+local SEAT_KEPT = system_ini():r_float("engine_vehicle_riders", "seat_kept")
+local PATIENCE = system_ini():r_float("engine_vehicle_riders", "patience")
+local DOOR = system_ini():r_float("engine_vehicle_riders", "door")
+local REACH = system_ini():r_float("engine_vehicle_riders", "reach")
+local REACH_FROM_NODE = system_ini():r_float("engine_vehicle_riders", "reach_from_node")
+local STANDS_WITHIN = system_ini():r_float("engine_vehicle_riders", "stands_within")
+local STANDS_FOR = system_ini():r_float("engine_vehicle_riders", "stands_for")
+
+local RADIUS = system_ini():r_float("engine_vehicle_riders_section", "radius")
+local GAP = system_ini():r_float("engine_vehicle_riders_section", "gap")
+local MOVING = system_ini():r_string("engine_vehicle_riders_section", "moving")
+local STANDING = system_ini():r_string("engine_vehicle_riders_section", "standing")
 
 local claims = {}			-- vehicle id -> index of a seat -> { id, till }: somebody is on his way to it
 
@@ -34,7 +43,7 @@ end
 local function claim(object, index, id)
 	local of_object = claims[object:id()] or {}
 	claims[object:id()] = of_object
-	of_object[index] = { id = id, till = time_global() + 3000 }
+	of_object[index] = { id = id, till = time_global() + SEAT_KEPT }
 end
 
 local function suits(st, object, index)
@@ -157,7 +166,7 @@ function action_vehicle:execute()
 	action_base.execute(self)
 	local npc, st, now = self.object, self.st, time_global()
 	if not (st.done or st.opens_since or now < self.looks_at) then
-		self.looks_at = now + 1000
+		self.looks_at = now + LOOKS_EVERY
 		self:look_for_seat()
 	end
 	if (st.done or not self.place) then
@@ -189,11 +198,11 @@ end
 -- ============================================================================ in the seat
 local function stands(st, object)
 	local now, place = time_global(), object:position()
-	if not (st.stood_at and st.stood_at:distance_to_sqr(place) < 0.01) then
+	if not (st.stood_at and st.stood_at:distance_to_sqr(place) < STANDS_WITHIN) then
 		st.stood_at = vector():set(place)
 		st.stands_since = now
 	end
-	return now - st.stands_since > 500
+	return now - st.stands_since > STANDS_FOR
 end
 
 -- Nobody gets out of what moves: who drives stops it first.
@@ -339,7 +348,7 @@ function set_scheme(npc, ini, scheme, section, gulag_name)
 
 	st.vehicle = ini:r_string_ex(section, "vehicle")
 	st.vehicle_id = tonumber(ini:r_string_ex(section, "vehicle_id"))
-	st.radius = ini:r_float_ex(section, "radius") or 50
+	st.radius = ini:r_float_ex(section, "radius") or RADIUS
 	st.seat = ini:r_string_ex(section, "seat") or "any"
 	st.crew = ini:r_float_ex(section, "crew") or 0
 
@@ -347,12 +356,12 @@ function set_scheme(npc, ini, scheme, section, gulag_name)
 	st.path_goal = path_told(npc, ini, section, "path_goal", gulag_name)
 	st.follow = ini:r_string_ex(section, "follow")
 	st.follow_id = tonumber(ini:r_string_ex(section, "follow_id"))
-	st.gap = ini:r_float_ex(section, "gap") or 12
+	st.gap = ini:r_float_ex(section, "gap") or GAP
 	st.speed = (ini:r_float_ex(section, "speed") or 0) / KMH
 	st.leave = ini:r_bool_ex(section, "leave", false)
 
-	st.moving = ini:r_string_ex(section, "def_state_moving") or "patrol"
-	st.standing = ini:r_string_ex(section, "def_state_standing") or "guard"
+	st.moving = ini:r_string_ex(section, "def_state_moving") or MOVING
+	st.standing = ini:r_string_ex(section, "def_state_standing") or STANDING
 
 	st.done, st.goes, st.told, st.errand, st.rides, st.seated, st.fails_since, st.stood_at, st.opens_since = nil
 end

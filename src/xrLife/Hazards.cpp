@@ -11,7 +11,20 @@ namespace life::hazards
 {
 namespace
 {
-constexpr size_t side_by_side = 64;       // so many decide on several threads
+// configs\engine\life_world.ltx
+struct Emissions
+{
+    s64 unplaced, shifted_by;
+    s32 frailty;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(unplaced, "unplaced", 0, 1000);
+        in(frailty, "frailty", 0);
+        in(shifted_by, "shifted_by", 0);
+    }
+};
+const Tuning::Table<Emissions> g_emissions{"engine_life_emissions"};
 
 [[nodiscard]] const HazardMeasures& measures(const Life& life) { return life.r.measures.hazards; }
 
@@ -22,7 +35,7 @@ bool harmful(const Hazard& row) { return row.harm > 0 || row.hurts > 0; }
 s64 lag(const Life& life, const Hazard& row, const HazardState& state, const Index level)
 {
     const auto from_centre = [&](const Index of) {
-        return of < life.m.levels.size() ? s64(life.m.levels[of].from_centre) : s64(whole) / 2;
+        return of < life.m.levels.size() ? s64(life.m.levels[of].from_centre) : g_emissions->unplaced;
     };
     return s64(row.spread) * (from_centre(level) - from_centre(state.level)) / whole;
 }
@@ -246,7 +259,8 @@ s32 exposure(const Life& life, const Hazard& row, const Index company)
 s32 frailty(const Life& life, const Person& person)
 {
     const s32 ill = 100 - std::min<s32>(person.health, 100);
-    return part(measures(life).suit[std::min<u32>(person.step, Limits::steps - 1)], s64(whole) + ill * 10);
+    return part(measures(life).suit[std::min<u32>(person.step, Limits::steps - 1)],
+        s64(whole) + ill * g_emissions->frailty);
 }
 
 bool may_turn(const Life& life, const Hazard& row, const HazardState& state, const u8 community)
@@ -448,7 +462,8 @@ void told(Life& life, const fact::Emission& fact)
             break;
         else if (state.phase != HazardPhase::Warned)
             expect(life, hazard, fact.hour);
-        else if (fact.hour != never && s64(fact.hour) < s64(now) + 2 * s64(row.warning) + row.spread)
+        else if (fact.hour != never &&
+            s64(fact.hour) < s64(now) + g_emissions->shifted_by * s64(row.warning) + row.spread)
         {
             // A little earlier or later: nobody leaves his shelter for that.
             state.hour = fact.hour;

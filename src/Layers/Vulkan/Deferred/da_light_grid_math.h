@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // The world light grid's layout and the test of a lamp against a cell, as the shaders compute them (r3\da_light_grid.h,
-// r3\da_light_grid.cs): change both or neither. Apart from the renderer, for the tests.
+// r3\da_light_grid.cs): change both or neither (src/tests/shader_twins_tests.cpp). Apart from the renderer, for the tests.
 #pragma once
 
 #include "xrCore/xrCore.h"
@@ -18,6 +18,7 @@ constexpr u32 kLevels = 2;
 constexpr float kCellSize[kLevels] = {2.f, 8.f};
 constexpr u32 kWords = kMaxLights / 32; // of a cell's mask
 constexpr u32 kNoCell = u32(-1);
+constexpr float kCellRadius = 0.8661f; // of the sphere about a cell of 1 m: half its diagonal
 
 // info[0] of a lamp.
 enum LightFlags : u32
@@ -74,7 +75,7 @@ inline bool reaches(const Light& L, const Fvector& corner, float size)
         return false;
     if (!(L.info[0] & kSpot) || L.dir.w <= 0.f)
         return true;
-    const float radius = 0.8661f * size;
+    const float radius = kCellRadius * size;
     const float vx = corner.x + 0.5f * size - L.pos.x, vy = corner.y + 0.5f * size - L.pos.y, vz = corner.z + 0.5f * size - L.pos.z;
     const float along = vx * L.dir.x + vy * L.dir.y + vz * L.dir.z;
     const float aside = std::sqrt(std::max(vx * vx + vy * vy + vz * vz - along * along, 0.f));

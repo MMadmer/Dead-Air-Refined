@@ -7,16 +7,28 @@
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
 #include "xrCore/Platform/System.h"
+#include "xrCore/Tuning.h"
 
 AccessibilityOptions g_accessibility;
 
 namespace
 {
+// What the options leave of the game (configs\engine\accessibility.ltx).
+struct EasedGame
+{
+    float calm_flash;
+
+    void Read(const Tuning::Section& in) { in(calm_flash, "calm_flash", 0.f, 1.f); }
+};
+const Tuning::Table<EasedGame> g_eased_game{"engine_accessibility"};
+
 const xr_token sight_tokens[] = { { "off", 0 }, { "protanopia", 1 }, { "deuteranopia", 2 }, { "tritanopia", 3 }, { nullptr, 0 } };
 const xr_token marks_tokens[] = { { "off", 0 }, { "colored", 1 }, { "world_muted", 2 }, { nullptr, 0 } };
 const xr_token sounds_tokens[] = { { "off", 0 }, { "dangerous", 1 }, { "all", 2 }, { nullptr, 0 } };
 const xr_token narrator_tokens[] = { { "off", 0 }, { "menus", 1 }, { "menus_and_messages", 2 }, { nullptr, 0 } };
 } // namespace
+
+float AccessibilityOptions::flash() const { return calm_lights ? g_eased_game->calm_flash : 1.f; }
 
 void register_accessibility_commands()
 {

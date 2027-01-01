@@ -1,0 +1,127 @@
+; The snow field of a level (docs/dead-air/WINTER.md, "The level bake"): what of the level is ground, where the snow drifts,
+; thins out and melts, and how it gathers through the year. All of it is baked once for a level and kept; a change bakes anew.
+
+; A line of a module in [snow_bake] of dead_air_x64_seasons.ltx goes before what it names here (SEASON_DATA.md, "[snow_bake]").
+; Shares are of 1, heights are over the ground.
+[engine_snow_field]
+texel = 1                     ; metres a side of a texel of the field
+ground_band = 1               ; metres off the ground within which a surface is the ground
+receiver_ny = 0.5             ; the cosine of the steepest ground the snow lies on
+slope_from = 0.35             ; the cosine of a slope no snow gathers on ...
+slope_to = 0.75               ; ... and of one it gathers on in full
+canopy_height = 2             ; metres, the least height of a crown that keeps snow off
+tree_disc_radius = 2.4        ; metres of the crown every tree has in the field
+tree_disc_weight = 0.7        ; its density by the trunk
+canopy_blur = 3               ; metres over which the crowns are smoothed
+canopy_class = 0.5            ; the density from which a place is under trees
+canopy_soft = 0.2             ; the density to either side of it over which it becomes that
+canopy_lee_cut = 0.3          ; the density from which crowns calm the drifting snow
+canopy_snow = 0.45            ; the share of the snow the densest crowns hold back
+well_from = 0.2               ; the densities between which a well melts round a trunk, its deepest in the middle
+well_to = 0.6                 ; the upper one
+forest_area = 300             ; square metres of crowns that stop the wind as a wall does
+obstacle = 0.8                ; metres, the least height that makes a drift
+lee_cap = 2.5                 ; metres, the height beyond which an obstacle makes no longer a drift
+blob_area = 4                 ; square metres, the least obstacle that makes a drift
+wall_ny = 0.3                 ; the cosine of a face that is a wall
+wind_from = 270, 247.5, 292.5 ; degrees of the compass the winter winds blow from, eight at the most
+wind_weight = 1, 0.7, 0.7     ; how much each of them carries
+lee_reach = 15                ; metres upwind in which an obstacle is looked for
+lee_flat = 6                  ; heights of the obstacle behind it over which the drift is full ...
+lee_end = 12                  ; ... and at which it ends
+toe_reach = 1.5               ; heights of the obstacle before it over which snow is banked up
+toe_weight = 0.45             ; how much of a drift that is
+hollow_blur = 9               ; metres round a place its height is held against
+hollow_from = 0.2             ; metres under them from which it is a hollow
+hollow_range = 0.4            ; more metres, for a full one
+building_height = 2.5         ; metres, the least height of a building
+building_area = 25            ; square metres, the least of one
+yard_weight = 0.7             ; how untrodden a yard is at the wall of a building
+yard_decay = 10               ; metres over which that falls to a third
+yard_reach = 20               ; metres from a building where a yard ends
+fence_height = 0.6            ; metres, the least height of a fence
+fence_weight = 0.5            ; how untrodden the snow along one is
+fence_reach = 5               ; metres from a fence
+drift_class = 0.5             ; how much of a drift, a hollow or a yard makes a place one of drifts
+class_blur = 3                ; metres over which one kind of place goes over into another
+lee_gain = 0.6                ; more snow in a full drift, a share
+drift_min = 0.3               ; the least and ...
+drift_max = 1.6               ; ... the most a drift makes of the snow
+depression_blur = 7           ; metres round a place its height is held against for the snow it gathers
+depression_gain = 2.5         ; more snow for every metre it lies under them, a share
+depression_min = 0.7          ; the least and ...
+depression_max = 1.4          ; ... the most that makes of the snow
+sun_elevation = 15            ; degrees of the noon sun of a winter day over the south
+melt_sun = 0.35               ; faster melting on a slope that faces it, a share
+melt_treewell = 0.4           ; faster melting in the well of a tree
+melt_lee = 0.3                ; slower melting in a drift
+melt_road = 0.4               ; slower melting on a road
+noise_length = 3, 12          ; metres of a patch of more snow or of less, one for every layer of them, four at the most
+noise_weight = 0.6, 0.4       ; how much each layer counts
+floor_a = 0.001               ; the least any place gathers
+floor_m = 0.2                 ; the least any place melts
+cover_eps = 0.01              ; metres from which snow counts as cover
+lut_bins = 256                ; steps of the gathering when the days of the year are solved, 32 to 1024
+wide_paved = 25               ; metres of paving across that are a yard and no road
+; What [snow_bake] has no lines for.
+tree_half_width = 3   ; metres, half a crown as tree_disc of [snow_bake] scales it
+tree_disc_inner = 0.5 ; of its radius, where the crown of a tree begins to thin out ...
+tree_disc_outer = 1.5 ; ... and where it ends
+floor_of = 0.3        ; metres between places the AI walks that are on one floor
+faces_up = 0.05       ; the cosine from which a face is one that faces up
+pond_over = 0.02      ; metres of water over its bed that are a pond
+tallest = 50          ; metres, the greatest height an obstacle counts with
+seen_through = 0.5    ; how transparent a material is that a room is looked into through
+cover_from = 0.1      ; metres over a cover from which it is looked through downwards ...
+cover_to = 0.7        ; ... and metres under the ground to which
+cover_wall_ny = 0.3   ; the cosine of a face that says nothing of what the cover is
+sheet_over = 1.2      ; metres over a floor from which a cover of one sheet is a roof
+slab_over = 1.5       ; metres over a floor from which the underside of a slab is one; the body of a cart is lower
+level_over = 0.1      ; metres over the ground round it a floor under a cover is the same ground ...
+level_under = 0.6     ; ... and metres under it
+overhang_least = 5    ; texels: a smaller roof is a solid object
+house_over = 1.5      ; metres over the ground from which a roof the AI walks on has a house under it
+aspect_blur = 2       ; texels to either side over which the ground is smoothed to tell which way it faces
+drift_share = 0.9     ; the share of the snowed places of drifts that lie lower than their depth in [snow_keys]
+
+; Names of gamemtl.xr. Those the renderer asks for too are in [engine_snow_materials].
+[engine_snow_field_materials]
+crown = materials\bush, materials\bush_sux                             ; of crowns
+water = materials\water, materials\water_radiation                     ; of water
+soil = default, materials\earth, materials\grass, materials\earth_slide, materials\dirt, materials\sand, materials\earth_death ; of ground nobody clears
+fence = materials\setka_rabica, materials\wooden_board, materials\wood, materials\concrete ; of fences
+
+; What of the level seen from above is its ground.
+[engine_snow_land]
+slope = 1.2        ; metres up a metre of the way, the steepest ground
+agree = 0.25       ; metres a step between two texels may be off what their slopes say
+kerb = 0.45        ; metres of a step the ground takes whatever they say
+object_area = 60   ; square metres: what is smaller and stands over what is round it is an object
+terrace = 1        ; metres: what is larger and no higher over it is a terrace
+room = 1.8         ; metres under a surface at which a floor makes a room or a passage of it
+told_within = 1    ; metres off the heights of level.details within which a surface is what they mean
+told_exactly = 0.5 ; metres off them within which the ground under a cover is held
+told_beneath = 1.5 ; metres over them from which a surface is not the ground
+roof_edge = 2      ; texels the rim of a roof is wide at the most, on its walls
+roof_falls = 10    ; a surface over a room is a roof if more than one side in so many of its rim falls
+evened = 16        ; times the ground under a cover is evened out between its sides
+
+; Doorways, gates and low windows, before which the snow is trodden down.
+[engine_snow_entrances]
+narrowest = 0.6                      ; metres along the wall, the narrowest opening
+widest = 5                           ; metres; a wider one is a side the building has not
+depth = 1                            ; metres, the least room behind the line of the wall
+entered = 0.4                        ; metres of the same where the AI walks in
+trodden = 0.08                       ; metres of snow at a door
+sill = 0.1                           ; metres under the sill of a window the snow ends
+pad = 1.2                            ; metres round the opening over which it lies no higher
+rise = 0.35                          ; metres more with every metre from there
+heights = 0.15, 0.3, 0.45, 0.65, 0.9 ; metres over the ground at which a wall is looked at, five, upwards
+reach = 4.5                          ; metres it is looked into
+jamb = 0.3                           ; metres a wall is uneven by
+lean = 1.2                           ; metres it leaves the square of the grid by, a metre of it
+slack = 0.05                         ; metres more of unevenness for every sample between the two sides of an opening
+wall_least = 5                       ; samples of wall on both sides of an opening together; the posts of a colonnade are narrower
+wall_most = 6                        ; samples of wall on a side that are looked at
+step_before = 0.35                   ; metres before the line of the wall, from where the AI walks in ...
+step_behind = 0.6                    ; ... and metres behind it, where to

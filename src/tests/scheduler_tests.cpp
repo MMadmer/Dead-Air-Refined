@@ -7,6 +7,7 @@
 #include "xrCore/xrCore.h"
 
 #include "xrEngine/ISheduled.h"
+#include "xrEngine/ObjectTurns.h"
 #include "xrEngine/xrSheduler.h"
 
 #include "check.h"
@@ -249,7 +250,7 @@ TEST(scheduler, a_common_load_keeps_its_periods_and_its_allowance)
         scheduler.Register(&thinker);
     u32 now = 1000;
     const u64 first = run_frames(scheduler, now, 10);
-    CHECK(first <= CSheduler::longest_allowance + 400 * microsecond, "%.2f ms", double(first) / millisecond);
+    CHECK(first <= g_object_turns->allowance_most + 400 * microsecond, "%.2f ms", double(first) / millisecond);
 
     run_frames(scheduler, now, 100);
     for (Thinker& thinker : thinkers)
@@ -276,7 +277,7 @@ TEST(scheduler, too_much_makes_the_periods_longer_and_not_the_frames)
     for (Thinker& thinker : thinkers)
         thinker.forget();
     const u64 longest = run_frames(scheduler, now, 1000);
-    CHECK(longest <= CSheduler::longest_allowance + 400 * microsecond, "%.2f ms", double(longest) / millisecond);
+    CHECK(longest <= g_object_turns->allowance_most + 400 * microsecond, "%.2f ms", double(longest) / millisecond);
 
     const auto [least, most] = std::ranges::minmax(thinkers, {}, &Thinker::turns);
     CHECK(least.turns * 10 >= most.turns * 9, "%u and %u turns", least.turns, most.turns);

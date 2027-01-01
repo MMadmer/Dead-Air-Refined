@@ -19,6 +19,7 @@
 #include "xrAssets/Lane.h"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/Hitches.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
@@ -28,11 +29,22 @@ namespace xray::render
 {
 namespace
 {
-// Instances of one model kept for the next who asks.
-constexpr size_t IDLE_MOST = 4;
-// What the models and the motions may weigh, used or not, before the unused ones go, and how long one stays unused first.
-constexpr size_t MODEL_ROOM = size_t(1024) << 20, MOTION_ROOM = size_t(512) << 20;
-constexpr u32 KEEP_MS = 60'000, ROOM_PERIOD_MS = 2'000;
+constexpr size_t MB = size_t(1) << 20;
+
+struct KeptModels
+{
+    u32 model_room, motion_room, unused, period, instances;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(model_room, "model_room");
+        in(motion_room, "motion_room");
+        in(unused, "unused");
+        in(period, "period");
+        in(instances, "instances");
+    }
+};
+const Tuning::Table<KeptModels> g_kept_models{"engine_kept_models"};
 
 // Bones whose material the game does not know take the default one of the moving things.
 void find_bone_materials(pcstr name, CKinematics& model)
@@ -419,7 +431,7 @@ void CModelPool::let_go(CRenderVisual* V, bool discard)
     for (u8 i = 0; IRenderVisual* const part = V->getSubModel(i); ++i)
         make_whole(*part);
     ModelBase* const base = V->base;
-    if (base && !discard && base->idle.size() < IDLE_MOST)
+    if (base && !discard && base->idle.size() < g_kept_models->instances)
         base->idle.push_back(V);
     else
         xr_delete(V);
@@ -515,9 +527,9 @@ void CModelPool::OnLevelLoad()
 void CModelPool::make_room(u32 keep_ms)
 {
     const u32 now = Device.dwTimeContinual;
-    if (m_bases.sweep(now, MODEL_ROOM, keep_ms))
+    if (m_bases.sweep(now, g_kept_models->model_room * MB, keep_ms))
         Assets::lane().add(std::make_unique<SkinsGo>(), {Assets::Priority::Announced});
-    motion_sets::sweep(now, MOTION_ROOM, keep_ms);
+    motion_sets::sweep(now, g_kept_models->motion_room * MB, keep_ms);
     m_room_made_ms = now;
 
     const std::lock_guard guard(m_asked_lock);
@@ -532,8 +544,8 @@ void CModelPool::make_room(u32 keep_ms)
 void CModelPool::OnFrame()
 {
     DeleteQueue();
-    if (Device.dwTimeContinual - m_room_made_ms >= ROOM_PERIOD_MS)
-        make_room(KEEP_MS);
+    if (Device.dwTimeContinual - m_room_made_ms >= g_kept_models->period)
+        make_room(g_kept_models->unused);
 }
 
 void CModelPool::OnLevelUnload()
@@ -576,12 +588,11 @@ void CModelPool::report()
             unused_bytes += ModelTraits::bytes(base);
         }
     });
-    constexpr size_t MB = size_t(1) << 20;
     Msg("* models: %u, %zu MB in memory and %zu MB on the card (room %zu MB); %u references, %zu idle instances", models,
-        system / MB, video / MB, MODEL_ROOM / MB, users, idle);
+        system / MB, video / MB, size_t(g_kept_models->model_room), users, idle);
     Msg("* models: %u unreferenced, %zu MB; %u not whole yet; %zu kept by the settings", unused, unused_bytes / MB, coming,
         m_kept.size());
-    Msg("* motions: %zu MB (room %zu MB)", motion_sets::bytes() / MB, MOTION_ROOM / MB);
+    Msg("* motions: %zu MB (room %zu MB)", motion_sets::bytes() / MB, size_t(g_kept_models->motion_room));
 }
 
 size_t CModelPool::memory_usage()

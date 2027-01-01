@@ -6,6 +6,7 @@
 #pragma once
 
 #include "xrCore/Animation/Gait.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,6 +14,35 @@
 
 namespace beast
 {
+// configs\engine\beast_gait.ltx; the angles are in radians here.
+struct Going
+{
+    float gait_slack;
+    float turn_ahead, turn_aside, turn_back;
+    float kept_aside, kept_back;
+    float turns_tighter;
+    float lean_share, lean_most;
+    float hard_braking;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(gait_slack, "gait_slack");
+        in(turn_ahead, "turn_ahead", 0.f, 170.f);
+        in(turn_aside, "turn_aside", turn_ahead + 1.f, 175.f);
+        in(turn_back, "turn_back", turn_aside + 1.f, 180.f);
+        for (float* const angle : {&turn_ahead, &turn_aside, &turn_back})
+            *angle = deg2rad(*angle);
+        in(kept_aside, "kept_aside");
+        in(kept_back, "kept_back");
+        in(turns_tighter, "turns_tighter");
+        in(lean_share, "lean_share");
+        in(lean_most, "lean_most", 0.f);
+        lean_most = deg2rad(lean_most);
+        in(hard_braking, "hard_braking", EPS_L);
+    }
+};
+inline const Tuning::Table<Going> going{"engine_beast_gait"};
+
 // The speeds a gait is fit for, metres a second.
 struct Speeds
 {
@@ -22,7 +52,8 @@ struct Speeds
 // What a clip that goes so fast covers by its rate and by the length of its steps.
 inline Speeds speeds_of(const float clip)
 {
-    return {clip * gait::least_rate * gait::least_stride, clip * gait::most_rate * gait::most_stride};
+    const gait::PaceRules& pace = *gait::g_pace;
+    return {clip * pace.least_rate * pace.least_stride, clip * pace.most_rate * pace.most_stride};
 }
 
 // Whether the faster of two gaits is the one for a speed. The one that is asked for has its way where it is fit, and the
@@ -30,7 +61,7 @@ inline Speeds speeds_of(const float clip)
 inline bool goes_fast(const Speeds& slow, const Speeds& fast, const float speed, const bool asks_fast,
     const std::optional<bool> shows_fast = {})
 {
-    constexpr float slack = 0.1f;
+    const float slack = going->gait_slack;
     const auto fit = [&](const bool of_fast) {
         const Speeds& speeds = of_fast ? fast : slow;
         const float more = shows_fast == of_fast ? slack : 0.f;
@@ -48,27 +79,26 @@ inline bool goes_fast(const Speeds& slow, const Speeds& fast, const float speed,
 // at a run.
 inline float kept_in_turn(const float angle)
 {
-    constexpr float ahead = PI / 6.f, aside = PI / 2.f, back = PI * 2.f / 3.f;
-    constexpr float kept_aside = 0.4f, kept_back = 0.2f;
+    const Going& by = *going;
     const float away = std::abs(angle);
-    if (away <= ahead)
+    if (away <= by.turn_ahead)
         return 1.f;
-    if (away <= aside)
-        return 1.f + (kept_aside - 1.f) * (away - ahead) / (aside - ahead);
-    return kept_aside + (kept_back - kept_aside) * std::min((away - aside) / (back - aside), 1.f);
+    if (away <= by.turn_aside)
+        return 1.f + (by.kept_aside - 1.f) * (away - by.turn_ahead) / (by.turn_aside - by.turn_ahead);
+    return by.kept_aside +
+        (by.kept_back - by.kept_aside) * std::min((away - by.turn_aside) / (by.turn_back - by.turn_aside), 1.f);
 }
 
 // How many times as quickly as at its full speed a body turns: the slower it goes, the tighter.
 inline float tighter(const float speed, const float full)
 {
-    constexpr float more = 0.6f;
-    return full > EPS_L ? 1.f + more * (1.f - clampr(speed / full, 0.f, 1.f)) : 1.f;
+    return full > EPS_L ? 1.f + going->turns_tighter * (1.f - clampr(speed / full, 0.f, 1.f)) : 1.f;
 }
 
 // How far a body leans into its turn, radians to the side it turns to: by what the turn pulls it with against its weight.
 inline float lean(const float speed, const float spin)
 {
-    constexpr float share = 0.35f, most = PI / 15.f, weight = 9.81f;
-    return clampr(share * std::atan(speed * spin / weight), -most, most);
+    constexpr float weight = 9.81f; // metres a second squared
+    return clampr(going->lean_share * std::atan(speed * spin / weight), -going->lean_most, going->lean_most);
 }
 } // namespace beast

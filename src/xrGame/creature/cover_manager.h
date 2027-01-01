@@ -9,6 +9,7 @@
 #pragma once
 
 #include "creature/cover_tree.h"
+#include "xrCore/Tuning.h"
 
 class CCoverPoint;
 
@@ -31,6 +32,20 @@ namespace adl
 class object;
 }
 }
+
+struct CoverSearch
+{
+    float height;
+    float kept_radii;
+    u32 edge_cover;
+    void Read(const Tuning::Section& in)
+    {
+        in(height, "height");
+        in(kept_radii, "kept_radii");
+        in(edge_cover, "edge_cover");
+    }
+};
+extern const Tuning::Table<CoverSearch> g_cover_search;
 
 // Any thread may ask for covers; they are changed on the main thread, between the queries.
 class CCoverManager
@@ -77,7 +92,7 @@ public:
     // Covers farther up or down than `height` are no choice.
     template <typename _evaluator_type, typename _restrictor_type>
     IC const CCoverPoint* best_cover(const Fvector& position, float radius, _evaluator_type& evaluator,
-        const _restrictor_type& restrictor, float height = 3.f) const;
+        const _restrictor_type& restrictor, float height = g_cover_search->height) const;
     template <typename _evaluator_type>
     IC const CCoverPoint* best_cover(const Fvector& position, float radius, _evaluator_type& evaluator) const;
     IC bool operator()(const CCoverPoint*) const;

@@ -648,7 +648,8 @@ trees draw as models.
 
 **Streaming.** A manager looks at the distances every 8 frames: a piece is wanted while the camera
 is nearer than the weather's far plane plus its radius plus 50 m, and leaves at 1.25 times that,
-after 5 seconds attached at least. The distance is the least the camera comes to on the way it goes
+after 5 seconds attached at least (`configs\engine\level_pieces.ltx` holds these numbers). The distance
+is the least the camera comes to on the way it goes
 while a piece is read (`CameraApproach`: its speed, and the time pieces have lately taken to come),
 so whoever drives is asked for more of what lies ahead than whoever stands. The files are read,
 checked and the device buffers made by the loaders (ASSETS.md): what should be in the picture

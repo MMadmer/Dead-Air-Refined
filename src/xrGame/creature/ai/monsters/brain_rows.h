@@ -1,14 +1,31 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The skills of the species of the game (skills.h). A config changes them by name.
+// The skills of the species of the game (skills.h): the sections [engine_mind_...] of configs\engine\minds.ltx. A
+// config changes them by name.
 #pragma once
 
+#include "creature/ai/monsters/row_text.h"
 #include "creature/ai/monsters/skills.h"
 
 namespace BrainRows
 {
-using Rows = std::span<const Skills::Row>;
+// The rows of a section, the most important one first.
+class Rows
+{
+    struct Sorted : RowText::Written
+    {
+        void Read(const Tuning::Section& in);
+    };
+    Tuning::Table<Sorted> m_table;
+
+public:
+    explicit Rows(pcstr section) : m_table(section) {}
+
+    const Skills::Row* begin() const { return m_table->rows.data(); }
+    const Skills::Row* end() const { return begin() + m_table->rows.size(); }
+    const Skills::Row& back() const { return m_table->rows.back(); }
+};
 
 extern const Rows bloodsucker;
 extern const Rows boar; // and the pseudogiant
@@ -33,6 +50,8 @@ extern const Rows poltergeist_rest;
 // The round of a day, "round": of those who are about by day, and by night.
 extern const Rows round_of_day;
 extern const Rows round_of_night;
+// The one a mind makes at a home of its own, or nothing.
+std::span<const Skills::Row> round_of(std::string_view mind);
 
 // The roles of an attack (pack.h), "squad".
 extern const Rows pack;

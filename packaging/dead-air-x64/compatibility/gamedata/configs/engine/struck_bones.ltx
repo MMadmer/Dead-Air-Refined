@@ -1,0 +1,18 @@
+; The body of a living creature gives way where it is struck: every bone from the struck one up to the spine swings and comes
+; back.
+
+[engine_struck_bones]
+trunk_lean = 12               ; degrees, the most all bones of the trunk give way together
+limb_lean = 20                ; those of a limb
+aiming_lean = 5               ; those of an arm that holds a weapon
+swings = 3                    ; a second, of a man
+man = 80                      ; kg: a boar swings slower, a dog faster
+slowest = 2                   ; swings a second
+fastest = 4                   ; the same
+damping = 0.5                 ; of the critical one
+peak = 0.546                  ; how far a spring so damped goes, by its first speed and what it swings with: it goes with `damping`
+up_the_chain = 0.5            ; of a blow, what every next bone feels of it
+least_inertia = 0.05          ; kg m2
+still = 0.1                   ; degrees: nothing is seen of less
+still_speed = 2               ; degrees a second, the same
+neck = bip01_neck             ; what it hangs on is the trunk

@@ -14,6 +14,19 @@
 #include "object/GameObject.h"
 #include "object/PhysicsShellHolder.h"
 #include "xrNav/Path.h"
+#include "creature/drives/drives_data.h"
+
+namespace
+{
+// configs\engine\creature_drives.ltx
+struct WalkData
+{
+    float fastest;
+
+    void Read(const Tuning::Section& in) { in(fastest, "fastest", 0.f); }
+};
+const Tuning::Table<WalkData> g_walk{"engine_drives_walk"};
+} // namespace
 
 CPHMovementControl& WalkDrive::control() const { return *body.character_physics_support()->movement(); }
 
@@ -71,7 +84,7 @@ Fvector WalkDrive::follow(float dt)
     const Fvector place = mover.move(step, Nav::target_of(step, line.path(), point, desirable_speed), dt);
 
     const float real_dist = step.motion().magnitude() + desirable_dist - step.rest;
-    way.set_speed(0.5f * desirable_speed + 0.5f * (real_dist / dt));
+    way.set_speed(g_drives->shown(desirable_speed, real_dist / dt));
 
     if (line.completed(place, true) && !control.PhysicsOnlyMode())
     {
@@ -87,18 +100,16 @@ BodyFrame WalkDrive::frame() const
     if (!control.CharacterExist())
         return GroundDrive::frame();
     BodyFrame frame = headed(control.Frame());
-    if (frame.support == SupportKind::None && control.Environment() != CPHMovementControl::peInAir)
-        frame.support = SupportKind::Ground;
+    frame.support = control.Bearing();
     return frame;
 }
 
 std::optional<float> WalkDrive::speed() const
 {
-    constexpr float fastest = 15.f;
     CPHMovementControl& control = this->control();
     if (!control.IsCharacterEnabled())
         return {};
-    return std::clamp(control.GetFlatActVelInGoingDir(), 0.f, fastest);
+    return std::clamp(control.GetFlatActVelInGoingDir(), 0.f, g_walk->fastest);
 }
 
 float WalkDrive::turned(const float dt) const { return control().SupportTurn() * dt; }

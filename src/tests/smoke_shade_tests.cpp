@@ -85,7 +85,7 @@ TEST(smoke_shade, map_holds_what_casts)
             for (const effects::GridBox& box : boxes)
                 all.take(smoke::range_of(box, space));
             const smoke::Map map(all, 0.2f, 512);
-            CHECK(map.texel >= 0.2f - 1e-4f && map.texel <= smoke::Map::coarsest, "%f", map.texel);
+            CHECK(map.texel >= 0.2f - 1e-4f && map.texel <= smoke::g_texel_sizes->coarsest, "%f", map.texel);
             const Fmatrix matrix = map.matrix(space);
             for (const effects::GridBox& box : boxes)
             {
@@ -129,7 +129,7 @@ TEST(smoke_shade, map_stays_on_its_lattice)
         range.greatest.y = range.least.y + 1;
         const float texel = smoke::Map(range, 0.01f, 256).texel, step = std::log2(texel) * 2;
         CHECK_NEAR(step, std::round(step), 1e-3f, "%f metres", width);
-        CHECK(texel >= smoke::Map::finest && texel <= smoke::Map::coarsest, "%f metres", width);
+        CHECK(texel >= smoke::g_texel_sizes->finest && texel <= smoke::g_texel_sizes->coarsest, "%f metres", width);
     }
 }
 

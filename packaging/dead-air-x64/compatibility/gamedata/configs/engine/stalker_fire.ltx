@@ -1,0 +1,18 @@
+; The shot of a stalker: how true it is and when it is worth firing.
+
+[engine_stalker_fire]
+spread = 1                    ; degrees, before his rank, his weapon and the way he stands are counted
+shaken_spread = 2             ; times more of it right after the hardest blow
+line_ahead = 0.5              ; metres before the middle of his body, where his shots begin as he goes upright
+line_up = 0.5                 ; metres over it
+rounds_to_detour = 2          ; one part of so many of the magazine has to be left before he goes round the enemy
+mate_margin = 2.8125          ; degrees to each side of the shot where none of his own may be
+looks_ahead = 50              ; metres of the way of his shots that are looked through at least
+looks_past_enemy = 1          ; metres behind the enemy that are looked through
+
+; Whether fire at an enemy makes sense.
+[engine_stalker_fire_sense]
+short_by = 2.5                ; metres the free way may fall short of the enemy
+floor_apart = 2               ; metres of height between them: more is another floor
+way_from = 2.5                ; metres: a free way that is shorter is a wall before him
+enemy_seen_within = 10000     ; milliseconds since he saw the enemy

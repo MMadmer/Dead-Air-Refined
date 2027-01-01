@@ -10,8 +10,20 @@
 #include "pch.hpp"
 
 #include "UIListItemEx.h"
+#include "TunedColor.h"
 
-CUIListItemEx::CUIListItemEx() : m_dwSelectionColor(color_argb(200, 95, 82, 74))
+namespace
+{
+struct ChosenRow
+{
+    u32 chosen;
+
+    void Read(const Tuning::Section& in) { ui::tuned::Color(in, chosen, "chosen"); }
+};
+const Tuning::Table<ChosenRow> g_chosen_row{"engine_row_list"};
+} // namespace
+
+CUIListItemEx::CUIListItemEx() : m_dwSelectionColor(g_chosen_row->chosen)
 {
     inherited::SetTextureColor(color_argb(0, 0, 0, 0));
 }

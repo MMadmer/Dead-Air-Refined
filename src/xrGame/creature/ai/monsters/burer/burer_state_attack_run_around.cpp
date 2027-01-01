@@ -11,11 +11,31 @@
 #include "creature/ai/monsters/monster_sound_defs.h"
 #include "creature/ai/monsters/state.h"
 #include "object/GameObject.h"
+#include "xrCore/Tuning.h"
 
-static constexpr float run_around_step = 10.f; // m
+namespace
+{
+struct BurerRunning
+{
+    float step, comes_near_beyond;
+    Fvector2 goes_away_within;
+    float way_end;
+    u32 max_runaway_time;
+    void Read(const Tuning::Section& in)
+    {
+        in(step, "step");
+        in(comes_near_beyond, "comes_near_beyond");
+        in(goes_away_within, "goes_away_within", 0.f, 10000.f);
+        in(way_end, "way_end");
+        in(max_runaway_time, "max_runaway_time");
+    }
+};
+const Tuning::Table<BurerRunning> g_burer_running{"engine_burer_running"};
+} // namespace
 
 CStateBurerAttackRunAround::CStateBurerAttackRunAround(CBaseMonster* monster)
-    : inherited(monster), m_longest(pSettings->read_if_exists<u32>(monster->cNameSect(), "max_runaway_time", 5000))
+    : inherited(monster), m_longest(pSettings->read_if_exists<u32>(
+                              monster->cNameSect(), "max_runaway_time", g_burer_running->max_runaway_time))
 {
 }
 
@@ -36,19 +56,20 @@ void CStateBurerAttackRunAround::initialize()
 
     const float dist = object->Position().distance_to(object->EnemyMan.known_position());
 
-    if (dist > 30.f)
+    const BurerRunning& rules = *g_burer_running;
+    if (dist > rules.comes_near_beyond)
     { // towards the enemy
-        selected_point.mad(object->Position(), dir_to_enemy, run_around_step);
+        selected_point.mad(object->Position(), dir_to_enemy, rules.step);
     }
-    else if ((dist < 20.f) && (dist > 4.f))
+    else if ((dist < rules.goes_away_within.y) && (dist > rules.goes_away_within.x))
     { // away from the enemy
-        selected_point.mad(object->Position(), dir_from_enemy, run_around_step);
+        selected_point.mad(object->Position(), dir_from_enemy, rules.step);
         dest_direction.sub(object->EnemyMan.known_position(), selected_point);
         dest_direction.normalize();
     }
     else
     { // anywhere near
-        selected_point = random_position(object->Position(), run_around_step);
+        selected_point = random_position(object->Position(), rules.step);
         dest_direction.sub(object->EnemyMan.known_position(), selected_point);
         dest_direction.normalize();
     }
@@ -78,7 +99,8 @@ bool CStateBurerAttackRunAround::check_start_conditions() { return true; }
 bool CStateBurerAttackRunAround::check_completion()
 {
     if ((time_started + m_longest < Device.dwTimeGlobal) ||
-        (object->control().path_builder().is_moving_on_path() && object->control().path_builder().is_path_end(2.f)))
+        (object->control().path_builder().is_moving_on_path() &&
+            object->control().path_builder().is_path_end(g_burer_running->way_end)))
     {
         object->dir().face_target(object->EnemyMan.known_position());
         return true;

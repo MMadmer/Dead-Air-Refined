@@ -20,15 +20,15 @@ namespace env
 struct Storm
 {
     Fvector3 eye{};
-    float far_plane{400.f};
+    float far_plane{};
     float heading{}; // of the storm's cell, radians
     Fvector2 altitude{}; // the limits of how high over the horizon a channel begins, radians
-    float near_share{0.94f}; // how far a channel is, in shares of the far plane
-    float far_share{0.95f};
+    float near_share{}; // how far a channel is, in shares of the far plane
+    float far_share{};
     float tilt{}; // how much a channel leans at the most, radians
-    float duration{0.35f};
-    float cloud_base{1500.f}; // of the clouds' deck, metres of the world
-    float cloud_thickness{600.f};
+    float duration{};
+    float cloud_base{}; // of the clouds' deck, metres of the world
+    float cloud_thickness{};
 };
 
 struct Discharge

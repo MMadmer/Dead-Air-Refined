@@ -3,10 +3,21 @@
 #include "stdafx.h"
 #include "EffectSounds.h"
 
+#include "xrCore/Tuning.h"
+
 namespace
 {
-constexpr u32 most_begin = 32; // in a tick
-constexpr u32 most_takes = 32; // of a name
+struct EffectSoundsRules
+{
+    u32 most_begin, most_takes;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(most_begin, "most_begin");
+        in(most_takes, "most_takes", 1);
+    }
+};
+const Tuning::Table<EffectSoundsRules> g_effect_sounds{"engine_effect_sounds"};
 } // namespace
 
 const std::vector<ref_sound>& EffectSounds::takes_of(const std::string_view name)
@@ -17,7 +28,7 @@ const std::vector<ref_sound>& EffectSounds::takes_of(const std::string_view name
     const std::string own(name);
     std::vector<ref_sound>& takes = m_known[own];
     // Those who live by their ears do not hear effects.
-    for (const xr_string& take : GEnv.Sound->series(own.c_str(), most_takes))
+    for (const xr_string& take : GEnv.Sound->series(own.c_str(), g_effect_sounds->most_takes))
         takes.emplace_back().create(take.c_str(), st_Effect, sg_Undefined);
     if (takes.empty())
         Msg("! [effects] there is no sound '%s'", own.c_str());
@@ -47,7 +58,7 @@ void EffectSounds::Take(const effects::Player& player)
             continue;
         }
         const std::vector<ref_sound>& takes = takes_of(it.name);
-        if (takes.empty() || (!it.repeats && ++begun > most_begin))
+        if (takes.empty() || (!it.repeats && ++begun > g_effect_sounds->most_begin))
             continue;
         const ref_sound& take = takes[Random.randI(int(takes.size()))];
         if (!it.ticket)

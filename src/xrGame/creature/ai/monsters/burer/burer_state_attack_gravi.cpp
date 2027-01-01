@@ -9,6 +9,20 @@
 #include "creature/ai/monsters/state.h"
 #include "object/GameObject.h"
 #include "object/script_entity.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct BurerGravi
+{
+    float faces_within;
+    void Read(const Tuning::Section& in)
+    {
+        in(faces_within, "faces_within");
+    }
+};
+const Tuning::Table<BurerGravi> g_burer_gravi{"engine_burer_gravi"};
+} // namespace
 
 CStateBurerAttackGravi::CStateBurerAttackGravi(CBaseMonster* monster)
     : inherited(monster), m_wave(monster->part<GraviWave>())
@@ -128,7 +142,8 @@ bool CStateBurerAttackGravi::check_start_conditions()
         return false;
     if (!object->EnemyMan.see_enemy_now())
         return false;
-    if (!object->control().direction().is_face_target(object->EnemyMan.known_position(), deg(45)))
+    if (!object->control().direction().is_face_target(
+            object->EnemyMan.known_position(), deg(g_burer_gravi->faces_within)))
         return false;
 
     return true;

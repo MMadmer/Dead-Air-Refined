@@ -162,15 +162,10 @@ bool CreatureMoves::read_turn_jump(std::string_view name, std::string_view words
     }
 
     const auto known = std::ranges::find(turn_jumps, turn.name, &TurnJump::name);
-    if (off)
-    {
-        if (known != turn_jumps.end())
-            turn_jumps.erase(known);
-    }
-    else if (known != turn_jumps.end())
-        *known = turn;
-    else
-        turn_jumps.push_back(turn);
+    if (known != turn_jumps.end())
+        turn_jumps.erase(known);
+    if (!off)
+        turn_jumps.insert(std::ranges::upper_bound(turn_jumps, turn.angle, {}, &TurnJump::angle), turn);
     return true;
 }
 
@@ -227,13 +222,15 @@ bool CreatureMoves::read_reaction(std::string_view event, std::string_view words
     Reaction read;
     if (words != RowText::off)
     {
-        const std::string_view how = RowText::next(words, ' ');
-        read.once = how == "once"sv;
-        if (!read.once && how != "hold"sv)
+        // The reader of a config leaves no space between the two words.
+        constexpr std::string_view once = "once", hold = "hold";
+        read.once = words.starts_with(once);
+        if (!read.once && !words.starts_with(hold))
         {
-            mistake = RowText::sentence("a motion is played \"once\" or on \"hold\", never \"", how, "\"");
+            mistake = RowText::sentence("a motion is played \"once\" or on \"hold\", never \"", words, "\"");
             return false;
         }
+        words = Net::Trim(words.substr(read.once ? once.size() : hold.size()));
         const std::string_view place = RowText::next(words, ',');
         read.motion = MotionSet::place(place);
         if (read.motion == eAnimUndefined)

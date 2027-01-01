@@ -1,0 +1,13 @@
+; The ways through the air, over the roads and along the walls of a level, which are made piece by piece as somebody asks for
+; them (docs/dead-air/ENGINE_ARCHITECTURE.md).
+
+[engine_level_ways]
+room = 24          ; megabytes the pieces for one size of body may take; those nobody has asked for the longest go first
+air_columns = 16   ; columns of air begun in a frame at the most
+air_sizes = 4      ; sizes of a flying body a metre: those of about one size share their air
+road_tiles = 4     ; squares of road begun in a frame at the most; their nodes, a few thousand each, are read at once
+surface_tiles = 16 ; squares of walls and ceilings begun in a frame at the most
+surface_sizes = 10 ; sizes of a climbing body a metre, as above
+; A level that can be dug.
+mended_for = 0.75 ; milliseconds a frame the nodes over ground that was dug are mended for
+woken_within = 1  ; metres from such ground within which the physics of a creature wakes up

@@ -9,6 +9,7 @@
 #include "xrEngine/xr_ioc_cmd.h"
 
 #include "xrCore/Text/CodePage.h"
+#include "xrCore/Tuning.h"
 #include "xrXms/xms_catalog.h"
 #include "xrCore/os_clipboard.h"
 
@@ -18,8 +19,22 @@ namespace xray::profile
 {
 namespace
 {
-constexpr size_t SectionsShown = 500;
-constexpr float SliderReach = 1000.f; // a wider range is dragged through
+struct TuningLook
+{
+    Fvector2 window;
+    u32 sections_shown;
+    float slider_reach, drag_share, sections_width;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(window, "window");
+        in(sections_shown, "sections_shown", 1);
+        in(slider_reach, "slider_reach");
+        in(drag_share, "drag_share");
+        in(sections_width, "sections_width", 1.f);
+    }
+};
+const Tuning::Table<TuningLook> g_tuning_look{"engine_tuning_tool"};
 
 xr_string status_of(IConsole_Command& variable)
 {
@@ -33,7 +48,7 @@ bool drag_vector(const Vector& value, xr_string& text)
 {
     float parts[Count];
     std::copy_n(&value.x, Count, parts);
-    if (!ImGui::DragScalarN("##value", ImGuiDataType_Float, parts, Count, 0.01f, nullptr, nullptr, "%.4f"))
+    if (!ImGui::DragScalarN("##value", ImGuiDataType_Float, parts, Count, g_tuning_look->drag_share, nullptr, nullptr, "%.4f"))
         return false;
     text.clear();
     string64 part;
@@ -85,9 +100,9 @@ bool edit(IConsole_Command& variable, xr_string& text)
     {
         float value = real->GetValue(), low, high;
         real->GetBounds(low, high);
-        const bool set = high - low <= SliderReach ?
+        const bool set = high - low <= g_tuning_look->slider_reach ?
             ImGui::SliderFloat("##value", &value, low, high, "%.4f", ImGuiSliderFlags_AlwaysClamp) :
-            ImGui::DragFloat("##value", &value, std::max(std::abs(value), 1.f) * 0.01f, low, high, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::DragFloat("##value", &value, std::max(std::abs(value), 1.f) * g_tuning_look->drag_share, low, high, "%.3f", ImGuiSliderFlags_AlwaysClamp);
         if (set)
         {
             xr_sprintf(number, "%.6f", value);
@@ -99,7 +114,7 @@ bool edit(IConsole_Command& variable, xr_string& text)
     {
         int value = integer->GetValue(), low, high;
         integer->GetBounds(low, high);
-        const bool set = double(high) - double(low) <= SliderReach ?
+        const bool set = double(high) - double(low) <= g_tuning_look->slider_reach ?
             ImGui::SliderInt("##value", &value, low, high, "%d", ImGuiSliderFlags_AlwaysClamp) :
             ImGui::DragInt("##value", &value, 1.f, low, high, "%d", ImGuiSliderFlags_AlwaysClamp);
         if (set)
@@ -127,7 +142,7 @@ void TuningTool::on_tool_frame()
 {
     if (!is_open())
         return;
-    ImGui::SetNextWindowSize({760.f, 560.f}, ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize({g_tuning_look->window.x, g_tuning_look->window.y}, ImGuiCond_FirstUseEver);
     if (ImGui::Begin(tool_name(), &get_open_state(), get_default_window_flags()) && ImGui::BeginTabBar("pages"))
     {
         if (ImGui::BeginTabItem("Console Variables"))
@@ -301,20 +316,20 @@ void TuningTool::draw_config()
         {
             if (m_section_filter.PassFilter(section->Name.c_str()))
                 m_sections.push_back(section->Name);
-            if (m_sections.size() == SectionsShown)
+            if (m_sections.size() == g_tuning_look->sections_shown)
                 break;
         }
     }
 
-    if (ImGui::BeginChild("sections", {ImGui::GetFontSize() * 16.f, 0.f}, ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeX))
+    if (ImGui::BeginChild("sections", {ImGui::GetFontSize() * g_tuning_look->sections_width, 0.f}, ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeX))
     {
         for (const shared_str& section : m_sections)
         {
             if (ImGui::Selectable(section.c_str(), section == m_section))
                 m_section = section;
         }
-        if (m_sections.size() == SectionsShown)
-            ImGui::TextDisabled("The first %zu", SectionsShown);
+        if (m_sections.size() == g_tuning_look->sections_shown)
+            ImGui::TextDisabled("The first %u", g_tuning_look->sections_shown);
     }
     ImGui::EndChild();
     ImGui::SameLine();

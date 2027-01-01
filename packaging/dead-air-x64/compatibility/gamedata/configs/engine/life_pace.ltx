@@ -1,0 +1,45 @@
+; The pace of the life of the world: what it may take of a frame, and how much of its tables is gone through in one.
+
+[engine_life_pace]
+share = 250                   ; microseconds of a frame of the game
+share_of_intents = 170        ; of these, for what the life has decided and is to be carried out now
+share_loading = 10000         ; microseconds of a frame behind the loading screen
+share_after_leap = 4000       ; microseconds of a frame after the clock was put on, when the screen is dark
+dark_for = 3000               ; milliseconds it is taken for dark then
+between_jobs = 500            ; milliseconds from one step of the life to the next
+between_jobs_idle = 100       ; the same while nothing has happened and nothing is due
+between_looks = 500           ; milliseconds from one look at the player and at who goes with him to the next
+patience = 120000             ; milliseconds of play until an intent that was put off is given up
+
+; The tolls asked of the player, and the people his tasks are about.
+[engine_life_pace_player]
+companies = 64                ; looked at in a frame
+offers = 8                    ; looked at in a frame
+again = 1000                  ; milliseconds from the end of a list to its start
+
+; Births, and the lines of the terrains they come by.
+[engine_life_pace_births]
+rows = 32                     ; of a table looked through in a frame, and births that wait for another terrain at most
+terrains = 8                  ; asked for one birth before it is given up
+
+; The dead, and what the settings and the characters offer for a better kit.
+[engine_life_pace_bodies]
+characters = 32               ; looked through in a frame
+sections = 512                ; of the settings looked through in a frame
+script_every = 1000           ; milliseconds from one turn of the script of the bodies to the next
+clears_after = 1              ; hours of the game: after such a leap of the clock the bodies are cleared, as on a new day
+
+; Who of the people near the player does what.
+[engine_life_pace_seats]
+people = 512                  ; looked through in a frame
+asked = 2                     ; of them the scripts are asked about
+leap = 30                     ; minutes of the game in a frame: the scripts are told that the clock was put on
+hour = 12                     ; of the day, while the life has no clock: what people do goes by it
+
+; The lamps of the people seen from afar.
+[engine_life_pace_far]
+objects = 16                  ; of the level looked at in a frame
+
+; Whether a module has put a function of its own where one of the base scripts stood.
+[engine_life_pace_decisions]
+all_within = 1000             ; milliseconds in which every name is looked at once

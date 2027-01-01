@@ -1,0 +1,11 @@
+; Monsters that hide from their enemy. A monster may have any of the first ones in its own section; what stands here is for
+; the one that is silent.
+
+[engine_invisibility]
+shortest_state = 1000         ; milliseconds it stays hidden or seen before it changes again (visibility_state_change_min_delay)
+seen_within = 5               ; metres to the enemy, where it is itself (full_visibility_radius)
+veiled_within = 10            ; metres to him, where it looks hidden; farther it is not seen (partial_visibility_radius)
+
+; One that nobody ever sees alive.
+[engine_invisibility_unseen]
+in_every_frame_within = 85    ; metres to the player who faces it, where it moves in every frame

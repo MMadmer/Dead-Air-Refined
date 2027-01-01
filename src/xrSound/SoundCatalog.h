@@ -17,8 +17,8 @@
 struct SoundHeader
 {
     u32 rate{}, channels{}, frames{};
-    // What the game keeps in the comment of the file; the defaults when it holds nothing of the kind.
-    float min_distance{ 1.f }, max_distance{ 300.f }, base_volume{ 1.f }, max_ai_distance{ 300.f };
+    // What the game keeps in the comment of the file; the catalog has distances for one that holds nothing of the kind.
+    float min_distance{}, max_distance{}, base_volume{ 1.f }, max_ai_distance{};
     u32 game_type{};
     u32 stated{};
     // What the recording said of itself before a description was written over it. Not a number: nothing.

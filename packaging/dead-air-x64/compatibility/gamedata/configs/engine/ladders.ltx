@@ -1,0 +1,33 @@
+; A ladder: how near to it who climbs it is, how one gets on it, climbs it and leaves it. Lengths in metres.
+
+; Whether he is at it.
+[engine_ladders]
+below = 0.2    ; his feet may be under its lower end
+above = 0      ; and over the upper one
+depth = 0.2    ; half the thickness of a ladder that is thinner than that
+touches = 0.05 ; from it he still touches it
+before = 0.5   ; of the radius of his feet he has to be clear of it, to stand before it
+
+; How he gets on it, climbs and leaves it.
+[engine_ladder_climb]
+gets_on = 0.3                 ; metres from an end of the ladder besides the radius of his foot: he is at that end
+gets_off = 0.1                ; metres from an end, where the climb is over
+lets_go = 1.5                 ; metres from the ladder besides the radius of his foot: it has nothing to do with him any more
+behind = 0.15                 ; metres behind its front he is off it
+over_again = 0.2              ; seconds between two looks for the way over its end
+over_longest = 2              ; seconds he takes to get over the end, at most
+jump_over = 1.5               ; metres from its end at most: who jumps there wants over it
+looks_at = 0.9238795          ; the cosine of 22.5 degrees: he looks at what is no farther aside
+looks_up = 0.34202014         ; the sine of 20 degrees: looking no lower than that, he goes up the ladder before him
+looks_down = 0.157079633      ; the sine he looks down by at least, to climb down from its upper end
+foot_before = 3               ; parts of the radius of his foot, one of which he is before the ladder there
+climbs_down = 0.1             ; metres farther before its front than who climbs up, to climb down from its upper end
+turns_away = 0.707106781      ; the cosine between his way and the front of the ladder, under which he leaves it
+jumps_aside = 0.707106781     ; the share of his way along the front, over which he jumps off aside
+jumped_way = 2                ; metres from where he has jumped off, the ladder may take him again
+jumped_time = 3000            ; ms after that, the same
+
+; The front of a ladder stands in his way like a wall.
+[engine_ladder_hold]
+before = -0.1                 ; metres before its front; behind it by more it does not hold him
+touch = 0.02                  ; metres off it, it still holds him

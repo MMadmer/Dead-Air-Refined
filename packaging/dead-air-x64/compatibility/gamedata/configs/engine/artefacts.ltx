@@ -1,0 +1,24 @@
+; Artefacts that lie in the world. What each of them does is in its own section.
+
+[engine_artefact]
+motion = idle             ; the motion of its model, where it has one
+lively_within = 50        ; metres from the eye: farther off it is thought of less often, but for one that is held or on its way to an anomaly
+lively_turns = 20, 50     ; milliseconds between two turns near by, the shortest and the longest
+distant_turns = 500, 1000 ; the same farther off
+
+; An artefact that becomes an anomaly.
+[engine_artefact_activation]
+rises_to = 1 ; metres over the ground
+lift = 1.1   ; of its weight, upward until it is there
+
+; An artefact that hides and goes along a path.
+[engine_artefact_hiding]
+seen_time = 5000        ; milliseconds it stays out for a detector
+unseen_time = 720000    ; milliseconds, two hours of the game, after which it gives itself away
+give_away_time = 1000   ; milliseconds its sign stands then
+give_away_distance = 40 ; metres to the eye at least
+aim_reach = 2           ; metres to a point of the path: as near it goes on to the next
+push_period = 0.035     ; seconds between two looks at how it goes
+hop_speed = 0.7         ; m/s: a slower one has come to rest and hops again
+strays_by = 45          ; degrees off its way: one that goes farther aside hops again
+hop_up = 1              ; of the hop along its way, upward besides

@@ -3,8 +3,20 @@
 #include "UIQuads.h"
 #include "Include/xrRender/UIShader.h"
 #include "Include/xrRender/UIRender.h"
+#include "ControlDefaults.h"
 
-CUIProgressShape::CUIProgressShape() : CUIStatic("CUIProgressShape") {}
+namespace
+{
+struct RoundGauge
+{
+    float softness;
+
+    void Read(const Tuning::Section& in) { in(softness, "softness"); }
+};
+const Tuning::Table<RoundGauge> g_round_gauge{"engine_round_gauge"};
+} // namespace
+
+CUIProgressShape::CUIProgressShape() : CUIStatic("CUIProgressShape"), m_sectorCount(ui::g_control_defaults->circle_sectors) {}
 
 void CUIProgressShape::SetPos(float pos) { Change(m_stage, pos); }
 
@@ -21,7 +33,7 @@ float calc_color(u32 idx, u32 total, float stage, float max_stage, bool blend)
     float kk = (stage / max_stage) * (float(total + 1));
     if (blend)
     {
-        return (1 / (exp((float(idx) - kk) * 0.9f) + 1.0f));
+        return (1 / (exp((float(idx) - kk) * g_round_gauge->softness) + 1.0f));
     }
 
     if ((float)idx < kk)

@@ -25,6 +25,9 @@ std::span<const pcstr> surface_extensions()
     return { names, names ? count : 0 };
 }
 
+// The player asks for the capture himself here (OBS_VKCAPTURE).
+void leave_idle_capture_out() {}
+
 pcstr vulkan_library() { return "libvulkan.so.1"; }
 
 pcstr surface_call() { return nullptr; }

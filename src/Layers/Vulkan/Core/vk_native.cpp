@@ -123,10 +123,10 @@ bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, u32 timeoutMs)
     return result == VK_SUCCESS;
 }
 
-u64 FrameTail(gvk::Device* device)
+u64 FrameTail(gvk::Device* device, const u64 drawn)
 {
     const Device* dev = IsLayerDevice(device) ? Device::From(device) : nullptr;
-    return dev && dev->stream ? u64(dev->stream->FrameTail().count()) : 0;
+    return dev && dev->stream ? u64(dev->stream->FrameTail(std::chrono::nanoseconds(drawn)).count()) : 0;
 }
 
 void SetFramePass(gvk::Context* context, u32 pass, const char* name)

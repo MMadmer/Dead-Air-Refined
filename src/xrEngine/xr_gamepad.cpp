@@ -7,6 +7,24 @@
 #include "stdafx.h"
 
 #include "xr_input.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct StickTurn
+{
+    float edge, boost_after, boost_rise, boost;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(edge, "edge", 0.f);
+        in(boost_after, "boost_after");
+        in(boost_rise, "boost_rise", EPS);
+        in(boost, "boost");
+    }
+};
+const Tuning::Table<StickTurn> g_stick_turn{"engine_gamepad_look"};
+} // namespace
 
 u32 psGamepadGlyphs = 0;
 u32 psGamepadGyro = GyroOff;
@@ -20,18 +38,15 @@ Flags32 psGamepadFlags = { GamepadTriggerEffects | GamepadLight };
 
 Fvector2 CGamepadLook::Turn(const ControllerAxisState& stick, bool aiming, float zoom, float seconds)
 {
-    constexpr float Edge = 0.95f;
-    constexpr float BoostDelay = 0.12f, BoostRise = 0.4f, Boost = 0.8f;
-
     if (stick.magnitude <= EPS)
     {
         Reset();
         return {};
     }
 
-    m_at_edge = stick.magnitude > Edge && !aiming ? m_at_edge + seconds : 0.f;
-    const float rise = clampr((m_at_edge - BoostDelay) / BoostRise, 0.f, 1.f);
-    const float boost = 1.f + Boost * rise * rise * (3.f - 2.f * rise);
+    m_at_edge = stick.magnitude > g_stick_turn->edge && !aiming ? m_at_edge + seconds : 0.f;
+    const float rise = clampr((m_at_edge - g_stick_turn->boost_after) / g_stick_turn->boost_rise, 0.f, 1.f);
+    const float boost = 1.f + g_stick_turn->boost * rise * rise * (3.f - 2.f * rise);
 
     const float speed = std::pow(stick.magnitude, psGamepadLookCurve - 1.f) * deg2rad(1.f) * seconds * zoom *
         (aiming ? psGamepadAimLook : 1.f);

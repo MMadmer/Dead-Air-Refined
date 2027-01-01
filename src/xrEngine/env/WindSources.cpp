@@ -5,6 +5,8 @@
 
 #include "env/WindSources.h"
 
+#include "xrCore/Tuning.h"
+
 #include <bit>
 
 // The shapes, one text for the shaders and for the engine.
@@ -15,15 +17,44 @@ namespace env
 {
 namespace
 {
-// An owner that has not said its source for this long has let it go.
-constexpr float silent_after = 0.15f;
-// After the front has reached the rim the air of a blast still swings this long.
-constexpr float blast_tail = 0.85f;
+struct WindSourceLaw
+{
+    float silent_after, same_place, same_place_by_radius, longest_frame;
+    float push_reach, push_width, vortex_least, downwash_reach, downwash_halves, downwash_waves;
+    void Read(const Tuning::Section& in)
+    {
+        in(silent_after, "silent_after");
+        in(same_place, "same_place");
+        in(same_place_by_radius, "same_place_by_radius");
+        in(longest_frame, "longest_frame", 0.f);
+        in(push_reach, "push_reach");
+        in(push_width, "push_width", 0.001f);
+        in(vortex_least, "vortex_least", 0.001f);
+        in(downwash_reach, "downwash_reach", 0.001f);
+        in(downwash_halves, "downwash_halves", 0.001f);
+        in(downwash_waves, "downwash_waves");
+    }
+};
+const Tuning::Table<WindSourceLaw> g_wind_sources{"engine_wind_sources"};
+
+struct BlastFront
+{
+    float tail, width, widens, behind;
+    void Read(const Tuning::Section& in)
+    {
+        in(tail, "tail");
+        in(width, "width", 0.001f);
+        in(widens, "widens", 0.f);
+        in(behind, "behind");
+    }
+};
+const Tuning::Table<BlastFront> g_blast_front{"engine_wind_sources_blast"};
+
 // Of those that live by their times, more than any frame carries; past it the oldest goes.
 constexpr size_t max_timed = 4 * WindField::max_rows;
 
-float blast_life(const WindSource& s) { return s.radius / DA_WS_BLAST_SPEED + blast_tail; }
-float blast_width(float age) { return 1.f + age * 1.5f; }
+float blast_life(const WindSource& s) { return s.radius / DA_WS_BLAST_SPEED + g_blast_front->tail; }
+float blast_width(float age) { return g_blast_front->width + age * g_blast_front->widens; }
 
 // The share of its strength a source that lives by its times has at an age; negative when it is over.
 float envelope(const WindSource& s, float age)
@@ -150,7 +181,7 @@ void WindSources::Begin(Live& live, const WindSource& source)
     live.what = source;
     live.start = Device.fTimeGlobal;
     // (The front starts out of sight behind the centre: the middle of the blast gets all of it too.)
-    live.front = -2.f * blast_width(0.f);
+    live.front = -g_blast_front->behind * blast_width(0.f);
 }
 
 void WindSources::Submit(const WindSource& source)
@@ -170,7 +201,8 @@ void WindSources::Hold(u32 owner, const WindSource& source)
     const auto other = [&](const Held& held)
     {
         return !owner && (held.what.shape != source.shape ||
-            held.what.pos.distance_to_sqr(source.pos) >= _sqr(std::max(1.f, 0.5f * source.radius)));
+            held.what.pos.distance_to_sqr(source.pos) >=
+                _sqr(std::max(g_wind_sources->same_place, g_wind_sources->same_place_by_radius * source.radius)));
     };
     while (it != m_held.end() && it->owner == owner && other(*it))
         ++it;
@@ -186,6 +218,7 @@ void WindSources::Hold(u32 owner, const WindSource& source)
 
 WindSourceRow WindSources::Row(Live& live, float share, float time)
 {
+    const WindSourceLaw& law = *g_wind_sources;
     const WindSource& s = live.what;
     const float age = time - live.start;
     WindSourceRow row;
@@ -205,18 +238,18 @@ WindSourceRow WindSources::Row(Live& live, float share, float time)
         break;
     case WindSource::Shape::push:
         // The width of a bump that has nothing left at the reach.
-        row.reach = 1.6f * s.radius;
-        row.size = 0.55f * s.radius;
+        row.reach = law.push_reach * s.radius;
+        row.size = law.push_width * s.radius;
         break;
     case WindSource::Shape::pull: break;
-    case WindSource::Shape::vortex: row.size = std::max(s.height, 0.5f); break;
+    case WindSource::Shape::vortex: row.size = std::max(s.height, law.vortex_least); break;
     case WindSource::Shape::downwash:
-        row.reach = 3.f * s.radius;
+        row.reach = law.downwash_reach * s.radius;
         row.size = std::max(s.height, 0.f);
-        // The column widens and slows on its way down: from four radii up half of it is left.
-        row.amplitude /= 1.f + _sqr(row.size / (4.f * s.radius));
+        // The column widens and slows on its way down.
+        row.amplitude /= 1.f + _sqr(row.size / (law.downwash_halves * s.radius));
         row.from = s.radius;
-        row.to = fmodf(time * 11.f, PI_MUL_2);
+        row.to = fmodf(time * law.downwash_waves, PI_MUL_2);
         break;
     case WindSource::Shape::jet: row.size = std::max(s.height, 0.f) / s.radius; break;
     }
@@ -225,7 +258,8 @@ WindSourceRow WindSources::Row(Live& live, float share, float time)
 
 void WindSources::Pack(float time, const Fvector& eye, WindField& field)
 {
-    const float delta = m_time < 0.f ? 0.f : clampr(time - m_time, 0.f, 0.1f);
+    const float silent_after = g_wind_sources->silent_after;
+    const float delta = m_time < 0.f ? 0.f : clampr(time - m_time, 0.f, g_wind_sources->longest_frame);
     m_time = time;
     m_packed.clear();
     m_order.clear();

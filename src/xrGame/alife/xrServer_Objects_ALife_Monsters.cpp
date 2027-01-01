@@ -29,7 +29,100 @@
 #include "base/definitions.h"
 #include "alife/IPlayedLevel.h"
 #include "alife/alife_monster_brain.h"
+#include "alife/life_facts.h"
 #include "alife/xrServer_Object_Base.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\new_objects.ltx
+struct NewCreature
+{
+    float accuracy, intelligence, morale, retreats_at;
+    shared_str profile;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(accuracy, "accuracy");
+        in(intelligence, "intelligence");
+        in(morale, "morale");
+        in(retreats_at, "retreats_at");
+        in(profile, "profile");
+    }
+};
+const Tuning::Table<NewCreature> g_new_creature{"engine_new_creature"};
+
+struct NewAnomaly
+{
+    float reach;
+    u16 artefacts;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(reach, "reach");
+        in(artefacts, "artefacts");
+    }
+};
+const Tuning::Table<NewAnomaly> g_new_anomaly{"engine_new_anomaly"};
+
+struct NewBeast
+{
+    float eye_angle, eye_range, health, speed_least, speed_most, attack_speed, pursues, home, hit_power,
+        hit_distance, hit_angle;
+    u16 hit_interval;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(eye_angle, "eye_angle");
+        in(eye_range, "eye_range");
+        in(health, "health");
+        in(speed_least, "speed_least");
+        in(speed_most, "speed_most");
+        in(attack_speed, "attack_speed");
+        in(pursues, "pursues");
+        in(home, "home");
+        in(hit_power, "hit_power");
+        in(hit_interval, "hit_interval");
+        in(hit_distance, "hit_distance");
+        in(hit_angle, "hit_angle");
+    }
+};
+const Tuning::Table<NewBeast> g_new_small_beast{"engine_new_small_beast"}, g_new_dead_man{"engine_new_dead_man"};
+
+struct NewBeastMorale
+{
+    float hits, after_success, after_death, after_fear, restored, usual;
+    u16 restored_every;
+    Fvector2 within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(hits, "hits");
+        in(after_success, "after_success");
+        in(after_death, "after_death");
+        in(after_fear, "after_fear");
+        in(restored, "restored");
+        in(restored_every, "restored_every");
+        in(within, "within", -1000000, 1000000);
+        in(usual, "usual");
+    }
+};
+const Tuning::Table<NewBeastMorale> g_new_small_beast_morale{"engine_new_small_beast_morale"};
+
+// configs\engine\character_choice.ltx
+struct CharacterChoice
+{
+    s32 near_enough;
+    shared_str loners;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(near_enough, "near_enough", 1);
+        in(loners, "loners");
+    }
+};
+const Tuning::Table<CharacterChoice> g_character_choice{"engine_character_choice"};
+} // namespace
 
 void setup_location_types_section(GameGraph::TERRAIN_VECTOR& m_vertex_types, CInifile const* ini, LPCSTR section)
 {
@@ -113,7 +206,8 @@ CSE_ALifeTraderAbstract::CSE_ALifeTraderAbstract(LPCSTR caSection)
         m_dwMoney = pSettings->r_u32(caSection, "money");
     m_fMaxItemMass = pSettings->r_float(caSection, "max_item_mass");
 
-    m_sCharacterProfile = READ_IF_EXISTS(pSettings, r_string, caSection, "character_profile", "default");
+    m_sCharacterProfile = READ_IF_EXISTS(pSettings, r_string, caSection, "character_profile",
+        g_new_creature->profile.c_str());
 
     m_community_index = NO_COMMUNITY_INDEX;
     m_rank = NO_RANK;
@@ -153,6 +247,12 @@ void CSE_ALifeTraderAbstract::STATE_Write(NET_Packet& tNetPacket)
 
 void CSE_ALifeTraderAbstract::STATE_Read(NET_Packet& tNetPacket, u16)
 {
+    // A script may put a packet over somebody who is there already.
+    const bool is_known = m_rank != NO_RANK && m_community_index != NO_COMMUNITY_INDEX;
+    const u32 had = m_dwMoney;
+    const CHARACTER_RANK_VALUE was = m_rank;
+    const CHARACTER_COMMUNITY_INDEX of = m_community_index;
+
     u16 m_wVersion = base()->m_wVersion;
     if (m_wVersion > 19)
     {
@@ -218,6 +318,15 @@ void CSE_ALifeTraderAbstract::STATE_Read(NET_Packet& tNetPacket, u16)
         tNetPacket.r_u8(temp);
         m_deadbody_closed = (temp == 1);
     }
+
+    if (!is_known)
+        return;
+    LifeFacts::Paid(object_id(), had, m_dwMoney);
+    LifeFacts::Ranked(object_id(), was, m_rank);
+    if (m_community_index != of)
+        LifeFacts::Joined(object_id(), m_community_index);
+    if (IPlayedLevel* const level = played_level())
+        level->TellPerson(*this, m_community_index != of);
 }
 
 namespace
@@ -248,15 +357,17 @@ int default_fit(const CharacterDefinition& character, const shared_str& kind)
     const shared_str community = factions().communities.name(character.community);
     if (kind.size() && community.size() && strstr(kind.c_str(), community.c_str()))
         return 2;
-    return community == shared_str("stalker") ? 1 : 0;
+    return community == g_character_choice->loners ? 1 : 0;
 }
 
 // Somebody of the profile's class nobody is yet, near its rank and reputation; else a default one of the class; else, for
 // a class whose characters a mod took out, the default one that suits best.
 shared_str choose_character(const ProfileDefinition& profile)
 {
-    constexpr int near_enough = 10;
-    const auto suits = [](int wanted, int value) { return wanted == NO_RANK || _abs(value - wanted) < near_enough; };
+    const s32 near_enough = g_character_choice->near_enough;
+    const auto suits = [near_enough](int wanted, int value) {
+        return wanted == NO_RANK || _abs(value - wanted) < near_enough;
+    };
 
     xr_vector<const CharacterDefinition*> suitable, defaults;
     for (const CharacterDefinition& character : character_definitions())
@@ -382,7 +493,33 @@ CHARACTER_RANK_VALUE CSE_ALifeTraderAbstract::Rank()
 void CSE_ALifeTraderAbstract::SetRank(CHARACTER_RANK_VALUE val)
 {
     specific_character();
+    LifeFacts::Ranked(object_id(), m_rank, val);
     m_rank = val;
+    if (IPlayedLevel* const level = played_level())
+        level->TellPerson(*this, false);
+}
+
+void CSE_ALifeTraderAbstract::SetReputation(const CHARACTER_REPUTATION_VALUE reputation)
+{
+    specific_character();
+    m_reputation = reputation;
+    if (IPlayedLevel* const level = played_level())
+        level->TellPerson(*this, false);
+}
+
+void CSE_ALifeTraderAbstract::SetCommunity(const CHARACTER_COMMUNITY_INDEX community)
+{
+    if (community != m_community_index)
+        LifeFacts::Joined(object_id(), community);
+    m_community_index = community;
+    if (IPlayedLevel* const level = played_level())
+        level->TellPerson(*this, true);
+}
+
+void CSE_ALifeTraderAbstract::SetMoney(const u32 money)
+{
+    LifeFacts::Paid(object_id(), m_dwMoney, money);
+    m_dwMoney = money;
 }
 
 CHARACTER_REPUTATION_VALUE CSE_ALifeTraderAbstract::Reputation()
@@ -541,8 +678,8 @@ void CSE_ALifeCustomZone::UPDATE_Write(NET_Packet& tNetPacket) { inherited::UPDA
 ////////////////////////////////////////////////////////////////////////////
 CSE_ALifeAnomalousZone::CSE_ALifeAnomalousZone(LPCSTR caSection) : CSE_ALifeCustomZone(caSection)
 {
-    m_offline_interactive_radius = 30.f;
-    m_artefact_spawn_count = 32;
+    m_offline_interactive_radius = g_new_anomaly->reach;
+    m_artefact_spawn_count = g_new_anomaly->artefacts;
     m_spawn_flags.set(flSpawnDestroyOnSpawn, true);
 }
 
@@ -683,9 +820,9 @@ CSE_ALifeCreatureAbstract::CSE_ALifeCreatureAbstract(LPCSTR caSection) : CSE_ALi
     o_torso.roll = 0.f;
     fHealth = 1;
     m_bDeathIsProcessed = false;
-    m_fAccuracy = 25.f;
-    m_fIntelligence = 25.f;
-    m_fMorale = 100.f;
+    m_fAccuracy = g_new_creature->accuracy;
+    m_fIntelligence = g_new_creature->intelligence;
+    m_fMorale = g_new_creature->morale;
     m_ef_creature_type = pSettings->r_u32(caSection, "ef_creature_type");
     m_ef_weapon_type = READ_IF_EXISTS(pSettings, r_u32, caSection, "ef_weapon_type", u32(-1));
     m_ef_detector_type = READ_IF_EXISTS(pSettings, r_u32, caSection, "ef_detector_type", u32(-1));
@@ -864,7 +1001,7 @@ CSE_ALifeMonsterAbstract::CSE_ALifeMonsterAbstract(LPCSTR caSection)
     if (pSettings->line_exist(caSection, "retreat_threshold"))
         m_fRetreatThreshold = pSettings->r_float(caSection, "retreat_threshold");
     else
-        m_fRetreatThreshold = 0.2f;
+        m_fRetreatThreshold = g_new_creature->retreats_at;
 
     m_fEyeRange = pSettings->r_float(caSection, "eye_range");
 
@@ -1187,30 +1324,32 @@ CSE_ALifeMonsterRat::CSE_ALifeMonsterRat(LPCSTR caSection)
 {
     if (pSettings->section_exist(caSection) && pSettings->line_exist(caSection, "visual"))
         set_visual(pSettings->r_string(caSection, "visual"));
+    const NewBeast& fresh = *g_new_small_beast;
     // personal charactersitics
-    fEyeFov = 120;
-    fEyeRange = 10;
-    set_health(5); // fHealth                       = 5;
-    fMinSpeed = .5;
-    fMaxSpeed = 1.5;
-    fAttackSpeed = 4.0;
-    fMaxPursuitRadius = 100;
-    fMaxHomeRadius = 10;
+    fEyeFov = fresh.eye_angle;
+    fEyeRange = fresh.eye_range;
+    set_health(fresh.health);
+    fMinSpeed = fresh.speed_least;
+    fMaxSpeed = fresh.speed_most;
+    fAttackSpeed = fresh.attack_speed;
+    fMaxPursuitRadius = fresh.pursues;
+    fMaxHomeRadius = fresh.home;
     // morale
-    fMoraleSuccessAttackQuant = 20;
-    fMoraleDeathQuant = -10;
-    fMoraleFearQuant = -20;
-    fMoraleRestoreQuant = 10;
-    u16MoraleRestoreTimeInterval = 3000;
-    fMoraleMinValue = 0;
-    fMoraleMaxValue = 100;
-    fMoraleNormalValue = 66;
+    const NewBeastMorale& morale = *g_new_small_beast_morale;
+    fMoraleSuccessAttackQuant = morale.after_success;
+    fMoraleDeathQuant = morale.after_death;
+    fMoraleFearQuant = morale.after_fear;
+    fMoraleRestoreQuant = morale.restored;
+    u16MoraleRestoreTimeInterval = morale.restored_every;
+    fMoraleMinValue = morale.within.x;
+    fMoraleMaxValue = morale.within.y;
+    fMoraleNormalValue = morale.usual;
     // attack
-    fHitPower = 10.0;
-    u16HitInterval = 1500;
-    fAttackDistance = 0.7f;
-    fAttackAngle = 45;
-    fAttackSuccessProbability = 0.5f;
+    fHitPower = fresh.hit_power;
+    u16HitInterval = fresh.hit_interval;
+    fAttackDistance = fresh.hit_distance;
+    fAttackAngle = fresh.hit_angle;
+    fAttackSuccessProbability = morale.hits;
 }
 
 CSE_ALifeMonsterRat::~CSE_ALifeMonsterRat() {}
@@ -1303,20 +1442,21 @@ CSE_ALifeMonsterZombie::CSE_ALifeMonsterZombie(LPCSTR caSection) : CSE_ALifeMons
 {
     if (pSettings->section_exist(caSection) && pSettings->line_exist(caSection, "visual"))
         set_visual(pSettings->r_string(caSection, "visual"));
+    const NewBeast& fresh = *g_new_dead_man;
     // personal charactersitics
-    fEyeFov = 120;
-    fEyeRange = 30;
-    set_health(200); // fHealth                       = 200;
-    fMinSpeed = 1.5;
-    fMaxSpeed = 1.75;
-    fAttackSpeed = 2.0;
-    fMaxPursuitRadius = 100;
-    fMaxHomeRadius = 30;
+    fEyeFov = fresh.eye_angle;
+    fEyeRange = fresh.eye_range;
+    set_health(fresh.health);
+    fMinSpeed = fresh.speed_least;
+    fMaxSpeed = fresh.speed_most;
+    fAttackSpeed = fresh.attack_speed;
+    fMaxPursuitRadius = fresh.pursues;
+    fMaxHomeRadius = fresh.home;
     // attack
-    fHitPower = 20.0;
-    u16HitInterval = 1000;
-    fAttackDistance = 1.0f;
-    fAttackAngle = 15;
+    fHitPower = fresh.hit_power;
+    u16HitInterval = fresh.hit_interval;
+    fAttackDistance = fresh.hit_distance;
+    fAttackAngle = fresh.hit_angle;
 }
 
 CSE_ALifeMonsterZombie::~CSE_ALifeMonsterZombie() {}

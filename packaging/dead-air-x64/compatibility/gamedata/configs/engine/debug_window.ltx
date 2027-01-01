@@ -1,0 +1,39 @@
+; The window of debugging: how its list is searched and how its parts lie. Lengths are units of the interface, 768 to the
+; height of the screen.
+
+[engine_debug_window]
+dead_color = 133, 129, 120, 255 ; red, green, blue, opacity of the name of one that is dead, in a theme without "text_muted"
+dead_face = 96                ; of 255: the opacity of a dead one's face
+marked_apart = 1.7            ; of the margin of a row: where a name after a box to mark begins
+free_right = 0.7              ; of the margin of a row, kept free between a name and what stands at the right end
+wheel_rows = 3                ; rows one step of the wheel of the mouse moves the list by
+bar_reach = 0.5               ; of the width of the scroll bar: so far beside it a press takes it too
+thumb_least = 20              ; the height of the thumb of the bar
+card_top = 1.5                ; of the gap of the card: over what stands in it and under its picture
+card_title_under = 0.5        ; of that gap, under the name
+card_words = 12               ; of that gap: what the picture leaves for the words under the name
+weight_digits = 2             ; after the point
+count_tenth_from = 10         ; a count over it changes by a tenth of itself, a smaller one by one
+answer_shown = 4000           ; milliseconds the answer to a deed is shown
+
+; What ui_debug_menu.xml may say itself, by the names of its attributes.
+row_height = 40               ; of a row of the list
+across = 260                  ; metres of the level the map in the card shows
+gap = 6                       ; between the parts of the card
+largest = 160                 ; the height of a cell of a thing's picture in the card at most
+tabs_gap = 1                  ; between two tabs
+tabs_least = 50               ; the width of the narrowest tab
+tabs_inset = 8                ; between the edge of a tab and its words
+tab_width = 80                ; of a tab where the row has room for all
+
+; Points a word of the query brings an entry; the entries stand by their sum.
+[engine_debug_search]
+name = 10, 8, 5               ; the name begins with the word, one of the words of the name does, it stands inside
+section = 9, 7, 4             ; the same of the internal name, whose words are parted by underscores
+typo = 3                      ; a word of the name differs by one letter
+typo_from = 5                 ; letters a word needs for that
+scattered = 1                 ; the internal name has the letters of the word in their order
+scattered_from = 3            ; letters a word needs for that
+other_layout = 0.9            ; of the points, when the word is found as the same keys write it in another layout
+transliterated = 0.8          ; of the points, when it is found with its Cyrillic letters in Latin ones
+whole = 100                   ; more, when the query is the whole name or the whole internal name

@@ -49,13 +49,27 @@
 #include "xrEngine/ObjectRef.h"
 #include "base/alife_space.h"
 #include "base/inventory_space.h"
+#include "creature/stalker_data.h"
 
-extern const float wounded_enemy_reached_distance;
+namespace
+{
+// configs\engine\stalker_combat.ltx
+struct FinishData
+{
+    Ivector2 rounds, pause; // of bursts, and ms between them
+    float stops_at;
+    u32 tries_for; // ms
 
-const u32 MIN_QUEUE = 0;
-const u32 MAX_QUEUE = 1;
-const u32 MIN_INTERVAL = 1000;
-const u32 MAX_INTERVAL = 1500;
+    void Read(const Tuning::Section& in)
+    {
+        in(rounds, "rounds", 0, type_max<s32>);
+        in(pause, "pause", 0, type_max<s32>);
+        in(stops_at, "stops_at");
+        in(tries_for, "tries_for");
+    }
+};
+const Tuning::Table<FinishData> g_finish{"engine_stalker_finish"};
+} // namespace
 
 using namespace StalkerSpace;
 using namespace StalkerDecisionSpace;
@@ -109,7 +123,8 @@ void CStalkerActionReachWounded::initialize()
     object().movement().set_mental_state(eMentalStateFree);
     object().sight().setup(CSightAction(SightManager::eSightTypePathDirection, false));
     object().movement().set_movement_type(eMovementTypeWalk);
-    object().set_goal(eObjectActionIdle, weapon_to_kill(&object()), MIN_QUEUE, MAX_QUEUE, MIN_INTERVAL, MAX_INTERVAL);
+    object().set_goal(eObjectActionIdle, weapon_to_kill(&object()), u32(g_finish->rounds.x),
+        u32(g_finish->rounds.y), u32(g_finish->pause.x), u32(g_finish->pause.y));
 }
 
 void CStalkerActionReachWounded::finalize()
@@ -160,7 +175,7 @@ void CStalkerActionReachWounded::execute()
         return;
     }
 
-    if (object().Position().distance_to_sqr(mem_object.m_object_params.m_position) < _sqr(3.f))
+    if (object().Position().distance_to_sqr(mem_object.m_object_params.m_position) < _sqr(g_finish->stops_at))
     {
         object().movement().set_movement_type(eMovementTypeStand);
         return;
@@ -189,7 +204,8 @@ void CStalkerActionAimWounded::initialize()
     object().movement().set_body_state(eBodyStateStand);
     object().movement().set_movement_type(eMovementTypeStand);
     object().CObjectHandler::set_goal(
-        eObjectActionAimReady1, weapon_to_kill(&object()), MIN_QUEUE, MAX_QUEUE, MIN_INTERVAL, MAX_INTERVAL);
+        eObjectActionAimReady1, weapon_to_kill(&object()), u32(g_finish->rounds.x),
+        u32(g_finish->rounds.y), u32(g_finish->pause.x), u32(g_finish->pause.y));
 
     const CEntityAlive* enemy = object().memory().enemy().selected();
     object().sight().setup(CSightAction(enemy, true));
@@ -253,7 +269,8 @@ void CStalkerActionPrepareWounded::initialize()
     object().movement().set_movement_type(eMovementTypeStand);
     object().sound().play(eStalkerSoundKillWounded);
     object().CObjectHandler::set_goal(
-        eObjectActionAimReady1, weapon_to_kill(&object()), MIN_QUEUE, MAX_QUEUE, MIN_INTERVAL, MAX_INTERVAL);
+        eObjectActionAimReady1, weapon_to_kill(&object()), u32(g_finish->rounds.x),
+        u32(g_finish->rounds.y), u32(g_finish->pause.x), u32(g_finish->pause.y));
 }
 
 void CStalkerActionPrepareWounded::finalize()
@@ -327,8 +344,7 @@ bool CStalkerActionKillWounded::blow_is_due()
         m_fired = true;
     m_rounds = weapon->GetAmmoElapsed();
 
-    constexpr u32 tries = 3000;
-    return m_fired || Device.dwTimeGlobal >= m_started + tries;
+    return m_fired || Device.dwTimeGlobal >= m_started + g_finish->tries_for;
 }
 
 void CStalkerActionKillWounded::finalize() { inherited::finalize(); }
@@ -342,7 +358,8 @@ void CStalkerActionKillWounded::execute()
     const CEntityAlive* enemy = object().memory().enemy().selected();
     object().sight().setup(CSightAction(enemy, true, true));
     object().sight().face();
-    object().set_goal(eObjectActionFire1, weapon_to_kill(&object()), MIN_QUEUE, MAX_QUEUE, MIN_INTERVAL, MAX_INTERVAL);
+    object().set_goal(eObjectActionFire1, weapon_to_kill(&object()), u32(g_finish->rounds.x),
+        u32(g_finish->rounds.y), u32(g_finish->pause.x), u32(g_finish->pause.y));
 
     if (!object().inventory().ActiveItem())
         return;
@@ -354,7 +371,7 @@ void CStalkerActionKillWounded::execute()
         return;
 
     // The finishing hit below goes through anything: only for a victim within reach of what the NPC saw lately.
-    if (!DaAi::Know::may_finish_unseen(object(), *enemy, wounded_enemy_reached_distance))
+    if (!DaAi::Know::may_finish_unseen(object(), *enemy, g_stalker_combat->wounded_reached))
         return;
 
     // this is fake
@@ -394,7 +411,8 @@ void CStalkerActionPauseAfterKill::initialize()
     object().movement().set_body_state(eBodyStateStand);
     object().movement().set_movement_type(eMovementTypeStand);
     object().CObjectHandler::set_goal(
-        eObjectActionAimReady1, weapon_to_kill(&object()), MIN_QUEUE, MAX_QUEUE, MIN_INTERVAL, MAX_INTERVAL);
+        eObjectActionAimReady1, weapon_to_kill(&object()), u32(g_finish->rounds.x),
+        u32(g_finish->rounds.y), u32(g_finish->pause.x), u32(g_finish->pause.y));
     object().sight().setup(CSightAction(SightManager::eSightTypeCurrentDirection, true));
 }
 

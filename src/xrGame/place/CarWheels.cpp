@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "place/Car.h"
+#include "place/car_parts.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "place/CarDamageParticles.h"
@@ -32,13 +33,14 @@ void CCar::SWheel::ApplyDamage(u16 level)
         return;
     if (level == 0)
         return;
+    const CarBreakage& breakage = *g_car_breakage;
     float sf, df;
     switch (level)
     {
     case 1:
         joint->GetJointSDfactors(sf, df);
-        sf /= 20.f;
-        df *= 4.f;
+        sf /= breakage.wheel_damaged[0];
+        df *= breakage.wheel_damaged[1];
         joint->SetJointSDfactors(sf, df);
         car->m_damage_particles.PlayWheel1(car, bone_id);
         break;
@@ -48,16 +50,16 @@ void CCar::SWheel::ApplyDamage(u16 level)
 
         joint->GetAxisDirDynamic(1, v);
 
-        v[0] += 0.1f;
-        v[1] += 0.1f;
-        v[2] += 0.1f;
+        v[0] += breakage.axis_off;
+        v[1] += breakage.axis_off;
+        v[2] += breakage.axis_off;
         VERIFY(v.magnitude() > EPS_S);
         v.normalize();
 
         joint->SetAxisDir(v, 1);
         joint->GetJointSDfactors(sf, df);
-        sf /= 30.f;
-        df *= 8.f;
+        sf /= breakage.wheel_broken[0];
+        df *= breakage.wheel_broken[1];
         joint->SetJointSDfactors(sf, df);
         car->m_damage_particles.PlayWheel2(car, bone_id);
         break;

@@ -21,6 +21,7 @@
 #include "creature/property_evaluator_member.h"
 #include "base/property_storage.h"
 #include "xrAICore/Components/problem_solver.h"
+#include "creature/smart_cover_data.h"
 
 namespace smart_cover
 {
@@ -29,7 +30,7 @@ using namespace StalkerDecisionSpace;
 void target_selector::setup(animation_planner* object, CPropertyStorage* storage)
 {
     inherited::setup(object, storage);
-    CActionPlanner::m_storage.set_property(eWorldPropertyLookedOut, Random.randF() <= .7f ? true : false);
+    CActionPlanner::m_storage.set_property(eWorldPropertyLookedOut, Random.randF() <= g_smart_cover->looks_out_first);
     CActionPlanner::m_storage.set_property(eWorldPropertyLoopholeTooMuchTimeFiring, false);
     add_evaluators();
     add_actions();
@@ -58,7 +59,8 @@ void target_selector::add_evaluators()
         xr_new<CPropertyEvaluatorMember<animation_planner>>(
             (CPropertyStorage*)nullptr, eWorldPropertyLoopholeTooMuchTimeFiring, true, true, "too much time firing"));
     add_evaluator(eWorldPropertyLoopholeLastHitWasLongAgo,
-        xr_new<evaluators::loophole_hit_long_ago_evaluator>(&object(), "last hit was long ago", 16000));
+        xr_new<evaluators::loophole_hit_long_ago_evaluator>(
+            &object(), "last hit was long ago", g_smart_cover->no_hit_for));
     add_evaluator(eWorldPropertyLoopholeCanLookout,
         xr_new<evaluators::is_action_available_evaluator>(&object(), "can lookout", "lookout"));
     add_evaluator(
@@ -81,7 +83,7 @@ void target_selector::add_actions()
     add_condition(action, eWorldPropertyLoopholeTooMuchTimeFiring, true);
     add_effect(action, eWorldPropertyLoopholeTooMuchTimeFiring, false);
     add_operator(eWorldOperatorLoopholeTargetIdle, action);
-    action->set_inertia_time(1000);
+    action->set_inertia_time(g_smart_cover->rests_for);
 
     action = xr_new<target_provider>(&object(), "lookout", eWorldPropertyLookedOut, 0);
     add_condition(action, eWorldPropertyLoopholeCanLookout, true);

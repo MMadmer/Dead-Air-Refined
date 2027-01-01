@@ -1,0 +1,49 @@
+; The home of a monster, where its section of the spawn says nothing else, the places it finds round it, and what it does
+; there when an enemy is near.
+
+[engine_beast_home]
+radius_min = 20               ; metres
+radius_middle = 30            ; metres
+radius_max = 40               ; metres
+move_least = 7                ; metres it walks at a time about its home
+move_most = 10                ; metres, farther than the least
+from_edge = 0.1               ; of a ring of the home: so much nearer than its middle it goes when it is told the direction
+place_from = 1                ; metres: a place is taken no nearer to the spot it is looked for round
+place_ring = 1                ; metres nearer than it walks at a time a place may be, when no way it tries is open
+node_tries = 5                ; how often a place is looked for within a ring
+slight_turns = 5              ; as many ways are tried near the one it goes, then sharper turns
+more_turns = 10               ; ways that are tried after the first
+mid_turn = 45                 ; degrees to either side: a slight turn in the middle of its home
+mid_turn_sharp = 45, 60       ; degrees to one side: a sharper one
+out_turn = 36                 ; the same of the way to the outer ring
+out_turn_sharp = 36, 45       ; degrees to one side
+in_turn = 60                  ; the same of the way to the inner ring
+in_turn_sharp = 36, 60        ; degrees to one side
+astray = 5, 15                ; metres from where it stands, when nothing is found at the home
+astray_near = 2, 3            ; metres, when nothing is found there either
+astray_near_tries = 10        ; how often a place is looked for there
+
+; The round of its day.
+[engine_beast_places]
+inside = 5                    ; metres from the edge of the middle ring: farther out it goes to no place
+den_tries = 24                ; places that are compared for a den
+den_roof = 0.3                ; of the openness of a place: what a roof over it is worth
+den_sky_from = 1              ; metres over the ground a roof is looked for from
+bank_step = 3                 ; metres between two places of the bank that are looked at
+bank_height = 1.2             ; metres over the water: the highest bank to drink from
+carrion_food = 1              ; the least food in a body it goes to
+
+; Monsters attack from it.
+[engine_monster_home_attack]
+attempts = 5                  ; places of the home looked at for another than where it stands, in the covers and then anywhere
+any_place = 5, 25             ; metres about it, where a place is looked for when the home gives none
+any_attempts = 10             ; random places looked at there
+again_after = 500             ; milliseconds after which it looks again when there was none
+next_within = 2               ; metres to the place, where it goes to another
+way_end = 1                   ; metres to the end of its way, where it stops
+rebuild = 250                 ; milliseconds between two ways it looks for
+
+; Monsters hide in it.
+[engine_monster_home_hiding]
+looks_out = 2000              ; milliseconds it looks out of its cover
+looks_around = 7000           ; milliseconds it looks around then

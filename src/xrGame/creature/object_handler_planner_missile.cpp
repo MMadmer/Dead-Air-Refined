@@ -17,6 +17,7 @@
 #include "creature/action_base.h"
 #include "creature/action_planner.h"
 #include "object/GameObject.h"
+#include "creature/weapon_handling.h"
 
 using namespace ObjectHandlerSpace;
 
@@ -79,7 +80,7 @@ void CObjectHandlerPlanner::add_operators(CMissile* missile)
     add_condition(action, id, eWorldPropertyThrowStarted, false);
     add_effect(action, id, eWorldPropertyThrowStarted, true);
     add_operator(uid(id, eWorldOperatorThrowStart), action);
-    action->set_inertia_time(1500);
+    action->set_inertia_time(g_weapon_handling->throw_begins);
 
     // fire throw
     action = xr_new<CSObjectActionBase>(missile, m_object, &m_storage, "throwing");
@@ -95,5 +96,5 @@ void CObjectHandlerPlanner::add_operators(CMissile* missile)
     add_effect(action, id, eWorldPropertyFiring1, true);
     add_operator(uid(id, eWorldOperatorThreaten), action);
 
-    this->action(uid(id, eWorldOperatorThrowIdle)).set_inertia_time(2000);
+    this->action(uid(id, eWorldOperatorThrowIdle)).set_inertia_time(g_weapon_handling->throw_ready);
 }

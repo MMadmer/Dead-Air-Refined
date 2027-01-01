@@ -10,6 +10,7 @@
 #include "Audit.h"
 
 #include "Include/xrAPI/xrAPI.h"
+#include "tests/engine_data.h"
 #include "tests/sound/SoundScene.h"
 #include "xrEngine/EngineAPI.h"
 #include "xrSound/Sound.h"
@@ -200,6 +201,11 @@ int main(int argc, char** argv)
     Platform::set_variable("GRIZZLY_UNATTENDED", "1");
     xrDebug::Initialize("-nodialogs");
     Core.Initialize("GrizzlySound", "-nodialogs -nolog -no_xms", !game.empty(), game.empty() ? nullptr : game.c_str());
+    if (!tests::read_engine_data())
+    {
+        Core._destroy();
+        return 1;
+    }
     if (sounds.empty() && !of_a_game)
         sounds = words[0] == "check" ? words[1] : fs::path(words[1]).parent_path().string();
     use_sounds_of(sounds.c_str());

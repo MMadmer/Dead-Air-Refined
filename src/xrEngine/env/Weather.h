@@ -29,8 +29,8 @@ class CEnvDescriptorMixer : public CEnvDescriptor
 public:
     float weight{};
     float modif_power{1.f};
-    float fog_near{340.f};
-    float fog_far{396.f};
+    float fog_near{};
+    float fog_far{};
     Fvector4 env_color{};
     env::SkySun sky_sun;
 
@@ -90,6 +90,8 @@ public:
     // The level's time and how fast it goes. The clock the keys are laid on is the level's, moved so that the cycles' dawn
     // and dusk fall on the season's (da_sky_clock, docs/dead-air/WEATHER.md); an effect holds the move while it plays.
     void SetClock(float level_time, float factor);
+    // So many seconds of the sky are left out before the level's clock follows. An effect with keys is carried along and
+    // goes on from where it stood; one without them loses the seconds as the level's clock comes after.
     void Skip(float seconds);
     float Clock() const { return m_clock; }
     float LevelClock() const { return m_level_clock; }
@@ -99,6 +101,14 @@ public:
     // ---- What plays
     // Another cycle: at once, or as the pair of now ends. An effect that plays goes on over it unless it is forced.
     void SetCycle(const shared_str& name, bool forced = false);
+    // A cycle laid over the weather's own for a picture (the photo mode, the map of a level), at once; an empty name takes it
+    // away. The weather's own goes on being set beneath it and is the one that comes back.
+    void LayCycle(const shared_str& name);
+    // The cycle the climate set last, empty when the sky is not its own (the weather manager of the scripts says so). Another
+    // one set since holds till the sky of the climate changes: the climate does not drive it meanwhile.
+    void SetClimateCycle(const shared_str& name) { m_climate_cycle = name; }
+    const shared_str& ClimateCycle() const { return m_climate_cycle; }
+    bool ClimateDrives() const { return m_climate_cycle.size() && m_climate_cycle == m_cycle_name; }
     // An effect over the cycle: the weather of now goes over into it and back out of it by itself. One without keys, only
     // a timeline, leaves the sky to the cycle and the climate. False, with the reason in the log, when one plays already
     // or no weather is there yet.
@@ -115,7 +125,7 @@ public:
     const Timeline* Storm() const { return m_effect && *m_timeline ? m_timeline : nullptr; }
     float StormTime(const Fvector& at) const { return m_effect_length - m_effect_time - m_timeline->Delay(at) * m_factor; }
     const shared_str& Name() const { return m_name; } // of the cycle or the effect
-    const shared_str& CycleName() const { return m_cycle_name; }
+    const shared_str& CycleName() const { return m_laid_name.size() ? m_laid_name : m_cycle_name; } // seen, or under the effect
     // No key is current: the next mix chooses anew.
     void Reset();
     // Whether the weather was cut since the last call and not led over into: a forced cycle, a reset.
@@ -156,7 +166,11 @@ private:
     void LoadEffects();
     void LoadLevelAmbients(const shared_str& level);
     void SaveSet(const Set& set, CInifile& soc_config, pcstr place, pcstr folder, pcstr soc_list) const;
+    Set::iterator FindCycle(const shared_str& name);
+    void ShowCycle(Set::iterator cycle, bool forced);
     void Play(const shared_str& name, Keys& keys);
+    // The keys of the effect lie on the sky's clock as its seconds left say: both move together.
+    void MoveEffect(float from, float to);
     void Step();
     // The mix with what the timeline adds to it.
     void Blow(const Timeline& storm, const Fvector& eye);
@@ -169,7 +183,7 @@ private:
 
     float m_clock{};
     float m_level_clock{};
-    float m_factor{12.f};
+    float m_factor;
     // m_clock - m_level_clock, eased after an effect held it or the season jumped; the level's clock it was last worked
     // out at, negative before the first time.
     float m_offset{};
@@ -179,6 +193,8 @@ private:
     Keys* m_keys{}; // what plays: a cycle's or an effect's
     shared_str m_name;
     shared_str m_cycle_name;
+    shared_str m_laid_name;
+    shared_str m_climate_cycle;
     bool m_effect{};
     float m_effect_time{};
     float m_effect_length{}; // from the first of its times to its end

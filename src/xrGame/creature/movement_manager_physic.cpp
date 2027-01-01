@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "creature/movement_manager.h"
+#include "creature/movement_tuning.h"
 #include "object/PHMovementControl.h"
 #include "creature/detail_path_manager.h"
 #include "creature/CustomMonster.h"
@@ -81,7 +82,7 @@ void CMovementManager::begin_crossing()
 std::optional<CMovementManager::Crossed> CMovementManager::cross(const float time_delta)
 {
     const Fvector& from = object().Position();
-    if (from.distance_to_sqr(m_crossing->at(m_crossing_time)) > 1.f)
+    if (from.distance_to_sqr(m_crossing->at(m_crossing_time)) > _sqr(g_movement_tuning->off_crossing))
     {
         // Somebody has put it elsewhere.
         m_crossing.reset();

@@ -4,10 +4,34 @@
 
 #include "AirPilot.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 
 namespace Nav
 {
+namespace
+{
+// configs\engine\air_ways.ltx.
+struct AirPassing
+{
+    float minds_for, looks_ahead;
+    u32 tries;
+    float same_within, stands_under, open_least;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(minds_for, "minds_for", .1f);
+        in(looks_ahead, "looks_ahead");
+        in(tries, "tries");
+        in(same_within, "same_within");
+        in(stands_under, "stands_under");
+        in(open_least, "open_least", .01f);
+    }
+};
+const Tuning::Table<AirPassing> g_air_passing{"engine_air_passing"};
+} // namespace
+
 Aim aim_along(const AirSpace& space, const PathView line, const Fvector& from, u32& point, const float distance)
 {
     VERIFY(point + 1 < line.size());
@@ -35,23 +59,21 @@ Aim aim_along(const AirSpace& space, const PathView line, const Fvector& from, u
 
 Fvector evade(const AirSpace& space, const Traveller& self, const Fvector& aim, const std::span<const Traveller> others)
 {
-    constexpr float horizon = 4.f, looks_ahead = 2.f; // seconds
-    constexpr u32 tries = 5;
-
+    const AirPassing& rules = *g_air_passing;
     const float speed = self.velocity.magnitude(), distance = self.position.distance_to(aim);
     if (others.empty() || speed < EPS || distance < EPS)
         return aim;
     const Fvector wanted = Fvector().sub(aim, self.position).mul(speed / distance);
-    Avoidance avoidance(self, horizon, speed);
+    Avoidance avoidance(self, rules.minds_for, speed);
     for (const Traveller& other : others)
         avoidance.mind(other);
 
-    const float seconds = std::min(looks_ahead, distance / speed);
-    for (u32 i = 0; i < tries; ++i)
+    const float seconds = std::min(rules.looks_ahead, distance / speed);
+    for (u32 i = 0; i < rules.tries; ++i)
     {
         const Fvector velocity = avoidance.velocity(wanted);
         const float pace = velocity.magnitude();
-        if (velocity.similar(wanted, speed * .001f) || pace < speed * .01f)
+        if (velocity.similar(wanted, speed * rules.same_within) || pace < speed * rules.stands_under)
             break;
         const Fvector course = Fvector().mul(velocity, 1.f / pace);
         const auto is_open = [&](const float part) {
@@ -60,7 +82,7 @@ Fvector evade(const AirSpace& space, const Traveller& self, const Fvector& aim, 
         if (is_open(1.f))
             return Fvector().mad(self.position, course, distance);
         float part = .5f;
-        while (part > .1f && !is_open(part))
+        while (part > rules.open_least && !is_open(part))
             part /= 2.f;
         avoidance.hold_back(course, pace * part);
     }

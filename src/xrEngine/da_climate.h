@@ -37,12 +37,12 @@ struct SDaClimateSample
     float t_air = 10.f;   // C at 2 m: the month's mean, the synoptic anomaly, the day's swing
     float t_day = 10.f;   // C, the day's mean (no swing)
     float cloud = 0.5f;   // sky cover 0..1
-    float precip = 0.f;   // 0..1, what the weather's rain_density means: rain 25 mm/h, snow 2.5 mm/h w.e. at 1
+    float precip = 0.f;   // 0..1, what the weather's rain_density means: rain_full or snow_full of climate.ltx at 1
     float wind_ms = 3.f;  // mean wind at 10 m
     float fog = 0.f;      // 0..1 how far into the fog the hour is (0 = none)
-    int phase = 2;        // EPhase (da_season_keys.h) of the six-hour block: 0 snow, 1 sleet, 2 rain
+    int phase = 2;        // EPhase (da_season_keys.h) of the block of hours: 0 snow, 1 sleet, 2 rain
     bool thunder = false; // the hour's lightning (rain only)
-    bool glaze = false;   // freezing rain in the six-hour block
+    bool glaze = false;   // freezing rain in the block of hours
     u8 sky = da_sky_clear;
 };
 // day = the absolute game day (game seconds / 86400), D = the season day it belongs to.
@@ -78,10 +78,6 @@ void da_climate_hold(int drives);
 // The climate drives this level's weather: on, and the level is out under the sky (it has a snow field; an
 // underground level keeps its own indoor weather).
 bool da_climate_outdoors();
-// The weather manager (Lua) set the climate's sky on this level: the precipitation, its phase and the wind of the
-// climate replace the cycle's own. A level that keeps a weather of its own (a design fog) still takes what falls.
-void da_climate_set_sky_driven(bool driven);
-bool da_climate_sky_driven();
 // The game's climate seed (saved by the scripts with the game): another seed is another weather history.
 void da_climate_set_seed(u32 seed);
 u32 da_climate_seed();
@@ -96,6 +92,8 @@ bool da_climate_state_load(pcstr text);
 // (the rotten spring ice is weaker than its thickness).
 float da_climate_ice_thickness(float cover, bool flowing);
 float da_climate_ice_strength(float cover, bool flowing);
+// How rotten the thaw has made it: 0 as it froze, 1 all rotten.
+float da_climate_ice_rot(bool flowing);
 
 // xrEngine only: the climate of this frame (Frame/FrameSystems.cpp, after da_season_frame) and its console.
 void da_climate_frame();

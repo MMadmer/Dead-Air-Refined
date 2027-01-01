@@ -18,8 +18,7 @@
 #include "da_shrub_common.h"
 #include "da_tree_mesh_vs.h"
 
-// The share of the sites a tree wears that shrink past them, and how far the lone ones grow.
-#define TREE_BLOOM_THIN_EDGE	0.2f
+// How far the lone ones grow.
 #define TREE_BLOOM_FRUIT_GROW	1.5f
 #define TREE_BLOOM_CATKIN_GROW	2.2f
 
@@ -35,17 +34,13 @@ shrub_vtx	bloom_vertex	(uint vid, uint iid)
 	V.E.axis = a.w;
 	V.E.a = float(b.z & 0xFFFFu) / 65535.0f;
 	V.E.w = uint4(b.x, b.y, b.z >> 24, (b.z >> 16) & 0xFFu);
-	const uint id = b.w ^ (uint(V.I.seed) * 40503u);
+	const uint id = tree_mesh_site_id(b.w, V.I);
 	V.hash = shrub_u01(shrub_hash(id));
-	const float u = max(1.0f, tm_lod.y * exp(tm_lod.z * tree_mesh_z(item.y)));
-	const float whole = 1.0f / (u * u * (1.0f + TREE_BLOOM_THIN_EDGE / 3.0f));
-	const float order = shrub_u01(shrub_hash(id ^ 0x9e3779b9u));
-	const float worn = u <= 1.0f ? 1.0f : saturate((whole * (1.0f + TREE_BLOOM_THIN_EDGE) - order) / (whole * TREE_BLOOM_THIN_EDGE));
+	const float u = max(1.0f, tree_mesh_scale(item.y));
 	const float4 K1 = shrub_seas(V.I.species, 1);
 	const bool catkin = (V.E.w.z & 0xFFu) == 1u, lone = K1.z > K1.x && shrub_prof(V.I.species, 2).w < 2.5f;
-	// The fade into the billboard, as the leaves' (da_tree_mesh_leaf_vs.h).
-	const float stay = saturate((tree_mesh_fade(item.y) - 0.9f * V.hash) * 10.0f);
-	V.grow = min(u, catkin ? TREE_BLOOM_CATKIN_GROW : (lone ? TREE_BLOOM_FRUIT_GROW : 1e3f)) * worn * stay;
+	V.grow = min(u, catkin ? TREE_BLOOM_CATKIN_GROW : (lone ? TREE_BLOOM_FRUIT_GROW : 1e3f)) * tree_mesh_site_worn(u, id) *
+		tree_mesh_stay(item.y, V.hash);
 	V.valid = V.grow > 0.0f;
 	return V;
 }
@@ -56,5 +51,5 @@ void	bloom_sway	(inout float3 q, inout float3 n, inout float3 t, shrub_vtx V, fl
 }
 
 #define SHRUB_BLOOM_DRAW	TREE_MESH_DRAW
-#define SHRUB_BLOOM_SETUP	tree_mesh_setup(tree_draw);
+#define SHRUB_BLOOM_SETUP	tree_mesh_setup(tree_draw); tree_mesh_picked(vid, iid);
 #include "da_shrub_bloom_vs.h"

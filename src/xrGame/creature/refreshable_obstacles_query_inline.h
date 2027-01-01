@@ -12,12 +12,9 @@
 IC refreshable_obstacles_query::refreshable_obstacles_query() { m_last_update_time = 0; }
 IC const float& refreshable_obstacles_query::refresh_radius()
 {
-    static const float m_update_objects_radius = 2.f;
-    static const float m_large_update_objects_radius = 100.f;
-
-    if (Device.dwTimeGlobal < (m_update_objects_radius + m_large_update_check_time))
-        return (m_update_objects_radius);
+    if (Device.dwTimeGlobal < (g_movement_tuning->obstacles_near + g_movement_tuning->obstacles_far_after))
+        return (g_movement_tuning->obstacles_near);
 
     m_last_update_time = Device.dwTimeGlobal;
-    return (m_large_update_objects_radius);
+    return (g_movement_tuning->obstacles_far);
 }

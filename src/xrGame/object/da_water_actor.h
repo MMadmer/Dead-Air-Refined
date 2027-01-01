@@ -12,6 +12,7 @@
 // Everything here reads the level's baked water field, env::frame().water. A level without a field simply
 // reports no depth, which degrades to the behaviour before this work rather than to nothing.
 
+#include "xrCore/Tuning.h"
 #include "xrCore/xr_ini.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
@@ -24,47 +25,87 @@
 struct SDaWaterActorCfg
 {
     // ---- Wading. Depths are metres of water standing over the feet. ----
-    float ankle{0.12f}; // the wade state, the step splash and the dose all start here
-    float wade_full{1.30f}; // depth at which the slow-down bottoms out
-    float wade_speed_min{0.40f}; // movement scale at wade_full and past it
-    float sprint_depth{0.45f}; // no sprinting deeper than this
-    float jump_depth{0.80f}; // no jumping deeper than this
+    float ankle; // the wade state, the step splash and the dose all start here
+    float wade_full; // depth at which the slow-down bottoms out
+    float wade_speed_min; // movement scale at wade_full and past it
+    float sprint_depth; // no sprinting deeper than this
+    float jump_depth; // no jumping deeper than this
 
     // ---- The pressure footprint of a moving leg (env::Water::Wake). ----
-    float wake_radius{0.10f}; // metres, the leg's own: the sim digs its Bernoulli trough here
-    float wake_strength{1.f}; // scale on that trough
+    float wake_radius; // metres, the leg's own: the sim digs its Bernoulli trough here
+    float wake_strength; // scale on that trough
 
     // ---- The discrete splash a footstep throws. ----
-    float step_splash_depth{0.05f};
-    shared_str ps_step{"hit_fx\\hit_water_00"};
+    float step_splash_depth;
+    shared_str ps_step;
 
     // ---- Breaking the surface: a jump into a pond, a body dropped into one. ----
-    float entry_speed_min{2.5f};
-    float entry_speed_max{11.f};
-    float entry_radius_min{1.f};
-    float entry_radius_max{3.2f};
-    shared_str ps_entry{"hit_fx\\effects\\hit_water_splash_01"};
-    shared_str ps_entry_big{"hit_fx\\effects\\hit_water_splash_02"};
+    float entry_speed_min;
+    float entry_speed_max;
+    float entry_radius_min;
+    float entry_radius_max;
+    shared_str ps_entry;
+    shared_str ps_entry_big;
 
     // ---- Landing damage through water (CPHMovementControl::UpdateCollisionDamage). ----
-    float fall_water_shallow{0.9f}; // metres the legs reach the bottom through: no cushion
-    float fall_water_stop_length{3.5f}; // metres of water past that per e-fold of landing speed
-    float fall_water_surface_impact{0.7f}; // share of the entry speed the surface hits back with
+    float fall_water_shallow; // metres the legs reach the bottom through: no cushion
+    float fall_water_stop_length; // metres of water past that per e-fold of landing speed
+    float fall_water_surface_impact; // share of the entry speed the surface hits back with
 
     // ---- The dose from an injurious liquid: the binary tick becomes a depth and a motion. ----
-    float rad_depth_ref{1.0f}; // depth at which the material's own rate is reached
-    float rad_depth_floor{0.20f}; // share of that rate when barely in it
-    float rad_move_bonus{0.50f}; // extra share at rad_move_speed - stirring it up costs more
-    float rad_move_speed{3.0f};
+    float rad_depth_ref; // depth at which the material's own rate is reached
+    float rad_depth_floor; // share of that rate when barely in it
+    float rad_move_bonus; // extra share at rad_move_speed - stirring it up costs more
+    float rad_move_speed;
 
     // ---- The visor's droplets after the eye comes back out. ----
-    float drops_rise{2.5f}; // per second while the eye is under
-    float drops_fall{0.25f}; // per second once it is out
+    float drops_rise; // per second while the eye is under
+    float drops_fall; // per second once it is out
 };
+
+// configs\engine\wading.ltx
+struct Wading
+{
+    SDaWaterActorCfg silent; // what [water_actor] does not say
+    float ice_from, over_the_head, splash_again_after, splash_same_place;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(silent.ankle, "ankle");
+        in(silent.wade_full, "wade_full");
+        in(silent.wade_speed_min, "wade_speed_min");
+        in(silent.sprint_depth, "sprint_depth");
+        in(silent.jump_depth, "jump_depth");
+        in(silent.wake_radius, "wake_radius");
+        in(silent.wake_strength, "wake_strength");
+        in(silent.step_splash_depth, "step_splash_depth");
+        in(silent.ps_step, "ps_step");
+        in(silent.entry_speed_min, "entry_speed_min");
+        in(silent.entry_speed_max, "entry_speed_max");
+        in(silent.entry_radius_min, "entry_radius_min");
+        in(silent.entry_radius_max, "entry_radius_max");
+        in(silent.ps_entry, "ps_entry");
+        in(silent.ps_entry_big, "ps_entry_big");
+        in(silent.fall_water_shallow, "fall_water_shallow");
+        in(silent.fall_water_stop_length, "fall_water_stop_length");
+        in(silent.fall_water_surface_impact, "fall_water_surface_impact");
+        in(silent.rad_depth_ref, "rad_depth_ref");
+        in(silent.rad_depth_floor, "rad_depth_floor");
+        in(silent.rad_move_bonus, "rad_move_bonus");
+        in(silent.rad_move_speed, "rad_move_speed");
+        in(silent.drops_rise, "drops_rise");
+        in(silent.drops_fall, "drops_fall");
+        in(ice_from, "ice_from");
+        in(over_the_head, "over_the_head");
+        in(splash_again_after, "splash_again_after");
+        in(splash_same_place, "splash_same_place");
+    }
+};
+inline const Tuning::Table<Wading> g_wading{"engine_wading"};
 
 inline const SDaWaterActorCfg& da_water_actor_cfg()
 {
-    static SDaWaterActorCfg cfg;
+    static SDaWaterActorCfg cfg = g_wading->silent;
     static bool loaded = false;
     if (!loaded)
     {
@@ -108,9 +149,6 @@ inline const SDaWaterActorCfg& da_water_actor_cfg()
                 cfg.drops_fall = rf("drops_fall", cfg.drops_fall);
             }
         }
-        // The defaults above are shipping values, not placeholders: wading, water footsteps
-        // and the water-cushioned landing cost nothing and are unconditional (DESIGN2 section 7),
-        // so a missing section must not disable them.
         clamp(cfg.wade_speed_min, 0.05f, 1.f);
         cfg.fall_water_shallow = _max(cfg.fall_water_shallow, 0.f);
         cfg.fall_water_stop_length = _max(cfg.fall_water_stop_length, 0.1f);
@@ -132,10 +170,10 @@ inline float da_water_over(const Fvector& feet, float& surface, env::WaterProbe&
     if (!water.Valid() || !water.ColumnAt(feet, surface, bed, &probe))
         return 0.f;
     const float depth = surface - feet.y;
-    return depth < 0.12f && da_ice_holds({feet.x, surface, feet.z}) ? 0.f : depth;
+    return depth < g_wading->ice_from && da_ice_holds({feet.x, surface, feet.z}) ? 0.f : depth;
 }
 
-// One splash per spot per quarter second. A body sliding into water fires a contact every
+// One splash per spot for a moment. A body sliding into water fires a contact every
 // physics step and both feet land inside the same puddle; env::Water::Ring folds its
 // rings exactly this way, and the particle has to be folded with them or a single entry
 // spawns a dozen systems.
@@ -148,7 +186,8 @@ inline void da_water_splash(const Fvector& pos, const shared_str& ps_name)
     // The statics outlive the level; fTimeGlobal does not. A negative delta means the clock
     // restarted under us, i.e. a new level - not a repeat of the splash we folded last time.
     const float since = now - last_time;
-    if (last_time > 0.f && since >= 0.f && since < 0.25f && last_pos.distance_to_sqr(pos) < 0.35f * 0.35f)
+    if (last_time > 0.f && since >= 0.f && since < g_wading->splash_again_after &&
+        last_pos.distance_to_sqr(pos) < _sqr(g_wading->splash_same_place))
         return;
     last_pos = pos;
     last_time = now;

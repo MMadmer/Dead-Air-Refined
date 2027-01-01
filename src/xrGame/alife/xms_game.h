@@ -70,6 +70,10 @@ void OnSnapshotLoaded(const SaveExtensionContainer::ChunkList& chunks);
 // be inherited from the previous session.
 void SyncModesFromNewGameOptions();
 
+// Another set of modes in the middle of a game (xms.set_modes, the console): the engine keeps the set, and the
+// flags the scripts of the game and of mods read (enable_<x>_mode, IsSurvivalMode and its like) follow it.
+void ChangeModes(pcstr csv);
+
 // Objects skipped by the save loader because their module/section is gone.
 u32 SkippedObjectCount();
 void ResetSkippedObjects();

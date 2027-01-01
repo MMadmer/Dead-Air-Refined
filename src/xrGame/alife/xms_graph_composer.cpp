@@ -14,6 +14,7 @@
 #include "xrXms/xms_core.h"
 #include "xrXms/xms_names.h"
 #include "xrCore/Threading/ParallelFor.hpp"
+#include "xrCore/Tuning.h"
 #include "xrAICore/Navigation/game_graph.h"
 #include "Common/LevelStructure.hpp"
 
@@ -72,9 +73,22 @@ static_assert(sizeof(RawEdge) == 6, "game edge layout drifted");
 static_assert(sizeof(RawLevelPoint) == 20, "level point layout drifted");
 static_assert(sizeof(RawAiHeader) == 56, "level.ai header layout drifted");
 
-constexpr float kSampleGrid = 32.f;     // meters between sampled game vertices
-constexpr u32 kMaxSamplesPerLevel = 240;
-constexpr u32 kNeighbourLinks = 4;
+// configs\engine\module_graph.ltx
+struct ModuleGraph
+{
+    float cell, away, away_step;
+    u32 points_most, links;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(cell, "cell", 1, 100000);
+        in(points_most, "points_most", 1, 65534);
+        in(links, "links", 1, 254);
+        in(away, "away");
+        in(away_step, "away_step");
+    }
+};
+const Tuning::Table<ModuleGraph> g_module_graph{"engine_module_graph"};
 
 // per-version node layout: size + packed position offsets
 struct AiNodeLayout
@@ -182,16 +196,17 @@ bool load_ai_nodes(pcstr path, RawAiHeader& header, xr_vector<AiNodePos>& nodes,
 // thin the node cloud to a sparse, well-spread game-vertex sample set
 void sample_vertices(const xr_vector<AiNodePos>& nodes, xr_vector<AiNodePos>& out)
 {
+    const float cell = g_module_graph->cell;
     xr_map<std::pair<s32, s32>, AiNodePos> buckets;
     for (const AiNodePos& node : nodes)
     {
-        const auto key = std::make_pair(s32(node.world.x / kSampleGrid), s32(node.world.z / kSampleGrid));
+        const auto key = std::make_pair(s32(node.world.x / cell), s32(node.world.z / cell));
         buckets.emplace(key, node); // first node of the bucket wins - deterministic
     }
     for (const auto& [_, node] : buckets)
     {
         out.emplace_back(node);
-        if (out.size() >= kMaxSamplesPerLevel)
+        if (out.size() >= g_module_graph->points_most)
             break;
     }
 }
@@ -362,7 +377,7 @@ bool XmsGame::ComposeGameGraph(IReader& base_chunk, xr_vector<u8>& composed)
     const RawVertex* base_vertices = reinterpret_cast<const RawVertex*>(vertex_base);
 
     xr_vector<DecodedVertex> vertices;
-    vertices.reserve(base_vertex_count + candidates.size() * kMaxSamplesPerLevel);
+    vertices.reserve(base_vertex_count + candidates.size() * g_module_graph->points_most);
     for (u32 i = 0; i < base_vertex_count; ++i)
     {
         const RawVertex& raw = base_vertices[i];
@@ -433,7 +448,7 @@ bool XmsGame::ComposeGameGraph(IReader& base_chunk, xr_vector<u8>& composed)
         if (!XMS::LevelId(candidate.name.c_str(), level.id))
             continue;
         // far offset keeps global points of module levels away from the base map
-        level.offset.set(10000.f + 2000.f * float(ordinal), 0.f, 10000.f);
+        level.offset.set(g_module_graph->away + g_module_graph->away_step * float(ordinal), 0.f, g_module_graph->away);
         ++ordinal;
 
         sample_vertices(all_nodes, level.samples);
@@ -465,8 +480,8 @@ bool XmsGame::ComposeGameGraph(IReader& base_chunk, xr_vector<u8>& composed)
             }
             std::sort(vertex.edges.begin(), vertex.edges.end(),
                 [](const RawEdge& a, const RawEdge& b) { return a.distance < b.distance; });
-            if (vertex.edges.size() > kNeighbourLinks)
-                vertex.edges.resize(kNeighbourLinks);
+            if (vertex.edges.size() > g_module_graph->links)
+                vertex.edges.resize(g_module_graph->links);
             vertices.emplace_back(std::move(vertex));
         }
 

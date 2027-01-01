@@ -1,0 +1,54 @@
+; What a module adds to a level by its overlay.things: what a thing is where its block is silent, and how far what the
+; block says may go. A pair is the least and the most.
+
+; The box of a fog, of what it flows around and of a sound environment.
+[engine_module_box]
+size = 0.01, 4000             ; metres, of a side
+
+[engine_module_sound]
+volume = 0, 4
+frequency = 0.1, 4            ; times the speed it was recorded at
+
+[engine_module_light]
+direction = 0, -1, 0          ; of a light that names none; a vector of length 1
+range = 8                     ; metres, of a light that names none
+range_limits = 0.1, 200       ; metres
+cone = 1.5                    ; radians: the whole angle of a spot that names none
+cone_limits = 0.05, 3.1       ; radians
+fire_size = 0.6               ; metres across the bed of a fire that names none
+fire_size_limits = 0.1, 5     ; metres
+colour_limits = 0, 16         ; of each of red, green and blue
+
+; A place with an air and a light of its own.
+[engine_module_surroundings]
+radius = 10                   ; metres, of one that names none
+radius_limits = 0.1, 10000    ; metres
+
+[engine_module_glow]
+radius = 0.5                  ; of one that names none: metres, or the share below
+radius_limits = 0.01, 50      ; metres
+fixed_limits = 0.001, 1       ; of half the height of the screen, of one that is as large from everywhere
+colour_limits = 0, 4          ; of each of red, green and blue
+
+; A fog that flows is a simulation of its own, every frame.
+[engine_module_fog]
+fogs = 16                     ; of one module in one level, at most
+occluders = 16                ; boxes one of them flows around, at most
+emitters = 64                 ; of its profile, at most: one with more is refused
+
+[engine_module_model]
+scale = 0.01, 100
+speed = 0, 10                 ; times the speed of its motion
+
+[engine_module_camera]
+fov = 55                      ; degrees from the top to the bottom, of one that names none
+fov_limits = 5, 140           ; degrees
+
+; Snow that is trodden down.
+[engine_module_trodden]
+radius = 0.3, 50              ; metres
+longest = 4000                ; metres: a longer path is no path of a level
+
+; A way over the map the creatures walk by that is no step to the next place of it.
+[engine_module_link]
+cost = 0.1, 1000              ; metres of walking it is worth

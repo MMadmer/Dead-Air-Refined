@@ -23,12 +23,13 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/VoxelTerrain.h"
 #include "xrCDB/Frustum.h"
+#include "xrCore/Tuning.h"
 
 #include <bit>
 
 namespace xray::render
 {
-float ps_r__voxel_detail = 1.f;
+float ps_r__voxel_detail{};
 
 namespace
 {
@@ -37,13 +38,19 @@ using da_veg::GpuBuffer;
 // A vertex (xrVoxel.h vox_vertex) and a draw's arguments, in words.
 constexpr u32 kVertex = sizeof(vox_vertex);
 constexpr u32 kArgWords = 5;
-// What a frame takes in of new meshes while the game runs.
-constexpr u64 kUploadBytes = 4ull << 20;
 // The mips of the map of the materials: a texel of the last covers 64 columns.
 constexpr u32 kIdMips = 7;
 // The view, the sun's cascades, the rain's map, the frame's local lights.
 constexpr u32 kView = 0, kCascade = 1, kRain = kCascade + R__NUM_SUN_CASCADES, kLights = kRain + 1, kPasses = kLights + 1;
 constexpr u32 kNone = u32(-1);
+
+struct VoxelTerrainWork
+{
+    u32 new_meshes; // megabytes a frame
+
+    void Read(const Tuning::Section& in) { in(new_meshes, "new_meshes", 1); }
+};
+const Tuning::Table<VoxelTerrainWork> g_voxel_terrain_work{"engine_voxel_terrain"};
 
 // A draw's record (r3\da_voxel_vs.h).
 struct DrawRecord
@@ -555,7 +562,7 @@ void stream_frame(CBackend& cmd, bool wait)
     g.eye = Device.vCameraPosition;
     const float eye[3] = {g.eye.x, g.eye.y, g.eye.z};
     vox_frame f;
-    vox_stream_update(g.stream, eye, kUploadBytes, wait, &f);
+    vox_stream_update(g.stream, eye, u64(g_voxel_terrain_work->new_meshes) << 20, wait, &f);
     for (u32 i = 0; i < f.freed_count; ++i)
         drop_chunk(f.freed[i]);
     for (u32 i = 0; i < f.upload_count; ++i)

@@ -56,7 +56,7 @@ CPatrolPoint& CPatrolPoint::load_raw(
     if (level_graph && level_graph->valid_vertex_position(m_position))
     {
         Fvector position = m_position;
-        position.y += .15f;
+        position.y += LevelGraph::g_node_rules->patrol_lift;
         m_level_vertex_id = level_graph->vertex_id(position);
     }
     else

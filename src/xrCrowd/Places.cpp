@@ -3,6 +3,8 @@
 #include "stdafx.h"
 #include "Places.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 
 namespace crowd
@@ -13,6 +15,15 @@ namespace
 constexpr u64 held(const u32 turn, const u32 until) { return u64(turn) << 32 | until; }
 constexpr u32 turn_of(const u64 holding) { return u32(holding >> 32); }
 constexpr u32 until_of(const u64 holding) { return u32(holding); }
+
+// configs\engine\crowds.ltx
+struct PlaceRules
+{
+    u32 lease; // milliseconds
+
+    void Read(const Tuning::Section& in) { in(lease, "lease", 1); }
+};
+const Tuning::Table<PlaceRules> g_places{"engine_crowds_places"};
 } // namespace
 
 u32 Places::add(const Place& place)
@@ -91,7 +102,7 @@ u32 Places::take(const u32 kind, const Fvector& position, const float radius) co
             return 0;
         u64 free = nearest->holding.load(std::memory_order_relaxed);
         const u32 turn = turn_of(free) + 1;
-        if (until_of(free) <= m_clock && nearest->holding.compare_exchange_strong(free, held(turn, m_clock + lease)))
+        if (until_of(free) <= m_clock && nearest->holding.compare_exchange_strong(free, held(turn, m_clock + g_places->lease)))
             return number_of(turn, its_slot);
     }
     return 0;
@@ -112,7 +123,7 @@ const Places::Place* Places::hold(const u32 ticket) const
         return nullptr;
     // Late, but nobody has come in between: it is his still.
     u64 was = spot->holding.load(std::memory_order_relaxed);
-    const u64 now = held(turn_of(was), m_clock + lease);
+    const u64 now = held(turn_of(was), m_clock + g_places->lease);
     return until_of(was) && spot->holding.compare_exchange_strong(was, now) ? &spot->place : nullptr;
 }
 

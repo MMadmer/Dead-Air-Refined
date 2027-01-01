@@ -3,6 +3,22 @@
 
 namespace xray::render
 {
+namespace
+{
+// configs\engine\surface_textures.ltx.
+struct TexturesOfRain
+{
+    shared_str ripples, runs;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(ripples, "ripples");
+        in(runs, "runs");
+    }
+};
+const Tuning::Table<TexturesOfRain> g_textures_of_rain{"engine_surface_textures_rain"};
+} // namespace
+
 void CBlender_rain::Compile(CBlender_Compile& C)
 {
     IBlender::Compile(C);
@@ -32,9 +48,9 @@ void CBlender_rain::Compile(CBlender_Compile& C)
 
         //		C.r_Texture		("s_water",	"water\\water_water");
 
-        C.r_Texture("s_water", "water\\water_SBumpVolume");
+        C.r_Texture("s_water", g_textures_of_rain->ripples);
         // C.r_Texture		("s_waterFall",	"water\\water_normal");
-        C.r_Texture("s_waterFall", "water\\water_flowing_nmap");
+        C.r_Texture("s_waterFall", g_textures_of_rain->runs);
         // The puddle mask the terrain G-buffer draws (da_puddles.h), for the standing water on the
         // ground: its fill map and the ripple field, bound under the names that pass uses.
         C.r_Texture("s_puddle_fill", r2_RT_puddle_fill);

@@ -7,13 +7,37 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "object/GameObject.h"
 #include "object/ParticlesPlayer.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\whirlwind.ltx
+struct Whirlwind
+{
+    float held_within, lost_beyond, spins;
+    float nearest, nearest_throw, tears_within, tearing_throw, piece_throw;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(held_within, "held_within");
+        in(lost_beyond, "lost_beyond");
+        in(spins, "spins");
+        in(nearest, "nearest");
+        in(nearest_throw, "nearest_throw");
+        in(tears_within, "tears_within");
+        in(tearing_throw, "tearing_throw");
+        in(piece_throw, "piece_throw");
+    }
+};
+const Tuning::Table<Whirlwind> g_whirlwind{"engine_whirlwind"};
+} // namespace
 
 CTeleWhirlwind::CTeleWhirlwind()
 {
     m_owner_object = nullptr;
     m_center.set(0.f, 0.f, 0.f);
-    m_keep_radius = 1.f;
-    m_throw_power = 100.f;
+    m_keep_radius = g_whirlwind->held_within;
+    m_throw_power = 0.f;
 }
 
 CTelekineticObject* CTeleWhirlwind::activate(
@@ -91,7 +115,7 @@ bool CTeleWhirlwindObject::init(CTelekinesis* tele, CPhysicsShellHolder* obj, fl
     if (obj->PPhysicsShell())
     {
         obj->PPhysicsShell()->SetAirResistance(0.f, 0.f);
-        obj->m_pPhysicsShell->set_ApplyByGravity(TRUE);
+        set_weight(true);
     }
 
     if (object->ph_destroyable() && object->ph_destroyable()->CanDestroy())
@@ -114,10 +138,10 @@ void CTeleWhirlwindObject::release()
     dir_inv.sub(object->Position(), m_telekinesis->Center());
     float magnitude = dir_inv.magnitude();
 
-    object->m_pPhysicsShell->set_ApplyByGravity(TRUE);
+    set_weight(true);
     /////////////////////////////////////
     float impulse = 0.f;
-    if (magnitude > 0.2f)
+    if (magnitude > g_whirlwind->nearest)
     {
         dir_inv.mul(1.f / magnitude);
         impulse = throw_power / magnitude / magnitude;
@@ -125,13 +149,13 @@ void CTeleWhirlwindObject::release()
     else
     {
         dir_inv.random_dir();
-        impulse = throw_power * 100.f;
+        impulse = throw_power * g_whirlwind->nearest_throw;
     }
     /////////////////////////////////////////////////
     bool b_destroyed = false;
-    if (magnitude < 2.f * object->Radius())
+    if (magnitude < g_whirlwind->tears_within * object->Radius())
     {
-        b_destroyed = destroy_object(dir_inv, throw_power * 100.f);
+        b_destroyed = destroy_object(dir_inv, throw_power * g_whirlwind->tearing_throw);
     }
 
     if (!b_destroyed)
@@ -149,7 +173,7 @@ bool CTeleWhirlwindObject::destroy_object(const Fvector dir, float val)
 
         m_telekinesis->reserve_impact(D->m_destroyed_obj_visual_names.size());
         for ([[maybe_unused]] const auto& i : D->m_destroyed_obj_visual_names)
-            m_telekinesis->add_impact(dir, val * 10.f);;
+            m_telekinesis->add_impact(dir, val * g_whirlwind->piece_throw);
 
         CParticlesPlayer* PP = smart_cast<CParticlesPlayer*>(object);
         if (PP)
@@ -172,7 +196,7 @@ void CTeleWhirlwindObject::raise(float step)
     else
     {
         p->SetAirResistance(0.f, 0.f);
-        p->set_ApplyByGravity(TRUE);
+        set_weight(true);
     }
     u16 element_number = p->get_ElementsNumber();
     Fvector center = m_telekinesis->Center();
@@ -278,7 +302,7 @@ void CTeleWhirlwindObject::keep()
     else
     {
         p->SetAirResistance(0.f, 0.f);
-        p->set_ApplyByGravity(FALSE);
+        set_weight(false);
     }
 
     u16 element_number = p->get_ElementsNumber();
@@ -302,17 +326,17 @@ void CTeleWhirlwindObject::keep()
         }
     }
 
-    maxE->setTorque(Fvector().set(0, 500.f, 0));
+    maxE->setTorque(Fvector().set(0, g_whirlwind->spins, 0));
 
     Fvector dist;
     dist.sub(center, maxE->mass_Center());
-    if (dist.magnitude() > m_telekinesis->keep_radius() * 1.5f)
+    if (dist.magnitude() > m_telekinesis->keep_radius() * g_whirlwind->lost_beyond)
     {
         p->setTorque(Fvector().set(0, 0, 0));
         p->setForce(Fvector().set(0, 0, 0));
         p->set_LinearVel(Fvector().set(0, 0, 0));
         p->set_AngularVel(Fvector().set(0, 0, 0));
-        p->set_ApplyByGravity(TRUE);
+        set_weight(true);
         switch_state(TS_Raise);
     }
 }

@@ -4,119 +4,8 @@
 ; particles, no bullet-hole decal), the particle names are the game's own hit_fx set.
 
 [water_impact]
-; whose material pair a bullet hit in a puddle should play
-material                = materials\water
-; puddle mask threshold (0..1) for "this landed in water"
-mask_threshold          = 0.22
-; bullet ring ripple radius, metres
-ring_radius_bullet      = 1.4
-
-; explosion response
-ring_radius_scale       = 0.9   ; ring reach as a share of blast_r
-drain_radius_scale      = 0.55  ; dried-out spot as a share of blast_r
-drain_radius_min        = 1.5
-drain_radius_max        = 4.0
-; depth = mask * wetness at the epicentre decides how much water there IS to throw:
-; a deep puddle gives the full fountain, a shallow film only the big splash
-deep_threshold          = 0.45
-mid_threshold           = 0.20
-ps_fountain             = amik\hit_fx\hit_water_splash_00
-ps_hit_big              = hit_fx\effects\hit_water_hit_big
-ps_distort_big          = hit_fx\effects\hit_water_hit_distort_big
-ps_hit                  = hit_fx\effects\hit_water_hit
-; Flat sprites the stock hit set lays ON the water: the white ring texture of hit_water_hit
-; (pfx_water_wave, grows to metres) and the distortion discs. Each is an expanding ring with a
-; lifetime - exactly what the ripple field is now - so they are skipped wherever they would
-; play (a bullet's material pair, a step, a blast). The sprays around them are not listed and
-; play as before. Comma-separated effect names; the skip itself is the engine's.
+; The amounts stand in [engine_water_response] of configs\engine\water_response.ltx. A line of a module with the same key goes before them.
 suppress_effects        = hit_fx\effects\hit_water_hit_distort, hit_fx\effects\hit_water_hit_distort_big, amik\hit_fx\hit_water_hit_distort, hit_fx\effects\hit_water_hit, hit_fx\effects\hit_water_hit_big
-
-; rings from feet and bodies (step_manager.cpp, physics_game.cpp). A liquid material (open
-; water: a lake, a river) counts as water for every response in this section, as does a
-; puddle; only the drain is puddle-only - a lake does not dry out.
-ring_radius_step        = 1.6   ; a footstep's ring, metres (the front runs ~0.9 m/s)
-ring_radius_object_min  = 0.7   ; a body's ring at the threshold impact...
-ring_radius_object_max  = 2.4   ; ...and at ring_object_velocity
-ring_object_threshold   = 1.5   ; impact measure (speed x sqrt(mass)) below which a body makes no ring
-ring_object_velocity    = 12.0  ; impact measure of the largest ring
-ring_distance           = 45    ; metres from the camera past which feet and bodies skip the ring
-
-; ============================================================================================
-; Optical profiles of the water itself (engine: env::Water, shader:
-; da_water_common.h). These are inherent optical properties, not a tint: the shader runs
-; Beer-Lambert over the path the light actually crossed, so the colour SHIFTS with depth
-; instead of just darkening, and the same profile reads clear in the shallows and opaque in
-; the middle of the pond without anyone authoring either.
-;
-;   sigma_t - beam extinction per metre, linear sRGB. Red goes first in every natural water;
-;             what separates a lake from a bog is how fast green and blue follow it.
-;   body_r  - irradiance reflectance of the water column: what the body glows back with when
-;             the sky lights it. This is the colour people think of as "the water's colour".
-;   scum    - floating film coverage 0..1: duckweed, algae, peat foam. Damps the capillary
-;             ripple the way an oil slick does (Cox & Munk's own "slick" fit), so a scummed
-;             pool loses its glitter and goes matte.
-;   fetch_max - how much open water the wind really gets to work over, metres (5..500). The
-;             engine measures the fetch off the water body's footprint, and a marsh's footprint
-;             is a lattice of reed islands: half a kilometre by the box, tens of metres by the
-;             water. The fetch is most of what sets the wave length, so this is the key that
-;             takes the slow swell off standing water.
-;   wave_damp - 0..1, a factor on the slope variance of everything the wind raises: waves,
-;             the detail ripple and the glitter alike. Vegetation and a dead backwater take
-;             the energy out of a sea the fetch would still allow.
-;
-; The numbers are pure water plus CDOM at S = 0.017, tripton and particle scattering. Retune
-; them freely - nothing in the engine hardcodes a profile name, the mapping below is the only
-; place names are bound.
-; ============================================================================================
-
-; A mountain lake or a running stream: red is gone by a couple of metres, green and blue carry.
-[water_profile_clear]
-sigma_t = 0.35, 0.09, 0.15
-body_r  = 0.004, 0.013, 0.012
-scum    = 0.00
-fetch_max = 500
-wave_damp = 1.00
-
-; The default Zone pond: mildly turbid standing water, blue already dying at a metre.
-[water_profile_pond]
-sigma_t = 0.30, 0.24, 0.87
-body_r  = 0.018, 0.029, 0.012
-scum    = 0.05
-fetch_max = 300
-wave_damp = 0.85
-
-; Peat-stained marsh. CDOM eats blue outright, which is exactly why bog water reads brown.
-[water_profile_swamp]
-sigma_t = 0.44, 1.05, 5.24
-body_r  = 0.014, 0.010, 0.003
-scum    = 0.35
-fetch_max = 40
-wave_damp = 0.35
-
-; A black pool: nothing comes back out of it, and the surface is all you ever see.
-[water_profile_bog]
-sigma_t = 0.81, 2.81, 15.3
-body_r  = 0.005, 0.002, 0.001
-scum    = 0.55
-fetch_max = 20
-wave_damp = 0.20
-
-; Silt-laden flood water. High extinction AND high reflectance - it is bright and opaque at
-; once, the way a churned-up puddle is.
-[water_profile_muddy]
-sigma_t = 0.53, 0.77, 2.31
-body_r  = 0.065, 0.059, 0.024
-scum    = 0.10
-fetch_max = 300
-wave_damp = 0.90
-
-; Green standing pool: the algae both absorb outside their band and scatter back inside it.
-[water_profile_algae]
-sigma_t = 0.37, 0.44, 1.55
-body_r  = 0.036, 0.041, 0.015
-scum    = 0.50
-fetch_max = 60
-wave_damp = 0.45
 
 ; ============================================================================================
 ; Which profile each level's water reads. A level may carry two water materials at once (the
@@ -129,8 +18,8 @@ wave_damp = 0.45
 ; least drains. Slot B is what effects\waterstuden and effects\waterryaska read, and both of
 ; those materials mean the same thing in the level data: water that just sits there, with a lid
 ; of duckweed on it ("ryaska" IS duckweed). So slot B should always be the stiller, greener,
-; deader of the pair - it is never the clearer one. Names are the suffix of the sections above,
-; so "swamp" means [water_profile_swamp]. An unlisted level falls back to "default" below.
+; deader of the pair - it is never the clearer one. Names are those of [engine_water_material_<name>]
+; of configs\engine\water.ltx; a module adds or changes one by a section [water_profile_<name>] here. An unlisted level falls back to "default" below.
 ;
 ; Binding is data, not code: the engine never looks for a level by name, it only reads this
 ; table. An entry for a level with no liquid collision is simply never used - the water body
@@ -190,51 +79,7 @@ labx8                  = bog, muddy
 ; ============================================================================================
 
 [water_actor]
-; --- wading ---
-ankle                   = 0.12  ; the wade state, the step splash and the dose all start here
-wade_full               = 1.30  ; depth at which the slow-down bottoms out
-wade_speed_min          = 0.40  ; movement scale at wade_full and past it
-sprint_depth            = 0.45  ; no sprinting deeper than this
-jump_depth              = 0.80  ; no jumping deeper than this
-
-; --- the pressure footprint of a moving leg (fed into the ripple field every frame, per foot) ---
-; The sim digs the Bernoulli trough the foot's own speed sets (v^2 / 2g, five centimetres at a
-; metre a second) inside this radius and lets it travel with the foot: the bow wave, the V of
-; the wake and the ring a foot leaves when it stops all come out of the solver from that.
-wake_radius             = 0.10  ; metres, the leg's own
-wake_strength           = 1.0   ; scale on the trough
-
-; --- the discrete splash a footstep throws, where the material pair cannot throw one itself ---
-step_splash_depth       = 0.05
-ps_step                 = hit_fx\hit_water_00
-
-; --- breaking the surface: a jump into a pond, a body dropped into one ---
-entry_speed_min         = 2.5   ; downward speed (m/s) below which nothing is spawned
-entry_speed_max         = 11.0  ; downward speed of the largest entry
-entry_radius_min        = 1.0
-entry_radius_max        = 3.2
-ps_entry                = hit_fx\effects\hit_water_splash_01
-ps_entry_big            = hit_fx\effects\hit_water_splash_02
-
-; --- landing damage through water: the ground under it still stops the body, the water only slows it ---
-; The column is the whole depth over the feet at the landing point, deep water included. The
-; contact speed the stock damage and the landing roll read becomes
-;   max(v * exp(-max(depth - fall_water_shallow, 0) / fall_water_stop_length),
-;       entry_speed * fall_water_surface_impact)
-; never more than v. Replaces fall_safe_depth, which made knee-deep water take any fall whole.
-fall_water_shallow        = 0.9   ; metres the legs reach the bottom through (hip height): no cushion
-fall_water_stop_length    = 3.5   ; metres per e-fold of speed past that: 2m/(rho*Cd*A), 90 kg feet first, Cd*A ~ 0.05 m2
-fall_water_surface_impact = 0.7   ; share of the entry speed the surface hits back with (a 23 m drop, lethal on land, into 5 m of lake: 33 %)
-
-; --- the dose an injurious liquid delivers: a depth and a motion, not a binary tick ---
-rad_depth_ref           = 1.0   ; depth at which the material's own rate is reached
-rad_depth_floor         = 0.20  ; share of that rate when barely in it
-rad_move_bonus          = 0.50  ; extra share at rad_move_speed - stirring it up costs more
-rad_move_speed          = 3.0
-
-; --- the visor's droplets once the eye comes back out ---
-drops_rise              = 2.5   ; per second while the eye is under
-drops_fall              = 0.25  ; per second once it is out
+; The amounts stand in [engine_wading] of configs\engine\wading.ltx. A line of a module with the same key goes before them.
 
 ; What a foot in the season's snow (2 cm and deeper) is heard by: a copy of the source material with these steps, by the
 ; material of the creature. A creature without a line walks as on the source.
@@ -251,19 +96,10 @@ creatures\human        = dead_air_x64\snow\step_human_1, dead_air_x64\snow\step_
 ; a man and gives way after a while (sooner the thinner and the faster he moves; a landing at once). Rotten spring
 ; ice carries half its thickness.
 [ice]
-material           = materials\ice
-source             = materials\flooring_tile
-bullet_material    = objects\bullet
+; The amounts stand in [engine_ice_underfoot] of configs\engine\weak_ice.ltx. A line of a module with the same key goes
+; before them.
 friction           = 0.45
 shoot_factor       = 0.0
-safe               = 0.07
-hold               = 0.03
-crack_min          = 0.25
-crack_max          = 4.0
-hole_radius        = 0.9
-trail_radius       = 0.6
-bullet_radius      = 0.06
-refreeze_hours     = 8
 bullet_sounds      = dead_air_x64\ice\bullet_1, dead_air_x64\ice\bullet_2, dead_air_x64\ice\bullet_3, dead_air_x64\ice\bullet_4
 bullet_particles   = hit_fx\effects\hit_dust_glass
 collide_sounds     = dead_air_x64\ice\knock_1, dead_air_x64\ice\knock_2, dead_air_x64\ice\knock_3

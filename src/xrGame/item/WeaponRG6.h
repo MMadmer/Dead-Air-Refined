@@ -17,7 +17,7 @@ public:
     void Load(LPCSTR section) override;
     pcstr shot_rule() const override { return "launch"; }
     // A press of the trigger launches one round.
-    int GetCurrentFireMode() override { return 1; }
+    int GetCurrentFireMode() const override { return 1; }
     void OnEvent(const GameEvent& event) override;
 
 protected:

@@ -18,7 +18,6 @@ class SoundEvent
 public:
     using Form = XMS::Assets::SoundEvent;
 
-    static constexpr u32 LAYERS = 8; // at once
     static constexpr u32 NONE = u32(-1);
 
     SoundEvent() = default;

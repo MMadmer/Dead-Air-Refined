@@ -1,0 +1,36 @@
+; The life of a pack at rest: how its members pass the time, sleep and sniff their way about. A kind of monster may have any
+; of the first section and of the motions in its own section; what stands here is for the one that is silent.
+
+[engine_pack_life]
+corpse_use_timeout = 5        ; seconds before a corpse is gone to again
+min_sleep_time = 5            ; seconds of sleep at least
+min_life_time = 10            ; seconds awake at least
+drive_out_time = 10           ; seconds a stranger has before he is driven out
+favourite_chance = 50         ; per cent, of a dig by day and a howl at night among the ways to pass the time
+move_dist = 5, 7              ; metres from the home, the least and the most of a stroll
+sniffed_at_least = 4          ; places in a row it sniffs at before it may walk on
+sniffs_more = 3               ; places more, rolled; this many is not reached
+night_begins = 21             ; the hour
+night_ends = 6                ; the hour, which is still night
+wakes_more = 10               ; the times min_life_time is added again before it sleeps, rolled; this many is not reached
+sleeps_more = 5               ; the times min_sleep_time is added again, rolled the same way
+
+; The motion of each scene of the pack.
+[engine_pack_life_motions]
+sniff_ahead = stand_idle_1                       ; it sniffs at what is before it
+sniff_up = stand_idle_smelling_up_0              ; it sniffs the air
+sniff_down = stand_idle_smelling_down_0          ; it sniffs the ground
+sniff_around = stand_idle_smelling_look_around_0 ; it sniffs and looks about
+dig = stand_idle_dig_ground_0                    ; it digs
+howl = stand_idle_howl_0                         ; it howls
+growl = stand_growl_idle_0                       ; it growls
+shake = stand_idle_shake_0                       ; it shakes itself
+sit_down = stand_sit_down_0                      ; it sits down
+sit = sit_idle_0                                 ; it sits
+sit_scratch = sit_idle_1                         ; it scratches itself, sitting
+sit_look_around = sit_idle_2                     ; it looks about, sitting
+stand_up = sit_stand_up_0                        ; it stands up
+lie_down = sit_lie_down_0                        ; it lies down from sitting
+sit_up = lie_to_sit_0                            ; it sits up from lying
+eat = stand_eat_0                                ; it eats
+bark = stand_threaten_0                          ; it barks

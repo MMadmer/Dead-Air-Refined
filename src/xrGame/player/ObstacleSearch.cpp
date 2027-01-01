@@ -6,17 +6,8 @@
 
 namespace
 {
-constexpr float half_width = 0.17f; // a little less than that of the body, which stands close to walls
-constexpr float body_heights[]{1.8f, 1.5f, 1.2f};
 constexpr float slab = 0.1f; // the front is looked at in slabs of this height
 constexpr float half_slab = 0.045f, half_thin = 0.02f, half_long = 0.05f;
-constexpr float opening = 0.9f; // the lowest a man gets through
-constexpr float opens_by = 0.35f; // over an edge the way is free so much farther than under it
-constexpr float upright_top = 0.75f; // of the normal: some forty degrees
-constexpr float steep_front = 0.85f; // of its height a front may lie back, no more
-constexpr float most_aslant = 0.87f; // radians from the look to the face
-constexpr float same_top = 0.2f; // the top goes on while it is no lower
-constexpr float walks_up = 0.35f; // metres the ground may rise from one place behind it to the next
 constexpr float skin = 0.03f;
 
 // Boxes by their places before the feet: to the right, up and along the way.
@@ -49,15 +40,16 @@ public:
     // How far from the feet something is met at that height.
     float Ahead(float height, float half_height, float range) const
     {
-        const float gone = Go({0.f, height, 0.f}, {half_width, half_height, half_long}, {0.f, 0.f, range});
+        const float gone = Go({0.f, height, 0.f}, {m_data.half_width, half_height, half_long}, {0.f, 0.f, range});
         return gone < range ? gone + half_long : flt_max;
     }
     // The highest a body stands there, if it stands at all.
     std::optional<Stance> Stands(float floor, float ahead) const
     {
+        const float half_width = m_data.half_width;
         for (const Stance stance : {Stance::Upright, Stance::Crouched, Stance::Low})
         {
-            const float half = (body_heights[u32(stance)] - 2.f * skin) * 0.5f;
+            const float half = (m_data.heights[u32(stance)] - 2.f * skin) * 0.5f;
             if (IsFree({0.f, floor + skin * 1.5f + half, ahead}, {half_width, half, half_width}))
                 return stance;
         }
@@ -67,6 +59,7 @@ public:
 private:
     Fmatrix m_frame;
     const ObstacleRoom& m_room;
+    const ObstacleSearchData& m_data{*g_obstacle_search};
 };
 
 struct Edge
@@ -77,8 +70,10 @@ struct Edge
 // The nearest edge with room over it.
 std::optional<Edge> find_edge(const View& view, const ObstacleSearch& search, pcstr& miss)
 {
+    const ObstacleSearchData& data = *g_obstacle_search;
+    const float opening = data.opening, opens_by = data.opens_by;
     constexpr float first = 0.25f;
-    constexpr u32 room_slabs = u32(opening / slab);
+    const u32 room_slabs = u32(opening / slab);
     constexpr u32 most_slabs = 48;
     float ahead[most_slabs];
     const float range = search.reach + opens_by;
@@ -96,7 +91,7 @@ std::optional<Edge> find_edge(const View& view, const ObstacleSearch& search, pc
         if (front > search.reach)
             continue;
         const u32 until = _min(over + room_slabs, count);
-        if (std::any_of(ahead + over, ahead + until, [front](float next) { return next < front + opens_by; }))
+        if (std::any_of(ahead + over, ahead + until, [front, opens_by](float next) { return next < front + opens_by; }))
         {
             miss = "a wall";
             continue;
@@ -106,13 +101,13 @@ std::optional<Edge> find_edge(const View& view, const ObstacleSearch& search, pc
         ObstacleFace face;
         const float down = slab * 2.5f;
         const auto let_down = [&](float ahead, ObstacleFace* met) {
-            return view.Go({0.f, height, ahead}, {half_width - 0.02f, half_thin, half_long}, {0.f, -down, 0.f}, met);
+            return view.Go({0.f, height, ahead}, {data.half_width - 0.02f, half_thin, half_long}, {0.f, -down, 0.f}, met);
         };
         const float gone = let_down(front + skin, &face);
         const Edge edge{0.f, height - gone - half_thin};
         // A pale and a ridge are held on to, what goes on rising is not.
-        constexpr float over_pale = 0.2f, no_higher = 0.03f;
-        if (gone >= down || (face.normal.y < upright_top && let_down(front + skin + over_pale, nullptr) < gone - no_higher))
+        if (gone >= down ||
+            (face.normal.y < data.level_top && let_down(front + skin + data.pale, nullptr) < gone - data.pale_falls))
         {
             miss = "no top to hold on to";
             continue;
@@ -130,7 +125,7 @@ std::optional<Edge> find_edge(const View& view, const ObstacleSearch& search, pc
         const float distance = _min(view.Ahead(edge.top - 0.06f, half_thin, range), front + opens_by);
         // A slope and a flight of stairs come nearer the lower one looks.
         const float low = _max(edge.top - 0.35f, 0.12f);
-        if (view.Ahead(low, half_thin, range) < distance - steep_front * (edge.top - low))
+        if (view.Ahead(low, half_thin, range) < distance - data.steep_front * (edge.top - low))
         {
             miss = "a slope";
             return {};
@@ -154,7 +149,8 @@ std::optional<Obstacle::Spot> Obstacle::Behind(float way) const
 
 bool ObstacleSearch::HasRoom(const BodyFrame& feet, Stance stance, const ObstacleRoom& room)
 {
-    const float low = same_top + skin, half = (body_heights[u32(stance)] - same_top - low) * 0.5f;
+    const float same_top = g_obstacle_search->same_top, half_width = g_obstacle_search->half_width;
+    const float low = same_top + skin, half = (g_obstacle_search->heights[u32(stance)] - same_top - low) * 0.5f;
     return View(feet, room).IsFree({0.f, low + half, 0.f}, {half_width, half, half_width});
 }
 
@@ -192,7 +188,7 @@ std::optional<Obstacle> ObstacleSearch::Find(const BodyFrame& feet, const Obstac
         // At a corner only one of them meets it.
         const float turn = left < range && right < range ? std::atan((left - right) / (2.f * aside)) :
                                                            std::atan2(-face.normal.x, -face.normal.z);
-        if (_abs(turn) > most_aslant)
+        if (_abs(turn) > g_obstacle_search->across_most)
         {
             miss = "aslant";
             return {};
@@ -215,9 +211,12 @@ std::optional<Obstacle> ObstacleSearch::Find(const BodyFrame& feet, const Obstac
     found.distance = edge->distance;
     found.top = edge->top;
     const float near_edge = edge->distance, top = edge->top;
+    const ObstacleSearchData& data = *g_obstacle_search;
+    const float half_width = data.half_width, opening = data.opening, same_top = data.same_top;
 
     // He rises before it, and gets over the edge.
-    constexpr float head = 1.55f, half_head = 0.1f;
+    const float head = data.head;
+    constexpr float half_head = 0.1f;
     if (const float up = top + opening - head; up > 0.f &&
         view.Go({0.f, head, 0.f}, {half_width, half_head, half_width}, {0.f, up, 0.f}) < up)
     {
@@ -262,13 +261,13 @@ std::optional<Obstacle> ObstacleSearch::Find(const BodyFrame& feet, const Obstac
         break;
     }
 
-    if (found.depth > 0.24f)
+    if (found.depth > data.stands_on)
     {
         // Logs and planks are as good as a floor, a steep roof is none.
-        constexpr float half_foot = 0.12f, steepest = 0.8f;
+        const float half_foot = data.foot;
         constexpr float next = 0.15f;
-        const float foot = near_edge + _min(found.depth * 0.5f, 0.35f);
-        const bool level = _abs(floor_at(foot + half_foot) - floor_at(foot - half_foot)) < 2.f * half_foot * steepest;
+        const float foot = near_edge + _min(found.depth * 0.5f, data.stands_in);
+        const bool level = _abs(floor_at(foot + half_foot) - floor_at(foot - half_foot)) < 2.f * half_foot * data.foot_steepest;
         for (float over = next; level && over < found.depth; over += next)
         {
             const float floor = floor_at(near_edge + over, half_width);
@@ -294,7 +293,7 @@ std::optional<Obstacle> ObstacleSearch::Find(const BodyFrame& feet, const Obstac
         if (!stance)
             break;
         found.behind[found.spots++] = {floor, *stance};
-        highest_next = _min(floor + walks_up, top - same_top);
+        highest_next = _min(floor + data.walks_up, top - same_top);
     }
     return found;
 }

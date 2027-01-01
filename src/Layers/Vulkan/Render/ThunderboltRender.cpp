@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "ThunderboltRender.h"
 
+#include "xrCore/Tuning.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/thunderbolt.h"
 #include "LensFlareRender.h"
@@ -9,15 +10,26 @@ namespace xray::render
 {
 namespace
 {
-// Half the width of the trunk's ribbon with its glow, radians.
-constexpr float ribbon_width = 0.012f;
+// configs\engine\lightning.ltx.
+struct LightningRibbon
+{
+    float half_width, farthest;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(half_width, "half_width");
+        in(farthest, "farthest");
+    }
+};
+const Tuning::Table<LightningRibbon> g_lightning_ribbon{"engine_lightning_ribbon"};
+
 constexpr u32 channel_vertices = u32(std::tuple_size_v<decltype(env::Discharge::channel)>);
 
 // A place of the discharge as it is drawn: what is farther than the picture goes stands at its end, the same way.
 Fvector shown(const Fvector& pos)
 {
     const Fvector& eye = Device.vCameraPosition;
-    const float distance = pos.distance_to(eye), farthest = env::frame().weather.far_plane * 0.95f;
+    const float distance = pos.distance_to(eye), farthest = env::frame().weather.far_plane * g_lightning_ribbon->farthest;
     return distance > farthest ? Fvector().lerp(eye, pos, farthest / distance) : pos;
 }
 
@@ -26,12 +38,13 @@ Fvector shown(const Fvector& pos)
 FVF::LIT* draw_line(FVF::LIT* pv, const env::Discharge::Vertex* line, const Fvector* at, u32 count, u32 color, float light)
 {
     const Fvector& eye = Device.vCameraPosition;
+    const float half_width = g_lightning_ribbon->half_width;
     const auto side = [&](u32 i)
     {
         Fvector along, to;
         along.sub(at[std::min(i + 1, count - 1)], at[i ? i - 1 : 0]);
         to.sub(at[i], eye);
-        const float width = to.magnitude() * ribbon_width * line[i].width;
+        const float width = to.magnitude() * half_width * line[i].width;
         return Fvector().crossproduct(along, to).normalize_safe().mul(width);
     };
     Fvector from = side(0);

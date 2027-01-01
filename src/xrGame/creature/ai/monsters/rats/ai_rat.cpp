@@ -47,6 +47,52 @@
 #include "object/squad_hierarchy_holder.h"
 #include "object/team_hierarchy_holder.h"
 #include "alife/xrServer_Object_Base.h"
+#include "creature/ai/monsters/rats/rat_rules.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct RatBody
+{
+    Fvector3 centre, half_size;
+    float first_aim;
+    void Read(const Tuning::Section& in)
+    {
+        in(centre, "centre");
+        in(half_size, "half_size");
+        in(first_aim, "first_aim");
+    }
+};
+const Tuning::Table<RatBody> g_rat_body{"engine_rat_body"};
+
+struct RatVoice
+{
+    u32 variants, die, hurt, attack, eat, idle;
+    void Read(const Tuning::Section& in)
+    {
+        in(variants, "variants");
+        in(die, "die");
+        in(hurt, "hurt");
+        in(attack, "attack");
+        in(eat, "eat");
+        in(idle, "idle");
+    }
+};
+const Tuning::Table<RatVoice> g_rat_voice{"engine_rat_voice"};
+
+struct RatPitch
+{
+    float standing, slow, fast, attack;
+    void Read(const Tuning::Section& in)
+    {
+        in(standing, "standing");
+        in(slow, "slow");
+        in(fast, "fast");
+        in(attack, "attack");
+    }
+};
+const Tuning::Table<RatPitch> g_rat_pitch{"engine_rat_pitch"};
+} // namespace
 
 using namespace RatSpace;
 
@@ -66,8 +112,9 @@ void CAI_Rat::init()
     m_bite.drop();
     m_bFiring = false;
     m_previous_query_time = 0;
-    m_tGoalDir.set(10.0f * (Random.randF() - Random.randF()), 10.0f * (Random.randF() - Random.randF()),
-        10.0f * (Random.randF() - Random.randF()));
+    const float first_aim = g_rat_body->first_aim;
+    m_tGoalDir.set(first_aim * (Random.randF() - Random.randF()), first_aim * (Random.randF() - Random.randF()),
+        first_aim * (Random.randF() - Random.randF()));
     m_tCurrentDir = m_tGoalDir;
     m_tHPB.set(0, 0, 0);
     m_fDHeading = 0;
@@ -85,7 +132,6 @@ void CAI_Rat::init()
     m_bCanAdjustSpeed = false;
     m_bStraightForward = false;
     m_turning = false;
-    time_to_next_attack = 2000;
     time_old_attack = 0;
     m_squad_count = u32(-1);
     m_current_way_point = u32(-1);
@@ -126,16 +172,17 @@ void CAI_Rat::reload(LPCSTR section)
     inherited::reload(section);
     CEatableItem::reload(section);
     LPCSTR head_bone_name = pSettings->r_string(section, "bone_head");
-    sound().add(pSettings->r_string(section, "sound_death"), 100, SOUND_TYPE_MONSTER_DYING, 0, u32(eRatSoundMaskDie),
-        eRatSoundDie, head_bone_name);
-    sound().add(pSettings->r_string(section, "sound_hit"), 100, SOUND_TYPE_MONSTER_INJURING, 1,
+    const RatVoice& voice = *g_rat_voice;
+    sound().add(pSettings->r_string(section, "sound_death"), voice.variants, SOUND_TYPE_MONSTER_DYING, voice.die,
+        u32(eRatSoundMaskDie), eRatSoundDie, head_bone_name);
+    sound().add(pSettings->r_string(section, "sound_hit"), voice.variants, SOUND_TYPE_MONSTER_INJURING, voice.hurt,
         u32(eRatSoundMaskInjuring), eRatSoundInjuring, head_bone_name);
-    sound().add(pSettings->r_string(section, "sound_attack"), 100, SOUND_TYPE_MONSTER_ATTACKING, 2,
-        u32(eRatSoundMaskAttack), eRatSoundAttack, head_bone_name);
-    sound().add(pSettings->r_string(section, "sound_voice"), 100, SOUND_TYPE_MONSTER_TALKING, 4,
+    sound().add(pSettings->r_string(section, "sound_attack"), voice.variants, SOUND_TYPE_MONSTER_ATTACKING,
+        voice.attack, u32(eRatSoundMaskAttack), eRatSoundAttack, head_bone_name);
+    sound().add(pSettings->r_string(section, "sound_voice"), voice.variants, SOUND_TYPE_MONSTER_TALKING, voice.idle,
         u32(eRatSoundMaskVoice), eRatSoundVoice, head_bone_name);
-    sound().add(pSettings->r_string(section, "sound_eat"), 100, SOUND_TYPE_MONSTER_EATING, 3, u32(eRatSoundMaskEat),
-        eRatSoundEat, head_bone_name);
+    sound().add(pSettings->r_string(section, "sound_eat"), voice.variants, SOUND_TYPE_MONSTER_EATING, voice.eat,
+        u32(eRatSoundMaskEat), eRatSoundEat, head_bone_name);
 }
 
 void CAI_Rat::Die(IGameObject* who)
@@ -234,7 +281,7 @@ bool CAI_Rat::net_Spawn(CSE_Abstract* DC)
     // personal characteristics
     movement().m_body.current.yaw = movement().m_body.target.yaw = -tpSE_Rat->o_torso.yaw;
     movement().m_body.current.pitch = movement().m_body.target.pitch = 0;
-    movement().m_body.speed = PI_MUL_2;
+    movement().m_body.speed = deg2rad(g_rat->turn_speed);
 
     eye_fov = tpSE_Rat->fEyeFov;
     eye_range = tpSE_Rat->fEyeRange;
@@ -267,7 +314,8 @@ bool CAI_Rat::net_Spawn(CSE_Abstract* DC)
         if (ai().game_graph().mask(movement().locations().vertex_types()[j].tMask,
                 ai().game_graph().vertex(ai_location().game_vertex_id())->vertex_type()))
         {
-            m_time_to_change_graph_point = Device.dwTimeGlobal + Random.randI(60000) + 60000;
+            m_time_to_change_graph_point =
+                Device.dwTimeGlobal + Random.randI(g_rat->stays_at_point.x, g_rat->stays_at_point.y);
             break;
         }
 
@@ -366,8 +414,8 @@ void CAI_Rat::CreateSkeleton()
     CPhysicsElement* element = P_create_Element();
     Fobb box;
     box.m_rotate.identity();
-    box.m_translate.set(0, 0.1f, -0.15f);
-    box.m_halfsize.set(0.10f, 0.085f, 0.25f);
+    box.m_translate.set(g_rat_body->centre);
+    box.m_halfsize.set(g_rat_body->half_size);
     element->add_Box(box);
     element->setDensity(m_phMass);
     element->SetMaterial(smart_cast<IKinematics*>(
@@ -529,17 +577,18 @@ void CAI_Rat::on_activate_physic_shell()
 
 float CAI_Rat::get_custom_pitch_speed(float def_speed)
 {
+    const RatPitch& pitch = *g_rat_pitch;
     if (fsimilar(m_fSpeed, 0.f))
-        return (PI_DIV_6);
+        return deg2rad(pitch.standing);
     else if (fsimilar(m_fSpeed, m_fMinSpeed))
-        return (PI_DIV_4);
+        return deg2rad(pitch.slow);
     else if (fsimilar(m_fSpeed, m_fMaxSpeed))
-        return (PI_DIV_3);
+        return deg2rad(pitch.fast);
     else if (fsimilar(m_fSpeed, m_fAttackSpeed))
-        return (PI_DIV_2);
+        return deg2rad(pitch.attack);
 
     xrDebug::Fatal(DEBUG_INFO, "Impossible RAT speed!");
-    return (PI_DIV_2);
+    return deg2rad(pitch.attack);
 }
 
 bool CAI_Rat::renderable_ShadowReceive() { return TRUE; }

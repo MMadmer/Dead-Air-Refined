@@ -110,19 +110,6 @@ local function patch_se_obj_storage()
 	se_store_patched = true
 end
 
--- A weather fx does not replace a playing one: the engine refuses the second and the surge (or
--- the psi storm, or a story fx) then runs under a clear sky at 10x time. Until 1.4.0 the fix
--- lived in full copies of surge_manager and psi_storm_manager, which also overrode a
--- mod's versions of both; the wrapper below is the same fix at the one point every caller passes, and each mode keeps
--- its own managers. Assigned through _G: `level` is the engine's global table.
-local native_set_weather_fx = level.set_weather_fx
-function _G.level.set_weather_fx(name)
-	if level.is_wfx_playing() then
-		level.stop_weather_fx()
-	end
-	return native_set_weather_fx(name)
-end
-
 -- A skeleton's record carries its pose (the flag 4 of skeleton_flags) once the object was saved online, and
 -- stpk_utils knows nothing of it: what follows the skeleton was read out of the pose and written back without it, so
 -- set_actor_data (the wish for immortality) handed the engine a record cut short. The pose is kept as its bytes: 36 of
@@ -197,7 +184,9 @@ end
 -- companion may not step was replaced by the nearest vertex he can reach, never by that one, and he stood there for
 -- good; so he did at a point no path leads to. The last point ended the patrol, the companions' logic says nothing of
 -- what follows it: the round starts again, with the stop every point asks for.
-local PATROL_STUCK_TIME, PATROL_STUCK_DIST = 10000, 1
+local PATROL_STUCK_TIME = system_ini():r_float("engine_companion_patrol", "stuck_for")
+local PATROL_STUCK_DIST = system_ini():r_float("engine_companion_patrol", "stuck_within")
+local PATROL_HELD_TIME = system_ini():r_float("engine_companion_patrol", "held_for")
 local patrol_patched = false
 
 local function patch_companion_patrol()
@@ -238,7 +227,7 @@ local function patch_companion_patrol()
 		local now, position = time_global(), self.object:position()
 		local target = self.st.desired_target and self.st.desired_target.level_vertex_id
 		-- another scheme (a fight, a talk) held him meanwhile, he walks or he is there: the count starts anew
-		if not self.patrol_from or now - self.patrol_seen > 2000 or self.object:level_vertex_id() == target
+		if not self.patrol_from or now - self.patrol_seen > PATROL_HELD_TIME or self.object:level_vertex_id() == target
 			or position:distance_to(self.patrol_from) > PATROL_STUCK_DIST then
 			self.patrol_from = vector():set(position)
 			self.patrol_since = now
@@ -283,18 +272,6 @@ local function patch_logic_save()
 	logic_save_patched = true
 end
 
--- A squad that a script leads takes its next terrain for its own as soon as it sets out, and the simulation board goes on
--- listing it at the former one. Removed, it left only the last list: the offline battles and the conditions of the terrains
--- then asked a released object for its name. (Those the life leads change their list as they set out, dead_air_x64_life.)
-local function forget_squad(squad)
-	for id, smart in pairs(SIMBOARD.smarts) do
-		if id ~= squad.smart_id and smart.squads[squad.id] then
-			smart.squads[squad.id] = nil
-			smart.population = smart_terrain.smart_terrain_squad_count(smart.squads)
-		end
-	end
-end
-
 -- A zone of the Military Warehouses names a way of artefacts no spawn has, and patrol() of it is an error of the
 -- engine: such a way is left out, and a layer without any bears nothing.
 local function patch_artefact_ways()
@@ -317,7 +294,6 @@ local function patch_artefact_ways()
 end
 
 function on_game_start()
-	RegisterScriptCallback("squad_on_unregister", forget_squad)
 	patch_artefact_ways()
 	patch_logic_save()
 	seed_actor_first_update_time()

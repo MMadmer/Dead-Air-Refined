@@ -501,7 +501,7 @@ void CPieces::CPlan::divide(u32 from, u32 to, u32 goal, SLongWay& way) const
         if (std::find(way.clusters.begin() + first, way.clusters.end(), at.cluster) != way.clusters.end())
             continue;
         const u32 more = m_all.m_clusters[at.cluster].nodes;
-        if (nodes && nodes + more > Nav::Search::Slice)
+        if (nodes && nodes + more > Nav::g_ground_ways->slice)
         {
             way.legs.push_back({from, at.left, first, u32(way.clusters.size()), nodes});
             from = at.entry;

@@ -122,6 +122,7 @@ public:
     virtual void SetTmpPreDestroy(bool b) override { Props.bPreDestroy = b; }
     // Drawn in the last frame, or hidden in it behind something else.
     [[nodiscard]] bool InPicture() const;
+    [[nodiscard]] float scale_by_distance() const; // what the base game spaces its turns by
     virtual float shedule_Scale() const override;
     virtual bool shedule_Needed() override;
     virtual void shedule_Update(u32 dt) override;

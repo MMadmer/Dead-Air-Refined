@@ -13,6 +13,23 @@
 #include "object/MountedGun.h"
 #include "item/RocketLauncher.h"
 #include "object/ShootingObject.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\helicopter.ltx
+struct HelicopterFire
+{
+    float trail_slowest, rocket_over_pod;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(trail_slowest, "trail_slowest");
+        in(rocket_over_pod, "rocket_over_pod");
+    }
+};
+const Tuning::Table<HelicopterFire> g_helicopter_fire{"engine_helicopter_fire"};
+} // namespace
 
 void CHelicopter::OnEvent(const GameEvent& event)
 {
@@ -64,7 +81,7 @@ void CHelicopter::Shoot(const combat::Line& line)
     }
 
     // The trail runs over the enemy: from half of its length on one side of him to half of it on the other.
-    const float speed = clampr(15.f, GetCurrVelocity(), 300.f);
+    const float speed = std::max(g_helicopter_fire->trail_slowest, GetCurrVelocity());
     const float left = m_enemy.fire_trail_length_curr - (Device.fTimeGlobal - m_enemy.fStartFireTime) * speed;
     if (left < 0.f)
     {
@@ -178,7 +195,7 @@ void CHelicopter::startRocket(u16 idx)
     // Above the bone: a rocket must not touch the helicopter.
     m_rocket_pods[idx - 1].update();
     combat::Line line = m_rocket_pods[idx - 1].aim();
-    line.position.y += 1.f;
+    line.position.y += g_helicopter_fire->rocket_over_pod;
     line.direction = Fvector().sub(m_enemy.destEnemyPos, line.position).normalize_safe();
 
     LaunchRocket(*this, line, ID());

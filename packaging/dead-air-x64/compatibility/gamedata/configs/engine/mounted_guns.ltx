@@ -1,0 +1,27 @@
+; Guns that stand on something: on a vehicle, on a helicopter, on the ground.
+
+[engine_mounted_guns]
+slowest = 0.5                 ; radians a second a gun turns near to where it is to point (min_gun_speed)
+fastest = 3.5                 ; the same, far from it (max_gun_speed)
+belt = 30                     ; rounds, one of them by lot is the one it fires: a magazine has its tracers by the number
+
+; The gun that stands on the ground.
+[engine_standing_gun]
+far_off = 30                  ; degrees from where it is to point: from there it turns with its greatest speed
+view = mounted_weapon_cam     ; the section of the view of the gunner
+; It goes after the sight.
+view_speed = 0.5, 7.5         ; radians a second, near and far
+view_far = 30                 ; degrees, where far begins
+; Its heat, for a frame of a game with 60 of them a second.
+heats = 0.025                 ; as it fires (overheat_time_quant)
+cools = 0.002                 ; (overheat_decr_quant)
+hottest = 110                 ; from there it does not fire until it has cooled (overheat_threshold)
+smoke = damage_fx\burn_creatures00 ; (overheat_particles)
+
+[engine_standing_gun_fire]
+hot = 100                     ; of its heat: smoke is seen from here on, and an overheated gun fires again below it
+; The kick of a shot on the view of the gunner.
+kick = 0.01                   ; radians
+kick_sure = 0.7               ; of it, and the rest by lot
+kick_aside = 0.01             ; radians, either way
+kick_aside_most = 0.25        ; radians

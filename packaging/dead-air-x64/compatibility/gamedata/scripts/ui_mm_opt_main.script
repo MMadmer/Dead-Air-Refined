@@ -7,10 +7,11 @@
 
 -- What sets the mode of the screen; the monitor first, whose modes the others are.
 local SCREEN = { "vid_monitor", "vid_window_mode", "vid_mode", "r__hdr_output" }
-local SECONDS_TO_KEEP = 15
+local SECONDS_TO_KEEP = system_ini():r_float("engine_options_window", "keep_asked")
+local FIRST_PAGE = system_ini():r_string("engine_options_window", "first_page")
 
 -- What outlives this window: applying may restart the picture or the interface, and the menu then makes the window anew.
-local last_page = "video"
+local last_page = FIRST_PAGE
 local screen_before
 local restart_wanted, restart_asked, leaving = false, false, false
 
@@ -28,7 +29,7 @@ function options_dialog:__init() super()
 	self:BuildGameplayList()
 
 	if not (self.pages.pages[last_page]) then
-		last_page = "video"
+		last_page = FIRST_PAGE
 	end
 	self.tab:SetActiveTab(last_page)
 	self:OnTabChange()
@@ -264,7 +265,6 @@ function options_dialog:Proceed()
 		self.timer = nil
 		self:Ask("keep")
 	elseif (restart_wanted) then
-		restart_wanted = false
 		self:Ask("restart")
 	elseif (leaving) then
 		self:Leave()
@@ -308,6 +308,7 @@ local ANSWERS = {
 		end
 	end,
 	restart = function(self, yes)
+		restart_wanted = false
 		if (yes) then
 			interface_settings.restart_game()
 		end
@@ -365,7 +366,7 @@ function options_dialog:Update()
 		local now = time_global_async() / 1000
 		self.timer = self.timer or now
 		local left = SECONDS_TO_KEEP - (now - self.timer)
-		self.keep_scale:SetProgressPos(math.max(left, 0))
+		self.keep_scale:SetProgressPos(math.max(self.keep_scale:GetRange_max() * left / SECONDS_TO_KEEP, 0))
 		if (left <= 0) then
 			if (self.message_box:IsShown()) then
 				self.message_box:HideDialog()

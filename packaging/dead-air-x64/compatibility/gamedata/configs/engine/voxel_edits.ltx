@@ -1,0 +1,10 @@
+; The changes a module makes to a terrain of voxels (overlay.voxels), and what may collide with that terrain.
+
+; What an edit or a material says nothing of.
+[engine_voxel_edits]
+noise_scale = 8               ; metres from one rise of the noise to the next ("scale" of the edit "noise")
+tile = 4                      ; metres a material's texture covers ("tile")
+least_tile = 0.05             ; metres, the least that may be
+
+[engine_voxel_collision]
+memory = 48                   ; megabytes of the surface that is kept for what stands, walks and is shot at

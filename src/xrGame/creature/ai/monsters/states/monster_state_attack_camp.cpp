@@ -20,6 +20,8 @@
 #include "creature/ai/monsters/states/state_data.h"
 #include "base/ai_space.h"
 #include "object/GameObject.h"
+#include "creature/ai/monsters/states/monster_ambush.h"
+#include "creature/ai/monsters/states/monster_ways.h"
 
 std::span<const StateNode> CStateMonsterAttackCamp::tree()
 {
@@ -69,7 +71,7 @@ bool CStateMonsterAttackCamp::check_completion()
             return true;
     }
 
-    if (object->EnemyMan.known_position().distance_to(object->Position()) < 5.f)
+    if (object->EnemyMan.known_position().distance_to(object->Position()) < g_monster_ambush->given_up_within)
         return true;
 
     return false;
@@ -85,14 +87,15 @@ bool CStateMonsterAttackCamp::check_start_conditions()
         return false;
 
     // check distance to enemy
-    if (object->Position().distance_to(object->EnemyMan.get_enemy_position()) < MIN_DISTANCE_TO_ENEMY)
+    if (object->Position().distance_to(object->EnemyMan.get_enemy_position()) < g_monster_ambush->farther_than)
         return false;
 
     // check if enemy see me
     // if (EnemyMan.get_flags().is(FLAG_ENEMY_DOESNT_SEE_ME)) return false;
 
     // try to get cover
-    const CCoverPoint* point = object->CoverMan->find_cover(object->EnemyMan.get_enemy_position(), 10.f, 30.f);
+    const CCoverPoint* point = object->CoverMan->find_cover(
+        object->EnemyMan.get_enemy_position(), g_monster_ways->hides.x, g_monster_ways->hides.y);
     if (!point)
         return false;
 
@@ -143,7 +146,7 @@ void CStateMonsterAttackCamp::setup_substates()
         data.point = ai().level_graph().vertex_position(data.vertex);
         data.action.action = ACT_RUN;
         data.action.time_out = 0; // do not use time out
-        data.completion_dist = 1.f; // get exactly to the point
+        data.completion_dist = g_monster_ways->comes_within;
         data.time_to_rebuild = 0; // do not rebuild
         data.accelerated = true;
         data.braking = false;
@@ -162,9 +165,9 @@ void CStateMonsterAttackCamp::setup_substates()
         Fvector dir;
         object->CoverMan->less_cover_direction(dir);
 
-        data.point.mad(object->Position(), dir, 10.f);
+        data.point.mad(object->Position(), dir, g_monster_ways->looks_ahead);
         data.action.action = ACT_STAND_IDLE;
-        data.action.time_out = 10000; // do not use time out
+        data.action.time_out = g_monster_ambush->waits;
         data.action.sound_type = MonsterSound::eMonsterSoundIdle;
         data.action.sound_delay = object->db().m_dwIdleSndDelay;
         data.face_delay = 0;

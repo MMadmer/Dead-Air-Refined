@@ -42,18 +42,6 @@ u16 sim_squad_id(const CAI_Stalker& npc)
     return monster && monster->m_group_id != u16(-1) ? monster->m_group_id : npc.ID();
 }
 
-// Engine commander: CSE_ALifeOnlineOfflineGroup::commander_id(), the lowest id alive of the whole sim squad;
-// without a server squad the lowest online id.
-u16 engine_commander(const SquadState& squad)
-{
-    if (ai().get_alife())
-    {
-        if (auto* group = smart_cast<CSE_ALifeOnlineOfflineGroup*>(ai().alife().objects().object(squad.id, true)))
-            return group->commander_id();
-    }
-    return squad.members.empty() ? u16(-1) : *std::min_element(squad.members.begin(), squad.members.end());
-}
-
 void destroy_squad_state(SquadState* squad)
 {
     Search::destroy_squad(squad->search);
@@ -83,24 +71,15 @@ void destroy_lanes(NpcState& state)
 
 void update_leadership(SquadState& squad)
 {
-    squad.commander = engine_commander(squad);
-
-    // Highest band alive; ties by rank value, then by the engine order (lowest id first).
-    const NpcState* best = nullptr;
+    LeaderChoice best(squad.id); // of those who are here and alive
     for (const u16 id : squad.members)
     {
-        const NpcState* state = npc(id);
-        if (!state || state->dead)
-            continue;
-        if (!best || state->band > best->band || (state->band == best->band && state->rank > best->rank) ||
-            (state->band == best->band && state->rank == best->rank && state->id < best->id))
-        {
-            best = state;
-        }
+        if (const NpcState* state = npc(id); state && !state->dead)
+            best.Consider(id, state->rank);
     }
-    squad.leader = best ? best->id : u16(-1);
-    if (best)
-        squad.community = u8(best->community);
+    squad.leader = best.Id();
+    if (const NpcState* leader = npc(squad.leader))
+        squad.community = u8(leader->community);
 }
 
 void join_squad(NpcState& state, u16 squad_id)
@@ -214,6 +193,7 @@ void squad_tick(CAI_Stalker& npc)
         return;
 
     squad->last_tick = Device.dwTimeGlobal;
+    update_leadership(*squad);
     timed(Stat::p_max_sq_comms_us, [squad] { Comms::squad_update(*squad); });
     timed(Stat::p_max_sq_tactics_us, [squad] { Tactics::squad_update(*squad); });
     timed(Stat::p_max_sq_morale_us, [squad] { Morale::squad_update(*squad); });
@@ -288,7 +268,7 @@ void refresh(CAI_Stalker& npc)
         return;
 
     state->squad_check_time = Device.dwTimeGlobal;
-    if (state->community != npc.Community())
+    if (state->community != npc.Community() || state->rank != npc.Rank())
     {
         resolve_profile(npc);
         if (SquadState* squad = squad_of(npc))

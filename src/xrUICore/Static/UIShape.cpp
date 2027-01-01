@@ -11,12 +11,41 @@
 #include "xrUICore/XML/UITextureMaster.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "xrCore/Text/PathParts.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/Accessibility.h"
 #include "xrEngine/XR_IOConsole.h"
 
 namespace
 {
 using Kind = SUIShapeStyle::Kind;
+
+struct ThemeColours
+{
+    float light_most, shade_most, tint_most, grey_under;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(light_most, "light_most");
+        in(shade_most, "shade_most");
+        in(tint_most, "tint_most");
+        in(grey_under, "grey_under", EPS_L);
+    }
+};
+const Tuning::Table<ThemeColours> g_theme_colours{"engine_theme_colours"};
+
+struct ShapeSizes
+{
+    float mark, icon_line, bar, thumb_least;
+
+    void Read(const Tuning::Section& in)
+    {
+        in.beside("engine_shape_mark")(mark, "size");
+        in.beside("engine_icon_button")(icon_line, "line");
+        in(bar, "shape_bar");
+        in(thumb_least, "shape_thumb_least");
+    }
+};
+const Tuning::Table<ShapeSizes> g_shape_sizes{"engine_scroll_bar"};
 
 constexpr std::pair<pcstr, Kind> kinds[] = {{"box", Kind::Box}, {"star", Kind::Star}, {"search", Kind::Search},
     {"check", Kind::Check}, {"cross", Kind::Cross}, {"chevron", Kind::Chevron}, {"gasmask", Kind::GasMask},
@@ -246,11 +275,13 @@ u32 follow(u32 value, u32 seed_default, u32 seed_now, Follow how)
     if ((seed_default & 0x00FFFFFF) == (seed_now & 0x00FFFFFF))
         return value;
     const SHsv d = to_hsv(value), s0 = to_hsv(seed_default), s1 = to_hsv(seed_now);
-    const float limit = how == Follow::Light ? 0.62f : how == Follow::Shade ? 0.36f : 0.15f;
+    const float limit = how == Follow::Light ? g_theme_colours->light_most :
+        how == Follow::Shade                       ? g_theme_colours->shade_most :
+                                                     g_theme_colours->tint_most;
     const float light = s0.v > 0.f ? s1.v / s0.v : 1.f;
     SHsv out;
     out.h = s1.h;
-    out.s = std::min(d.s * s1.s / std::max(s0.s, 0.04f), std::max(limit, d.s));
+    out.s = std::min(d.s * s1.s / std::max(s0.s, g_theme_colours->grey_under), std::max(limit, d.s));
     out.v = std::clamp(d.v * (how == Follow::Light ? light : how == Follow::Shade ? std::sqrt(light) : 1.f), 0.f, 1.f);
     return from_hsv(out, color_get_A(value));
 }
@@ -518,6 +549,8 @@ shared_str UITheme::Palette()
     const SPalette* palette = loaded_theme().palette;
     return palette ? palette->name : shared_str();
 }
+
+shared_str UITheme::ChosenPalette() { return chosen_palette().size() ? chosen_palette() : Palette(); }
 
 void UITheme::ChoosePalette(pcstr name)
 {
@@ -793,7 +826,7 @@ SUIShapeStyle mark_style(const SUIShapeStyle& style)
 
 Frect mark_rect(Frect rect, const SUIShapeStyle& style)
 {
-    const float size = std::max(1.f, std::round(UI().ClientToScreenScaledY(style.markSize)));
+    const float size = std::max(1.f, std::round(UI().ClientToScreenScaledY(style.markSize < 0.f ? g_shape_sizes->mark : style.markSize)));
     const float across = size / UI().ClientToScreenScaledX(1.f), down = size / UI().ClientToScreenScaledY(1.f);
     switch (style.mark)
     {
@@ -883,6 +916,8 @@ void CUIShape::Draw()
     CUIWindow::Draw();
 }
 
+CUIShapeScrollView::CUIShapeScrollView() : barWidth(g_shape_sizes->bar) {}
+
 void CUIShapeScrollView::Draw()
 {
     CUIScrollView::Draw();
@@ -897,7 +932,7 @@ void CUIShapeScrollView::Draw()
     const Frect bar = Frect().set(rect.rb.x - barWidth * kx, rect.lt.y, rect.rb.x, rect.rb.y);
     UIShape::Draw(m_shader, bar, track);
     const float top = rect.lt.y + visible * std::max(0.f, -m_pad->GetWndPos().y) / content;
-    const float length = std::max(visible * visible / content, 16.f);
+    const float length = std::max(visible * visible / content, g_shape_sizes->thumb_least);
     UIShape::Draw(m_shader, Frect().set(bar.lt.x, top, bar.rb.x, std::min(top + length, rect.rb.y)), thumb);
 }
 
@@ -951,7 +986,7 @@ void CUIShapeButton::Draw()
         SUIShapeStyle glyph;
         glyph.kind = icon;
         glyph.fill = TextItemControl()->GetTextColor();
-        glyph.border = 1.5f;
+        glyph.border = g_shape_sizes->icon_line;
         // square on screen: layout x units are narrower than y units in a 16:9 layout
         const float kx = UI().ClientToScreenScaledY(1.f) / std::max(UI().ClientToScreenScaledX(1.f), 0.001f);
         const float inset = (rect.height() - iconSize) * 0.5f;

@@ -123,7 +123,7 @@ float EffectStage::Tick(const float dt)
     side(1, 0), side(-1, 0), side(1, 1), side(-1, 1);
     // At the lowest quality nothing of an effect shades the world.
     if (ps_effects_quality > 0)
-        viewer.shadows.mul(m_environment.SunlightWay(), effects::shadow_reach);
+        viewer.shadows.mul(m_environment.SunlightWay(), effects::g_effect_sight->shadow_reach);
     moment.wind = m_environment.BreezeAt(viewer.position);
     const auto [open_wind, gusts] = m_environment.TellOpenWind();
     moment.open_wind = open_wind;

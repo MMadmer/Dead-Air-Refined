@@ -1,0 +1,43 @@
+; One motion of a skeleton gives way to another.
+
+; How long that takes where nothing says it. A module may give any of these in a section animation_blend, as it gives the
+; least time and the curve there.
+[engine_motion_blend]
+fall_at_end_time = 0.5        ; seconds a motion that is played once takes to go when it is over
+default_motion_accrue_time = 0.5 ; seconds a motion whose file is silent takes to come
+default_motion_falloff_time = 0.5 ; seconds, the same to go
+movement_blend_fraction = 0.2 ; of a motion that moves its object: the time in which the object is drawn onto its way
+
+; The pose between the two.
+[engine_motion_change]
+longest_step = 66             ; milliseconds a motion goes on in one frame at most
+speed_span = 0.0166666667     ; seconds between the two poses that tell the speed of a joint
+end_is_fresh = 0.05           ; seconds after its end a motion that stops is still seen to go
+least_amount = 0.5            ; of the pose that gives way is left to a motion that comes in, however often it was interrupted
+
+; A knee or an elbow, as the limits of a joint tell it: it turns about one axis, to one side of where the model is bound.
+[engine_motion_change_hinge]
+bound_within = 0.19           ; radians of the nearer limit
+turns_over = 1.3              ; radians between the limits
+
+; The moment of a motion that is the nearest to the pose that is shown.
+[engine_motion_change_moment]
+least_left = 0.3              ; seconds of a motion that stops which are left to play
+speeds_count = 0.1            ; seconds: a difference of speeds counts as much as the way made in this time
+nearest_poses = 0.00833333333 ; seconds between the poses the speeds are told by, at least
+farthest_poses = 0.0666666667 ; seconds, at most
+
+; What was shown goes on by itself for a moment: every joint keeps the speed it had and loses it evenly while the next
+; motion comes in.
+[engine_stopping_joints]
+stops_in = 0.072              ; seconds at its speed: how far a joint goes that leaves what comes, or is there already
+least_stop = 0.001            ; seconds, where there is no room for more
+reach = 1.4427                ; one that goes to what comes is let go for so many times the time it needs to get there, where
+                              ; half of its speed is left
+shortest_way = 0.43           ; seconds, the most of that for a quick change
+longest_way = 1.44            ; seconds, the same for a slow one
+farthest_turn = 0.45          ; radians a joint goes on with nothing ahead of it
+farthest_turn_there = 2.6     ; radians, with what comes ahead of it
+farthest_place = 0.1          ; metres, the same of a bone that is moved
+fastest_turn = 20             ; radians a second: what is faster is a key that jumps
+fastest_place = 5             ; m/s, the same of a bone that is moved

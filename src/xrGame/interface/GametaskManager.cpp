@@ -87,7 +87,7 @@ CGameTask* CGameTaskManager::HasGameTask(const TASK_ID& id, bool only_inprocess)
     CGameTask* last = nullptr;
     for (const SGameTaskKey& key : Tasks())
     {
-        if (key.task_id == id && (!last || key.game_task->m_ReceiveTime >= last->m_ReceiveTime))
+        if (key.task_id() == id && (!last || key.game_task->m_ReceiveTime >= last->m_ReceiveTime))
             last = key.game_task;
     }
     return last;
@@ -127,8 +127,7 @@ CGameTask* CGameTaskManager::GiveGameTaskToActor(CGameTask* t, u32 timeToComplet
 
     m_flags.set(eChanged, TRUE);
 
-    SGameTaskKey& key = Tasks().emplace_back(t->m_ID);
-    key.game_task = t;
+    Tasks().emplace_back(t);
     t->m_ReceiveTime = Level().GetGameTime();
     t->m_TimeToComplete = t->m_ReceiveTime + timeToComplete * 1000; // ms
     t->m_timer_finish = t->m_ReceiveTime + timer_ttl * 1000; // ms

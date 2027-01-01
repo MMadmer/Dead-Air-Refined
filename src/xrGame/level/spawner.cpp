@@ -10,6 +10,7 @@
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 #include "base/character_definitions.h"
 #include "xrCore/ReadAhead.h"
+#include "xrCore/Tuning.h"
 #include "object/Level.h"
 #include "base/message_queue.h"
 #include "xrAssets/Lane.h"
@@ -18,13 +19,23 @@
 
 namespace
 {
-constexpr float FRAME_SHARE = 0.002f; // seconds a frame gives to those who come online
+// configs\engine\coming_online.ltx
+struct ComingOnline
+{
+    float frame_share; // seconds
+    u32 recordings;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(frame_share, "frame_share");
+        in(recordings, "recordings");
+    }
+};
+const Tuning::Table<ComingOnline> g_coming_online{"engine_coming_online"};
 
 // Whatever a section names that is a sound, or the first part of the names of numbered ones.
 class SectionSounds final : public Assets::Work
 {
-    static constexpr u32 NUMBERS = 100;
-
     shared_str m_section;
     shared_str m_voice; // the folder of the owner's voice
     float m_need;
@@ -54,7 +65,7 @@ public:
 
                 string_path sound;
                 xr_sprintf(sound, "%s%.*s", m_voice.size() ? m_voice.c_str() : "", int(name.size()), name.data());
-                for (const xr_string& one : GEnv.Sound->series(sound, NUMBERS))
+                for (const xr_string& one : GEnv.Sound->series(sound, g_coming_online->recordings))
                     if (const pcstr file = GEnv.Sound->prepare(one.c_str()))
                         m_files.emplace_back(file);
             }
@@ -147,7 +158,7 @@ void Spawner::Update()
         if (unit.empty())
             break;
         Make(unit);
-    } while (clock.GetElapsed_sec() < FRAME_SHARE);
+    } while (clock.GetElapsed_sec() < g_coming_online->frame_share);
 }
 
 void Spawner::Arrange()

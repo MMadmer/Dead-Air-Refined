@@ -25,7 +25,6 @@ private:
     MotionID lthit_motion;
     MotionID turn_right;
     MotionID turn_left;
-    MotionID all_shift_down;
     MotionID hit_downl;
     MotionID hit_downr;
     static const u16 num_anims = 9;

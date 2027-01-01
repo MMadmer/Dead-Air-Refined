@@ -28,7 +28,6 @@ public:
 private:
     void Declare(IKinematics& skeleton);
 
-    // The chain from the hips up, the head with it.
     static constexpr size_t back_bones = 5;
     // `below` leads into the bone it hangs on, `stand` is its own place in the body that stands.
     struct Vertebra

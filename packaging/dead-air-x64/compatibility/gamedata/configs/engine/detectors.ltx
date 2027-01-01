@@ -1,0 +1,35 @@
+; The detectors of artefacts: what each of them finds, what on their models shines and shows, how they sound and how they
+; are held.
+
+; The highest rank of an artefact it finds (af_rank).
+[engine_detector_ranks]
+simple = 1                    ; the one that blinks
+advanced = 2                  ; the one with a needle
+elite = 3                     ; the ones with a screen
+
+; The one that blinks.
+[engine_detector_blinking]
+blink_bone = light_bone_2     ; of the model, seen while it blinks
+works_bone = light_bone_1     ; seen while it works
+works_light = det_on_off      ; the colour track of its light
+blink = 1000                  ; milliseconds for an artefact at the end of its reach, and the less the nearer
+
+; The one with a screen.
+[engine_detector_screen]
+bone = cover                  ; the screen lies on
+
+; The signal. How often it sounds near a thing and far from it the section of the detector says.
+[engine_detector_signal]
+pitch_at_it = 1.4 ; of the sound itself, at the thing
+pitch_lost = 0.5  ; how much lower it is at the end of the reach
+
+; One in the hands of who looks for an artefact.
+[engine_held_detectors]
+beside = 6, 1, 5, 3, 2 ; the slots whose one-handed thing may be held beside it: bolt, knife, sidearm, second, first; of several the last is taken up
+motions = 7            ; the kind of motions of his body with one whose section does not say it (animation_slot)
+worn_out = 0.01        ; of its condition, at or below which it finds nothing
+
+; The one with a needle.
+[engine_detector_needle]
+bone = screen_bone ; of its model, which turns
+steps = 24         ; the needle stands at, of a whole turn

@@ -17,6 +17,8 @@
 #include "object/Level.h"
 #include "xrLife/Names.h"
 
+#include "xrCore/Tuning.h"
+
 #include <charconv>
 
 namespace LifeWord
@@ -26,6 +28,34 @@ namespace
 using life::Index;
 using life::none;
 using life::none8;
+
+// configs\engine\life_word.ltx
+struct Word
+{
+    u32 turn_every, bodies;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(turn_every, "turn_every");
+        in(bodies, "bodies", 1);
+    }
+};
+const Tuning::Table<Word> g_word{"engine_life_word"};
+
+struct Manners
+{
+    s32 friendly, cold, strong;
+    u32 veteran;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(friendly, "friend");
+        in(cold, "cold");
+        in(veteran, "veteran");
+        in(strong, "strong");
+    }
+};
+const Tuning::Table<Manners> g_manners{"engine_life_manners"};
 
 // ---- names of the mechanism, as the script and its texts have them --------------------------------------------------
 
@@ -215,14 +245,14 @@ void put_manners(luabind::object& row, const pcstr key, lua_State* const L, cons
 {
     if (!world.rules->limit.manners)
         return;
-    constexpr s32 strong = 40;
+    const s32 strong = g_manners->strong;
     const life::Person& person = world.state->people[i];
     const s32 tie = life::read::tie(*world.state, i, life::the_player);
     const auto trait = [&](const life::Trait of) { return s32(person.traits[u32(of)]); };
-    const std::pair<pcstr, bool> all[]{{"friend", tie >= 30}, {"cold", tie <= -15}, {"novice", !person.step},
-        {"veteran", person.step >= 2}, {"timid", trait(life::Trait::Courage) <= -strong},
-        {"greedy", trait(life::Trait::Greed) >= strong}, {"sullen", trait(life::Trait::Company) <= -strong},
-        {"talker", trait(life::Trait::Company) >= strong}};
+    const std::pair<pcstr, bool> all[]{{"friend", tie >= g_manners->friendly}, {"cold", tie <= g_manners->cold},
+        {"novice", !person.step}, {"veteran", person.step >= g_manners->veteran},
+        {"timid", trait(life::Trait::Courage) <= -strong}, {"greedy", trait(life::Trait::Greed) >= strong},
+        {"sullen", trait(life::Trait::Company) <= -strong}, {"talker", trait(life::Trait::Company) >= strong}};
     luabind::object list = luabind::newtable(L);
     int count = 0;
     for (const auto& [name, is] : all)
@@ -293,6 +323,18 @@ luabind::object word_stories(lua_State* const L, const u32 object)
     return row;
 }
 
+// How many of these he has to his name, by the names of the tallies; -1 when the life does not know him.
+int word_tally(const u32 object, const pcstr which)
+{
+    const LifeView::World& world = LifeView::Now();
+    const Index person = person_at(world, object);
+    const auto named = [which](const pcstr name) { return which && !xr_strcmp(name, which); };
+    const auto tally = std::ranges::find_if(life::names::tallies, named);
+    if (person == none || tally == std::end(life::names::tallies))
+        return -1;
+    return life::read::tally(world.state->pasts[person], life::Tally(tally - std::begin(life::names::tallies)));
+}
+
 // The object of somebody living by his number for all time; -1 when he is no more.
 int word_living(const u32 serial)
 {
@@ -314,8 +356,8 @@ luabind::object word_company(lua_State* const L, const u32 key)
     row["way"] = name_in(way_names, size_t(company.way));
     put_place(row, "place", *world.map, company.place);
     put_place(row, "home", *world.map, company.home);
-    if (company.first < world.state->people.size())
-        row["leader"] = u32(world.state->people[company.first].object);
+    if (const Index leader = life::read::leader(*world.state, company); leader != none)
+        row["leader"] = u32(world.state->people[leader].object);
     return row;
 }
 
@@ -383,6 +425,13 @@ luabind::object offer_table(lua_State* const L, const LifeView::World& world, co
     case life::OfferKind::Missing: put_company(row, world, offer.about); break;
     }
     return row;
+}
+
+// Which life it is: another number when it was made anew. 0 while there is none.
+u32 word_life()
+{
+    const LifeView::World& world = LifeView::Now();
+    return world ? u32(world.state->seed ^ world.state->seed >> 32) : 0;
 }
 
 luabind::object word_offer(lua_State* const L, const u32 key)
@@ -577,7 +626,6 @@ struct Body
     xr_string name, purpose, place; // the text of the purpose; the terrain it led to, by its name
     u32 entries[life::Limits::memories]{};
 };
-constexpr size_t most_bodies = 128;
 
 xr_vector<Body> s_bodies; // the newest last
 bool s_bodies_loaded = false;
@@ -613,7 +661,7 @@ void keep_body(const LifeView::World& world, const life::State& before, const li
     if (body.object == 0xffff)
         return;
     std::erase_if(s_bodies, [object = body.object](const Body& other) { return other.object == object; });
-    if (s_bodies.size() == most_bodies)
+    if (s_bodies.size() >= g_word->bodies)
         s_bodies.erase(s_bodies.begin());
     s_bodies.push_back(std::move(body));
 }
@@ -718,7 +766,7 @@ void word_bodies_load(const pcstr text)
     s_bodies.clear();
     s_bodies_loaded = true;
     std::string_view rest = text ? text : "";
-    while (!rest.empty() && s_bodies.size() < most_bodies)
+    while (!rest.empty() && s_bodies.size() < g_word->bodies)
     {
         std::string_view line = cut(rest, '\n');
         Body body;
@@ -788,7 +836,7 @@ void Word(const LifeView::World& world, const Spent spent)
     LifeWord::look_at_search();
     if (Device.dwTimeGlobal < LifeWord::s_next_turn || spent())
         return;
-    LifeWord::s_next_turn = Device.dwTimeGlobal + 1000;
+    LifeWord::s_next_turn = Device.dwTimeGlobal + LifeWord::g_word->turn_every;
     LifeLua::Do("dead_air_x64_life_word.turn");
 }
 } // namespace LifeTurns
@@ -807,9 +855,11 @@ void LifeWordScriptExport::script_register(lua_State* luaState)
     [
         def("word_ready", +[]() { return bool(LifeView::Now()); }),
         def("word_now", +[]() { return LifeView::Moment(); }),
+        def("word_life", &word_life),
         def("word_entry", &word_entry),
         def("word_person", &word_person),
         def("word_stories", &word_stories),
+        def("word_tally", &word_tally),
         def("word_living", &word_living),
         def("word_company", &word_company),
         def("word_packs", &word_packs),

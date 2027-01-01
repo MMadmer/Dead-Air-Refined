@@ -31,6 +31,20 @@
 
 local core = xms_nq
 local util = xms_nq_util
+local default_of = xms_nq_load.default_of
+
+-- configs\engine\npc_orders.ltx
+local DATA = "engine_npc_orders"
+local DESTINATION_MOVED = system_ini():r_float(DATA, "destination_moved")
+local DESTINATION_EVERY = system_ini():r_u32(DATA, "destination_every")
+local DRIVE_DESTINATION_MOVED = system_ini():r_float(DATA, "drive_destination_moved")
+local HOSTILE_GOODWILL = system_ini():r_s32(DATA, "hostile_goodwill")
+local RUN = system_ini():r_string(DATA, "run")
+local WALK = system_ini():r_string(DATA, "walk")
+local STAND = system_ini():r_string(DATA, "stand")
+local FOLLOW_CLOSER = system_ini():r_float(DATA, "follow_closer")
+local FOLLOW_CLOSEST = system_ini():r_float(DATA, "follow_closest")
+local FOLLOW_SOUND = system_ini():r_string(DATA, "follow_sound")
 
 local K = {}
 
@@ -751,16 +765,16 @@ local function step_path(ctx, p, kind, tag)
 end
 
 -- Where a step's destination is now, false when it was there and is gone, nil when it was never there yet. One that moved
--- takes its path with it, at most once every two seconds; the second value is true then.
+-- takes its path with it, at most once in destination_every; the second value is true then.
 local function keep_up(ctx, step, slack)
 	local now = destination_pos(ctx, step.dest)
 	if not (now) then
 		if (step.at) then return false end
 		return nil
 	end
-	if (step.at and dist3(step.at, now) > math.max(2, slack)) then
+	if (step.at and dist3(step.at, now) > math.max(DESTINATION_MOVED, slack)) then
 		local w = ctx.w or {}
-		if ((w.moved or 0) + 2000 <= (ctx.now and ctx.now.r or 0)) then
+		if ((w.moved or 0) + DESTINATION_EVERY <= (ctx.now and ctx.now.r or 0)) then
 			w.moved = ctx.now and ctx.now.r or 0
 			if (step_ready(ctx, step)) then
 				core.mark_dirty()
@@ -779,13 +793,13 @@ K["npc.goto"] = {
 		end
 		local tag = tag_of(ctx)
 		local path, dest = step_path(ctx, p, "npc.goto", tag)
-		local moving = (p.move == "run") and "rush" or "patrol"
+		local moving = (p.move == "run") and RUN or WALK
 		local text = "[logic@" .. tag .. "]\n" ..
 					 "active = walker@" .. tag .. "\n\n" ..
 					 "[walker@" .. tag .. "]\n" ..
 					 "path_walk = " .. path .. "\n" ..
 					 "def_state_moving = " .. moving .. "\n" ..
-					 "def_state_standing = guard\n" ..
+					 "def_state_standing = " .. STAND .. "\n" ..
 					 switch_tail(p)
 		if (p.look and p.look ~= "" and p.look ~= path) then
 			text = text .. "path_look = " .. p.look .. "\n"
@@ -802,7 +816,7 @@ K["npc.goto"] = {
 		local p = ctx.params
 		local tag = tag_of(ctx)
 		local step = ctx.qs.steps and ctx.qs.steps[tag]
-		local radius = p.radius or 3
+		local radius = p.radius or default_of("npc.goto", "radius")
 		local pos
 		if (step and step.dest) then
 			local now, moved = keep_up(ctx, step, radius)
@@ -847,8 +861,8 @@ K["npc.hold"] = {
 					   "[camper@" .. tag .. "]\n" ..
 					   "path_walk = " .. path .. "\n" ..
 					   "path_look = " .. look .. "\n" ..
-					   "radius = " .. tostring(p.radius or 20) .. "\n" ..
-					   "shoot = " .. tostring(p.shoot or "always") .. "\n" ..
+					   "radius = " .. tostring(p.radius or default_of("npc.hold", "radius")) .. "\n" ..
+					   "shoot = " .. tostring(p.shoot or default_of("npc.hold", "shoot")) .. "\n" ..
 					   "no_retreat = " .. tostring(p.no_retreat == true) .. "\n"
 			else
 				-- no direction to watch: stand on the path and fight normally
@@ -856,8 +870,8 @@ K["npc.hold"] = {
 					   "active = walker@" .. tag .. "\n\n" ..
 					   "[walker@" .. tag .. "]\n" ..
 					   "path_walk = " .. path .. "\n" ..
-					   "def_state_standing = guard\n" ..
-					   "def_state_moving = patrol\n"
+					   "def_state_standing = " .. STAND .. "\n" ..
+					   "def_state_moving = " .. WALK .. "\n"
 			end
 			local step = remember_step(ctx.qs, tag, text, dest)
 			step.path = dest and path or nil
@@ -871,7 +885,7 @@ K["npc.hold"] = {
 K["npc.anim"] = {
 	run = function(ctx, p)
 		local tag = tag_of(ctx)
-		local state = (type(p.state) == "string" and p.state ~= "") and p.state or "wait"
+		local state = (type(p.state) == "string" and p.state ~= "") and p.state or default_of("npc.anim", "state")
 		for _, id in ipairs(targets(ctx, p)) do
 			local text = "[logic@" .. tag .. "]\n" ..
 						 "active = remark@" .. tag .. "\n\n" ..
@@ -889,6 +903,13 @@ K["npc.anim"] = {
 		end
 	end,
 }
+
+-- How close a companion keeps and what it says, as the scheme reads it.
+local function follow_text(distance)
+	return "dist_min = " .. tostring(math.max(FOLLOW_CLOSEST, distance - FOLLOW_CLOSER)) .. "\n" ..
+		   "dist_max = " .. tostring(distance) .. "\n" ..
+		   "sound_idle = " .. FOLLOW_SOUND .. "\n"
+end
 
 K["npc.follow"] = {
 	run = function(ctx, p)
@@ -930,9 +951,7 @@ K["npc.follow"] = {
 						 "active = companion@" .. tag .. "\n\n" ..
 						 "[companion@" .. tag .. "]\n" ..
 						 "behavior = around\n" ..
-						 "dist_min = " .. tostring(math.max(1, (p.distance or 3) - 1)) .. "\n" ..
-						 "dist_max = " .. tostring(p.distance or 3) .. "\n" ..
-						 "sound_idle = state\n"
+						 follow_text(p.distance or default_of("npc.follow", "distance"))
 			if (target_story ~= "actor") then
 				text = text .. "target = " .. target_story .. "\n"
 			end
@@ -968,8 +987,8 @@ local function board(ctx, p, tag)
 	end
 	local text = vehicle_text(tag, {
 		{ "vehicle_id", vehicle },
-		{ "seat", p.seat or "any" },
-		{ "def_state_moving", (p.move == "run") and "rush" or "patrol" },
+		{ "seat", p.seat or default_of("npc.board", "seat") },
+		{ "def_state_moving", (p.move == "run") and RUN or WALK },
 	})
 	for _, id in ipairs(targets(ctx, p)) do apply(ctx, id, tag, text) end
 	return true
@@ -1013,7 +1032,7 @@ K["npc.drive"] = {
 		local step = ctx.qs.steps and ctx.qs.steps[tag]
 		if (step and step.dest) then
 			-- Who drives sees by himself where the point of his path is.
-			local now = keep_up(ctx, step, 10)
+			local now = keep_up(ctx, step, DRIVE_DESTINATION_MOVED)
 			if (now == false) then return "done" end
 			if not (now) then return nil end
 		end
@@ -1038,7 +1057,7 @@ K["npc.convoy"] = {
 		end
 		local text = vehicle_text(tag, {
 			leader and { "follow_id", leader } or { "follow", "actor" },
-			{ "gap", p.gap or 12 },
+			{ "gap", p.gap or default_of("npc.convoy", "gap") },
 			{ "speed", p.speed or 0 },
 		})
 		for _, id in ipairs(targets(ctx, p)) do apply(ctx, id, tag, text) end
@@ -1065,8 +1084,8 @@ K["npc_in_vehicle"] = {
 local function set_enemy(id, other_id)
 	local a, b = go_by_id(id), go_by_id(other_id)
 	if not (a and b) then return end
-	pcall(function() a:force_set_goodwill(-3000, b) end)
-	pcall(function() b:force_set_goodwill(-3000, a) end)
+	pcall(function() a:force_set_goodwill(HOSTILE_GOODWILL, b) end)
+	pcall(function() b:force_set_goodwill(HOSTILE_GOODWILL, a) end)
 end
 
 K["npc.attack"] = {
@@ -1080,7 +1099,7 @@ K["npc.attack"] = {
 				for _, id in ipairs(mine) do
 					local go = go_by_id(id)
 					if (go and a) then
-						pcall(function() go:force_set_goodwill(-3000, a) end)
+						pcall(function() go:force_set_goodwill(HOSTILE_GOODWILL, a) end)
 						pcall(function() go:set_relation(game_object.enemy, a) end)
 					end
 				end
@@ -1090,7 +1109,7 @@ K["npc.attack"] = {
 				for _, id in ipairs(mine) do
 					local go = go_by_id(id)
 					if (go and game_relations and game_relations.set_community_goodwill) then
-						pcall(game_relations.set_community_goodwill, util.go_community(go), p.target.community, -3000)
+						pcall(game_relations.set_community_goodwill, util.go_community(go), p.target.community, HOSTILE_GOODWILL)
 					end
 				end
 			else
@@ -1157,14 +1176,17 @@ K["npc.release"] = {
 -- up after a while), with a pause in between. The stock walker walks every leg, so
 -- danger, cover and combat stay the game's own. The hop is kept in the owner's state
 -- ({ center, lvl, radius, at, next }) and survives a save like any step.
-local WANDER_PAUSE = { 4000, 15000 }	-- ms standing at a spot
-local WANDER_GIVE_UP = 60000			-- ms walking to one before picking another
+local REST_LEAST, REST_MOST = string.match(system_ini():r_string("engine_npc_wandering", "rest"), "(%d+)%s*,%s*(%d+)")
+REST_LEAST, REST_MOST = tonumber(REST_LEAST), tonumber(REST_MOST)
+local WANDER_GIVE_UP = system_ini():r_u32("engine_npc_wandering", "give_up")
+local WANDER_REACH = system_ini():r_float("engine_npc_wandering", "reach")
+local WANDER_TRIES = system_ini():r_u32("engine_npc_wandering", "tries")
 
 local function wander_hop(slot, w)
 	if not (xms and xms.patrol_point and w.center) then return false end
-	for _ = 1, 8 do
+	for _ = 1, WANDER_TRIES do
 		local a = math.random() * 2 * math.pi
-		local d = (w.radius or 15) * math.sqrt(math.random())
+		local d = (w.radius or default_of("npc.patrol", "radius")) * math.sqrt(math.random())
 		local x, y, z = w.center[1] + math.cos(a) * d, w.center[2], w.center[3] + math.sin(a) * d
 		if (xms.patrol_point(slot, x, y, z)) then
 			w.at = { x, y, z }
@@ -1182,9 +1204,9 @@ local function wander_drive(id, slot, w)
 	if (w.lvl and w.lvl ~= util.current_level()) then return false end
 	local now = time_global()
 	local here = w.at and { x = w.at[1], y = w.at[2], z = w.at[3] }
-	if (w.at and here and near(id, vector():set(here.x, here.y, here.z), 3)) then
+	if (w.at and here and near(id, vector():set(here.x, here.y, here.z), WANDER_REACH)) then
 		if not (w.rest) then
-			w.rest = now + math.random(WANDER_PAUSE[1], WANDER_PAUSE[2])
+			w.rest = now + math.random(REST_LEAST, REST_MOST)
 			return false
 		end
 		if (now < w.rest) then return false end
@@ -1215,8 +1237,8 @@ local function walker_text(tag, path, move, look)
 				 "active = walker@" .. tag .. "\n\n" ..
 				 "[walker@" .. tag .. "]\n" ..
 				 "path_walk = " .. path .. "\n" ..
-				 "def_state_moving = " .. ((move == "run") and "rush" or "patrol") .. "\n" ..
-				 "def_state_standing = guard\n"
+				 "def_state_moving = " .. ((move == "run") and RUN or WALK) .. "\n" ..
+				 "def_state_standing = " .. STAND .. "\n"
 	if (look and look ~= "" and look ~= path) then text = text .. "path_look = " .. look .. "\n" end
 	return text
 end
@@ -1256,7 +1278,8 @@ K["npc.patrol"] = {
 				local step = remember_step(ctx.qs, mtag, walker_text(mtag, "?", p.move), nil)
 				step.path = step.path or rt_alloc()
 				step.text = walker_text(mtag, step.path, p.move)
-				step.wander = { center = center, lvl = util.current_level(), radius = p.radius or 15 }
+				step.wander = { center = center, lvl = util.current_level(),
+					radius = p.radius or default_of("npc.patrol", "radius") }
 				if (wander_hop(step.path, step.wander)) then
 					step.at, step.lvl = step.wander.at, step.wander.lvl
 					apply(ctx, id, mtag, step.text)
@@ -1280,7 +1303,7 @@ K["npc.patrol"] = {
 -- data.
 --   state.orders[id] = { kind, tag, text, path, dest, at, lvl, wander, by, applied }
 local ORDER_PREFIX = "xms_ord_"
-local ORDER_TICK = 500				-- ms between two passes over the orders
+local ORDER_TICK = system_ini():r_u32(DATA, "look_every")
 local order_last = 0
 
 local function orders()
@@ -1413,7 +1436,7 @@ local function guard_spec(ctx, p, id)
 	local text
 	if (look) then
 		text = "[logic@$TAG]\nactive = camper@$TAG\n\n[camper@$TAG]\npath_walk = " .. path ..
-			   "\npath_look = " .. look .. "\nradius = " .. tostring(p.radius or 20) .. "\n"
+			   "\npath_look = " .. look .. "\nradius = " .. tostring(p.radius or default_of("order.guard", "radius")) .. "\n"
 	else
 		text = walker_text("$TAG", path, "walk")
 	end
@@ -1434,7 +1457,7 @@ local function patrol_spec(ctx, p, id)
 	center = center or position_of(id)
 	if not (center) then return nil end
 	return { kind = "wander", text = walker_text("$TAG", "$PATH", p.move),
-			 wander = { center = center, lvl = util.current_level(), radius = p.radius or 15 } }
+			 wander = { center = center, lvl = util.current_level(), radius = p.radius or default_of("order.patrol", "radius") } }
 end
 
 local function follow_spec(ctx, p, id)
@@ -1451,8 +1474,7 @@ local function follow_spec(ctx, p, id)
 		else util.warn("order.follow: the target is not in the world, following the player instead") end
 	end
 	local text = "[logic@$TAG]\nactive = companion@$TAG\n\n[companion@$TAG]\nbehavior = around\n" ..
-				 "dist_min = " .. tostring(math.max(1, (p.distance or 3) - 1)) .. "\n" ..
-				 "dist_max = " .. tostring(p.distance or 3) .. "\nsound_idle = state\n"
+				 follow_text(p.distance or default_of("order.follow", "distance"))
 	if (story ~= "actor") then text = text .. "target = " .. story .. "\n" end
 	return { kind = "follow", text = text }
 end
@@ -1504,13 +1526,13 @@ local function hostile_now(id, target, ctx)
 	if (target.actor) then
 		local a = actor()
 		if not (a) then return false end
-		pcall(function() go:force_set_goodwill(-3000, a) end)
+		pcall(function() go:force_set_goodwill(HOSTILE_GOODWILL, a) end)
 		pcall(function() go:set_relation(game_object.enemy, a) end)
 		return true
 	end
 	if (target.community) then
 		if (game_relations and game_relations.set_community_goodwill) then
-			pcall(game_relations.set_community_goodwill, util.go_community(go), target.community, -3000)
+			pcall(game_relations.set_community_goodwill, util.go_community(go), target.community, HOSTILE_GOODWILL)
 		end
 		return true
 	end
@@ -1672,7 +1694,7 @@ K["npc_at_place"] = {
 		local any = false
 		for _, id in ipairs(targets(ctx, p)) do
 			any = true
-			if not (near(id, pos, p.radius or 3)) then return false end
+			if not (near(id, pos, p.radius or default_of("npc_at_place", "radius"))) then return false end
 		end
 		return any
 	end,

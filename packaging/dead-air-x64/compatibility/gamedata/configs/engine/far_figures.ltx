@@ -1,0 +1,79 @@
+; The life beyond the online radius as it is shown (docs/dead-air/EFFECTS.md): figures of those who are seen, their torches
+; and camp fires as points of light, and the change from a figure to the object it stands for and back.
+
+[engine_far_figures]
+man = 1.8                     ; metres, the height of a body
+least_pixels = 4              ; of the smallest figure
+armed_pixels = 24             ; whoever is smaller has nothing in his hands
+slow_pixels = 12              ; whoever is smaller takes a new pose only
+slow_frames = 3               ; every so many frames
+unseen_frames = 4             ; whoever is not in the picture goes on every so many frames
+ask_again = 0.2               ; seconds between two rays for one squad or fire
+kept_unseen = 10              ; seconds a figure waits out of sight
+waits_for_object = 5          ; seconds it stands in for an object that is on its way
+torch_held = 4                ; seconds the torch of one who becomes real burns on by the rule of the figures
+kindled_within = 12           ; seconds the scripts have to kindle a fire that has become real
+looks_a_tick = 4              ; people looked up in the simulation in a frame
+models_a_tick = 1             ; models made in a frame
+forgotten = 3600              ; frames the look of one who is not shown is kept
+enters_within = 0.95          ; of the reach: who is out of the picture comes into it nearer than that
+appears_within = 0.9          ; of the reach: who comes in at the side of the picture nearer than that is there at once
+turn = 0.18                   ; of the distance, beside the picture: a quick turn of the head that models are asked for before
+shown_closer = 0.9            ; of his distance counts for one who is shown already
+weapon_need = 0.5             ; of the need for the body
+settles = 1                   ; seconds of standing until he sits down, sleeps or stands guard
+sits_still = 0.15             ; m/s, whoever sits or sleeps and is slower has no torch lit
+reach_of_weapon = 0.5         ; metres a weapon stands out of the body
+weapon_addons = wpn_scope, wpn_silencer, wpn_launcher ; bones of a weapon's model that are not shown
+close_by = 1.5                ; metres to the object that takes over for the figure to go over to its place
+see_through = 0.5             ; transparency of a material from which it hides nothing
+roof = 1, 30                  ; metres over a fire, from and for how far, a roof is looked for in
+
+; The motions they go by, the best first: a model that has not the first of them has the next.
+[engine_far_figure_motions]
+standing = norm_idle_1
+walking = norm_walk_fwd_1
+striding = norm_walk_fwd_0
+running = norm_run_fwd_1
+guarding = idle_0_idle_1, ohrana_1
+sitting = sit_0_idle_0, sit_1_idle_0
+sleeping = sleep_idle_0
+head = head_idle_0
+; The arms, <arms><slot of the weapon>_<deed>; without one the same arms standing, then those of empty hands.
+arms = norm_torso_
+arms_standing = idle_1
+arms_walking = walk_1
+arms_striding = aim_2
+arms_running = run_1
+beast_standing = stand_idle_0
+beast_walking = stand_walk_fwd_0, stand_walk_0
+beast_running = stand_run_0, stand_run_fwd_0
+
+[engine_far_figure_lights]
+torch_color = 1, 0.93, 0.78   ; linear
+torch_radius = 0.3            ; metres of the point of light
+torch_takes_over = 120, 200   ; metres: the lamp of the object itself lights to the one, the point from the other on
+torch_ahead = 0.2             ; metres before the man
+torch_height = 1.6            ; metres over his feet
+fire_color = 1, 0.56, 0.2     ; linear
+fire_radius = 0.7             ; metres
+fire_takes_over = 130, 160    ; metres, as of the torch
+fire_box = 1.5                ; metres about a fire that must be in the picture
+flames_height = 0.6           ; metres over the ground
+flicker_rate = 8              ; times a second
+flicker = 0.75, 0.25          ; of the light always there, and of it that comes and goes
+by_day = 0.3                  ; of the light of a fire by day
+; What they light on the ground.
+patch_reach = 500             ; metres it is seen from
+torch_patch_ahead = 4         ; metres before the man
+torch_patch_height = 0.15     ; metres over the ground
+torch_patch = 1.5, 2.5        ; metres across and along his way
+torch_patch_bright = 0.08     ; of the torch
+fire_patch = 4                ; metres
+fire_patch_height = 0.2       ; metres over the ground
+fire_patch_bright = 0.15      ; of the fire
+
+; The point a torch or a camp fire is seen as from where it lights nothing any more, as it is drawn.
+[engine_far_lights]
+least_radius = 1.75           ; pixels of the scene: a smaller point would come and go from frame to frame
+before = 0.5                  ; metres the point stands before the one who carries it

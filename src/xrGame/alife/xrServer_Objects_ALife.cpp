@@ -14,12 +14,66 @@
 #include "xrCore/xr_token.h"
 
 #include "xrCore/Animation/Bone.hpp"
+#include "xrCore/Tuning.h"
 
 #include "xrEngine/Render.h"
 
 #include "xrScriptEngine/script_engine.hpp"
 #include "alife/alife_simulator.h"
 #include "base/xrServer_Space.h"
+
+namespace
+{
+// configs\engine\new_objects.ltx
+struct NewLamp
+{
+    float range, brightness, health, size, ambient_range, ambient_power, cone, glow_size, air_quality, air_intensity,
+        air_distance;
+    std::array<s32, 4> colour;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(range, "range");
+        in(colour, "colour", 0, 255);
+        in(brightness, "brightness");
+        in(health, "health");
+        in(size, "size");
+        in(ambient_range, "ambient_range");
+        in(ambient_power, "ambient_power");
+        in(cone, "cone");
+        in(glow_size, "glow_size");
+        in(air_quality, "air_quality");
+        in(air_intensity, "air_intensity");
+        in(air_distance, "air_distance");
+    }
+};
+const Tuning::Table<NewLamp> g_new_lamp{"engine_new_lamp"};
+
+struct NewThing
+{
+    float mass;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(mass, "mass");
+    }
+};
+const Tuning::Table<NewThing> g_new_thing{"engine_new_thing"};
+
+// configs\engine\resting_things.ltx
+struct RestingThing
+{
+    u32 told_for;
+    s32 told_one_in;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(told_for, "told_for");
+        in(told_one_in, "told_one_in", 1);
+    }
+};
+const Tuning::Table<RestingThing> g_resting_thing{"engine_resting_things"};
+} // namespace
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeGraphPoint
@@ -460,7 +514,7 @@ CSE_ALifeObjectPhysic::CSE_ALifeObjectPhysic(LPCSTR caSection)
     : CSE_ALifeDynamicObjectVisual(caSection), CSE_PHSkeleton(caSection), freezed(false)
 {
     type = epotSkeleton;
-    mass = 10.f;
+    mass = g_new_thing->mass;
 
     if (pSettings->section_exist(caSection) && pSettings->line_exist(caSection, "visual"))
     {
@@ -531,9 +585,6 @@ void CSE_ALifeObjectPhysic::STATE_Write(NET_Packet& tNetPacket)
     tNetPacket.w_stringZ(fixed_bones);
 }
 
-const u32 CSE_ALifeObjectPhysic::m_freeze_delta_time = 5000;
-const u32 CSE_ALifeObjectPhysic::random_limit = 40;
-
 // if TRUE, then object sends update packet
 BOOL CSE_ALifeObjectPhysic::Net_Relevant()
 {
@@ -542,7 +593,7 @@ BOOL CSE_ALifeObjectPhysic::Net_Relevant()
         return TRUE;
     }
 
-    if (Device.dwTimeGlobal >= (m_freeze_time + m_freeze_delta_time))
+    if (Device.dwTimeGlobal >= (m_freeze_time + g_resting_thing->told_for))
         return FALSE;
     if (!prev_freezed)
     {
@@ -550,7 +601,7 @@ BOOL CSE_ALifeObjectPhysic::Net_Relevant()
         return TRUE;
     }
 
-    if (Random.randI(random_limit))
+    if (Random.randI(g_resting_thing->told_one_in))
         return FALSE;
 
     return TRUE;
@@ -699,21 +750,22 @@ CSE_ALifeObjectHangingLamp::CSE_ALifeObjectHangingLamp(LPCSTR caSection)
 {
     flags.assign(flTypeSpot | flR1 | flR2);
 
-    range = 10.f;
-    color = 0xffffffff;
-    brightness = 1.f;
-    m_health = 100.f;
+    const NewLamp& fresh = *g_new_lamp;
+    range = fresh.range;
+    color = color_rgba(fresh.colour[0], fresh.colour[1], fresh.colour[2], fresh.colour[3]);
+    brightness = fresh.brightness;
+    m_health = fresh.health;
     m_flags.set(flUseSwitches, false);
     m_flags.set(flSwitchOffline, false);
 
-    m_virtual_size = 0.1f;
-    m_ambient_radius = 10.f;
-    m_ambient_power = 0.1f;
-    spot_cone_angle = deg2rad(120.f);
-    glow_radius = 0.7f;
-    m_volumetric_quality = 1.0f;
-    m_volumetric_intensity = 1.0f;
-    m_volumetric_distance = 1.0f;
+    m_virtual_size = fresh.size;
+    m_ambient_radius = fresh.ambient_range;
+    m_ambient_power = fresh.ambient_power;
+    spot_cone_angle = deg2rad(fresh.cone);
+    glow_radius = fresh.glow_size;
+    m_volumetric_quality = fresh.air_quality;
+    m_volumetric_intensity = fresh.air_intensity;
+    m_volumetric_distance = fresh.air_distance;
 }
 
 CSE_ALifeObjectHangingLamp::~CSE_ALifeObjectHangingLamp() {}
@@ -852,8 +904,6 @@ void CSE_ALifeObjectHangingLamp::load(NET_Packet& tNetPacket)
     inherited1::load(tNetPacket);
     inherited2::load(tNetPacket);
 }
-
-#define VIS_RADIUS 0.25f
 
 bool CSE_ALifeObjectHangingLamp::used_ai_locations() const /* noexcept */ { return false; }
 bool CSE_ALifeObjectHangingLamp::validate()

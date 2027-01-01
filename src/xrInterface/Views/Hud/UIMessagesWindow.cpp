@@ -4,9 +4,11 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Hud/UIMessagesWindow.h"
 
+#include "xrInterface/Model/Workshop.h"
 #include "xrInterface/Views/Hud/UIHudLook.h"
 #include "xrInterface/Views/Items/UIItemPicture.h"
 #include "xrInterface/Views/Kit/Icons.h"
+#include "xrInterface/Views/Kit/TunedLook.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/ScrollView/UIScrollView.h"
@@ -15,37 +17,40 @@
 
 namespace
 {
-struct SNewsSign
+struct NewsLook
 {
-    SUIShapeStyle::Kind kind;
-    pcstr color;
-    pcstr mark; // of the map, in place of the sign
+    struct Sign
+    {
+        SUIShapeStyle::Kind kind{};
+        shared_str color, mark; // the mark is of the map, in place of the sign
+    };
+    std::array<Sign, size_t(ui::HudNewsKind::Stash) + 1> signs;
+    shared_str animation;
+    float gap, gap_one_line, under, leaves_within;
+    std::array<u32, 5> opacity;
+    void Read(const Tuning::Section& in)
+    {
+        constexpr pcstr kinds[] = {
+            "message", "task_new", "task_changed", "task_done", "task_failed", "task_cancelled", "item", "money", "stash"};
+        static_assert(std::size(kinds) == size_t(ui::HudNewsKind::Stash) + 1);
+        for (size_t i = 0; i < std::size(kinds); ++i)
+        {
+            std::array<shared_str, 2> look;
+            in(look, kinds[i]);
+            ui::tuned::Sign(in, signs[i].kind, kinds[i], look[0]);
+            signs[i].color = look[1];
+            string64 key;
+            in.maybe(signs[i].mark, strconcat(key, "mark_", kinds[i]));
+        }
+        in(animation, "animation");
+        in(gap, "gap");
+        in(gap_one_line, "gap_one_line");
+        in(under, "under");
+        in(leaves_within, "leaves_within");
+        in(opacity, "opacity", 0, 255);
+    }
 };
-constexpr SNewsSign news_signs[] = {
-    {SUIShapeStyle::Kind::Void, "text", nullptr},                              // Message
-    {SUIShapeStyle::Kind::Box, "text", "ui_inGame2_PDA_icon_Primary_mission"}, // TaskNew
-    {SUIShapeStyle::Kind::Again, "text", nullptr},                             // TaskChanged
-    {SUIShapeStyle::Kind::Check, "good", nullptr},                             // TaskDone
-    {SUIShapeStyle::Kind::Cross, "bad", nullptr},                              // TaskFailed
-    {SUIShapeStyle::Kind::Void, "text", nullptr},                              // TaskCancelled
-    {SUIShapeStyle::Kind::Void, "text", nullptr},                              // Item
-    {SUIShapeStyle::Kind::Void, "text", nullptr},                              // Money
-    {SUIShapeStyle::Kind::Box, "text", "ui_inGame2_PDA_icon_secret"},          // Stash
-};
-static_assert(std::size(news_signs) == size_t(ui::HudNewsKind::Stash) + 1);
-
-// "+4 500 RU"
-void news_money(char (&text)[32], int sum)
-{
-    const u32 left = u32(std::abs(sum));
-    const pcstr sign = sum < 0 ? "-" : "+";
-    if (left >= 1000000)
-        xr_sprintf(text, "%s%u %03u %03u RU", sign, left / 1000000, left / 1000 % 1000, left % 1000);
-    else if (left >= 1000)
-        xr_sprintf(text, "%s%u %03u RU", sign, left / 1000, left % 1000);
-    else
-        xr_sprintf(text, "%s%u RU", sign, left);
-}
+const Tuning::Table<NewsLook> g_news_look{"engine_hud_look_news"};
 } // namespace
 
 // One piece of news. With the attribute "one_line" of its words it is a picture, a sign on it that tells what has become
@@ -102,7 +107,7 @@ public:
         {
             m_icon->Show(false);
             m_thing->Show(true);
-            m_thing->Show(*news.item, false, INV_GRID_HEIGHT);
+            m_thing->Show(*news.item, false, ui::icons::g_sheets->cell.y);
         }
         else if (news.texture.size())
             m_icon->InitTexture(news.texture.c_str());
@@ -115,20 +120,20 @@ public:
         if (m_caption)
         {
             m_caption->SetText(news.caption.c_str());
-            const float gap = m_one_line ? 6.f : 3.f;
+            const float gap = m_one_line ? g_news_look->gap_one_line : g_news_look->gap;
             if (m_time)
                 m_caption->SetWndPos({m_time->GetWndPos().x + m_time->GetWidth() + gap, m_caption->GetWndPos().y});
         }
         TellSign(news.kind);
         TellWords(news);
 
-        SetColorAnimation("ui_main_msgs_short", LA_ONLYALPHA | LA_TEXTCOLOR | LA_TEXTURECOLOR, news.seconds * 1000.f);
+        SetColorAnimation(g_news_look->animation.c_str(), LA_ONLYALPHA | LA_TEXTCOLOR | LA_TEXTURECOLOR, news.seconds * 1000.f);
         ResetColorAnimation();
 
         const CUIStatic* const told = m_full && m_full->IsShown() ? m_full : m_words;
         const float words = told ? told->GetWndPos().y + told->GetHeight() : 0.f;
         const float height = std::max(m_icon->GetHeight(), words);
-        SetHeight(height + 3.f);
+        SetHeight(height + g_news_look->under);
         if (m_back)
             m_back->SetHeight(m_back_height + height - m_icon->GetHeight());
     }
@@ -138,12 +143,12 @@ public:
 private:
     void TellSign(ui::HudNewsKind kind)
     {
-        const SNewsSign& sign = news_signs[size_t(kind)];
+        const NewsLook::Sign& sign = g_news_look->signs[size_t(kind)];
         if (m_mark)
         {
-            m_mark->Show(sign.mark != nullptr);
+            m_mark->Show(bool(sign.mark));
             if (sign.mark)
-                m_mark->InitTexture(sign.mark);
+                m_mark->InitTexture(sign.mark.c_str());
         }
         if (!m_sign)
             return;
@@ -153,7 +158,7 @@ private:
         if (!shown)
             return;
         auto skin = std::make_unique<SUIShapeSkin>();
-        skin->looks[SUIShapeSkin::Normal] = ui::hud_look::Sign(sign.kind, ui::hud_look::Color(sign.color));
+        skin->looks[SUIShapeSkin::Normal] = ui::hud_look::Sign(sign.kind, ui::hud_look::Color(sign.color.c_str()));
         m_sign->SetShapeSkin(std::move(skin));
     }
 
@@ -174,11 +179,7 @@ private:
             m_words->SetText(text);
         }
         else if (news.count && news.kind == ui::HudNewsKind::Money)
-        {
-            string32 text;
-            news_money(text, news.count);
-            m_words->SetText(text);
-        }
+            m_words->SetText(ui::change_words(news.count).c_str());
         else if (!m_full)
             m_words->SetText((news.text.size() ? news.text : news.caption).c_str());
 
@@ -288,7 +289,8 @@ void CUIMessagesWindow::DropGone()
         // Those there is no room for, even for a part, leave before their time.
         Frect rect;
         window->GetAbsoluteRect(rect);
-        rect.shrink(3.f, 3.f);
+        const float within = g_news_look->leaves_within;
+        rect.shrink(within, within);
         return !place.in(rect.lt.x, rect.lt.y) || !place.in(rect.rb.x, rect.rb.y);
     };
     auto& rows = m_log->Items();
@@ -301,11 +303,11 @@ void CUIMessagesWindow::DropGone()
     }
 
     // The older, the paler.
-    constexpr u32 opacity[] = {255, 241, 212, 170, 128};
+    const auto& opacity = g_news_look->opacity;
     size_t age = 0;
     for (auto it = rows.rbegin(); it != rows.rend(); ++it, ++age)
         if (static_cast<Row*>(*it)->OneLine())
-            (*it)->SetMotion({}, color_rgba(255, 255, 255, opacity[std::min(age, std::size(opacity) - 1)]));
+            (*it)->SetMotion({}, color_rgba(255, 255, 255, opacity[std::min(age, opacity.size() - 1)]));
 }
 
 void CUIMessagesWindow::Update()

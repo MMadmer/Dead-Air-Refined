@@ -216,7 +216,7 @@ TEST(combat, chords_keep_to_the_arc)
                     for (const float part : {.25f, .5f, .75f})
                     {
                         const Fvector on_chord = Fvector().mad(c.from, c.direction, c.length * part);
-                        CHECK(on_chord.distance_to(flight.position(c.time_at(c.length * part))) < combat::chord_error * 1.1f);
+                        CHECK(on_chord.distance_to(flight.position(c.time_at(c.length * part))) < combat::g_flight->chord_error * 1.1f);
                     }
                     flown += c.length;
                     time = c.end;
@@ -242,7 +242,7 @@ TEST(combat, impact)
                 continue;
             const float distance = (wall - c.from.z) / c.direction.z, moment = c.time_at(distance);
             CHECK_NEAR(moment, number(row[3]), .001f, "%g m/s, %g m", speed, wall);
-            CHECK_NEAR(c.from.y + c.direction.y * distance, number(row[4]), combat::chord_error, "%g m/s, %g m", speed, wall);
+            CHECK_NEAR(c.from.y + c.direction.y * distance, number(row[4]), combat::g_flight->chord_error, "%g m/s, %g m", speed, wall);
             CHECK_NEAR(flight.velocity_at(moment).magnitude() / speed, number(row[5]), .005f, "%g m/s, %g m", speed, wall);
             break;
         }

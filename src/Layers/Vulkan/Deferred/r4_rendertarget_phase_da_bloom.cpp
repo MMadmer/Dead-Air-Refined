@@ -9,14 +9,21 @@
 #include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/blenders/blender_da_bloom.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
 namespace
 {
-// The levels' shares of the halo, half the render size first: a tight core and a long tail. They sum to one, so the
-// pyramid spreads the light past the knee without adding to it.
-constexpr float kLevelWeight[da_bloom_levels] = {0.35f, 0.22f, 0.15f, 0.12f, 0.09f, 0.07f};
+struct BloomLook
+{
+    // The levels' shares of the halo, half the render size first: a tight core and a long tail. They sum to one, so the
+    // pyramid spreads the light past the knee without adding to it.
+    std::array<float, da_bloom_levels> levels{};
+
+    void Read(const Tuning::Section& in) { in(levels, "levels"); }
+};
+const Tuning::Table<BloomLook> g_bloom_look{"engine_bloom"};
 constexpr FrameTarget kBloomLevels[] = {FrameTarget::Bloom0, FrameTarget::Bloom1, FrameTarget::Bloom2, FrameTarget::Bloom3,
     FrameTarget::Bloom4, FrameTarget::Bloom5};
 constexpr FrameTarget kBloomTemps[] = {FrameTarget::BloomTemp0, FrameTarget::BloomTemp1, FrameTarget::BloomTemp2,
@@ -102,7 +109,7 @@ void CRenderTarget::phase_da_bloom()
         });
         pass(level, nullptr, da_bloom_e_blur_v + i, [&]
         {
-            RCache.set_c("da_bloom_step", 0.f, 1.f / float(level->dwHeight), kLevelWeight[i], 0.f);
+            RCache.set_c("da_bloom_step", 0.f, 1.f / float(level->dwHeight), g_bloom_look->levels[i], 0.f);
         });
     }
 

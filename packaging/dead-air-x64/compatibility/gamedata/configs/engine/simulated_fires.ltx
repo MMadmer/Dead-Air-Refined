@@ -1,0 +1,134 @@
+; Subject: fires and blasts that are gas on cells in place of sprites (docs/dead-air/EFFECTS.md, "Fires"). Which fires are and
+; what each of them is like stands in dead_air_x64_fire.ltx; here stands what makes an effect of such a preset. Read by
+; src/xrEffects/Classic.
+
+; What a line a preset does not have stands for; the least and the most a preset may say in it, if there is any.
+[engine_simulated_fires]
+radius                   = 0.32                ; metres, the bed of the fire
+fluid_base               = 0.12                ; metres, the middle of the bed over the place of the effect
+fluid_bed                = 0.35, 0.05          ; metres over and under it a surface is still fuel
+fluid_radius             = 0                   ; metres; 0: of `radius`
+fluid_cell               = 0.035, 0.015, 0.12  ; metres, one cell of a box of 64
+fluid_ignition           = 0.08                ; the heat a cell burns from
+fluid_burn               = 6                   ; burnt in a second for every degree over that
+fluid_t_per_burn         = 1.5                 ; the heat of what is burnt
+fluid_smoke_per_burn     = 0.6                 ; the smoke of it
+fluid_expansion          = 0.5                 ; the room it takes
+fluid_cooling            = 2.2                 ; of the heat lost in a second
+fluid_fuel               = 0.8                 ; the fuel a burning surface holds
+fluid_couple             = 4                   ; of it given off in a second
+fluid_inject             = 0.35                ; metres a second of the gas off the surface
+fluid_buoyancy           = 20                  ; metres a second squared, how hot gas rises
+fluid_smoke_lift         = 0                   ; the same of cold smoke
+fluid_vorticity          = 0.12                ; how strongly the whirls are kept
+fluid_smoke_fade         = 0.4                 ; of the smoke lost in a second
+fluid_douse              = 1.2, 0.05           ; seconds a fire that is put out takes to die
+fluid_smoulder           = 10, 1.5             ; seconds its bed smokes after that
+fluid_smoulder_soot      = 0.5                 ; how much it does
+fluid_wind_relax         = 2                   ; how soon the gas of a blast goes with the wind, in a second
+fluid_flame              = 10                  ; the light of the soot in a flame
+fluid_emission           = 130                 ; the same in a blast
+fluid_emission_pow       = 3, 0.5              ; the power of the heat it goes by
+fluid_core_t             = 1.8, 0.1            ; the heat of the core
+fluid_ceiling            = 1.3, 0              ; the strongest a colour of the flame may be
+fluid_ember              = 1.1                 ; the glow of the bed
+fluid_absorb             = 2                   ; the light smoke swallows
+fluid_absorb_hot         = 0                   ; how much of that soot does while it glows
+fluid_albedo             = 0.6                 ; how light the smoke is
+fluid_smoke_gain         = 1                   ; times the smoke a blast shows
+fluid_edge_fade          = 11                  ; cells a blast thins out over before the walls of its box
+fluid_detail             = 0, 0, 4             ; cells the fine noise folds the flame by
+fluid_detail_size        = 0.3, 0.02           ; metres, a tile of that noise
+fluid_detail_rise        = 1.6                 ; metres a second it goes up
+
+blast_radius             = 1.45, 0.1           ; metres, the ball the fuel is in
+blast_lift               = 0.85                ; metres, its middle over the place of the effect
+blast_duration           = 2.6, 0.3            ; seconds
+blast_fade               = 0.9, 0.05           ; seconds it goes out in at the end
+blast_cell               = 0.17, 0.02, 0.25    ; metres, one cell
+blast_inject             = 0.2, 0.01           ; seconds the fuel is thrown out
+blast_speed              = 10                  ; metres a second it is thrown at
+blast_pilot              = 1.5, 0.05           ; the heat it starts with
+blast_ring               = 2.2                 ; how strongly it rolls into a ring
+blast_dust               = 1.6                 ; the dust it raises
+blast_divergence         = 8.5                 ; how strongly it swells ...
+blast_divergence_tau     = 0.22, 0.01          ; ... for so many seconds ...
+blast_divergence_neg     = 0.18                ; ... and falls together after that ...
+blast_divergence_neg_tau = 0.42, 0.01          ; ... for so many
+blast_wind_floor         = 0.4, 0, 1           ; the share of the wind at the ground
+
+; The box a fire burns in, and the wider one its smoke goes on in.
+[engine_simulated_fire_box]
+cells = 56, 84            ; of the flame, across and up, near the camera
+far_coarser = 2           ; times larger the cells of the flame and of the smoke are far from the camera
+preset_cells = 64         ; across the box a preset's cell is meant for
+below = 0.6               ; metres the box begins under the bed
+edge = 8                  ; cells from its walls in which the flame gives way to the smoke of the wider box
+tick = 0.0333             ; seconds of a step
+warm_tick = 0.0333        ; seconds of a step while a fire that burned unseen is made up for
+unseen = 9                ; seconds out of sight after which it stands still
+distance = 150            ; metres it is seen from
+overlap = 1.1             ; times the way at which the far cells take over, up to which the near ones go on
+bed_of_radius = 1.15      ; the bed of a preset without `fluid_radius`, in its `radius`
+least_bed = 0.05          ; metres
+plume_cells = 48, 32      ; of the smoke, across and up
+plume_wide = 14           ; metres, the smoke's box at least
+plume_of_box = 5          ; and in the width of the flame's
+plume_high = 0.7          ; its height in its width
+plume_below = 0.6         ; metres it begins under the effect
+
+; What a preset's amounts are times in the cells. The presets were written for cells that lost more of their heat and of their
+; speed with every step: a preset looks as it has always looked.
+[engine_simulated_fire_factors]
+catches = 2               ; fluid_couple
+blows = 2.5               ; fluid_inject
+smoulders = 2             ; fluid_smoulder_soot
+rise = 0.55               ; fluid_buoyancy
+swirl = 3                 ; fluid_vorticity
+heat_fades = 0.85         ; fluid_cooling, of all heat alike
+heat_goes = 0.55          ; fluid_cooling, of the hottest first
+burns = 1.5               ; fluid_burn
+smoke = 5                 ; fluid_smoke_per_burn
+swells = 2                ; fluid_expansion
+glows = 3.5               ; fluid_flame
+power_more = 0.5          ; more than fluid_emission_pow
+hottest = 0.75            ; fluid_core_t
+detail = 0.5              ; fluid_detail
+brightest = 1.15          ; fluid_ceiling
+crisp = 3                 ; the power the glow is kept under: how sharp the edges of the flame are
+edges = 8                 ; cells it thins out over before the walls of its box
+
+; How the smoke in the wider box is shown.
+[engine_simulated_fire_plume]
+edges = 8                 ; cells it thins out over before the walls of its box
+detail = 0.9              ; cells the fine noise folds it by
+detail_size = 1.6         ; metres, a tile of that noise
+detail_rise = 0.6         ; metres a second it goes up
+lobe = 0.45               ; how much the sun shines through it towards the eye
+absorbs = 2               ; times the light it swallows in the flame's box
+flame_over = 0.4          ; metres over the bed its light comes from
+
+[engine_simulated_blast]
+cells = 64, 96            ; across and up, near the camera
+far_coarser = 2           ; times larger they are far from it
+below = 0.5               ; metres the box begins under the ball of fuel
+tick = 0.0167             ; seconds of a step near the camera
+far_tick = 0.0333         ; seconds of a step far from it
+distance = 400            ; metres it is seen from
+stays = 4                 ; seconds of its place in the group of an explosion
+sheltered = 10            ; cells from the ground up in which the wind has its share of the ground
+brightest = 40            ; the strongest a colour of it may be
+crisp = 4                 ; the power the glow is kept under: how sharp its edges are
+detail = 2.5              ; cells the fine noise folds it by
+detail_size = 1.2         ; metres, a tile of that noise
+detail_rise = 0.8         ; metres a second it goes up
+
+; What a preset's amounts are times in the cells of a blast.
+[engine_simulated_blast_factors]
+swells = 0.82             ; blast_divergence
+speed = 60                ; blast_speed
+rise = 0.36               ; fluid_buoyancy
+weigh = 0.5               ; fluid_smoke_lift
+churns = 20               ; fluid_vorticity
+heat_fades = 1.6          ; fluid_cooling, of all heat alike
+heat_goes = 0.42          ; fluid_cooling, of the hottest first

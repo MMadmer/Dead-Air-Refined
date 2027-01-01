@@ -19,6 +19,7 @@ bool Api::LoadLoader()
     std::lock_guard lock(loading);
     if (loaded)
         return true;
+    Platform::leave_idle_capture_out();
     const Platform::Library library(Platform::vulkan_library());
     if (!library)
         return false;

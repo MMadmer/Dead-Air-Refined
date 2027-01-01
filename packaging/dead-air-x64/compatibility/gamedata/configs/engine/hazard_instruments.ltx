@@ -1,0 +1,29 @@
+; The instruments that tell the player of the hazards round him: the clicks and what the indicators show.
+
+[engine_hazard_instruments]
+zones = all_zone_detector     ; the section of what is heard, and how (zone_class_1, zone_freq_1, zone_sound_1 and so on)
+; The sections of the instruments (zone_radius, threshold), in this order: radiation, fire, acid, the mind, electricity.
+sections = radiation_zone_detector, fire_zone_detector, acid_zone_detector, psi_zone_detector, electra_zone_detector
+reach = 1                     ; metres from the edge of a zone, of a section that is silent (zone_radius)
+threshold = 0.05              ; by how much the protection may fail without a danger, of such a one (threshold)
+unknown_reach = 5             ; metres: how far a zone is heard that harms with nothing the instruments know
+below_eyes = 0.5              ; metres, where they hang
+look_every = 0.1              ; seconds between two looks for the zones around
+most = 1.1                    ; of the whole strength, the end of the needle
+least = 0.01                  ; of it: a reading that has faded to less is gone
+
+; How long a reading lasts.
+[engine_hazard_reading]
+left = 0.885                  ; of a reading after a sixtieth of a second, when its source has gone silent: a full one is gone in 0.6 s
+
+; How fast a detector clicks for an anomaly.
+; The pause between two clicks is the shortest one of the detector at the middle of the anomaly and its longest one far off.
+[engine_hazard_clicks]
+slow_way = 5                  ; metres from the middle over which the pause grows to the longest
+head_start = 0.1              ; of that way, over which it does not grow yet
+reach_share = 0.9             ; of the detector's reach beyond the anomaly's own radius is near it
+near_way = 0.6                ; of the way counts there
+; Within the radius so much of that counts: inside * (inside_base - inside_power * power), the power from 0 to 1.
+inside = 0.3
+inside_base = 2.5
+inside_power = 2

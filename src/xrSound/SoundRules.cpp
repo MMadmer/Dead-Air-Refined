@@ -8,10 +8,35 @@
 #include "SoundRules.h"
 #include "SoundTable.h"
 
+#include "xrCore/Tuning.h"
+
 #include <bit>
 
 namespace
 {
+// What a rule that leaves the word out has (configs\engine\sound_mixing.ltx).
+struct SoundRuleRowData
+{
+    float size_share, size_most, falloff;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(size_share, "size_share");
+        in(size_most, "size_most");
+        in(falloff, "falloff", 0.f, 4.f);
+    }
+};
+const Tuning::Table<SoundRuleRowData> g_sound_rule_row{"engine_sound_rule_row"};
+
+SoundRule usual_rule()
+{
+    SoundRule rule;
+    rule.size_share = g_sound_rule_row->size_share;
+    rule.size_most = g_sound_rule_row->size_most;
+    rule.falloff = g_sound_rule_row->falloff;
+    return rule;
+}
+
 constexpr pcstr LIMITS = "limits";
 constexpr std::string_view RULE = "rule_"; // what the section of a rule begins with
 } // namespace
@@ -26,7 +51,7 @@ float SoundRule::change(float loudness_now, float peak) const
     return std::max(std::min({ decibels, raise_most, highest - gain_to_decibels(peak) }), 0.f);
 }
 
-SoundRules::SoundRules() { m_rules.emplace_back(); }
+SoundRules::SoundRules() { m_rules.push_back(usual_rule()); }
 
 SoundRules::SoundRules(const CInifile& ini, const SoundMixTable& mix) : SoundRules()
 {
@@ -75,7 +100,7 @@ void SoundRules::read_rule(const CInifile& ini, pcstr section, const SoundMixTab
         Msg("! [sound rules] there are %u rules at most, [%s] is left out", MOST - 1u, section);
         return;
     }
-    SoundRule& rule = m_rules.emplace_back();
+    SoundRule& rule = m_rules.emplace_back(usual_rule());
     rule.name = section + RULE.size();
     if (ini.line_exist(section, "loudness"))
         rule.within = 0.f;

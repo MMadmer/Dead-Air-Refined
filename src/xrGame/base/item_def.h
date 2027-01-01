@@ -12,11 +12,9 @@
 
 class CInifile;
 
-// A place in an atlas of inventory icons, in cells.
+// A place in an atlas of inventory icons, in cells (configs\engine\icon_sheets.ltx).
 struct ItemIcon
 {
-    static constexpr float cell{50.f}; // pixels
-
     shared_str texture; // empty: the game's own atlas
     float x{}, y{}, width{}, height{};
 

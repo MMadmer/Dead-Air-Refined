@@ -1,0 +1,31 @@
+; The tasks and the acquaintances of the player that come out of the life (dead_air_x64_life_word.script). How a task is
+; marked on the map is [engine_quest_tasks] of quests.ltx.
+
+[engine_life_tasks]
+explained_for = 3             ; days the player may ask why a need is no more
+grace = 30                    ; turns until a task of the game is there after its target was chosen
+small_beasts = 250            ; thousandths of what a man is worth in a fight: nobody pays for less
+goodwill = 50                 ; of the faction of whoever gave the task, when it is done
+worst_condition = 0.5         ; nobody takes a thing in a worse one for a need
+goods_pay = 1.25              ; of their price, what goods are paid with
+pay_rounded = 50              ; roubles a pay is a multiple of
+pay_least = 500               ; roubles
+found_within = 40             ; metres from the player to the missing or to their last place
+trail_within = 60             ; metres to the last place of the missing: from there on the mark is on them
+joined_within = 60            ; metres to those who are led or freed: the player is with them
+brought_within = 150          ; metres to those who have come home: the player has led them
+
+; What is paid beside the good word: roubles at once, and for each one it is about.
+[engine_life_task_pay]
+nest = 1500, 750
+missing = 3000, 0
+killer = 5000, 0
+escort = 1500, 500
+captive = 4000, 0
+
+[engine_life_acquaintance]
+remembered = 400              ; people whose last meeting is remembered
+friend_from = 20              ; the tie of a stranger who greets as a friend
+same_talk = 120000            ; milliseconds after the last words within which it is the same conversation
+today = 0.8                   ; days since: said to be today
+yesterday = 1.8               ; days since: said to be yesterday

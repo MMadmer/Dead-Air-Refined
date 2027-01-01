@@ -5,13 +5,15 @@
 #include "base/task_definitions.h"
 
 // XXX: include "xrScriptEngine/script_space_forward.hpp" into Functor.hpp, define functor
+#include "xrCommon/xr_deque.h"
 #include "xrScriptEngine/Functor.hpp"
 #include "base/alife_space.h"
 
 class CGameTaskManager;
 class CGameTask;
 
-using task_state_functors = xr_vector<luabind::functor<bool>>;
+// A deque: the function that is being called stays where it is while it adds another one.
+using task_state_functors = xr_deque<luabind::functor<bool>>;
 
 class SGameTaskObjective
 {
@@ -55,7 +57,7 @@ private:
     TaskEnds m_infos;
     TaskEnds m_function_names;
 
-    // The functions of these names: FindFunctions.
+    // The functions of these names, in the same order: FindFunctions, and AddFunction for one more.
     task_state_functors m_complete_functions;
     task_state_functors m_fail_functions;
     task_state_functors m_on_complete_functions;
@@ -79,6 +81,7 @@ public:
 private:
     void SendInfo(const xr_vector<shared_str>&);
     bool CheckInfo(const xr_vector<shared_str>&) const;
+    void AddFunction(xr_vector<shared_str>& names, task_state_functors& functions, pcstr name);
     void CallAllFuncs(const task_state_functors& v);
     bool CheckFunctions(const task_state_functors& v) const;
 
@@ -174,6 +177,7 @@ public:
     // map
     void OnArrived();
     MapLocationId LinkedMapLocation() override;
+    bool HasMark(MapLocationId mark) const; // of its own or of one of its steps
 
     void FillEncyclopedia() const;
 

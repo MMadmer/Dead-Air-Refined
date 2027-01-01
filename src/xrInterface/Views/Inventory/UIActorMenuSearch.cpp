@@ -133,7 +133,7 @@ void CActorMenuSearch::SetSide(bool theirs)
 {
     if (!m_take_all)
         return;
-    constexpr size_t pad_key = 3; // of a button's four the last one; a layout gives the first ones
-    m_take_all->SetAccelerator(theirs && m_menu.GetMenuMode() == mmDeadBodySearch ? kUI_ACTION_2 : -1, false, pad_key);
+    m_take_all->SetAccelerator(theirs && m_menu.GetMenuMode() == mmDeadBodySearch ? kUI_ACTION_2 : -1, false,
+        CUIActorMenu::PadKey);
     m_take_all->Stale();
 }

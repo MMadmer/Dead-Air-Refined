@@ -22,6 +22,7 @@
 #include "xrEngine/ObjectRef.h"
 
 #include <algorithm>
+#include "creature/ai/monsters/rats/rat_rules.h"
 
 const CEntityAlive* CAI_Rat::get_enemy() { return memory().enemy().selected(); }
 bool CAI_Rat::switch_if_home()
@@ -103,7 +104,7 @@ CAI_Rat::ERatStates CAI_Rat::get_state()
 {
     return ERatStates(dwfChooseAction(m_dwActionRefreshRate, m_fAttackSuccessProbability, m_fAttackSuccessProbability,
         m_fAttackSuccessProbability, m_fAttackSuccessProbability, g_Team(), g_Squad(), g_Group(), aiRatAttackMelee,
-        aiRatAttackMelee, aiRatAttackMelee, aiRatRetreat, aiRatRetreat, this, 30.f));
+        aiRatAttackMelee, aiRatAttackMelee, aiRatRetreat, aiRatRetreat, this, g_rat->pack_within));
 }
 
 bool CAI_Rat::switch_if_porsuit()
@@ -117,7 +118,7 @@ bool CAI_Rat::switch_if_porsuit()
 
 void CAI_Rat::set_dir()
 {
-    if ((Device.dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
+    if ((Device.dwTimeGlobal - m_previous_query_time > g_rat->goes_on_for) || !m_previous_query_time)
     {
         CMonsterSquad* squad = monster_squad().get_squad(this);
         Fvector m_enemy_position = memory().enemy().selected()->Position();
@@ -135,7 +136,7 @@ void CAI_Rat::set_dir()
             m_dest_direction.getHP(m_heading, m_pitch);
             m_heading = angle_normalize(m_heading + m_delta_Angle * squad->number_of(this));
             m_dest_direction.setHP(m_heading, m_pitch);
-            m_dest_direction.mul(0.5f);
+            m_dest_direction.mul(g_rat->pack_apart);
             m_enemy_position.add(m_enemy_position, m_dest_direction);
         }
 
@@ -145,13 +146,13 @@ void CAI_Rat::set_dir()
 
 void CAI_Rat::set_dir_m()
 {
-    if ((Device.dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
+    if ((Device.dwTimeGlobal - m_previous_query_time > g_rat->goes_on_for) || !m_previous_query_time)
         m_tGoalDir.set(memory().memory(memory().enemy().selected()).m_object_params.m_position);
 }
 
 void CAI_Rat::set_sp_dir()
 {
-    if ((Device.dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
+    if ((Device.dwTimeGlobal - m_previous_query_time > g_rat->goes_on_for) || !m_previous_query_time)
         m_tGoalDir = m_tSpawnPosition;
 }
 
@@ -255,7 +256,7 @@ void CAI_Rat::set_rew_position()
 
 bool CAI_Rat::switch_if_time()
 {
-    if (m_dwLastUpdateTime > m_dwLostRecoilTime + 2000)
+    if (m_dwLastUpdateTime > m_dwLostRecoilTime + g_rat->flees_for)
     {
         return true;
     }
@@ -273,7 +274,7 @@ void CAI_Rat::set_rew_cur_position()
 
 void CAI_Rat::set_home_pos()
 {
-    if ((Device.dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
+    if ((Device.dwTimeGlobal - m_previous_query_time > g_rat->goes_on_for) || !m_previous_query_time)
         m_tGoalDir.set(m_home_position);
 }
 
@@ -296,7 +297,7 @@ void CAI_Rat::set_movement_type(bool bCanAdjustSpeed, bool bStraightForward)
 
 bool CAI_Rat::check_completion_no_way()
 {
-    if (time_to_next_attack + time_old_attack < Device.dwTimeGlobal)
+    if (g_rat->no_way_for + time_old_attack < Device.dwTimeGlobal)
         return true;
     return false;
 }

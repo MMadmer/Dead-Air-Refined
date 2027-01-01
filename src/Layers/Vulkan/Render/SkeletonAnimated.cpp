@@ -23,17 +23,54 @@ namespace
 {
 constexpr float full_shares[MAX_CHANNELS]{1.f, 1.f, 1.f, 1.f};
 
-// The speed of a joint is told by two poses so far apart, seconds.
-constexpr float speed_span = 1.f / 60.f;
-// A motion that stops is still seen to go for so long after its end.
-constexpr float end_is_fresh = 0.05f;
+// configs\engine\motion_change.ltx.
+struct MotionChange
+{
+    u32 longest_step;
+    float speed_span, end_is_fresh, least_amount;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(longest_step, "longest_step", 1);
+        in(speed_span, "speed_span", EPS_L);
+        in(end_is_fresh, "end_is_fresh");
+        in(least_amount, "least_amount", 0.f, 1.f);
+    }
+};
+const Tuning::Table<MotionChange> g_motion_change{"engine_motion_change"};
+
+struct HingeLimits
+{
+    float bound_within, turns_over;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(bound_within, "bound_within");
+        in(turns_over, "turns_over");
+    }
+};
+const Tuning::Table<HingeLimits> g_hinge_limits{"engine_motion_change_hinge"};
+
+struct NearestMoment
+{
+    float least_left, speeds_count, nearest_poses, farthest_poses;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(least_left, "least_left");
+        in(speeds_count, "speeds_count");
+        in(nearest_poses, "nearest_poses", EPS_L);
+        in(farthest_poses, "farthest_poses", nearest_poses);
+    }
+};
+const Tuning::Table<NearestMoment> g_nearest_moment{"engine_motion_change_moment"};
 
 // A knee and an elbow as the limits of their joints tell them: they turn about an axis by more than some eighty degrees,
 // nearly all of it to one side of where the model is bound.
 poses::Hinge hinge_of(const CBoneData& bone)
 {
-    constexpr float nearly_bound = 0.19f;
-    float widest = 1.3f;
+    const float nearly_bound = g_hinge_limits->bound_within;
+    float widest = g_hinge_limits->turns_over;
     poses::Hinge hinge;
     if (bone.IK_data.type != jtJoint)
         return hinge;
@@ -234,7 +271,7 @@ CKinematicsAnimated::Going CKinematicsAnimated::going(const u16 part, const floa
     {
         const CBlend& cycle = **shown;
         const float pace = _abs(cycle.speed);
-        if (cycle.playing && cycle.stop_at_end && pace > EPS_S && cycle.rests < end_is_fresh)
+        if (cycle.playing && cycle.stop_at_end && pace > EPS_S && cycle.rests < g_motion_change->end_is_fresh)
         {
             const float left = (cycle.speed > 0.f ? cycle.last() - cycle.timeCurrent : cycle.timeCurrent) / pace;
             if (left < seconds)
@@ -265,9 +302,8 @@ void CKinematicsAnimated::carry(const u16 part, const poses::PlayedMotion& comes
     {
         // Interrupted half way in, a cycle gives way in half the time. One that is alone on the part is all of the pose.
         // Those that interrupt one another before any of them is seen leave no less than that for the last one to come in.
-        constexpr float least_amount = 0.5f;
         const poses::GivingWay gives_way{
-            std::max({before.amount(), fis_zero(whole) ? 1.f : weight / whole, least_amount}), falloff};
+            std::max({before.amount(), fis_zero(whole) ? 1.f : weight / whole, g_motion_change->least_amount}), falloff};
 
         const BoneSet& bones = m_rig->part_bones[part];
         BoneKey now[BoneSet::capacity], was[BoneSet::capacity], will[BoneSet::capacity], begins[BoneSet::capacity];
@@ -278,6 +314,7 @@ void CKinematicsAnimated::carry(const u16 part, const poses::PlayedMotion& comes
             show(part, bones, ahead, keys);
             return keys;
         };
+        const float speed_span = g_motion_change->speed_span;
         const Going moments = going(part, speed_span);
         poses::mix_first({.motions = {&comes, 1}, .channel_shares = full_shares, .bound = m_rig->bound.data()}, bones, begins);
         const poses::Taken taken{.now = now, .before = at(moments.before, was), .after = at(moments.after, will),
@@ -648,7 +685,7 @@ void CKinematicsAnimated::advance(const float seconds)
 void CKinematicsAnimated::catch_up()
 {
     if (!m_tracks_held && Update_LastTime != Device.dwTimeGlobal)
-        advance(float(std::min(Device.dwTimeGlobal - Update_LastTime, 66u)) / 1000.f);
+        advance(float(std::min(Device.dwTimeGlobal - Update_LastTime, g_motion_change->longest_step)) / 1000.f);
 }
 
 void CKinematicsAnimated::tell()
@@ -1090,7 +1127,7 @@ float CKinematicsAnimated::LL_NearestMoment(
     const float pace = def->Speed();
 
     // What is looked through: a loop goes round, of one that stops the last moments are left out.
-    constexpr float least_left = 0.3f;
+    const float least_left = g_nearest_moment->least_left;
     const float length = float(std::max(clips.frames(id.idx), 1u) - 1) * SAMPLE_SPF;
     float first = from, latest = std::max(to, from);
     if (stops)
@@ -1178,7 +1215,8 @@ float CKinematicsAnimated::LL_NearestMoment(
         BoneKey was[BoneSet::capacity], will[BoneSet::capacity];
         chain.for_each([&](const u16 bone) { now[bone] = was[bone] = will[bone] = m_rig->bound[bone]; });
         // Of the same motion at the same moment the two speeds are told by the same two keys.
-        const float span = clampr(pace > EPS_L ? SAMPLE_SPF / pace : 0.f, 1.f / 120.f, 1.f / 15.f);
+        const float span = clampr(pace > EPS_L ? SAMPLE_SPF / pace : 0.f, g_nearest_moment->nearest_poses,
+            g_nearest_moment->farthest_poses);
         {
             ScopeLock lock(&m_pose_lock);
             for (u16 part = 0; part < MAX_PARTS; ++part)
@@ -1215,8 +1253,7 @@ float CKinematicsAnimated::LL_NearestMoment(
         stand(keys, stands);
     };
 
-    // A tenth of a second of the speeds counts as much as the places.
-    constexpr float speeds_count = 0.1f * 0.1f;
+    const float speeds_count = _sqr(g_nearest_moment->speeds_count);
     const float rate = SAMPLE_FPS * pace;
     struct
     {

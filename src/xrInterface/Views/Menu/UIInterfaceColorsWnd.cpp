@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Menu/UIInterfaceColorsWnd.h"
 
+#include "xrCore/Tuning.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_input.h"
 #include "xrInterface/Model/Options.h"
@@ -24,8 +25,28 @@ namespace
 {
 constexpr pcstr color_seeds[] = { "main", "accent" };
 constexpr pcstr color_commands[] = { "ui_color_main", "ui_color_accent" };
-// the preview follows a drag at this pace: a sample is a few hundred windows
-constexpr u32 PreviewPace = 60;
+
+// configs\engine\interface_colours.ltx
+struct ColoursLook
+{
+    u32 preview_every;
+    float pad_key, pad_key_aside, sample_cell;
+    Fvector4 badge;
+    shared_str badge_font;
+    float badge_font_size;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(preview_every, "preview_every");
+        in(pad_key, "pad_key");
+        in(pad_key_aside, "pad_key_aside");
+        in(sample_cell, "sample_cell");
+        in(badge, "badge");
+        in(badge_font, "badge_font");
+        in(badge_font_size, "badge_font_size");
+    }
+};
+const Tuning::Table<ColoursLook> g_colours_look{"engine_interface_colours"};
 } // namespace
 
 CUIInterfaceColorsWnd::CUIInterfaceColorsWnd() : CUIDialogWnd("CUIInterfaceColorsWnd") {}
@@ -209,7 +230,7 @@ void CUIInterfaceColorsWnd::Update()
     if (m_padSigns != UIPadGlyph::InUse())
         Stale();
     ShowChoice(false);
-    if (m_previewDirty && Device.dwTimeContinual - m_previewBuiltAt >= PreviewPace)
+    if (m_previewDirty && Device.dwTimeContinual - m_previewBuiltAt >= g_colours_look->preview_every)
         BuildPreview();
 }
 
@@ -221,8 +242,8 @@ void CUIInterfaceColorsWnd::Draw()
     if (!m_padSigns)
         return;
 
-    constexpr float size = 22.f;
-    const float aside = size * 0.8f * UI().get_current_kx();
+    const float size = g_colours_look->pad_key;
+    const float aside = size * g_colours_look->pad_key_aside * UI().get_current_kx();
     Frect first, last;
     m_targets[0]->GetAbsoluteRect(first);
     m_targets[Targets - 1]->GetAbsoluteRect(last);
@@ -256,7 +277,7 @@ void CUIInterfaceColorsWnd::BuildPreview()
         const auto view = ui::options().sample(m_xml.ReadAttrib("item", i, "section", ""));
         if (!view)
             continue;
-        const float cell = m_xml.ReadAttribFlt("item", i, "cell", 41.f);
+        const float cell = m_xml.ReadAttribFlt("item", i, "cell", g_colours_look->sample_cell);
         const bool turn = m_xml.ReadAttribInt("item", i, "turn", 0) != 0;
         const float fitW = m_xml.ReadAttribFlt("item", i, "fit_w", 0.f), fitH = m_xml.ReadAttribFlt("item", i, "fit_h", 0.f);
 
@@ -291,10 +312,11 @@ void CUIInterfaceColorsWnd::BuildPreview()
         {
             auto* badge = xr_new<CUIStatic>("count");
             badge->SetAutoDelete(true);
-            badge->SetWndRect(Frect().set(r.lt.x + 2.f * kx, r.rb.y - 15.f, r.lt.x + 26.f * kx, r.rb.y - 2.f));
+            const auto& [left, right, top, bottom] = g_colours_look->badge;
+            badge->SetWndRect(Frect().set(r.lt.x + left * kx, r.rb.y - top, r.lt.x + right * kx, r.rb.y - bottom));
             if (const SUIShapeSkin* look = UITheme::Skin("badge"))
                 badge->SetShapeSkin(std::make_unique<SUIShapeSkin>(*look));
-            badge->SetFont(UI().Font().Find("letterica18", 13.51f));
+            badge->SetFont(UI().Font().Find(g_colours_look->badge_font.c_str(), g_colours_look->badge_font_size));
             badge->SetTextAlignment(CGameFont::alCenter);
             badge->SetVTextAlignment(valCenter);
             u32 text = 0xFFFFFFFF;

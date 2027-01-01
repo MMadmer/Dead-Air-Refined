@@ -16,6 +16,7 @@
 #include "object/creature_drive.h"
 #include "creature/CustomMonster.h"
 #include "object/GameObject.h"
+#include "creature/ai/monsters/states/monster_attack.h"
 
 std::span<const StateNode> CStateControllerAttack::tree()
 {
@@ -84,7 +85,7 @@ void CStateControllerAttack::execute()
 
         float const angle = angle_between_vectors(dir_xz, self_to_enemy_xz);
 
-        if (_abs(angle) > deg2rad(30.f))
+        if (_abs(angle) > deg2rad(g_monster_attack->turns_from))
         {
             bool const rotate_right = object->control().direction().is_from_right(enemy_pos);
             object->anim().set_override_animation(rotate_right ? eAnimStandTurnRight : eAnimStandTurnLeft, 0);

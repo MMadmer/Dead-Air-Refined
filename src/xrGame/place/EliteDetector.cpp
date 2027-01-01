@@ -13,6 +13,19 @@
 #include "xrUICore/ui_defs.h"
 #include "xrUICore/Windows/UIWindow.h"
 #include "place/CustomZone.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\detectors.ltx
+struct DetectorScreen
+{
+    shared_str bone;
+
+    void Read(const Tuning::Section& in) { in(bone, "bone"); }
+};
+const Tuning::Table<DetectorScreen> g_detector_screen{"engine_detector_screen"};
+} // namespace
 
 static const shared_str& artefact_sign()
 {
@@ -170,7 +183,7 @@ void CUIArtefactDetectorElite::GetUILocatorMatrix(Fmatrix& _m)
 {
     Fmatrix trans = m_parent->HudItemData()->m_item_transform;
     IKinematics* model = m_parent->HudItemData()->m_model;
-    const u16 bid = model->LL_BoneID("cover");
+    const u16 bid = model->LL_BoneID(g_detector_screen->bone);
     Fmatrix cover_bone;
     if (bid == BI_NONE || bid >= model->LL_BoneCount()) // OOB transform read otherwise
         cover_bone.identity();

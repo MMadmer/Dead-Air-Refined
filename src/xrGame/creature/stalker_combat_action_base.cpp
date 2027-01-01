@@ -38,13 +38,46 @@
 #include "creature/movement_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
+#include "xrCore/Tuning.h"
 
 using namespace StalkerSpace;
 
-const float start_fire_angle_difference = PI_DIV_8;
-
 namespace
 {
+// configs\engine\stalker_combat.ltx
+struct AimData
+{
+    float fires_within; // radians
+    float chest;
+    u32 tries_again;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fires_within, "fires_within");
+        fires_within = deg2rad(fires_within);
+        in(chest, "chest");
+        in(tries_again, "tries_again");
+    }
+};
+const Tuning::Table<AimData> g_aim{"engine_stalker_aim"};
+
+struct StepAsideData
+{
+    xr_vector<float> aside, back;
+    float muzzle_below_eyes, clear_for, enemy_from;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(aside, "aside");
+        in(back, "back");
+        back.resize(aside.size());
+        in(muzzle_below_eyes, "muzzle_below_eyes");
+        in(clear_for, "clear_for", EPS);
+        in(enemy_from, "enemy_from", EPS);
+    }
+};
+const Tuning::Table<StepAsideData> g_step_aside{"engine_stalker_step_aside"};
+
 // A step from here, on ground he may stand on, from where a round gets past what is right before him.
 bool place_to_fire_from(const CAI_Stalker& npc, const Fvector& target, Fvector& place, u32& vertex)
 {
@@ -56,20 +89,15 @@ bool place_to_fire_from(const CAI_Stalker& npc, const Fvector& target, Fvector& 
     Fvector ahead = Fvector().sub(target, here);
     ahead.y = 0.f;
     const float distance = ahead.magnitude();
-    constexpr float past = 2.5f, least = 1.f; // metres
-    if (distance < least)
+    const StepAsideData& data = *g_step_aside;
+    if (distance < data.enemy_from)
         return false;
     ahead.div(distance);
 
-    struct Step
+    const float muzzle = npc.eye_matrix.c.y - here.y - data.muzzle_below_eyes;
+    for (size_t i = 0; i < data.aside.size(); ++i)
     {
-        float aside, back;
-    };
-    static constexpr Step steps[]{{.8f, 0.f}, {-.8f, 0.f}, {1.4f, 0.f}, {-1.4f, 0.f}, {.8f, .8f}, {-.8f, .8f}, {0.f, 1.f}};
-    const float muzzle = npc.eye_matrix.c.y - here.y - .2f;
-    for (const Step& step : steps)
-    {
-        place.mad(here, Fvector().set(ahead.z, 0.f, -ahead.x), step.aside).mad(ahead, -step.back);
+        place.mad(here, Fvector().set(ahead.z, 0.f, -ahead.x), data.aside[i]).mad(ahead, -data.back[i]);
         vertex = graph.check_position_in_direction(from, here, place);
         if (!graph.valid_vertex_id(vertex) || !npc.movement().accessible(vertex))
             continue;
@@ -78,7 +106,8 @@ bool place_to_fire_from(const CAI_Stalker& npc, const Fvector& target, Fvector& 
             continue;
         const Fvector chest = Fvector().set(place).add(Fvector().set(0.f, muzzle, 0.f));
         const Fvector way = Fvector().sub(target, chest);
-        if (npc.sight().arms().free_way(chest, Fvector().mad(chest, way, past / _max(way.magnitude(), past))))
+        if (npc.sight().arms().free_way(chest,
+            Fvector().mad(chest, way, data.clear_for / _max(way.magnitude(), data.clear_for))))
             return true;
     }
     return false;
@@ -124,7 +153,7 @@ void CStalkerActionCombatBase::fire()
             min_queue_interval, max_queue_interval);
         const CInventoryItem* weapon = object().best_weapon();
         DaAi::Tactics::defer_fire(object(), *enemy, weapon ? &weapon->object() : nullptr, min_queue_size,
-            max_queue_size, min_queue_interval, max_queue_interval, start_fire_angle_difference);
+            max_queue_size, min_queue_interval, max_queue_interval, g_aim->fires_within);
     };
     const DaAi::Tactics::FireMode mode = DaAi::Tactics::fire_mode(object(), enemy);
     if (mode == DaAi::Tactics::FireMode::none)
@@ -138,15 +167,14 @@ void CStalkerActionCombatBase::fire()
     Fvector enemy_position = DaAi::Know::known_position(object(), *enemy);
     if (mode == DaAi::Tactics::FireMode::suppress)
         DaAi::Tactics::suppress_point(object(), enemy_position);
-    constexpr float chest = 1.2f; // metres over the ground
-    free_muzzle(Fvector().set(enemy_position).add(Fvector().set(0.f, chest, 0.f)));
+    free_muzzle(Fvector().set(enemy_position).add(Fvector().set(0.f, g_aim->chest, 0.f)));
 
     Fvector object_position = object().Position();
     Fvector direction = Fvector().sub(enemy_position, object_position);
     float yaw, pitch;
     direction.getHP(yaw, pitch);
     const MonsterSpace::SBoneRotation& current_angles = object().movement().head_orientation();
-    if (angle_difference(-yaw, current_angles.current.yaw) > start_fire_angle_difference)
+    if (angle_difference(-yaw, current_angles.current.yaw) > g_aim->fires_within)
     {
         aim_ready();
         if (mode == DaAi::Tactics::FireMode::aimed)
@@ -174,10 +202,9 @@ void CStalkerActionCombatBase::free_muzzle(const Fvector& target)
         m_steps = false;
     }
 
-    constexpr u32 takes = 1500; // to rise or to step, before it shows whether that was enough
     if (!object().sight().arms().hindered() || Device.dwTimeGlobal < m_next_way)
         return;
-    m_next_way = Device.dwTimeGlobal + takes;
+    m_next_way = Device.dwTimeGlobal + g_aim->tries_again;
     if (movement.target_body_state() != eBodyStateStand)
     {
         movement.set_body_state(eBodyStateStand);
@@ -222,138 +249,11 @@ void CStalkerActionCombatBase::select_queue_params(const float& distance, u32& m
     if (object().best_weapon())
         weapon_type = convert_weapon_type(object().best_weapon()->object().ef_weapon_type());
 
-    switch (weapon_type)
-    {
-    case WeaponTypes::Pistol:
-    {
-        if (distance > object().pstl_queue_fire_dist_far())
-        {
-            min_queue_size = object().pstl_min_queue_size_far();
-            max_queue_size = object().pstl_max_queue_size_far();
-            min_queue_interval = object().pstl_min_queue_interval_far();
-            max_queue_interval = object().pstl_max_queue_interval_far();
-        }
-        else if (distance > object().pstl_queue_fire_dist_med())
-        {
-            min_queue_size = object().pstl_min_queue_size_medium();
-            max_queue_size = object().pstl_max_queue_size_medium();
-            min_queue_interval = object().pstl_min_queue_interval_medium();
-            max_queue_interval = object().pstl_max_queue_interval_medium();
-        }
-        else
-        {
-            min_queue_size = object().pstl_min_queue_size_close();
-            max_queue_size = object().pstl_max_queue_size_close();
-            min_queue_interval = object().pstl_min_queue_interval_close();
-            max_queue_interval = object().pstl_max_queue_interval_close();
-        }
-
-        break;
-    }
-    case WeaponTypes::Shotgun:
-    {
-        if (distance > object().shtg_queue_fire_dist_far())
-        {
-            min_queue_size = object().shtg_min_queue_size_far();
-            max_queue_size = object().shtg_max_queue_size_far();
-            min_queue_interval = object().shtg_min_queue_interval_far();
-            max_queue_interval = object().shtg_max_queue_interval_far();
-        }
-        else if (distance > object().shtg_queue_fire_dist_med())
-        {
-            min_queue_size = object().shtg_min_queue_size_medium();
-            max_queue_size = object().shtg_max_queue_size_medium();
-            min_queue_interval = object().shtg_min_queue_interval_medium();
-            max_queue_interval = object().shtg_max_queue_interval_medium();
-        }
-        else
-        {
-            min_queue_size = object().shtg_min_queue_size_close();
-            max_queue_size = object().shtg_max_queue_size_close();
-            min_queue_interval = object().shtg_min_queue_interval_close();
-            max_queue_interval = object().shtg_max_queue_interval_close();
-        }
-
-        break;
-    }
-    case WeaponTypes::SniperRifle:
-    {
-        if (distance > object().snp_queue_fire_dist_far())
-        {
-            min_queue_size = object().snp_min_queue_size_far();
-            max_queue_size = object().snp_max_queue_size_far();
-            min_queue_interval = object().snp_min_queue_interval_far();
-            max_queue_interval = object().snp_max_queue_interval_far();
-        }
-        else if (distance > object().snp_queue_fire_dist_med())
-        {
-            min_queue_size = object().snp_min_queue_size_medium();
-            max_queue_size = object().snp_max_queue_size_medium();
-            min_queue_interval = object().snp_min_queue_interval_medium();
-            max_queue_interval = object().snp_max_queue_interval_medium();
-        }
-        else
-        {
-            min_queue_size = object().snp_min_queue_size_close();
-            max_queue_size = object().snp_max_queue_size_close();
-            min_queue_interval = object().snp_min_queue_interval_close();
-            max_queue_interval = object().snp_max_queue_interval_close();
-        }
-
-        break;
-    }
-    case WeaponTypes::SubmashineGun:
-    case WeaponTypes::MashineGun:
-    {
-        if (distance > object().mchg_queue_fire_dist_far())
-        {
-            min_queue_size = object().mchg_min_queue_size_far();
-            max_queue_size = object().mchg_max_queue_size_far();
-            min_queue_interval = object().mchg_min_queue_interval_far();
-            max_queue_interval = object().mchg_max_queue_interval_far();
-        }
-        else if (distance > object().mchg_queue_fire_dist_med())
-        {
-            min_queue_size = object().mchg_min_queue_size_medium();
-            max_queue_size = object().mchg_max_queue_size_medium();
-            min_queue_interval = object().mchg_min_queue_interval_medium();
-            max_queue_interval = object().mchg_max_queue_interval_medium();
-        }
-        else
-        {
-            min_queue_size = object().mchg_min_queue_size_close();
-            max_queue_size = object().mchg_max_queue_size_close();
-            min_queue_interval = object().mchg_min_queue_interval_close();
-            max_queue_interval = object().mchg_max_queue_interval_close();
-        }
-
-        break;
-    }
-    default:
-    {
-        if (distance > object().auto_queue_fire_dist_far())
-        {
-            min_queue_size = object().auto_min_queue_size_far();
-            max_queue_size = object().auto_max_queue_size_far();
-            min_queue_interval = object().auto_min_queue_interval_far();
-            max_queue_interval = object().auto_max_queue_interval_far();
-        }
-        else if (distance > object().auto_queue_fire_dist_med())
-        {
-            min_queue_size = object().auto_min_queue_size_medium();
-            max_queue_size = object().auto_max_queue_size_medium();
-            min_queue_interval = object().auto_min_queue_interval_medium();
-            max_queue_interval = object().auto_max_queue_interval_medium();
-        }
-        else
-        {
-            min_queue_size = object().auto_min_queue_size_close();
-            max_queue_size = object().auto_max_queue_size_close();
-            min_queue_interval = object().auto_min_queue_interval_close();
-            max_queue_interval = object().auto_max_queue_interval_close();
-        }
-    }
-    }
+    const FireBursts::Burst& burst = object().fire_bursts().at(weapon_type, distance);
+    min_queue_size = burst.least_rounds;
+    max_queue_size = burst.most_rounds;
+    min_queue_interval = burst.least_pause;
+    max_queue_interval = burst.most_pause;
 }
 
 void CStalkerActionCombatBase::play_panic_sound(

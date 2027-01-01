@@ -5,6 +5,7 @@
 #include "xrInterface/Model/Lessons.h"
 
 #include "xrCore/Text/PathParts.h"
+#include "xrCore/Tuning.h"
 #include "xrUICore/Static/UIPadGlyph.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 
@@ -12,11 +13,20 @@ int g_ui_lessons = 1;
 
 namespace
 {
-// Seconds.
-constexpr float facts_apart = 0.25f;
-constexpr float cards_apart = 20.f;
-constexpr float same_card_apart = 300.f;
-constexpr float read_within = 5.f;
+struct LessonTimes
+{
+    float facts_apart, cards_apart, same_card_apart, read_within, stays;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(facts_apart, "facts_apart");
+        in(cards_apart, "cards_apart");
+        in(same_card_apart, "same_card_apart");
+        in(read_within, "read_within");
+        in(stays, "stays");
+    }
+};
+const Tuning::Table<LessonTimes> g_times{"engine_lesson_times"};
 
 xr_vector<int> actions_of(pcstr names)
 {
@@ -55,7 +65,7 @@ void read_lessons(pcstr file, xr_vector<ui::Lesson>& rows)
         row.when = text("when");
         row.learnt = text("learnt");
         row.shows = xml.ReadAttribInt("lesson", i, "shows", row.shows);
-        row.seconds = std::max(xml.ReadAttribFlt("lesson", i, "seconds", row.seconds), read_within);
+        row.seconds = std::max(xml.ReadAttribFlt("lesson", i, "seconds", g_times->stays), g_times->read_within);
 
         const auto it = std::ranges::find(rows, row.id, &ui::Lesson::id);
         if (it != rows.end())
@@ -166,8 +176,7 @@ bool Lessons::Performed(const Lesson& row, const LessonCard& shown) const
     return std::ranges::any_of(shown.actions, [this](int action) { return pressed(action); });
 }
 
-// False: what the player holds has no button for it.
-bool Lessons::Put(const Lesson& row, int action, float now)
+LessonCard Lessons::CardOf(const Lesson& row, int action)
 {
     const bool pad = UIPadGlyph::InUse();
     LessonCard shown{row.id, row.title, pad && row.pad_words.size() ? row.pad_words : row.words, row.sign, row.picture,
@@ -175,11 +184,17 @@ bool Lessons::Put(const Lesson& row, int action, float now)
     if (shown.actions.empty() && action >= 0)
         shown.actions.push_back(action);
     if (!row.actions.empty() || action >= 0)
-    {
         std::erase_if(shown.actions, [](int each) { return !lesson_key(each); });
-        if (shown.actions.empty())
-            return false;
-    }
+    return shown;
+}
+
+// False: what the player holds has no button for it.
+bool Lessons::Put(const Lesson& row, int action, float now)
+{
+    LessonCard shown = CardOf(row, action);
+    if ((!row.actions.empty() || action >= 0) && shown.actions.empty())
+        return false;
+    m_action = action;
     m_since = now;
     m_read = m_performed = m_was_asked = false;
     card.Set(std::move(shown));
@@ -188,19 +203,21 @@ bool Lessons::Put(const Lesson& row, int action, float now)
 
 void Lessons::LookAtCard(float now)
 {
-    const LessonCard& shown = *card.Get();
-    const shared_str id = shown.id;
+    const shared_str id = card.Get()->id;
     const Lesson* const row = Find(id);
+    // The player may have taken the other device.
+    if (row)
+        card.Set(CardOf(*row, m_action));
     const float stayed = now - m_since;
     const bool gone = !row || !g_ui_lessons || !in_view();
-    m_performed = m_performed || (row && Performed(*row, shown));
+    m_performed = m_performed || (row && Performed(*row, *card.Get()));
     // A save made while it is up knows it as well.
-    if (!m_read && !gone && stayed >= read_within)
+    if (!m_read && !gone && stayed >= g_times->read_within)
     {
         m_read = true;
         if (!Learnt(id))
             Remember(id, TimesShown(id) + 1);
-        m_pauses.push_back({id, now + same_card_apart});
+        m_pauses.push_back({id, now + g_times->same_card_apart});
     }
     if (!gone && !(m_read && (m_performed || stayed >= row->seconds || !calm())))
         return;
@@ -209,7 +226,7 @@ void Lessons::LookAtCard(float now)
         Learn(id);
     else if (!m_read && m_was_asked)
         m_asked.insert(m_asked.begin(), id);
-    m_clear = now + cards_apart;
+    m_clear = now + g_times->cards_apart;
     card.Set(std::nullopt);
 }
 
@@ -219,7 +236,7 @@ void Lessons::Look(float now)
         return LookAtCard(now);
     if (!g_ui_lessons || m_over || now < m_next)
         return;
-    m_next = now + facts_apart;
+    m_next = now + g_times->facts_apart;
 
     m_over = m_asked.empty() &&
         std::ranges::none_of(m_rows, [this](const Lesson& row) { return row.when.size() && Open(row); });

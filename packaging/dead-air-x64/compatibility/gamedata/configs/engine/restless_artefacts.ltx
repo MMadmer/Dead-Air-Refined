@@ -1,0 +1,29 @@
+; What a restless artefact does while it lies on the ground. Its own section has the first word.
+
+; Rolls about.
+[engine_restless_rolling]
+every = 1000                  ; ms (time_to_update)
+push = 45, 90                 ; newtons a kilogram, the least and the most (impulse_min, impulse_max)
+rests = 0.6                   ; the chance that it stays where it is for once
+way = 0.5                     ; the most of the way of a push along either side of the world
+
+; Hangs and hops over the ground.
+[engine_restless_levitation]
+lifts = 30                    ; newtons a kilogram
+
+; Answers a hit.
+[engine_restless_discharge]
+threshold = 10                ; N s of the hit (impulse_threshold)
+glow = anomaly\galantine      ; the effect where it appeared (spawn_particle)
+glow_size = 0.7               ; of the size of that effect
+
+; Leaps at those who are around.
+[engine_restless_leaping]
+threshold = 10                ; N s of the hit (impulse_threshold)
+radius = 10                   ; metres (radius)
+push = 15                     ; newtons a kilogram; so much of its energy a leap takes as well (strike_impulse)
+energy_most = 1500            ; (energy_max)
+energy_loss = 1.1             ; a second (energy_decrease_speed)
+looks_again = 250             ; ms after it has found nobody
+higher = -0.05, 0.5           ; metres over the middle of whom it leaps at, the least and the most
+flashes = 100                 ; leaps its energy has to be enough for to make its effect flash at every frame

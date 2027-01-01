@@ -1,0 +1,36 @@
+; How the engine mixes the weather out of its keys, by what clock, and what a storm's timeline adds to it
+; (docs/dead-air/WEATHER.md).
+
+[engine_weather]
+effect_comes = 5              ; seconds the weather goes over into an effect in, and out of it
+reflections = 2               ; times as bright as hemi_color the reflected sky is, or as sky_color in a config of Shadow of Chernobyl
+fog_begins = 0.85             ; of fog_distance, where the fog begins when its density is 0; at a density of 1 it does at the eye
+fog_ends = 0.99               ; of fog_distance, where nothing is seen through it
+
+; What stands before the first weather is mixed.
+[engine_weather_before]
+clock = 43200                 ; seconds of the day
+far_plane = 400               ; metres
+fog_distance = 400            ; metres
+
+; The clock of the sky is the level's, moved so that the dawn and the dusk of the cycles fall on the season's.
+[engine_weather_clock]
+factor = 12                   ; times as fast as the player's time it goes until the level says it
+jump = 600                    ; seconds of the day passed at once from which the sky is that of the new moment at once
+follows = 6                   ; seconds of the sky a second, how fast it comes after the level's clock otherwise
+
+[engine_weather_sky]
+read_ahead = 30               ; seconds before a sky goes over to the next one that its pictures are read
+
+[engine_weather_storm]
+front_reach = 6000            ; metres ahead of the eye and behind it along a front's way that its clouds and rain are told for
+bolt_life = 0.25              ; seconds the discharge of a storm lasts at least
+haze = 0.95                   ; of the view the thickest haze takes
+
+; What a layer over the weather may say (xms.weather.layer).
+[engine_weather_layers]
+most = 16                     ; layers at once
+colour_most = 4               ; of a colour and of a tint
+distance_most = 9000          ; metres, of fog_distance and far_plane
+fog_distance_least = 1        ; metres
+far_plane_least = 50          ; metres

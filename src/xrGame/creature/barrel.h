@@ -6,26 +6,41 @@
 #pragma once
 
 #include "xrCore/xrCore.h"
+#include "xrCore/Tuning.h"
 
 namespace barrel
 {
 constexpr float degree = PI / 180.f;
 
-// How far aside of the barrel the hands carry a round: standing, on the move or from the hip, after a long aim in vain.
-constexpr float still_reach = 3.f * degree;
-constexpr float moving_reach = 5.f * degree;
-constexpr float last_reach = 10.f * degree;
+// What the hands and the body do for a barrel. Angles are in radians, lengths in metres, times in seconds.
+struct Hold
+{
+    // How far aside of the barrel the hands carry a round: standing, on the move or from the hip, after a long aim in vain.
+    float still_reach, moving_reach, last_reach;
+    // What the spine and the shoulders add to the turns of the sight, for each of the two angles.
+    float most_laid;
+    // How far a chest turns from the pelvis, a neck from the chest, and a face from the pelvis by both of them; how far either
+    // of them nods.
+    float most_chest, most_neck, most_look, most_pitch;
+    // How far a blow throws a barrel at the most whose trigger is held on.
+    float most_thrown;
+    // How far aside of the pelvis a weapon is fired: farther round the feet have to come first.
+    float most_aside;
+    // The way a round goes to what stands closer than the weapon is long.
+    float least_way;
+    // What the view of a body and the way he goes forgive.
+    float half_width, most_width, forgiven_still, forgiven_moving;
+    // The turns of the body that take the error out: what is no longer held to aim, the pace, the most of it in one frame.
+    float most_error, laying_rate, most_share, relax_rate;
+    // An aim in vain: the body comes round, the hands cover more and more, the clip is given up.
+    float lost_after, reach_grows, over_after;
+    float shake_lasts;
+    // A throw: the hand has been this fast, and is this share of its fastest.
+    float throw_speed, throw_past;
 
-// What the spine and the shoulders add to the turns of the sight, for each of the two angles.
-constexpr float most_laid = 25.f * degree;
-// How far a chest turns from the pelvis, a neck from the chest, and a face from the pelvis by both of them.
-constexpr float most_chest = 70.f * degree;
-constexpr float most_neck = 80.f * degree;
-constexpr float most_look = most_chest + most_neck;
-// How far a blow throws a barrel at the most whose trigger is held on.
-constexpr float most_thrown = 25.f * degree;
-// How far aside of the pelvis a weapon is fired: farther round the feet have to come first.
-constexpr float most_aside = 85.f * degree;
+    void Read(const Tuning::Section& in);
+};
+extern const Tuning::Table<Hold> g_hold;
 
 struct Angles
 {
@@ -70,9 +85,9 @@ public:
     void count(bool settled, bool held, float seconds);
 
     // The body has to come round.
-    bool lost() const { return m_seconds > 1.f; }
+    bool lost() const { return m_seconds > g_hold->lost_after; }
     // The clip does not bring the barrel up at all.
-    bool over() const { return m_seconds > 3.5f; }
+    bool over() const { return m_seconds > g_hold->over_after; }
     // What the hands cover by now.
     float reach(float usual) const;
 

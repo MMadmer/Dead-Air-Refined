@@ -13,6 +13,8 @@ hidden_pitch = 0.12, 1.1      ; radians over the horizon
 deck_length = 1500, 4500      ; metres along the deck
 deck_bend = 0.35              ; of that length, either way
 deck_bend_height = 0.12       ; of the cloud's thickness
+ground_range = 2              ; far planes the ground is looked for down a channel
+flattest_fall = 0.3           ; the least sine of the fall of a channel with no ground to strike, down to the horizon
 
 ; The strokes of a channel stand where the authored curve has its light; what stays in the cloud flickers by pulses.
 [engine_lightning_strokes]
@@ -51,3 +53,16 @@ delay = 0.25, 1.6             ; seconds from piece to piece
 higher_at = 0.6667, 0.3334    ; of the channel from the cloud down
 higher_volume = 0.45, 0.3
 higher_frequency = 0.8, 0.65
+
+; How the channel is drawn.
+[engine_lightning_ribbon]
+half_width = 0.012            ; radians, of the trunk with its glow
+farthest = 0.95               ; of the draw distance; what is farther stands there, the same way
+
+; Its light on the world, of the brightness the discharge has.
+[engine_lightning_flash]
+channel = 0.75      ; of the light comes straight from a channel in sight, with the shadows it casts
+channel_sky = 0.35  ; of the light of such a channel comes back from the clouds
+cloud_sky = 0.7     ; of the light of a discharge that stays in the cloud, which has the clouds alone
+map_size = 1024     ; texels, the side of the map of its shadows
+map_kept = 60000    ; milliseconds the map is kept after the storm

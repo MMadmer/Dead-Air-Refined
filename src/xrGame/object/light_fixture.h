@@ -47,11 +47,13 @@ public:
     void set_tint(const Fcolor& tint);
     void set_range(float range);
     float range() const { return m_range; }
+    // It has a reach and a colour, or a track that gives it one: as it burns it can be seen.
+    bool can_be_seen() const;
     void set_ambient_range(float range);
-    // The ambient light stands for the light the walls throw back: it burns from the third lighting quality on, and the
-    // main light keeps `main_share` of the colour while it does.
+    // The ambient light stands for the light the walls throw back: it burns from the lighting quality `bounces_from` on,
+    // and the main light keeps `main_share` of the colour while it does.
     void set_bounce(float main_share);
-    // At the highest lighting quality only.
+    // Seen in the air from the lighting quality `in_the_air_from` on (configs\engine\lighting_quality.ltx).
     void set_volumetric(bool wanted);
     // The main light's bone holds the lit bulb: it is seen while the fixture burns.
     void set_bulb() { m_bulb = true; }

@@ -1,0 +1,22 @@
+; The names of a stalker's motions. A name is put together of its parts: the state of the body, then what is done; what a
+; number stands for in a list is its place, and the engine finds the motions by it.
+
+[engine_stalker_motions]
+; what every motion of the body begins with: crouched, standing, hurt
+states = cr_, norm_, dmg_norm_
+; the legs: the gait, then the way
+gaits = walk_, run_
+ways = fwd_, back_, ls_, rs_
+; the legs on the spot: a stand without danger and in it, turns to the right and to the left, a jump
+in_place = idle_0, idle_1, turn_right_0, turn_left_0, turn_right_1, turn_left_1, jump_begin, jump_idle, jump_end, jump_end_1
+; the arms: their word, the slot of what is in the hands, then what is done with it
+torso = torso_
+weapons = 0_, 1_, 2_, 3_, 4_, 5_, 6_, 7_, 8_, 9_, 10_
+weapon_actions = draw_, attack_, drop_, holster_, reload_, pick_, aim_, walk_, run_, idle_, prepare_, strap_, unstrap_, look_beack_ls_, look_beack_rs_
+; the whole body with a thing in the hands begins with this word instead of a state
+item = item_
+; the whole body: pain, flight, a halt, a greeting; the wounds of the three kinds of weapons, to the head, the body, the left
+; and the right arm, the left and the right leg; panic
+global = damage_, escape_, dead_stop_, hello_, 1_critical_hit_head_, 1_critical_hit_torso_, 1_critical_hit_hend_left_, 1_critical_hit_hend_right_, 1_critical_hit_legs_left_, 1_critical_hit_legs_right_, 2_critical_hit_head_, 2_critical_hit_torso_, 2_critical_hit_hend_left_, 2_critical_hit_hend_right_, 2_critical_hit_legs_left_, 2_critical_hit_legs_right_, 3_critical_hit_head_, 3_critical_hit_torso_, 3_critical_hit_hend_left_, 3_critical_hit_hend_right_, 3_critical_hit_legs_left_, 3_critical_hit_legs_right_, panic_stand_
+; the head: at rest and speaking
+head = head_idle_0, head_talk_0

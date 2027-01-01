@@ -5,6 +5,7 @@
 #include "xrInterface/Stage/PadStage.h"
 
 #include "xrInterface/Stage/UIDialogWnd.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_input.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/Static/UIPadGlyph.h"
@@ -16,6 +17,60 @@ int g_ui_pad_stick = 0;
 
 namespace
 {
+struct StepData
+{
+    float taken, let_go, lead, repeat_first, repeat, repeat_fast;
+    s32 fast_after;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(taken, "taken");
+        in(let_go, "let_go");
+        in(lead, "lead");
+        in(repeat_first, "repeat_first");
+        in(repeat, "repeat");
+        in(repeat_fast, "repeat_fast");
+        in(fast_after, "fast_after");
+    }
+};
+const Tuning::Table<StepData> g_steps{"engine_window_steps"};
+
+struct CursorData
+{
+    float speed, curve, edge, gathers, gathers_most, over_choice, buttons_push, touch;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(speed, "speed");
+        in(curve, "curve");
+        in(edge, "edge");
+        in(gathers, "gathers");
+        in(gathers_most, "gathers_most");
+        in(over_choice, "over_choice");
+        in(buttons_push, "buttons_push");
+        in(touch, "touch");
+    }
+};
+const Tuning::Table<CursorData> g_cursor{"engine_window_cursor"};
+
+struct ScrollData
+{
+    float idle, across, speed, curve, inertia, still, wheel_turn, frame_most;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(idle, "idle", 0.f, 0.99f);
+        in(across, "across");
+        in(speed, "speed");
+        in(curve, "curve");
+        in(inertia, "inertia", 0.001f);
+        in(still, "still");
+        in(wheel_turn, "wheel_turn", 1.f);
+        in(frame_most, "frame_most");
+    }
+};
+const Tuning::Table<ScrollData> g_scrolling{"engine_window_scrolling"};
+
 Fvector2 step_way(EGameActions action)
 {
     switch (action)
@@ -64,12 +119,11 @@ bool CPadStage::IsAxis(int key) { return key > XR_CONTROLLER_AXIS_INVALID && key
 // Pushed far enough it holds until it is let back, and turns only when the other way clearly leads: no thumb is quite straight.
 const Fvector2& CPadStage::SPush::Read(const ControllerAxisState& state)
 {
-    constexpr float Taken = 0.6f, LetGo = 0.4f, Lead = 1.5f;
     const bool held = way.x || way.y;
-    if (state.magnitude < (held ? LetGo : Taken))
+    if (state.magnitude < (held ? g_steps->let_go : g_steps->taken))
         return way = {};
     const float x = _abs(state.x), y = _abs(state.y);
-    const bool across = !held ? x > y : way.x ? y < x * Lead : x > y * Lead;
+    const bool across = !held ? x > y : way.x ? y < x * g_steps->lead : x > y * g_steps->lead;
     return way = across ? Fvector2{ state.x > 0.f ? 1.f : -1.f, 0.f } : Fvector2{ 0.f, state.y > 0.f ? 1.f : -1.f };
 }
 
@@ -84,13 +138,13 @@ bool CPadStage::SRepeat::Step(const Fvector2& way_now)
     if (!way.similar(way_now))
     {
         way = way_now;
-        next = now + 0.45f;
+        next = now + g_steps->repeat_first;
         times = 0;
         return true;
     }
     if (now < next)
         return false;
-    next = now + (++times > 8 ? 0.07f : 0.13f);
+    next = now + (++times > g_steps->fast_after ? g_steps->repeat_fast : g_steps->repeat);
     return true;
 }
 
@@ -247,7 +301,7 @@ bool CPadStage::Hold(CUIDialogWnd& window, int key)
     if (!GetUICursor().IsVisible())
         return false;
     if (window.PointsFreely() && !keyboard)
-        Glide(window, way, 0.8f);
+        Glide(window, way, g_cursor->buttons_push);
     else if (m_step.Step(way))
         Step(window, way);
     return true;
@@ -322,14 +376,18 @@ bool CPadStage::AxisHold(CUIDialogWnd& window, int axis, const ControllerAxisSta
 // Fine near the middle; at the edge it gathers speed, and slows down over what can be chosen.
 void CPadStage::Glide(CUIDialogWnd& window, const Fvector2& way, float push)
 {
-    m_cursor_time = push > 0.95f ? m_cursor_time + Device.fTimeDeltaUnscaled : 0.f;
-    float speed = 720.f * powf(push, 1.8f) * (1.f + _min(m_cursor_time * 1.6f, 1.2f)) * psUICursorSens;
+    m_cursor_time = push > g_cursor->edge ? m_cursor_time + Device.fTimeDeltaUnscaled : 0.f;
+    float speed = g_cursor->speed * powf(push, g_cursor->curve) *
+        (1.f + _min(m_cursor_time * g_cursor->gathers, g_cursor->gathers_most)) * psUICursorSens;
     if (UI().Focus().Hovered())
-        speed *= 0.55f;
+        speed *= g_cursor->over_choice;
     MoveCursor(window, Fvector2(way).mul(speed * Device.fTimeDeltaUnscaled));
 }
 
-void CPadStage::Touch(CUIDialogWnd& window, const Fvector2& move) { MoveCursor(window, Fvector2(move).mul(900.f * psUICursorSens)); }
+void CPadStage::Touch(CUIDialogWnd& window, const Fvector2& move)
+{
+    MoveCursor(window, Fvector2(move).mul(g_cursor->touch * psUICursorSens));
+}
 
 void CPadStage::Step(CUIDialogWnd& window, const Fvector2& way)
 {
@@ -370,20 +428,19 @@ void CPadStage::Step(CUIDialogWnd& window, const Fvector2& way)
 // How far it is pushed is how fast it goes. It scrolls and changes no value: that is the directional pad's.
 void CPadStage::Scroll(const ControllerAxisState& state)
 {
-    constexpr float idle = 0.06f, fastest = 950.f, across = 2.f;
-    const float push = (_min(_abs(state.y), 1.f) - idle) / (1.f - idle);
-    if (push > 0.f && _abs(state.x) < _abs(state.y) * across)
-        m_scroll_wish = std::copysign(powf(push, 1.8f) * fastest, state.y);
+    const float push = (_min(_abs(state.y), 1.f) - g_scrolling->idle) / (1.f - g_scrolling->idle);
+    if (push > 0.f && _abs(state.x) < _abs(state.y) * g_scrolling->across)
+        m_scroll_wish = std::copysign(powf(push, g_scrolling->curve) * g_scrolling->speed, state.y);
 }
 
 // Once a frame: it gathers speed and comes to rest softly, by whole pixels, so that the words do not tremble.
 void CPadStage::Flow(CUIDialogWnd& window)
 {
-    constexpr float inertia = 0.06f, still = 6.f, turn_of_wheel = 64.f;
-    const float time = _min(Device.fTimeDeltaUnscaled, 0.05f);
+    const float turn_of_wheel = g_scrolling->wheel_turn;
+    const float time = _min(Device.fTimeDeltaUnscaled, g_scrolling->frame_most);
     const float wish = std::exchange(m_scroll_wish, 0.f);
-    m_scroll_speed += (wish - m_scroll_speed) * (1.f - expf(-time / inertia));
-    if (fis_zero(wish) && _abs(m_scroll_speed) < still)
+    m_scroll_speed += (wish - m_scroll_speed) * (1.f - expf(-time / g_scrolling->inertia));
+    if (fis_zero(wish) && _abs(m_scroll_speed) < g_scrolling->still)
     {
         m_scroll_speed = m_scroll_rest = m_wheel = 0.f;
         return;

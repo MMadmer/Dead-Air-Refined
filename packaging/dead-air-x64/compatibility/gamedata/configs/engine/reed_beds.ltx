@@ -1,0 +1,27 @@
+; The reed beds the blades of grass grow where a level's stock reeds stood (docs/dead-air/GRASS.md, reed beds). Which model is
+; which community stands in dead_air_x64_reeds.ltx; where the blades end and the billboards take over, in grass.ltx.
+
+[engine_reed_beds]
+footprint = 0.85              ; of the model's mean half width, the radius of its bed: where [reed_beds] says nothing
+emerge = 1                    ; metres the culms rise for a metre of water over their roots: the same
+least_radius = 0.4            ; metres
+bed_from = 0.5                ; metres over the model's top the bed and the water are looked for from
+bed_under = 6                 ; metres under its foot, how far down
+
+; The beds as the ray tracing sees them: clumps grown once, of which a bed takes as many as cover it.
+[engine_reed_beds_rays]
+clump = 1.3                   ; metres, the radius of a clump as it is grown
+spread = 1.1                  ; of their even spread over the bed
+depth_step = 0.3              ; metres of water: a clump is grown for its class of depth
+depth_classes = 8             ; how many there are, dry ground the first
+variants = 2                  ; clumps of a kind
+bed_from = 1.5                ; metres over the bed the ground under a clump is looked for from
+bed_reach = 3                 ; metres, how far down
+leaf_round = 25               ; degrees the light turns from the middle of a leaf to its edge
+stem_round = 60               ; the same of a stem
+head_round = 50               ; the same of a head
+; A head from its foot to its tip, and how wide it is there: of its length and of its width.
+cattail_along = 0, 0.05, 0.53, 0.6, 1
+cattail_wide = 0.55, 1, 1, 0.3, 0.1
+panicle_along = 0, 0.3, 0.65, 1
+panicle_wide = 0.05, 0.35, 0.25, 0.02

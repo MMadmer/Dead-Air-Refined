@@ -11,25 +11,44 @@
 #include "Common/world/BodyFrame.h"
 #include "object/creature_drive.h"
 #include "object/GameObject.h"
+#include "creature/drives/drives_data.h"
 
 namespace
 {
-constexpr float height_at_first = 0.3f; // m
-}
+// configs\engine\creature_drives.ltx
+struct HoverData
+{
+    float height_at_first;
+    float height_change;
+    Ivector2 changes_every; // ms
+    float lowest;
+    float highest;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(height_at_first, "height_at_first");
+        in(height_change, "height_change");
+        in(changes_every, "changes_every", 0, type_max<s32>);
+        in(lowest, "lowest");
+        in(highest, "highest");
+    }
+};
+const Tuning::Table<HoverData> g_hover{"engine_drives_hover"};
+} // namespace
 
 void HoverDrive::load(pcstr section)
 {
-    m_change_speed = pSettings->read_if_exists<float>(section, "Height_Change_Velocity", 0.5f);
-    m_change_min_time = pSettings->read_if_exists<u32>(section, "Height_Change_Min_Time", 3000);
-    m_change_max_time = pSettings->read_if_exists<u32>(section, "Height_Change_Max_Time", 10000);
-    m_lowest = pSettings->read_if_exists<float>(section, "Height_Min", 0.4f);
-    m_highest = pSettings->read_if_exists<float>(section, "Height_Max", 2.f);
+    m_change_speed = pSettings->read_if_exists<float>(section, "Height_Change_Velocity", g_hover->height_change);
+    m_change_min_time = pSettings->read_if_exists<u32>(section, "Height_Change_Min_Time", g_hover->changes_every.x);
+    m_change_max_time = pSettings->read_if_exists<u32>(section, "Height_Change_Max_Time", g_hover->changes_every.y);
+    m_lowest = pSettings->read_if_exists<float>(section, "Height_Min", g_hover->lowest);
+    m_highest = pSettings->read_if_exists<float>(section, "Height_Max", g_hover->highest);
 }
 
 void HoverDrive::reinit()
 {
     rise_from_here();
-    m_height_ahead = height_at_first;
+    m_height_ahead = g_hover->height_at_first;
     sink();
 }
 
@@ -51,7 +70,7 @@ void HoverDrive::leave() { body.Position() = m_ground; }
 
 void HoverDrive::sink()
 {
-    m_height = height_at_first;
+    m_height = g_hover->height_at_first;
     m_next_change = 0;
 }
 
@@ -111,7 +130,7 @@ void HoverDrive::go(float dt)
     const Fvector motion = step.motion();
     m_ground.add(step.position, motion);
     const float real_dist = motion.magnitude() + desirable_dist - step.rest;
-    way.set_speed(0.5f * desirable_speed + 0.5f * (real_dist / dt));
+    way.set_speed(g_drives->shown(desirable_speed, real_dist / dt));
 }
 
 void HoverDrive::change_height(float dt)

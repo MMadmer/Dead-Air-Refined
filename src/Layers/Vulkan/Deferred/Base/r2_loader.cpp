@@ -4,6 +4,7 @@
 #include "Layers/Vulkan/Render/ResourceManager.h"
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "xrCore/FMesh.hpp"
+#include "xrCore/Tuning.h"
 #include "Common/LevelStructure.hpp"
 #include "xrAssets/Lane.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -57,6 +58,18 @@
 namespace xray::render
 {
 bool da_is_water_pass(const SPass* pass); // r4_rendertarget_phase_sky_water_velocity.cpp
+
+namespace
+{
+// configs\engine\held_ready.ltx
+struct HeldReady
+{
+    shared_str torch_picture;
+
+    void Read(const Tuning::Section& in) { in(torch_picture, "torch_picture"); }
+};
+const Tuning::Table<HeldReady> g_held_ready{"engine_held_ready"};
+} // namespace
 
 void CRender::level_Load(xray::load::Graph& load)
 {
@@ -268,14 +281,13 @@ void CRender::PublishTrees()
 
 void CRender::FinishLevel()
 {
-    // Headlamp projector warmup - see m_torch_projector_warm in Renderer.h. The texture name is the
+    // Headlamp projector warmup - see m_torch_projector_warm in Renderer.h. The texture is the one of the
     // TorchType 2 branch of xr_actor.script, i.e. exactly what the beam really uses.
     // If the texture is absent, create() just yields a stub - no warmup, no harm either.
     if (Target)
     {
-        static constexpr pcstr torch_spot_texture = "internal" DELIMITER "torch1";
         // What light::set_texture makes on these renderers (light.cpp).
-        m_torch_projector_warm.create(torch_spot_texture);
+        m_torch_projector_warm.create(g_held_ready->torch_picture.c_str());
         CKinematics::flesh_surface(m_flesh_warm);
         m_flesh_slices.load(*pSettings);
     }
@@ -957,17 +969,32 @@ constexpr u32 piece_format_version = 1;
 constexpr u32 piece_roots_chunk = 32;
 constexpr u16 piece_sector_auto = 0xFFFF;
 // A piece loads when the camera comes, while the piece is read, nearer than the far plane plus its radius plus the margin
-// (CameraApproach), and leaves a quarter beyond that, attached for piece_keep_ms at least; the distances are looked at every
-// piece_check_frames.
-constexpr float piece_margin = 50.f;
-constexpr float piece_leave_factor = 1.25f;
-constexpr u32 piece_keep_ms = 5000;
-constexpr u32 piece_check_frames = 8;
+// (CameraApproach), and leaves some way beyond that.
 // The pieces the loaders have read are made together: when nothing more is to be read, when so many wait, or after so many
 // frames. Every change of the tree makes the trees' registry, the ray tracing scene and the lamps' caches again, so a
 // queue of pieces - the far plane moved, the camera jumped - is a few such changes and not one a frame.
-constexpr size_t piece_batch = 8;
-constexpr u32 piece_batch_frames = 30;
+struct PieceRules
+{
+    float margin, leaves, far_plane, first_load_time;
+    Fvector2 load_time;
+    u32 stays, looked_every, together, together_wait;
+    shared_str water;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(margin, "margin");
+        in(leaves, "leaves", 1.f);
+        in(stays, "stays");
+        in(looked_every, "looked_every");
+        in(far_plane, "far_plane", 1.f);
+        in(load_time, "load_time", 0.f, 60.f);
+        in(first_load_time, "first_load_time");
+        in(together, "together");
+        in(together_wait, "together_wait");
+        in(water, "water");
+    }
+};
+const Tuning::Table<PieceRules> g_piece_rules{"engine_level_pieces"};
 // Every attach renames the piece's own textures anew: no other piece, nor a later load of this one, meets them.
 std::atomic<u32> piece_serial{};
 
@@ -1054,7 +1081,7 @@ struct CRender::LevelPieces
     u32 ready_frame{}; // when the first of them was read
     u32 next_check{};
     bool first_frame{true};
-    CameraApproach approach{0.25f, 5.f, 1.f};
+    CameraApproach approach{g_piece_rules->load_time.x, g_piece_rules->load_time.y, g_piece_rules->first_load_time};
 };
 
 namespace
@@ -1600,7 +1627,7 @@ void piece_water(const xr_string& folder, xr_vector<Fbox>& surfaces)
         {
             xr_string entry;
             shaders->r_stringZ(entry);
-            water.push_back(entry.starts_with("effects\\water"));
+            water.push_back(entry.starts_with(g_piece_rules->water.c_str()));
         }
         shaders->close();
     }
@@ -1815,15 +1842,15 @@ void CRender::PiecesFrame()
     const Fvector& camera = Device.vCameraPosition;
     float far_plane = env::frame().weather.far_plane;
     if (far_plane < 1.f)
-        far_plane = 1000.f;
+        far_plane = g_piece_rules->far_plane;
     const auto wanted = [&](const LevelPieces::Piece& piece) {
         if (!ps_r__pieces_stream || !piece.stream)
             return true;
-        const float reach = far_plane + piece.radius + piece_margin;
+        const float reach = far_plane + piece.radius + g_piece_rules->margin;
         const float distance = P.approach.nearest(piece.center);
         if (!piece.attached)
             return distance < reach;
-        return distance <= reach * piece_leave_factor || now - piece.attached_at < piece_keep_ms;
+        return distance <= reach * g_piece_rules->leaves || now - piece.attached_at < g_piece_rules->stays;
     };
     const auto visible = [&](const LevelPieces::Piece& piece) {
         return camera.distance_to(piece.center) - piece.radius < far_plane;
@@ -1833,7 +1860,7 @@ void CRender::PiecesFrame()
     const bool first = P.first_frame;
     if (first || Device.dwFrame >= P.next_check)
     {
-        P.next_check = Device.dwFrame + piece_check_frames;
+        P.next_check = Device.dwFrame + g_piece_rules->looked_every;
         P.first_frame = false;
         P.approach.look(camera, Device.dwTimeContinual);
         for (u32 i = 0; i < P.pieces.size(); ++i)
@@ -1864,12 +1891,13 @@ void CRender::PiecesFrame()
             Assets::lane().finish_all_of(&P);
     }
 
-    // What was read is made together (piece_batch): now, when no other piece is waiting to be read.
+    // What was read is made together (PieceRules): now, when no other piece is waiting to be read.
     if (!P.ready.empty())
     {
         const bool more = std::any_of(P.pieces.begin(), P.pieces.end(),
             [](const LevelPieces::Piece* piece) { return Assets::lane().pending(piece->asked); });
-        if (first || !more || P.ready.size() >= piece_batch || Device.dwFrame >= P.ready_frame + piece_batch_frames)
+        if (first || !more || P.ready.size() >= g_piece_rules->together ||
+            Device.dwFrame >= P.ready_frame + g_piece_rules->together_wait)
         {
             for (const u32 i : P.ready)
             {

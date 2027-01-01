@@ -1,0 +1,61 @@
+; What a person hears, and what tells him of a light. The same keys of [ai_noise], [ai_light] and [ai_errors] in
+; dead_air_x64_ai.ltx are asked first; these are the answers where that file, or the older copy of it a mod carries, is
+; silent.
+
+[engine_npc_noise]
+; A burst is one observation, not one per round: rounds and impacts of one source this soon and near reuse the first.
+heard_repeat = 250, 2         ; ms, m
+heard_repeat_far = 1000, 6    ; ms, m: the same for a calm NPC far from the player (its first shot counts)
+detached_m = 6                ; a sound this far from its source object (ricochet, whine) is only a spot
+touch_m = 2.5                 ; a hit from this close places the attacker within touch_m
+; level.ai_noise: a noise of loudness L is heard in silence within L x step_range (step, landing) or L x noise_range
+; (every other kind) metres, with an inverse-square fall-off inside that radius; recent loud sounds and what stands
+; between shrink it.
+step_range = 36               ; metres a step or a landing of loudness 1 is heard within
+noise_range = 40              ; metres any other noise of loudness 1 is heard within
+edge_power = 0.08             ; received power at that radius (stalkers' sound_threshold)
+; Near misses: a bullet crossing a stalker's bounding sphere. Suppression (0..1) rises by near_miss_suppression x
+; closeness and decays linearly; fire from a friend does not suppress. Tactics and morale read it.
+near_miss_suppression = 0.25  ; of a bullet that passes the eyes, 0 to 1
+near_miss_radius = 1.5, 0.3   ; metres from the eyes where closeness reaches 0; closeness floor
+suppression_decay = 0.3       ; per second
+near_misses_max = 8           ; shooters whose bullets one NPC update judges
+near_miss_ttl_ms = 1500       ; a bullet the NPC could not judge in this time is forgotten
+near_miss_estimate_ms = 500   ; one estimate of the same shooter per this time
+near_miss_hit_ms = 300        ; a near miss this close in time to a hit by the same shooter is that hit
+near_miss_queue_max = 256     ; bullets waiting for the main thread
+
+; What tactics, drivers and scripts ask of the light and the air: darkness runs from 0 (day) to 1 (night).
+[engine_npc_light]
+ambient = 0.6, 0.15           ; weather brightness of full day, of full night
+night_hours = 19.5, 21, 4.5, 6 ; hours: dusk begins, full dark, dawn begins, full light
+opaque_below = 0.05           ; a line of sight that keeps less of its light is blocked
+fog_sight = 0.7               ; a driver's view ends this far into the weather's fog (0 = near, 1 = far)
+; A muzzle flash is seen by stalkers that face it within muzzle_range with a clear line to the muzzle or to the
+; shooter's head it lights, and tells them roughly where the shooter is.
+flash_period_ms = 500         ; one flash event per shooter in this time (a burst costs one set of rays)
+flash_ttl_ms = 1500           ; a flash that waited longer for its rays is forgotten
+flash_rays = 2                ; rays one update of a stalker spends on flashes
+flashes_max = 8               ; flashes a stalker holds between its updates
+muzzle_range = 15, 50         ; metres a flash is seen from, day and night
+muzzle_silenced = 0           ; range multiplier with a suppressor (0 = no visible flash)
+; A lit lamp is noticed by itself: it glows by the beam's angle to the viewer (side-on .. straight at him) x
+; (1 - distance / torch_range), and one in view that glows torch_notice or more tells roughly where its carrier is; at
+; night so does the spot its beam lights.
+torch_range = 15, 50          ; metres a lamp is noticed from, day and night
+torch_strength = 0.3, 1.5     ; glow side-on, straight at the viewer (fades out when it points away)
+torch_notice = 0.15           ; glow from which a lamp alone gives its carrier away
+torch_period_ms = 500         ; how often a stalker looks for lamps
+torch_suspect_ms = 1000       ; one danger per enemy carrier in this time
+torch_scan_rays = 4           ; rays one look at the lamps casts (beam spots included), round robin
+torch_scan_checks = 8         ; lamps per look whose carrier is judged (relation, own sight)
+spot_darkness = 0.6           ; darkness from which the lit spot of a beam is noticed
+spot_range = 50               ; metres from the observer to the lit spot
+spot_err_k = 0.5              ; error added per metre of beam: the carrier is somewhere up the beam
+
+; Where he thinks a shot came from. What is not here of [ai_errors] is in npc_knowledge.ltx.
+[engine_npc_hits]
+heard_silenced_mult = 2       ; a suppressed shot localises this much worse
+heard_skill_base = 1.5        ; error x (base - hear_skill), every heard kind
+hit_distance_prior = 30, 60   ; distance when no shot was heard, metres
+hit_pitch_share = 0.5         ; of the error to the sides: how far he is wrong up and down

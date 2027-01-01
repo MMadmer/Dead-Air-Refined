@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "StdAfx.h"
 #include "player/hazard_sense.h"
+#include "player/PlayerData.h"
 
 #include "player/Actor.h"
 #include "player/ActorCondition.h"
@@ -20,17 +21,31 @@
 #include "item/InventoryOwner.h"
 #include "xrEngine/Feel_Touch.h"
 #include "base/inventory_space.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-// Where the detectors hang, below the eyes.
-constexpr float CHEST_BELOW_EYES = 0.5f;
-// How far a zone that harms with nothing the instruments know is heard.
-constexpr float UNKNOWN_REACH = 5.f;
-constexpr float SEARCH_PERIOD = 0.1f;
+// configs\engine\hazard_instruments.ltx
+struct Instruments
+{
+    shared_str zones;
+    std::array<shared_str, ALife::infl_max_count> sections;
+    float reach, threshold, unknown_reach, below_eyes, look_every, most, least;
 
-constexpr std::array<pcstr, ALife::infl_max_count> DETECTOR_SECTIONS{ "radiation_zone_detector", "fire_zone_detector",
-    "acid_zone_detector", "psi_zone_detector", "electra_zone_detector" };
+    void Read(const Tuning::Section& in)
+    {
+        in(zones, "zones");
+        in(sections, "sections");
+        in(reach, "reach");
+        in(threshold, "threshold");
+        in(unknown_reach, "unknown_reach");
+        in(below_eyes, "below_eyes");
+        in(look_every, "look_every");
+        in(most, "most");
+        in(least, "least");
+    }
+};
+const Tuning::Table<Instruments> g_instruments{"engine_hazard_instruments"};
 
 constexpr std::array<ALife::EHitType, HazardSense::SHOWN> HITS{ ALife::eHitTypeRadiation, ALife::eHitTypeBurn,
     ALife::eHitTypeChemicalBurn, ALife::eHitTypeTelepatic };
@@ -46,9 +61,9 @@ float protection_from(CActor& actor, ALife::EHitType hit)
     const CActorCondition& conditions = actor.conditions();
     switch (hit)
     {
-    case ALife::eHitTypeRadiation: protection += conditions.GetActiveBoosterValue(eBoostRadiationProtection); break;
-    case ALife::eHitTypeChemicalBurn: protection += conditions.GetActiveBoosterValue(eBoostChemicalBurnProtection); break;
-    case ALife::eHitTypeTelepatic: protection += conditions.GetActiveBoosterValue(eBoostTelepaticProtection); break;
+    case ALife::eHitTypeRadiation: protection += conditions.Boosted(eBoostRadiationProtection); break;
+    case ALife::eHitTypeChemicalBurn: protection += conditions.Boosted(eBoostChemicalBurnProtection); break;
+    case ALife::eHitTypeTelepatic: protection += conditions.Boosted(eBoostTelepaticProtection); break;
     default: break;
     }
     return protection;
@@ -71,18 +86,20 @@ ALife::EInfluenceType influence_of(ALife::EHitType hit)
 
 HazardSense::HazardSense() : m_zones(std::make_unique<ZonesInReach>())
 {
-    m_zones->load("all_zone_detector", "zone");
+    const Instruments& instruments = *g_instruments;
+    m_zones->load(instruments.zones.c_str(), "zone");
 
     for (u32 type = 0; type < ALife::infl_max_count; ++type)
     {
         float& reach = m_reach[type];
-        reach = pSettings->read_if_exists<float>(DETECTOR_SECTIONS[type], "zone_radius", 1.f);
+        reach = pSettings->read_if_exists<float>(instruments.sections[type].c_str(), "zone_radius", instruments.reach);
         if (reach <= 0.f)
-            reach = 1.f;
+            reach = instruments.reach;
         m_farthest_reach = std::max(m_farthest_reach, reach);
     }
     for (u32 type = 0; type < SHOWN; ++type)
-        m_threshold[type] = pSettings->read_if_exists<float>(DETECTOR_SECTIONS[type], "threshold", 0.05f);
+        m_threshold[type] =
+            pSettings->read_if_exists<float>(instruments.sections[type].c_str(), "threshold", instruments.threshold);
 }
 
 HazardSense::~HazardSense() = default;
@@ -96,13 +113,13 @@ void HazardSense::Update(CActor& actor)
     for (float& power : m_power)
     {
         power *= left;
-        if (power < 0.01f)
+        if (power < g_instruments->least)
             power = 0.f;
     }
 
     CActorCondition& conditions = actor.conditions();
     const float ground = conditions.GetInjuriousMaterialDamage() / conditions.GetZoneMaxPower(ALife::infl_rad);
-    m_power[ALife::infl_rad] = std::max(m_power[ALife::infl_rad], clampr(ground, 0.f, 1.1f));
+    m_power[ALife::infl_rad] = std::max(m_power[ALife::infl_rad], clampr(ground, 0.f, g_instruments->most));
     FeelZones(actor, seconds);
 
     for (u32 number = 0; number < SHOWN; ++number)
@@ -136,17 +153,18 @@ void HazardSense::HearMonsters(CActor& actor) const
 
 void HazardSense::FeelZones(CActor& actor, float seconds)
 {
+    const Instruments& instruments = *g_instruments;
     Fvector place = actor.Position();
     place.y += actor.CameraHeight();
 
     m_search_in -= seconds;
     if (m_search_in <= 0.f)
     {
-        m_search_in = SEARCH_PERIOD;
+        m_search_in = instruments.look_every;
         m_zones->look_around(place, m_farthest_reach);
     }
 
-    place.y -= CHEST_BELOW_EYES;
+    place.y -= instruments.below_eyes;
     m_radiation_period = 0.f;
     for (ZonesInReach::Found& found : *m_zones)
     {
@@ -156,12 +174,12 @@ void HazardSense::FeelZones(CActor& actor, float seconds)
 
         float distance, radius;
         zone->CalcDistanceTo(place, distance, radius);
-        const float power = clampr(zone->PowerAt(place), 0.f, 1.1f);
+        const float power = clampr(zone->PowerAt(place), 0.f, instruments.most);
         if (known)
             m_power[type] = std::max(m_power[type], power);
 
-        found.signal.period = hazard::click_period(
-            found.kind->periods.x, found.kind->periods.y, distance, radius, known ? m_reach[type] : UNKNOWN_REACH, power);
+        found.signal.period = hazard::click_period(found.kind->periods.x, found.kind->periods.y, distance, radius,
+            known ? m_reach[type] : instruments.unknown_reach, power);
         if (type == ALife::infl_rad && (!m_radiation_period || found.signal.period < m_radiation_period))
             m_radiation_period = found.signal.period;
 
@@ -172,7 +190,7 @@ void HazardSense::FeelZones(CActor& actor, float seconds)
 
 void HazardSense::SwitchClicks(bool on) { m_clicks = on; }
 
-bool carries_dosimeter(const CActor& actor) { return actor.inventory().GetItemFromInventory(dosimeter); }
+bool carries_dosimeter(const CActor& actor) { return actor.inventory().GetItemFromInventory(g_player->dosimeter); }
 
 void HazardSense::PutScriptsInCharge(bool on)
 {

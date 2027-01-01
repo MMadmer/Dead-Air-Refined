@@ -3,30 +3,53 @@
 #include "StdAfx.h"
 #include "base/combat/Damage.h"
 
+#include "base/alife_space.h"
+#include "xrCore/Tuning.h"
+
 namespace combat
 {
 namespace
 {
-// What finishes a wounded character, whoever shoots.
-constexpr float finishing_power = 1000.f;
-
-constexpr auto kinds = []
+// configs\engine\weapons.ltx.
+struct FinishingShot
 {
-    using enum ALife::EHitType;
-    std::array<HitKind, eHitTypeMax> table{};
-    table[eHitTypeBurn] = {HitKind::Health, eHitTypeBurn, eHitTypeBurn};
-    table[eHitTypeLightBurn] = {HitKind::Health, eHitTypeBurn, eHitTypeBurn};
-    table[eHitTypeShock] = {HitKind::Health, eHitTypeShock, eHitTypeShock};
-    table[eHitTypeStrike] = {HitKind::Health, eHitTypeStrike, eHitTypeStrike};
-    table[eHitTypePhysicStrike] = {HitKind::Health, eHitTypePhysicStrike, eHitTypeStrike};
-    table[eHitTypeChemicalBurn] = {HitKind::Health, eHitTypeChemicalBurn, eHitTypeChemicalBurn, true};
-    table[eHitTypeTelepatic] = {HitKind::Mind, eHitTypeTelepatic, eHitTypeTelepatic, true};
-    table[eHitTypeRadiation] = {HitKind::Radiation, eHitTypeRadiation, eHitTypeRadiation, true};
-    table[eHitTypeExplosion] = {HitKind::Health, eHitTypeExplosion, eHitTypeExplosion, false, false, true};
-    table[eHitTypeFireWound] = {HitKind::Health, eHitTypeFireWound, eHitTypeFireWound, false, true, true};
-    table[eHitTypeWound] = {HitKind::Health, eHitTypeWound, eHitTypeWound, false, true, true};
-    return table;
-}();
+    float power;
+
+    void Read(const Tuning::Section& in) { in(power, "power"); }
+};
+const Tuning::Table<FinishingShot> g_finishing_shot{"engine_finishing_shot"};
+
+// configs\engine\hit_kinds.ltx.
+struct HitKinds
+{
+    std::array<HitKind, ALife::eHitTypeMax> of;
+
+    static HitKind::Harm harm_named(const xr_string& word)
+    {
+        if (word == "health")
+            return HitKind::Health;
+        if (word == "mind")
+            return HitKind::Mind;
+        return word == "radiation" ? HitKind::Radiation : HitKind::Unknown;
+    }
+
+    void Read(const Tuning::Section& in)
+    {
+        in.each([&](const pcstr type, pcstr) {
+            xr_vector<xr_string> words;
+            in(words, type);
+            R_ASSERT3(words.size() >= 3 && harm_named(words[0]) != HitKind::Unknown,
+                "A type of hit says what it harms, its immunity and its boosters", type);
+
+            const auto says = [&](const pcstr word) {
+                return std::ranges::any_of(words, [&](const xr_string& said) { return said == word; });
+            };
+            of[ALife::g_tfString2HitType(type)] = {harm_named(words[0]), ALife::g_tfString2HitType(words[1].c_str()),
+                ALife::g_tfString2HitType(words[2].c_str()), says("dampened"), says("by_bone"), says("wounds")};
+        });
+    }
+};
+const Tuning::Table<HitKinds> g_kinds{"engine_hit_kinds"};
 
 // The share of a bullet's power that its piercing has beyond the armour, but never less than the least one.
 float beyond(float piercing, float armour, float least_share)
@@ -40,7 +63,7 @@ float beyond(float piercing, float armour, float least_share)
 const HitKind& hit_kind(ALife::EHitType type)
 {
     static constexpr HitKind unknown;
-    return type < kinds.size() ? kinds[type] : unknown;
+    return type < g_kinds->of.size() ? g_kinds->of[type] : unknown;
 }
 
 void through_vest(Load& load, float rank, const Vest* vest)
@@ -52,7 +75,7 @@ void through_vest(Load& load, float rank, const Vest* vest)
 
     if (vest->finishes)
     {
-        load.power = finishing_power;
+        load.power = g_finishing_shot->power;
     }
     else if (vest->rule == HitFractionNPC)
     {

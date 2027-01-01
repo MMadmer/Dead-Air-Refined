@@ -8,16 +8,25 @@
 
 #pragma once
 
-extern LPCSTR state_names[];
-extern LPCSTR weapon_names[];
-extern LPCSTR weapon_action_names[];
-extern LPCSTR food_names[];
-extern LPCSTR food_action_names[];
-extern LPCSTR movement_names[];
-extern LPCSTR movement_action_names[];
-extern LPCSTR in_place_names[];
-extern LPCSTR global_names[];
-extern LPCSTR head_names[];
+#include "xrCore/Tuning.h"
+
+// The parts of the names of the motions (configs\engine\stalker_motions.ltx).
+struct StalkerMotionNames
+{
+    std::array<shared_str, 3> states;
+    std::array<shared_str, 2> gaits;
+    std::array<shared_str, 4> ways;
+    std::array<shared_str, 10> in_place;
+    shared_str torso;
+    std::array<shared_str, 11> weapons;
+    std::array<shared_str, 15> weapon_actions;
+    shared_str item;
+    std::array<shared_str, 23> global;
+    std::array<shared_str, 2> head;
+
+    void Read(const Tuning::Section& in);
+};
+extern const Tuning::Table<StalkerMotionNames> g_stalker_motions;
 
 enum ECriticalWoundType : u32
 {

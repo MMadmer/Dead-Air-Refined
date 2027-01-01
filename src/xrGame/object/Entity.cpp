@@ -28,8 +28,23 @@
 #include "base/xrMessages.h"
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_ALife.h"
+#include "xrCore/Tuning.h"
 
-#define BODY_REMOVE_TIME 600000
+namespace
+{
+struct DeadBodies
+{
+    u32 stays, glazed_after, killer_known;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(stays, "stays");
+        in(glazed_after, "glazed_after");
+        in(killer_known, "killer_known");
+    }
+};
+const Tuning::Table<DeadBodies> g_dead_bodies{"engine_dead_bodies"};
+} // namespace
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -75,7 +90,7 @@ float CEntity::CalcCondition(float hit)
     if (g_Alive())
     {
         SetfHealth(GetfHealth() - hit);
-        SetfHealth((GetfHealth() < -1000) ? -1000 : GetfHealth());
+        SetfHealth(std::max(GetfHealth(), g_living_body->health_floor));
     }
     return hit;
 }
@@ -128,10 +143,10 @@ void CEntity::Load(LPCSTR section)
     id_Squad = READ_IF_EXISTS(pSettings, r_s32, section, "squad", -1);
     id_Group = READ_IF_EXISTS(pSettings, r_s32, section, "group", -1);
 
-    m_fMorale = 66.f;
+    m_fMorale = g_living_body->morale;
 
     //время убирания тела с уровня
-    m_dwBodyRemoveTime = READ_IF_EXISTS(pSettings, r_u32, section, "body_remove_time", BODY_REMOVE_TIME);
+    m_dwBodyRemoveTime = READ_IF_EXISTS(pSettings, r_u32, section, "body_remove_time", g_dead_bodies->stays);
     //////////////////////////////////////
 }
 
@@ -285,8 +300,7 @@ void CEntity::set_death_time()
 
 bool CEntity::eyes_shut() const
 {
-    constexpr u32 kGlazed = 5000; // ms after death
-    return !g_Alive() && Device.dwTimeGlobal > m_level_death_time + kGlazed;
+    return !g_Alive() && Device.dwTimeGlobal > m_level_death_time + g_dead_bodies->glazed_after;
 }
 
 bool CEntity::IsFocused() const { return (smart_cast<const CEntity*>(g_pGameLevel->CurrentEntity()) == this); }
@@ -298,14 +312,12 @@ IFactoryObject* CEntity::_construct()
     return (this);
 }
 
-const u32 FORGET_KILLER_TIME = 180000;
-
 void CEntity::shedule_Update(u32 dt)
 {
     inherited::shedule_Update(dt);
     if (!getDestroy() && !g_Alive() && (m_killer_id != u16(-1)))
     {
-        if (Device.dwTimeGlobal > m_level_death_time + FORGET_KILLER_TIME)
+        if (Device.dwTimeGlobal > m_level_death_time + g_dead_bodies->killer_known)
         {
             m_killer_id = u16(-1);
             Level().Post({ GE_ASSIGN_KILLER, ID(), GameEvent::Object{ u16(-1) } });

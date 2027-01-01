@@ -15,19 +15,37 @@
 #include "object/ParticlesPlayer.h"
 #include "object/PhysicsShellHolder.h"
 #include "base/section_defs.h"
+#include "xrCore/Tuning.h"
 
 namespace Parts
 {
 namespace
 {
-constexpr u32 seen_time = 5000; // ms it stays out for a detector
-constexpr u32 unseen_time = 720'000; // ms, two hours of the game: it gives itself away then
-constexpr int give_away_time = 1000; // ms
-constexpr float give_away_distance = 40.f; // m, to the eye at least
+struct HidingRules
+{
+    u32 seen_time, unseen_time; // ms
+    int give_away_time; // ms
+    float give_away_distance; // m, to the eye at least
+    float aim_reach; // m
+    float push_period; // s
+    float hop_speed; // m/s: a slower one has come to rest
+    float strays_by; // degrees off its way
+    float hop_up; // of the hop along its way
 
-constexpr float aim_reach = 2.f; // m
-constexpr float push_period = 0.035f; // s
-constexpr float hop_speed = 0.7f; // m/s: a slower one has come to rest
+    void Read(const Tuning::Section& in)
+    {
+        in(seen_time, "seen_time");
+        in(unseen_time, "unseen_time");
+        in(give_away_time, "give_away_time");
+        in(give_away_distance, "give_away_distance");
+        in(aim_reach, "aim_reach");
+        in(push_period, "push_period");
+        in(hop_speed, "hop_speed");
+        in(strays_by, "strays_by");
+        in(hop_up, "hop_up");
+    }
+};
+const Tuning::Table<HidingRules> g_hiding{"engine_artefact_hiding"};
 } // namespace
 
 CArtefact& Hiding::artefact() const { return static_cast<CArtefact&>(object()); }
@@ -76,14 +94,14 @@ void Hiding::think(u32)
     const u32 since = Device.dwTimeGlobal - m_changed;
     if (self.getVisible())
     {
-        if (m_def->rank && since > seen_time)
+        if (m_def->rank && since > g_hiding->seen_time)
             show(false);
     }
-    else if (since > unseen_time)
+    else if (since > g_hiding->unseen_time)
     {
         m_changed = Device.dwTimeGlobal;
-        if (self.Position().distance_to(Device.vCameraPosition) > give_away_distance)
-            give_away(give_away_time);
+        if (self.Position().distance_to(Device.vCameraPosition) > g_hiding->give_away_distance)
+            give_away(g_hiding->give_away_time);
     }
 }
 
@@ -107,7 +125,7 @@ void Hiding::stray()
 void Hiding::PhDataUpdate(const float step)
 {
     m_since_push += step;
-    if (m_since_push < push_period)
+    if (m_since_push < g_hiding->push_period)
         return;
     m_since_push = 0;
 
@@ -117,7 +135,7 @@ void Hiding::PhDataUpdate(const float step)
         return;
 
     const Fvector& place = self.Position();
-    if (place.distance_to(m_path->vertex(m_aim)->data().position()) < aim_reach)
+    if (place.distance_to(m_path->vertex(m_aim)->data().position()) < g_hiding->aim_reach)
     {
         CPatrolPath::const_iterator way, end;
         m_path->begin(m_aim, way, end);
@@ -129,7 +147,8 @@ void Hiding::PhDataUpdate(const float step)
     direction.sub(m_path->vertex(m_aim)->data().position(), place).normalize_safe();
     Fvector velocity;
     self.PHGetLinearVell(velocity);
-    if (velocity.square_magnitude() < _sqr(hop_speed) || velocity.dotproduct(direction) < _cos(PI_DIV_4))
-        body->applyGravityAccel(Fvector{direction.x, direction.y + 1.f, direction.z}.mul(m_push));
+    if (velocity.square_magnitude() < _sqr(g_hiding->hop_speed) ||
+        velocity.dotproduct(direction) < _cos(g_hiding->strays_by * PI / 180.f))
+        body->applyGravityAccel(Fvector{direction.x, direction.y + g_hiding->hop_up, direction.z}.mul(m_push));
 }
 } // namespace Parts

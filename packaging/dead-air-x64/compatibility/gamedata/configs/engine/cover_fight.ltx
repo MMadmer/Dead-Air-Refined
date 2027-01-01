@@ -1,0 +1,27 @@
+; A fight from cover, and a mate in the line of fire (dead_air_x64_ai.script).
+
+[engine_cover_fight]
+aims_at = bip01_neck          ; the bone of an enemy he sees
+stance_for = 5000             ; milliseconds he stands or crouches at least
+cover = 0.2                   ; how much of him, 0 to 1, a high cover hides: with less he crouches
+stays = 3000, 8000            ; milliseconds he keeps to a cover he has reached
+fires_within = 400            ; square metres to the enemy: he fires on the way to his cover
+
+; A roll of 1 to 100 when a mate stands in the line of fire; from the second number on he goes round the mate.
+[engine_cover_fight_mate]
+steps_aside = 33              ; under it he steps aside
+comes_nearer = 66             ; under it he goes up to the enemy
+goes_pose = raid              ; the state of his body on any of these ways
+waits_pose = threat           ; the same when he has no way, and at the end of it
+
+; States of the body (state_lib.script) in a fight from cover.
+[engine_cover_fight_poses]
+unarmed = sneak_run_no_wpn    ; without a weapon, in cover or on the way to it
+stands = threat               ; on his feet in cover, no enemy in sight
+stands_fires = threat_fire    ; the same with the enemy in sight
+stands_snipes = threat_sniper_fire ; the same with a sniper's rifle, on the way to the cover too
+goes = assault                ; on his feet on the way to the cover, no enemy in sight or too far off
+goes_fires = assault_fire     ; the same with the enemy in sight
+crouches = sneak_run          ; crouching, in cover or on the way to it, no enemy in sight
+crouches_fires = sneak_fire   ; the same with the enemy in sight
+crouches_snipes = hide_sniper_fire ; the same with a sniper's rifle

@@ -15,6 +15,34 @@
 #include "xr_object.h"
 
 #include "editor_helper.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct StormLaw
+{
+    float farthest;
+    float front_spread, sun_spread, wander;
+    float first_spread, next_spread;
+    Fvector2 heard;
+    float blows_within, blast_radius, blast_strength;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(farthest, "farthest", 0.f, 1.f);
+        in(front_spread, "front_spread");
+        in(sun_spread, "sun_spread");
+        in(wander, "wander");
+        in(first_spread, "first_spread", 0.f, 1.f);
+        in(next_spread, "next_spread", 0.f, 1.f);
+        in(heard, "heard");
+        in(blows_within, "blows_within");
+        in(blast_radius, "blast_radius", 0.f);
+        in(blast_strength, "blast_strength");
+    }
+};
+const Tuning::Table<StormLaw> g_storm{"engine_storm"};
+} // namespace
 
 SThunderboltDesc::SThunderboltDesc(const CInifile& pIni, shared_str const& sect)
 {
@@ -116,7 +144,7 @@ CEffect_Thunderbolt::CEffect_Thunderbolt()
     }
     p_var_alt.x = deg2rad(p_var_alt.x);
     p_var_alt.y = deg2rad(p_var_alt.y);
-    p_min_dist = std::min(MAX_DIST_FACTOR, config->r_float(section, "min_dist_factor"));
+    p_min_dist = std::min(g_storm->farthest, config->r_float(section, "min_dist_factor"));
     p_tilt = deg2rad(config->r_float(section, "tilt"));
     p_second_prop = config->r_float(section, "second_propability");
     clamp(p_second_prop, 0.f, 1.f);
@@ -204,7 +232,7 @@ void CEffect_Thunderbolt::Strike(const CEnvDescriptorMixer& weather, env::Wind& 
     SThunderboltDesc* bolt = weather.thunderbolt->GetRandomDesc(m_dice);
     if (!bolt)
         return;
-    m_heading += m_dice.randFs(0.35f);
+    m_heading += m_dice.randFs(g_storm->wander);
 
     const env::WindFrame& air = wind.State();
     env::Storm storm;
@@ -213,7 +241,7 @@ void CEffect_Thunderbolt::Strike(const CEnvDescriptorMixer& weather, env::Wind& 
     storm.heading = m_heading;
     storm.altitude = p_var_alt;
     storm.near_share = p_min_dist;
-    storm.far_share = MAX_DIST_FACTOR;
+    storm.far_share = g_storm->farthest;
     storm.tilt = p_tilt;
     storm.duration = weather.bolt_duration;
     storm.cloud_base = air.cloud_altitude;
@@ -231,18 +259,18 @@ void CEffect_Thunderbolt::Strike(const CEnvDescriptorMixer& weather, env::Wind& 
     for (u32 i = 0; i < m_discharge.thunder_count; ++i)
     {
         env::Discharge::Rumble& piece = m_discharge.thunder[i];
-        Fvector2 range{piece.distance / 2.f, piece.distance * 2.f};
+        Fvector2 range{piece.distance * g_storm->heard.x, piece.distance * g_storm->heard.y};
         bolt->snd.play_no_feedback(nullptr, sm_OpenAir, piece.delay, &piece.pos, &piece.volume, &piece.frequency, &range);
     }
     // A strike near by blows the grass about it down.
-    if (constexpr float near_by = 150.f; m_discharge.grounded && m_discharge.ground.distance_to(storm.eye) < near_by)
-        wind.Impulse(m_discharge.ground, 20.f, 1.f);
+    if (m_discharge.grounded && m_discharge.ground.distance_to(storm.eye) < g_storm->blows_within)
+        wind.Impulse(m_discharge.ground, g_storm->blast_radius, g_storm->blast_strength);
 
     const float period = weather.bolt_period;
     if (m_dice.randF() < p_second_prop)
         m_next = Device.fTimeGlobal + weather.bolt_duration + EPS_L;
     else
-        m_next = Device.fTimeGlobal + period * (1.f + m_dice.randFs(0.3f));
+        m_next = Device.fTimeGlobal + period * (1.f + m_dice.randFs(g_storm->next_spread));
 }
 
 void CEffect_Thunderbolt::OnFrame(const CEnvDescriptorMixer& weather, float clock, env::Wind& wind)
@@ -260,8 +288,8 @@ void CEffect_Thunderbolt::OnFrame(const CEnvDescriptorMixer& weather, float cloc
             way.set(weather.front.way.x, 0.f, weather.front.way.y);
         float heading, height;
         way.getHP(heading, height);
-        m_heading = heading + PI + m_dice.randFs(front ? 0.7f : 1.5f);
-        m_next = Device.fTimeGlobal + weather.bolt_period * (1.f + m_dice.randFs(0.5f));
+        m_heading = heading + PI + m_dice.randFs(front ? g_storm->front_spread : g_storm->sun_spread);
+        m_next = Device.fTimeGlobal + weather.bolt_period * (1.f + m_dice.randFs(g_storm->first_spread));
     }
     m_storm = storm;
     if (m_storm && !m_bolt && Device.fTimeGlobal > m_next)
@@ -317,7 +345,7 @@ void CEffect_Thunderbolt::ED_ShowParams()
     if (ImGui::DragFloat2("altitude", altitude, 0.5f, -360.0f, 360.f))
         p_var_alt = { deg2rad(altitude[0]) , deg2rad(altitude[1]) };
 
-    ImGui::DragFloat("minimum distance factor", &p_min_dist, 0.001f, 0.0f, MAX_DIST_FACTOR);
+    ImGui::DragFloat("minimum distance factor", &p_min_dist, 0.001f, 0.0f, g_storm->farthest);
     ItemHelp("Distance from far plane");
 
     float tilt = rad2deg(p_tilt);

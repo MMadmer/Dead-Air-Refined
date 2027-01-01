@@ -34,8 +34,8 @@ struct DaColourCurve
 struct DaStockSeason
 {
     DaSeasonCurve keep, height, hide_rel;
-    float hide_abs{0.03f};
-    float hide_margin{0.03f};
+    float hide_abs{};
+    float hide_margin{};
     bool grass_visible{}; // keep is multiplied by grass_visible(D)
 };
 
@@ -86,32 +86,33 @@ constexpr u32 da_head_types = 16;        // 1..15, 0 = none
 
 // One plant species ([grass_species_N]): angles in degrees, lengths in metres. Graminoids draw leaves
 // (with the basal pairs of their tuft) and culms with seed heads; forbs a leafy stem with an inflorescence
-// and, for rosettes, basal leaves and leafless scapes; rushes green leafless stems.
+// and, for rosettes, basal leaves and leafless scapes; rushes green leafless stems. What a section does not say is
+// [engine_grass_plant]'s (configs\engine\grass.ltx).
 struct DaGrassProfile
 {
     bool used{}; // a section was read (else the species draws nothing)
     float form{};    // 0 graminoid, 1 forb, 2 rosette forb, 3 rush (GRASS_FORM_*)
     float outline{}; // leaf outline: 0 grass, 1 lanceolate, 2 ovate, 3 bristle, 4 strap (GRASS_LEAF_*)
-    float leaf_h[2]{0.3f, 0.6f}, leaf_w[2]{0.004f, 0.008f}, leaf_tilt[2]{10.f, 30.f}, leaf_bend[2]{0.2f, 0.4f};
-    float leaf_droop[2]{0.f, 0.f}, leaf_stiff{0.4f};
-    float culm_h[2]{0.6f, 1.f}, culm_w[2]{0.003f, 0.003f}, culm_tilt[2]{0.f, 10.f}, culm_bend[2]{0.05f, 0.1f};
-    float culm_stiff{0.6f}, culm_knee{}, culm_leaves{};
+    float leaf_h[2]{}, leaf_w[2]{}, leaf_tilt[2]{}, leaf_bend[2]{};
+    float leaf_droop[2]{}, leaf_stiff{};
+    float culm_h[2]{}, culm_w[2]{}, culm_tilt[2]{}, culm_bend[2]{};
+    float culm_stiff{}, culm_knee{}, culm_leaves{};
     // Leaves on a stem (reeds, forbs): size, angle from the vertical, the share of the stem they span,
     // the upper leaves' size against the lowest, arrangement (0 two-ranked, 1 spiral, 2 opposite), bend, droop.
-    float cauline_h[2]{0.1f, 0.2f}, cauline_w[2]{0.005f, 0.01f}, cauline_tilt[2]{40.f, 70.f}, cauline_span[2]{0.25f, 0.76f};
-    float cauline_taper{1.f}, cauline_arrange{}, cauline_bend{0.3f}, cauline_droop{0.2f};
+    float cauline_h[2]{}, cauline_w[2]{}, cauline_tilt[2]{}, cauline_span[2]{};
+    float cauline_taper{1.f}, cauline_arrange{}, cauline_bend{}, cauline_droop{};
     // The dense base of short folded leaves (drawn near the camera; their leaves per m2 in density_basal).
-    float basal_h[2]{0.12f, 0.3f}, basal_w[2]{0.003f, 0.006f}, basal_tilt[2]{25.f, 60.f}, basal_bend[2]{0.4f, 0.7f};
-    float basal_droop[2]{0.1f, 0.3f};
-    float clump_cell{0.25f}, clump_pull{0.2f}, clump_face_away{}, clump_lean{};
-    float density_leaf{200.f}, density_culm{40.f}, density_basal{}, density_cal{0.55f}, cover{1.f};
+    float basal_h[2]{}, basal_w[2]{}, basal_tilt[2]{}, basal_bend[2]{};
+    float basal_droop[2]{};
+    float clump_cell{}, clump_pull{}, clump_face_away{}, clump_lean{};
+    float density_leaf{}, density_culm{}, density_basal{}, density_cal{}, cover{1.f};
     float shade_density{1.f}, shade_height{1.f};
     // The seed head or inflorescence: type (1..14), length and spread (m), branch ribbons, opening at anthesis and
     // when ripe (degrees), the grain scale against the type's, the petals of its flowers (0: round grains), the
     // share of culms that carry one, the nod.
-    float head_type{6.f}, head_len[2]{0.1f, 0.2f}, head_w[2]{0.01f, 0.02f}, head_branches{}, head_open[2]{};
+    float head_type{}, head_len[2]{}, head_w[2]{}, head_branches{}, head_open[2]{};
     float head_grain{1.f}, head_petals{}, head_share{}, head_nod[2]{};
-    float fold_h{0.15f};
+    float fold_h{};
     float tussock_h[2]{}, tussock_share{}, tussock_r{};
     Fvector3 seed_ramp[4]{};          // linear, at seed stage 0.25, 0.5, 0.75, 1
     Fvector3 stem_tint{1.f, 1.f, 1.f}; // linear factor of the culm colour
@@ -125,28 +126,28 @@ struct DaGrassProfile
     float head_velvet{};
     // The deepest water (m) the species stands in (row 27 y): a reed a metre and a half, a sedge a span, a meadow grass
     // a puddle's.
-    float water_depth{0.05f};
+    float water_depth{};
     // The stand's disorder (GRASS.md "Disorder", rows 28-31): what the photos of a species show beside its neat mean.
-    // The defaults are a meadow grass's, so a species without the keys still stands as a stand does.
     // Leaves: the share that splay out of the tuft and how far (degrees from the vertical); the share folded over -
     // the midrib gave way, the rest hangs - in a fresh stand and in a worn one; the twist about the length (turns); a
     // dead leaf's curl (degrees at the tip); the sideways sweep (share of the length); the arch below.
-    float leaf_splay[2]{0.2f, 70.f}, leaf_fold[2]{0.12f, 0.45f}, leaf_twist{0.3f}, leaf_curl{70.f}, leaf_sweep{0.1f};
+    float leaf_splay[2]{}, leaf_fold[2]{}, leaf_twist{}, leaf_curl{}, leaf_sweep{};
     // A leaf's arch (degrees): how far its upper part turns over on average - a leaf rises and arcs over, its tip
     // level or hanging; a stiff bristle hardly, a broad soft leaf all the way.
-    float leaf_arch{45.f};
+    float leaf_arch{};
     // Culms: the share that lean out of the stand and how far (degrees more), the share of worn culms snapped at a
     // node, the sinuosity node to node (share of the length).
-    float culm_lean[2]{0.25f, 30.f}, culm_snap{0.12f}, culm_wave{0.012f};
+    float culm_lean[2]{}, culm_snap{}, culm_wave{};
     // The stand: the height's spread patch to patch (+- share), the share of short young leaves, how far its laid
     // patches go down (0..1 of 62 degrees), its set - the lean a whole stretch of it takes one way (degrees).
-    float height_var{0.2f}, runts{0.2f}, laid{0.6f}, stand_set{10.f};
+    float height_var{}, runts{}, laid{}, stand_set{};
 };
 
 // A plant community ([grass_community_N]): the graminoids a detail object grows and their cover shares in
 // clonal patches; the forbs among them, each with the share of the lanes it takes scattered everywhere, the
 // share of the area its clonal patches cover and the share of the lanes it takes inside them; the stock
-// palette's alpha from which the stand is complete; the litter under it.
+// palette's alpha from which the stand is complete; the litter under it. What a section does not say is
+// [engine_grass_community]'s.
 struct DaGrassCommunity
 {
     bool used{};
@@ -155,10 +156,10 @@ struct DaGrassCommunity
     float share[da_community_species]{};
     u8 forb[da_community_forbs]{};
     float forb_scattered[da_community_forbs]{}, forb_area[da_community_forbs]{}, forb_dense[da_community_forbs]{};
-    float forb_patch{4.f};
+    float forb_patch{};
     // cover: the share of the ground the stand grows on (a pine forest floor is mostly needles and moss).
-    float patch{3.f}, scattered{0.3f}, presence{0.4f}, cover{1.f};
-    float litter{}, litter_h[2]{0.08f, 0.2f}, litter_w{0.004f};
+    float patch{}, scattered{}, presence{}, cover{1.f};
+    float litter{}, litter_h[2]{}, litter_w{};
     // The mean share of the lanes forb f takes, and all the forbs together.
     float forb_lanes(u32 f) const { return forb_scattered[f] + forb_area[f] * forb_dense[f]; }
     float forb_total() const
@@ -172,9 +173,9 @@ struct DaGrassCommunity
 
 struct DaGroundTintData
 {
-    float near_k{0.25f}, far_k{0.75f}, start{0.7f}, end{1.f}, end_margin{20.f};
+    float near_k{}, far_k{}, start{}, end{}, end_margin{};
     // Reference day of each latched terrain folder: autumn (base), spring_early, spring_mid, spring_late, summer.
-    float ref[5]{287.5f, 73.5f, 109.5f, 134.5f, 195.5f};
+    float ref[5]{};
 };
 
 constexpr u32 da_season_classes = 8; // 0 generic grass (GRASS_LEGACY), 1..7 forb .. decal

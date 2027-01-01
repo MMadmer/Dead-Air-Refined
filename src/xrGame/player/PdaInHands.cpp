@@ -16,6 +16,7 @@
 #include "item/player_hud.h"
 #include "base/section_defs.h"
 #include "base/weapon_def.h"
+#include "xrCore/Tuning.h"
 
 #include <utility>
 #include "object/Entity.h"
@@ -26,9 +27,18 @@
 
 namespace
 {
-// A stage whose motion the hands do not have still ends.
-constexpr u32 missing_motion_ms = 100;
-constexpr u32 bored_after_ms = 20000;
+// configs\engine\pda_hands.ltx
+struct PdaHandsData
+{
+    u32 missing_motion, bored_after;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(missing_motion, "missing_motion");
+        in(bored_after, "bored_after");
+    }
+};
+const Tuning::Table<PdaHandsData> g_pda_hands{"engine_pda_hands"};
 } // namespace
 
 IPlayer* PdaInHands::HoldingActor() const { return &m_holder; }
@@ -170,7 +180,7 @@ void PdaInHands::Hold()
         Rest(false);
     AnswerHeadgear();
     if (m_raised || m_holder.AnyMove() || GamePersistent().IsTuningHud() ||
-        Device.dwTimeGlobal - m_stirred < bored_after_ms)
+        Device.dwTimeGlobal - m_stirred < g_pda_hands->bored_after)
         return;
     Stir();
     if (PlayFirstOf({"anm_bore"}))
@@ -320,7 +330,7 @@ void PdaInHands::AnswerHeadgear()
     const CTorch* const torch = smart_cast<CTorch*>(m_holder.inventory().ItemFromSlot(TORCH_SLOT));
     if (!torch)
         return;
-    const Headgear now{torch->torch_active(), torch->GetNightVisionStatus()};
+    const Headgear now{torch->LampOn(), torch->HeadlampOn(), torch->GetNightVisionStatus()};
     if (std::exchange(m_headgear, now).value_or(now) != now)
         PlayFirstOf({m_raised ? "anm_headlamp_aim" : "anm_headlamp", "anm_headlamp"});
 }
@@ -348,10 +358,11 @@ u32 PdaInHands::Play(pcstr motion)
     return length;
 }
 
+// A stage whose motion the hands do not have still ends.
 void PdaInHands::PlayStage(pcstr motion)
 {
     if (!Play(motion))
-        m_clip.start(Device.dwTimeGlobal, missing_motion_ms);
+        m_clip.start(Device.dwTimeGlobal, g_pda_hands->missing_motion);
 }
 
 bool PdaInHands::PlayFirstOf(std::initializer_list<pcstr> clips)
@@ -374,7 +385,7 @@ void PdaInHands::UpdateHudAdditonal(Fmatrix& hands)
 float PdaInHands::HudFov() const
 {
     const float whole =
-        m_def->hud_fov > 0.f ? m_def->hud_fov / std::max(Device.fFOV, 1.f) : std::max(psHUD_FOV_def + m_def->hud_fov_change, 0.f);
+        m_def->hud_fov > 0.f ? m_def->hud_fov / std::max(Device.fFOV, 1.f) : std::max(HandsFovSetting() + m_def->hud_fov_change, 0.f);
     return m_def->framed(whole, m_share);
 }
 

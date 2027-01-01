@@ -7,12 +7,26 @@
 #include "object/LightingQuality.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrCDB/Frustum.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_object.h"
 #include "xrEngine/Accessibility.h"
 #include "xrEngine/LightAnimLibrary.h"
 
 namespace
 {
+// configs\engine\lighting_quality.ltx
+struct FixtureQuality
+{
+    u32 bounces_from, in_the_air_from;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(bounces_from, "bounces_from");
+        in(in_the_air_from, "in_the_air_from");
+    }
+};
+const Tuning::Table<FixtureQuality> g_fixture_quality{"engine_lighting_quality"};
+
 xr_vector<LightFixture*> burning_fixtures;
 u32 applied_quality = u32(-1);
 
@@ -137,6 +151,11 @@ void LightFixture::set_range(float range)
         set_ambient_range(range * m_ambient_reach);
 }
 
+bool LightFixture::can_be_seen() const
+{
+    return m_range > 0.f && (m_track || m_color.r > 0.f || m_color.g > 0.f || m_color.b > 0.f);
+}
+
 void LightFixture::set_ambient_range(float range)
 {
     m_ambient_range = range;
@@ -153,10 +172,10 @@ void LightFixture::set_bounce(float main_share)
 void LightFixture::set_volumetric(bool wanted)
 {
     m_volumetric = wanted;
-    main.render->set_volumetric(wanted && GameLighting::Quality() == 4);
+    main.render->set_volumetric(wanted && GameLighting::Quality() >= g_fixture_quality->in_the_air_from);
 }
 
-bool LightFixture::bounces() const { return m_bounce && GameLighting::Quality() > 1; }
+bool LightFixture::bounces() const { return m_bounce && GameLighting::Quality() >= g_fixture_quality->bounces_from; }
 
 Fcolor LightFixture::own_color() const
 {
@@ -182,7 +201,7 @@ void LightFixture::apply_color()
 void LightFixture::apply_quality()
 {
     if (m_volumetric)
-        main.render->set_volumetric(GameLighting::Quality() == 4);
+        main.render->set_volumetric(GameLighting::Quality() >= g_fixture_quality->in_the_air_from);
     if (ambient.render)
         ambient.render->set_active(m_on && (!m_bounce || bounces()));
     apply_color();

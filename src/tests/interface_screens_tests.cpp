@@ -12,6 +12,7 @@
 #include "xrInterface/Stage/Audit.h"
 #include "xrInterface/Stage/Screens.h"
 #include "xrInterface/Views/Inventory/UIActorMenu.h"
+#include "xrInterface/Views/Items/UIItemInfo.h"
 #include "xrUICore/Paint/UICanvas.h"
 
 namespace
@@ -62,6 +63,67 @@ TEST(interface_screens, every_screen_is_whole_in_both_formats)
         });
     }
     CHECK(screens > 40, "%zu screens", screens);
+}
+
+// One card tells about one thing after another, so what it showed before must leave nothing of its size in the next one.
+TEST(interface_screens, a_card_is_as_high_as_what_it_tells_whatever_it_told_before)
+{
+    tests::start_console();
+    const auto weapon = [](const int kinds, const pcstr faults)
+    {
+        ui::ItemCard card;
+        card.item.name = "weapon";
+        card.kind = ui::ItemCard::Kind::Weapon;
+        for (const pcstr row : {"condition", "reliability", "accuracy", "handling", "damage", "rpm"})
+            card.scales.push_back({row, row, 0.58f});
+        ui::ItemRounds& rounds = card.rounds.emplace();
+        rounds.kinds.resize(kinds);
+        rounds.most = 30;
+        card.faults = faults;
+        card.story = card.text = "what is told of it";
+        return card;
+    };
+    ui::ItemCard suit;
+    suit.item.name = "suit";
+    suit.kind = ui::ItemCard::Kind::Armour;
+    suit.scales.push_back({"condition", "condition", 1.f});
+    suit.scales.push_back({"burn_immunity", "burn_immunity", 0.4f});
+    suit.story = suit.text = "what is told of it";
+    ui::ItemCard food;
+    food.item.name = "food";
+    food.facts.push_back({"boost_satiety", "boost_satiety", 0.2f, ui::Tone::Good});
+    food.story = food.text = "what is told of it";
+
+    const ui::ItemCard cards[] = {weapon(1, ""),
+        weapon(12, "one fault of the weapon, another fault of the weapon, one more fault of the weapon, and the last of them"),
+        weapon(2, "one fault"), suit, food};
+    for (const bool wide : {true, false})
+    {
+        const tests::Screen stage(1080, wide);
+        stage.LayShipped();
+        CUIItemInfo window;
+        CHECK(window.InitItemInfo("actor_menu_item.xml"));
+
+        float first[std::size(cards)]{};
+        for (int round = 0; round < 3; ++round)
+        {
+            for (size_t i = 0; i < std::size(cards); ++i)
+            {
+                window.Show(cards[i], 12300, i % 2 ? "st_no_trade_tip_1" : nullptr);
+                window.Update();
+                if (!round)
+                    first[i] = window.GetHeight();
+                CHECK(fsimilar(window.GetHeight(), first[i], 0.01f), "%s, card %zu: %.2f and then %.2f", wide ? "16:9" : "4:3", i, first[i],
+                    window.GetHeight());
+            }
+        }
+        CHECK(first[0] < first[1] && first[0] < UI_BASE_HEIGHT * 0.5f, "%.2f and %.2f", first[0], first[1]);
+        CUIItemInfo alone;
+        CHECK(alone.InitItemInfo("actor_menu_item.xml"));
+        alone.Show(cards[2], 12300);
+        alone.Update();
+        CHECK(fsimilar(alone.GetHeight(), first[2], 0.01f), "%.2f alone, %.2f after the others", alone.GetHeight(), first[2]);
+    }
 }
 
 TEST(interface_screens, a_thing_of_the_belt_is_dragged_to_its_place_as_well)

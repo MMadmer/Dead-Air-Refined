@@ -11,6 +11,7 @@
 #include "creature/ai/monsters/ai_monster_utils.h"
 #include "creature/ai/monsters/basemonster/base_monster.h"
 #include "creature/ai/monsters/monster_home.h"
+#include "creature/ai/monsters/parts/pack_life.h"
 #include "creature/ai/monsters/parts/pack_scenes.h"
 #include "creature/ai/monsters/state.h"
 #include "creature/ai/monsters/state_defs.h"
@@ -36,7 +37,7 @@ void CStateGroupRest::initialize()
 {
     inherited::initialize();
     time_for_sleep = 0;
-    time_for_life = time() + scenes.min_life_time + Random.randI(10) * scenes.min_life_time;
+    time_for_life = time() + scenes.min_life_time + Random.randI(g_pack_life->wakes_more) * scenes.min_life_time;
     object->anomaly_detector().activate();
 }
 
@@ -159,7 +160,9 @@ void CStateGroupRest::execute()
                     }
                     else
                     {
-                        time_for_life = time() + scenes.min_life_time + Random.randI(10) * scenes.min_life_time;
+                        time_for_life =
+                            time() + scenes.min_life_time +
+                            Random.randI(g_pack_life->wakes_more) * scenes.min_life_time;
                         scenes.choose(PackScenes::SitUp);
                         select_state(eStateCustom);
                         scenes.take_up();
@@ -175,7 +178,9 @@ void CStateGroupRest::execute()
                         scenes.choose(PackScenes::SitDown);
                         select_state(eStateCustom);
                         scenes.state_to_resume = eStateRest_Sleep;
-                        time_for_sleep = time() + scenes.min_sleep_time + Random.randI(5) * scenes.min_sleep_time;
+                        time_for_sleep =
+                            time() + scenes.min_sleep_time +
+                            Random.randI(g_pack_life->sleeps_more) * scenes.min_sleep_time;
                         use_to_do = true;
                         scenes.take_up();
                         get_state_current()->execute();

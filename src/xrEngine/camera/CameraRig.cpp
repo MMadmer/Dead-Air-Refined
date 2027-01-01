@@ -4,6 +4,7 @@
 #include "CameraRig.h"
 
 #include "Common/math/Damp.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/_vector3d_ext.h"
 #include "xrEngine/Accessibility.h"
 #include "xrEngine/CameraBase.h"
@@ -27,16 +28,23 @@ SPPInfo pp_zero;
 
 namespace
 {
-// Of the way that is left to another camera's place, and of what an effect leaves behind.
-constexpr float blend_half_life = 0.1f;
-constexpr float rest_half_life = 0.04f;
-// Farther than this the view is cut to another camera.
-constexpr float longest_blend = 6.f;
-// A step longer than this is a place of its own, not a shake: nothing is left of it.
-constexpr float longest_rest = 0.5f;
-constexpr float widest_rest = PI_DIV_3;
-// What stays of the way to the camera's field of view from a frame to the next at 60 frames a second.
-constexpr float zoom_share = 5.f / 6.f;
+struct CameraChange
+{
+    float blend_half_life, longest_blend;
+    float rest_half_life, longest_rest, widest_rest;
+    float zoom_share;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(blend_half_life, "blend_half_life", EPS);
+        in(longest_blend, "longest_blend");
+        in(rest_half_life, "rest_half_life", EPS);
+        in(longest_rest, "longest_rest");
+        in(widest_rest, "widest_rest");
+        in(zoom_share, "zoom_share", EPS, 1.f);
+    }
+};
+const Tuning::Table<CameraChange> g_camera_change{"engine_camera_change"};
 
 void make_neutral_pictures()
 {
@@ -88,10 +96,10 @@ void CameraRig::Moved::show(const CameraPose& camera, CameraPose& view, bool eff
     {
         CameraPose before = camera;
         before.step(seen);
-        rest.start(view, before, longest_rest, widest_rest);
+        rest.start(view, before, g_camera_change->longest_rest, deg2rad(g_camera_change->widest_rest));
     }
     else
-        rest.settle(rest_half_life, Device.fTimeDelta);
+        rest.settle(g_camera_change->rest_half_life, Device.fTimeDelta);
     view.step(rest.offset);
     seen = offset_between(camera, view);
 }
@@ -269,7 +277,7 @@ void CameraRig::take_camera(const CameraPose& pose, const void* camera, Rigid ri
     // Where the view was before its effects, and the field of view they left it with.
     if (m_source)
     {
-        const float left = Damp::left_of_share(zoom_share, seconds);
+        const float left = Damp::left_of_share(g_camera_change->zoom_share, seconds);
         next.fov = Damp::follow(m_pose.fov, pose.fov, left);
         next.far_plane = Damp::follow(m_pose.far_plane, pose.far_plane, left);
     }
@@ -286,11 +294,11 @@ void CameraRig::take_camera(const CameraPose& pose, const void* camera, Rigid ri
     {
         CameraPose seen = m_camera;
         seen.step(m_blend.offset);
-        m_blend.start(pose, seen, longest_blend, PI_MUL_2);
+        m_blend.start(pose, seen, g_camera_change->longest_blend, PI_MUL_2);
     }
     m_source = camera;
     m_camera = next;
-    m_blend.settle(blend_half_life, seconds);
+    m_blend.settle(g_camera_change->blend_half_life, seconds);
 }
 
 void CameraRig::run(size_t number, CameraPose& view, CameraPose& hands)

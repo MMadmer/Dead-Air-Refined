@@ -1,0 +1,73 @@
+; The life of the world: what holds everywhere, the journal and what bases ask for.
+
+; The night on a road: whose rank does not know it stays where he is.
+[engine_life_night]
+from = 22                     ; the hour it begins at
+to = 5                        ; the hour it ends at, not itself a part of it
+
+; What is never offered to somebody, whatever its weight.
+[engine_life_frame]
+; Who may hunt large beasts.
+game_step = 1                 ; the step of rank from which on a company may, 0 the lowest
+game_people = 3               ; people that can fight, when nobody of them is
+game_step_few = 3             ; of this step; then fewer do
+
+; What else a rank or a number lets.
+toll_step = 2                 ; the step of a leader from which on nobody stands at a road for money
+with_scholars = 2             ; people for each scholar who needs a guard, himself among them
+respect_steps = 2             ; steps of rank above: an enemy lets such a one pass
+respect_people = 3            ; unless he has so many times the people
+join_step = 1                 ; the step from which on another faction takes somebody
+friend_from = 30              ; of a hundred of a tie: a friend there is a reason to join
+safe_after = 2                ; days after a place changed hands nobody attacks it
+
+; How much a word about a road frightens, thousandths of the weight of the entry.
+[engine_life_roads]
+blood = 1000                  ; deaths and robberies
+fights = 500                  ; fights, wounds and the dead found
+tolls = 300                   ; tolls that were paid
+
+; What is told to the life from outside.
+[engine_life_world]
+strangers_stay = 4, 10        ; hours a squad the life does not lead stays where its script has sent it
+ordered_stay = 12             ; hours anybody else does
+waits_on = 30                 ; minutes more, again and again, for who promised to wait for help
+option_most = 4000            ; thousandths of the usual number of people and of beasts a player can choose
+
+; How far what is asked for from outside may go.
+[engine_life_bounds]
+wish = 50, 5000               ; thousandths: the least and the most a module may make of a choice with xms.life.prefer
+fastest = 16000               ; thousandths of the usual speed the Zone may be made to grow old at
+
+; Emissions and storms. Their rows are in dead_air_x64_life.ltx, the harm they do in its [life_hazards].
+[engine_life_emissions]
+unplaced = 500                ; thousandths of the way from the centre to the edge, for a level of no known place
+frailty = 10                  ; thousandths of harm more for each of a hundred of health somebody lacks
+shifted_by = 2                ; times the length of the warning: an hour told anew is the same emission until then
+
+; What the people of a base ask of the player, and how long they wait for it.
+[engine_life_offers]
+full = 875                    ; thousandths of the journal: when it is full the lightest entries go until so much is left
+
+; Goods a base lacks.
+goods_met = 750               ; thousandths of what it is meant to have: with so much the need is over
+goods_loads = 1, 10           ; loads asked for
+goods_waits = 5               ; days
+
+; A lair near it.
+lair_half = 500               ; m: a lair at this distance is feared half as much as one next door
+lair_near = 1500              ; m: farther off nobody minds one
+lair_heard = 3000             ; m, when something about it was heard at the base
+lair_waits = 7                ; days
+
+; People who are missing.
+missing_known = 4             ; days after the news: later nobody asks for them
+missing_waits = 6             ; days after the news
+
+; A murderer.
+murderer_known = 6            ; days after the death: later nobody asks for him
+murderer_waits = 10           ; days after the death
+
+; A caravan that needs somebody with it.
+escort_way = 800              ; m it still has to go, at least
+escort_waits = 2              ; days

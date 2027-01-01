@@ -17,6 +17,9 @@
 #include "run/life_decisions.h"
 #include "run/life_lua.h"
 
+#include "xrCore/Tuning.h"
+#include "xrLife/Amounts.h"
+
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -29,6 +32,54 @@ namespace LifeZone
 {
 namespace
 {
+// configs\engine\life_hazards.ltx
+struct Hazards
+{
+    u32 look_every, settles_for, settles_frames;
+    life::Time new_game, put_off_within, put_off_by, happened_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(look_every, "look_every");
+        in(new_game, "new_game", 0, 10'000);
+        new_game *= life::day;
+        in(put_off_within, "put_off_within", 0, 10'000);
+        put_off_within *= life::hour;
+        in(put_off_by, "put_off_by", 0, 10'000);
+        put_off_by *= life::hour;
+        in(happened_within, "happened_within", 0, 10'000);
+        happened_within *= life::hour;
+        in(settles_for, "settles_for");
+        in(settles_frames, "settles_frames");
+    }
+};
+const Tuning::Table<Hazards> g_hazards{"engine_life_hazards"};
+
+struct Driving
+{
+    u32 companies, answered_within;
+    float away;
+    life::Time driven_for;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(companies, "companies", 1);
+        in(away, "away");
+        in(driven_for, "driven_for", 0, 10'000);
+        driven_for *= life::hour;
+        in(answered_within, "answered_within");
+    }
+};
+const Tuning::Table<Driving> g_driving{"engine_life_wave"};
+
+// configs\engine\life_world.ltx: the bound the life itself holds the choice of the player to.
+struct Choices
+{
+    s32 option_most;
+    void Read(const Tuning::Section& in) { in(option_most, "option_most", 0); }
+};
+const Tuning::Table<Choices> g_choices{"engine_life_world"};
+
 // ---- the names of the functions that state the age ------------------------------------------------------------------
 
 struct AgeFunction
@@ -203,7 +254,7 @@ void follow(const u32 hazard, const Hours& hours)
     {
         // It was not put off after all: the manager lets it have happened behind the dark screen.
         const life::Time ended = moved(now, -*hours.ended);
-        if (ended >= told.put_off && ended - told.put_off < life::hour)
+        if (ended >= told.put_off && ended - told.put_off < g_hazards->happened_within)
         {
             tell(hazard, Rages, told.put_off);
             tell(hazard, Over, ended);
@@ -231,7 +282,7 @@ bool begin(const LifeView::World& world)
 {
     // The choice of the new game holds for the game it was made for alone.
     const life::Time now = LifeView::Moment();
-    const bool young = now != life::never && now < life::day;
+    const bool young = now != life::never && now < g_hazards->new_game;
     const bool base_reward = LifeDecisions::IsBase("xr_effects.degradation_get_reward");
     if (!LifeLua::Truth("dead_air_x64_life_zone.begin", true, young, base_reward))
         return false;
@@ -249,17 +300,14 @@ bool begin(const LifeView::World& world)
 
 // ---- the wave -------------------------------------------------------------------------------------------------------
 
-constexpr life::Time driven_for = 3 * life::hour;
-
 // Nobody hunts on the way: a pack is calm until it is there, is hurt or has gone.
 void keep_calm()
 {
-    constexpr u32 answered_within = 15000; // ms: the life has to say the way first
     std::erase_if(s_driven, [](const Driven& pack) {
         const life::Company* const company = LifeView::Squad(pack.squad);
         const bool goes = company && company->goal == pack.goal && company->way == life::Way::Walks;
         const bool calm = company && company->flags & life::Flags::Online && LifeView::Moment() < pack.until &&
-            (goes || Device.dwTimeGlobal - pack.since < answered_within);
+            (goes || Device.dwTimeGlobal - pack.since < g_driving->answered_within);
         return !LifeLua::Truth("dead_air_x64_life_zone.calm", false, pack.squad, calm);
     });
 }
@@ -267,7 +315,7 @@ void keep_calm()
 // Another lair of the level, beyond the player as the pack sees him, so that the way there leads past him.
 life::Index beyond(const life::Map& map, const life::Index level, const Fvector& from, const Fvector& player)
 {
-    constexpr float away = 250.f;
+    const float away = g_driving->away;
     life::Index best = life::none;
     float nearest = flt_max;
     const life::Level& ground = map.levels[level];
@@ -304,7 +352,7 @@ bool set_speed(const double thousandths)
 {
     if (!LifeView::Now() || !std::isfinite(thousandths) || thousandths < 0.)
         return false;
-    LifeFacts::Tell(life::fact::Speed{ s32(std::min(thousandths, double(life::Clock::fastest))) });
+    LifeFacts::Tell(life::fact::Speed{ s32(std::min(thousandths, double(life::g_bounds->fastest))) });
     return true;
 }
 
@@ -314,7 +362,7 @@ void set_population(const double people, const double beasts)
     const LifeView::World& world = LifeView::Now();
     if (!world || !std::isfinite(people) || !std::isfinite(beasts))
         return;
-    constexpr double most = 4. * life::whole;
+    const double most = g_choices->option_most;
     const life::fact::Options options{ s32(std::clamp(people, 0., most)), s32(std::clamp(beasts, 0., most)) };
     if (options.people != world.state->people_option || options.beasts != world.state->beasts_option)
         LifeFacts::Tell(options);
@@ -359,7 +407,7 @@ u64 StartSeen(lua_State* const L)
     if (!alife)
         return Level().GetStartGameTime();
     if (!asked_by_the_age(L, world))
-        return u64(world.state->clock.start);
+        return alife->time_manager().start_game_time();
     return alife->time_manager().game_time() - u64(LifeView::AgeAsked());
 }
 
@@ -368,22 +416,22 @@ void Leaps(const u64 milliseconds)
     const LifeView::World& world = LifeView::Now();
     if (!world || !same_life(world))
         return;
-    // Both managers move an hour that lies less than an hour from the end of a sleep three hours on. One that is still
-    // ahead by then is told a little later; one the leap passes over would have happened in between.
+    // Both managers put off an hour that lies shortly before the end of a sleep. One that is still ahead by then is told
+    // a little later; one the leap passes over would have happened in between.
     const life::Time now = LifeView::Moment();
     const life::Time then = moved(now, double(milliseconds) / 1000.);
     for (u32 i = 0; i < s_told.size(); ++i)
     {
         Told& told = s_told[i];
         if (told.raging || told.due == life::never || told.due < now || told.due > then ||
-            then - told.due >= life::hour)
+            then - told.due >= g_hazards->put_off_within)
             continue;
-        told = { .raging = false, .due = moved(then, 3. * life::hour), .put_off = told.due };
+        told = { .raging = false, .due = moved(then, double(g_hazards->put_off_by)), .put_off = told.due };
         tell(i, life::HazardPhase::Quiet, told.due);
     }
     // They settle their hours in the frames that follow.
-    s_look_at = Device.dwTimeGlobal + 1000;
-    s_look_after = Device.dwFrame + 30;
+    s_look_at = Device.dwTimeGlobal + g_hazards->settles_for;
+    s_look_after = Device.dwFrame + g_hazards->settles_frames;
 }
 } // namespace LifeZone
 
@@ -391,14 +439,13 @@ namespace LifeTurns
 {
 void Zone(const LifeView::World& world, const Spent spent)
 {
-    constexpr u32 period = 1000; // ms
     if (!world || !Actor())
         return;
     if (!LifeZone::same_life(world) && !LifeZone::begin(world))
         return;
     if (spent() || Device.dwTimeGlobal < LifeZone::s_look_at || Device.dwFrame < LifeZone::s_look_after)
         return;
-    LifeZone::s_look_at = Device.dwTimeGlobal + period;
+    LifeZone::s_look_at = Device.dwTimeGlobal + LifeZone::g_hazards->look_every;
     LifeZone::look(world);
     LifeZone::keep_calm();
 }
@@ -408,7 +455,6 @@ namespace LifeCarry
 {
 Carried Carry(const Order& order, const life::intent::Wave& what)
 {
-    constexpr size_t rows_a_frame = 128;
     constexpr u16 told_by_others =
         life::Flags::Held | life::Flags::Protected | life::Flags::Resident | life::Flags::Player;
     const life::State& state = *order.world.state;
@@ -420,7 +466,7 @@ Carried Carry(const Order& order, const life::intent::Wave& what)
     LifeZone::Wave& wave = LifeZone::s_wave;
     if (wave.intent != order.intent.number)
         wave = { .intent = order.intent.number };
-    const size_t till = std::min(state.companies.size(), wave.next + rows_a_frame);
+    const size_t till = std::min(state.companies.size(), wave.next + LifeZone::g_driving->companies);
     for (; wave.next < till; ++wave.next)
     {
         const life::Company& pack = state.companies[wave.next];
@@ -441,7 +487,7 @@ Carried Carry(const Order& order, const life::intent::Wave& what)
 
     std::ranges::sort(wave.found, {}, [](const LifeZone::Pack& pack) { return std::pair(pack.distance, pack.squad); });
     u32 driven = 0;
-    const life::Time until = LifeView::Moment() + LifeZone::driven_for;
+    const life::Time until = LifeView::Moment() + LifeZone::g_driving->driven_for;
     for (const LifeZone::Pack& pack : wave.found)
     {
         if (driven == what.packs)

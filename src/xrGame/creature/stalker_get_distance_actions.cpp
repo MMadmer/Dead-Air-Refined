@@ -38,6 +38,19 @@
 #include "base/sight_manager_space.h"
 #include "creature/stalker_base_action.h"
 #include "creature/stalker_movement_manager_base.h"
+#include "creature/stalker_data.h"
+
+namespace
+{
+// configs\engine\stalker_combat.ltx
+struct WaitsData
+{
+    Ivector2 waits; // ms
+
+    void Read(const Tuning::Section& in) { in(waits, "waits", 0, type_max<s32>); }
+};
+const Tuning::Table<WaitsData> g_waits{"engine_stalker_get_distance"};
+} // namespace
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionRunToCover
@@ -75,14 +88,17 @@ void CStalkerActionRunToCover::initialize()
 
     MemorySpace::CMemoryInfo mem_object = object().memory().memory(object().memory().enemy().selected());
     Fvector position = mem_object.m_object_params.m_position;
-    object().m_ce_close->setup(position, 0.f, object().Position().distance_to(position), 10.f);
+    object().m_ce_close->setup(position, 0.f, object().Position().distance_to(position),
+        g_stalker_cover->enemy_nearest);
     const CCoverPoint* point = ai().cover_manager().best_cover(
-        object().Position(), 10.f, *object().m_ce_close, CStalkerMovementRestrictor(m_object, true));
+        object().Position(), g_stalker_cover->around, *object().m_ce_close, CStalkerMovementRestrictor(m_object, true));
     if (!point)
     {
-        object().m_ce_close->setup(position, 0.f, object().Position().distance_to(position), 10.f);
+        object().m_ce_close->setup(position, 0.f, object().Position().distance_to(position),
+            g_stalker_cover->enemy_nearest);
         point = ai().cover_manager().best_cover(
-            object().Position(), 30.f, *object().m_ce_close, CStalkerMovementRestrictor(m_object, true));
+            object().Position(), g_stalker_cover->farther_around, *object().m_ce_close,
+            CStalkerMovementRestrictor(m_object, true));
     }
 
     if (point)
@@ -154,7 +170,7 @@ void CStalkerActionWaitInCover::initialize()
     object().sight().clear();
     object().sight().setup(CSightAction(SightManager::eSightTypePathDirection, false));
 
-    set_inertia_time(::Random.randI(1000, 3000));
+    set_inertia_time(::Random.randI(g_waits->waits.x, g_waits->waits.y));
 }
 
 void CStalkerActionWaitInCover::execute()

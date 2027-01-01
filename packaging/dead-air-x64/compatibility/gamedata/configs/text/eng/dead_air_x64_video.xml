@@ -248,9 +248,6 @@
 	<string id="st_da_x64_video_hint_low_latency">
 		<text>The game responds to input faster. With boost the GPU keeps its clocks high and uses more power.</text>
 	</string>
-	<string id="st_da_x64_video_hint_low_latency_unsupported">
-		<text>The GPU or its driver does not support the low latency mode.</text>
-	</string>
 	<string id="st_opt_st_hdr_off">
 		<text>Off</text>
 	</string>

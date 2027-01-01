@@ -17,6 +17,9 @@
 #include "xrGame/item/ActorHelmet.h"
 #include "xrGame/item/Artefact.h"
 #include "xrGame/item/Weapon.h"
+#include "xrGame/item/WeaponMagazined.h"
+#include "xrGame/item/WeaponMagazinedWGrenade.h"
+#include "xrGame/item/eatable_item.h"
 #include "xrGame/alife/alife_object_registry.h"
 #include "xrGame/alife/save_components.h"
 #include "xrGame/base/save_extension_chunk_ids.h"
@@ -272,6 +275,54 @@ TEST(saved_objects, a_weapon_keeps_the_scope_chosen_for_it)
     // The list has become shorter; the first scope needs no record.
     CHECK(visit(one_scope) == 0);
     CHECK(saved().empty());
+    SaveComponents::clear();
+}
+
+// What the entity of a thing has no field for is kept beside it while the thing is away: the uses an eatable has left, the
+// mode of fire, the magazine of a weapon with a launcher that is not in use. What is as on a new thing leaves no record.
+TEST(saved_objects, a_thing_comes_back_as_it_was_left)
+{
+    const auto visit = [](const SaveComponents::Component& component, pcstr section, SaveComponents::State& state) {
+        SaveComponents::attach(component, 7, section, state);
+        SaveComponents::detach(state);
+    };
+    SaveComponents::clear();
+
+    const u8 most = 4;
+    u8 left = most;
+    UsesLeft uses(left, most);
+    left = 3;
+    visit(SaveComponents::Uses, "medkit", uses);
+    left = most;
+    visit(SaveComponents::Uses, "medkit", uses);
+    CHECK(left == 3);
+    u8 few = 2;
+    const u8 fewer = 2;
+    UsesLeft changed(few, fewer);
+    visit(SaveComponents::Uses, "medkit", changed);
+    CHECK(few == 2, "more uses than the section gives");
+
+    WeaponFit fit;
+    fit.fire_modes = {1, 3, -1};
+    int mode = 0;
+    ChosenFireMode chosen(mode, fit);
+    visit(SaveComponents::FireMode, "wpn_ak74", chosen);
+    mode = 2;
+    visit(SaveComponents::FireMode, "wpn_ak74", chosen);
+    CHECK(mode == 0);
+    SaveComponents::forget(7);
+    mode = 2;
+    visit(SaveComponents::FireMode, "wpn_ak74", chosen);
+    CHECK(mode == 2, "the last mode, as on a new weapon");
+
+    u8 type = 0;
+    xr_vector<CCartridge> rounds(100);
+    rounds.back().m_LocalAmmoType = 1;
+    MagazineAside aside(type, rounds);
+    visit(SaveComponents::SecondMagazine, "wpn_pkm", aside);
+    rounds.clear();
+    visit(SaveComponents::SecondMagazine, "wpn_pkm", aside);
+    CHECK(type == 1 && rounds.size() == 100);
     SaveComponents::clear();
 }
 

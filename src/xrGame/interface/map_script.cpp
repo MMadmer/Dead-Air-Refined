@@ -78,7 +78,11 @@ void CScriptMapLocation::script_register(lua_State* luaState)
                 if (CMapLocation* location = FindScripted(self))
                     location->SetHint(hint);
             })
-            .def("PointerEnabled", &Asked<&CMapLocation::PointerEnabled, false>)
+            .def("PointerEnabled", +[](const CScriptMapLocation* self)
+            {
+                const CMapLocation* location = FindScripted(self);
+                return location && Level().MapManager().Shows(*location) && location->PointerEnabled();
+            })
             .def("EnablePointer", &SwitchedPointer<&CMapLocation::EnablePointer>)
             .def("DisablePointer", &SwitchedPointer<&CMapLocation::DisablePointer>)
             .def("SpotSize", +[](const CScriptMapLocation* self)
@@ -99,7 +103,11 @@ void CScriptMapLocation::script_register(lua_State* luaState)
                         state ? color_rgba((u32)color.r, (u32)color.g, (u32)color.b, (u32)color.a) : 0xffffffff);
             })
             .def("Collidable", &Asked<&CMapLocation::Collidable, false>)
-            .def("SpotEnabled", &Asked<&CMapLocation::SpotEnabled, false>)
+            .def("SpotEnabled", +[](const CScriptMapLocation* self)
+            {
+                const CMapLocation* location = FindScripted(self);
+                return location && Level().MapManager().Shows(*location);
+            })
             .def("EnableSpot", &Told<&CMapLocation::EnableSpot>)
             .def("DisableSpot", &Told<&CMapLocation::DisableSpot>)
             .def("GetLevelName", +[](const CScriptMapLocation* self) -> pcstr

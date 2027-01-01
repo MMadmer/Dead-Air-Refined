@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "GameMtlLib.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
@@ -52,6 +53,28 @@ void SGameMtlPair::Load(IReader& fs)
 }
 
 // ---- Runtime materials ------------------------------------------------------------------------------------------
+namespace
+{
+// configs\engine\winter_materials.ltx
+struct WinterMaterials
+{
+    shared_str snow, ice, ice_source, bullet;
+    float ice_friction; // of the source's
+
+    void Read(const Tuning::Section& in)
+    {
+        in(snow, "snow");
+        in(ice_source, "ice_source");
+        in(ice_friction, "ice_friction");
+        in.beside("engine_ice_underfoot")(ice, "material");
+        in.beside("engine_strike_materials")(bullet, "bullet");
+    }
+};
+const Tuning::Table<WinterMaterials> g_winter_materials{"engine_winter_materials"};
+} // namespace
+
+pcstr CGameMtlLibrary::SnowMaterialName() { return g_winter_materials->snow.c_str(); }
+
 // Made of the solid materials of the library by dead_air_x64_water.ltx. A library that already has a material of that
 // name keeps it.
 void CGameMtlLibrary::AppendRuntimeMaterials()
@@ -109,10 +132,10 @@ void CGameMtlLibrary::AppendIce(const CInifile& ini)
     const auto rs = [&](pcstr line, pcstr def) { return ini.line_exist(sect, line) ? ini.r_string(sect, line) : def; };
     const auto rf = [&](pcstr line, float def) { return ini.line_exist(sect, line) ? ini.r_float(sect, line) : def; };
 
-    const pcstr name = rs("material", "materials\\ice");
+    const pcstr name = rs("material", g_winter_materials->ice.c_str());
     if (GetMaterial(name))
         return;
-    const pcstr source_name = rs("source", "materials\\flooring_tile");
+    const pcstr source_name = rs("source", g_winter_materials->ice_source.c_str());
     const SGameMtl* source = GetMaterial(source_name);
     if (!source)
     {
@@ -124,7 +147,7 @@ void CGameMtlLibrary::AppendIce(const CInifile& ini)
     const pcstr bullet_sounds = rs("bullet_sounds", "");
     const pcstr bullet_particles = rs("bullet_particles", "");
     const pcstr collide_sounds = rs("collide_sounds", "");
-    const pcstr bullet = rs("bullet_material", "objects\\bullet");
+    const pcstr bullet = rs("bullet_material", g_winter_materials->bullet.c_str());
     SGameMtl& ice = AppendCopy(*source, name, "ice", [&](SGameMtlPair& pair, const SGameMtl& other) {
         const bool is_bullet = !xr_strcmp(other.m_Name, bullet);
         if (steps[0] && !strncmp(other.m_Name.c_str(), "creatures\\", 10))
@@ -137,7 +160,7 @@ void CGameMtlLibrary::AppendIce(const CInifile& ini)
     ice.Flags.set(SGameMtl::flPassable | SGameMtl::flLiquid | SGameMtl::flSlowDown | SGameMtl::flInjurious |
         SGameMtl::flDynamic | SGameMtl::flClimable, false);
     ice.Flags.set(SGameMtl::flBounceable | SGameMtl::flSuppressWallmarks, true);
-    ice.fPHFriction = rf("friction", source->fPHFriction * 0.6f);
+    ice.fPHFriction = rf("friction", source->fPHFriction * g_winter_materials->ice_friction);
     ice.fShootFactor = rf("shoot_factor", 0.f);
     ice.fFlotationFactor = 1.f;
     ice.fInjuriousSpeed = 0.f;
@@ -148,7 +171,7 @@ void CGameMtlLibrary::AppendIce(const CInifile& ini)
 void CGameMtlLibrary::AppendSnow(const CInifile& ini)
 {
     constexpr pcstr sect = "snow";
-    if (!ini.section_exist(sect) || GetMaterial(GAMEMTL_SNOW))
+    if (!ini.section_exist(sect) || GetMaterial(SnowMaterialName()))
         return;
     const pcstr source_name = ini.r_string(sect, "source");
     const SGameMtl* source = GetMaterial(source_name);
@@ -157,7 +180,7 @@ void CGameMtlLibrary::AppendSnow(const CInifile& ini)
         Msg("! [snow] no source material '%s' - no snow material", source_name);
         return;
     }
-    AppendCopy(*source, GAMEMTL_SNOW, "snow", [&](SGameMtlPair& pair, const SGameMtl& other) {
+    AppendCopy(*source, SnowMaterialName(), "snow", [&](SGameMtlPair& pair, const SGameMtl& other) {
         if (ini.line_exist(sect, other.m_Name.c_str()))
             pair.src_step = ini.r_string(sect, other.m_Name.c_str());
     });

@@ -12,6 +12,7 @@
 #include "alife/saved_game_wrapper.h"
 #include "alife/saved_group.h"
 #include "level/ground_water_game.h"
+#include "level/loading_screen.h"
 #include "level/voxel_terrain_game.h"
 #include "xrAssets/Lane.h"
 #include "xrServices/ContentService.h"
@@ -192,7 +193,7 @@ void CLevel::JoinWorld()
     pHUD->OnConnected();
 
     g_pGamePersistent->LoadTitle("st_client_synchronising");
-    Device.PreCache(60, true);
+    Device.PreCache(g_loading_screen->frames, true);
 }
 
 void CLevel::FinishStart()

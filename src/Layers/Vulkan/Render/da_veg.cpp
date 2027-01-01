@@ -99,10 +99,10 @@ public:
             C.r_StencilRef(0x01);
         }
         // The leaf and bark texture arrays (tools/shrubs/textures); a shader binds the ones it declares.
-        C.r_Texture("s_shrub_leaf_d", "da\\shrub_leaf_d");
-        C.r_Texture("s_shrub_leaf_n", "da\\shrub_leaf_n");
-        C.r_Texture("s_shrub_bark_d", "da\\shrub_bark_d");
-        C.r_Texture("s_shrub_bark_n", "da\\shrub_bark_n");
+        C.r_Texture("s_shrub_leaf_d", g_plant_textures->leaf.c_str());
+        C.r_Texture("s_shrub_leaf_n", g_plant_textures->leaf_relief.c_str());
+        C.r_Texture("s_shrub_bark_d", g_plant_textures->bark.c_str());
+        C.r_Texture("s_shrub_bark_n", g_plant_textures->bark_relief.c_str());
         // The sky's light on the snow the plants bear (r3\da_shrub_snow.h).
         C.r_Texture("env_s0", r2_T_envs0);
         C.r_Texture("env_s1", r2_T_envs1);
@@ -116,6 +116,69 @@ public:
 };
 
 // ======================================================================================================
+// Data
+// ======================================================================================================
+struct PlantShadows
+{
+    float lowest_sun, tree_length, bush_length, sun_edge, downhill, downhill_spare, around, lamp_size_hold;
+    u32 lamp_forgotten;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(lowest_sun, "lowest_sun", 0.001f, 1.f);
+        in(tree_length, "tree_length");
+        in(bush_length, "bush_length");
+        in(sun_edge, "sun_edge");
+        in(downhill, "downhill");
+        in(downhill_spare, "downhill_spare");
+        in(around, "around");
+        in(lamp_size_hold, "lamp_size_hold", 1.f);
+        in(lamp_forgotten, "lamp_forgotten");
+    }
+};
+const Tuning::Table<PlantShadows> g_plant_shadows{"engine_plants_shadows"};
+
+struct PlantSnow
+{
+    float settled, old;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(settled, "settled");
+        in(old, "old");
+    }
+};
+const Tuning::Table<PlantSnow> g_plant_snow{"engine_plants_snow"};
+
+// What a silent section of a species says.
+struct SilentSpecies
+{
+    std::array<float, 2> height, autumn_order, bark_zone;
+    std::array<float, 4> autumn_mix;
+    Fvector2 underside, jitter;
+    float spread_days, autumn_spread, translucency, gloss, flutter, petals, twig_gloss, young_relief;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(height, "height");
+        in(autumn_order, "autumn_order");
+        in(bark_zone, "bark_zone");
+        in(autumn_mix, "autumn_mix");
+        in(underside, "underside");
+        in(jitter, "jitter");
+        in(spread_days, "spread_days");
+        in(autumn_spread, "autumn_spread");
+        in(translucency, "translucency");
+        in(gloss, "gloss");
+        in(flutter, "flutter");
+        in(petals, "petals");
+        in(twig_gloss, "twig_gloss");
+        in(young_relief, "young_relief");
+    }
+};
+const Tuning::Table<SilentSpecies> g_silent_species{"engine_plants_species"};
+
+// ======================================================================================================
 // State
 // ======================================================================================================
 // A shadowed local light of the frame, its side for the meshes and its texel.
@@ -127,13 +190,12 @@ struct LightDraw
 };
 
 // The map size a light's plants pick their levels by (da_veg_lights_prepare): the light's own, held until it moves past
-// kLightSizeHold either way, so a map that breathes from frame to frame does not switch the plants' levels with it.
+// PlantShadows::lamp_size_hold either way, so a map that breathes from frame to frame does not switch the plants' levels with it.
 struct LightSize
 {
     const void* key{};
     u32 size{}, frame{};
 };
-constexpr float kLightSizeHold = 1.25f;
 
 struct State
 {
@@ -337,6 +399,19 @@ void read_named(const CInifile::Sect& s, pcstr key, float& out, std::initializer
         out = named(v, names);
 }
 
+// Of a species whose section has no curve of them.
+struct SilentColours
+{
+    Fvector3 colours[scCount];
+
+    void Read(const Tuning::Section& in)
+    {
+        for (u32 c = 0; c < scCount; ++c)
+            in(colours[c], kColourNames[c]);
+    }
+};
+const Tuning::Table<SilentColours> g_silent_colours{"engine_plants_colours"};
+
 float curve_or(const DaSeasonCurve& c, float day, float fallback) { return c.n ? c.at(day) : fallback; }
 
 Fvector3 colour_or(const DaColourCurve& c, float day, const Fvector3& fallback)
@@ -352,6 +427,22 @@ Fvector3 colour_or(const DaColourCurve& c, float day, const Fvector3& fallback)
 void parse_species(const CInifile::Sect& s, Species& sp, u32 (*class_bits)(pcstr list))
 {
     sp.used = true;
+    const SilentSpecies& silent = *g_silent_species;
+    std::ranges::copy(silent.height, sp.height);
+    std::ranges::copy(silent.autumn_order, sp.autumn_order);
+    std::ranges::copy(silent.bark_zone, sp.bark_zone);
+    std::ranges::copy(silent.autumn_mix, sp.autumn_mix);
+    sp.under_light = silent.underside.x;
+    sp.under_blue = silent.underside.y;
+    sp.jitter_value = silent.jitter.x;
+    sp.jitter_hue = silent.jitter.y;
+    sp.spread_days = silent.spread_days;
+    sp.translucency = silent.translucency;
+    sp.gloss = silent.gloss;
+    sp.flutter = silent.flutter;
+    sp.petals = silent.petals;
+    sp.twig_gloss = silent.twig_gloss;
+    sp.young_relief = silent.young_relief;
     read_floats(s, "height", sp.height, 2);
     read_float(s, "dead", sp.dead);
     read_float(s, "spread_days", sp.spread_days);
@@ -476,6 +567,50 @@ void parse_community(const CInifile::Sect& s, Community& c, u32 max_species, s32
     c.used = c.count > 0;
 }
 
+// What a leaf is drawn on (docs/dead-air/TREES.md, "The card of a leaf"): by the layer of its picture, the corners of a
+// near leaf's card and of a far one's, across the leaf and along it from its base, and what makes a card as large as the
+// leaf on it.
+struct LeafCards
+{
+    struct Card
+    {
+        u32 layer;
+        float near_fits, far_fits;
+        Fvector2 near_corners[4], far_corners[3];
+    };
+    xr_vector<Card> cards;
+    void Read(const Tuning::Section& in)
+    {
+        in.each<std::array<float, 17>>([this](pcstr, const std::array<float, 17>& line) {
+            Card& card = cards.emplace_back(Card{u32(line[0]), line[1], line[2]});
+            for (u32 c = 0; c < 4; ++c)
+                card.near_corners[c].set(line[3 + c * 2], line[4 + c * 2]);
+            for (u32 c = 0; c < 3; ++c)
+                card.far_corners[c].set(line[11 + c * 2], line[12 + c * 2]);
+        });
+    }
+};
+const Tuning::Table<LeafCards> g_leaf_cards{"engine_leaf_cards"};
+
+void fill_cards(Fvector4* rows)
+{
+    const auto fill = [rows](const LeafCards::Card& card) {
+        Fvector4* r = rows + card.layer * kCardF4;
+        const auto& n = card.near_corners;
+        const auto& f = card.far_corners;
+        r[0].set(n[0].x, n[0].y, n[1].x, n[1].y);
+        r[1].set(n[2].x, n[2].y, n[3].x, n[3].y);
+        r[2].set(f[0].x, f[0].y, f[1].x, f[1].y);
+        r[3].set(f[2].x, f[2].y, card.near_fits, card.far_fits);
+    };
+    // (A picture without a card of its own: its whole square, as large as the species' leaves take of it.)
+    for (u32 layer = 0; layer < kLeafLayers; ++layer)
+        fill({layer, 0.f, 0.f, {{0.f, 0.f}, {1.f, 0.f}, {1.f, 1.f}, {0.f, 1.f}}, {{-0.5f, 0.f}, {1.5f, 0.f}, {0.5f, 2.f}}});
+    for (const LeafCards::Card& card : g_leaf_cards->cards)
+        if (card.layer < kLeafLayers)
+            fill(card);
+}
+
 void fill_profile(const Species& S, Fvector4* r)
 {
     r[0].set(S.translucency, S.gloss, S.flutter, float(S.leaf_kind));
@@ -500,14 +635,11 @@ void fill_season(const Species& S, float day, Fvector4* r, float lead)
     };
     r[0].set(k(skLeafOut, 0.f, 1.f, 1.f), k(skLeafGrow, 0.f, 1.f, 1.f), k(skAutumn, 0.f, 1.f, 0.f), k(skFallen, 0.f, 1.f, 0.f));
     r[1].set(k(skBloom, 0.f, 1.f, 0.f), k(skBloomStage, 0.f, 2.f, 0.f), k(skFruit, 0.f, 1.f, 0.f), k(skRipe, 0.f, 2.f, 0.f));
-    r[2].set(k(skCatkin, 0.f, 3.f, 0.f), k(skCatkinLen, 0.f, 1.f, 1.f), k(skAutumnSpread, 0.02f, 1.f, 0.25f),
+    r[2].set(k(skCatkin, 0.f, 3.f, 0.f), k(skCatkinLen, 0.f, 1.f, 1.f), k(skAutumnSpread, 0.02f, 1.f, g_silent_species->autumn_spread),
         k(skFruitKeep, 0.f, 1.f, 1.f));
-    static const Fvector3 fallback[scCount] = {{0.16f, 0.3f, 0.06f}, {0.07f, 0.16f, 0.04f}, {0.45f, 0.36f, 0.06f},
-        {0.35f, 0.08f, 0.04f}, {0.2f, 0.12f, 0.06f}, {0.12f, 0.2f, 0.08f}, {0.12f, 0.1f, 0.08f}, {0.16f, 0.12f, 0.08f},
-        {0.8f, 0.8f, 0.75f}, {0.6f, 0.5f, 0.15f}, {0.15f, 0.3f, 0.08f}, {0.4f, 0.03f, 0.03f}, {0.35f, 0.32f, 0.18f}};
     for (u32 c = 0; c < scCount; ++c)
     {
-        const Fvector3 v = colour_or(S.colours[c], day, fallback[c]);
+        const Fvector3 v = colour_or(S.colours[c], day, g_silent_colours->colours[c]);
         r[3 + c].set(v.x, v.y, v.z, 0.f);
     }
     // A bloom element is the larger of the flower and the fruit (da_trees.cpp build_meshes); each draws at its own
@@ -542,13 +674,7 @@ bool blooming(u32 s)
 
 void tables_dirty() { g.tab_day = -1000.f; }
 
-float cascade_size(u32 c)
-{
-    return c == 0 ? 20.f : (c == 1 ? ps_r__sun_cascade_mid : std::max(ps_r__sun_cascade_far, ps_r__sun_cascade_mid));
-}
-
-// A sun cascade's texel (m).
-float cascade_texel(u32 c) { return cascade_size(c) / float(std::max(u32(RImplementation.o.smapsize), 256u)); }
+float cascade_texel(u32 c) { return da_sun_cascade_size(c) / float(std::max(u32(RImplementation.o.smapsize), 256u)); }
 
 void build_grid(Population& P)
 {
@@ -892,12 +1018,16 @@ float ground_at(float x, float z, float y_top, float span, float fallback, bool 
         return fallback;
     CDB::COLLIDER xrc;
     xrc.ray_query(0, model, Fvector{x, y_top, z}, Fvector{0.f, -1.f, 0.f}, span);
+    const auto not_ground = [](const SGameMtl& material) {
+        return std::ranges::any_of(g_plant_sight->not_ground,
+            [&](const xr_string& word) { return bool(strstr(material.m_Name.c_str(), word.c_str())); });
+    };
     float best = flt_max;
     for (size_t i = 0; i < xrc.r_count(); ++i)
     {
         const CDB::RESULT& r = xrc.r_begin()[i];
         const SGameMtl* m = GMLib.GetMaterialByIdx(u16(tris[r.id].face.material));
-        if (m && (m->Flags.test(SGameMtl::flPassable) || (skip_trees && (strstr(m->m_Name.c_str(), "tree") || strstr(m->m_Name.c_str(), "bush")))))
+        if (m && (m->Flags.test(SGameMtl::flPassable) || (skip_trees && not_ground(*m))))
             continue;
         best = std::min(best, r.range);
     }
@@ -1022,11 +1152,12 @@ int ps_r__veg_mt = 1;
 
 namespace
 {
-// How far a shadow of the tallest tree or bush falls at a low sun (the bushes' by 60 m at the most).
+// How far a shadow of the tallest tree or bush falls at a low sun.
 float shadow_reach(const Population& P, bool bush)
 {
-    const float elev = std::max(g.latch.sun.y, 0.17f);
-    return std::min(P.max_height[bush] * std::sqrt(1.f - elev * elev) / elev, bush ? 60.f : 250.f);
+    const PlantShadows& tuned = *g_plant_shadows;
+    const float elev = std::max(g.latch.sun.y, tuned.lowest_sun);
+    return std::min(P.max_height[bush] * std::sqrt(1.f - elev * elev) / elev, bush ? tuned.bush_length : tuned.tree_length);
 }
 
 // The frame's bends of bush record r at view distance d: its axes' records after the ones before it, its detail and how
@@ -1178,25 +1309,26 @@ void build_frame()
         // fade out over the last band before it (fade_out). A nearer shadow goes into every map it falls on
         // (render_sun::reaches): the maps are fitted to the view and lie ahead of the camera, so a distance round it
         // left the plants of a map's far side without a shadow up to where the next map took over.
-        const float elev = std::max(L.sun.y, 0.17f);
+        const PlantShadows& tuned = *g_plant_shadows;
+        const float elev = std::max(L.sun.y, tuned.lowest_sun);
         const float shadow[2] = {shadow_reach(P, false), shadow_reach(P, true)};
-        const float edge = P.cascades_drawn ? 0.75f * cascade_size(P.cascades - 1) : 0.f;
+        const float edge = P.cascades_drawn ? tuned.sun_edge * da_sun_cascade_size(P.cascades - 1) : 0.f;
         const float reach_max = std::max(P.reach(), P.cascades_drawn ? edge + std::max(shadow[0], shadow[1]) : 0.f);
         float away_x = -L.sun.x, away_z = -L.sun.z;
         const float away_len = std::sqrt(away_x * away_x + away_z * away_z);
         away_x = away_len > 1e-4f ? away_x / away_len : 0.f;
         away_z = away_len > 1e-4f ? away_z / away_len : 0.f;
         // ... and whose shadow can reach the view: its bound swept along the light over the
-        // shadow's length - half as much again for ground that falls away, two metres round it for the filter's reach -
+        // shadow's length - longer for ground that falls away, with room round it for the filter's reach -
         // lies on the inner side of every plane of the view somewhere. A caster the view's planes turn away shades no
         // pixel and no froxel of the frame (the grass holds its casting tiles the same way: da_grass_blades.cpp).
         // `turn`, radians: into the view turned that far every way - a plane through the eye moves a point no farther
         // than its distance from the eye times the turn.
         const auto casts_into_view = [&](const Instance& I, float turn) {
-            const float sweep = 1.5f * shadow[I.bush] / std::max(std::sqrt(1.f - elev * elev), 0.05f) + 5.f;
+            const float sweep = tuned.downhill * shadow[I.bush] / std::max(std::sqrt(1.f - elev * elev), 0.05f) + tuned.downhill_spare;
             Fvector end;
             end.mad(I.bound.P, L.sun, -sweep);
-            const float r = I.bound.R + 2.f;
+            const float r = I.bound.R + tuned.around;
             const float r_from = r + turn * I.bound.P.distance_to(L.cam), r_end = r + turn * end.distance_to(L.cam);
             for (size_t k = 0; k < view.p_count; ++k)
                 if (view.planes[k].classify(I.bound.P) > r_from && view.planes[k].classify(end) > r_end)
@@ -1204,7 +1336,7 @@ void build_frame()
             return true;
         };
         // A kept cascade's map (render_phase_sun.cpp) is sampled by later views: its plants are the turned view's.
-        const float kept_turn = da_sun_maps_kept() ? da_sun_cache_turn : 0.f;
+        const float kept_turn = da_sun_maps_kept() ? g_sky_map_sun->turn : 0.f;
         // The view's instances go near to far (their items in that order within each draw): the near crowns' leaves
         // fill the depth buffer first and the alpha-tested leaves behind them fail the early depth test instead of
         // being shaded. They take their instance records before the ones only the cascades see (at the record cap a
@@ -1357,7 +1489,7 @@ void latch_frame()
     const SSnowFrame& snow = da_snow_frame();
     // Snow holds on the branches while it is fresh, less as it settles and ages - a thin line on their tops stays
     // all winter (old snow at a fifth of it left the crowns bare through most of January).
-    L.snow = snow.active ? std::clamp(snow.cover.x * (snow.state.x + 0.75f * snow.state.y + 0.45f * snow.state.z), 0.f, 1.f) : 0.f;
+    L.snow = snow.active ? std::clamp(snow.cover.x * (snow.state.x + g_plant_snow->settled * snow.state.y + g_plant_snow->old * snow.state.z), 0.f, 1.f) : 0.f;
     const float day = da_season_day();
     if (day != g.tab_day)
     {
@@ -1397,21 +1529,19 @@ constexpr pcstr kShaderFiles[] = {"da_shrub_wood.ps", "da_shrub_wood_solid.ps", 
     "da_shrub_leaf_shadow.ps", "da_shrub_bloom.ps", "da_tree_mesh_wood.vs", "da_tree_mesh_wood_far.vs", "da_tree_mesh_wood_shadow.vs",
     "da_tree_mesh_leaf.vs", "da_tree_mesh_leaf_shadow.vs", "da_tree_mesh_leaf_far.vs", "da_tree_mesh_leaf_far_shadow.vs",
     "da_tree_mesh_leaf_depth.vs", "da_tree_mesh_leaf_far_depth.vs",
-    "da_tree_mesh_bloom.vs", "da_tree_mesh_cut.cs", "da_tree_mesh_bend.cs", "da_tree_lod.vs", "da_tree_lod.ps",
+    "da_tree_mesh_bloom.vs", "da_tree_mesh_cut.cs", "da_tree_mesh_pick.cs", "da_tree_mesh_bend.cs", "da_tree_lod.vs", "da_tree_lod.ps",
     "da_tree_stamp.h", "da_tree_stamp.vs", "da_tree_stamp.ps"};
-
-// the texture arrays, by name: either container (texture_file)
-constexpr pcstr kTextureFiles[] = {"da\\shrub_leaf_d", "da\\shrub_leaf_n", "da\\shrub_bark_d", "da\\shrub_bark_n"};
 
 bool shaders_present()
 {
     for (pcstr file : kShaderFiles)
         if (!shader_file_exists(file))
             return false;
-    for (pcstr file : kTextureFiles)
+    const PlantTextures& textures = *g_plant_textures;
+    for (const shared_str& file : {textures.leaf, textures.leaf_relief, textures.bark, textures.bark_relief})
     {
         string_path fn;
-        if (!texture_file(fn, "$game_textures$", file))
+        if (!texture_file(fn, "$game_textures$", file.c_str()))
             return false;
     }
     return true;
@@ -1727,12 +1857,13 @@ namespace
 u32 held_size(const void* key, u32 size)
 {
     const u32 now = Device.dwFrame;
+    const float hold = g_plant_shadows->lamp_size_hold;
     // (Lights not seen for a few seconds are forgotten.)
-    std::erase_if(g.light_sizes, [now](const LightSize& h) { return h.frame + 300 < now; });
+    std::erase_if(g.light_sizes, [now](const LightSize& h) { return h.frame + g_plant_shadows->lamp_forgotten < now; });
     for (LightSize& h : g.light_sizes)
         if (h.key == key)
         {
-            if (float(size) > float(h.size) * kLightSizeHold || float(size) * kLightSizeHold < float(h.size))
+            if (float(size) > float(h.size) * hold || float(size) * hold < float(h.size))
                 h.size = size;
             h.frame = now;
             return h.size;
@@ -1762,7 +1893,7 @@ void da_veg_lights_prepare(CBackend& cmd, const DaVegLight* lights, u32 count)
     {
         const DaVegLight& light = lights[li];
         // (The plants' shadows of a lamp fade out before the lamp is too far to have them.)
-        const float share = fade_out(kLightReach, light.position.distance_to(L.cam));
+        const float share = fade_out(g_plant_sight->lamp_reach, light.position.distance_to(L.cam));
         if (share <= 0.f || light.range <= 0.f)
             continue;
         ++g.lights_near;
@@ -1883,22 +2014,29 @@ u32 lights_near() { return g.lights_near; }
 u32 stale_passes() { return g.stale_passes.load(std::memory_order_relaxed); }
 Fvector4* tables() { return g.tables; }
 
+// What the plants' motion takes of a pass.
+void set_pass(CBackend& cmd, u32 pass, float texel)
+{
+    const Latch& L = g.latch;
+    cmd.set_c("da_shrub_draw", 0.f, 0.f, 0.f, float(pass));
+    cmd.set_c("da_shrub_cam", L.cam.x, L.cam.y, L.cam.z, 1.f / std::max(L.px_per_m, 1.f));
+    cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion_k, texel);
+    set_bend(cmd);
+}
+
 // A SpeedTree model's draws (da_trees.cpp draw_lists): the vegetation's constants, instances, bends and tables bound for
 // its shader, the mesh's own buffers the caller's.
 void mesh_begin(CBackend& cmd, const ref_shader& shader, u32 pass, const Fvector& sun, float texel)
 {
     const Latch& L = g.latch;
     cmd.set_Element(shader->E[0]);
-    cmd.set_c("da_shrub_draw", 0.f, 0.f, 0.f, float(pass));
+    set_pass(cmd, pass, texel);
     cmd.set_c("da_shrub_chunk0", 0.f, float(ps_r__dbg_wood), 0.f, (ps_r__dbg_trees & 65536) ? 2.f : 0.f);
-    cmd.set_c("da_shrub_cam", L.cam.x, L.cam.y, L.cam.z, 1.f / std::max(L.px_per_m, 1.f));
     cmd.set_c("da_shrub_fwd", L.fwd.x, L.fwd.y, L.fwd.z, float(da_dither_frame()));
-    cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion_k, texel);
     cmd.set_c("da_shrub_sun", sun.x, sun.y, sun.z, L.snow);
     Fvector up;
     cmd.xforms.m_v.transform_dir(up, Fvector{0.f, 1.f, 0.f});
     cmd.set_c("da_shrub_up", up.x, up.y, up.z, 0.f);
-    set_bend(cmd);
     cmd.set_Resource(gvk::Stage::VS, 1, plants().axes_b.srv);
     cmd.set_Resource(gvk::Stage::VS, 2, g.inst_b.srv);
     cmd.set_Resource(gvk::Stage::VS, 4, g.tables_b.srv);
@@ -1928,8 +2066,10 @@ bool create_mesh_shaders(MeshShaders& s)
     s.stamp.create(&b_stamp, "r2" DELIMITER "da_tree_stamp");
     static CBlender_da_shrub_compute b_cut("da_tree_mesh_cut");
     s.cut.create(&b_cut, "r2" DELIMITER "da_tree_mesh_cut");
+    static CBlender_da_shrub_compute b_pick("da_tree_mesh_pick");
+    s.pick.create(&b_pick, "r2" DELIMITER "da_tree_mesh_pick");
     return ready(s.wood) && ready(s.wood_far) && ready(s.wood_shadow) && ready(s.leaf) && ready(s.leaf_shadow) && ready(s.leaf_far) &&
-           ready(s.leaf_far_shadow) && ready(s.leaf_depth) && ready(s.leaf_far_depth) && ready(s.bloom) && ready(s.stamp) && ready_cs(s.cut);
+           ready(s.leaf_far_shadow) && ready(s.leaf_depth) && ready(s.leaf_far_depth) && ready(s.bloom) && ready(s.stamp) && ready_cs(s.cut) && ready_cs(s.pick);
 }
 
 bool mesh_cut_ready(const MeshShaders& s) { return ps_r__trees_cut && ready_cs(s.cut) && g.inst_b.srv; }
@@ -1963,6 +2103,31 @@ bool mesh_cut(CBackend& cmd, const MeshShaders& s, const GpuBuffer& items, const
     if (view && restore)
         RImplementation.Target->phase_scene_begin_parallel(cmd, cmd.xforms.m_motion_pass);
     return true;
+}
+
+void mesh_pick(CBackend& cmd, const MeshShaders& s, const PickBuffers& b, u32 jobs)
+{
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
+    const u32 zero[4]{};
+    ctx->ClearUnorderedAccessViewUint(b.tally.uav, zero);
+    const bool hzb = ps_r__trees_occlusion && da_hzb_build_stage(cmd);
+    cmd.set_Shader(&*s.pick);
+    set_pass(cmd, 0, 0.f);
+    // (The jobs name their draws' records themselves: r3\da_tree_mesh_vs.h tree_mesh_setup.)
+    cmd.set_c("da_tree_mesh", 0.f, 0.f, 0.f, std::bit_cast<float>(1u));
+    for (u32 k = 0; k < 6; ++k)
+        cmd.set_ca("da_tree_cut_planes", k, g.cut_planes[k].x, g.cut_planes[k].y, g.cut_planes[k].z, g.cut_planes[k].w);
+    da_hzb_bind(cmd, 6, hzb);
+    const std::pair<u32, gvk::ShaderResourceView*> reads[] = {{1, plants().axes_b.srv}, {2, g.inst_b.srv}, {3, b.jobs.srv}, {4, g.tables_b.srv},
+        {5, g.bend_b.srv}, {8, b.leaves.srv}, {9, b.items.srv}, {10, b.records.srv}, {16, b.sites.srv}};
+    for (const auto& [slot, srv] : reads)
+        cmd.set_Resource(gvk::Stage::CS, slot, srv);
+    const u32 initial[3] = {~0u, ~0u, ~0u};
+    gvk::UnorderedAccessView* uavs[3] = {b.out.uav, b.args.uav, b.tally.uav};
+    gvk::UnorderedAccessView* none[3]{};
+    ctx->CSSetUnorderedAccessViews(0, 3, uavs, initial);
+    cmd.Compute(jobs, 1, 1);
+    ctx->CSSetUnorderedAccessViews(0, 3, none, initial);
 }
 
 } // namespace da_veg

@@ -70,9 +70,8 @@ void CKinematics::motion_advance(const Fmatrix& world)
         return;
 
     // Further than this in one frame is a placement (a teleport, a respawn), not motion.
-    constexpr float teleport_distance = 10.f;
     const bool fresh = m_motion.frame + 1 != frame || da_history_reset() ||
-        world.c.distance_to_sqr(m_motion.world_cur.c) > _sqr(teleport_distance);
+        world.c.distance_to_sqr(m_motion.world_cur.c) > _sqr(g_body_surface->placed);
     m_motion.world_prev = fresh ? world : m_motion.world_cur;
     m_motion.world_cur = world;
     m_motion.frame = frame;
@@ -612,7 +611,7 @@ void CKinematics::EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id)
 std::shared_ptr<const xr_vector<IKinematics::SkinPoint>> CKinematics::SkinPoints()
 {
     std::call_once(m_strewn->once, [this] {
-        constexpr u32 count = 4096;
+        const u32 count = g_body_surface->points;
         SurfaceSampler sampler;
         xr_vector<SkinVertex> corners;
         // Whole, whoever asks first: the points are the model's.

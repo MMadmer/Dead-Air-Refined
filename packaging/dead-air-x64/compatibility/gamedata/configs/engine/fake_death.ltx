@@ -1,0 +1,9 @@
+; A monster that falls as if it were dead and stands up again. How often and at what health it does so stands in its own
+; section (FakeDeathCount, StartFakeDeathHealthThreshold).
+
+[engine_fake_death]
+lies = 5000                   ; milliseconds it lies
+recovers = 2000               ; milliseconds after it stood up, in which it does not fall again
+falls = fake_death_0_0, fake_death_1_0, fake_death_2_0, fake_death_3_0 ; the motions of the four ways it falls
+lying = fake_death_0_1, fake_death_1_1, fake_death_2_1, fake_death_3_1 ; the same, as it lies
+rises = fake_death_0_2, fake_death_1_2, fake_death_2_2, fake_death_3_2 ; the same, as it stands up

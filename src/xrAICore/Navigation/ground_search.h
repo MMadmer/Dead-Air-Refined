@@ -30,13 +30,10 @@ private:
         Legs,
     };
 
-    // What is closed may change from slice to slice: a leg that is there no more has the way planned again, so many times at
-    // most.
-    static constexpr u32 Plans = 4;
-
     const CGroundSpace& m_space;
     Nav::Query m_query{}; // from where the creature is
     Stage m_stage{};
+    // What is closed may change from slice to slice: a leg that is there no more has the way planned again.
     u32 m_plans{}; // made
     LevelGraph::SLongWay m_plan;
     u32 m_left{}; // legs that are not found yet, the first ones

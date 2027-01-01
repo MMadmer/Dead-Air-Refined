@@ -8,6 +8,7 @@
 
 #include "pch_script.h"
 
+#include "xrCore/Tuning.h"
 #include "script/script_ini_file.h"
 #include "item/Inventory.h"
 #include "base/relation_rules.h"
@@ -49,7 +50,10 @@ CScriptIniFile* reload_system_ini()
     pSettings->Destroy(const_cast<CInifile*>(pSettings));
     string_path fname;
     FS.update_path(fname, "$game_config$", "system.ltx");
-    pSettings = xr_new<CInifile>(fname);
+    CInifile* const settings = xr_new<CInifile>(fname);
+    // Scripts and the tuning panel look for the sections of the engine in the settings.
+    Tuning::Compose(*settings);
+    pSettings = settings;
     reread_section_defs();
     CInventory::RereadRules();
     read_relation_rules();

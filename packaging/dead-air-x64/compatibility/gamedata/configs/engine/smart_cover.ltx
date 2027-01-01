@@ -1,0 +1,18 @@
+; A stalker in a smart cover: how he comes to it, chooses his loophole and fires from it.
+
+[engine_smart_cover]
+faces_loophole_within = 4     ; metres from the cover, where he turns to where its loophole looks
+chosen_for = 2000             ; milliseconds a loophole that was chosen holds
+looks_out_first = 0.7         ; chance to look out before the first shots
+fires_for = 6000, 9000        ; milliseconds at one loophole before he looks for another one, against several enemies; the second is not reached
+rounds_left = 6               ; one part of so many of the magazine: with less he goes on to the end of it
+rounds_to_look_out = 6        ; rounds in the magazine he is ready to kill from
+no_hit_for = 16000            ; milliseconds after he was hit, when he looks out again
+rests_for = 1000              ; milliseconds he rests after he has fired for long
+idle_rounds = 1, 3            ; rounds of a burst when the movement has no mark for a shot: the least and the most
+marks_ahead = 0.1             ; seconds of a movement, by which its mark is met before it comes
+sees_from = 1                 ; metres from a loophole: what is nearer is not before it
+node_above = 2                ; metres over a loophole, where its point of the level is looked for
+checked_above = 2             ; metres over the ground, where the straight way into a cover is checked
+enters_on_level = 2           ; metres of height between the ground and where he enters
+kept_for = 300000             ; milliseconds a description stays in memory with nobody to use it

@@ -1,0 +1,147 @@
+; The courage of a person: what gives it and takes it, how he runs away, hides or surrenders, how he tires and when he calls
+; for help. The same keys of [ai_morale], [ai_morale_weapons] and [ai_modifiers] in dead_air_x64_ai.ltx are asked first; these
+; are the answers where that file, or the older copy of it a mod carries, is silent. Metres, seconds, shares from 0 to 1.
+
+[engine_npc_morale]
+; How often it is weighed.
+update_ms = 250                     ; ms between two weighings in a fight
+quiet_update_ms = 1000              ; ms while he is calm
+; confidence = conf_base + ratio_k * log2(strength ratio) + courage_k * (courage - courage_middle) - health_k * (1 - health)
+; - ammo_k - fear_k * fear - loss_k * share of the squad lost + kill_k * enemies seen dead + leader_conf
+levels = 0.15, 0.35, 0.65, 0.85     ; confidence from which he is worried, steady, confident, heroic
+hysteresis = 0.04                   ; confidence beyond a threshold before the level changes
+conf_base = 0.5                     ; confidence of an even fight
+ratio_k = 0.15                      ; for each doubling of the known strength ratio
+ratio_max = 4                       ; times: the ratio counts from 1 / this to this
+courage_k = 0.4                     ; of the courage of his profile
+courage_middle = 0.5                ; the courage that neither adds nor takes
+health_k = 0.3                      ; of the health he has lost
+ammo_k = 0.1                        ; less than a magazine left
+fear_k = 0.5                        ; of his fear
+loss_k = 0.4                        ; of the share of the squad lost
+kill_k = 0.05                       ; for each enemy he saw fall
+kill_max = 0.15                     ; all of them together at most
+leader_conf = 0.05                  ; the leader is near
+; Strength of a fighter: armour x weapon x wounds, and x rank band for the men of the same squad.
+unknown_enemy_strength = 1          ; an enemy known by a word or a sound alone
+monster_strength = 0.6              ; a monster [ai_morale_monsters] does not name
+band_strength = 0.8, 1, 1.25, 1.5   ; by the rank band 1..4
+armour_strength = 0.8, 1, 1.25, 1.6 ; none, light, heavy, exoskeleton
+wounded_health = 0.5                ; health below which somebody counts as wounded
+wounded_strength = 0.6              ; times the strength of a wounded one
+ally_weight = 0.7                   ; times the strength of friends of other squads
+ally_radius = 50                    ; metres they are counted in
+sightings_max = 16                  ; enemies whose look he remembers
+sighting_memory_s = 120             ; seconds he remembers it
+; What is a threat, and who knows of a death.
+threat_window_s = 15                ; seconds a hit, a near enemy, fire or a loss counts as a threat
+threat_distance_m = 60              ; metres, an enemy in sight so near is a threat
+threat_suppression = 0.2            ; suppression that is a threat
+ratio_hold_s = 3                    ; seconds outmatched under a threat until he breaks
+calm_reset_s = 30                   ; seconds without an enemy and a threat until the losses are forgotten
+leader_contact_m = 40               ; metres, a leader so near is felt
+death_memory_s = 600                ; seconds a body tells of its death
+death_records = 64                  ; deaths remembered at once
+enemy_death_seen_s = 10             ; seconds after a death that seeing the body counts
+safe_record_s = 5                   ; seconds between two notes of a safe place while he is calm
+rally_max_m = 200                   ; metres, farther a safe place is no place to rally
+; Fear, 0..1. What adds to it is multiplied by (fear_courage_base - courage) and by the rank band; a fanatic feels none.
+fear_courage_base = 1.5             ; of it the courage is subtracted
+fear_band = 1.3, 1, 0.8, 0.65       ; by the rank band 1..4
+fear_hit = 0.12                     ; a hit
+fear_hit_dmg = 0.4                  ; and for each unit of its damage
+fear_friendly_hit = 0.5             ; times, when a friend fired
+fear_supp = 0.25                    ; in a second under full suppression
+fear_casualty = 0.2                 ; a death in the squad
+fear_report_mult = 0.6              ; times, when he was only told of it
+fear_close_m = 20                   ; metres, a death so near
+fear_close_mult = 1.5               ; times, when it was so near
+fear_leader = 0.25                  ; the death of the leader
+fear_ally_death = 0.1               ; the death of a friend of another squad
+fear_contagion = 0.15               ; in a second with somebody broken in sight
+fear_mate_fallback = 0.08           ; somebody calls to fall back or surrenders
+fear_grenade = 0.2                  ; a grenade
+fear_grenade_m = 8                  ; metres, so near
+order_relief = 0.1                  ; taken away by an order to attack
+fear_decay_k = 0.35                 ; times recover_s of the profile: the time the fear passes in
+cover_decay_mult = 1.5              ; times faster in a cover
+in_cover_protection = 0.6           ; protection from the enemy that is a cover
+; Ways to retreat.
+arrive_m = 1.5                      ; metres, he is there
+replan_s = 4                        ; seconds between two choices of the way
+orderly_step_m = 35                 ; metres of a bound from cover to cover
+orderly_min_gain_m = 5              ; metres a bound gains on the enemy at least
+orderly_hold_s = 2, 5               ; seconds in each cover
+orderly_safe_m = 80                 ; metres from the enemy where the retreat ends
+retreat_min_enemy_m = 15            ; metres from the enemy a cover lies at least
+retreat_back_angle = 60             ; degrees from the way to the enemy a bound never leads in
+scatter_angle = 20, 70              ; degrees aside from straight away, each his own
+scatter_search_m = 50               ; metres a cover is looked for in
+scatter_dist = 45                   ; metres he runs
+scatter_cone = 50                   ; degrees a cover may lie aside of his way
+scatter_hide_s = 2                  ; seconds out of sight until he hides
+scatter_hide_radius = 15            ; metres a place to hide is looked for in
+scatter_respot_m = 30               ; metres, found again by an enemy so near he runs on
+relocate_radius = 25                ; metres a cover aside is looked for in, by a fanatic
+relocate_tolerance_m = 3            ; metres farther from the enemy it may lie
+relocate_min_angle = 15             ; degrees aside at least
+relocate_min_travel_m = 6           ; metres away at least
+relocate_min_enemy_m = 8            ; metres from the enemy at least
+relocate_max_s = 12                 ; seconds the way may take
+relocate_cooldown_s = 10            ; seconds between two such moves
+surrender_health = 0.5              ; health below which he may surrender
+surrender_cornered_m = 12           ; metres, or an enemy in sight so near and nowhere to go
+; Choice of a cover to retreat to: what the parts of its score weigh.
+cover_w_gain = 1                    ; of the distance gained
+cover_w_protect = 1                 ; of the protection
+cover_w_rally = 0.5                 ; of the way towards the place to rally
+cover_w_travel = 0.4                ; of the way to it, taken away
+cover_w_danger = 2                  ; of a hit somebody took there, taken away
+cover_max_dy = 3                    ; metres higher or lower at most
+acc_withdraw = 0.3                  ; more spread of the fire during an orderly retreat
+; Strength to run: 1 fresh, 0 exhausted.
+stamina_run_s = 40                  ; seconds of running that exhaust a man of stamina 1
+stamina_sprint_mult = 1.6           ; times, a sprint in panic
+stamina_jog_mult = 0.3              ; times, a calm run
+stamina_rest_s = 12                 ; seconds of standing that restore it
+stamina_walk_s = 40                 ; seconds of walking that do
+stamina_move_speed = 0.3            ; m/s, slower is standing
+stamina_wound_k = 1                 ; more for the health he has lost
+stamina_armour = 0.9, 1, 1.3, 0.8   ; times, by armour: none, light, heavy, exoskeleton
+stamina_tired = 0.35                ; below it he does not sprint
+stamina_exhausted = 0.1             ; below it he walks until he is no more than tired
+stamina_max_dt_s = 2                ; seconds counted between two weighings at most
+least_fitness = 0.05                ; the stamina of a profile that counts at least, above 0
+; The call for help of somebody badly hurt.
+help_health = 0.3                   ; health below which he calls
+help_repeat_s = 20                  ; seconds between two calls
+help_max = 3                        ; calls for one wound
+help_fanatic = false                ; whether a fanatic calls
+
+; Strength of a weapon as it looks in the hands of somebody.
+[engine_npc_morale_weapons]
+none = 0.3
+pistol = 0.6
+smg = 0.9
+shotgun = 1
+rifle_old = 0.85
+rifle = 1
+mg = 1.4
+dmr = 1.2
+launcher = 1.5
+
+; What his state changes in the thresholds of his profile. By armour: none, light, heavy, exoskeleton.
+[engine_npc_modifiers]
+armour_break = -0.1, 0, 0.1, 0.1  ; the losses and the odds he bears
+armour_aggr = 0, 0, 0.1, 0.1      ; aggression
+armour_cover = 0.1, 0, -0.1, -0.1 ; how much he keeps to covers
+wounded_break = -0.15             ; the losses and the odds a wounded man bears
+wounded_aggr = -0.3               ; aggression of a wounded man
+low_ammo_aggr = -0.2              ; aggression with less than a magazine left
+fear_aggr = -0.4                  ; aggression at full fear
+leader_alive_break = 0.1          ; the losses and the odds borne beside a leader, for the peoples of leader_alive
+sworn_break = 0.1                 ; the same against a sworn enemy
+level_aggr = 0, 0, 0, 0.05, 0.1   ; aggression when panicked, worried, steady, confident, heroic
+fanatic_push_aggr = 0.9           ; aggression of a heroic fanatic
+wounded_max_level = 1             ; the highest level of a wounded man under a threat: 0 panicked .. 4 heroic
+leader_handover_s = 3, 6          ; seconds until the next man leads after the death of the leader is known

@@ -1,0 +1,31 @@
+; The marks of the map and of the minimap: their types (ui\map_spots.xml), how they are shown, and the card of the one under
+; the cursor. Sizes are units of the interface, 768 to its height.
+
+; Their types, and when they are looked at.
+[engine_map_marks]
+relation_period = 100         ; milliseconds between two looks at what somebody is to the player and whether he sees him
+dead_body_height = 3          ; metres over the player and under him: the body of one farther off is not marked
+; The mark of a person by what he is to the player.
+friend = friend_location
+neutral = neutral_location
+enemy = enemy_location
+dead = deadbody_location
+; The kinds the map shows and hides together.
+treasure = treasure           ; any type with this in its name
+primary_object = primary_object
+secondary_tasks = secondary_task_location, secondary_task_location_complex_timer
+quest_people = ui_pda2_trader_location, ui_pda2_mechanic_location, ui_pda2_scout_location, ui_pda2_quest_npc_location, ui_pda2_medic_location, ui_pda2_actor_box_location, ui_pda2_actor_sleep_location
+
+; A mark on the map of the PDA.
+[engine_map_spots]
+faint_alpha = 140             ; of 255: how solid a mark of a task is while another step of it is followed
+hint_wait = 500               ; milliseconds the cursor rests on a mark before its card comes
+timer_least = 5               ; a mark narrower than this shows no time
+
+; The card of the one under the cursor.
+[engine_map_card]
+margin = 20                   ; beside the words and under them, unless the layout says
+room = 12                     ; at the end of a line: of about a letter
+least = 64                    ; the least height of a card with a frame of its own
+line = 7                      ; over the time a task was given and the time it has
+paragraph = 10                ; over its text

@@ -56,17 +56,19 @@ struct Person
     Time met[Limits::needs]{}; // when each need was met last
     s8 traits[Limits::traits]{};
     u8 generation = 0;         // of what he is told to do
-    s8 shift = 0;              // of his day, in five minutes
+    static constexpr Time shift_unit = 5 * minute;
+    s8 shift = 0;              // of his day, in these units
     u8 step = 0;
     Time from = 0, until = 0;  // of the activity
     Time well = 0;             // when the wound heals; 0 whole
-    u32 purse = 0;
+    u32 purse = 0;             // the game's, as `rank` is: what both change, they change by the difference
     u32 draws = 0;
 
     [[nodiscard]] bool alive() const { return marks & Marks::Alive; }
     [[nodiscard]] bool wounded(const Time now) const { return well > now; }
 };
 static_assert(sizeof(Person) == 68 && std::is_trivially_copyable_v<Person>);
+constexpr s64 most_money = 0x7fffffff; // in a purse
 
 enum class TieKind : u8
 {
@@ -118,7 +120,8 @@ struct Past
 };
 static_assert(std::is_trivially_copyable_v<Past>);
 
-// The counts in Past::loads, his while he is no object: valuables in tens of money, the others by the piece.
+// The counts in Past::loads, his while he is no object: valuables in units of money, the others by the piece.
+constexpr s32 money_of_valuable = 10;
 enum class Load : u8
 {
     Valuables,
@@ -126,7 +129,6 @@ enum class Load : u8
     Meals,
     Rounds
 };
-constexpr u32 rounds_of_load = 60; // what the row Goods::Rounds counts and names the price of
 
 constexpr u32 carried(const Past& past, const Load load)
 {
@@ -283,7 +285,8 @@ struct PlaceState
     u8 stay = 0, coming = 0; // companies: there now; with this goal and not there yet
     u8 garrison = 0;        // people of the owner
     u8 flags = 0;           // PlaceFlags
-    u16 stock = 0;          // of a field, tenths of an artefact
+    static constexpr u32 of_artefact = 10;
+    u16 stock = 0;          // of a field, so many for one artefact
     s16 fear = 0;           // thousandths at `feared`
     u8 trouble = 0;         // attacks not beaten off in this campaign
     u8 beasts = 0;          // packs that rest here
@@ -361,7 +364,7 @@ struct Campaign
 
 struct Relation // of an ordered pair
 {
-    s16 value = 0;
+    s16 value = 0;          // the game's (relation_registry), what was decided and is still to be carried out with it
     s16 tension = 0;        // thousandths, at `at`
     Time at = 0;
     Time truce = 0;         // until
@@ -369,6 +372,8 @@ struct Relation // of an ordered pair
     s16 lately = 0;         // how far it drifted, on `drifted_on`; it falls by its share a day
     s16 peak = 0;           // of the tension since the last truce
     u16 drifted_on = 0;     // the day of `lately`
+    s16 untold = 0;         // what of `drifted` the game is still to be given: it lies beside `value`, not in it
+    s16 spare = 0;
 };
 
 // Two companies that do not shoot at each other.
@@ -536,7 +541,6 @@ struct HazardState
 
 struct Clock
 {
-    static constexpr s32 fastest = 16 * whole;
     s64 start = 0;           // of the game, as the engine counts it
     s64 T0 = 0, D0 = 0;      // calendar since the start, age
     s32 speed = whole;
@@ -723,7 +727,6 @@ struct Air
 // part of a save: whoever leads the world says all of them before each step (World::prefer).
 struct Wish
 {
-    static constexpr s32 least = 50, most = 5 * whole;
     u32 company = 0;      // a key; 0: everybody of the community
     u8 community = none8; // none8: of any
     u8 outing = none8;    // none8: any

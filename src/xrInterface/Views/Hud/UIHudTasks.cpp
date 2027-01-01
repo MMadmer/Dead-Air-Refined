@@ -5,27 +5,40 @@
 #include "xrInterface/Views/Hud/UIHudTasks.h"
 
 #include "xrInterface/Views/Hud/UIHudLook.h"
+#include "xrInterface/Views/Kit/TunedLook.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 
 namespace
 {
-constexpr float tasks_lowest = UI_BASE_HEIGHT * 0.5f;
-constexpr float tasks_apart = 18.f;
-
-struct STaskSign
+struct TaskLook
 {
-    SUIShapeStyle::Kind kind;
-    pcstr color, words;
+    struct Step
+    {
+        SUIShapeStyle::Kind sign{};
+        shared_str color, words;
+    };
+    float lowest, apart, rows_least;
+    std::array<Step, size_t(ui::HudStepState::Failed) + 1> steps;
+    void Read(const Tuning::Section& in)
+    {
+        in(lowest, "lowest");
+        in(apart, "apart");
+        in(rows_least, "rows_least", 1.f);
+        constexpr pcstr states[] = {"ahead", "now", "done", "failed"};
+        static_assert(std::size(states) == size_t(ui::HudStepState::Failed) + 1);
+        for (size_t i = 0; i < std::size(states); ++i)
+        {
+            std::array<shared_str, 3> look;
+            in(look, states[i]);
+            ui::tuned::Sign(in, steps[i].sign, states[i], look[0]);
+            steps[i].color = look[1];
+            steps[i].words = look[2];
+        }
+    }
 };
-constexpr STaskSign task_signs[] = {
-    {SUIShapeStyle::Kind::Box, "text_muted", "text_dim"}, // Ahead
-    {SUIShapeStyle::Kind::Box, "text", "text"},           // Now
-    {SUIShapeStyle::Kind::Check, "good", "text_dim"},     // Done
-    {SUIShapeStyle::Kind::Cross, "bad", "text_dim"},      // Failed
-};
-static_assert(std::size(task_signs) == size_t(ui::HudStepState::Failed) + 1);
+const Tuning::Table<TaskLook> g_task_look{"engine_hud_look_tasks"};
 
 // `rows` of the steps with the one to be done now among them.
 size_t first_step(const xr_vector<ui::HudStep>& steps, size_t rows)
@@ -39,7 +52,7 @@ size_t first_step(const xr_vector<ui::HudStep>& steps, size_t rows)
 CUIHudTasks::CUIHudTasks(CUIXml& maingame) : CUIWindow("CUIHudTasks")
 {
     // One block at the top: it grows as a whole.
-    SetWndRect(Frect{{0.f, 0.f}, {UI_BASE_WIDTH, tasks_lowest}});
+    SetWndRect(Frect{{0.f, 0.f}, {UI_BASE_WIDTH, UI_BASE_HEIGHT * g_task_look->lowest}});
     SetAutoDelete(true);
     StayAwake(true);
 
@@ -120,14 +133,15 @@ void CUIHudTasks::ShowTasks()
     }
 
     // Each has a half of the rows there is room for, and what the other one leaves.
-    const float room = tasks_lowest - m_story.from - (m_story.first + m_side.first + tasks_apart);
-    const size_t rows = size_t(std::max(room / std::max(m_story.height, m_side.height), 2.f));
+    const float apart = g_task_look->apart;
+    const float room = UI_BASE_HEIGHT * g_task_look->lowest - m_story.from - (m_story.first + m_side.first + apart);
+    const size_t rows = size_t(std::max(room / std::max(m_story.height, m_side.height), g_task_look->rows_least));
     const auto wants = [&](size_t i) { return i < tasks.size() ? tasks[i]->steps.size() : 0; };
     const auto share = [&](size_t i) { return std::max(rows / 2, rows - std::min(rows, wants(1 - i))); };
 
     float top = m_story.from;
     for (size_t i = 0; i < tasks.size(); ++i)
-        top = ShowTask(tasks[i]->story ? m_story : m_side, *tasks[i], top, share(i), tasks.size() == 1) + tasks_apart;
+        top = ShowTask(tasks[i]->story ? m_story : m_side, *tasks[i], top, share(i), tasks.size() == 1) + apart;
     Centre();
 }
 
@@ -183,18 +197,18 @@ float CUIHudTasks::ShowTask(SPlace& place, const ui::HudTask& task, float top, s
 
 void CUIHudTasks::ShowStep(SPlace& place, size_t row, pcstr words, std::optional<ui::HudStepState> state, float top)
 {
-    const STaskSign& look = task_signs[size_t(state.value_or(ui::HudStepState::Ahead))];
+    const TaskLook::Step& look = g_task_look->steps[size_t(state.value_or(ui::HudStepState::Ahead))];
     SStep& step = Step(place, row);
     step.words->Show(true);
     step.words->SetText(words);
-    step.words->SetTextColor(ui::hud_look::Color(look.words));
+    step.words->SetTextColor(ui::hud_look::Color(look.words.c_str()));
     step.words->SetWndPos({step.words->GetWndPos().x, top});
     step.sign->Show(state.has_value());
 
     auto skin = std::make_unique<SUIShapeSkin>();
     SUIShapeStyle& sign = skin->looks[SUIShapeSkin::Normal];
-    sign = ui::hud_look::Sign(look.kind, ui::hud_look::Color(look.color));
-    if (look.kind == SUIShapeStyle::Kind::Box)
+    sign = ui::hud_look::Sign(look.sign, ui::hud_look::Color(look.color.c_str()));
+    if (look.sign == SUIShapeStyle::Kind::Box)
         sign.border = 0.f;
     step.sign->SetShapeSkin(std::move(skin));
 }

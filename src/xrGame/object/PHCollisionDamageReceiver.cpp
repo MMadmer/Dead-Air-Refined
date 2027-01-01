@@ -9,6 +9,7 @@
 #include "base/Hit.h"
 #include "object/Level.h"
 #include "object/PhysicsShellHolder.h"
+#include "object/struck_things.h"
 
 void CPHCollisionDamageReceiver::BoneInsert(u16 id, float k)
 {
@@ -33,14 +34,13 @@ void CPHCollisionDamageReceiver::Init()
     }
 }
 
-const static float hit_threthhold = 5.f;
 void CPHCollisionDamageReceiver::CollisionHit(u16 source_id, u16 bone_id, float power, const Fvector& dir, Fvector& pos)
 {
     DAMAGE_BONES_I i = FindBone(bone_id);
     if (i == m_controled_bones.end())
         return;
     power *= i->second;
-    if (power < hit_threthhold)
+    if (power < g_struck_things->hurts_from)
         return;
 
     SHit HS;

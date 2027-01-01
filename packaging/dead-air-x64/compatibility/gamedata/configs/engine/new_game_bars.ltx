@@ -1,0 +1,26 @@
+; What the scripts put into the window of a new game when its layout has no place for it. Units of the interface, 1024 by 768;
+; a place is left, top, width and height, that of a list has no height.
+
+[engine_new_game_bars]
+caption_colour = 170, 170, 170 ; red, green, blue
+world_rules = 3               ; places of dead_air_x64_world_choices.xml for the rules of the world
+
+; The modes of the modules (dead_air_x64_mode_select.script): the strip that patch\dead_air_x64_newgame_band.xmlp opens between
+; the loadout and the modes. A line of [module_mode_bar] of dead_air_x64_mode_exclusive.ltx goes before the one here.
+[engine_mode_bar]
+cap_x = 300                   ; left edge of the caption
+cap_y = 377                   ; its upper edge
+cap_w = 145                   ; its width
+cap_h = 18                    ; its height
+combo_x = 450                 ; left edge of the list
+combo_y = 375                 ; its upper edge
+combo_w = 250                 ; its width
+rows = 6                      ; of the open list at most
+
+; The speed of the Zone (dead_air_x64_life_zone.script): below the place of the start, in a narrow window below the window.
+[engine_zone_speed_bar]
+wide_from = 700               ; the width of the window over which it is a wide one
+caption_wide = 108, 384, 157, 18 ; the caption in a wide window
+caption_narrow = 35, 416, 155, 18 ; the same in a narrow one
+list_wide = 108, 404, 157     ; the list of the speeds in a wide window
+list_narrow = 195, 414, 240   ; the same in a narrow one

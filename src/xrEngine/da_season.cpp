@@ -5,6 +5,8 @@
 #include "xrCore/Platform/System.h"
 #include "da_season.h"
 
+#include "xrCore/Tuning.h"
+
 #include "IGame_Level.h"
 #include "IGame_Persistent.h"
 #include "XR_IOConsole.h"
@@ -52,16 +54,26 @@ float arc_days(float delta) { return delta - 365.f * std::ceil(delta / 365.f - 0
 //------------------------------------------------------------------------------------------------------
 // Texture categories and their folder bands ([season_categories], [season_folders])
 
-// Without the file or one of its sections: the design's tables. The ground sets never wear winter (the
-// snow layer whitens open ground, and painted snow would show under roofs and in trails); trees and the
-// maps wear it only while the open cover is complete (15 Dec .. 15 Feb). Autumn is the base set ("-").
-constexpr std::pair<pcstr, pcstr> builtin_categories[] = {{"terrain\\", "default"}, {"build_details", "default"},
-    {"trees\\", "trees"}, {"map\\", "trees"}, {"ui\\", "trees"}, {"grnd\\", "ground"},
-    {"detail\\", "ground"}, {"roof\\", "ground"}, {"decal\\", "decal"}, {"vine\\", "vine"}};
-constexpr std::pair<pcstr, pcstr> builtin_folders[] = {
-    {"default", "99:spring_mid, 120:spring_late, 151:summer, 262:-, 304:spring_early"},
-    {"trees", "46:spring_early, 99:spring_mid, 120:spring_late, 151:summer, 262:-, 304:spring_early, 348:winter"},
-    {"ground", "-"}, {"decal", "46:-, 348:winter"}, {"vine", "99:-, 304:winter"}};
+// Without the file or one of its sections: the tables of configs\engine\seasons.ltx. The ground sets never wear winter
+// (the snow layer whitens open ground, and painted snow would show under roofs and in trails); trees and the maps wear it
+// only while the open cover is complete (15 Dec .. 15 Feb). Autumn is the base set ("-").
+struct SilentSeasons
+{
+    float glide;
+    xr_vector<std::pair<xr_string, xr_string>> categories, folders;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(glide, "glide", 0.f, 30.f);
+        in.beside("engine_season_categories").each([this](const pcstr prefix, const pcstr category) {
+            categories.emplace_back(prefix, category);
+        });
+        in.beside("engine_season_folders").each([this](const pcstr category, const pcstr list) {
+            folders.emplace_back(category, list);
+        });
+    }
+};
+const Tuning::Table<SilentSeasons> g_silent_seasons{"engine_season"};
 
 struct Band
 {
@@ -84,7 +96,7 @@ struct Prefix
 
 struct SeasonData
 {
-    float glide = 2.f;
+    float glide = 0.f;
     u32 default_choice = 0;
     xr_vector<Category> categories; // [0] = default
     xr_vector<Prefix> prefixes;     // longest first
@@ -208,6 +220,7 @@ void set_bands(SeasonData& data, pcstr category, pcstr list)
 void parse_season_data(const CInifile* ini)
 {
     SeasonData& data = s_data;
+    data.glide = g_silent_seasons->glide;
     if (ini && ini->section_exist("season"))
     {
         if (ini->line_exist("season", "glide"))
@@ -234,8 +247,8 @@ void parse_season_data(const CInifile* ini)
     }
     else
     {
-        for (const auto& [prefix, category] : builtin_categories)
-            add_prefix(data, prefix, category);
+        for (const auto& [prefix, category] : g_silent_seasons->categories)
+            add_prefix(data, prefix.c_str(), category.c_str());
     }
 
     if (ini && ini->section_exist("season_folders"))
@@ -245,8 +258,8 @@ void parse_season_data(const CInifile* ini)
     }
     else
     {
-        for (const auto& [category, list] : builtin_folders)
-            set_bands(data, category, list);
+        for (const auto& [category, list] : g_silent_seasons->folders)
+            set_bands(data, category.c_str(), list.c_str());
     }
 
     for (const Category& category : data.categories)

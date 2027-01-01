@@ -11,6 +11,7 @@
 #include "xrInterface/Views/Items/UIItemScales.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
+#include "xrCore/Tuning.h"
 #include "xrUICore/Static/UIShape.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/TabControl/UITabControl.h"
@@ -21,6 +22,15 @@ namespace
 {
 constexpr pcstr compare_node = "compare_window";
 constexpr pcstr purpose_tabs[] = {"use", "sale"}; // as ui::ComparePurpose
+
+// configs\engine\item_look.ltx
+struct BesideLook
+{
+    int rows;
+
+    void Read(const Tuning::Section& in) { in(rows, "rows", 1); }
+};
+const Tuning::Table<BesideLook> g_beside_look{"engine_item_look_beside"};
 } // namespace
 
 // What columns and rows are made of. The windows are never shown: those of a row and a column are made after them.
@@ -172,7 +182,7 @@ void CUIItemCompare::AddPiece(CUIXml& xml, const pcstr path, const size_t index,
 void CUIItemCompare::InitFrom(CUIXml& xml)
 {
     CUIXmlInit::InitWindow(xml, compare_node, 0, this);
-    m_seen_rows = u32(std::max(1, xml.ReadAttribInt(compare_node, 0, "rows", 9)));
+    m_seen_rows = u32(std::max(1, xml.ReadAttribInt(compare_node, 0, "rows", g_beside_look->rows)));
     m_width_most = xml.ReadAttribFlt(compare_node, 0, "width_most", UI_BASE_WIDTH);
     m_column_least = xml.ReadAttribFlt(compare_node, 0, "column_width", 0.f);
     m_label_least = xml.ReadAttribFlt(compare_node, 0, "label_width", 0.f);

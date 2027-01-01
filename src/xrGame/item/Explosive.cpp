@@ -55,16 +55,48 @@
 #include "xrEngine/EffectStage.h"
 #include "base/alife_space.h"
 #include "object/entity_alive.h"
+#include "xrCore/Tuning.h"
 
-#define EFFECTOR_RADIUS 30.f
+namespace
+{
+struct ExplosionRules
+{
+    float raised, size_in_things;
+    float wind;
+    float shakes_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(raised, "raised");
+        in(size_in_things, "size_in_things", 0.f);
+        in(wind, "wind");
+        in(shakes_within, "shakes_within", 0.01f);
+    }
+};
+const Tuning::Table<ExplosionRules> g_explosion{"engine_explosion"};
+
+struct ExplosionWater
+{
+    float looks_from, looks_within;
+    float least_ring;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(looks_from, "looks_from");
+        in(looks_within, "looks_within", 0.f);
+        in(least_ring, "least_ring");
+    }
+};
+const Tuning::Table<ExplosionWater> g_explosion_water{"engine_explosion_water"};
+} // namespace
 
 CExplosive::CExplosive()
 {
-    m_fBlastHit = 50.0f;
-    m_fBlastRadius = 10.0f;
-    m_iFragsNum = 20;
-    m_fFragsRadius = 30.0f;
-    m_fFragHit = 50.0f;
+    m_fBlastHit = 0.f;
+    m_fBlastRadius = 0.f;
+    m_iFragsNum = 0;
+    m_fFragsRadius = 0.f;
+    m_fFragHit = 0.f;
     m_fUpThrowFactor = 0.f;
 
     m_eSoundExplode = ESoundTypes(SOUND_TYPE_WEAPON_SHOOTING);
@@ -118,7 +150,7 @@ void CExplosive::Load(CInifile const* ini, LPCSTR section)
     m_fragment.param_s.kAP = 1.f;
     m_fragment.param_s.fWallmarkSize = ini->r_float(section, "wm_size");
     R_ASSERT(m_fragment.param_s.fWallmarkSize > 0);
-    m_fragment.bullet_material_idx = GMLib.GetMaterialIdx(bullet_material);
+    m_fragment.bullet_material_idx = GMLib.GetMaterialIdx(g_strike_materials->bullet.c_str());
     m_fragment.m_flags.set(CCartridge::cfTracer, FALSE);
 
     m_sExplodeParticles = ini->r_string(section, "explode_particles");
@@ -188,7 +220,7 @@ void CExplosive::Explode()
         Msg("* [wind] Explode at (%.0f, %.0f, %.0f)", pos.x, pos.y, pos.z);
     // The wind ring scales with THIS charge's authored lethal radius (Hopkinson-Cranz
     // cube-root scaling: bigger charge = same kick at proportionally larger distance).
-    env::services().wind.Impulse(pos, m_fBlastRadius, 1.15f);
+    env::services().wind.Impulse(pos, m_fBlastRadius, g_explosion->wind);
     debris::blast(pos, m_fBlastRadius, m_fBlastHitImpulse);
     // ...and through the snow: a blast near the ground blows a ragged hole down to the ground, or a bowl into soft one.
     da_snow_deform_crater(pos, m_fBlastRadius);
@@ -225,11 +257,11 @@ void CExplosive::Explode()
                 return true;
             };
             Fvector probe = pos;
-            probe.y += 0.5f;
+            probe.y += g_explosion_water->looks_from;
             Fvector gp, n, gp_d, n_d, gp_u, n_u;
             bool liq_d = false, liq_u = false, open_water = false, found = true;
-            const bool has_d = pick(probe, down, 3.5f, gp_d, n_d, liq_d);
-            const bool has_u = pick(pos, up, 3.5f, gp_u, n_u, liq_u);
+            const bool has_d = pick(probe, down, g_explosion_water->looks_within, gp_d, n_d, liq_d);
+            const bool has_u = pick(pos, up, g_explosion_water->looks_within, gp_u, n_u, liq_u);
             if (has_d && liq_d)
             {
                 gp = gp_d; n = n_d; open_water = true;
@@ -246,10 +278,10 @@ void CExplosive::Explode()
                 found = false;
             // Frozen water throws no fountain where the ice stays; the blast breaks it by its strength
             // (da_ice_game.h), and a hole it opened answers as open water.
-            if (found && open_water && water.map->IceAt(gp) > 0.5f)
+            if (found && open_water && water.map->IceAt(gp) > g_water_response->ice)
             {
                 da_ice_blast(gp, m_fBlastRadius);
-                found = water.map->IceAt(gp) <= 0.5f;
+                found = water.map->IceAt(gp) <= g_water_response->ice;
             }
             if (found)
             {
@@ -257,7 +289,7 @@ void CExplosive::Explode()
                 if (mask > wcfg.mid_threshold)
                 {
                     const float depth = open_water ? 1.f : mask * env::frame().wet.At(gp).pool;
-                    service.Ring(gp, std::max(m_fBlastRadius * wcfg.ring_radius_scale, 2.f));
+                    service.Ring(gp, std::max(m_fBlastRadius * wcfg.ring_radius_scale, g_explosion_water->least_ring));
                     if (!open_water)
                         service.Drain(gp,
                             clampr(m_fBlastRadius * wcfg.drain_radius_scale, wcfg.drain_radius_min, wcfg.drain_radius_max));
@@ -336,7 +368,7 @@ void CExplosive::Explode()
     if (IPlayer* const player = player_of(Level().CurrentEntity()))
     {
         float dist_to_actor = player->body().Position().distance_to(pos);
-        float max_dist = EFFECTOR_RADIUS;
+        float max_dist = g_explosion->shakes_within;
         if (dist_to_actor < max_dist)
             AddEffector(player->Cameras(), effExplodeHit, effector.effect_sect_name, (max_dist - dist_to_actor) / max_dist);
     }
@@ -457,7 +489,7 @@ void CExplosive::ExplodeParams(const Fvector& pos, const Fvector& dir)
 {
     m_explosion_flags.set(flReadyToExplode, TRUE);
     m_vExplodePos = pos;
-    m_vExplodePos.y += 0.1f; // fake
+    m_vExplodePos.y += g_explosion->raised;
     m_vExplodeDir = dir;
 }
 
@@ -570,7 +602,7 @@ void CExplosive::StrikeByWave(CPhysicsShellHolder& object, const CBlastWave::Vic
 }
 
 void CExplosive::GetExplosionBox(Fvector& size) { size.set(m_vExplodeSize); }
-void CExplosive::SetExplosionSize(const Fvector& new_size) { m_vExplodeSize.set(new_size); }
+void CExplosive::SetExplosionSize(const Fvector& thing) { m_vExplodeSize.mul(thing, g_explosion->size_in_things); }
 void CExplosive::ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos)
 {
     ActivateShapeExplosive(*smart_cast<CPhysicsShellHolder*>(cast_game_object()), size, in_out_pos);

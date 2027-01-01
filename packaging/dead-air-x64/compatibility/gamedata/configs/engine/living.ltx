@@ -1,0 +1,16 @@
+; A living body: the player, people, beasts. What each of them is stands in its own sections.
+
+[engine_living]
+health_least = -0.01          ; what is left of the health of a dead one
+health_floor = -1000          ; the same of what has nothing but health: a vehicle, a helicopter
+power_max_least = 0.1         ; of the power: fatigue and medicines take no more of its highest
+fed = 2                       ; times the satiety, up to one: from half of it on a body is as good as full
+worn_pace = 2                 ; times what the sections of the things on the belt and on the body say they give in a second
+long_step = 5                 ; game seconds of one step of a sleep: half a real second of a medicine's clock at the usual pace
+limps_below = 0.5             ; of the power by the health, of a section without limping_threshold
+
+; What the evaluation functions of the minds are told of a body.
+morale = 66                   ; per cent
+accuracy = 25                 ; the same
+intelligence = 25             ; the same
+food = 100                    ; of a kilogram of it, in what beasts eat

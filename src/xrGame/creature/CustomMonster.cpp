@@ -57,6 +57,48 @@
 #include "alife/alife_movement_manager_holder.h"
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_ALife.h"
+#include "xrCore/Tuning.h"
+
+#include <array>
+
+namespace
+{
+// What is the same for everybody who lives in the Zone.
+struct Creatures
+{
+    u32 shortest_ms, longest_ms, frame_at_most_ms;
+    float sleeps_through, fight_scale;
+    float fog_density_factor;
+    float view_aspect, view_near;
+    float grass_breadth, grass_press;
+    float middle;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(shortest_ms, "shortest_ms", 1);
+        in(longest_ms, "longest_ms", 1);
+        in(sleeps_through, "sleeps_through");
+        in(fight_scale, "fight_scale");
+        in(frame_at_most_ms, "frame_at_most_ms");
+        in(fog_density_factor, "fog_density_factor");
+        in(view_near, "view_near", EPS);
+        in(grass_breadth, "grass_breadth");
+        in(grass_press, "grass_press");
+        in(middle, "middle");
+        // The eyes of a person are the same.
+        in.beside("engine_stalker")(view_aspect, "view_aspect", EPS);
+    }
+};
+const Tuning::Table<Creatures> g_creatures{"engine_creatures"};
+
+// How the name of a gait goes on: ahead, back, to the left, to the right.
+struct GaitNames
+{
+    std::array<shared_str, 4> ways;
+    void Read(const Tuning::Section& in) { in(ways, "ways"); }
+};
+const Tuning::Table<GaitNames> g_gait_names{"engine_creature_gaits"};
+} // namespace
 
 void SetActorVisibility(u16 who, float value);
 extern int g_AI_inactive_time;
@@ -66,10 +108,11 @@ Flags32 psAI_Flags = {aiObstaclesAvoiding | aiUseSmartCovers};
 void CCustomMonster::SAnimState::Create(IKinematicsAnimated* K, LPCSTR base)
 {
     char buf[128];
-    fwd = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base, "_fwd"));
-    back = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base, "_back"));
-    ls = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base, "_ls"));
-    rs = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base, "_rs"));
+    const auto& ways = g_gait_names->ways;
+    fwd = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base, ways[0].c_str()));
+    back = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base, ways[1].c_str()));
+    ls = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base, ways[2].c_str()));
+    rs = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base, ways[3].c_str()));
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -173,7 +216,6 @@ void CCustomMonster::reinit()
         load_critical_wound_bones();
     //////////////////////////////////////////////////////////////////////////
     m_update_rotation_on_frame = true;
-    m_movement_enabled_before_animation_controller = true;
 
     m_drive = m_drives.front().get();
     for (const auto& drive : m_drives)
@@ -208,7 +250,8 @@ void CCustomMonster::reload(LPCSTR section)
     load_killer_clsids(section);
 
     m_far_plane_factor = READ_IF_EXISTS(pSettings, r_float, section, "far_plane_factor", 1.f);
-    m_fog_density_factor = READ_IF_EXISTS(pSettings, r_float, section, "fog_density_factor", .05f);
+    m_fog_density_factor =
+        READ_IF_EXISTS(pSettings, r_float, section, "fog_density_factor", g_creatures->fog_density_factor);
 
     m_panic_threshold = pSettings->r_float(section, "panic_threshold");
 }
@@ -256,12 +299,12 @@ void CCustomMonster::shedule_Update(u32 DT)
     if (g_Alive())
     {
         ask_sight();
-        memory().update(dt);
+        memory().update(sight_time(dt));
     }
     inherited::shedule_Update(DT);
 
     // Queue setup
-    if (dt > 3)
+    if (dt > g_creatures->sleeps_through)
         return;
 
     m_dwCurrentTime = Device.dwTimeGlobal;
@@ -297,7 +340,14 @@ float CCustomMonster::shedule_Scale() const
 {
     const float scale = inherited::shedule_Scale();
     const bool fights = g_Alive() && (memory().enemy().selected() || is_base_monster_with_enemy());
-    return fights ? scale * 0.5f : scale;
+    return fights ? scale * g_creatures->fight_scale : scale;
+}
+
+// A look is worth as much as the turn is long, and the vision sections are written for turns by the distance alone: one who
+// is followed closer than that thinks sooner and sees no worse.
+float CCustomMonster::sight_time(const float turn) const
+{
+    return std::max(turn, float(shedule.Period(scale_by_distance())) / 1000.f);
 }
 
 void CCustomMonster::update_sound_player() { sound().update(client_update_fdelta()); }
@@ -306,7 +356,7 @@ void CCustomMonster::update_sound_player() { sound().update(client_update_fdelta
 
 void CCustomMonster::UpdateCL()
 {
-    m_client_update_delta = (u32)std::min(Device.dwTimeGlobal - m_last_client_update_time, u32(100));
+    m_client_update_delta = std::min(Device.dwTimeGlobal - m_last_client_update_time, g_creatures->frame_at_most_ms);
     m_last_client_update_time = Device.dwTimeGlobal;
 
     if (g_Alive() && sitting().on_feet())
@@ -316,8 +366,8 @@ void CCustomMonster::UpdateCL()
             .kind = Presence::Kind::Creature,
             .place = Position(),
             .mass = walks ? walks->GetMass() : 0.f,
-            .breadth = 0.6f,
-            .press = 1.f});
+            .breadth = g_creatures->grass_breadth,
+            .press = g_creatures->grass_press});
     }
 
     inherited::UpdateCL();
@@ -406,7 +456,7 @@ Fmatrix CCustomMonster::eye_view()
     update_range_fov(new_range, new_fov, memory().visual().current_state().m_max_view_distance * eye_range, eye_fov);
     Fmatrix project, view, full;
     view.build_camera_dir(eye_matrix.c, eye_matrix.k, eye_matrix.j);
-    project.build_projection(deg2rad(new_fov), 1, 0.1f, new_range);
+    project.build_projection(deg2rad(new_fov), 1, g_creatures->view_near, new_range);
     full.mul(project, view);
     return full;
 }
@@ -426,7 +476,7 @@ void CCustomMonster::UpdateCamera()
     CameraPose view;
     view.place(eye_matrix);
     view.fov = new_fov;
-    view.aspect = .75f;
+    view.aspect = g_creatures->view_aspect;
     view.far_plane = new_range;
     g_pGameLevel->Cameras().update(view, this, ViewOf::Another, Rigid::Nothing);
 }
@@ -508,8 +558,8 @@ bool CCustomMonster::net_Spawn(CSE_Abstract* DC)
     setEnabled(TRUE);
 
     // Sheduler
-    shedule.t_min = 100;
-    shedule.t_max = 250;
+    shedule.t_min = g_creatures->shortest_ms;
+    shedule.t_max = g_creatures->longest_ms;
 
     m_moving_object = xr_new<moving_object>(this);
 
@@ -746,21 +796,16 @@ Fvector CCustomMonster::predict_position(const float& time_to_check) const
 Fvector CCustomMonster::target_position() const { return (movement().target_position()); }
 void CCustomMonster::create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation)
 {
-    bool already_initialized = animation_movement_controlled();
+    const bool could = movement().enabled();
     inherited::create_anim_mov_ctrl(b, start_pose, local_animation);
-
-    if (already_initialized)
-        return;
-
-    m_movement_enabled_before_animation_controller = movement().enabled();
-    movement().enable_movement(false);
+    movement().enabled_changed(could);
 }
 
 void CCustomMonster::destroy_anim_mov_ctrl()
 {
+    const bool could = movement().enabled();
     inherited::destroy_anim_mov_ctrl();
-
-    movement().enable_movement(m_movement_enabled_before_animation_controller);
+    movement().enabled_changed(could);
 
     Fmatrix level = XFORM();
     for (Fvector* const axis : {&level.i, &level.j, &level.k})
@@ -785,5 +830,5 @@ void CCustomMonster::ForceTransform(const Fmatrix& m)
 
 Fvector CCustomMonster::spatial_sector_point()
 {
-    return inherited::spatial_sector_point().mad(drive().frame().up, Radius() * .5f);
+    return inherited::spatial_sector_point().mad(drive().frame().up, Radius() * g_creatures->middle);
 }

@@ -1,0 +1,13 @@
+; The turns of the squads of the simulation of life (dead_air_x64_life.script): how often a squad is looked at and asks for
+; a goal.
+
+[engine_squad_turns]
+another_level = 10000         ; metres a squad on another level is taken to be from the player
+turn = 1000                   ; milliseconds between two turns of a squad, with what its distance adds
+distance_adds = 0.025         ; milliseconds for each metre to the player
+distance_adds_least = 500     ; milliseconds it adds at least
+told_again = 10000            ; milliseconds until an arrival nobody has answered is told again
+asks_again = 60000            ; milliseconds until a squad whose function had no goal for it is asked for again
+places_a_step = 4             ; whole number of places the functions of scripts are asked about at once
+modes_kept = 1000             ; milliseconds the answer of the modes of the game is kept
+goal_prior = 5                ; of a place nobody cares for, as in the base script; the mark of the place is added

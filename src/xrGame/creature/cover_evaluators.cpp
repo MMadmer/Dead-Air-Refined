@@ -22,8 +22,35 @@
 #include "level/restricted_object.h"
 #include "creature/stalker_movement_manager_base.h"
 #include "creature/stalker_movement_params.h"
+#include "xrCore/Tuning.h"
 
 float g_smart_cover_factor = 1.f;
+
+namespace
+{
+// What makes a cover better or worse than another one. The angles are in radians.
+struct CoverChoice
+{
+    float threat_aside, threat_past;
+    float open_way;
+    float ambush_moved_m;
+    float open_square;
+    u32 open_ways;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(threat_aside, "threat_aside");
+        threat_aside = deg2rad(threat_aside);
+        in(threat_past, "threat_past");
+        in(open_way, "open_way");
+        in(ambush_moved_m, "ambush_moved_m");
+        in(open_square, "open_square");
+        open_square = deg2rad(open_square);
+        in(open_ways, "open_ways", 1);
+    }
+};
+const Tuning::Table<CoverChoice> g_cover_choice{"engine_cover_choice"};
+} // namespace
 
 CCoverEvaluatorBase::CCoverEvaluatorBase(CRestrictedObject* object)
     : m_best_loophole_value(0), m_loophole(nullptr), m_can_use_smart_covers(false)
@@ -166,10 +193,10 @@ bool CCoverEvaluatorBest::threat_on_the_way(Fvector const& cover_position) const
     float const start_to_threat_magnitude = start_to_threat.magnitude();
     float const cos_alpha = projection / start_to_threat_magnitude;
     float const angle = acosf(cos_alpha);
-    if (angle >= PI_DIV_6)
+    if (angle >= g_cover_choice->threat_aside)
         return (false);
 
-    if (projection > start_to_cover_magnitude * 1.5f)
+    if (projection > start_to_cover_magnitude * g_cover_choice->threat_past)
         return (false);
 
     return (true);
@@ -205,7 +232,7 @@ void CCoverEvaluatorBest::evaluate_cover(const CCoverPoint* cover_point, float w
     float cover_value = std::min(high_cover_value, low_cover_value);
     float value = cover_value;
     if (ai().level_graph().neighbour_in_direction(direction, cover_point->level_vertex_id()))
-        value += 10.f;
+        value += g_cover_choice->open_way;
 
     // Weapon band, line of fire, aggression, travel and path exposure toward the belief (tactics T3).
     if (m_stalker && !DaAi::Tactics::cover_terms(*m_stalker, *cover_point, m_enemy_position, m_start_position,
@@ -257,10 +284,11 @@ void CCoverEvaluatorAngle::initialize(const Fvector& start_position, bool fake_c
     m_direction.normalize_safe();
     float best_value = -1.f;
     float m_best_angle = 0.f;
-    for (float alpha = 0.f, step = PI_MUL_2 / 360.f; alpha < PI_MUL_2; alpha += step)
+    const float square = g_cover_choice->open_square;
+    for (float alpha = 0.f, step = PI_MUL_2 / float(g_cover_choice->open_ways); alpha < PI_MUL_2; alpha += step)
     {
-        float high_value = ai().level_graph().compute_high_square(alpha, PI_DIV_2, m_level_vertex_id);
-        float low_value = ai().level_graph().compute_low_square(alpha, PI_DIV_2, m_level_vertex_id);
+        float high_value = ai().level_graph().compute_high_square(alpha, square, m_level_vertex_id);
+        float low_value = ai().level_graph().compute_low_square(alpha, square, m_level_vertex_id);
         float value = _max(high_value, low_value);
         if (value > best_value)
         {
@@ -326,7 +354,7 @@ void CCoverEvaluatorAmbush::setup(const Fvector& my_position, const Fvector& ene
 
     m_my_position = my_position;
 
-    m_actuality = m_actuality && m_enemy_position.similar(enemy_position, 5.f);
+    m_actuality = m_actuality && m_enemy_position.similar(enemy_position, g_cover_choice->ambush_moved_m);
     m_enemy_position = enemy_position;
 
     m_actuality = m_actuality && fsimilar(m_min_enemy_distance, min_enemy_distance);

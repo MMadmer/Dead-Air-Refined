@@ -1,0 +1,24 @@
+; The weather as the player chooses it in the options (atmosfear_options.script): what stands while he has chosen nothing.
+
+[engine_weather_choice]
+period_good = clear           ; the weather of a good period, on a level nothing says one for
+period_bad = rainy            ; of a bad one
+
+; By the names of the settings: enable_<event>, <event>_freq, <event>_task and the moon.
+[engine_weather_choice_defaults]
+enable_blowout = 1            ; 1 when it comes at all, 0 when it does not
+blowout_freq = 48             ; hours of the game from one to the next
+blowout_task = give           ; give or dontgive: whether it makes a task of finding cover
+enable_psi_storm = 1
+psi_storm_freq = 24
+psi_storm_task = give
+enable_fallout = 0
+fallout_freq = 12
+fallout_task = give
+moon_phase = 8days            ; how the moon goes through its phases
+
+; The climate's skies among the weathers of a period, each with its place in the list. A settings file of an older version
+; gets them too.
+[engine_weather_choice_climate]
+snowy = 7
+blizzard = 8

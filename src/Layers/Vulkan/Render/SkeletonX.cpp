@@ -412,7 +412,7 @@ DaAutoLod* CSkeletonX::chain_of_many()
         .indices = indices,
         .index_count = faces.index_count,
         .radius = faces.mesh.vis.sphere.R,
-        .levels = 8}) : nullptr;
+        .levels = g_body_surface->levels}) : nullptr;
     faces.mesh.p_rm_Indices->Unmap();
     if (chain)
         da_autolod_start(chain, *faces.mesh.rm_geom);

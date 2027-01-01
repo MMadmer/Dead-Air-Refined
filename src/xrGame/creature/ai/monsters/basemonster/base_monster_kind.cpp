@@ -29,12 +29,7 @@
 #include "object/Entity.h"
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
-
-namespace
-{
-constexpr float jump_of_actor = 0.8f; // m, a jumping player is higher by so much
-constexpr float shortest_repath = 100.f; // ms
-} // namespace
+#include "creature/ai/monsters/monsters_chase.h"
 
 std::span<const CreatureDrives::Kind* const> CBaseMonster::drive_kinds() const { return kind().traits.drives; }
 
@@ -50,7 +45,7 @@ EAction CBaseMonster::CustomVelocityIndex2Action(u32 velocity_index) const
 u32 CBaseMonster::get_attack_rebuild_time()
 {
     const float dist = EnemyMan.known_position().distance_to(Position());
-    return u32(shortest_repath) + u32(kind().traits.repath * dist);
+    return g_monsters_chase->shortest_repath + u32(kind().traits.repath * dist);
 }
 
 void CBaseMonster::on_enemy_at_hand()
@@ -66,7 +61,7 @@ bool CBaseMonster::can_use_agressive_jump(const IGameObject* enemy) const
     if (higher == flt_max)
         return false;
     if (enemy == Actor() && Actor()->is_jump())
-        higher += jump_of_actor;
+        higher += g_monsters_chase->player_jumps;
     return drive().frame().height(Fvector().sub(enemy->Position(), Position())) > higher;
 }
 

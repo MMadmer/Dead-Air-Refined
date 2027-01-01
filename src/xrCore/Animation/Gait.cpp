@@ -25,15 +25,203 @@ constexpr float degree = PI / 180.f;
 constexpr u32 sole_points = 3; // the tip, the heel and the side
 constexpr u32 most_points = most_feet * sole_points;
 
+// configs\engine\motion_steps.ltx. Lengths are shares of the leg, speeds of the pace.
+struct RestRules
+{
+    u32 floor_keys;
+    float comes_down, lifts, touches, low_from;
+    float comes_share, comes_pace, leaves_share, leaves_pace, agrees_share, agrees_pace;
+    float ends_count;
+    float slips_way, slips_share, slips_height;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(floor_keys, "floor_keys", 1);
+        in(comes_down, "comes_down");
+        in(lifts, "lifts", EPS_L);
+        in(touches, "touches");
+        in(low_from, "low_from");
+        in(comes_share, "comes_share");
+        in(comes_pace, "comes_pace");
+        in(leaves_share, "leaves_share");
+        in(leaves_pace, "leaves_pace");
+        in(agrees_share, "agrees_share");
+        in(agrees_pace, "agrees_pace");
+        in(ends_count, "ends_count");
+        in(slips_way, "slips_way");
+        in(slips_share, "slips_share");
+        in(slips_height, "slips_height");
+    }
+};
+const Tuning::Table<RestRules> g_rest{"engine_motion_steps_rest"};
+
+// Whether the bones go themselves, whether the clip repeats, and who is on his feet at all.
+struct ClipRules
+{
+    float goes, turns, feet_go;
+    float even_least, closes_within, closes_steps;
+    u32 closes_joints;
+    float lies_floor, lies_hips, smoothed;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(goes, "goes");
+        in(turns, "turns");
+        turns *= degree;
+        in(feet_go, "feet_go");
+        in(even_least, "even_least", EPS_L);
+        in(closes_within, "closes_within");
+        in(closes_steps, "closes_steps");
+        in(closes_joints, "closes_joints", 1);
+        in(lies_floor, "lies_floor");
+        in(lies_hips, "lies_hips");
+        in(smoothed, "smoothed", 0.f);
+    }
+};
+const Tuning::Table<ClipRules> g_clip{"engine_motion_steps_clip"};
+
+// How the movement of the body is found by its feet.
+struct WayRules
+{
+    u32 guesses, votes;
+    float points_apart, turns_most, turn_counts, as_good;
+    u32 rounds, turn_rounds;
+    float first_share, first_pace, most_share, most_pace, scatter_pace, turn_doubts, turn_least;
+    float stands_pace, back_pace, back_agrees;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(guesses, "guesses", 1);
+        in(votes, "votes", 1);
+        in(points_apart, "points_apart", EPS_L);
+        in(turns_most, "turns_most");
+        in(turn_counts, "turn_counts");
+        in(as_good, "as_good");
+        in(rounds, "rounds");
+        in(turn_rounds, "turn_rounds");
+        in(first_share, "first_share");
+        in(first_pace, "first_pace", EPS_L);
+        in(most_share, "most_share");
+        in(most_pace, "most_pace", EPS_L);
+        in(scatter_pace, "scatter_pace", EPS_L);
+        in(turn_doubts, "turn_doubts");
+        in(turn_least, "turn_least");
+        turn_least *= degree;
+        in(stands_pace, "stands_pace");
+        in(back_pace, "back_pace");
+        in(back_agrees, "back_agrees");
+    }
+};
+const Tuning::Table<WayRules> g_way{"engine_motion_steps_way"};
+
+// The same span by span, where the speed changes.
+struct ChangeRules
+{
+    u32 least_spans;
+    float tried_from, better_by, slips_most;
+    float aside_counts_less, votes_enough, gains_pace;
+    u32 gains_spans;
+    u32 rounds;
+    s32 spans_beside;
+    float share, pace, turn_arm;
+    double least_weight;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(least_spans, "least_spans");
+        in(tried_from, "tried_from");
+        in(better_by, "better_by");
+        in(slips_most, "slips_most");
+        in(aside_counts_less, "aside_counts_less");
+        in(votes_enough, "votes_enough", EPS_L);
+        in(gains_pace, "gains_pace", EPS_L);
+        in(gains_spans, "gains_spans", 1);
+        in(rounds, "rounds");
+        in(spans_beside, "spans_beside", 0);
+        in(share, "share");
+        in(pace, "pace", EPS_L);
+        in(turn_arm, "turn_arm");
+        std::array<double, 1> weight{};
+        in(weight, "least_weight", EPS_L, dbl_max);
+        least_weight = weight[0];
+    }
+};
+const Tuning::Table<ChangeRules> g_change{"engine_motion_steps_change"};
+
+// Whether the feet can be believed.
+struct TrustRules
+{
+    float ground_least, stands, rolls, slips;
+    float flight, flight_spans;
+    float each_stands, in_air, in_air_fast;
+    float weak_stands;
+    u32 weak_of_two, weak_of_more, least_spans;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(ground_least, "ground_least", EPS_L);
+        in(stands, "stands");
+        in(rolls, "rolls");
+        in(slips, "slips");
+        in(flight, "flight");
+        in(flight_spans, "flight_spans");
+        in(each_stands, "each_stands");
+        in(in_air, "in_air");
+        in(in_air_fast, "in_air_fast");
+        in(weak_stands, "weak_stands");
+        in(weak_of_two, "weak_of_two");
+        in(weak_of_more, "weak_of_more");
+        in(least_spans, "least_spans");
+    }
+};
+const Tuning::Table<TrustRules> g_trust{"engine_motion_steps_trust"};
+
+struct KindRules
+{
+    float loop_goes, loop_goes_straight, loop_straight, loop_turns;
+    float turns, turns_way, turns_pace;
+    float stays_pace, stays_pace_near, stays_way;
+    float pivot_slow, pivot_fast, pivot_looks;
+    u32 end_share, end_spans;
+    float end_slow, end_fast;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(loop_goes, "loop_goes");
+        in(loop_goes_straight, "loop_goes_straight");
+        in(loop_straight, "loop_straight");
+        loop_straight *= degree;
+        in(loop_turns, "loop_turns");
+        loop_turns *= degree;
+        in(turns, "turns");
+        turns *= degree;
+        in(turns_way, "turns_way");
+        in(turns_pace, "turns_pace");
+        in(stays_pace, "stays_pace");
+        in(stays_pace_near, "stays_pace_near");
+        in(stays_way, "stays_way");
+        in(pivot_slow, "pivot_slow");
+        in(pivot_fast, "pivot_fast");
+        in(pivot_looks, "pivot_looks", 0.f);
+        in(end_share, "end_share", 1);
+        in(end_spans, "end_spans", 1);
+        in(end_slow, "end_slow");
+        in(end_fast, "end_fast");
+    }
+};
+const Tuning::Table<KindRules> g_kinds{"engine_motion_steps_kinds"};
+
 // Everything is measured by the leg, so a rat and a giant need no numbers of their own.
 struct Size
 {
-    float leg{}; // metres: 0.9 of a man
+    float leg{}; // metres
     float pace{}; // the speed at which bodies of any size go alike, metres a second: 3 of a man
 
     // Heights over the floor.
-    float comes_down() const { return 0.045f * leg; }
-    float lifts() const { return 0.07f * leg; }
+    float comes_down() const { return g_rest->comes_down * leg; }
+    float lifts() const { return g_rest->lifts * leg; }
+    // Times grow with the root of a length.
+    float slower() const { return std::sqrt(leg / g_usual_leg->length); }
 };
 
 float flat(const Fvector& v) { return std::sqrt(v.x * v.x + v.z * v.z); }
@@ -234,7 +422,7 @@ xr_vector<Way> course_of(const xr_vector<Fmatrix>& bone)
 bool travels(const Keys& keys, const xr_vector<Way>& course, const float leg)
 {
     const Way& end = course.back();
-    if (flat(end.place) <= 0.1f * leg && std::fabs(end.heading) <= 5.f * degree)
+    if (flat(end.place) <= g_clip->goes * leg && std::fabs(end.heading) <= g_clip->turns)
         return false;
     if (std::fabs(end.heading) > PI)
         return true;
@@ -249,7 +437,7 @@ bool travels(const Keys& keys, const xr_vector<Way>& course, const float leg)
         moved += flat(way) / float(sole_points);
         feet += 1.f;
     }
-    return moved > 0.06f * leg * feet;
+    return moved > g_clip->feet_go * leg * feet;
 }
 
 // From the way of a bone to that of the model it carries: they part where the body turns and the bone began aside.
@@ -290,7 +478,7 @@ xr_vector<Way> evened(const xr_vector<Way>& course)
     Going even{{}, end.heading / seconds};
     const Way straight = gone({{0.f, 0.f, 1.f}, even.turn}, seconds);
     const float ahead = straight.place.z, aside = straight.place.x, whole = ahead * ahead + aside * aside;
-    if (whole > 0.2f * seconds * seconds)
+    if (whole > g_clip->even_least * seconds * seconds)
     {
         even.way = {(end.place.x * ahead - end.place.z * aside) / whole, 0.f,
             (end.place.x * aside + end.place.z * ahead) / whole};
@@ -311,10 +499,10 @@ xr_vector<Way> evened(const xr_vector<Way>& course)
 // clips that were made to go round stand a few keys apart.
 bool closes(const Keys& keys, const Way& end, const Fvector& start, const float leg)
 {
+    const ClipRules& rules = *g_clip;
     const u32 spans = keys.count - 1;
     const Fvector step = Fvector().mul(end.place, 1.f / float(spans));
     xr_vector<float> steps(spans);
-    constexpr float most_steps = 6.f;
     u32 open = 0;
     for (u32 joint = 0; joint < keys.joints; ++joint)
     {
@@ -322,10 +510,10 @@ bool closes(const Keys& keys, const Way& end, const Fvector& start, const float 
             steps[span] = Fvector().sub(keys.place(span + 1, joint), keys.place(span, joint)).sub(step).magnitude();
         Fvector back = turned(Fvector().sub(keys.place(0, joint), start), end.heading);
         back.add(start).add(end.place);
-        if (back.distance_to(keys.place(spans, joint)) > std::max(0.01f * leg, most_steps * middle_of(steps)))
+        if (back.distance_to(keys.place(spans, joint)) > std::max(rules.closes_within * leg, rules.closes_steps * middle_of(steps)))
             ++open;
     }
-    return open * 10 <= keys.joints;
+    return open * rules.closes_joints <= keys.joints;
 }
 
 // The floor under each point of the soles, and the lowest of them.
@@ -345,11 +533,11 @@ Floors floors_of(const Keys& keys)
             continue;
         for (u32 key = 0; key < keys.count; ++key)
             heights[key] = keys.sole(key, point).y;
-        // The lowest tenth: a single key that is too low does not move the floor.
-        const auto tenth = heights.begin() + (keys.count - 1) / 10;
-        std::nth_element(heights.begin(), tenth, heights.end());
-        floors.of[point] = *tenth;
-        floors.lowest = std::min(floors.lowest, *tenth);
+        // A single key that is too low does not move the floor.
+        const auto low = heights.begin() + (keys.count - 1) / g_rest->floor_keys;
+        std::nth_element(heights.begin(), low, heights.end());
+        floors.of[point] = *low;
+        floors.lowest = std::min(floors.lowest, *low);
     }
     return floors;
 }
@@ -396,7 +584,7 @@ Track track_of(const Keys& keys, const Floors& floors, const Size& size, const b
     track.wraps = wraps;
     track.found = keys.found;
     for (u32 point = 0; point < track.points; ++point)
-        track.touches[point] = keys.found[point / sole_points] && floors.of[point] - floors.lowest <= 0.05f * size.leg;
+        track.touches[point] = keys.found[point / sole_points] && floors.of[point] - floors.lowest <= g_rest->touches * size.leg;
 
     track.samples.resize(size_t(track.spans) * track.points);
     for (u32 span = 0; span < track.spans; ++span)
@@ -430,7 +618,8 @@ Fvector slide(const Sample& sample, const Going& going) { return Fvector().add(s
 
 bool agrees(const Size& size, const Sample& sample, const Going& going)
 {
-    return flat(slide(sample, going)) < 0.15f * flat(going.over(sample.place)) + 0.05f * size.pace;
+    const RestRules& rules = *g_rest;
+    return flat(slide(sample, going)) < rules.agrees_share * flat(going.over(sample.place)) + rules.agrees_pace * size.pace;
 }
 
 // How much of what is low would stand still on the ground.
@@ -452,24 +641,26 @@ Going voted(const Track& track)
         Going going;
         float votes;
     };
+    const WayRules& rules = *g_way;
+    const float low_from = g_rest->low_from;
     xr_vector<Guess> guesses;
-    const u32 every_guess = 1 + track.spans / 32, every_vote = 1 + track.spans / 96;
+    const u32 every_guess = 1 + track.spans / rules.guesses, every_vote = 1 + track.spans / rules.votes;
     const auto guess = [&](const Going& going, const float share) {
         guesses.push_back({going, share * agreement(track, going, every_vote)});
     };
     // Two points tell a turn as well.
-    const float least_apart = _sqr(0.1f * track.size.leg);
+    const float least_apart = _sqr(rules.points_apart * track.size.leg);
     const auto guess_turn = [&](const Sample& one, const Sample& other) {
         const Fvector apart = Fvector().sub(one.place, other.place), parts = Fvector().sub(one.speed, other.speed);
         const float squared = apart.x * apart.x + apart.z * apart.z;
-        if (one.low < 0.2f || other.low < 0.2f || squared < least_apart)
+        if (one.low < low_from || other.low < low_from || squared < least_apart)
             return;
         const float turn = (parts.z * apart.x - parts.x * apart.z) / squared;
-        if (std::fabs(turn) > 8.f)
+        if (std::fabs(turn) > rules.turns_most)
             return;
         Fvector way = Fvector().average(one.speed, other.speed);
         way.add(Going{{}, turn}.over(Fvector().average(one.place, other.place))).invert();
-        guess({way, turn}, 0.9f);
+        guess({way, turn}, rules.turn_counts);
     };
 
     Fvector mean{};
@@ -489,7 +680,7 @@ Going voted(const Track& track)
         {
             const Sample* const sole = &track.at(span, foot * sole_points);
             for (u32 point = 0; point < sole_points; ++point)
-                if (sole[point].low >= 0.2f)
+                if (sole[point].low >= low_from)
                     guess({Fvector().invert(sole[point].speed), 0.f}, 1.f);
             guess_turn(sole[0], sole[1]);
             guess_turn(sole[0], sole[2]);
@@ -507,7 +698,7 @@ Going voted(const Track& track)
     for (const Guess& one : guesses)
     {
         const float off = flat(Fvector().sub(one.going.way, mean));
-        if (one.votes >= 0.9f * most && off < nearest)
+        if (one.votes >= rules.as_good * most && off < nearest)
         {
             best = &one;
             nearest = off;
@@ -559,12 +750,12 @@ float nearness(const float off, const float reach) { return off < reach ? _sqr(1
 // The guess made exact. A turn that cannot be told from the scatter of the samples is none.
 Going fitted(const Track& track, Going going, const xr_vector<float>& weights)
 {
-    constexpr u32 rounds_with_turn = 5, rounds = 8;
+    const WayRules& rules = *g_way;
     const float pace = track.size.pace;
     xr_vector<float> misses;
     bool turns = true;
-    float reach = 0.25f * flat(going.way) + 0.1f * pace;
-    for (u32 round = 0; round < rounds; ++round)
+    float reach = rules.first_share * flat(going.way) + rules.first_pace * pace;
+    for (u32 round = 0; round < rules.rounds; ++round)
     {
         misses.clear();
         for (size_t i = 0; i < weights.size(); ++i)
@@ -576,8 +767,9 @@ Going fitted(const Track& track, Going going, const xr_vector<float>& weights)
         }
         if (misses.size() < 3)
             return going;
-        const float scatter = std::max(1.48f * middle_of(misses), 0.02f * pace);
-        reach = std::min(4.7f * scatter, 0.4f * flat(going.way) + 0.1f * pace);
+        // (The deviation of a normal scatter by its median, and where Tukey's weight of it ends.)
+        const float scatter = std::max(1.48f * middle_of(misses), rules.scatter_pace * pace);
+        reach = std::min(4.7f * scatter, rules.most_share * flat(going.way) + rules.most_pace * pace);
 
         Sums sums;
         for (size_t i = 0; i < weights.size(); ++i)
@@ -587,10 +779,10 @@ Going fitted(const Track& track, Going going, const xr_vector<float>& weights)
         if (sums.weight() <= 1e-6)
             return going;
         going = sums.going(turns ? sums.turn() : 0.f);
-        if (round + 1 == rounds_with_turn)
+        if (round + 1 == rules.turn_rounds)
         {
             const float doubt = scatter / float(std::sqrt(std::max(sums.lever(), 1e-9)));
-            if (std::fabs(going.turn) > 3.f * doubt && std::fabs(going.turn) * track.seconds() > 3.f * degree)
+            if (std::fabs(going.turn) > rules.turn_doubts * doubt && std::fabs(going.turn) * track.seconds() > rules.turn_least)
                 return going;
             turns = false;
             going = sums.going(0.f);
@@ -648,9 +840,10 @@ void join_slips(const Track& track, const Reading& reading, const u32 foot, xr_v
         steps.push_back({air, flat(way), high});
         farthest = std::max(farthest, steps.back().length);
     }
-    const float least = std::max(0.06f * track.size.leg, track.wraps ? 0.3f * farthest : 0.f);
+    const RestRules& rules = *g_rest;
+    const float least = std::max(rules.slips_way * track.size.leg, track.wraps ? rules.slips_share * farthest : 0.f);
     for (const Step& step : steps)
-        if (step.length < least && step.height < 0.1f * track.size.leg)
+        if (step.length < least && step.height < rules.slips_height * track.size.leg)
             for (u32 i = 0; i < step.air.length; ++i)
                 on[(step.air.from + i) % track.spans] = 1;
 }
@@ -658,6 +851,7 @@ void join_slips(const Track& track, const Reading& reading, const u32 foot, xr_v
 // Finds what rests. It has to come nearer to rest than it then may leave it: a contact does not flicker at the limit.
 void hold(const Track& track, Reading& reading)
 {
+    const RestRules& rules = *g_rest;
     const Size& size = track.size;
     const u32 spans = track.spans;
     reading.held.assign(track.samples.size(), 0);
@@ -681,8 +875,9 @@ void hold(const Track& track, Reading& reading)
                 const Sample& sample = track.at(span, point);
                 const float ground = flat(reading.goings[span].over(sample.place));
                 const float off = slide_at(track, reading, span, point);
-                rests = rests ? sample.above < size.lifts() && off < 0.45f * ground + 0.08f * size.pace :
-                                sample.above < size.comes_down() && off < 0.25f * ground + 0.05f * size.pace;
+                rests = rests ?
+                    sample.above < size.lifts() && off < rules.leaves_share * ground + rules.leaves_pace * size.pace :
+                    sample.above < size.comes_down() && off < rules.comes_share * ground + rules.comes_pace * size.pace;
                 on[span] = rests;
             }
         }
@@ -710,18 +905,19 @@ void hold(const Track& track, Reading& reading)
     }
 }
 
-// Of a sample by its rest: the ends of a contact count by half, a part of them is in the air.
+// Of a sample by its rest: the ends of a contact count less, a part of them is in the air.
 float weight_of(const Track& track, const Reading& reading, const u32 span, const u32 point)
 {
     const auto rests = [&](const s32 at) { return at < 0 || reading.held[size_t(at) * track.points + point]; };
     if (!rests(s32(span)))
         return 0.f;
-    return rests(track.beside(span, -1)) && rests(track.beside(span, 1)) ? 1.f : 0.5f;
+    return rests(track.beside(span, -1)) && rests(track.beside(span, 1)) ? 1.f : g_rest->ends_count;
 }
 
 // Whether the feet can be believed.
 void judge(const Track& track, Reading& reading)
 {
+    const TrustRules& rules = *g_trust;
     const float pace = track.size.pace;
     double weight = 0.0, slips = 0.0, grounds = 0.0;
     std::array<Fvector, most_feet> drifts{};
@@ -744,7 +940,7 @@ void judge(const Track& track, Reading& reading)
     }
     if (weight <= 0.0)
         return;
-    const float ground = std::max(float(std::sqrt(grounds / weight)), 0.1f * pace);
+    const float ground = std::max(float(std::sqrt(grounds / weight)), rules.ground_least * pace);
     reading.slip = float(std::sqrt(slips / weight)) / ground;
 
     float speed = 0.f;
@@ -761,11 +957,11 @@ void judge(const Track& track, Reading& reading)
         longest = std::max(longest, air.length);
     }
     // What does not go round and flies longer than any step is a jump.
-    const float longest_flight = 0.35f * std::sqrt(track.size.leg / 0.9f) * SAMPLE_FPS;
-    const bool jumps = !track.wraps && float(longest) > std::max(longest_flight, 2.f);
+    const float longest_flight = rules.flight * track.size.slower() * SAMPLE_FPS;
+    const bool jumps = !track.wraps && float(longest) > std::max(longest_flight, rules.flight_spans);
     // Under a body that goes a foot rolls and settles as fast in a slow gait as in a quick one.
-    const float rolls = speed < 0.1f * pace ? 0.f : 0.07f * pace;
-    if (reading.slip * ground > 0.25f * ground + rolls)
+    const float rolls = speed < rules.stands * pace ? 0.f : rules.rolls * pace;
+    if (reading.slip * ground > rules.slips * ground + rolls)
         return;
     std::array<u32, most_feet> stands{};
     for (u32 span = 0; span < track.spans; ++span)
@@ -776,10 +972,10 @@ void judge(const Track& track, Reading& reading)
     // A beast that hops along may be carried by its hands between the steps: its feet are heard if each stands long enough.
     bool stand_long = true;
     for (u32 foot = 0; foot < track.feet; ++foot)
-        stand_long = stand_long && (!track.found[foot] || float(stands[foot]) >= 0.3f * float(track.spans));
-    if (!stand_long && (jumps || float(in_air) > (speed > pace ? 0.75f : 0.5f) * float(track.spans)))
+        stand_long = stand_long && (!track.found[foot] || float(stands[foot]) >= rules.each_stands * float(track.spans));
+    if (!stand_long && (jumps || float(in_air) > (speed > pace ? rules.in_air_fast : rules.in_air) * float(track.spans)))
         return;
-    if (speed < 0.1f * pace)
+    if (speed < rules.stands * pace)
     {
         reading.good = true;
         return;
@@ -791,30 +987,31 @@ void judge(const Track& track, Reading& reading)
         if (!track.found[foot])
             continue;
         ++feet;
-        if (float(stands[foot]) < 0.15f * float(track.spans))
+        if (float(stands[foot]) < rules.weak_stands * float(track.spans))
             ++weak;
         if (rested[foot] > 0.f)
             drifts[foot].div(rested[foot]);
         for (u32 other = 0; other < foot; ++other)
         {
             if (rested[foot] > 0.f && rested[other] > 0.f &&
-                flat(Fvector().sub(drifts[foot], drifts[other])) > 0.25f * ground + rolls)
+                flat(Fvector().sub(drifts[foot], drifts[other])) > rules.slips * ground + rolls)
                 return;
         }
     }
     // Of four feet two are enough: many a beast was made with some that never come down.
-    reading.good = track.spans >= 4 && weak * (feet > 2 ? 2 : 4) <= feet;
+    reading.good = track.spans >= rules.least_spans && weak * (feet > 2 ? rules.weak_of_more : rules.weak_of_two) <= feet;
 }
 
 // The feet of a body that goes evenly.
 Reading read_even(const Track& track)
 {
+    const WayRules& rules = *g_way;
     Reading reading;
     xr_vector<float> weights(track.samples.size());
     std::ranges::transform(track.samples, weights.begin(), &Sample::low);
     Going going = fitted(track, voted(track), weights);
     const auto rest = [&] {
-        if (going.turn == 0.f && flat(going.way) < 0.03f * track.size.pace)
+        if (going.turn == 0.f && flat(going.way) < rules.stands_pace * track.size.pace)
             going = {};
         reading.goings.assign(track.spans, going);
         hold(track, reading);
@@ -828,10 +1025,10 @@ Reading read_even(const Track& track)
     rest();
     judge(track, reading);
     // Feet that go back and forth alike do not tell which of the two is the way.
-    if (reading.good && flat(going.way) > 0.1f * track.size.pace)
+    if (reading.good && flat(going.way) > rules.back_pace * track.size.pace)
     {
         const Going other{Fvector().invert(going.way), going.turn};
-        reading.good = agreement(track, other) < 0.8f * agreement(track, going);
+        reading.good = agreement(track, other) < rules.back_agrees * agreement(track, going);
     }
     return reading;
 }
@@ -840,7 +1037,8 @@ Reading read_even(const Track& track)
 // does not mislead: no body changes its speed at once.
 xr_vector<Going> followed(const Track& track, const float turn)
 {
-    const float pace = track.size.pace;
+    const ChangeRules& rules = *g_change;
+    const float pace = track.size.pace, low_from = g_rest->low_from;
     const u32 spans = track.spans;
     struct Found
     {
@@ -859,7 +1057,7 @@ xr_vector<Going> followed(const Track& track, const float turn)
         Found best;
         for (const Sample* const one : low)
         {
-            if (one->low < 0.2f)
+            if (one->low < low_from)
                 continue;
             const Going going{slide(*one, {{}, turn}).invert(), turn};
             float likely = 1.f;
@@ -868,7 +1066,7 @@ xr_vector<Going> followed(const Track& track, const float turn)
                 const float off = flat(Fvector().sub(going.way, *from));
                 if (off > room)
                     continue;
-                likely = 1.f - 0.5f * off / room;
+                likely = 1.f - rules.aside_counts_less * off / room;
             }
             float votes = 0.f;
             for (const Sample* const voter : low)
@@ -889,8 +1087,7 @@ xr_vector<Going> followed(const Track& track, const float turn)
             most = here;
             surest = span;
         }
-    constexpr float enough = 0.5f;
-    if (most.votes < enough)
+    if (most.votes < rules.votes_enough)
         return {};
     found[surest] = most;
     const auto follow = [&](const s32 step, const u32 count) {
@@ -899,8 +1096,8 @@ xr_vector<Going> followed(const Track& track, const float turn)
         for (u32 i = 1; i <= count; ++i)
         {
             const u32 span = u32(track.beside(surest, step * s32(i)));
-            const Found here = look(span, &last, 0.3f * pace * float(std::min(since, 6u)));
-            if (here.votes < enough)
+            const Found here = look(span, &last, rules.gains_pace * pace * float(std::min(since, rules.gains_spans)));
+            if (here.votes < rules.votes_enough)
             {
                 ++since;
                 continue;
@@ -922,11 +1119,11 @@ xr_vector<Going> followed(const Track& track, const float turn)
         if (found[span].votes <= 0.f)
             continue;
         Going going{found[span].way, turn};
-        for (u32 round = 0; round < 2; ++round)
+        for (u32 round = 0; round < rules.rounds; ++round)
         {
-            const float reach = 0.25f * flat(going.way) + 0.08f * pace;
+            const float reach = rules.share * flat(going.way) + rules.pace * pace;
             Sums sums;
-            for (s32 by = -2; by <= 2; ++by)
+            for (s32 by = -rules.spans_beside; by <= rules.spans_beside; ++by)
             {
                 const s32 at = track.beside(span, by);
                 for (u32 point = 0; at >= 0 && point < track.points; ++point)
@@ -934,12 +1131,12 @@ xr_vector<Going> followed(const Track& track, const float turn)
                     const Sample& sample = track.at(u32(at), point);
                     const float counts = nearness(flat(slide(sample, going)), reach);
                     if (sample.low > 0.f && counts > 0.f)
-                        sums.add(sample, sample.low * counts * (1.f - float(std::abs(by)) / 3.f));
+                        sums.add(sample, sample.low * counts * (1.f - float(std::abs(by)) / float(rules.spans_beside + 1)));
                 }
             }
-            if (sums.weight() < 0.1)
+            if (sums.weight() < rules.least_weight)
                 break;
-            going = sums.going(sums.turn(sums.weight() * _sqr(0.15f * track.size.leg), turn));
+            going = sums.going(sums.turn(sums.weight() * _sqr(rules.turn_arm * track.size.leg), turn));
         }
         goings[span] = going;
         sure[span] = 1;
@@ -968,7 +1165,7 @@ xr_vector<Going> followed(const Track& track, const float turn)
             const Going &from = rough[before < 0 ? span : u32(before)], &to = rough[after < 0 ? span : u32(after)];
             goings[span].way = Fvector().add(from.way, to.way).mul(0.25f).mad(rough[span].way, 0.5f);
             goings[span].turn =
-                std::fabs(whole_turn) > 3.f * degree ? 0.25f * (from.turn + to.turn) + 0.5f * rough[span].turn : 0.f;
+                std::fabs(whole_turn) > g_way->turn_least ? 0.25f * (from.turn + to.turn) + 0.5f * rough[span].turn : 0.f;
         }
     }
     return goings;
@@ -1038,33 +1235,36 @@ xr_vector<Way> course_along(const xr_vector<Going>& goings)
 
 Kind kind_of(const Track& track, const xr_vector<Way>& course, const xr_vector<Going>& goings, const Fvector& mean)
 {
+    const KindRules& rules = *g_kinds;
     const Size& size = track.size;
     const u32 spans = track.spans;
     const float turn = std::fabs(course.back().heading);
     if (track.wraps)
     {
         const float speed = flat(mean);
-        if (speed >= 0.1f * size.pace || (speed >= 0.05f * size.pace && turn < 15.f * degree))
+        if (speed >= rules.loop_goes * size.pace ||
+            (speed >= rules.loop_goes_straight * size.pace && turn < rules.loop_straight))
             return Kind::Loop;
-        return turn >= 5.f * degree ? Kind::Turn : Kind::Idle;
+        return turn >= rules.loop_turns ? Kind::Turn : Kind::Idle;
     }
 
     xr_vector<float> speeds(spans);
     std::ranges::transform(goings, speeds.begin(), [](const Going& going) { return flat(going.way); });
     const float fastest = *std::ranges::max_element(speeds), gone_off = flat(course.back().place);
-    if (turn >= 15.f * degree && gone_off < 0.35f * size.leg && fastest < 0.25f * size.pace)
+    if (turn >= rules.turns && gone_off < rules.turns_way * size.leg && fastest < rules.turns_pace * size.pace)
         return Kind::Turn;
-    if (fastest < 0.05f * size.pace || (fastest < 0.1f * size.pace && gone_off < 0.15f * size.leg))
-        return turn >= 5.f * degree ? Kind::Turn : Kind::Idle;
+    if (fastest < rules.stays_pace * size.pace ||
+        (fastest < rules.stays_pace_near * size.pace && gone_off < rules.stays_way * size.leg))
+        return turn >= rules.loop_turns ? Kind::Turn : Kind::Idle;
 
     // Where it is slowest between two pieces that are fast.
-    float before = 0.f, slowest = 0.3f * fastest;
+    float before = 0.f, slowest = rules.pivot_slow * fastest;
     u32 pivot = spans;
     for (u32 span = 0; span < spans; ++span)
     {
         before = std::max(before, speeds[span]);
-        if (before > 0.5f * fastest && speeds[span] < slowest &&
-            *std::max_element(speeds.begin() + span, speeds.end()) > 0.5f * fastest)
+        if (before > rules.pivot_fast * fastest && speeds[span] < slowest &&
+            *std::max_element(speeds.begin() + span, speeds.end()) > rules.pivot_fast * fastest)
         {
             slowest = speeds[span];
             pivot = span;
@@ -1072,14 +1272,14 @@ Kind kind_of(const Track& track, const xr_vector<Way>& course, const xr_vector<G
     }
     if (pivot < spans)
     {
-        const u32 reach = u32(0.3f * SAMPLE_FPS);
+        const u32 reach = u32(rules.pivot_looks * SAMPLE_FPS);
         const Fvector came = Fvector().sub(course[pivot].place, course[pivot - std::min(pivot, reach)].place);
         const Fvector goes = Fvector().sub(course[std::min(pivot + 1 + reach, spans)].place, course[pivot + 1].place);
         if (came.dotproduct(goes) < 0.f)
             return Kind::Pivot;
     }
 
-    const u32 edge = std::min(std::max(spans / 10, 2u), spans);
+    const u32 edge = std::min(std::max(spans / rules.end_share, rules.end_spans), spans);
     const auto mean_of = [edge](const auto first) {
         float sum = 0.f;
         for (u32 i = 0; i < edge; ++i)
@@ -1087,9 +1287,9 @@ Kind kind_of(const Track& track, const xr_vector<Way>& course, const xr_vector<G
         return sum / float(edge);
     };
     const float begins = mean_of(speeds.begin()), ends = mean_of(speeds.end() - edge);
-    if (begins < 0.25f * fastest && ends > 0.7f * fastest)
+    if (begins < rules.end_slow * fastest && ends > rules.end_fast * fastest)
         return Kind::Start;
-    if (begins > 0.7f * fastest && ends < 0.25f * fastest)
+    if (begins > rules.end_fast * fastest && ends < rules.end_slow * fastest)
         return Kind::Stop;
     return Kind::Other;
 }
@@ -1227,8 +1427,9 @@ Gait measure(const Legs& legs, const u32 bone_count, const Clip& clip, const Pos
     if (!(size.leg > 0.01f) || !std::isfinite(size.leg))
         return made;
     size.pace = std::sqrt(9.81f * size.leg);
+    const ClipRules& rules = *g_clip;
     // Who lies, sits on the ground or hangs over it does not stand on his feet, however still they are.
-    if (floors.lowest > 0.2f * size.leg || (!keys.hips.empty() && hips < 0.3f * size.leg))
+    if (floors.lowest > rules.lies_floor * size.leg || (!keys.hips.empty() && hips < rules.lies_hips * size.leg))
         return made;
 
     if (!spans)
@@ -1263,7 +1464,7 @@ Gait measure(const Legs& legs, const u32 bone_count, const Clip& clip, const Pos
     }
     else
     {
-        course = smoothed(course, u32(0.25f * std::sqrt(size.leg / 0.9f) * SAMPLE_FPS + 0.5f));
+        course = smoothed(course, u32(rules.smoothed * size.slower() * SAMPLE_FPS + 0.5f));
         lead_model(course, began);
     }
 
@@ -1280,8 +1481,9 @@ Gait measure(const Legs& legs, const u32 bone_count, const Clip& clip, const Pos
     }
     else
     {
+        const ChangeRules& change = *g_change;
         reading = read_even(track);
-        if (spans >= 8 && (reading.good ? reading.slip > 0.1f : !made.loops))
+        if (spans >= change.least_spans && (reading.good ? reading.slip > change.tried_from : !made.loops))
         {
             Reading other;
             other.goings = followed(track, reading.good ? reading.goings.front().turn : 0.f);
@@ -1290,7 +1492,7 @@ Gait measure(const Legs& legs, const u32 bone_count, const Clip& clip, const Pos
                 hold(track, other);
                 judge(track, other);
             }
-            if (other.good && other.slip < (reading.good ? 0.67f * reading.slip : 0.15f))
+            if (other.good && other.slip < (reading.good ? change.better_by * reading.slip : change.slips_most))
             {
                 reading = std::move(other);
                 changes = true;
@@ -1454,10 +1656,10 @@ void keep_pace(CBlend& blend, const Gait& gait, const float authored, const floa
     if (!blend.playing || blend.stop_at_end || blend.speed <= 0.f || !gait.goes() || authored <= 0.f || seconds <= 0.f)
         return;
     // Who stands, against a wall or at a door, keeps the rate he had: a slower one would freeze him in the middle of a step.
-    if (!(body >= 0.05f))
+    if (!(body >= g_pace->body_goes_from))
         return;
     const float clip = gait.kind == Kind::Loop ? gait.speed() : gait.velocity_at(blend.timeCurrent).magnitude();
     const float wanted = authored * pace(body, authored * clip).rate;
-    blend.speed += (wanted - blend.speed) * springs::share(25.f, seconds);
+    blend.speed += (wanted - blend.speed) * springs::share(g_pace->rate_follows, seconds);
 }
 } // namespace gait

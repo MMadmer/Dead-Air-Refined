@@ -24,6 +24,7 @@
 #include "xrAICore/Navigation/game_graph.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrCDB/xr_area.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <span>
@@ -55,6 +56,37 @@ struct Followed
     xr_map<u16, Told> told;    // by the object, what was said of which generation
 };
 Followed s_followed;
+
+struct Pace
+{
+    u32 people, asked, hour;
+    life::Time leap;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(people, "people", 1);
+        in(asked, "asked", 1);
+        in(leap, "leap", 0, 600'000);
+        leap *= life::minute;
+        in(hour, "hour", 0, 23);
+    }
+};
+const Tuning::Table<Pace> g_seats_pace{"engine_life_pace_seats"};
+
+struct Sight
+{
+    float chest, at_hand, beside, far_away, half_of_view;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(chest, "chest");
+        in(at_hand, "at_hand", EPS);
+        in(beside, "beside");
+        in(far_away, "far_away");
+        in(half_of_view, "half_of_view", -1.f, 1.f);
+    }
+};
+const Tuning::Table<Sight> g_sight{"engine_life_unseen"};
 
 void follow(const LifeView::World& world)
 {
@@ -192,15 +224,15 @@ int settled_for(const u16 object, const u16 terrain)
 // Whether the player could see somebody who stands there: near enough, before the camera or beside it, no wall between.
 bool in_view(const Fvector& feet)
 {
-    constexpr float chest = 1.2f, beside = 5.f, far_away = 200.f, half_of_view = 0.5f;
     Fvector to = feet;
-    to.y += chest;
+    to.y += g_sight->chest;
     to.sub(Device.vCameraPosition);
     const float distance = to.magnitude();
-    if (distance < 1.f)
+    if (distance < g_sight->at_hand)
         return true;
     to.div(distance);
-    if (distance > far_away || (distance > beside && to.dotproduct(Device.vCameraDirection) < half_of_view))
+    if (distance > g_sight->far_away ||
+        (distance > g_sight->beside && to.dotproduct(Device.vCameraDirection) < g_sight->half_of_view))
         return false;
     return !Level().ObjectSpace.RayTest(Device.vCameraPosition, to, distance, collide::rqtStatic, nullptr, nullptr);
 }
@@ -243,7 +275,7 @@ u8 occupation(const Person& person, const u32 seat, const JobClass job)
     if (person.activity < all.size() && goes_with(all[person.activity], kind, job))
         return person.activity;
     const life::Time now = LifeView::Moment();
-    const u32 hour = now == life::never ? 12 : life::hour_of(now);
+    const u32 hour = now == life::never ? g_seats_pace->hour : life::hour_of(now);
     for (const bool by_seat : {true, false})
         for (size_t i = 0; i < all.size() && i < life::none8; ++i)
         {
@@ -302,13 +334,12 @@ void LifeTurns::Day(const LifeView::World& world, const Spent spent)
     using namespace LifeDay;
     follow(world);
 
-    constexpr life::Time leap = 30 * life::minute;
     const life::Time now = LifeView::Moment();
-    if (now != life::never && s_followed.moment != life::never && now > s_followed.moment + leap)
+    if (now != life::never && s_followed.moment != life::never && now > s_followed.moment + g_seats_pace->leap)
         LifeLua::Do("dead_air_x64_life_day.leapt");
     s_followed.moment = now;
 
-    constexpr u32 rows = 512, most = 2;
+    const u32 rows = g_seats_pace->people, most = g_seats_pace->asked;
     const xr_vector<life::Person>& people = world.state->people;
     u32 asked = 0;
     for (u32 i = 0; i < std::min(rows, u32(people.size())) && asked < most && !spent(); ++i)

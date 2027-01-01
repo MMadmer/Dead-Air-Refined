@@ -1,0 +1,90 @@
+; How a body on its feet goes: the player's and everybody else's. What one of them has of its own, its section says.
+
+[engine_on_feet]
+mass = 70                     ; kilograms, until its owner says
+speed = 5                     ; metres a second at most, until its owner says
+jump = 6                      ; metres a second upwards, until its owner says
+keeps_apart = 0.1             ; metres the player keeps from the others, until their sections say
+trunk = 0.833333333           ; the width of the trunk and the head, of that of the foot
+still = 0.0001, 0.001         ; metres, and metres a second of change, that it may get on by in a step on the average to come to rest
+asleep = 0.01                 ; metres a second at most, of one that may rest among free bodies as one of them
+blow_steps = 30               ; steps of the world a blow carries it for
+trembles = 0.05, 0.5          ; the turn, of 1, and the change of the strength of the player's will that count for nothing
+slippery = materials\earth_slide ; the ground on which the player finds no hold
+least_blow = 1                ; metres a second, that is more than a touch
+
+; The ground by the cosine of its slope.
+[engine_on_feet_slopes]
+climbs = 0.56                 ; the steepest it goes up
+firm = 0.707106781            ; the steepest it stands on without sliding, and what lies on top of a step: 45 degrees
+lands = 0.353553391           ; the steepest that ends a fall
+jumps = 0.5                   ; the steepest the player jumps from
+wall = 0.05                   ; what leans back by no more is a wall, and the frame of a door does not hold by friction
+
+; The push of its legs and the will of its owner.
+[engine_on_feet_going]
+pull = 25                     ; metres a second every second, by its own legs
+loose_pull = 1.5              ; times that, where nothing good is under them
+ladder_pull = 2               ; times that, on a ladder
+climb_pull = 4                ; times that, before rising ground: its weight does not draw one who goes up or across it
+rising = 0.05                 ; metres, the ground before it rises by more: it would step over that
+rising_ahead = 0.4            ; metres ahead it looks for that
+rising_foot = 0.5, 0.7        ; radii of its foot besides, along its way and across it
+side_brake = 500              ; N by the speed beside its way
+down_pull = 50                ; metres a second every second, for one who has stepped over an edge
+least_will = 0.1              ; a weaker will is none
+into_surface = 0.2            ; of the will left along the surface it clings to, under which it is led into it and goes the way it looks
+most_change = 5               ; metres a second in one step
+player_lift = 4000            ; N upwards at most, for the player once he flies
+falls_way = 0.5               ; metres from where it has lost the ground ...
+falls_height = 0.1            ; ... and metres of height, before it is said to fall
+thrown = 10                   ; times its push along its way in a step, the speed a blow may carry it on with
+
+[engine_on_feet_steps]
+highest = 0.8                 ; metres, onto the level
+highest_loose = 0.4           ; metres, onto what lies about
+room = 1.5                    ; metres less the width of its foot: no higher than where its body begins
+shown_climb = 3               ; metres a second at least, with which it is seen to go up a step
+over_edge = 0.02              ; metres over an edge at least, however slow it goes
+over_edge_share = 0.05        ; of the way over an edge: less is sliding along it
+behind_edge = 0.15            ; metres behind the edge it looks for a floor
+over_highest = 1.4            ; metres it gets over at the end of a ladder: what is higher is a ledge to climb onto
+over_drop = 0.5               ; metres the floor there may lie lower
+over_looks = 0.1              ; metres of height between two looks for that way
+
+[engine_on_feet_jump]
+run_up = 1.2                  ; times his speed over the ground, the player jumps on with
+will = 0.2                    ; metres a second his will adds
+off_ladder = 3                ; metres a second, off a ladder
+helped_way = 0.3              ; metres from where it has jumped that its will helps it along
+pull = 1000                   ; N it is helped along with
+brake = 3000                  ; N it is held back with by a will against its way
+player_share = 10             ; of both there is for the player in the air, by his air control
+
+; What it stands at.
+[engine_on_feet_contacts]
+bearing_mass = 4              ; of its own masses, a free body has at least that bears it
+head_edge = 0.02              ; metres under the ball of its head, where a contact is one of the head
+parted = 1                    ; metres a second away from a free body, that the two are no longer together with
+standing_grip = 4             ; times the friction, for one who wants to stay
+fall_grip = 0.5               ; of the friction of a wall, a fall that is pressed against it is braked with
+looks_over = 0.5              ; metres over its foot, from where it looks what it stands on
+looks_under = 0.5             ; metres under its foot, as deep as it looks
+looks_again = 0.1             ; metres it has to go before it looks again
+
+; The distance the player keeps to the others: they stay out of a cylinder about him by a ball about their middle.
+[engine_on_feet_apart]
+ball_radius = 2               ; radii of the foot
+ball_height = 2.5             ; radii of the foot over its middle
+push_out = 0.375              ; of the depth, in one step
+accepted = 0.05               ; metres of depth one may be in it when the distance changes
+unfelt = 0.01                 ; metres of depth, by one that rests
+
+; Over walls and along ceilings.
+[engine_on_feet_cling]
+patience = 0.2                ; seconds without a surface, before it turns to fall on its feet
+turns = 10                    ; radians a second
+under_foot = 0.25             ; what the surface under its foot is worth, against the 1 of one across its way
+feels_with = 0.5              ; of the radius of its foot, the ball it feels for a surface with
+feels_under = 2               ; radii of its foot it feels under it
+feels_back = 3                ; radii of its foot it feels back from there, past an edge

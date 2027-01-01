@@ -6,30 +6,44 @@
 
 #include "xrInterface/Stage/UIDialogHolder.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
+#include "xrCore/Tuning.h"
 #include "xrUICore/Static/UIPadGlyph.h"
 #include "xrUICore/Static/UIShape.h"
 
 namespace
 {
-constexpr float Sign = 20.f, Between = 3.f, Gap = 18.f, Edge = 11.f;
+struct StripLook
+{
+    float sign, between, gap, edge, shade;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(sign, "sign");
+        in(between, "between");
+        in(gap, "gap");
+        in(edge, "edge");
+        in(shade, "shade");
+    }
+};
+const Tuning::Table<StripLook> g_strip{"engine_hint_strip"};
 
 float width_of(const SHint& hint)
 {
-    const float kx = UI().get_current_kx();
-    return UIPadGlyph::HintWidth(hint.key, StringTable().translate(hint.words).c_str(), Sign) +
-        (hint.with ? UIPadGlyph::Width(hint.with, Sign) + Between * kx : 0.f);
+    const float kx = UI().get_current_kx(), sign = g_strip->sign;
+    return UIPadGlyph::HintWidth(hint.key, StringTable().translate(hint.words).c_str(), sign) +
+        (hint.with ? UIPadGlyph::Width(hint.with, sign) + g_strip->between * kx : 0.f);
 }
 
 float draw(const SHint& hint, Fvector2 at)
 {
-    const float from = at.x, kx = UI().get_current_kx();
+    const float from = at.x, kx = UI().get_current_kx(), sign = g_strip->sign;
     if (hint.with)
     {
-        const float first = UIPadGlyph::Width(hint.key, Sign);
-        UIPadGlyph::Draw(hint.key, {at.x + first * 0.5f, at.y}, Sign);
-        at.x += first + Between * kx;
+        const float first = UIPadGlyph::Width(hint.key, sign);
+        UIPadGlyph::Draw(hint.key, {at.x + first * 0.5f, at.y}, sign);
+        at.x += first + g_strip->between * kx;
     }
-    at.x += UIPadGlyph::DrawHint(hint.with ? hint.with : hint.key, StringTable().translate(hint.words).c_str(), at, Sign);
+    at.x += UIPadGlyph::DrawHint(hint.with ? hint.with : hint.key, StringTable().translate(hint.words).c_str(), at, sign);
     return at.x - from;
 }
 } // namespace
@@ -43,28 +57,28 @@ void CUIHintStrip::Show(xr_vector<SHint>&& hints)
 float CUIHintStrip::Length() const
 {
     const float kx = UI().get_current_kx();
-    float length = Edge * 2.f * kx;
+    float length = g_strip->edge * 2.f * kx;
     for (const SHint& hint : m_hints)
-        length += width_of(hint) + (&hint != &m_hints.back() ? Gap * kx : 0.f);
+        length += width_of(hint) + (&hint != &m_hints.back() ? g_strip->gap * kx : 0.f);
     return length;
 }
 
 template <class Visit>
 void CUIHintStrip::Each(Visit&& visit) const
 {
-    const float kx = UI().get_current_kx();
+    const float kx = UI().get_current_kx(), edge = g_strip->edge, gap = g_strip->gap;
     float right = 0.f;
     for (const SHint& hint : m_hints)
-        right += hint.left ? 0.f : width_of(hint) + Gap * kx;
+        right += hint.left ? 0.f : width_of(hint) + gap * kx;
 
-    float left = Edge * kx;
-    float rest = GetWidth() - Edge * kx - right + Gap * kx;
+    float left = edge * kx;
+    float rest = GetWidth() - edge * kx - right + gap * kx;
     for (const SHint& hint : m_hints)
     {
         float& at = hint.left ? left : rest;
         const float width = width_of(hint);
         visit(hint, at, width);
-        at += width + Gap * kx;
+        at += width + gap * kx;
     }
 }
 
@@ -78,7 +92,7 @@ void CUIHintStrip::Draw()
     // The words lie on nothing; a soft shade under each end of the strip keeps them readable over a bright scene.
     if (const SUIShapeSkin* const shade = UITheme::Skin("hint_shade"))
     {
-        constexpr float around = 6.f;
+        const float around = g_strip->shade;
         const float kx = UI().get_current_kx();
         for (const bool left : {true, false})
         {
@@ -88,7 +102,7 @@ void CUIHintStrip::Draw()
                 if (hint.left == left)
                     span.set(std::min(span.x, at), std::max(span.y, at + width));
             });
-            const float middle = (rect.lt.y + rect.rb.y) * 0.5f, half = Sign * 0.5f + around;
+            const float middle = (rect.lt.y + rect.rb.y) * 0.5f, half = g_strip->sign * 0.5f + around;
             if (span.x < span.y)
                 UIShape::Draw(Frect().set(rect.lt.x + span.x - around * kx, middle - half, rect.lt.x + span.y + around * kx, middle + half),
                     shade->looks[SUIShapeSkin::Normal]);

@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Inventory/UIBenchPicture.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Items/UIItemPicture.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/Static/UIShape.h"
@@ -11,9 +12,20 @@
 
 namespace
 {
-// The panel of the points: where the middle of the large picture was, and half of the lamp whose corner a point is.
-constexpr Fvector2 bench_panel_middle{169.f, 214.f};
-constexpr float bench_panel_lamp = 7.f;
+struct BenchPictureLook
+{
+    // The panel of the points: where the middle of the large picture was, and half of the lamp whose corner a point is.
+    Fvector2 panel_middle;
+    float panel_lamp;
+    Fvector2 within;
+    void Read(const Tuning::Section& in)
+    {
+        in(panel_middle, "panel_middle");
+        in(panel_lamp, "panel_lamp");
+        in(within, "within", 0.f, 1.f);
+    }
+};
+const Tuning::Table<BenchPictureLook> g_bench_picture_look{"engine_bench_picture"};
 } // namespace
 
 void CUIBenchPicture::Init(CUIXml& xml, pcstr path, int index, pcstr pictures)
@@ -88,10 +100,11 @@ Fvector2 CUIBenchPicture::At(const Fvector2& point) const
 {
     const Frect place = Place();
     const Frect& room = AbsoluteRect();
-    const auto share = [](float at, float middle, float span)
-    { return span > 0.f ? clampr((at + bench_panel_lamp - middle) / span + .5f, .03f, .97f) : .5f; };
-    return {place.lt.x - room.lt.x + place.width() * share(point.x, bench_panel_middle.x, m_span.x),
-        place.lt.y - room.lt.y + place.height() * share(point.y, bench_panel_middle.y, m_span.y)};
+    const BenchPictureLook& tuned = *g_bench_picture_look;
+    const auto share = [&tuned](float at, float middle, float span)
+    { return span > 0.f ? clampr((at + tuned.panel_lamp - middle) / span + .5f, tuned.within.x, tuned.within.y) : .5f; };
+    return {place.lt.x - room.lt.x + place.width() * share(point.x, tuned.panel_middle.x, m_span.x),
+        place.lt.y - room.lt.y + place.height() * share(point.y, tuned.panel_middle.y, m_span.y)};
 }
 
 void CUIBenchPicture::Draw()

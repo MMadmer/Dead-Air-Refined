@@ -85,7 +85,7 @@ bool CSoundRender_Source::load(pcstr name, SoundCatalog& catalog)
         m_examined.store(Yes, std::memory_order_release);
     }
 
-    if (m_header.max_ai_distance >= .1f && m_header.max_distance >= .1f)
+    if (m_header.max_ai_distance >= g_sound_reach->least && m_header.max_distance >= g_sound_reach->least)
         return true;
     Msg("! SOUND: %s cannot be played: it is heard no farther than %.2f m", path, m_header.max_distance);
     return false;

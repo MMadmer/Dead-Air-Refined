@@ -1,0 +1,47 @@
+; The old cars: their doors, their seats and what breaks on them. How they drive is in vehicles.ltx.
+
+; The first four stand for what the user data of a model does not say.
+[engine_car]
+exhaust = vehiclefx\exhaust_1 ; the particles at its exhaust pipes (exhaust_particles)
+doors_push = 2                ; how hard its doors open (open_torque_factor)
+explodes_after = 120          ; seconds it burns before it explodes (time_to_explosion)
+camera_height = 0.75          ; of its box, the eyes of who drives it: where the windows of a cabin are (camera_pos)
+; The same for all of them.
+wheel_health = 100 ; of a wheel damage_items does not name
+door_health = 100  ; of a door it does not name
+weighs = 0.5       ; of its weight while it moves
+motion = idle      ; the motion of its model
+
+[engine_car_seat]
+door_reach = 3               ; metres: so far a door is in reach of a hand
+hands = steering_idle        ; the motions of who drives: steering_idle_<the kind of the car>_0 and on while he sits, _ls and _rs as he steers
+hands_motions = 3            ; of them while he sits
+first_eye = car_firsteye_cam ; the section of the view from his eyes
+look_at = car_look_cam       ; from behind the car
+free_look = car_free_cam     ; round it
+
+[engine_car_doors]
+thrown_open = 20  ; the power of a blow that throws all of them open
+not_opened = 0.25 ; of what the joint of a door that opens to the one side lets it, it stays short of
+ends_within = 2   ; degrees before the ends of its joint at which one that opens to the other side is open or shut
+push = 10         ; times its moment, so that it gets going
+speed = 180       ; degrees a second
+pushed_for = 1000 ; milliseconds with all of that force, then it is only held open
+held_open = 5     ; times weaker then
+beside = 2        ; times nearer to the middle of the car than the door itself, who stands in an opening door
+way_out = 3       ; half thicknesses of a door from it, where who gets out stands
+
+; A joint that is broken: how many times softer its spring gets, and how many times more it damps.
+[engine_car_breakage]
+axis_off = 0.1        ; of a turn of its axis along every other, so that the door or the wheel hangs awry
+door_pushed = 10      ; times weaker than it opens, the push that breaks an opening door off
+door_joint = 30, 8    ; the joint of a door that is broken
+door_axis = 20, 8     ; the same for its hinge
+door_bent = 45        ; degrees less it opens
+wheel_damaged = 20, 4 ; the joint of a wheel that is damaged
+wheel_broken = 30, 8  ; the same once it is broken
+
+; A car that looks for who it shoots at (visual_memory_definition).
+[engine_car_sight]
+looks_every = 100 ; milliseconds between two looks round
+from = 0.1        ; metres before the eye, where its sight begins

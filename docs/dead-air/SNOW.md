@@ -528,7 +528,7 @@ target cannot be read while written). Per pixel:
   faces in the thaw, water-logged in hollows late in the thaw, roadside dirt and litter under trees, fresh snow
   brighter while it falls; **under trees** the class's colour and its darker sky term act by what the crowns keep of
   their leaves today, one constant of the frame (`crown_shade` in `da_snow.cpp`: the leaves out and still hanging over
-  the level's trees, by the area of their crowns, a third at least; under bare crowns the class at full strength drew
+  the level's trees, by the area of their crowns, a third at least, `bare_crown` of `configs\engine\snow_drawn.ltx`; under bare crowns the class at full strength drew
   dark squares on the snow round every lone tree); **prints** at 0.8 of the snow's albedo (the trod map: compacted, never dark grey -
   the floor of a print is never thinner than the compacted residual); **roads**: compacted white-grey
   snow with the wheel tracks of a lane each way, 1.0 m and 2.6 m in from either edge (`$user$da_snow_road`),

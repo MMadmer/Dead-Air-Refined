@@ -1,0 +1,91 @@
+; What the gamepad gives to the hands and to the eye: its motors (0 to 1), its triggers and its light.
+
+; How hard a weapon kicks, 0 to 1, by the recoil of a shot: a pistol about a third, a battle rifle near one.
+[engine_gamepad_kick]
+of_any = 0.2                  ; of any shot
+of_degree = 0.25              ; for each degree of the recoil
+limits = 0.25, 1              ; at least, at most
+
+; The triggers: from where they resist (0 to 9 of their way) and how strongly (1 to 8). What gives way, as the trigger of a
+; weapon breaks, begins at 2 at least and ends at 8 at most.
+[engine_gamepad_triggers]
+aim_from = 3                  ; of its way: the trigger that aims
+aim_strength = 2              ; of 8
+knife_from = 2                ; of its way: with a knife
+knife_strength = 2            ; of 8
+empty = 2, 4                  ; from, to: a dry click
+empty_strength = 1            ; of 8
+shot = 2, 5                   ; from, to
+burst_from = 3                ; of its way: while an automatic fires
+strength = 2                  ; of 8, of a shot
+strength_of_kick = 5          ; more for the kick
+strength_limits = 2, 7        ; at least, at most
+burst_rate = 10               ; strokes a second, of a weapon that does not say how fast it fires
+burst_rate_limits = 4, 30     ; strokes a second, at least and at most
+
+[engine_gamepad_shot]
+heavy = 0.8                   ; of the kick
+light = 0.45                  ; of the kick
+triggers = 0.6                ; of the kick
+of_interval = 0.7             ; of the time to the next shot it lasts
+seconds = 0.07, 0.16          ; at least, at most
+seconds_of_kick = 0.05        ; more for the kick
+burst_goes_on = 1.5           ; intervals after a shot the trigger still shakes
+burst_least = 0.12            ; seconds of it at least
+
+[engine_gamepad_knife]
+heavy = 0.1                   ; of the heavy motor, of any blow
+heavy_of_blow = 0.25          ; more for the whole strength of a blow
+light = 0.15                  ; of the light motor
+seconds = 0.09                ; seconds
+
+[engine_gamepad_explosion]
+least_radius = 1              ; metres
+felt_within = 5               ; radii
+least = 0.05                  ; of the strength at its middle
+light = 0.6                   ; of the square of the strength
+seconds = 0.15                ; seconds, of the faintest
+seconds_of_strength = 0.45    ; seconds more, for the whole strength
+
+[engine_gamepad_landing]
+from = 4                      ; m/s of the fall
+whole_over = 10               ; m/s more: as hard as it gets
+heavy = 0.15                  ; of the heavy motor, of the softest
+heavy_of_fall = 0.75          ; more for the hardest
+light_of_fall = 0.4           ; of the light motor, for the hardest
+seconds = 0.08                ; seconds, of the softest
+seconds_of_fall = 0.15        ; seconds more, for the hardest
+
+; A hit: the light motor by the damage, the heavy one by the push.
+[engine_gamepad_hit]
+dose = 0.08                   ; of the light motor: the ticking of the dosimeter
+dose_seconds = 0.15           ; seconds of one tick
+of_damage = 10                ; times the damage, for the light motor
+faint = 0.01                  ; of damage: below it
+of_faint = 100                ; times the faint one
+strong_push = 0.1             ; from this push on the heavy motor gets a part of it
+push_part = 5                 ; one of so many
+whole_push = 0.1              ; of the heavy motor, for a push of 1 and more
+
+; A blast shakes on in strokes that run into each other.
+[engine_gamepad_blast]
+every = 0.2                   ; seconds from stroke to stroke
+stroke = 0.3                  ; seconds
+
+; The light of the gamepad.
+[engine_gamepad_light]
+rest = 120, 116, 108          ; red, green, blue, of 255: in full health
+hurt = 200, 110, 20           ; at half of the health
+dying = 200, 10, 0            ; with no health left
+radiation = 70, 150, 10       ; with a dosimeter on him
+psy = 60, 40, 190             ; under a psy harm
+seen_from = 0.05              ; of radiation and of psy harm
+radiation_whole = 2           ; the share of its colour for a radiation of 1: with 2, half of that gives all of it
+radiation_glow = 0.5, 0.3     ; of the colour, and how far it goes up and down from there
+radiation_pace = 3            ; radians a second
+psy_glow = 0.6, 0.4           ; the same of this one
+psy_pace = 5                  ; radians a second
+heart_from = 0.3              ; of the health: under it the light beats
+heart_pace = 9, 4             ; radians a second, of the dying and of who has as much health as that
+heart_dims = 0.35, 0.35       ; of the colour that is gone with the beat, and how far up and down from there
+every = 0.05                  ; seconds between two colours: over Bluetooth the queue for them is short

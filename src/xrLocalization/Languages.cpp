@@ -7,6 +7,7 @@
 #include "StringTable.h"
 #include "TextFiles.h"
 
+#include "xrCore/Tuning.h"
 #include "xrNet/Text.h"
 
 #include <algorithm>
@@ -16,38 +17,52 @@ namespace
 {
 using Localization::Keyboard, Localization::Language;
 
+// The letters of the keyboards are not ASCII, which the files of configs\engine are written in.
 constexpr std::u32string_view kLatinKeys = U"1234567890-_ qwertyuiop., asdfghjkl'!? zxcvbnm()+/:";
 constexpr std::u32string_view kRussianKeys = U"1234567890-_ "
     U"\u0439\u0446\u0443\u043A\u0435\u043D\u0433\u0448\u0449\u0437\u0445\u044A "
     U"\u0444\u044B\u0432\u0430\u043F\u0440\u043E\u043B\u0434\u0436\u044D\u0451 "
     U"\u044F\u0447\u0441\u043C\u0438\u0442\u044C\u0431\u044E.,!";
 
+constexpr std::pair<std::string_view, std::u32string_view> kKeyboards[] = {{"eng", kLatinKeys}, {"rus", kRussianKeys}};
+
 struct Known
 {
-    std::string_view folder, code;
-    CodePage page;
-    std::string_view base;
-    std::u32string_view keyboard{};
+    xr_string folder, code, base;
+    CodePage page{CodePage::Cyrillic};
 };
-// The languages of the game itself first, then the folders the translations and the mods of the series have used: they have
-// no description of their own.
-constexpr size_t kOfTheGame = 2, kNative = 1;
-constexpr Known kKnown[] = {
-    {"eng", "en", CodePage::Cyrillic, "rus", kLatinKeys},
-    {"rus", "ru", CodePage::Cyrillic, "eng", kRussianKeys},
-    {"ru", "ru", CodePage::Cyrillic, "rus"},
-    {"ukr", "uk", CodePage::Cyrillic, "rus"},
-    {"bel", "be", CodePage::Cyrillic, "rus"},
-    {"pol", "pl", CodePage::CentralEuropean, "eng"},
-    {"cze", "cs", CodePage::CentralEuropean, "eng"},
-    {"hun", "hu", CodePage::CentralEuropean, "eng"},
-    {"ger", "de", CodePage::Western, "eng"},
-    {"deu", "de", CodePage::Western, "eng"},
-    {"fra", "fr", CodePage::Western, "eng"},
-    {"ita", "it", CodePage::Western, "eng"},
-    {"spa", "es", CodePage::Western, "eng"},
-    {"por", "pt", CodePage::Western, "eng"},
+
+struct KnownLanguages
+{
+    xr_vector<xr_string> of_the_game, not_languages;
+    xr_string native;
+    u32 offered_from;
+    xr_vector<Known> rows; // the folders that are known without a description
+
+    void Read(const Tuning::Section& in)
+    {
+        in(of_the_game, "of_the_game");
+        in(native, "native");
+        in(not_languages, "not_languages");
+        in(offered_from, "offered_from");
+        in.beside("engine_known_languages").each<std::array<xr_string, 3>>([&](const pcstr folder, const std::array<xr_string, 3>& row)
+        {
+            rows.push_back({folder, row[0], row[2], Localization::page_named(row[1]).value_or(CodePage::Cyrillic)});
+        });
+    }
+
+    bool Knows(const std::string_view folder) const { return std::ranges::contains(rows, folder, &Known::folder); }
 };
+const Tuning::Table<KnownLanguages> g_known{"engine_languages"};
+
+// The font whose pictures tell the page of a translation.
+struct TellingFont
+{
+    shared_str section;
+
+    void Read(const Tuning::Section& in) { in(section, "letterica18"); }
+};
+const Tuning::Table<TellingFont> g_telling_font{"engine_game_fonts"};
 
 xr_vector<Language> s_languages;
 Language s_current;
@@ -99,14 +114,17 @@ Language known(const std::string_view folder)
 {
     Language language;
     language.folder = folder;
-    language.base = kKnown[0].folder;
-    if (const auto it = std::ranges::find(kKnown, folder, &Known::folder); it != std::end(kKnown))
+    if (!g_known->of_the_game.empty())
+        language.base = g_known->of_the_game.front();
+    if (const auto it = std::ranges::find(g_known->rows, folder, &Known::folder); it != g_known->rows.end())
     {
         language.code = it->code;
         language.page = it->page;
         language.base = it->base;
-        language.keyboard = keyboard_of(it->keyboard).value_or(Keyboard{});
     }
+    for (const auto& [of, keys] : kKeyboards)
+        if (of == folder)
+            language.keyboard = keyboard_of(keys).value_or(Keyboard{});
     language.font_prefix = suffix_of(language.page);
     return language;
 }
@@ -265,7 +283,7 @@ public:
 // of Unicode: its texts are UTF-8 then.
 bool has_fonts_of_unicode(const xr_string& prefix)
 {
-    constexpr pcstr section = "ui_font_letterica18_russian";
+    const pcstr section = g_telling_font->section.c_str();
     if (!pSettings->section_exist(section) || !pSettings->line_exist(section, "texture"))
         return false;
     const pcstr picture = pSettings->r_string(section, pSettings->line_exist(section, "texture1600") ? "texture1600" : "texture");
@@ -291,7 +309,7 @@ namespace Localization
 const Language& current() { return s_current; }
 const xr_vector<Language>& languages() { return s_languages; }
 const xr_vector<xr_string>& order() { return s_order; }
-std::string_view native() { return kKnown[kNative].folder; }
+std::string_view native() { return g_known->native; }
 
 Language language(const std::string_view folder)
 {
@@ -311,8 +329,8 @@ xr_vector<xr_string> order(const std::string_view folder)
         }
     };
     follow(xr_string(folder));
-    for (size_t own = 0; own < kOfTheGame; ++own)
-        follow(xr_string(kKnown[own].folder));
+    for (const xr_string& own : g_known->of_the_game)
+        follow(own);
     for (const Language& other : s_languages)
         follow(other.folder);
     return found;
@@ -361,12 +379,11 @@ void find_languages()
         const std::string_view folder = std::string_view(entry).substr(0, xr_strlen(entry) - 1); // it ends with a separator
         // One with nothing but the engine's own strings was made by the game.
         const FS_FileSet files = text_files(folder);
-        if (folder == "map_desc" ||
-            std::ranges::all_of(files, is_engine_file))
+        if (std::ranges::contains(g_known->not_languages, folder) || std::ranges::all_of(files, is_engine_file))
             continue;
 
         Language& found = s_languages.emplace_back(known(folder));
-        if (!std::ranges::contains(kKnown, folder, &Known::folder))
+        if (!g_known->Knows(folder))
         {
             found.page = page_of_files(folder).value_or(found.page);
             found.font_prefix = suffix_of(found.page);
@@ -376,7 +393,7 @@ void find_languages()
     }
     FS.file_list_close(folders);
     for (size_t i = 0; i < sizes.size(); ++i)
-        s_languages[i].offered = s_languages[i].described || sizes[i] * 2 >= std::ranges::max(sizes);
+        s_languages[i].offered = s_languages[i].described || sizes[i] * g_known->offered_from >= std::ranges::max(sizes);
     for (Language& found : s_languages)
         Description(found).CheckBase();
 }

@@ -10,10 +10,23 @@
 
 namespace
 {
-constexpr float ball_radius = 2.f, ball_height = 2.5f; // by the radius of a character; the height is over the middle of his foot
-constexpr float push_out = 0.375f; // of the depth, in one step
-constexpr float accepted_depth = 0.05f;
-constexpr float unfelt_depth = 0.01f; // by one that rests
+// configs\engine\on_feet.ltx
+struct OnFeetApart
+{
+    float ball_radius, ball_height; // radii of the foot
+    float push_out, accepted, unfelt;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(ball_radius, "ball_radius", 0.f);
+        in(ball_height, "ball_height", 0.f);
+        in(push_out, "push_out", 0.f, 1.f);
+        in(accepted, "accepted", 0.f);
+        in(unfelt, "unfelt", 0.f);
+    }
+};
+const Tuning::Table<OnFeetApart> g_on_feet_apart{"engine_on_feet_apart"};
+
 constexpr u32 aside_passes = 4;
 } // namespace
 
@@ -30,8 +43,9 @@ float CPHCharacter::RestrictorDepth(
     if (u32(type) >= std::size(m_restrictors) || m_contacts.rules.ghost || other.m_contacts.rules.ghost)
         return 0.f;
     const Fvector from = Fvector().sub(m_center, other.m_center).sub(gone);
-    const float ball = ball_radius * other.m_radius;
-    const float over = ball_height * other.m_radius - m_frame.height(from); // of the ball over the middle of his foot
+    const float ball = g_on_feet_apart->ball_radius * other.m_radius;
+    // Of the ball over the middle of his foot.
+    const float over = g_on_feet_apart->ball_height * other.m_radius - m_frame.height(from);
     const float beyond = std::max({0.f, -over, over - m_height});
     if (beyond >= ball)
         return 0.f;
@@ -58,7 +72,7 @@ void CPHCharacter::KeepApart()
             ChooseRestrictionType(rtStalker, *other);
         const float depth = RestrictorDepth(other->m_restriction, *other, away);
         const bool wakes = !m_active || (other->m_actor_movable && !other->m_active);
-        if (depth <= (wakes ? unfelt_depth : 0.f))
+        if (depth <= (wakes ? g_on_feet_apart->unfelt : 0.f))
             continue;
 
         // One that does not give way to him is a wall.
@@ -66,7 +80,8 @@ void CPHCharacter::KeepApart()
         const float comes =
             std::max(0.f, Fvector().sub(other->m_frame.velocity, m_frame.velocity).dotproduct(away));
         const auto give_way = [&](CPHCharacter& one, float share) {
-            one.GiveWay(Fvector().mul(away, comes * share), Fvector().mul(away, depth * push_out * share));
+            one.GiveWay(
+                Fvector().mul(away, comes * share), Fvector().mul(away, depth * g_on_feet_apart->push_out * share));
         };
         give_way(*this, own_share);
         if (other->m_actor_movable)
@@ -132,13 +147,13 @@ bool CPHCharacter::UpdateRestrictionType(CPHCharacter* ach)
     for (u32 pass = 0; pass < aside_passes; ++pass)
     {
         const float deep = depth();
-        if (deep < accepted_depth)
+        if (deep < g_on_feet_apart->accepted)
             break;
         StepAside(Fvector().mul(away, -deep * share));
         if (const float left = depth(); left > 0.f)
             ach->StepAside(Fvector().mul(away, left));
     }
-    if (depth() < accepted_depth)
+    if (depth() < g_on_feet_apart->accepted)
     {
         m_restriction = m_new_restriction;
         return true;

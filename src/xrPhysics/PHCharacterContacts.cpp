@@ -17,12 +17,27 @@
 
 namespace
 {
-constexpr float bearing_mass = 4.f; // a free body that bears a character has so many of his masses
-constexpr float head_edge = 0.02f; // a contact so far under the ball of the head is one of it
-constexpr float parted = 1.f; // m/s away from a free body, that the two are no longer together with
+// configs\engine\on_feet.ltx
+struct OnFeetContacts
+{
+    float bearing_mass, head_edge, parted, standing_grip, fall_grip;
+    float looks_over, looks_under, looks_again;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(bearing_mass, "bearing_mass", 0.f);
+        in(head_edge, "head_edge", 0.f);
+        in(parted, "parted", 0.f);
+        in(standing_grip, "standing_grip", 0.f);
+        in(fall_grip, "fall_grip", 0.f);
+        in(looks_over, "looks_over", 0.f);
+        in(looks_under, "looks_under", 0.f);
+        in(looks_again, "looks_again", 0.f);
+    }
+};
+const Tuning::Table<OnFeetContacts> g_on_feet_contacts{"engine_on_feet_contacts"};
+
 constexpr u32 hold_passes = 8;
-constexpr float standing_grip = 4.f; // of one who wants to stay
-constexpr float upright = 0.05f; // what leans back by no more is a wall, and the frame of a door does not hold by friction
 
 bool has_flag(const SGameMtl* material, u32 flag) { return material && material->Flags.test(flag); }
 
@@ -72,7 +87,7 @@ void CPHCharacter::LookAround()
 CPHCharacter::Zone CPHCharacter::ZoneOf(const Fvector& point) const
 {
     const float height = m_frame.height(Fvector().sub(point, m_center));
-    return height <= 0.f ? Zone::foot : height > m_trunk - head_edge ? Zone::head : Zone::trunk;
+    return height <= 0.f ? Zone::foot : height > m_trunk - g_on_feet_contacts->head_edge ? Zone::head : Zone::trunk;
 }
 
 CPHCharacter::Contact CPHCharacter::ContactWith(const Solver::Touch& touch, bool first) const
@@ -197,7 +212,7 @@ void CPHCharacter::FindContacts()
         for (const Contact& contact : m_met)
         {
             const Fvector other = Bodies().velocity_at(contact.body, contact.point);
-            if (Fvector().sub(m_frame.velocity, other).dotproduct(contact.normal) > parted)
+            if (Fvector().sub(m_frame.velocity, other).dotproduct(contact.normal) > g_on_feet_contacts->parted)
                 continue;
             SlowedBy(contact.material, contact.normal);
             m_held.push_back(contact);
@@ -237,7 +252,8 @@ CPHCharacter::Support CPHCharacter::BearingOf(const Contact& contact) const
     if (contact.other != Other::body)
         return {};
     const Solver::World& bodies = Bodies();
-    if (bodies.motion(contact.body) == Solver::Motion::free && bodies.mass(contact.body) < m_mass * bearing_mass)
+    if (bodies.motion(contact.body) == Solver::Motion::free &&
+        bodies.mass(contact.body) < m_mass * g_on_feet_contacts->bearing_mass)
         return {};
     return {.body = contact.body, .velocity = bodies.velocity_at(contact.body, contact.point),
         .turn = -bodies.turning(contact.body).dotproduct(m_frame.up)};
@@ -278,15 +294,17 @@ void CPHCharacter::Judge()
             m_wall_found |= IsActor() || contact.other != Other::character;
         }
 
-        const bool slides = slope > upright && slope <= (Slips() ? M_SQRT1_2 : steepest_way);
+        const OnFeetSlopes& slopes = *g_on_feet_slopes;
+        const bool slides = slope > slopes.wall && slope <= (Slips() ? slopes.firm : slopes.climbs);
         if (climbs || contact.zone == Zone::head || (m_control && !slides))
             contact.friction = 0.f;
         else
-            contact.friction *= m_control || Slips() ? m_friction : m_friction * standing_grip;
+            contact.friction *= m_control || Slips() ? m_friction : m_friction * g_on_feet_contacts->standing_grip;
         // A fall pressed against a wall is braked by it, under the will of the character too.
         if (!m_on_ground && !foot && contact.other == Other::level)
             if (const SGameMtl* const material = GMLib.GetMaterialByIdx(contact.material))
-                contact.friction = std::max(contact.friction, material->fPHFriction * 0.5f);
+                contact.friction =
+                    std::max(contact.friction, material->fPHFriction * g_on_feet_contacts->fall_grip);
         if (!IsActor() && (m_control || m_lost_control || m_jumping))
             contact.friction = 0.f;
     }
@@ -389,9 +407,9 @@ void CPHCharacter::SlowDown()
 {
     if (m_slow <= 0.f)
         return;
-    constexpr float thickness = 10000.f;
+    const float mire = g_free_bodies->mire;
     const Fvector& velocity = m_frame.velocity;
-    const float by_speed = std::min(velocity.magnitude() * thickness * m_slow * m_slow, m_mass / fixed_step);
+    const float by_speed = std::min(velocity.magnitude() * mire * m_slow * m_slow, m_mass / fixed_step);
     // What it goes over holds its way along, not its weight.
     const Fvector along = Fvector().mad(velocity, m_slow_normal, -velocity.dotproduct(m_slow_normal));
     m_force.mad(along, -by_speed);
@@ -402,10 +420,10 @@ void CPHCharacter::update_last_material()
     // The foot of the actor says itself what it stands on.
     if (IsActor() && !only_an_obstacle(LastMaterialIDX()))
         return;
-    constexpr float over = 0.5f, under = 0.5f, moved = 0.1f;
+    const OnFeetContacts& looks = *g_on_feet_contacts;
     const Fvector& up = m_frame.up;
-    const Fvector from = Fvector().mad(m_frame.position, up, over);
-    if (m_picked_material != GAMEMTL_NONE_IDX && from.similar(m_picked_at, moved))
+    const Fvector from = Fvector().mad(m_frame.position, up, looks.looks_over);
+    if (m_picked_material != GAMEMTL_NONE_IDX && from.similar(m_picked_at, looks.looks_again))
     {
         *m_last_material = m_picked_material;
         return;
@@ -414,7 +432,7 @@ void CPHCharacter::update_last_material()
     IGameObject* const own = PhysicsRefObject() ? PhysicsRefObject()->IObject() : nullptr;
     const Fvector down = Fvector().invert(up);
     Fvector at = Fvector().mad(from, up, EPS_L);
-    float range = over + under;
+    float range = looks.looks_over + looks.looks_under;
     collide::rq_result hit;
     while (range > EPS_L && ph_world->ObjectSpace().RayPick(at, down, range, collide::rqtBoth, hit, own))
     {

@@ -1,0 +1,52 @@
+; The way of a vehicle: first over the nodes of the ground with room for its width, all the way to the goal; then, a section
+; after the other, by arcs it can turn. What a vehicle can do is vehicles.ltx, and what its driver minds vehicle_drivers.ltx.
+
+[engine_vehicle_way]
+looked_in_frame = 15000   ; nodes and poses a search looks at in a frame
+nodes = 150000            ; of the ground a way is worth; then it is given up
+clear = 0.1               ; metres between the body and what stands
+gets_clear_in = 4         ; metres from where it sets out, in which it gets clear of what it stands at
+touches = 0.4             ; metres it may be into what it stands at, as room is measured
+goal_within = 8           ; metres a goal without room is moved at most
+shy_within = 1.5          ; metres of a wall within which a metre is worth more, up to so much more
+
+; A body is held by balls in a row along its axis, and where these have room it has.
+[engine_vehicle_way_body]
+balls = 1.25              ; for each of its widths in its length, 8 at the most in all
+
+[engine_vehicle_way_sections]
+length = 50               ; metres
+planned_again = 20        ; metres before the end of one, planned again with the next, which knows what comes after them
+last_part = 15            ; metres to the goal that are no section of their own
+band = 12                 ; metres either way it may leave the route
+ends_within = 2.5         ; metres to the end of a section that is near enough
+goal_within = 1.5         ; and to a goal that asks for no heading
+heading_from = 10         ; nodes of the route before the end of a section, which say how it stands there
+
+; What is worth a metre straight ahead.
+[engine_vehicle_way_taste]
+backwards = 1.6           ; metres, one backwards
+change = 4                ; metres, from forwards to backwards or the other way
+
+; By arcs, from pose to pose.
+[engine_vehicle_way_arcs]
+poses = 20000             ; a section is worth; then less is asked of it
+step = 0.85               ; metres from pose to pose
+headings = 72             ; of a whole turn that are told apart
+arcs = 0, 0.5, -0.5, 1, -1 ; of the tightest one, those that are tried from every pose
+wider = 1.25              ; of the tightest arc of the vehicle: a wider one leaves the driver something to correct with
+tight = 1.02              ; and the one that is tried when no way is found by the wider one
+towards_goal = 1.1        ; how much what leads to the goal is preferred
+winding = 0.3             ; metres ahead a change from a straight line to the tightest arc is worth
+shy_within = 0.6          ; metres from what stands, within which a metre is worth more
+shy = 0.4                 ; of a metre, how much more right beside it
+turns_within = 4          ; of the radius of the arc from the goal, where the turns it takes to stand there count
+turns_by_way = 0.95       ; of the way left that counts there at least
+clear_slack = 0.02        ; metres less than it has where it stands
+
+; From a pose right to the end of the section.
+[engine_vehicle_way_straight]
+every = 2                 ; metres of the way left, for which one pose more is passed before it is tried again
+tries = 4                 ; the cheapest turns to the place
+on = 1.15, 1              ; of the way left, and metres more: dearer ones are none
+to_goal = 1.6, 15         ; the same at the goal itself

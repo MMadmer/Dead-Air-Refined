@@ -43,7 +43,11 @@ protected:
         bool landing{};
     } m_beam;
 
-    bool m_switched_on;
+    // Each lamp has a switch of its own. Scripts dress the first as what is held in the hand, the second is the headlamp.
+    bool m_lamp_on{};
+    bool m_headlamp_on{};
+    bool m_headlamp_dark{}; // for a moment of a failing battery: it stays switched on
+    bool m_headlamp_last{}; // it was switched after the first lamp
     LightFixture m_light;
     LightFixture m_second_light;
     LightFixture m_glow;
@@ -64,7 +68,7 @@ protected:
 
 private:
     inline bool can_use_dynamic_lights();
-    void SwitchLamp(bool light_on);
+    void ShowLamps();
     void ApplyColor();
     void ApplySecondColor();
     // The lights take their place anew when they are next placed.
@@ -96,8 +100,16 @@ public:
     void Switch();
     void Switch(bool light_on);
     void Switch2(bool light_on);
+    void SetHeadlampDark(bool dark);
     void TurnOff();
-    bool torch_active() const;
+
+    bool LampOn() const { return m_lamp_on; }
+    bool HeadlampOn() const { return m_headlamp_on; }
+    bool IsOn() const { return m_lamp_on || m_headlamp_on; }
+    // A beam of it can be seen; scripts keep the first lamp switched on without a range and a colour.
+    bool Shines() const;
+    // The answer of torch_enabled() to scripts: the lamp that was switched last.
+    bool torch_active() const { return m_headlamp_last ? m_headlamp_on : m_lamp_on; }
 
     void SetTorchSpot(bool spot);
     void SetTorchRadius(float value);
@@ -135,12 +147,19 @@ public:
     bool NightVisionEnabled() const { return m_bNightVisionEnabled; }
     // The effect of a device that brings a vision of its own; it does so from the slot of night vision devices.
     const shared_str& NightVisionSection() const { return m_NightVisionSect; }
-    bool GetNightVisionStatus() const { return m_bNightVisionOn; }
+    bool GetNightVisionStatus() const { return m_bNightVisionOn && !m_vision_covered; }
+    // A sight with a vision of its own takes the place of the one that is switched on, and the device reads as off until it
+    // is switched again or that sight has gone.
+    void CoverNightVision(u16 sight);
+    void UncoverNightVision(u16 sight);
+    bool HidesNightVision(u16 sight) const { return m_bNightVisionOn && m_covering_sight == sight; }
     CNightVisionEffector* GetNightVision() { return m_night_vision; }
 protected:
     shared_str m_NightVisionSect;
     bool m_bNightVisionEnabled;
-    bool m_bNightVisionOn;
+    bool m_bNightVisionOn; // as its wearer wants it
+    bool m_vision_covered{};
+    u16 m_covering_sight{u16(-1)};
 
     CNightVisionEffector* m_night_vision;
     HUD_SOUND_COLLECTION m_sounds;

@@ -62,4 +62,7 @@ private:
     OfflineLeg leg_of_life() const;
 };
 
+// Whether a script leads the squad of this id: the brain is the one that knows. False for an id of anything else.
+bool IsLedByScript(u16 squad);
+
 #include "alife/alife_online_offline_group_brain_inline.h"

@@ -9,6 +9,7 @@
 #include "creature/detail_path_manager.h"
 #include "base/ai_space.h"
 #include "object/GameObject.h"
+#include "creature/ai/monsters/states/monster_ways.h"
 
 void CStateMonsterMoveToPoint::initialize()
 {
@@ -72,7 +73,9 @@ void CStateMonsterMoveToPointEx::execute()
     object->path().set_rebuild_time(data.time_to_rebuild);
     object->path().set_distance_to_end(data.completion_dist);
     object->path().set_use_covers();
-    object->path().set_cover_params(5.f, 30.f, 1.f, 30.f);
+    const WayCovers& covers = *g_way_covers;
+    object->path().set_cover_params(
+        covers.cover_away.x, covers.cover_away.y, covers.cover_deviation, covers.cover_radius);
 
     if (data.target_direction.magnitude() > 0.0001f)
     {
@@ -115,7 +118,8 @@ bool CStateMonsterMoveToPointEx::check_completion()
     const bool has_path = control.path_builder().detail().time_path_built() >= time_state_started;
     if (!has_path && control.get_capturer(ControlCom::eControlPath) != &object->path())
         m_path_awaited_since = Device.dwTimeGlobal;
-    if (Device.dwTimeGlobal < (has_path ? time_state_started + 200 : m_path_awaited_since + 3000))
+    if (Device.dwTimeGlobal < (has_path ? time_state_started + g_monster_ways->begun_after :
+                                             m_path_awaited_since + g_monster_ways->awaited))
     {
         if (dist_to_target > completion_dist)
             return false;

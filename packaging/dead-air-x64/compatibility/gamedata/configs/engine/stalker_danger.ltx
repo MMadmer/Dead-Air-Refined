@@ -1,0 +1,27 @@
+; A stalker who knows of a danger and sees no enemy.
+
+[engine_stalker_danger]
+left_cover_for = 120000       ; milliseconds a cover he was driven from is held dangerous
+left_cover_around = 5         ; metres round it
+stays_after = 15000           ; milliseconds he stays in cover after a grenade and after an unknown danger
+sprints_over = 2              ; metres left to his cover: he looks where he runs while it is farther
+looks_out_for = 1000          ; milliseconds he takes at least to look out
+at_cover = 0.5                ; metres to his cover: he is in it
+same_cover_within = 1         ; metres from the cover he has: another one so near is not worth a change
+searches_at = 1               ; metres over the place he goes to search, where he looks
+holds = 5000, 10000           ; milliseconds he holds his cover, the least and the most of a roll
+
+; What a stalker learns by chance.
+[engine_stalker_reaction]
+tolls_after = 2000            ; milliseconds from the death of a mate to what he says of it
+grenade_after = 0             ; milliseconds from the sight of a grenade to his cry
+friendly_grenade_within = 5   ; metres to a grenade of his own side that he warns of
+explosive_for = 60000000      ; milliseconds: covers near an explosive thing are dangerous so long
+explosive_around = 10         ; metres round it
+hit_cover_for = 120000        ; milliseconds a cover he was hit in is dangerous
+hit_cover_around = 3          ; metres round it
+
+; An anomaly is looked for with bolts.
+[engine_stalker_anomaly]
+looks_for = 15000, 20000      ; milliseconds, the least and the most of a roll
+throws_ahead = 10             ; metres before his eyes

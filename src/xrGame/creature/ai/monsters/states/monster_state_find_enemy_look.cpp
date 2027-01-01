@@ -13,6 +13,7 @@
 #include "object/creature_drive.h"
 #include "creature/CustomMonster.h"
 #include "object/GameObject.h"
+#include "creature/ai/monsters/states/monster_search.h"
 
 std::span<const StateNode> CStateMonsterFindEnemyLook::tree()
 {
@@ -38,15 +39,17 @@ void CStateMonsterFindEnemyLook::initialize()
 
 void CStateMonsterFindEnemyLook::reselect_state()
 {
-    if ((current_stage == 1) || (current_stage == 3))
+    // The even stages look around, the odd ones between them go elsewhere.
+    if (current_stage % 2 != 0 && current_stage < 2 * g_monster_search->turns)
     {
         float h, p;
         const CreatureDrive& drive = object->drive();
         drive.to_level(current_dir).getHP(h, p);
 
-        h += ((look_right_side) ? (-deg(120)) : deg(120));
+        h += ((look_right_side) ? (-deg(g_monster_search->turn)) : deg(g_monster_search->turn));
         current_dir = drive.from_level(Fvector().setHP(h, p).normalize());
-        target_point.mad(start_position, current_dir, Random.randF(4.f, 5.f));
+        const Fvector2& distance = g_monster_search->distance;
+        target_point.mad(start_position, current_dir, Random.randF(distance.x, distance.y));
         select_state(
             (Random.randI(2)) ? eStateFindEnemy_LookAround_MoveToPoint : eStateFindEnemy_LookAround_TurnToPoint);
     }
@@ -58,7 +61,7 @@ void CStateMonsterFindEnemyLook::reselect_state()
 
 bool CStateMonsterFindEnemyLook::check_completion()
 {
-    if (current_stage < 5)
+    if (current_stage <= 2 * g_monster_search->turns)
         return false;
     return true;
 }
@@ -89,7 +92,7 @@ void CStateMonsterFindEnemyLook::setup_substates()
         SStateDataAction data;
 
         data.action = ACT_LOOK_AROUND;
-        data.time_out = 2000;
+        data.time_out = g_monster_search->looks_around;
         data.sound_type = MonsterSound::eMonsterSoundAggressive;
         data.sound_delay = object->db().m_dwAttackSndDelay;
 

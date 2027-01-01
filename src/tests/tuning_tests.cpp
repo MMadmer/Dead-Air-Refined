@@ -4,6 +4,7 @@
 // The data of the engine (xrCore/Tuning.h): the tables and what stands in configs\engine agree, and a module changes a key.
 #include "xrCore/xrCore.h"
 #include "xrCore/Tuning.h"
+#include "run/life_measures.h"
 
 #include "check.h"
 #include "engine_data.h"
@@ -30,14 +31,18 @@ TEST(tuning, every_key_is_read)
     CHECK(left.empty(), "%s", left.c_str());
 }
 
-// A section no table reads is a script's: its name stands in one.
+// A section no table reads is a script's: its name stands in one. The numbers of the life are read with its rows.
 TEST(tuning, every_section_has_a_reader)
 {
     std::string scripts;
     for (const auto& entry : std::filesystem::recursive_directory_iterator(GAMEDATA / "scripts"))
         if (entry.path().extension() == ".script")
             scripts += text_of(entry.path());
-    const xr_set<xr_string> read = Tuning::Sections(tests::engine_data());
+    xr_set<xr_string> read = Tuning::Sections(tests::engine_data());
+    life::Measures measures;
+    LifeRules::each_measures(measures, [&read](const std::string_view section, auto&) {
+        read.insert(LifeRules::engine_section(section));
+    });
     for (const CInifile::Sect* section : tests::engine_data().sections())
         CHECK(read.contains(section->Name.c_str()) || scripts.find(section->Name.c_str()) != std::string::npos,
             "[%s] is read by nobody", section->Name.c_str());

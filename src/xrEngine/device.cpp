@@ -104,7 +104,7 @@ void CRenderDevice::RenderEnd()
             if (g_pGamePersistent->GameType() == eGameIDSingle && !psDeviceFlags.test(rsAlwaysActive))
             {
                 if (!(SDL_GetWindowFlags(m_sdlWnd) & SDL_WINDOW_INPUT_FOCUS))
-                    Pause(true, true, true, "application start");
+                    Pause(true, true, true, OutOfFocus);
             }
         }
     }
@@ -612,7 +612,7 @@ void CRenderDevice::AdvanceClock()
     {
         const s64 real_before = clock.realUs;
         clock.realUs = TimerMM.GetElapsed_us() - s64(app_inactive_time) * 1000;
-        fTimeDeltaUnscaled = std::clamp(float(clock.realUs - real_before) * 1e-6f, EPS_S + EPS_S, 0.25f);
+        fTimeDeltaUnscaled = std::clamp(float(clock.realUs - real_before) * 1e-6f, EPS_S + EPS_S, LongestFrame);
         if (frame_clock)
             fTimeDeltaUnscaled = g_frame_clock_dt;
         dwTimeContinual = u32(clock.realUs / 1000);
@@ -665,40 +665,45 @@ void CRenderDevice::FixView()
     OnCameraUpdated();
 }
 
-void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, [[maybe_unused]] pcstr reason)
+template <typename Change>
+static void change_pauses(Change&& change)
 {
-    static int snd_emitters_ = -1;
     if (g_bBenchmark)
         return;
+    pauseMngr& pauses = g_pauseMngr();
+    const bool stood = pauses.Paused();
+    change(pauses);
+    if (stood && !pauses.Paused())
+        Device.fTimeDelta = EPS_S + EPS_S;
+    if (!GEnv.Sound)
+        return;
+    GEnv.Sound->follow_pauses();
+    GEnv.Sound->set_state(SoundStates::PAUSE, "game", pauses.HoldsWorld() ? 1.f : 0.f);
+}
 
-    if (bOn)
-    {
-        if (bTimer)
-        {
-            g_pauseMngr().Pause(true);
-        }
-        if (bSound && GEnv.Sound)
-        {
-            snd_emitters_ = GEnv.Sound->pause_emitters(true);
-            GEnv.Sound->set_state(SoundStates::PAUSE, "game", 1.f);
-        }
-    }
+void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, pcstr reason, const void* of)
+{
+    change_pauses([&](pauseMngr& pauses) {
+        pauses.Say(bOn ? pauseMngr::Word::Stop : pauseMngr::Word::None, bTimer, bSound, reason, of);
+    });
+}
+
+void CRenderDevice::Run(bool bTimer, bool bSound, pcstr reason, const void* of)
+{
+    change_pauses([&](pauseMngr& pauses) { pauses.Say(pauseMngr::Word::Run, bTimer, bSound, reason, of); });
+}
+
+void CRenderDevice::Resume()
+{
+    change_pauses([](pauseMngr& pauses) { pauses.Resume(); });
+}
+
+void CRenderDevice::TogglePause(pcstr reason)
+{
+    if (Paused())
+        Resume();
     else
-    {
-        if (bTimer && g_pauseMngr().Paused())
-        {
-            fTimeDelta = EPS_S + EPS_S;
-            g_pauseMngr().Pause(false);
-        }
-        if (bSound && GEnv.Sound)
-        {
-            if (snd_emitters_ > 0)
-                snd_emitters_ = GEnv.Sound->pause_emitters(false);
-        }
-        // One that ends within another leaves the world held; while the world runs it is heard in full.
-        if (GEnv.Sound && !Paused())
-            GEnv.Sound->set_state(SoundStates::PAUSE, "game", 0.f);
-    }
+        Pause(true, true, true, reason);
 }
 
 bool CRenderDevice::Paused() { return g_pauseMngr().Paused(); }
@@ -784,7 +789,10 @@ void CRenderDevice::script_register(lua_State* luaState)
             })
             .def("pause", +[](CRenderDevice* device, bool b)
             {
-                device->Pause(b, TRUE, FALSE, "set_device_paused_script");
+                if (b)
+                    device->Pause(true, true, false, "script");
+                else if (device->Paused())
+                    device->Resume();
             }),
 
         def("app_ready", +[]()

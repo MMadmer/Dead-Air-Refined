@@ -53,6 +53,7 @@ xray_game_module(xrGameRun
     module_classes.cpp
     module_call.cpp
     module_call.h
+    module_places.h
     xms_game.cpp
     xms_world.cpp
     xrGame.cpp

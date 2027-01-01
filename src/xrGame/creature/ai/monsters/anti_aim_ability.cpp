@@ -17,6 +17,30 @@
 #include "object/GameObject.h"
 #include "item/InventoryOwner.h"
 #include "object/script_entity.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\anti_aim.ltx
+struct AntiAimUsual
+{
+    float timeout, freeze_time;
+    float max_angle; // radians
+    float gain_speed, loose_speed;
+    float seen_within; // degrees
+
+    void Read(const Tuning::Section& in)
+    {
+        in(timeout, "timeout");
+        in(freeze_time, "freeze_time");
+        in(max_angle, "max_angle", EPS_L);
+        in(gain_speed, "gain_speed");
+        in(loose_speed, "loose_speed");
+        in(seen_within, "seen_within");
+    }
+};
+const Tuning::Table<AntiAimUsual> g_anti_aim{"engine_anti_aim"};
+} // namespace
 
 namespace detail::anti_aim_ability
 {
@@ -31,7 +55,7 @@ static pcstr const s_anti_aim_detection_loose_speed_string = "anti_aim_detection
 anti_aim_ability::anti_aim_ability(CBaseMonster* const object) : m_object(object)
 {
     m_effector_id = 0;
-    m_max_angle = 0.5f;
+    m_max_angle = g_anti_aim->max_angle;
     m_last_activated_tick = 0;
     m_last_detection_tick = 0;
     m_last_angle = M_PI;
@@ -43,11 +67,13 @@ void anti_aim_ability::load_from_ini(CInifile const* ini, pcstr const section)
 {
     using namespace ::detail::anti_aim_ability;
 
-    m_timeout = READ_IF_EXISTS(ini, r_float, section, s_anti_aim_timeout_string, 5.f);
-    m_freeze_time = READ_IF_EXISTS(ini, r_float, section, s_anti_aim_freeze_time_string, 1.f);
-    m_max_angle = READ_IF_EXISTS(ini, r_float, section, s_anti_aim_max_angle_string, 0.5f);
-    m_detection_gain_speed = READ_IF_EXISTS(ini, r_float, section, s_anti_aim_detection_gain_speed_string, 1.f);
-    m_detection_loose_speed = READ_IF_EXISTS(ini, r_float, section, s_anti_aim_detection_loose_speed_string, 0.1f);
+    m_timeout = READ_IF_EXISTS(ini, r_float, section, s_anti_aim_timeout_string, g_anti_aim->timeout);
+    m_freeze_time = READ_IF_EXISTS(ini, r_float, section, s_anti_aim_freeze_time_string, g_anti_aim->freeze_time);
+    m_max_angle = READ_IF_EXISTS(ini, r_float, section, s_anti_aim_max_angle_string, g_anti_aim->max_angle);
+    m_detection_gain_speed =
+        READ_IF_EXISTS(ini, r_float, section, s_anti_aim_detection_gain_speed_string, g_anti_aim->gain_speed);
+    m_detection_loose_speed =
+        READ_IF_EXISTS(ini, r_float, section, s_anti_aim_detection_loose_speed_string, g_anti_aim->loose_speed);
     pcstr effectors = READ_IF_EXISTS(ini, r_string, section, s_anti_aim_effectors_string, nullptr);
 
     if (effectors)
@@ -70,7 +96,7 @@ bool anti_aim_ability::can_detect()
     Fvector const self_dir = m_object->Direction();
     float angle = angle_between_vectors(self2enemy, self_dir);
 
-    return angle < deg2rad(70.f);
+    return angle < deg2rad(g_anti_aim->seen_within);
 }
 
 bool anti_aim_ability::check_start_condition()

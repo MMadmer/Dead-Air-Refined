@@ -1,0 +1,52 @@
+; The ice of the ponds and the rivers under a weight, a bullet and a blast (docs/dead-air/WEATHER.md): where it cracks and
+; gives way, and when its holes close. How thick it has to be and how long it holds is [ice] of dead_air_x64_water.ltx.
+
+; The holes, and the ice where [ice] is silent.
+[engine_ice_underfoot]
+freezes_under = -1            ; C, the air a broken hole skins over in
+hole_reach = 1.5              ; metres over and under the water at which its hole is still one
+; A line of a module with the same key in [ice] of dead_air_x64_water.ltx goes before these.
+material = materials\ice      ; of gamemtl, for the steps, the bullets and the physics
+safe = 0.07                   ; metres of sound ice that carry a man
+hold = 0.03                   ; metres, thinner ice carries nothing
+crack_min = 0.25              ; seconds a man stands on ice that barely holds before it gives way
+crack_max = 4                 ; seconds of the same on ice that is nearly safe
+hole_radius = 0.9             ; metres of the hole a man breaks
+trail_radius = 0.6            ; metres of the channel a man wading through thin ice opens
+bullet_radius = 0.06          ; metres of the star a bullet leaves
+refreeze_hours = 8            ; hours of the game until a hole has skinned over
+
+; Whoever stands, walks or drives on it.
+[engine_weak_ice]
+reach = 60            ; metres from the camera: what is farther off breaks no ice
+man = 80              ; kilograms of the man the ice is measured by; the square root of a weight in men is what the rest grows with
+size = 1, 3           ; how many times the hole of a man a heavier thing breaks at the least and at the most
+over = 0.4            ; metres over the surface the feet are off the ice
+in_water = 0.15       ; metres under it he is in the water and breaks a channel
+channel_step = 0.45   ; metres from one break of the channel to the next, for a man
+channel_volume = 0.35 ; of the crash in thin ice ...
+channel_louder = 0.4  ; ... and more of it in ice that is all but safe
+load_by_speed = 0.25  ; more load on weak ice for every metre a second
+landing = 4           ; metres a second of a fall that break it at once
+crack_volume = 0.4    ; of the first crack ...
+crack_louder = 0.6    ; ... and more of the last
+crack_every = 1.2     ; seconds to the next crack at first ...
+crack_sooner = 0.9    ; ... and so many less at last
+crack_roll = 0.6, 1.3 ; that pause, times a number between these
+ring = 1.6            ; the ring on the water, in the radius of the hole
+creak_under = 2       ; times the safe thickness: thinner sound ice creaks under a walk
+creak_speed = 0.5     ; metres a second of that walk
+creak_first = 8       ; seconds of it to the first creak
+creak_every = 6, 18   ; seconds from one to the next
+creak_volume = 0.25   ; of its sound, how loud it is
+
+; A bullet and a blast, in the radius of the star [ice] gives a bullet and in that of the blast.
+[engine_shot_ice]
+chipped = 2.5         ; the crushed ice where it holds the bullet
+cracked = 4           ; the cracks round the hole where it does not
+volume = 0.8          ; of a bullet through thin ice
+blast = 0.35          ; the hole of a blast, in its radius
+blast_radius = 0.8, 4 ; metres of it at the least and at the most
+blast_through = 0.12  ; metres of ice up to which the hole is whole; thicker ice opens the less of it
+blast_part = 0.25, 1  ; of the hole that opens at the least and at the most
+blast_cracks = 2.2    ; the cracks round it, in the radius of the hole

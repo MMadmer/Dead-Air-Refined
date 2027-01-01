@@ -1,0 +1,16 @@
+; The windows of the services of the game: the modules, the updates, the files, the report. Lengths are units of the screen,
+; 1024 by 768; a colour is a name of the theme of the interface.
+
+[engine_service_parts]
+sign_stroke = 2               ; units: the stroke of a tick and of a cross
+scale_length = 0.18           ; of a scale: the light that runs along it while nobody knows how long the work is
+scale_step = 40               ; milliseconds from one step of that light to the next
+scale_steps = 48              ; steps it takes along the whole scale
+scale_colour = accent         ; the lit part of a scale
+scale_failed = bad            ; the same when the work has failed
+
+; The state of the server on the window of the report: the colour of its sign and of its words.
+[engine_report_server]
+works = good                  ; it answers
+down = bad                    ; it does not
+unknown = text_muted          ; it is being asked

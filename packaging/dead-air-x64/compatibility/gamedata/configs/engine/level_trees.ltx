@@ -1,0 +1,24 @@
+; The trees a level was compiled with (the tree visuals of its geometry): their light, their wind and the fallen ones.
+
+[engine_level_trees]
+light = 1.3333                ; times the light baked into a tree, on top of r__tree_sbc
+
+; Wood that lies on the ground takes no wind, whatever twigs it keeps. The thresholds come from every stock placement.
+[engine_level_trees_fallen]
+smallest = 0.5                ; metres, the greatest side of the wood: less of it says nothing
+upright = 0.5                 ; the cosine of the lean from the vertical, past which a placement has toppled the tree
+flat = 0.4                    ; of the horizontal reach of the wood: lower than that it lies
+sunk = 0.35                   ; of the height of the wood: with more of it under the root it lies
+
+[engine_level_trees_wind]
+frequency = 1                 ; Hz, the natural sway of a tree one metre high; a higher one sways slower by the root of its height
+damping = 0.3                 ; of the critical one: about one visible overshoot after a gust
+bend_calm = 0.004             ; the bend with no wind at all, of the height
+bend_wind = 0.36              ; what the wind adds to it at its full strength
+bend_power = 1.4              ; of the strength of the wind: drag less the streamlining of the crown
+wave = 0.1, 0.01, 0.11        ; radians a metre along x, y, z: how the phase of the sway runs over the level
+lull = 0.6                    ; of the response, where no gust passes
+gust = 0.65                   ; what the gust over the root adds to it
+gust_event = 0.6              ; how much more of both a strong squall brings
+response = 0.35, 1.6          ; the least and the most of the response
+sway = 0.4, 6                 ; radians a second, the slowest and the fastest sway a shader is given

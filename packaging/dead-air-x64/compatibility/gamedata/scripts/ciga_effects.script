@@ -4,6 +4,10 @@ Author: Feel_Fried
 --]]
 local smoke = false
 local ltx = ini_file("items\\items\\anims_cigga_smoke.ltx")
+local BONE = system_ini():r_string("engine_cigarette_smoke", "bone")
+local BELOW_EYES = system_ini():r_float("engine_cigarette_smoke", "below_eyes")
+local AHEAD = system_ini():r_float("engine_cigarette_smoke", "ahead")
+local FOLLOWS_AFTER = system_ini():r_float("engine_cigarette_smoke", "follows_after")
 -- The particle name comes from [anim_settings] cig_smoke_particle: an unknown particle name
 -- is fatal in the engine, and Dead Air's set is not Anomaly's. No name - no smoke.
 local function smoke_particle()
@@ -17,7 +21,7 @@ local function create_smoke()
 		smoke = particles_object(name)
 		local dir2 = vector():set(device().cam_dir)
 		smoke:set_direction(dir2)
-		smoke:play_at_pos(db.actor:bone_position("jaw_1"))
+		smoke:play_at_pos(db.actor:bone_position(BONE))
 	end
 	return true
 end
@@ -27,9 +31,9 @@ local function move_smoke()
 		-- copies: device().cam_pos / cam_dir are references to the engine's vectors in this build
 		local dir2 = vector():set(device().cam_dir)
 		local pos = vector():set(device().cam_pos)
-		pos.y = pos.y - 0.35 + 0.3*dir2.y
-		pos.x = pos.x + 0.3*dir2.x
-		pos.z = pos.z + 0.3*dir2.z
+		pos.y = pos.y - BELOW_EYES + AHEAD*dir2.y
+		pos.x = pos.x + AHEAD*dir2.x
+		pos.z = pos.z + AHEAD*dir2.z
 		smoke:set_direction(dir2)
 		smoke:move_to(pos, dir2)
 		return false
@@ -58,7 +62,7 @@ function ciga_start(used_item)
 		t[i] = value
 		if i % 2 == 0 then
 			CreateTimeEvent("ea_s_c".. i, "ea_s_c" .. i, t[current_line], create_smoke)
-			CreateTimeEvent("ea_s_m".. i, "ea_s_m".. i, t[current_line] + 0.050, move_smoke)
+			CreateTimeEvent("ea_s_m".. i, "ea_s_m".. i, t[current_line] + FOLLOWS_AFTER, move_smoke)
 			CreateTimeEvent("ea_s_d".. i, "ea_s_d".. i, t[i], destroy_smoke)
 		end
 	end

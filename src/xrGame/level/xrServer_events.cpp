@@ -112,7 +112,7 @@ void xrServer::Apply(const GameEvent& event)
 
     case GE_MONEY:
         if (CSE_ALifeTraderAbstract* owner = smart_cast<CSE_ALifeTraderAbstract*>(receiver))
-            owner->m_dwMoney = event.as<GameEvent::Money>().amount;
+            owner->SetMoney(event.as<GameEvent::Money>().amount);
         else
             Msg("! Money for [%u], who is gone or carries none", event.dest);
         break;

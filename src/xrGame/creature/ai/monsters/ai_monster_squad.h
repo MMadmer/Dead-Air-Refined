@@ -103,11 +103,9 @@ public:
 
     // The home is in danger for a while after a hit or a dangerous sound.
     bool home_in_danger() const { return Device.dwTimeGlobal < m_home_danger_end; }
-    void set_home_in_danger() { m_home_danger_end = Device.dwTimeGlobal + home_danger_time; }
+    void set_home_in_danger();
 
 private:
-    static constexpr u32 home_danger_time = 8000;
-
     xr_vector<Member> m_members;
     u16 m_named{Pack::no_id}; // who asked to lead
     u32 m_home_danger_end{};

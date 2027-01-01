@@ -38,8 +38,7 @@ end
 -- [world] player_choice): they show up as checkboxes in the options column while
 -- that mode is picked, ticked as the author set them. The engine reads the answer
 -- from [character_creation] new_game_xmsw_<rule> = 1|0 when the game starts.
-local WORLD_SLOTS = 3
-local WORLD_KEYS = { "original_npcs", "random_stalkers", "mutants", "npc_quests", "story_quests" }
+local WORLD_SLOTS = system_ini():r_u32("engine_new_game_bars", "world_rules")
 
 local function picked_mode(screen)
 	local combo = screen.dax64_mode_combo
@@ -137,17 +136,18 @@ local function write_keys(screen)
 	for _, slot in ipairs(screen.dax64_world or {}) do
 		if (slot.key) then answers[slot.key] = slot.box:GetCheck() and "1" or "0" end
 	end
-	for _, key in ipairs(WORLD_KEYS) do
+	for _, key in ipairs(xms.world.rules()) do
 		cfg:w_value("character_creation", "new_game_xmsw_" .. key, answers[key])
 	end
 end
 
 local function layout()
-	-- one band: caption left, combo right; every number is data. Defaults sit
-	-- in the strip the base xmlp patch opens at y=375..395 - BETWEEN the
-	-- loadout frame and the (slid-down) modes/options frame.
-	local out = { cap_x = 300, cap_y = 377, cap_w = 145, cap_h = 18,
-				  combo_x = 450, combo_y = 375, combo_w = 250, rows = 6 }
+	-- one band: caption left, combo right
+	local settings, out = system_ini(), {}
+	for i = 0, settings:line_count("engine_mode_bar") - 1 do
+		local _, key = settings:r_line("engine_mode_bar", i, "", "")
+		out[key] = settings:r_float("engine_mode_bar", key)
+	end
 	pcall(function()
 		local ini = ini_file("dead_air_x64_mode_exclusive.ltx")
 		if not (ini and ini:section_exist("module_mode_bar")) then return end
@@ -194,7 +194,8 @@ local function draw_bar(screen)
 	local cap = CUITextWnd()
 	cap:SetWndRect(Frect():set(L.cap_x, L.cap_y, L.cap_w, L.cap_h))
 	cap:SetFont(GetFontLetterica16Russian())
-	cap:SetTextColor(GetARGB(255, 170, 170, 170))
+	local red, green, blue = string.match(system_ini():r_string("engine_new_game_bars", "caption_colour"), "(%d+)%s*,%s*(%d+)%s*,%s*(%d+)")
+	cap:SetTextColor(GetARGB(255, tonumber(red), tonumber(green), tonumber(blue)))
 	cap:SetText(game.translate_string("st_dax64_module_mode"))
 	cap:SetAutoDelete(true)
 	screen.dialog:AttachChild(cap)

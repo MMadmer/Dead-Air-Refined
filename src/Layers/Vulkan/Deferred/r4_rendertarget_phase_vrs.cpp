@@ -14,6 +14,7 @@
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "xrEngine/IGame_Persistent.h"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
@@ -105,8 +106,17 @@ public:
 // Conservative and aggressive: the contrast threshold and the silhouette's depth ratio (vrs.md 3.2,
 // calibrated in 9.3). The design's motion relief is gone: coarse blocks stay fixed to the screen while
 // the view turns and TAA does not hide them (vrs.md 13.3).
-constexpr float vrs_s_mode[2] = {0.06f, 0.15f};
-constexpr float vrs_k_jump[2] = {0.08f, 0.20f};
+struct ShadingContrast
+{
+    std::array<float, 2> contrast{}, edge{};
+
+    void Read(const Tuning::Section& in)
+    {
+        in(contrast, "contrast");
+        in(edge, "edge");
+    }
+};
+const Tuning::Table<ShadingContrast> g_shading_contrast{"engine_shading_rate"};
 
 // gvk::ShadingRate values in the order of the stats bins (da_vrs_rate.cs).
 constexpr const char* vrs_bin_names[7] = {"1x1", "1x2", "2x1", "2x2", "2x4", "4x2", "4x4"};
@@ -373,8 +383,8 @@ gvk::Texture2D* da_vrs_build_image(DaVrsTargets& s, CBackend& cmd_list, int mode
     const u32 groups_y = (s.height + region - 1) / region;
     const float mode_code = force ? (force == 1 ? 3.f : 4.f) : float(mode);
     da_vrs_compute(cmd_list, s.s_rate, s.image_uav[current], log ? s.stats_uav : nullptr, groups_x, groups_y, [&] {
-        cmd_list.set_c("da_vrs_params", float(s.tile), mode_code, vrs_s_mode[m] * ps_r__vrs_threshold * render_scale,
-            vrs_k_jump[m] * ps_r__vrs_edge);
+        cmd_list.set_c("da_vrs_params", float(s.tile), mode_code,
+            g_shading_contrast->contrast[m] * ps_r__vrs_threshold * render_scale, g_shading_contrast->edge[m] * ps_r__vrs_edge);
         cmd_list.set_c("da_vrs_params2", Device.mProject.k.z, Device.mProject.c.z, r2_hud_depth_limit, 0.f);
         cmd_list.set_c("da_vrs_params3", float(s.width), float(s.height), prev_valid ? 1.f : 0.f,
             target.velocity_ready() ? 1.f : 0.f);

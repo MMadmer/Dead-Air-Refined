@@ -12,54 +12,132 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrCore/Animation/Gait.h"
 #include "xrCore/Animation/Motion.hpp"
+#include "xrCore/Tuning.h"
 #include "xrEngine/EnnumerateVertices.h"
 
 namespace
 {
-// The feet of a creature that was not drawn for longer begin anew.
-constexpr float limbs_unseen = 0.25f;
-constexpr float limbs_knee_range = 2.f * PI / 3.f; // of a joint without limits
-// The limits of the stride: more would twist the hips out of the body, and four legs have no pelvis to turn with them.
-constexpr float limbs_turn_of_two = 50.f * PI / 180.f, limbs_turn_of_more = 30.f * PI / 180.f;
-constexpr float limbs_pelvis_share = 0.5f; // of the turn
-// The feet.
-constexpr float limbs_look_ahead = 1.5f; // seconds
-constexpr float limbs_same_moment = 0.03f; // of a landing that is foreseen again
-constexpr float limbs_settle = 0.2f; // of a foot whose next step is not known, seconds
-constexpr float limbs_rise = 0.5f; // of such a foot with the ground under it, metres
-constexpr float limbs_stays = 0.25f; // a foot that stands for longer may take a step of its own, seconds
-constexpr float limbs_rests = 0.15f; // metres a second of a body that goes nowhere
-constexpr float limbs_slow = 0.5f, limbs_slow_share = 0.3f; // of a foot that is put down: this and a share of the body's
-constexpr float limbs_swift = 1.5f, limbs_swift_share = 1.1f; // and of one that no body drags so fast: it swings
-constexpr float limbs_floor_under = 0.06f, limbs_floor_over = 0.04f, limbs_floor_near = 0.1f; // of a motion, metres
-constexpr float limbs_floor_told = 1.f; // of the way to it, per second
-constexpr float limbs_lands_soon = 1.f; // seconds
-// The body.
-constexpr float limbs_body_within = 0.214f; // seconds it takes to come over its feet
-constexpr float limbs_aside_share = 0.3f, limbs_aside_most = 0.1f, limbs_aside_swings = 2.98f;
-constexpr float limbs_aloft = 0.1f, limbs_aloft_speed = 0.3f; // seconds in the air and the speed up or down of a leap
-// The legs: from this share of its length on one raises its heel, or its toe where it reaches ahead.
-constexpr float limbs_stretched = 0.96f;
-constexpr float limbs_heel_most = 50.f * PI / 180.f, limbs_toe_most = 20.f * PI / 180.f;
-constexpr float limbs_out_of_reach = 0.03f; // metres
-// The bones of a leg nobody has described.
-constexpr u32 limbs_longest_chain = 12;
-constexpr float limbs_foot_highest = 0.35f; // over the floor, of the height of its hip: more is a hand in the air
-constexpr float limbs_sole_skin = 0.035f, limbs_sole_least = 0.05f; // of the length of the leg
+constexpr u32 longest_chain = 12; // of the bones of a leg nobody has described
 
-const char* const limbs_of_a_biped[] = {
-    "bip01_l_thigh,bip01_l_calf,bip01_l_foot,bip01_l_toe0",
-    "bip01_r_thigh,bip01_r_calf,bip01_r_foot,bip01_r_toe0",
+// configs\engine\legs.ltx
+struct Legs
+{
+    float unseen, knee_range;
+    float turn_of_two, turn_of_more, pelvis_share;
+    float leg_of, steep;
+    float aloft, aloft_speed;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(unseen, "unseen");
+        in(knee_range, "knee_range");
+        in(turn_of_two, "turn_of_two");
+        in(turn_of_more, "turn_of_more");
+        in(pelvis_share, "pelvis_share");
+        in(leg_of, "leg_of", EPS_L);
+        in(steep, "steep");
+        in(aloft, "aloft");
+        in(aloft_speed, "aloft_speed");
+    }
 };
+const Tuning::Table<Legs> g_ik_legs{"engine_legs"};
+
+struct FeetFound
+{
+    float look_ahead, same_moment;
+    float settle, rise, rise_steepest;
+    float stays, rests;
+    float slow, slow_share, swift, swift_share;
+    float floor_under, floor_over, floor_near, floor_told;
+    float lands_soon;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(look_ahead, "look_ahead");
+        in(same_moment, "same_moment");
+        in(settle, "settle");
+        in(rise, "rise", 0.f);
+        in(rise_steepest, "rise_steepest", EPS_L);
+        in(stays, "stays");
+        in(rests, "rests");
+        in(slow, "slow");
+        in(slow_share, "slow_share");
+        in(swift, "swift");
+        in(swift_share, "swift_share");
+        in(floor_under, "floor_under", 0.f);
+        in(floor_over, "floor_over", 0.f);
+        in(floor_near, "floor_near");
+        in(floor_told, "floor_told");
+        in(lands_soon, "lands_soon");
+    }
+};
+const Tuning::Table<FeetFound> g_ik_feet{"engine_legs_foot"};
+
+struct BodyOverFeet
+{
+    float within, aside_share, aside_most, aside_swings;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(within, "within");
+        in(aside_share, "aside_share");
+        in(aside_most, "aside_most");
+        in(aside_swings, "aside_swings");
+    }
+};
+const Tuning::Table<BodyOverFeet> g_over_feet{"engine_legs_body"};
+
+struct LegReach
+{
+    float stretched, heel_most, toe_most, out_of_reach;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(stretched, "stretched");
+        in(heel_most, "heel_most");
+        in(toe_most, "toe_most");
+        in(out_of_reach, "out_of_reach");
+    }
+};
+const Tuning::Table<LegReach> g_reach{"engine_legs_reach"};
+
+struct LegBones
+{
+    std::array<shared_str, LimbHolds::Limbs> limbs; // by LimbHolds::Limb, the bones of a person's from its root on
+    xr_vector<xr_string> toe_words, shoulder_words;
+    float foot_highest, toe_behind;
+    float person_sole_down, person_toe_ahead;
+    float heel_edge, side;
+    float ahead_least, ahead_share;
+    float sole_skin, sole_least;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(limbs[LimbHolds::LeftHand], "left_arm");
+        in(limbs[LimbHolds::RightHand], "right_arm");
+        in(limbs[LimbHolds::LeftFoot], "left_leg");
+        in(limbs[LimbHolds::RightFoot], "right_leg");
+        in(toe_words, "toe_words");
+        in(shoulder_words, "shoulder_words");
+        in(foot_highest, "foot_highest");
+        in(toe_behind, "toe_behind");
+        in(person_sole_down, "person_sole_down");
+        in(person_toe_ahead, "person_toe_ahead");
+        in(heel_edge, "heel_edge");
+        in(side, "side");
+        in(ahead_least, "ahead_least", EPS_L);
+        in(ahead_share, "ahead_share");
+        in(sole_skin, "sole_skin");
+        in(sole_least, "sole_least");
+    }
+
+    const char* leg(const u16 number) const { return limbs[LimbHolds::LeftFoot + number].c_str(); }
+};
+const Tuning::Table<LegBones> g_leg_bones{"engine_legs_bones"};
+
+constexpr u16 legs_of_a_biped = 2;
 // The feet as the step manager calls them, in the order the legs have in a motion.
 const char* const limbs_of_a_beast[] = {"front_left", "front_right", "back_right", "back_left"};
-const char* const limbs_that_hold[] = {
-    "bip01_l_upperarm,bip01_l_forearm,bip01_l_hand",
-    "bip01_r_upperarm,bip01_r_forearm,bip01_r_hand",
-    limbs_of_a_biped[0],
-    limbs_of_a_biped[1],
-};
-static_assert(std::size(limbs_that_hold) == LimbHolds::Limbs);
 
 class farthest_vertex final : public SEnumVerticesCallback
 {
@@ -101,10 +179,10 @@ void collect_bones(const CBoneData& bone, const u16 stop, xr_vector<u16>& into)
     }
 }
 
-bool is_named(IKinematics& K, const u16 bone, const std::initializer_list<const char*> words)
+bool is_named(IKinematics& K, const u16 bone, const xr_vector<xr_string>& words)
 {
     const char* const name = K.LL_BoneName_dbg(bone);
-    return name && std::ranges::any_of(words, [name](const char* const word) { return bool(strstr(name, word)); });
+    return name && std::ranges::any_of(words, [name](const xr_string& word) { return bool(strstr(name, word.c_str())); });
 }
 
 bool hangs_on(IKinematics& K, u16 bone, const u16 on)
@@ -147,7 +225,7 @@ float knee_range(const CBoneData& calf, const Fvector& hinge)
                                                      (_abs(hinge.y) > _abs(hinge.z) ? 1 : 2);
     const Fvector2& limit = calf.IK_data.limits[axis].limit;
     const float range = std::max(_abs(limit.x), _abs(limit.y));
-    return range > EPS_L ? range : limbs_knee_range;
+    return range > EPS_L ? range : deg2rad(g_ik_legs->knee_range);
 }
 
 // Neither hidden nor held by a body of the physics.
@@ -164,8 +242,8 @@ Fvector up_of(const CGameObject& object) { return Fvector().normalize(object.XFO
 float ground_over_floor(const limbs::Contact& ground, const Fvector& point, const Fvector& floor, const Fvector& up)
 {
     const float over_ground =
-        Fvector().sub(point, ground.point).dotproduct(ground.normal) / std::max(ground.normal.dotproduct(up), 0.5f);
-    return std::clamp(Fvector().sub(point, floor).dotproduct(up) - over_ground, -limbs_rise, limbs_rise);
+        Fvector().sub(point, ground.point).dotproduct(ground.normal) / std::max(ground.normal.dotproduct(up), g_ik_feet->rise_steepest);
+    return std::clamp(Fvector().sub(point, floor).dotproduct(up) - over_ground, -g_ik_feet->rise, g_ik_feet->rise);
 }
 
 // The place in the world of a thing of the model, moved up.
@@ -263,19 +341,19 @@ void CIKLimbsController::fill_bones(IKinematics& K, const Binds& binds, limb_bon
 bool CIKLimbsController::climb_bones(
     IKinematics& K, const Binds& binds, const u16 lowest, const u16 other, limb_bones& found)
 {
-    svector<u16, limbs_longest_chain> chain;
+    svector<u16, longest_chain> chain;
     for (u16 bone = lowest; bone != BI_NONE && !hangs_on(K, other, bone); bone = K.LL_GetData(bone).GetParentID())
     {
-        if (chain.size() == limbs_longest_chain)
+        if (chain.size() == longest_chain)
             return false;
         chain.push_back(bone);
     }
 
-    const bool by_toe = is_named(K, lowest, {"toe", "finger"});
+    const bool by_toe = is_named(K, lowest, g_leg_bones->toe_words);
     const CBoneData& end = K.LL_GetData(lowest);
     const u32 foot = by_toe ? 1 : 0;
     u32 top = chain.size();
-    if (top > foot + 3 && is_named(K, chain[top - 1], {"clavicle", "shoulder", "sholder", "scapula"}))
+    if (top > foot + 3 && is_named(K, chain[top - 1], g_leg_bones->shoulder_words))
         --top;
     if (top < foot + 3)
         return false;
@@ -286,9 +364,9 @@ bool CIKLimbsController::climb_bones(
 
     const float hip = binds[found.bones[part_thigh]].c.y;
     // What does not lie ahead of the ankle is no toe to roll over.
-    if (binds[found.bones[part_toe]].c.z - binds[found.bones[part_foot]].c.z < -0.1f * hip)
+    if (binds[found.bones[part_toe]].c.z - binds[found.bones[part_foot]].c.z < -g_leg_bones->toe_behind * hip)
         found.bones[part_toe] = found.bones[part_foot];
-    return binds[lowest].c.y < limbs_foot_highest * hip;
+    return binds[lowest].c.y < g_leg_bones->foot_highest * hip;
 }
 
 bool CIKLimbsController::find_feet(IKinematics& K, const Binds& binds, const u16 (&feet)[2])
@@ -313,10 +391,10 @@ bool CIKLimbsController::find_feet(IKinematics& K, const Binds& binds, const u16
 
 bool CIKLimbsController::find_named(IKinematics& K, const Binds& binds)
 {
-    limb pair[std::size(limbs_of_a_biped)]{};
+    limb pair[legs_of_a_biped]{};
     for (u16 number = 0; number < std::size(pair); ++number)
     {
-        if (!find_bones(K, binds, limbs_of_a_biped[number], pair[number]))
+        if (!find_bones(K, binds, g_leg_bones->leg(number), pair[number]))
             return false;
     }
     for (u16 number = 0; number < std::size(pair); ++number)
@@ -325,7 +403,7 @@ bool CIKLimbsController::find_named(IKinematics& K, const Binds& binds)
         leg.number = number;
         // The feet of the people lie by their own axes; other skeletons have the same names for bones that lie otherwise.
         const Fmatrix& foot = binds[leg.bones[part_foot]];
-        if (foot.i.y < -0.9f && foot.k.z > 0.5f)
+        if (foot.i.y < -g_leg_bones->person_sole_down && foot.k.z > g_leg_bones->person_toe_ahead)
             measure_sole(K, binds, leg, false, {1.f, 0.f, 0.f}, {0.f, 0.f, 1.f});
         else
             measure_low_sole(K, binds, leg);
@@ -340,14 +418,14 @@ void CIKLimbsController::find_described(IKinematics& K, const Binds& binds, cons
     string64 section;
     xr_sprintf(section, "ik_limb%u", number);
     const bool described = settings.section_exist(section);
-    if (!described && number >= std::size(limbs_of_a_biped))
+    if (!described && number >= legs_of_a_biped)
     {
         Msg("! %s: [ik] num_limbs counts a limb of [%s], and there is none", m_object->cNameVisual().c_str(), section);
         return;
     }
 
     limb found{};
-    if (!find_bones(K, binds, described ? settings.r_string(section, "bones") : limbs_of_a_biped[number], found))
+    if (!find_bones(K, binds, described ? settings.r_string(section, "bones") : g_leg_bones->leg(number), found))
     {
         if (described)
             Msg("! %s: [%s] names bones the model has not", m_object->cNameVisual().c_str(), section);
@@ -396,10 +474,10 @@ void CIKLimbsController::measure_sole(
     tip.mad(normal, std::max(0.f, Fvector().sub(sole, tip).dotproduct(normal)));
     leg.heel = farthest(foot_bone, none, Fvector().sub(normal, direction));
     // The heel's edge is round.
-    leg.heel.mad(direction, 0.2f * Fvector().sub(tip, leg.heel).dotproduct(direction));
+    leg.heel.mad(direction, g_leg_bones->heel_edge * Fvector().sub(tip, leg.heel).dotproduct(direction));
 
     leg.side.lerp(tip, leg.heel, 0.5f);
-    leg.side.mad(Fvector().crossproduct(normal, direction), 0.4f * tip.distance_to(leg.heel));
+    leg.side.mad(Fvector().crossproduct(normal, direction), g_leg_bones->side * tip.distance_to(leg.heel));
     leg.sole = tip.distance_to(leg.heel);
     leg.height = std::max(0.f, tip.dotproduct(normal));
     Fmatrix().invert(toe_in_foot).transform_tiny(leg.tip, tip);
@@ -421,7 +499,7 @@ void CIKLimbsController::measure_low_sole(IKinematics& K, const Binds& binds, li
 
     const float length = leg.shape.length();
     Fvector ahead{toe.c.x - foot.c.x, 0.f, toe.c.z - foot.c.z};
-    if (const float way = ahead.magnitude(); way > 0.02f * length && ahead.z > 0.3f * way)
+    if (const float way = ahead.magnitude(); way > g_leg_bones->ahead_least * length && ahead.z > g_leg_bones->ahead_share * way)
         ahead.mul(1.f / way);
     else
         ahead = {0.f, 0.f, 1.f};
@@ -431,9 +509,10 @@ void CIKLimbsController::measure_low_sole(IKinematics& K, const Binds& binds, li
         lowest = std::min(lowest, point.y);
     Fvector tip = skin.points.front(), heel = tip;
     float farthest = -FLT_MAX, nearest = FLT_MAX;
+    const float highest = lowest + g_leg_bones->sole_skin * length;
     for (const Fvector& point : skin.points)
     {
-        if (point.y > lowest + limbs_sole_skin * length)
+        if (point.y > highest)
             continue;
         const float way = point.dotproduct(ahead);
         if (way > farthest)
@@ -448,12 +527,12 @@ void CIKLimbsController::measure_low_sole(IKinematics& K, const Binds& binds, li
         }
     }
     tip.y = heel.y = lowest;
-    if (farthest - nearest < limbs_sole_least * length)
-        heel.mad(tip, ahead, -limbs_sole_least * length);
+    if (farthest - nearest < g_leg_bones->sole_least * length)
+        heel.mad(tip, ahead, -g_leg_bones->sole_least * length);
     leg.sole = tip.distance_to(heel);
     leg.height = std::max(0.f, foot.c.y - lowest);
     Fvector side = Fvector().lerp(tip, heel, 0.5f);
-    side.mad(Fvector().crossproduct(model_up, ahead), 0.4f * leg.sole);
+    side.mad(Fvector().crossproduct(model_up, ahead), g_leg_bones->side * leg.sole);
 
     const Fmatrix to_foot = Fmatrix().invert(foot);
     Fmatrix().invert(toe).transform_tiny(leg.tip, tip);
@@ -547,7 +626,7 @@ void CIKLimbsController::Hold(const LimbHolds& holds)
     {
         holding_limb found{};
         found.which = LimbHolds::Limb(i);
-        if (find_bones(K, binds, limbs_that_hold[i], found))
+        if (find_bones(K, binds, g_leg_bones->limbs[i].c_str(), found))
             m_holding.push_back(std::move(found));
     }
 }
@@ -648,8 +727,8 @@ limbs::Footing CIKLimbsController::footing(const limb& leg, const Fmatrix& ankle
     return foot;
 }
 
-// Lengths here are those of a leg of 0.9 metres.
-float CIKLimbsController::leg_scale(const limb& leg) { return (leg.shape.length() + leg.height) / 0.9f; }
+// Lengths here are those of a leg as long as engine_legs leg_of.
+float CIKLimbsController::leg_scale(const limb& leg) { return (leg.shape.length() + leg.height) / g_ik_legs->leg_of; }
 
 void CIKLimbsController::Update(const bool near_enough)
 {
@@ -680,19 +759,19 @@ void CIKLimbsController::look_at_character()
     const BodyFrame& frame = movement->Frame();
     const Fvector up = up_of(*m_object);
     m_borne = frame.support_velocity;
-    if (frame.support == SupportKind::Surface && frame.support_normal.dotproduct(up) < 0.5f)
+    if (frame.support == SupportKind::Surface && frame.support_normal.dotproduct(up) < g_ik_legs->steep)
         m_flies = true;
-    else if (movement->Environment() != CPHMovementControl::peInAir)
+    else if (movement->Environment() != peInAir)
     {
         m_flies = false;
         m_on_ground_at = now;
     }
-    else if (now - m_on_ground_at > limbs_aloft && _abs(m_course.velocity().dotproduct(up)) > limbs_aloft_speed)
+    else if (now - m_on_ground_at > g_ik_legs->aloft && _abs(m_course.velocity().dotproduct(up)) > g_ik_legs->aloft_speed)
         m_flies = true;
 }
 
 // A motion that is no longer followed says nothing of the feet: so it is with who dies.
-bool CIKLimbsController::leads(const float now) const { return now - m_led_at <= limbs_unseen + Device.fTimeDelta; }
+bool CIKLimbsController::leads(const float now) const { return now - m_led_at <= g_ik_legs->unseen + Device.fTimeDelta; }
 
 // The way the body goes over the ground, and the steps that fit it.
 void CIKLimbsController::follow_body(
@@ -725,7 +804,7 @@ void CIKLimbsController::follow_body(
         Fvector body;
         to_model.transform_dir(body, Fvector().sub(m_course.velocity(), m_borne));
         wanted = limbs::stride_of(
-            m_lead.goes(), body, model_up, m_limbs.size() > 2 ? limbs_turn_of_more : limbs_turn_of_two);
+            m_lead.goes(), body, model_up, deg2rad(m_limbs.size() > 2 ? g_ik_legs->turn_of_more : g_ik_legs->turn_of_two));
     }
     if (m_strides)
         m_stride.follow(wanted, passed);
@@ -743,7 +822,7 @@ void CIKLimbsController::turn_hips(IKinematics& K)
     if (m_hips.empty() || _abs(m_stride.turn) < EPS || !moves_freely(K, m_pelvis) ||
         !std::ranges::all_of(m_limbs, &limb::loose))
         return;
-    m_hips_turn = limbs_pelvis_share * m_stride.turn;
+    m_hips_turn = g_ik_legs->pelvis_share * m_stride.turn;
     m_hips_by = limbs::turn_about(K.LL_GetTransform(m_spine[0]).c, model_up, m_hips_turn);
     for (const u16 bone : m_hips)
     {
@@ -790,10 +869,10 @@ void CIKLimbsController::read_legs(IKinematics& K)
 void CIKLimbsController::look_ahead(IKinematics& K, limb& leg, const u32 place, const Fvector& up, const float now)
 {
     const float time = m_lead.lands_in(leg.number, place);
-    if (time < 0.f || time > limbs_look_ahead)
+    if (time < 0.f || time > g_ik_feet->look_ahead)
         return;
     // The pose the motion will have then is one for the whole way of the foot.
-    if (!(leg.swings == m_lead.motion()) || _abs(now + time - leg.comes_down) > limbs_same_moment)
+    if (!(leg.swings == m_lead.motion()) || _abs(now + time - leg.comes_down) > g_ik_feet->same_moment)
     {
         Fmatrix hip;
         K.Bone_GetAnimPos(hip, leg.bones[part_thigh], u8(-1), false, {}, time);
@@ -835,20 +914,20 @@ void CIKLimbsController::look_at_ground(IKinematics& K, const Fvector& up, const
         leg.contact = {};
         leg.lift = 0.f;
         leg.ground_height = 0.f;
-        leg.ground_within = limbs_settle;
+        leg.ground_within = g_ik_feet->settle;
         if (!leg.loose || !stands_on || !(by_height || m_lead.known()))
             continue;
 
         const limbs::Footing in_model = footing(leg, leg.ankle);
         const float sole = std::min({in_model.toe.y, in_model.heel.y, in_model.side.y});
         leg.steps = by_height ? sole <= m_step_height : m_lead.stands(leg.number, place);
-        leg.stays = leg.steps && (by_height || m_lead.stands(leg.number, place, limbs_stays));
+        leg.stays = leg.steps && (by_height || m_lead.stands(leg.number, place, g_ik_feet->stays));
         // Not every motion has its soles at the floor of the model.
         const float scale = leg_scale(leg);
-        if (leg.steps && sole < leg.floor + limbs_floor_near * scale)
+        if (leg.steps && sole < leg.floor + g_ik_feet->floor_near * scale)
         {
-            leg.floor += (sole - leg.floor) * (sole < leg.floor ? 1.f : springs::share(limbs_floor_told, passed));
-            clamp(leg.floor, -limbs_floor_under * scale, limbs_floor_over * scale);
+            leg.floor += (sole - leg.floor) * (sole < leg.floor ? 1.f : springs::share(g_ik_feet->floor_told, passed));
+            clamp(leg.floor, -g_ik_feet->floor_under * scale, g_ik_feet->floor_over * scale);
         }
         leg.lift = sole - leg.floor;
 
@@ -891,7 +970,7 @@ void CIKLimbsController::place_feet(const Fvector& up, const Fmatrix& to_model, 
     {
         return u32(std::ranges::count_if(m_limbs, [&but](const limb& leg) {
             return &leg != &but && leg.loose &&
-                (leg.foot.steps() || (!leg.foot.stands() && leg.lands && leg.lands_in < limbs_lands_soon));
+                (leg.foot.steps() || (!leg.foot.stands() && leg.lands && leg.lands_in < g_ik_feet->lands_soon));
         }));
     };
 
@@ -916,12 +995,12 @@ void CIKLimbsController::place_feet(const Fvector& up, const Fmatrix& to_model, 
             .leg = leg.shape.length() + leg.height,
             .step = leg.steps,
             .stays = leg.stays,
-            .rests = pace < limbs_rests,
+            .rests = pace < g_ik_feet->rests,
             .may_step = !others && &leg == strained,
             .may_leave = 2 * others < loose,
             .out_of_reach = leg.out_of_reach,
-            .slow = limbs_slow + limbs_slow_share * pace,
-            .swift = pace < limbs_rests ? FLT_MAX : limbs_swift + limbs_swift_share * pace,
+            .slow = g_ik_feet->slow + g_ik_feet->slow_share * pace,
+            .swift = pace < g_ik_feet->rests ? FLT_MAX : g_ik_feet->swift + g_ik_feet->swift_share * pace,
             .passed = passed,
         });
         m_goals[i].mul_43(to_model, goal);
@@ -963,9 +1042,9 @@ void CIKLimbsController::move_body(IKinematics& K, const Fmatrix& to_model, cons
 
     aside.y = 0.f;
     if (standing)
-        aside.mul(limbs_aside_share / float(standing));
-    if (const float way = aside.magnitude(); way > limbs_aside_most)
-        aside.mul(limbs_aside_most / way);
+        aside.mul(g_over_feet->aside_share / float(standing));
+    if (const float way = aside.magnitude(); way > g_over_feet->aside_most)
+        aside.mul(g_over_feet->aside_most / way);
     if (anew)
     {
         m_body.put(held);
@@ -976,8 +1055,8 @@ void CIKLimbsController::move_body(IKinematics& K, const Fmatrix& to_model, cons
         if (lands_in < FLT_MAX && (!stands || wanted < held))
             m_body.follow(wanted, lands_in, passed);
         else
-            m_body.follow(held, limbs_body_within, passed);
-        springs::swing(m_aside, aside, limbs_aside_swings, 1.f, passed);
+            m_body.follow(held, g_over_feet->within, passed);
+        springs::swing(m_aside, aside, g_over_feet->aside_swings, 1.f, passed);
     }
 
     const Fvector offset{m_aside.value.x, m_body.now(), m_aside.value.z};
@@ -1004,11 +1083,11 @@ void CIKLimbsController::bend_leg(IKinematics& K, limb& leg, Fmatrix goal, const
         Fvector about = ahead ? sole.heel : sole.toe;
         if (!ahead && leg.bones[part_toe] != leg.bones[part_foot])
             Fmatrix().mul_43(goal, Fmatrix().invert(leg.ankle)).transform_tiny(about, leg.toe_bone.c);
-        limbs::raise_heel(goal, about, hip, std::max(limbs_stretched * leg.shape.length(), leg.length),
-            ahead ? limbs_toe_most : limbs_heel_most);
+        limbs::raise_heel(goal, about, hip, std::max(g_reach->stretched * leg.shape.length(), leg.length),
+            deg2rad(ahead ? g_reach->toe_most : g_reach->heel_most));
     }
     const float left = bend(K, leg, goal, leg.tip, ground);
-    leg.out_of_reach = leg.foot.holds() && left > limbs_out_of_reach;
+    leg.out_of_reach = leg.foot.holds() && left > g_reach->out_of_reach;
 }
 
 // How far each foot slid while it stood, as it is shown, when it is let go.
@@ -1052,7 +1131,7 @@ void CIKLimbsController::Calculate(IKinematics& K)
         return;
     const float now = Device.fTimeGlobal;
     const bool first_of_frame = now != m_posed_at;
-    const bool anew = now - m_posed_at > limbs_unseen + Device.fTimeDelta;
+    const bool anew = now - m_posed_at > g_ik_legs->unseen + Device.fTimeDelta;
     const float passed = anew ? 0.f : now - m_posed_at;
     m_posed_at = now;
 

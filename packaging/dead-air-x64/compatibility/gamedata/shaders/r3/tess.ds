@@ -60,14 +60,6 @@ v2p_bumped main( HS_CONSTANT_DATA_OUTPUT input,
 	output.bind		= bp[0].bind*w + bp[1].bind*v + bp[2].bind*u;
 #endif
 
-#if TESS_PN
-	float3 N[3] =
-	{
-		float3(bp[0].M1.z, bp[0].M2.z, bp[0].M3.z),
-		float3(bp[1].M1.z, bp[1].M2.z, bp[1].M3.z),
-		float3(bp[2].M1.z, bp[2].M2.z, bp[2].M3.z)
-	};
-	
 	float3 P[3] = 
 	{
 		bp[0].position.xyz,
@@ -75,17 +67,28 @@ v2p_bumped main( HS_CONSTANT_DATA_OUTPUT input,
 		bp[2].position.xyz
 	};
 
+#if TESS_PN
+	float3 N[3] =
+	{
+		float3(bp[0].M1.z, bp[0].M2.z, bp[0].M3.z),
+		float3(bp[1].M1.z, bp[1].M2.z, bp[1].M3.z),
+		float3(bp[2].M1.z, bp[2].M2.z, bp[2].M3.z)
+	};
+
 	ComputePatchVertex(P, N, uvw, input.patch, output.position.xyz, Normal);
 #endif
 
 #if TESS_HM
+	// The picture's way along the longest edge over the parts it is split into.
+	const float2 span = max(abs(bp[1].tcdh.xy - bp[0].tcdh.xy), max(abs(bp[2].tcdh.xy - bp[1].tcdh.xy), abs(bp[0].tcdh.xy - bp[2].tcdh.xy)))
+		/ max(input.Inside, 1.0f);
 #	ifdef USE_TDETAIL
-	ComputeDisplacedVertex(output.position.xyz, Normal, output.tcdh, output.tcdbump);
+	const float2 tcd = output.tcdbump;
 #	else
-	ComputeDisplacedVertex(output.position.xyz, Normal, output.tcdh, 0);
+	const float2 tcd = 0;
 #	endif
+	output.position.xyz += normalize(Normal) * TessRelief(output.tcdh.xy, tcd, span, TessToEdge(P, uvw));
 #endif
-	
 
 	[flatten]if( minc==0 )
 		output.position.xyz = triPos;

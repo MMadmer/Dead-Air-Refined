@@ -7,16 +7,29 @@
 #pragma once
 
 #include "xrCDB/xrCDB.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 
 namespace combat
 {
-// Faces closer to one another along the line than this stand in one place: the two sides of a sheet, two walls side by side.
-constexpr float one_place = 2e-3f;
-// A front this near behind another belongs to the same thing: a beam in a wall, boards that overlap. A farther one stands
-// behind a sheet, and there is air between them.
-constexpr float overlap_reach = 1.f;
+// configs\engine\bullet_flight.ltx.
+struct FaceRules
+{
+    // Metres. Faces closer to one another along the line than this stand in one place: the two sides of a sheet, two walls
+    // side by side.
+    float one_place;
+    // A front this near behind another belongs to the same thing: a beam in a wall, boards that overlap. A farther one
+    // stands behind a sheet, and there is air between them.
+    float overlap_reach;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(one_place, "one_place", EPS_L);
+        in(overlap_reach, "overlap_reach");
+    }
+};
+inline const Tuning::Table<FaceRules> g_faces{"engine_bullet_faces"};
 
 struct Behind
 {
@@ -67,8 +80,9 @@ Behind look_behind(CDB::COLLIDER& collider, const CDB::MODEL& level, const Fvect
     };
 
     constexpr u32 every_face = 0;
+    const float one_place = g_faces->one_place, overlap_reach = g_faces->overlap_reach;
     // One of the two sides of a sheet may answer a hair before the other.
-    constexpr float hair = one_place * .5f;
+    const float hair = one_place * .5f;
     Place entry;
     cast(every_face, -hair, one_place);
     note(entry);

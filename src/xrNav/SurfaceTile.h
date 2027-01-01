@@ -5,6 +5,7 @@
 // They are held in surfels - a place, the way the surface looks there, and the surfels next to it the body can get to.
 #pragma once
 
+#include "xrCore/Tuning.h"
 #include "xrCore/xrCore.h"
 #include "xrCore/_fbox.h"
 #include "xrCommon/xr_vector.h"
@@ -19,8 +20,24 @@ namespace Nav
 using SurfaceTriangle = std::array<Fvector, 3>;
 using SurfaceCell = std::array<s32, 3>; // of the level's grid
 
-// How deep below a body on a wall or a ceiling is looked for what it would fall on, metres.
-constexpr float FallReach = 6.f;
+// configs\engine\climb_surfaces.ltx.
+struct SurfaceMaking
+{
+    float cell, cell_by_radius, holds_even, falls_least, falls_deepest, firm;
+    s32 inside_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(cell, "cell", .1f);
+        in(cell_by_radius, "cell_by_radius", 0.f);
+        in(holds_even, "holds_even");
+        in(falls_least, "falls_least", 1.f);
+        in(falls_deepest, "falls_deepest", 0.f);
+        in(firm, "firm", 0.f, 1.f);
+        in(inside_within, "inside_within", 1, 16);
+    }
+};
+inline const Tuning::Table<SurfaceMaking> g_surface_making{"engine_climb_surfaces"};
 
 // The cells all the tiles of a level are counted in, and the body: a ball that rides on the surface.
 struct SurfaceGrid

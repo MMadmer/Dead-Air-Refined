@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Pda/UIPdaLayout.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Model/Map.h"
 #include "xrInterface/Model/Pda.h"
 #include "xrInterface/Views/Pda/PdaButton.h"
@@ -23,7 +24,61 @@
 
 namespace
 {
-constexpr u32 kFormatPeriodMs = 250;
+struct PdaModuleData
+{
+    u32 words_every, hint_wait;
+    float canvas_width, canvas_height, border, border_least, icon, empty_height;
+    void Read(const Tuning::Section& in)
+    {
+        in(words_every, "words_every");
+        in(hint_wait, "hint_wait");
+        in(canvas_width, "canvas_width", 1.f);
+        in(canvas_height, "canvas_height", 1.f);
+        in(border, "border");
+        in(border_least, "border_least");
+        in(icon, "icon");
+        in(empty_height, "empty_height");
+    }
+};
+const Tuning::Table<PdaModuleData> g_pda_module{"engine_pda_module"};
+
+struct PdaModuleMapData
+{
+    float move_step, name_width, name_height, name_size;
+    shared_str name_look, name_font, name_colour;
+    float card_width, card_height, card_margin;
+    shared_str card_look, card_font, card_colour, card_colour_dim;
+    Fvector4 words, picture, caption, time, time_left, about; // x, y, width, height
+    float words_size, caption_size, time_size, about_size;
+    void Read(const Tuning::Section& in)
+    {
+        in(move_step, "move_step");
+        in(name_width, "name_width");
+        in(name_height, "name_height");
+        in(name_size, "name_size");
+        in(name_look, "name_look");
+        in(name_font, "name_font");
+        in(name_colour, "name_colour");
+        in(card_width, "card_width");
+        in(card_height, "card_height");
+        in(card_margin, "card_margin");
+        in(card_look, "card_look");
+        in(card_font, "card_font");
+        in(card_colour, "card_colour");
+        in(card_colour_dim, "card_colour_dim");
+        in(words, "words");
+        in(words_size, "words_size");
+        in(picture, "picture");
+        in(caption, "caption");
+        in(caption_size, "caption_size");
+        in(time, "time");
+        in(time_left, "time_left");
+        in(time_size, "time_size");
+        in(about, "about");
+        in(about_size, "about_size");
+    }
+};
+const Tuning::Table<PdaModuleMapData> g_pda_module_map{"engine_pda_module_map"};
 
 CGameFont* font_of(const xr_string& name)
 {
@@ -181,7 +236,7 @@ void CUIPdaItem::InitParts()
             m_empty = xr_new<CUIStatic>("pda_list_empty");
             m_empty->SetAutoDelete(true);
             AttachChild(m_empty);
-            m_empty->SetWndRect(rect(0.f, 0.f, W, _min(H, 60.f)));
+            m_empty->SetWndRect(rect(0.f, 0.f, W, _min(H, g_pda_module->empty_height)));
             m_empty->TextureOff();
             m_empty->SetFont(font_of(m_item.font));
             m_empty->SetTextColor(m_item.text_color);
@@ -270,7 +325,7 @@ void CUIPdaItem::Draw()
     {
         shape.fill = 0;
         shape.line = m_item.border;
-        shape.border = std::max(m_item.border_w, 0.5f) * scale;
+        shape.border = std::max(m_item.border_w, g_pda_module->border_least) * scale;
         UIShape::Draw(Card(), shape);
     }
     if (m_framed)
@@ -284,7 +339,8 @@ void CUIPdaItem::Update()
 
     if (m_item.hint.empty())
         return;
-    if (CursorOverWindow() && g_btnHint->Vacant() && Device.dwTimeContinual > FocusReceiveTime() + 700)
+    if (CursorOverWindow() && g_btnHint->Vacant() &&
+        Device.dwTimeContinual > FocusReceiveTime() + g_pda_module->hint_wait)
         g_btnHint->ShowFor(this, m_item.hint.c_str());
     if (g_btnHint->Owner() == this)
         g_btnHint->Draw_();
@@ -348,7 +404,10 @@ bool CUIPdaItem::OnMouseAction(float x, float y, EUIMessages mouse_action)
 
 // ================================================================================ layout
 
-CUIPdaLayout::CUIPdaLayout(CUIPdaWnd& pda) : m_pda(pda) {}
+CUIPdaLayout::CUIPdaLayout(CUIPdaWnd& pda)
+    : m_pda(pda), m_canvas{g_pda_module->canvas_width, g_pda_module->canvas_height}
+{
+}
 
 CUIPdaLayout::~CUIPdaLayout()
 {
@@ -405,7 +464,7 @@ bool CUIPdaLayout::ReadItems(const object& list, xr_vector<SItem>& out, xr_strin
         it.has_border = get_color(t, "border", it.border);
         get_color(t, "tint", it.tint);
         it.radius = get_num(t, "radius", 0.f);
-        it.border_w = get_num(t, "border_w", 2.f);
+        it.border_w = get_num(t, "border_w", g_pda_module->border);
         it.texture = get_str(t, "texture");
         {
             const object v = t["stretch"];
@@ -430,7 +489,7 @@ bool CUIPdaLayout::ReadItems(const object& list, xr_vector<SItem>& out, xr_strin
             it.wrap = lua_type_is(v, LUA_TBOOLEAN) && luabind::object_cast<bool>(v);
         }
         it.icon = get_str(t, "icon");
-        it.icon_size = get_num(t, "icon_size", 24.f);
+        it.icon_size = get_num(t, "icon_size", g_pda_module->icon);
         get_color(t, "icon_color", it.icon_color);
         it.has_icon_selected = get_color(t, "icon_selected", it.icon_selected);
         get_list(t, "action", it.action);
@@ -491,7 +550,8 @@ bool CUIPdaLayout::Read(const ui::PdaPageFile& file)
     {
         const object c = result["canvas"];
         if (lua_type_is(c, LUA_TTABLE))
-            m_canvas.set(_max(get_num(c, "w", 960.f), 1.f), _max(get_num(c, "h", 680.f), 1.f));
+            m_canvas.set(_max(get_num(c, "w", g_pda_module->canvas_width), 1.f),
+                _max(get_num(c, "h", g_pda_module->canvas_height), 1.f));
     }
     {
         const object d = result["device"];
@@ -666,27 +726,42 @@ CUIMapWnd* CUIPdaLayout::CreateMap(CUIWindow* parent)
 {
     const Fvector2 size = parent->GetWndSize();
     // The card of a mark and the names of the levels are those of the game's own map (pda_tasks.xml).
+    // Widths are of a screen of 4:3.
+    const PdaModuleMapData& look = *g_pda_module_map;
     const float kx = UI().get_current_kx();
-    string4096 text;
-    xr_sprintf(text,
-        "<w><map_wnd scroll_enable=\"0\" map_move_step=\"11\">"
+    string1024 part;
+    xr_sprintf(part,
+        "<w><map_wnd scroll_enable=\"0\" map_move_step=\"%g\">"
         "<main_wnd x=\"0\" y=\"0\" width=\"%.1f\" height=\"%.1f\"/>"
         "<level_frame x=\"0\" y=\"0\" width=\"%.1f\" height=\"%.1f\"/>"
-        "<level_name x=\"0\" y=\"0\" width=\"%.1f\" height=\"21\" shape=\"pda_level_name\">"
-        "<text font=\"graffiti19\" font_size=\"17.07\" align=\"c\" vert_align=\"c\" color=\"$screen_ink\"/></level_name>"
-        "<map_hint_item x=\"0\" y=\"0\" width=\"%.1f\" height=\"142\" margin=\"11.4\" shape=\"tooltip\">"
-        "<simple_text x=\"%.1f\" y=\"11.4\" width=\"%.1f\" height=\"28\"><text font=\"letterica18\" font_size=\"14.93\" complex_mode=\"1\" color=\"$text\"/></simple_text>"
-        "<t_icon x=\"%.1f\" y=\"11.4\" width=\"%.1f\" height=\"62.6\" stretch=\"1\"/>"
-        "<t_caption x=\"%.1f\" y=\"11.4\" width=\"%.1f\" height=\"20\"><text font=\"letterica18\" font_size=\"15.64\" complex_mode=\"1\" color=\"$text\"/></t_caption>"
-        "<t_time x=\"%.1f\" y=\"34\" width=\"%.1f\" height=\"17\"><text font=\"letterica18\" font_size=\"14.22\" vert_align=\"c\" color=\"$text_dim\"/></t_time>"
-        "<t_time_rem x=\"%.1f\" y=\"53\" width=\"%.1f\" height=\"17\"><text font=\"letterica18\" font_size=\"14.22\" vert_align=\"c\" color=\"$text_dim\"/></t_time_rem>"
-        "<t_hint_text x=\"%.1f\" y=\"82\" width=\"%.1f\" height=\"43\"><text font=\"letterica18\" font_size=\"14.93\" complex_mode=\"1\" color=\"$text\"/></t_hint_text>"
-        "</map_hint_item></map_wnd></w>",
-        size.x, size.y, size.x, size.y, 17.f * kx, 398.f * kx, 12.8f * kx, 372.f * kx, 11.4f * kx, 88.f * kx, 112.f * kx,
-        273.f * kx, 112.f * kx, 273.f * kx, 112.f * kx, 273.f * kx, 12.8f * kx, 372.f * kx);
+        "<level_name x=\"0\" y=\"0\" width=\"%.1f\" height=\"%g\" shape=\"%s\">"
+        "<text font=\"%s\" font_size=\"%g\" align=\"c\" vert_align=\"c\" color=\"%s\"/></level_name>"
+        "<map_hint_item x=\"0\" y=\"0\" width=\"%.1f\" height=\"%g\" margin=\"%g\" shape=\"%s\">",
+        look.move_step, size.x, size.y, size.x, size.y, look.name_width * kx, look.name_height, look.name_look.c_str(),
+        look.name_font.c_str(), look.name_size, look.name_colour.c_str(), look.card_width * kx, look.card_height,
+        look.card_margin, look.card_look.c_str());
+    xr_string text = part;
+    const auto add_words = [&](const pcstr node, const Fvector4& at, const float font_size, const shared_str& colour,
+                               const pcstr laid) {
+        xr_sprintf(part,
+            "<%s x=\"%.1f\" y=\"%g\" width=\"%.1f\" height=\"%g\">"
+            "<text font=\"%s\" font_size=\"%g\" %s color=\"%s\"/></%s>",
+            node, at.x * kx, at.y, at.z * kx, at.w, look.card_font.c_str(), font_size, laid, colour.c_str(), node);
+        text += part;
+    };
+    constexpr pcstr in_lines = "complex_mode=\"1\"", in_middle = "vert_align=\"c\"";
+    add_words("simple_text", look.words, look.words_size, look.card_colour, in_lines);
+    xr_sprintf(part, "<t_icon x=\"%.1f\" y=\"%g\" width=\"%.1f\" height=\"%g\" stretch=\"1\"/>", look.picture.x * kx,
+        look.picture.y, look.picture.z * kx, look.picture.w);
+    text += part;
+    add_words("t_caption", look.caption, look.caption_size, look.card_colour, in_lines);
+    add_words("t_time", look.time, look.time_size, look.card_colour_dim, in_middle);
+    add_words("t_time_rem", look.time_left, look.time_size, look.card_colour_dim, in_middle);
+    add_words("t_hint_text", look.about, look.about_size, look.card_colour, in_lines);
+    text += "</map_hint_item></map_wnd></w>";
 
     CUIXml xml;
-    if (!xml.Set(text, false))
+    if (!xml.Set(text.c_str(), false))
     {
         Msg("! XMS PDA: the map slot could not be described");
         return nullptr;
@@ -1000,7 +1075,7 @@ void CUIPdaLayout::RefreshTexts(bool force)
 {
     if (!force && Device.dwTimeGlobal < m_next_format)
         return;
-    m_next_format = Device.dwTimeGlobal + kFormatPeriodMs;
+    m_next_format = Device.dwTimeGlobal + g_pda_module->words_every;
     xr_string shown;
     for (CUIPdaItem* item : m_dynamic)
     {

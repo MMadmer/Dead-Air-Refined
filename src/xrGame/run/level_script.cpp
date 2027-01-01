@@ -16,6 +16,7 @@
 #include "alife/xrServer.h"
 #include "object/client_spawn_manager.h"
 #include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/da_season.h"
 #include "xrEngine/da_climate.h"
 #include "xrEngine/da_snow_field.h"
@@ -38,6 +39,7 @@
 #include "alife/alife_object_registry.h"
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 #include "interface/HUDManager.h"
+#include "interface/ui/UIInventoryUtilities.h"
 #include "level/raypick.h"
 #include "item/player_hud.h"
 #include "object/da_script_cam.h"
@@ -56,6 +58,7 @@
 #include "base/xr_time.h"
 #include "xrCDB/xr_area.h"
 #include "xrCore/Animation/PostProcess.hpp"
+#include "xrCore/Tuning.h"
 #include "xrEngine/CustomHUD.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/env/Timeline.h"
@@ -73,6 +76,46 @@
 #include "xrUICore/Windows/UIWindow.h"
 #include "run/life_game.h"
 #include "run/life_zone.h"
+
+namespace
+{
+struct ScriptClock
+{
+    u32 longest;
+
+    void Read(const Tuning::Section& in) { in(longest, "longest", 1, 36'500); }
+};
+const Tuning::Table<ScriptClock> g_script_clock{"engine_script_clock"};
+
+struct ScriptWind
+{
+    float widest, rise_share, rise;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(widest, "widest");
+        in(rise_share, "rise_share");
+        in(rise, "rise");
+    }
+};
+const Tuning::Table<ScriptWind> g_script_wind{"engine_script_wind"};
+
+struct ScriptPhantom
+{
+    shared_str section;
+
+    void Read(const Tuning::Section& in) { in(section, "section"); }
+};
+const Tuning::Table<ScriptPhantom> g_script_phantom{"engine_script_phantom"};
+
+struct ScriptPostProcess
+{
+    float fades_by;
+
+    void Read(const Tuning::Section& in) { in(fades_by, "fades_by"); }
+};
+const Tuning::Table<ScriptPostProcess> g_script_postprocess{"engine_script_postprocess"};
+} // namespace
 
 LPCSTR command_line() { return Core.Params; }
 bool IsDynamicMusic() { return !!psActorFlags.test(AF_DYNAMIC_MUSIC); }
@@ -184,6 +227,22 @@ void set_time_factor(const float time_factor)
 }
 
 float get_time_factor() { return (Level().GetGameTimeFactor()); }
+
+CALifeTimeManager& game_clock() { return Level().Server->GetGameState()->alife().time_manager(); }
+
+// A factor held over the usual one for as long as a thing of the holder lasts (a surge, a storm). The last one held runs,
+// set_time_factor changes the one that runs, and the usual one is back when the last hold is let go.
+void hold_time_factor(pcstr who, float time_factor)
+{
+    if (!Device.editor_mode() && ai().get_alife())
+        game_clock().hold_time_factor(who, time_factor);
+}
+void release_time_factor(pcstr who)
+{
+    if (ai().get_alife())
+        game_clock().release_time_factor(who);
+}
+float usual_time_factor() { return ai().get_alife() ? game_clock().usual_time_factor() : get_time_factor(); }
 void set_game_difficulty(ESingleGameDifficulty dif)
 {
     g_SingleGameDifficulty = dif;
@@ -227,7 +286,7 @@ void change_game_time(double days, double hours, double mins)
     if (!ai().get_alife())
         return;
 
-    constexpr double longest = 366. * 86400.;
+    const double longest = double(g_script_clock->longest) * 86400.;
     const auto whole_part = [](const double value) { return std::isfinite(value) ? std::trunc(value) : 0.; };
     const double asked = whole_part(days) * 86400. + whole_part(hours) * 3600. + whole_part(mins) * 60.;
     const double seconds = std::clamp(asked, 0., longest);
@@ -239,8 +298,8 @@ void change_game_time(double days, double hours, double mins)
     const u64 milliseconds = u64(seconds) * 1000;
     LifeZone::Leaps(milliseconds);
     env::services().weather.Skip(float(seconds));
-    CALifeTimeManager& clock = Level().Server->GetGameState()->alife().time_manager();
-    clock.set_game_time_factor(clock.game_time() + milliseconds, clock.time_factor());
+    CALifeTimeManager& clock = game_clock();
+    clock.set_game_time(clock.game_time() + milliseconds);
     LifeGame::Leaped(milliseconds);
 }
 
@@ -279,10 +338,14 @@ void set_season_k(float value) { env::services().SetSeason(value); }
 float season_day() { return da_season_day(); }
 u32 season_choice() { return da_season_choice(); }
 // The climate (docs/dead-air/WEATHER.md): whether it drives the weather (r__season_weather), the sky it wants now
-// (an AtmosFear state name), the weather manager's word that it set that sky here, the game's seed of it.
+// (an AtmosFear state name), the cycle the weather manager set for that sky, "" when the sky is not the climate's, and
+// the game's seed of it.
 bool climate_enabled() { return da_climate_enabled(); }
 pcstr climate_sky() { return da_sky_name(da_climate_now().sky); }
-void climate_set_sky_driven(bool driven) { da_climate_set_sky_driven(driven); }
+pcstr climate_cycle() { return xr_text(env::services().weather.ClimateCycle()); }
+void climate_set_cycle(pcstr cycle) { env::services().weather.SetClimateCycle(cycle); }
+// (Whether it drives the sky is seen by the cycle itself. Scripts that say it still may.)
+void climate_set_sky_driven(bool) {}
 u32 climate_seed() { return da_climate_seed(); }
 void climate_set_seed(u32 seed) { da_climate_set_seed(seed); }
 pcstr climate_state_save() { return da_climate_state_save(); }
@@ -341,6 +404,7 @@ void map_change_spot_hint(u16 id, LPCSTR spot_type, LPCSTR text)
 
 void map_remove_object_spot(u16 id, LPCSTR spot_type) { Level().MapManager().RemoveMapLocation(spot_type, id); }
 u16 map_has_object_spot(u16 id, LPCSTR spot_type) { return Level().MapManager().HasMapLocation(spot_type, id); }
+bool map_has_free_object_spot(u16 id, LPCSTR spot_type) { return Level().MapManager().GetFreeMapLocation(spot_type, id); }
 bool patrol_path_exists(LPCSTR patrol_path) { return (!!ai().patrol_paths().path(patrol_path, true)); }
 void prefetch_sound(LPCSTR name) { Level().PrefetchSound(name); }
 CClientSpawnManager& get_client_spawn_manager() { return (Level().client_spawn_manager()); }
@@ -378,8 +442,6 @@ void hide_indicators_safe()
     {
         CurrentGameUI()->ShowGameIndicators(false);
         CurrentGameUI()->ShowCrosshair(false);
-
-        CurrentGameUI()->OnExternalHideIndicators();
     }
     psActorFlags.set(AF_GODMODE_RT, TRUE);
 }
@@ -390,6 +452,8 @@ void show_indicators()
     {
         CurrentGameUI()->ShowGameIndicators(true);
         CurrentGameUI()->ShowCrosshair(true);
+        // Under the windows that are open as well.
+        CurrentGameUI()->LetIndicators();
     }
     psActorFlags.set(AF_GODMODE_RT, FALSE);
 }
@@ -488,7 +552,7 @@ void level_release_action(int action)
 }
 int level_action_id(pcstr name) { return int(ActionNameToId(name, true)); }
 float env_wind_gust(CEnvironment*) { return env::frame().wind.gust; }
-Fvector env_wind_at(CEnvironment*, const Fvector& pos) { return env::frame().wind.At(pos, 1.5f); }
+Fvector env_wind_at(CEnvironment*, const Fvector& pos) { return env::frame().wind.At(pos); }
 Fvector env_wind_at_height(CEnvironment*, const Fvector& pos, float height)
 {
     return env::frame().wind.At(pos, height);
@@ -525,10 +589,10 @@ void env_wind_source(CEnvironment* self, pcstr shape, const Fvector& pos, const 
         return;
     source.pos = pos;
     source.axis = axis;
-    source.radius = std::min(radius, 100.f);
+    source.radius = std::min(radius, g_script_wind->widest);
     source.height = height;
     source.strength = strength;
-    source.rise = source.fall = std::min(0.25f * seconds, 0.3f);
+    source.rise = source.fall = std::min(g_script_wind->rise_share * seconds, g_script_wind->rise);
     source.hold = seconds - source.rise - source.fall;
     self->wind.Submit(source);
 }
@@ -540,10 +604,10 @@ void env_wind_hold(CEnvironment* self, u32 owner, pcstr shape, const Fvector& po
         return;
     source.pos = pos;
     source.axis = axis;
-    source.radius = std::min(radius, 100.f);
+    source.radius = std::min(radius, g_script_wind->widest);
     source.height = height;
     source.strength = strength;
-    source.rise = source.fall = 0.3f;
+    source.rise = source.fall = g_script_wind->rise;
     // (The engine's own owners are the objects' ids and end below 65537.)
     self->wind.Hold(owner + 0x20000u, source);
 }
@@ -569,7 +633,10 @@ void enable_input()
     da_ai_scene(false);
 }
 
-void spawn_phantom(const Fvector& position) { Level().spawn_item("m_phantom", position, u32(-1), u16(-1), false); }
+void spawn_phantom(const Fvector& position)
+{
+    Level().spawn_item(g_script_phantom->section.c_str(), position, u32(-1), u16(-1), false);
+}
 Fbox get_bounding_volume() { return Level().ObjectSpace.GetBoundingVolume(); }
 void iterate_sounds(LPCSTR prefix, u32 max_count, const CScriptCallbackEx<void>& callback)
 {
@@ -640,6 +707,13 @@ void set_snd_volume(float v)
     psSoundVFactor = v;
     clamp(psSoundVFactor, 0.0f, 1.0f);
 }
+// Within the range of the setting hud_fov; 0 gives the hands back to it.
+void set_scene_hud_fov(float fov)
+{
+    float least = 0.f, most = 0.f;
+    Console->GetFloat("hud_fov", least, most);
+    g_scene_hud_fov = fov > 0.f ? clampr(fov, least, most) : 0.f;
+}
 // A script may give nil for a name.
 bool has_sound_state(pcstr state) { return state && GEnv.Sound->has_state(state); }
 float get_sound_state(pcstr state) { return state ? GEnv.Sound->state(state) : 0.f; }
@@ -677,7 +751,7 @@ void remove_pp_effector(int id)
     CPostprocessAnimator* pp = smart_cast<CPostprocessAnimator*>(Actor()->Cameras().GetPPEffector((EEffectorPPType)id));
 
     if (pp)
-        pp->Stop(1.0f);
+        pp->Stop(g_script_postprocess->fades_by);
 }
 
 void set_pp_effector_factor(int id, float f, float f_sp)
@@ -1284,6 +1358,8 @@ void CLevel::script_register(lua_State* luaState)
         def("season_choice", season_choice),
         def("climate_enabled", climate_enabled),
         def("climate_sky", climate_sky),
+        def("climate_cycle", climate_cycle),
+        def("climate_set_cycle", climate_set_cycle),
         def("climate_set_sky_driven", climate_set_sky_driven),
         def("climate_seed", climate_seed),
         def("climate_set_seed", climate_set_seed),
@@ -1296,6 +1372,9 @@ void CLevel::script_register(lua_State* luaState)
 
         def("set_time_factor", set_time_factor),
         def("get_time_factor", get_time_factor),
+        def("hold_time_factor", hold_time_factor),
+        def("release_time_factor", release_time_factor),
+        def("usual_time_factor", usual_time_factor),
 
         def("set_game_difficulty", set_game_difficulty),
         def("get_game_difficulty", get_game_difficulty),
@@ -1327,6 +1406,7 @@ void CLevel::script_register(lua_State* luaState)
         // def("map_add_object_spot_complex", map_add_object_spot_complex),
         def("map_remove_object_spot", map_remove_object_spot),
         def("map_has_object_spot", map_has_object_spot),
+        def("map_has_free_object_spot", map_has_free_object_spot),
         def("map_change_spot_hint", map_change_spot_hint),
 
         def("start_stop_menu", start_stop_menu),
@@ -1361,6 +1441,7 @@ void CLevel::script_register(lua_State* luaState)
         def("iterate_sounds", &iterate_sounds2),
         def("get_snd_volume", &get_snd_volume),
         def("set_snd_volume", &set_snd_volume),
+        def("set_scene_hud_fov", &set_scene_hud_fov),
         def("has_sound_state", &has_sound_state),
         def("get_sound_state", &get_sound_state),
         def("set_sound_state", &set_sound_state),
@@ -1422,6 +1503,11 @@ void CLevel::script_register(lua_State* luaState)
         def("set_community_relation", &g_set_community_relation),
         def("get_general_goodwill_between", &g_get_general_goodwill_between),
         def("first_community_relation", &g_first_community_relation),
+        // game_object.friend, neutral or enemy: what the engine makes of an attitude.
+        def("relation_type", +[](const int attitude) { return u32(RELATION_REGISTRY::TypeOf(attitude)); }),
+        // The step a rank stands on as [game_relations] rating names it, and the word a reputation is called.
+        def("rank_name", +[](const int rank) { return factions().ranks.name(factions().ranks.step(rank)).c_str(); }),
+        def("reputation_name", &InventoryUtilities::GetReputationAsText),
         def("forget_people", &g_forget_people),
         def("reset", &RELATION_REGISTRY::Reset)
     ];

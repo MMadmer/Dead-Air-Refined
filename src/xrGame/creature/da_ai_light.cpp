@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "creature/da_ai_senses.h"
+#include "xrCore/Tuning.h"
 #include "creature/da_ai_knowledge.h"
 #include "creature/da_ai_npc.h"
 
@@ -30,8 +31,8 @@ namespace DaAi::Sense
 {
 namespace
 {
-// A lit lamp in someone's hands. The spot its beam lights is traced at most once per [ai_light] torch_period_ms and
-// shared by every observer.
+// A torch somebody has switched on, whether its beam can be seen or not. The spot its beam lights is traced at most once
+// per [ai_light] torch_period_ms and shared by every observer.
 struct Lamp
 {
     Fvector spot{};
@@ -43,20 +44,31 @@ struct Lamp
 
 constexpr size_t flash_shooters_max = 256;
 
+struct LampSight
+{
+    float head_up;
+    float spot_short_m;
+    void Read(const Tuning::Section& in)
+    {
+        in(head_up, "head_up");
+        in(spot_short_m, "spot_short_m");
+    }
+};
+const Tuning::Table<LampSight> g_lamp_sight{"engine_npc_lamp"};
+
 xr_vector<Lamp> g_lamps;
 xr_flat_hash_map<u16, u32> g_flash_time; // shooter -> last muzzle flash event
 u32 g_lamps_checked{u32(-1)}; // frame of the last removal of dark or lost lamps
 
-const CTorch* lit_torch(const Lamp& lamp)
+const CTorch* torch_of(const Lamp& lamp)
 {
     const CTorch* torch = smart_cast<const CTorch*>(Level().Objects.net_Find(lamp.torch));
-    return torch && torch->torch_active() && torch->H_Parent() && torch->H_Parent()->ID() == lamp.carrier ? torch :
-                                                                                                             nullptr;
+    return torch && torch->IsOn() && torch->H_Parent() && torch->H_Parent()->ID() == lamp.carrier ? torch : nullptr;
 }
 
 float mix(float from, float to, float t) { return from + (to - from) * t; }
 
-// A body's head: a stalker's eye, the actor's camera in first person, else two thirds up its bounding sphere.
+// A body's head: a stalker's eye, the actor's camera in first person, else well up its bounding sphere.
 Fvector head_of(const CGameObject& body)
 {
     if (const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>(&body))
@@ -66,7 +78,7 @@ Fvector head_of(const CGameObject& body)
         return Device.vCameraPosition;
     Fvector position;
     body.Center(position);
-    position.y += body.Radius() * 2.f / 3.f;
+    position.y += body.Radius() * g_lamp_sight->head_up;
     return position;
 }
 
@@ -113,7 +125,7 @@ void drop_dark_lamps()
     if (g_lamps_checked == Device.dwFrame)
         return;
     g_lamps_checked = Device.dwFrame;
-    g_lamps.erase(std::remove_if(g_lamps.begin(), g_lamps.end(), [](const Lamp& lamp) { return !lit_torch(lamp); }),
+    g_lamps.erase(std::remove_if(g_lamps.begin(), g_lamps.end(), [](const Lamp& lamp) { return !torch_of(lamp); }),
         g_lamps.end());
 }
 
@@ -144,7 +156,8 @@ void notice(CAI_Stalker& npc, SenseState& state, const CEntityAlive& carrier, fl
     stat_add(Stat::s_torch, 1.f, community_of(&npc));
 
     const Estimate estimate =
-        make_estimate(npc, &carrier, carrier.Position(), err, Source::flashlight, clampr(confidence, .1f, 1.f));
+        make_estimate(npc, &carrier, carrier.Position(), err, Source::flashlight,
+            clampr(confidence, Know::least_confidence(), 1.f));
     Know::observe(npc, &carrier, estimate);
 
     if (!npc.is_relation_enemy(&carrier))
@@ -236,7 +249,7 @@ bool judge_flash(CAI_Stalker& npc, SenseState::Flash& flash, u32& rays)
     const Fvector& seen = flash.muzzle_hidden ? flash.head : flash.position;
     const float err = c.muzzle_flash.at(eye.distance_to(seen));
     const Estimate estimate =
-        make_estimate(npc, shooter, seen, err, Source::muzzle_flash, clampr(1.f - err / 60.f, .1f, 1.f));
+        make_estimate(npc, shooter, seen, err, Source::muzzle_flash, Know::confidence_of(err));
     Know::suspect(npc, estimate, CDangerObject::eDangerTypeAttackSound, CDangerObject::eDangerPerceiveTypeVisual);
     if (npc.tfGetRelationType(shooter) != ALife::eRelationTypeFriend)
         Know::observe(npc, shooter, estimate);
@@ -299,8 +312,9 @@ void scan_lamps(CAI_Stalker& npc, SenseState& state)
         const Lamp& lamp = g_lamps[index];
         if (lamp.carrier == npc.ID())
             continue;
-        const CTorch* torch = lit_torch(lamp);
-        const CEntityAlive* carrier = torch ? smart_cast<const CEntityAlive*>(torch->H_Parent()) : nullptr;
+        const CTorch* torch = torch_of(lamp);
+        const CEntityAlive* carrier =
+            torch && torch->Shines() ? smart_cast<const CEntityAlive*>(torch->H_Parent()) : nullptr;
         if (!carrier || !carrier->g_Alive())
             continue;
         Seen& item = seen.emplace_back();
@@ -383,12 +397,12 @@ void scan_lamps(CAI_Stalker& npc, SenseState& state)
             break;
         // The ray stops short of the lit surface, which would otherwise block it.
         Fvector target;
-        target.lerp(lamp.spot, eye, _min(.3f / spot_distance, 1.f));
+        target.lerp(lamp.spot, eye, _min(g_lamp_sight->spot_short_m / spot_distance, 1.f));
         ++traced;
         if (!los(eye, target))
             continue;
         const float err = c.flashlight.at(spot_distance) + c.spot_err_k * item.position.distance_to(lamp.spot);
-        notice(npc, state, *item.carrier, err, 1.f - err / 60.f);
+        notice(npc, state, *item.carrier, err, Know::confidence_of(err));
     }
     // The next look goes on from the lamp this one stopped at (every lamp done: from the same start).
     state.lamp_cursor = index < seen.size() ? seen[index].lamp : u32(start);

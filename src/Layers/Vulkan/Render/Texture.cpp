@@ -19,8 +19,30 @@ void fix_texture_name(pstr fn)
     }
 }
 
-// The larger side texture_lod leaves a texture: under it the world's surfaces lose what tells them apart.
-constexpr u32 kKeptSide = 512;
+namespace
+{
+// configs\engine\surface_textures.ltx.
+struct MissingTextures
+{
+    shared_str any, bump, bump_height;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(any, "any");
+        in(bump, "bump");
+        in(bump_height, "bump_height");
+    }
+};
+const Tuning::Table<MissingTextures> g_missing_textures{"engine_surface_textures_missing"};
+
+struct TextureDetail
+{
+    u32 kept_side; // the larger side texture_lod leaves: under it the world's surfaces lose what tells them apart
+
+    void Read(const Tuning::Section& in) { in(kept_side, "kept_side", 1); }
+};
+const Tuning::Table<TextureDetail> g_texture_detail{"engine_surface_textures_detail"};
+} // namespace
 
 int get_texture_load_lod(LPCSTR fn)
 {
@@ -345,9 +367,9 @@ bool texture_resolve_name(pcstr fRName, string_path& fn, bool quiet)
                 return false;
             Msg("* Fallback to default bump map: %s", fname);
             if (strstr(fname, "_bump#"))
-                R_ASSERT1_CURE(FS.exist(fn, "$game_textures$", "ed\\ed_dummy_bump#", ".dds"), return false);
+                R_ASSERT1_CURE(FS.exist(fn, "$game_textures$", g_missing_textures->bump_height.c_str(), ".dds"), return false);
             else
-                R_ASSERT1_CURE(FS.exist(fn, "$game_textures$", "ed\\ed_dummy_bump", ".dds"), return false);
+                R_ASSERT1_CURE(FS.exist(fn, "$game_textures$", g_missing_textures->bump.c_str(), ".dds"), return false);
         }
         else
         {
@@ -367,7 +389,7 @@ bool texture_resolve_name(pcstr fRName, string_path& fn, bool quiet)
     if (quiet)
         return false;
     Msg("! Can't find texture '%s'", fname);
-    return FS.exist(fn, "$game_textures$", "ed\\ed_not_existing_texture", ".dds");
+    return FS.exist(fn, "$game_textures$", g_missing_textures->any.c_str(), ".dds");
 }
 
 // A streamed texture's tail (da_texture_stream.cpp): the chain from the first mip whose larger side fits tail.top, when
@@ -394,7 +416,7 @@ static Platform::Bytes chain_bytes(Platform::Bytes file, u32 skipped, u32 top)
 {
     img::DdsReadOptions options;
     options.skip_mips = skipped;
-    options.kept_side = kKeptSide;
+    options.kept_side = g_texture_detail->kept_side;
     img::DdsImage dds;
     if (!img::describe_texture(file.data(), file.size(), options, dds))
         return {};
@@ -472,7 +494,7 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize, DaTextureTai
     const u8* const ddsData = static_cast<const u8*>(S->pointer());
     img::DdsReadOptions options;
     options.skip_mips = static_cast<u32>(std::max(img_loaded_lod, 0));
-    options.kept_side = kKeptSide;
+    options.kept_side = g_texture_detail->kept_side;
     options.srgb_as_linear = true;
     img::DdsImage dds;
 

@@ -8,6 +8,7 @@
 #include "da_sky.h"
 #include "Blender.h"
 #include "ResourceManager.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 
 #include <bit>
@@ -19,6 +20,23 @@ namespace
 constexpr u32 kSkyFaces = 6;
 constexpr u32 kSkyMips = 6; // of a cube: what one dispatch of da_sky_now.cs makes
 constexpr u32 kSkyGroup = 32; // texels a side of what one group of it makes
+
+// configs\engine\sky_reflected.ltx
+struct SkySizes
+{
+    Ivector2 side, blurred_side;
+    float redrawn_after;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(side, "side", int(kSkyGroup), 4096);
+        in(blurred_side, "blurred_side", int(kSkyGroup), 4096);
+        for (int* const texels : {&side.x, &side.y, &blurred_side.x, &blurred_side.y})
+            *texels = int(std::bit_floor(u32(*texels)));
+        in(redrawn_after, "redrawn_after");
+    }
+};
+const Tuning::Table<SkySizes> g_sizes{"engine_sky_reflected"};
 
 enum SkyElement : u32
 {
@@ -236,10 +254,10 @@ void sky_make_cube(CBackend& cmd, const SkyNow& s, const SkyCube& cube, u32 face
 }
 
 // A side for a cube of these pictures: theirs, a power of two that groups and mips divide.
-u32 sky_side(const SkyCube& cube, u32 least, u32 most)
+u32 sky_side(const SkyCube& cube, const Ivector2& between)
 {
     const u32 theirs = std::max(cube.pictures[0]->get_Width(), cube.pictures[1]->get_Width());
-    return std::clamp(std::bit_ceil(theirs), least, most);
+    return std::clamp(std::bit_ceil(theirs), u32(between.x), u32(between.y));
 }
 
 // The place of a height of the sun in the model's table (DA_SKY_MODEL_LOWEST).
@@ -253,7 +271,7 @@ float sky_layer(float height)
 // Far enough from what the cubes are made for to be seen: a tenth of a degree, or a step of an eight-bit colour.
 bool sky_moved(const SkyNow& s, const Fvector4& sun, const Fvector4& drawn)
 {
-    const auto turned = [](float a, float b) { return std::abs(a - b) > 0.002f; };
+    const auto turned = [after = g_sizes->redrawn_after](float a, float b) { return std::abs(a - b) > after; };
     return turned(sun.x, s.sun.x) || turned(sun.y, s.sun.y) || turned(sun.z, s.sun.z) ||
         std::abs(sun.w - s.sun.w) > 1.f / 256.f || turned(drawn.z, s.drawn.z) || turned(drawn.w, s.drawn.w);
 }
@@ -316,7 +334,7 @@ void da_sky_run(CBackend& cmd)
     SkyNow& s = g_sky_now;
     if (!s.shown || !s.shader || s.failed)
         return;
-    if (!sky_make_model(cmd, s) || !s.big.Make(sky_side(s.big, 256, 1024)) || !s.little.Make(sky_side(s.little, 32, 256)))
+    if (!sky_make_model(cmd, s) || !s.big.Make(sky_side(s.big, g_sizes->side)) || !s.little.Make(sky_side(s.little, g_sizes->blurred_side)))
     {
         Msg("! [sky] no room for the sky's cubes: nothing reflects it");
         s.failed = true;

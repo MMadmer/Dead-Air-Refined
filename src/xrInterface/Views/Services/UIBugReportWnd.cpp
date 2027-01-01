@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Services/UIBugReportWnd.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrInterface/Views/Talk/UIMessageBoxEx.h"
@@ -18,6 +19,18 @@
 
 namespace
 {
+struct ReportServerData
+{
+    shared_str works, down, unknown;
+    void Read(const Tuning::Section& in)
+    {
+        in(works, "works");
+        in(down, "down");
+        in(unknown, "unknown");
+    }
+};
+const Tuning::Table<ReportServerData> g_report_server{"engine_report_server"};
+
 size_t bug_report_length(pcstr value)
 {
     std::string_view view(value ? value : "");
@@ -227,17 +240,18 @@ void CUIBugReportWnd::OnCrashPromptNo(CUIWindow*, void*) { m_model.end(); }
 
 void CUIBugReportWnd::ShowServer(ui::ServerState state)
 {
-    const pcstr color = state == ui::ServerState::Works ? "good" :
-        state == ui::ServerState::Down                  ? "bad" :
-                                                          "text_muted";
+    const shared_str& name = state == ui::ServerState::Works ? g_report_server->works :
+        state == ui::ServerState::Down                        ? g_report_server->down :
+                                                                g_report_server->unknown;
+    const u32 color = ServiceParts::Color(name.c_str());
     if (m_serverSign)
-        ServiceParts::SetSign(*m_serverSign, SUIShapeStyle::Kind::Globe, ServiceParts::Color(color));
+        ServiceParts::SetSign(*m_serverSign, SUIShapeStyle::Kind::Globe, color);
     if (!m_serverStatus)
         return;
     ServiceParts::SetWords(m_serverStatus, state == ui::ServerState::Works ? "st_bug_report_server_available" :
             state == ui::ServerState::Down                                 ? "st_bug_report_server_unavailable" :
                                                                              "st_bug_report_server_checking");
-    m_serverStatus->SetTextColor(ServiceParts::Color(color));
+    m_serverStatus->SetTextColor(color);
 }
 
 void CUIBugReportWnd::ShowBusy()

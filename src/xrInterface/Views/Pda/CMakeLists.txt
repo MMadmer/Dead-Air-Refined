@@ -5,6 +5,7 @@ target_sources(xrInterface PRIVATE
     map_spot.cpp
     map_spot.h
     PdaButton.h
+    PdaRanksData.h
     Screens.cpp
     UIAchievements.cpp
     UIAchievements.h

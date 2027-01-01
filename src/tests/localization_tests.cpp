@@ -7,6 +7,11 @@
 
 #include "xrCore/xrCore.h"
 #include "xrXms/xms_core.h"
+#include "xrEngine/device.h"
+#include "xrEngine/EventAPI.h"
+#include "xrEngine/IInputReceiver.h"
+#include "xrEngine/XR_IOConsole.h"
+#include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrLocalization/Languages.h"
 #include "xrLocalization/StringTable.h"
@@ -17,7 +22,6 @@
 #include <format>
 #include <fstream>
 #include <initializer_list>
-#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -50,9 +54,9 @@ void make_game()
 
         put_texts(texts / "rus/grizzly.xml", "windows-1251", {{"st_yes", "of the engine"}, {"st_engine", "of the engine"}});
         put_texts(texts / "rus/a_game.xml", "windows-1251",
-            {{"st_yes", "\xC4\xE0"}, {"st_cat", "\xCA\xEE\xF2"}, {"st_last", "a"}});
+            {{"st_yes", "\xC4\xE0"}, {"st_cat", "\xCA\xEE\xF2"}, {"st_last", "a"}, {"st_key_mouse1", "\xCB\xCA\xCC"}});
         put_texts(texts / "eng/a_game.xml", "utf-8", {{"st_yes", "Yes"}, {"st_word", "Word"}, {"st_jump", "Press $$ACTION_jump$$"},
-            {"st_none", "$$ACTION_no_such$$"}, {"st_lacking", "a\xE4\xBD\xA0" "b"}});
+            {"st_none", "$$ACTION_no_such$$"}, {"st_lacking", "a\xE4\xBD\xA0" "b"}, {"st_key_mouse1", "LMB"}});
         put_texts(texts / "eng/b_game.xml", "windows-1251", {{"st_last", "b"}, {"st_dash", "a \x97 b"}});
 
         // Described, in UTF-8, with half of the texts.
@@ -97,7 +101,7 @@ void start_in(const std::string& language, const std::string& font_prefix = {})
     g_said.clear();
     const LogCallback before = SetLogCB({[](void*, pcstr line) { g_said.emplace_back(line); }, nullptr});
     CStringTable::Destroy();
-    CStringTable::LanguageID = std::numeric_limits<u32>::max();
+    CStringTable::Choose(nullptr);
     StringTable().Init();
     SetLogCB(before);
 }
@@ -221,13 +225,39 @@ TEST(localization, the_language_changes_without_a_restart)
     const u32 revision = CStringTable::Revision();
     StringTable().ReloadLanguage();
     CHECK(CStringTable::Revision() == revision, "the same language");
-    for (const xr_token* token = StringTable().GetLanguagesToken(); token->name; ++token)
-        if (!xr_strcmp(token->name, "new"))
-            CStringTable::LanguageID = u32(token->id);
+    CStringTable::Choose("new");
     StringTable().ReloadLanguage();
     CHECK(CStringTable::Revision() == revision + 1);
     CHECK(Localization::current().folder == "new" && StringTable().GetCurrentLanguage() == "new");
     CHECK(StringTable().GetCurrentFontPrefix() == "_cent" && text("st_yes") == "\xAF\xF3\xB3\xE6");
+}
+
+TEST(localization, a_key_goes_by_its_name_in_the_language_in_use)
+{
+    start_in("eng");
+    CInput input;
+    pInput = &input;
+    Console = xr_new<CConsole>();
+    CCC_RegisterInput();
+    Console->Execute("bind jump mouse1");
+    CHECK(std::string(GetActionBinding(kJUMP)) == "LMB");
+    CStringTable::Choose("rus");
+    StringTable().ReloadLanguage();
+    CHECK(std::string(GetActionBinding(kJUMP)) == "\xCB\xCA\xCC");
+    pInput = nullptr;
+}
+
+// Mods change the language in localization.ltx: a choice the player made before that counts no longer.
+TEST(localization, a_choice_counts_while_localization_ltx_says_the_same)
+{
+    start_in("rus");
+    CStringTable::Choose("eng");
+    CStringTable::ChosenBeside("rus");
+    StringTable().ReloadLanguage();
+    CHECK(Localization::current().folder == "eng" && std::string(CStringTable::LanguageInLtx()) == "rus");
+    CStringTable::ChosenBeside("fra");
+    StringTable().ReloadLanguage();
+    CHECK(Localization::current().folder == "rus");
 }
 
 TEST(localization, the_languages_of_the_game)
@@ -256,6 +286,6 @@ TEST(localization, the_texts_a_language_lacks)
     const LogCallback before = SetLogCB({[](void*, pcstr line) { g_said.emplace_back(line); }, nullptr});
     Localization::tell_missing();
     SetLogCB(before);
-    CHECK(said("a_game.xml] 4") && said("st_jump st_lacking st_none st_word"), "of the base");
+    CHECK(said("a_game.xml] 5") && said("st_jump st_key_mouse1 st_lacking st_none st_word"), "of the base");
     CHECK(said("st_cat") && !said("st_yes"));
 }

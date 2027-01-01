@@ -3,18 +3,29 @@
 #include "StdAfx.h"
 #include "base/combat/WeaponMount.h"
 
+#include "xrCore/Tuning.h"
+
 namespace combat
 {
+namespace
+{
+// configs\engine\weapons.ltx.
+struct Carrier
+{
+    float fastest;
+
+    void Read(const Tuning::Section& in) { in(fastest, "fastest"); }
+};
+const Tuning::Table<Carrier> g_carrier{"engine_weapon_carrier"};
+} // namespace
+
 Fvector speed_of(const Fvector& point, const Fmatrix& before, const Fmatrix& now, const float dt)
 {
-    // m/s; nothing that carries a gun is faster
-    constexpr float fastest = 150.f;
-
     Fvector from, to;
     before.transform_tiny(from, point);
     now.transform_tiny(to, point);
     const Fvector way = to.sub(from);
-    if (dt <= EPS_S || way.magnitude() > fastest * dt)
+    if (dt <= EPS_S || way.magnitude() > g_carrier->fastest * dt)
         return {};
     return Fvector().div(way, dt);
 }

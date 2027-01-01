@@ -1,0 +1,25 @@
+; A stalker goes by the clip of his movements that is nearest to how his body moves now.
+
+; What a set of clips is made of. A model that has other clips says so by the same keys of its [motion_matching].
+;   loops   what the body goes by when nothing better is found, the way ahead first
+;   stands  what it stands by
+;   scenes  how the names of the scenes begin in which people go on both feet, carrying neither a load nor anybody
+[engine_motion_matching]
+calm_walk_loops = norm_walk_fwd_1, norm_walk_back_0, norm_walk_ls_0, norm_walk_rs_0
+calm_walk_stands = norm_idle_1
+calm_walk_scenes = pri_a15_cokolov_cam3, pri_a15_igrok_cam3, pri_a15_vano_cam3
+crouched_run_loops = cr_run_fwd_0, cr_run_back_0, cr_run_ls_0, cr_run_rs_0
+crouched_run_stands = cr_idle_0
+crouched_run_scenes = stn_run, stn_coverture_2
+least_material = 2            ; seconds of travelling a set is worth a search from
+search_each = 100             ; milliseconds between two searches
+search_soon = 50              ; milliseconds, when nothing that plays can be gone on with
+not_again = 300               ; milliseconds in which there is no way back to a moment that was shown
+lost_after = 300              ; milliseconds: older whereabouts tell nothing of how the body goes now
+feet_lost_after = 100         ; milliseconds: the same of its feet
+leapt_over = 1                ; metres in a frame: the body was put to another place
+speed_known_from = 0.1        ; m/s: what is slower is no speed of a way
+speed_known_to = 10           ; m/s: what is faster is no limit of it
+speed_brought = 0.6, 1.6      ; times his way is taken faster or slower to compare it with the clips, the least and the most
+looks_along = 1               ; metres ahead: who looks there along his way too turns with the way
+looks_along_within = 45       ; degrees from the way

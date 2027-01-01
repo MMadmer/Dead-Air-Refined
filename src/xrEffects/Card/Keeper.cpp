@@ -6,6 +6,8 @@
 
 #include "xrEffects/Program/Functions.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 #include <bit>
 
@@ -13,9 +15,22 @@ namespace effects::card
 {
 namespace
 {
-constexpr u32 most_waiting = 16;     // rounds nobody has done
-constexpr u32 idle_rounds = 128;     // after which ground that is not needed is given back
-constexpr u32 most_rows = 8192;      // of an event in a round
+// configs\engine\effects.ltx
+struct CardPace
+{
+    u32 most_waiting; // rounds nobody has done
+    u32 idle_rounds;  // after which ground that is not needed is given back
+    u32 most_told;    // of an event in a round
+
+    void Read(const Tuning::Section& in)
+    {
+        in(most_waiting, "most_waiting", 1);
+        in(idle_rounds, "idle_rounds");
+        in(most_told, "most_told", page_lanes);
+        most_told = most_told / page_lanes * page_lanes;
+    }
+};
+const Tuning::Table<CardPace> g_card_pace{"engine_effects_card"};
 
 u32 pages_of(const u32 particles) { return (particles + page_lanes - 1) / page_lanes; }
 
@@ -151,7 +166,7 @@ u32 Keeper::make_room(Crowd& crowd, const u32 pages, const u32 most)
     {
         // The last piece goes when it has not been needed for a while.
         crowd.idle = !crowd.pieces.empty() && std::max(pages, crowd.high) <= crowd.pieces.back().page ? crowd.idle + 1 : 0;
-        if (crowd.idle > idle_rounds)
+        if (crowd.idle > g_card_pace->idle_rounds)
         {
             const Crowd::Piece last = crowd.pieces.back();
             free_ground(last.ground, last.pages * crowd.page_words);
@@ -209,7 +224,7 @@ bool Keeper::begin()
         m_book.told = 0;
         m_is_taken = false;
     }
-    return std::ranges::count(m_book.dispatches, beginning(), &Dispatch::kernel) < most_waiting;
+    return std::ranges::count(m_book.dispatches, beginning(), &Dispatch::kernel) < g_card_pace->most_waiting;
 }
 
 // An order for each piece of the first pages of a crowd.
@@ -368,7 +383,7 @@ void Keeper::add_round(const Work& work)
             const Kernels& kernels = *emitter.card;
             if (emitter.events.empty() || !want.crowd->high || !now[i].orders)
                 continue;
-            const u32 rows = std::min({(want.crowd->living + now[i].births + page_lanes - 1) / page_lanes * page_lanes, pages_of(emitter.most) * page_lanes, most_rows});
+            const u32 rows = std::min({(want.crowd->living + now[i].births + page_lanes - 1) / page_lanes * page_lanes, pages_of(emitter.most) * page_lanes, g_card_pace->most_told});
             const u32 telling = u32(m_book.words.size());
             const auto room = [&](const u32 needed) { return std::exchange(m_book.told, m_book.told + needed); };
             std::vector<Telling> tellings;

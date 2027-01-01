@@ -1,0 +1,14 @@
+; A storm: where its cell stands and how its discharges follow one another. What one of them is like is in lightning.ltx;
+; how often they come and how long they last is the weather's (bolt_period, bolt_duration).
+
+[engine_storm]
+farthest = 0.95               ; of the way to the far plane, where the farthest discharge stands
+front_spread = 0.7            ; radians either way from where the front comes from, for the cell of a storm that begins
+sun_spread = 1.5              ; radians either way from the side against the sun, for the cell of one without a front
+wander = 0.35                 ; radians either way the cell goes from one discharge to the next
+first_spread = 0.5            ; of bolt_period, either way, for the first discharge
+next_spread = 0.3             ; of bolt_period, either way, for every other
+heard = 0.5, 2                ; of the way to it: the thunder is in full within the first and heard within the second
+blows_within = 150            ; metres from the camera, where a strike into the ground blows the grass about it down
+blast_radius = 20             ; metres of that blow
+blast_strength = 1            ; of a full one

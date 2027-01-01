@@ -1,0 +1,26 @@
+; How a person handles what he has in his hands: the times of his movements with it, and how he keeps its barrel on what he
+; looks at.
+
+[engine_weapon_handling]
+; Milliseconds he stays with a movement before he may turn to the next one.
+aiming = 500
+between_bursts = 300          ; and the rest between two bursts when nobody says how long
+throw_begins = 1500           ; a grenade before the throw
+throw_ready = 2000            ; a grenade ready in the hand
+throw_far = 45, 30, 15        ; metres to the target over which a throw takes the times below, one by one
+throw_far_time = 2500, 2000, 1500
+throw_time = 1000             ; of a nearer throw
+
+[engine_weapon_aim]
+farthest_muzzle = 2.5         ; metres from the eyes: a model without hands leaves the weapon wherever it was
+nearest_point = 0.3           ; metres before the eyes the point he looks at stands at least
+unknown_point = 1000          ; metres to that point until he looks at something
+look_off = 22.5               ; degrees the head may be off what it turns to for him to fire
+past_target = 30              ; metres behind the target a friend is looked for in when he is struck in a burst
+watch_every = 0.1             ; seconds between two looks at what stands before the muzzle
+chest_under_eyes = 0.25       ; metres; the muzzle must be seen from there
+right_ahead = 2               ; metres before the muzzle that have to be free
+before_target = 0.7           ; metres before the target that need not be
+holds_back = 3                ; seconds something before the muzzle keeps him from firing, at most
+hindered_after = 0.7          ; seconds of it after which he looks for another place or another pose
+hand_height = 1.7             ; metres over the ground: the hand of one without a model

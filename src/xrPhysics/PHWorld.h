@@ -68,7 +68,7 @@ class CPHWorld final : public IPHWorld,
 
     u64 m_steps_num{};
     float m_frame_time{}; // since the last step
-    float m_gravity{default_world_gravity};
+    float m_gravity{g_free_bodies->gravity};
     bool b_processing{};
 
 public:

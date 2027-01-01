@@ -8,6 +8,17 @@
 
 #pragma once
 
+#include "xrCore/Tuning.h"
+
+// configs\engine\ground_ways.ltx.
+struct SZoneWays
+{
+    float farthest;
+
+    void Read(const Tuning::Section& in) { in(farthest, "farthest"); }
+};
+inline const Tuning::Table<SZoneWays> g_zone_ways{"engine_zone_ways"};
+
 template <typename _dist_type, typename _index_type, typename _iteration_type>
 struct SBaseParameters
 {

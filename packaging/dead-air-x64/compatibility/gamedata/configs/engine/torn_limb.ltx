@@ -1,0 +1,54 @@
+; A limb that has come off: where the skin is cut, the flesh that closes the cut and the bones that stand out of it. What is
+; seen on the flesh of each limb stands in dead_air_x64_gore.ltx, [gore_slices].
+
+[engine_torn_limb]
+flesh = gore\gore_cut         ; the texture of the cuts
+slices_across = 3             ; pictures in that texture
+slices_down = 3
+plain_bone = 0.25             ; the bone of a cut that has no slice of its own, its radius in the radii of the cut
+left_thigh = _l_thigh         ; a part of the name of the bone that tells which way a model looks
+
+[engine_torn_limb_cut]
+ragged = 0.015                ; metres the ragged edge of the skin goes from the middle of the joint, either way
+ragged_most = 0.22            ; the same as a share of the hold of the bones, where one gives way to the other at once
+
+; The picture on a cut: which way its top looks, and its outer side.
+upright = 0.6                 ; the sine over the horizon from which on a cut looks up or down
+top_least = 0.5               ; of the top's way that lies in the cut; of less another way is the top
+outer_by_front = 0.5          ; what the front says of which side is the outer one, beside 1 of the limb's own side
+outer_by_height = 0.25        ; what the height says of it
+
+; The hole in the skin.
+near_joint = 0.01             ; square metres from the joint within which every edge has the same say in where the middle is
+least_length = 0.03           ; metres round it; a smaller one is left open
+least_area = 0.02             ; twice what it takes for the square of that length; of less it lies as the joint does
+farthest = 1.8                ; of its middle radius; what is farther flies about and is no edge of it
+
+; The meat: rings from the lip over the edge of the skin to the middle, a column for each. In the radii of the cut.
+[engine_torn_limb_meat]
+radius = 1.02, 1.05, 0.86, 0.60, 0.30
+height = -0.12, 0.02, -0.05, -0.13, -0.11
+follows = 1, 1, 0.7, 0.3, 0   ; how much of the unevenness of the skin's edge it has
+ragged = 0.01, 0.03, 0.05, 0.06, 0.05 ; either way in height
+on_skin = 1, 1, 1, 0, 0       ; 1: it hangs on what the skin beside it does, 0: on the bone that is left
+ragged_aside = 0.4            ; of that either way in radius
+middle_depth = 0.1            ; how deep the middle lies
+picture = 0.49                ; how far the slice is shown from its middle, of its side
+
+; The end of a broken bone: rings from the meat over the ragged edge into the marrow, a column for each.
+[engine_torn_limb_bone]
+radius = 1.05, 0.98, 0.70     ; in the radii of the bone
+height = -1.4, 1, 0.7         ; of what stands out
+ragged = 0, 0.7, 0.5          ; the same, from the lowest to the highest
+shows = 0.95, 0.88, 0.70      ; the place in the picture, in the radii of the bone
+marrow = 0.35                 ; the height of the middle, of what stands out
+stands = 0.8                  ; how far it stands out, in the lesser of its two radii
+stands_most = 0.16            ; in the radii of the cut
+sides = 12                    ; round it
+
+; The fingers that one bone moves together, told apart by the mesh.
+[engine_torn_limb_fingers]
+most = 4                      ; on one bone; more are no fingers, and they come off together
+least_places = 6              ; of the mesh on a finger; a ring or a nail has less
+least_of_largest = 4          ; times fewer places than the largest of them has; of less it is no finger
+beside = 0.006                ; metres across the hand; two pieces nearer than this are one finger

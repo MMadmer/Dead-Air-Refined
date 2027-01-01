@@ -11,6 +11,25 @@
 #include "creature/ai/monsters/state.h"
 #include "base/ai_space.h"
 #include "object/GameObject.h"
+#include "creature/ai/monsters/states/monster_ways.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct PackRing
+{
+    float spread, begins, astray, there_within, straight_within;
+    void Read(const Tuning::Section& in)
+    {
+        in(spread, "spread");
+        in(begins, "begins");
+        in(astray, "astray");
+        in(there_within, "there_within");
+        in(straight_within, "straight_within");
+    }
+};
+const Tuning::Table<PackRing> g_pack_ring{"engine_pack_attack_ring"};
+} // namespace
 
 // CStateGroupSquadMoveToRadiusEx with path rebuild options
 
@@ -27,8 +46,9 @@ void CStateGroupSquadMoveToRadiusEx::execute()
     {
         if (squad->number_of(object))
         {
-            const float m_Angle = (PI - PI_DIV_2) / (squad->alive_count() - 1) * (squad->number_of(object) - 1);
-            const float m_Delta_Angle = Random.randF(PI_DIV_3 / (squad->alive_count() - 1));
+            const PackRing& ring = *g_pack_ring;
+            const float m_Angle = deg2rad(ring.spread) / (squad->alive_count() - 1) * (squad->number_of(object) - 1);
+            const float m_Delta_Angle = Random.randF(deg2rad(ring.astray) / (squad->alive_count() - 1));
             float m_heading, m_pitch;
             const Fvector m_enemy_position = object->EnemyMan.known_position();
 
@@ -37,7 +57,7 @@ void CStateGroupSquadMoveToRadiusEx::execute()
             to_direction.normalize_safe();
 
             to_direction.getHP(m_heading, m_pitch);
-            m_heading = angle_normalize(m_heading - (PI - PI_DIV_3) / 2 + m_Angle + m_Delta_Angle);
+            m_heading = angle_normalize(m_heading - deg2rad(ring.begins) + m_Angle + m_Delta_Angle);
             to_direction.setHP(m_heading, m_pitch);
             data.point.x = m_enemy_position.x + data.completion_dist * to_direction.x;
             data.point.y = m_enemy_position.y + data.completion_dist * to_direction.y;
@@ -61,9 +81,11 @@ void CStateGroupSquadMoveToRadiusEx::execute()
 
     object->path().set_target_point(data.point, data.vertex);
     object->path().set_rebuild_time(data.time_to_rebuild);
-    object->path().set_distance_to_end(2.f);
+    object->path().set_distance_to_end(g_pack_ring->there_within);
     object->path().set_use_covers();
-    object->path().set_cover_params(5.f, 30.f, 1.f, 30.f);
+    const WayCovers& covers = *g_way_covers;
+    object->path().set_cover_params(
+        covers.cover_away.x, covers.cover_away.y, covers.cover_deviation, covers.cover_radius);
 
     if (data.accelerated)
     {
@@ -84,9 +106,10 @@ bool CStateGroupSquadMoveToRadiusEx::check_completion()
         if (time_state_started + data.action.time_out < Device.dwTimeGlobal)
             return true;
     }
-    if (object->Position().distance_to_xz(object->EnemyMan.known_position()) < data.completion_dist - 2.f)
+    const float there_within = g_pack_ring->there_within;
+    if (object->Position().distance_to_xz(object->EnemyMan.known_position()) < data.completion_dist - there_within)
         return true;
-    if (data.point.distance_to_xz(object->Position()) <= 2.f)
+    if (data.point.distance_to_xz(object->Position()) <= there_within)
         return true;
     return false;
 }
@@ -120,9 +143,11 @@ void CStateGroupSquadMoveToRadius::execute()
 
     object->path().set_target_point(data.point, data.vertex);
     object->path().set_rebuild_time(data.time_to_rebuild);
-    object->path().set_distance_to_end(1.f);
+    object->path().set_distance_to_end(g_pack_ring->straight_within);
     object->path().set_use_covers();
-    object->path().set_cover_params(5.f, 30.f, 1.f, 30.f);
+    const WayCovers& covers = *g_way_covers;
+    object->path().set_cover_params(
+        covers.cover_away.x, covers.cover_away.y, covers.cover_deviation, covers.cover_radius);
 
     if (data.accelerated)
     {
@@ -144,7 +169,7 @@ bool CStateGroupSquadMoveToRadius::check_completion()
             return true;
     }
 
-    if (data.point.distance_to_xz(object->Position()) <= 1.f)
+    if (data.point.distance_to_xz(object->Position()) <= g_pack_ring->straight_within)
         return true;
 
     return false;

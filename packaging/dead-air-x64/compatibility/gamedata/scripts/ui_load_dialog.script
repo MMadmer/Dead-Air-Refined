@@ -1,14 +1,21 @@
 -- Gives way to the script of a mod.
 saved_game_extension	= ".scop"
 
+local LIST_FONT = system_ini():r_string("engine_window_lists", "font")
+local NAME_SIZE = system_ini():r_float("engine_window_lists", "name_size")
+local DETAIL_SIZE = system_ini():r_float("engine_window_lists", "detail_size")
+local DETAIL_GAP = system_ini():r_float("engine_window_lists", "detail_gap")
+local ROW_COLOUR = system_ini():r_vector("engine_window_lists", "save_colour")
+local NO_PICTURE = system_ini():r_string("engine_save_picture", "noise")
+
 class "load_item" (CUIListBoxItem)
 function load_item:__init(height) super(height)
 	self.file_name		= "filename"
 
-	self:SetTextColor(GetARGB(255, 170, 170, 170))
+	self:SetTextColor(GetARGB(255, ROW_COLOUR.x, ROW_COLOUR.y, ROW_COLOUR.z))
 
 	self.fn = self:GetTextItem()
-	self.fn:SetFont(GetFontOfSize("letterica18", 14.93))
+	self.fn:SetFont(GetFontOfSize(LIST_FONT, NAME_SIZE))
 	self.fn:SetEllipsis(true)
 end
 
@@ -225,13 +232,13 @@ function load_dialog:TellOfChosen(item)
 	if item == nil then
 		self.file_caption:SetText	("")
 		self.file_data:SetText		("")
-		self.picture:InitTexture	("ui\\ui_noise")
+		self.picture:InitTexture	(NO_PICTURE)
 	else
 		local item_text				= item.fn:GetText()
 		self.file_caption:SetText	(item_text)
 		self.file_caption:SetEllipsis(true)
 		self.file_data:SetText		(file_data(item_text))
-		self.picture:InitTexture	(file_exist(item_text .. ".dds") and item_text or "ui\\ui_noise")
+		self.picture:InitTexture	(file_exist(item_text .. ".dds") and item_text or NO_PICTURE)
 	end
 	self.picture:SetTextureRect(Frect():set(r.x1,r.y1,r.x2,r.y2))
 end
@@ -436,8 +443,8 @@ function load_dialog:AddItemToList(file_name, date_time)
 	_itm.fn:SetText		(file_name)
 
 	_itm.fage			= _itm:AddTextField(date_time, self.file_item_fd_sz.x)
-	_itm.fage:SetFont	(GetFontOfSize("letterica18", 14.22))
-	_itm.fage:SetWndPos	(vector2():set(self.file_item_fn_sz.x+4, 0))
+	_itm.fage:SetFont	(GetFontOfSize(LIST_FONT, DETAIL_SIZE))
+	_itm.fage:SetWndPos	(vector2():set(self.file_item_fn_sz.x+DETAIL_GAP, 0))
 	_itm.fage:SetWndSize(self.file_item_fd_sz)
 
 	-- The words stay the row's name for the scripts.

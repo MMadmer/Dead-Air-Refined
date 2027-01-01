@@ -1,0 +1,17 @@
+; The lines of the main menu and the links in its corner.
+
+[engine_menu_lines]
+; The lines that start a game, by their names in the layout: they do nothing while the installation lacks files.
+start_game = btn_new_game, btn_novice, btn_stalker, btn_veteran, btn_master, btn_spawn, btn_load, btn_lastsave
+first_repeat = 400            ; milliseconds an arrow is held before it steps again
+next_repeat = 130             ; milliseconds from one such step to the next
+mark_behind = 97              ; of 255: how solid the mark of the chosen line is while a question is asked over the menu
+; The mark slides to another line, the longer the farther, fast at first.
+slide = 300                   ; milliseconds over the whole height of the menu, by the logarithm of the way
+slide_least = 100             ; milliseconds at least
+slide_curve = 10              ; the larger, the faster it begins: the way is log(1 + curve * time) of log(1 + curve)
+
+; The page of the links of the community.
+[engine_menu_links]
+page_height = 768             ; CSS pixels of the page on any screen: places stay where they are as the resolution changes
+focus_margin = 4              ; CSS pixels from a link to the frame round it

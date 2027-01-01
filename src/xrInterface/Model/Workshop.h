@@ -115,4 +115,6 @@ Workshop& workshop();
 
 // A sum as windows show it: its thousands apart, with the currency.
 [[nodiscard]] shared_str sum_words(u32 sum);
+// The same of a sum that changes hands: "+4 500 RU".
+[[nodiscard]] shared_str change_words(int sum);
 } // namespace ui

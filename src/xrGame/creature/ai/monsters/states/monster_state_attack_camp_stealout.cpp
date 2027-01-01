@@ -12,6 +12,7 @@
 #include "creature/ai/monsters/monster_sound_defs.h"
 #include "base/ai_space.h"
 #include "object/GameObject.h"
+#include "creature/ai/monsters/states/monster_ambush.h"
 
 void CStateMonsterAttackCampStealOut::initialize()
 {
@@ -35,8 +36,6 @@ void CStateMonsterAttackCampStealOut::execute()
     object->set_state_sound(MonsterSound::eMonsterSoundSteal);
 }
 
-static constexpr TTime steal_out_time = 8000; // ms
-
 bool CStateMonsterAttackCampStealOut::check_completion()
 {
     if (object->EnemyMan.get_my_vertex_enemy_last_seen() == u32(-1))
@@ -45,11 +44,12 @@ bool CStateMonsterAttackCampStealOut::check_completion()
         return true;
     if (object->HitMemory.get_last_hit_time() > time_state_started)
         return true;
-    if (time_state_started + steal_out_time < time())
+    if (time_state_started + g_monster_ambush->steals_out < time())
         return true;
 
     Fvector pos = ai().level_graph().vertex_position(object->EnemyMan.get_my_vertex_enemy_last_seen());
-    if ((object->Position().distance_to(pos) < 2.f) && object->control().path_builder().is_path_end(0.f))
+    if ((object->Position().distance_to(pos) < g_monster_ambush->there_within) &&
+        object->control().path_builder().is_path_end(0.f))
         return true;
 
     return false;

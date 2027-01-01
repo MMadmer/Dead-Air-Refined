@@ -11,6 +11,68 @@ namespace life::meetings
 {
 namespace
 {
+// configs\engine\life_meetings.ltx
+struct Meetings
+{
+    u32 gives_from;
+    s32 together, together_by_company, demands_by_greed, demands_part, pays, pays_part, pays_by_courage, pays_least,
+        shoots, shoots_part, shoots_by_courage, ordered_odds, tension_part, odds_part, odds_most, by_courage,
+        ordered, personal, warned, in_care, turns, turns_by_courage, prey_odds, prey_chance, pack_at_home,
+        pack_outside, alone_in_its_hours, alone, hungry, crowd_part, courage_part, band_large, band, hunters_odds,
+        bands_to_shoot, people_shoot, people_shoot_part, people_shoot_by_courage, people_shoot_most, joins,
+        joins_by_courage, joins_least;
+    u8 crowd;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(gives_from, "gives_from", 1);
+        in(together, "together");
+        in(together_by_company, "together_by_company");
+        in(demands_by_greed, "demands_by_greed");
+        in(demands_part, "demands_part", 1);
+        in(pays, "pays");
+        in(pays_part, "pays_part", 1);
+        in(pays_by_courage, "pays_by_courage");
+        in(pays_least, "pays_least", 0, 1000);
+        in(shoots, "shoots");
+        in(shoots_part, "shoots_part", 1);
+        in(shoots_by_courage, "shoots_by_courage");
+        in(ordered_odds, "ordered_odds", 0);
+        in(tension_part, "tension_part", 1);
+        in(odds_part, "odds_part", 1);
+        in(odds_most, "odds_most");
+        in(by_courage, "by_courage");
+        in(ordered, "ordered");
+        in(personal, "personal");
+        in(warned, "warned");
+        in(in_care, "in_care");
+        in(turns, "turns");
+        in(turns_by_courage, "turns_by_courage");
+        in(prey_odds, "prey_odds", 0);
+        in(prey_chance, "prey_chance", 0, 1000);
+        in(pack_at_home, "pack_at_home");
+        in(pack_outside, "pack_outside");
+        in(alone_in_its_hours, "alone_in_its_hours");
+        in(alone, "alone");
+        in(hungry, "hungry");
+        in(crowd, "crowd");
+        in(crowd_part, "crowd_part", 1);
+        in(courage_part, "courage_part", 1);
+        in(band_large, "band_large", 0);
+        in(band, "band", 0);
+        in(hunters_odds, "hunters_odds", 0);
+        in(bands_to_shoot, "bands_to_shoot", 0, 1000);
+        in(people_shoot, "people_shoot");
+        in(people_shoot_part, "people_shoot_part", 1);
+        in(people_shoot_by_courage, "people_shoot_by_courage");
+        in(people_shoot_most, "people_shoot_most", 0, 1000);
+        in(joins, "joins");
+        in(joins_by_courage, "joins_by_courage");
+        in(joins_least, "joins_least", 0, 1000);
+    }
+};
+const Tuning::Table<Meetings> g_meetings{"engine_life_meetings"};
+
 [[nodiscard]] const MeetingMeasures& measures(const Life& life) { return life.r.measures.meetings; }
 
 // ---- who they are ---------------------------------------------------------------------------------------------------
@@ -168,11 +230,10 @@ Index without_any(const State& s, const Company& company, const Load load)
 void barter(Life& life, const Index from, const Index to)
 {
     State& s = life.s;
-    constexpr u32 enough = 3;
     constexpr std::pair<Load, u32> shared[]{{Load::Meals, Goods::Meals}, {Load::Dressings, Goods::Dressings}};
     for (const auto& [load, good] : shared)
     {
-        const Index gives = with_most(s, s.companies[from], load, enough);
+        const Index gives = with_most(s, s.companies[from], load, g_meetings->gives_from);
         const Index takes = without_any(s, s.companies[to], load);
         if (gives == none || takes == none || s.people[takes].community >= life.communities() ||
             !life.r.communities[s.people[takes].community].needs)
@@ -189,7 +250,7 @@ void barter(Life& life, const Index from, const Index to)
             people::earn(life, gives, price);
         }
         else
-            people::tie(life, takes, s.people[gives].serial, TieKind::Friend, 5);
+            people::tie(life, takes, s.people[gives].serial, TieKind::Friend, g_ties->gave);
     }
 }
 
@@ -215,8 +276,8 @@ void treat(Life& life, const Index helpers, const Index others, const Index plac
     life.at(person.well, EventKind::Wound, person.serial);
     const Serial whom = person.serial, who = s.people[helper].serial;
     // (What he owes from now on follows from the entry.)
-    journal::write(life, {.kind = EntryKind::Saved, .cause = Cause::Person, .weight = 35, .place = place,
-        .vertex = vertex, .who = who, .whom = whom, .flags = EntryFlags::Seen});
+    journal::write(life, {.kind = EntryKind::Saved, .cause = Cause::Person, .weight = g_weights->cared_for,
+        .place = place, .vertex = vertex, .who = who, .whom = whom, .flags = EntryFlags::Seen});
 }
 
 // Two of one kind with one goal go on together; the higher leads.
@@ -234,7 +295,8 @@ bool gather(Life& life, const Index a, const Index b)
     if (x.community != y.community || x.goal != y.goal || x.goal == none || x.outing != y.outing || !alone(x, a) ||
         !alone(y, b))
         return false;
-    const s32 liked = 400 + 2 * (temper(life, x, Trait::Company) + temper(life, y, Trait::Company));
+    const s32 liked = g_meetings->together +
+        g_meetings->together_by_company * (temper(life, x, Trait::Company) + temper(life, y, Trait::Company));
     const bool first = std::tuple(x.step, x.count, y.key) >= std::tuple(y.step, y.count, x.key);
     const Index leads = first ? a : b, goes = first ? b : a;
     if (!life.dice(life.s.companies[goes]).chance(liked))
@@ -320,8 +382,8 @@ void pay(Life& life, const Index payers, const Index takers, const Index place, 
     for (u32 i = 0; i < count; ++i)
         if (const u32 amount = sum / count + (i ? 0 : sum % count))
             people::earn(life, take[i], s32(amount));
-    journal::write(life, {.kind = EntryKind::PaidToll, .cause = Cause::Person, .weight = 20, .place = place,
-        .vertex = vertex, .who = who, .whom = whom, .about = community,
+    journal::write(life, {.kind = EntryKind::PaidToll, .cause = Cause::Person, .weight = g_weights->toll_paid,
+        .place = place, .vertex = vertex, .who = who, .whom = whom, .about = community,
         .flags = EntryFlags::Community | EntryFlags::Seen, .amount = s32(sum)});
 }
 
@@ -343,7 +405,9 @@ bool demand(Life& life, const Index robber, const Index victim, const Index plac
     const Company &x = s.companies[robber], &y = s.companies[victim];
     const s32 stronger = odds_there(life, x, y), clearly = life.r.limit.clearly;
     Dice his = life.dice(s.companies[robber]);
-    const s32 wants = life.r.limit.demand + 3 * temper(life, x, Trait::Greed) + (stronger - clearly) / 5;
+    const Meetings& m = *g_meetings;
+    const s32 wants = life.r.limit.demand + m.demands_by_greed * temper(life, x, Trait::Greed) +
+        (stronger - clearly) / m.demands_part;
     if (!sent_to(life, x, OutingKind::Toll) && !his.chance(std::clamp(wants, 0, measures(life).surest)))
         return false;
 
@@ -367,7 +431,8 @@ bool demand(Life& life, const Index robber, const Index victim, const Index plac
     {
         const bool would = y.community < life.communities() && life.r.communities[y.community].pays_toll;
         Dice theirs = life.dice(s.companies[victim]);
-        if (would && theirs.chance(std::clamp(350 + (stronger - whole) / 3 - 4 * courage, 50, measures(life).surest)))
+        const s32 pays = m.pays + (stronger - whole) / m.pays_part - m.pays_by_courage * courage;
+        if (would && theirs.chance(std::clamp(pays, m.pays_least, measures(life).surest)))
             pay(life, victim, robber, place, vertex);
         else if (gives_in && would)
         {
@@ -376,7 +441,8 @@ bool demand(Life& life, const Index robber, const Index victim, const Index plac
         }
         else
         {
-            const s32 shoots = 400 + (stronger - clearly) / 4 + 3 * temper(life, x, Trait::Courage);
+            const s32 shoots = m.shoots + (stronger - clearly) / m.shoots_part +
+                m.shoots_by_courage * temper(life, x, Trait::Courage);
             if (stronger >= clearly && his.chance(std::clamp(shoots, 0, measures(life).surest)))
                 fights::begin(life, robber, victim, place, vertex, Cause::Person);
             return true;
@@ -418,23 +484,25 @@ s32 will(const Life& life, const Index a, const Index b, const s32 base, const b
     const Community& who = life.r.communities[x.community];
     const bool ordered = sent_to(life, x, OutingKind::Raid);
     const bool personal = looks_for(life, x, b) || bound(life, x, b, TieKind::Foe, measures(life).hates);
-    const s32 needed = who.breaks_at > whole ? 0 : ordered ? 900 : personal ? whole : life.r.limit.clearly;
+    const Meetings& m = *g_meetings;
+    const s32 needed = who.breaks_at > whole ? 0 : ordered ? m.ordered_odds : personal ? whole : life.r.limit.clearly;
     const bool storm = ordered && storms(life, x, x.place);
     const s32 stronger = storm ? odds_of_storm(life, x) : odds_there(life, x, y);
     if (stronger < needed)
         return 0;
     if (storm)
         return whole;
-    s32 chance = base + factions::tension(life, x.community, y.community) / 4 +
-        std::min((stronger - std::max(needed, whole)) / 5, 250) + 3 * temper(life, x, Trait::Courage) / 2;
+    s32 chance = base + factions::tension(life, x.community, y.community) / m.tension_part +
+        std::min((stronger - std::max(needed, whole)) / m.odds_part, m.odds_most) +
+        m.by_courage * temper(life, x, Trait::Courage) / 2;
     if (ordered)
-        chance += 600;
+        chance += m.ordered;
     if (personal)
-        chance += 400;
+        chance += m.personal;
     if (at_gate && who.warns && y.afraid > s.now)
-        chance += 500; // it was warned before
+        chance += m.warned;
     if (sent_to(life, x, OutingKind::Caravan) || sent_to(life, x, OutingKind::Guide))
-        chance -= 300; // others are in its care
+        chance += m.in_care;
     return std::clamp(chance, 0, measures(life).surest);
 }
 
@@ -482,7 +550,8 @@ void turned_away(Life& life, const Index a, const Index b)
     Company& c = s.companies[weaker];
     if (!speaks(life, s.companies[other]) || c.way != Way::Walks || set_apart(c) ||
         c.flags & (Flags::Foreign | Flags::Home | Flags::Led | Flags::Stranger) ||
-        c.urgency <= Urgency::Rota || c.home == none || !life.dice(c).chance(300 - 2 * temper(life, c, Trait::Courage)))
+        c.urgency <= Urgency::Rota || c.home == none || !life.dice(c).chance(
+            g_meetings->turns - g_meetings->turns_by_courage * temper(life, c, Trait::Courage)))
         return;
     c.afraid = s.now + measures(life).wary;
     companies::go_home(life, weaker);
@@ -592,7 +661,8 @@ void two_packs(Life& life, const Index a, const Index b, const Index place, cons
         const Company &x = s.companies[hunter], &y = s.companies[prey];
         const Family& family = life.r.families[x.family];
         if (x.family == y.family || !(family.eats >> y.family & 1) || x.afraid > s.now || hunger(life, x) < whole ||
-            odds(life, x, y) < 800 || !life.dice(s.companies[hunter]).chance(500))
+            odds(life, x, y) < g_meetings->prey_odds ||
+            !life.dice(s.companies[hunter]).chance(g_meetings->prey_chance))
             continue;
         fights::begin(life, hunter, prey, place, vertex, Cause::Beast);
         return;
@@ -606,21 +676,23 @@ s32 hunts(const Life& life, const Index pack, const Index folk, const Index plac
     const Company &x = s.companies[pack], &y = s.companies[folk];
     const Family& family = life.r.families[x.family];
     const s32 stronger = odds_there(life, x, y), wants = hunger(life, x);
-    const bool ground = family.holds_ground || (place != none && x.home == place), starves = wants >= 3 * whole;
+    const bool ground = family.holds_ground || (place != none && x.home == place);
+    const bool starves = beasts::starves(life, x, s.now);
     if (x.afraid > s.now || (stronger < whole + band && !starves))
         return 0;
     const bool abroad = beasts::out(life, x, s.now);
     if (!ground && !abroad && !starves)
         return 0;
-    s32 chance = ground ? 450 : 80;
+    const Meetings& m = *g_meetings;
+    s32 chance = ground ? m.pack_at_home : m.pack_outside;
     if (family.people && y.count == 1)
-        chance += abroad ? 350 : 150;
+        chance += abroad ? m.alone_in_its_hours : m.alone;
     if (wants >= whole)
-        chance += 200;
-    if (y.count >= 4 && !ground)
-        chance /= 3;
-    return std::clamp(
-        part(chance + family.courage / 10, zone::curve(life, Curves::Boldness)), 0, measures(life).surest);
+        chance += m.hungry;
+    if (y.count >= m.crowd && !ground)
+        chance /= m.crowd_part;
+    return std::clamp(part(chance + family.courage / m.courage_part, zone::curve(life, Curves::Boldness)), 0,
+        measures(life).surest);
 }
 
 void beasts_and_people(Life& life, const Index pack, const Index folk, const Index arrived, const Index place,
@@ -642,7 +714,8 @@ void beasts_and_people(Life& life, const Index pack, const Index folk, const Ind
         fights::begin(life, pack, folk, place, vertex, Cause::Beast);
         return;
     }
-    const s32 band = life.r.families[x.family].weight >= life.r.measures.beasts.large ? 500 : 150;
+    const Meetings& m = *g_meetings;
+    const s32 band = life.r.families[x.family].weight >= life.r.measures.beasts.large ? m.band_large : m.band;
     if (life.dice(s.companies[pack]).chance(hunts(life, pack, folk, place, band)))
     {
         fights::begin(life, pack, folk, place, vertex, Cause::Beast);
@@ -655,10 +728,11 @@ void beasts_and_people(Life& life, const Index pack, const Index folk, const Ind
     const bool would = !(y.flags & (Flags::Hides | Flags::Led)) && hunt != none8 &&
         life.r.communities[y.community].acts[hunt] == May::Always;
     s32 chance = 0;
-    if (came_for_it && stronger >= 700)
+    if (came_for_it && stronger >= m.hunters_odds)
         chance = whole;
-    else if (would && y.afraid <= s.now && stronger >= whole + 2 * band)
-        chance = std::clamp(150 + (stronger - whole) / 10 + 2 * temper(life, y, Trait::Courage), 0, 600);
+    else if (would && y.afraid <= s.now && stronger >= whole + m.bands_to_shoot * band)
+        chance = std::clamp(m.people_shoot + (stronger - whole) / m.people_shoot_part +
+            m.people_shoot_by_courage * temper(life, y, Trait::Courage), 0, m.people_shoot_most);
     if (chance && life.dice(s.companies[folk]).chance(chance))
         fights::begin(life, folk, pack, place, vertex, Cause::Person);
     else if (place != none)
@@ -695,7 +769,8 @@ void takes_a_side(Life& life, const Index company, const Index fighting, const I
         // Beginners do not run into a fight of veterans.
         if (!own || !against || (elder && !called))
             continue;
-        const s32 brave = std::clamp(500 + 4 * temper(life, c, Trait::Courage), 100, measures(life).surest);
+        const s32 brave = std::clamp(g_meetings->joins + g_meetings->joins_by_courage * temper(life, c, Trait::Courage),
+            g_meetings->joins_least, measures(life).surest);
         if (called || life.dice(s.companies[company]).chance(brave))
             fights::join(life, fight->key, company, side);
         return;

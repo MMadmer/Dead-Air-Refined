@@ -14,6 +14,19 @@
 #include "xrEngine/ObjectRef.h"
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_Abstract.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\level_lamps.ltx
+struct Searchlight
+{
+    float turns;
+
+    void Read(const Tuning::Section& in) { in(turns, "turns", 0.f); }
+};
+const Tuning::Table<Searchlight> g_searchlight{"engine_searchlight"};
+} // namespace
 
 void CProjector::Aim()
 {
@@ -127,6 +140,7 @@ bool CProjector::bfAssignObject(CScriptEntityAction* tpEntityAction)
 
 void CProjector::SetTarget(const Fvector& target_pos)
 {
+    const float turns = deg2rad(g_searchlight->turns);
     float th, tp;
     Fvector().sub(target_pos, Position()).getHP(th, tp);
 
@@ -135,11 +149,11 @@ void CProjector::SetTarget(const Fvector& target_pos)
 
     if (angle_normalize_signed(th - _start.yaw) > 0)
         delta_h = -delta_h;
-    clamp(delta_h, -PI_DIV_2, PI_DIV_2);
+    clamp(delta_h, -turns, turns);
 
     _target.yaw = angle_normalize(_start.yaw + delta_h);
 
-    clamp(tp, -PI_DIV_2, PI_DIV_2);
+    clamp(tp, -turns, turns);
     _target.pitch = tp;
 }
 

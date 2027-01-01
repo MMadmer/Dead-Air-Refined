@@ -9,6 +9,25 @@
 #include "camera/CameraRig.h"
 #include "xr_object.h"
 #include "Feel_Sound.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct LevelSounds
+{
+    Ivector2 pause;
+    Fvector2 distance, range, noticed;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(pause, "pause", 0, std::numeric_limits<int>::max());
+        in(distance, "distance");
+        in(range, "range");
+        in(noticed, "noticed", 0.f, flt_max);
+    }
+};
+const Tuning::Table<LevelSounds> g_level_sounds{"engine_level_sounds"};
+} // namespace
 
 IGame_Level* g_pGameLevel = nullptr;
 IGame_Level* g_pWorld = nullptr;
@@ -156,15 +175,15 @@ void IGame_Level::OnViewed()
     // Ambience
     if (Sounds_Random.size() && (Device.dwTimeGlobal > Sounds_Random_dwNextTime))
     {
-        Sounds_Random_dwNextTime = Device.dwTimeGlobal + ::Random.randI(10000, 20000);
+        Sounds_Random_dwNextTime = Device.dwTimeGlobal + ::Random.randI(g_level_sounds->pause.x, g_level_sounds->pause.y);
         Fvector pos;
-        pos.random_dir().normalize().mul(::Random.randF(30, 100)).add(Device.vCameraPosition);
+        pos.random_dir().normalize().mul(::Random.randF(g_level_sounds->distance.x, g_level_sounds->distance.y)).add(Device.vCameraPosition);
         const u32 id = Sounds_Random_takes.next(u32(Sounds_Random.size()));
         if (Sounds_Random_Enabled)
         {
             Sounds_Random[id].play_at_pos(nullptr, pos, 0);
             Sounds_Random[id].set_volume(1.f);
-            Sounds_Random[id].set_range(10, 200);
+            Sounds_Random[id].set_range(g_level_sounds->range.x, g_level_sounds->range.y);
         }
     }
 }
@@ -196,7 +215,7 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
     if (!S->feedback)
         return;
 
-    clamp(range, 0.1f, 500.f);
+    clamp(range, g_level_sounds->noticed.x, g_level_sounds->noticed.y);
 
     const CSound_params* p = S->feedback->get_params();
     Fvector snd_position = p->position;

@@ -1,0 +1,10 @@
+; Subject: the materials a winter adds to those of gamemtl.xr as the game starts (docs/dead-air/WEATHER.md, WINTER.md). Read by
+; src/xrMaterialSystem/GameMtlLib_Engine.cpp. What they are made of and how they sound is [ice] and [snow] of
+; dead_air_x64_water.ltx; the name of the ice stands in weak_ice.ltx, the material of a bullet in
+; weapons.ltx.
+
+[engine_winter_materials]
+snow = materials\snow             ; what a foot in the season's snow treads on; a library or a mod may have its own of this name
+; `source` and `friction` of a module's [ice] in dead_air_x64_water.ltx go before these.
+ice_source = materials\flooring_tile ; the solid material the ice is a copy of
+ice_friction = 0.6                ; of the friction of that solid material

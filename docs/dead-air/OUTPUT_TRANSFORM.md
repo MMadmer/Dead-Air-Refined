@@ -136,7 +136,7 @@ it as they do in sRGB, and what they draw as white is the paper white. The last 
 (`CRenderTarget::phase_output`, `da_output.ps`) makes the display's codes of it in the swap chain's buffer, dithered for
 its 10 bits.
 
-- **The levels**, in nits, change at once: `r__hdr_paper_white` (0: the brightness Windows shows the white of standard content
+- **The levels** (the bounds and what a silent display is taken for: `configs\engine\hdr_display.ltx`), in nits, change at once: `r__hdr_paper_white` (0: the brightness Windows shows the white of standard content
   at; held to 80..500) and `r__hdr_peak` (0: what the display reports, 1000 where it reports nothing; never under the paper
   white). Nothing is brighter than the peak.
 - **The highlights** (`da_display_highlights`, `da_output.h`). Up to a toned 1 the curves are those of an sRGB picture. What

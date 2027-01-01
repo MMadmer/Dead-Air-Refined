@@ -10,8 +10,33 @@
 #include "Render.h"
 #include "CustomHUD.h"
 #include "camera/CameraRig.h"
+#include "xrCore/Tuning.h"
 
-constexpr cpcstr DEMO_RECORD_HELP_FONT = "ui_font_letterica18_russian"; // "ui_font_graffiti19_russian";
+namespace
+{
+// How the camera of demo_record answers the hand (configs\engine\demo_camera.ltx); its speeds are of [demo_record].
+struct DemoCamera
+{
+    shared_str help_font, map_weather;
+    float smoothing, roll, pitch, mouse, pad, pad_slowest, pad_fast, pad_fastest, pad_dead;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(help_font, "help_font");
+        in(map_weather, "map_weather");
+        in(smoothing, "smoothing", 0.f, 1.f);
+        in(roll, "roll");
+        in(pitch, "pitch");
+        in(mouse, "mouse");
+        in(pad, "pad");
+        in(pad_slowest, "pad_slowest");
+        in(pad_fast, "pad_fast");
+        in(pad_fastest, "pad_fastest");
+        in(pad_dead, "pad_dead");
+    }
+};
+const Tuning::Table<DemoCamera> g_demo_camera{"engine_demo_camera"};
+} // namespace
 
 extern bool g_bDisableRedText;
 static Flags32 s_hud_flag = {};
@@ -88,7 +113,7 @@ CDemoRecord::CDemoRecord(const char* name, float life_time)
     : CEffectorCam(cefDemo, life_time /*,false*/),
       m_speed(speed_1),
       m_angle_speed(speed_1),
-      m_Font(pSettings->r_string(DEMO_RECORD_HELP_FONT, "shader"), GetFontTexName(DEMO_RECORD_HELP_FONT))
+      m_Font(pSettings->r_string(g_demo_camera->help_font, "shader"), GetFontTexName(g_demo_camera->help_font.c_str()))
 {
     Device.overlays.Add(this, CRenderDevice::OverlayStatistics);
 
@@ -267,11 +292,7 @@ void CDemoRecord::MakeLevelMapProcess()
             if (bDevReset)
                 Device.Reset("a demo ends");
 
-            if (!m_CurrentWeatherCycle.empty())
-            {
-                g_pGamePersistent->pEnvironment->SwitchCycle(m_CurrentWeatherCycle);
-                m_CurrentWeatherCycle = nullptr;
-            }
+            g_pGamePersistent->pEnvironment->LayCycle({});
 
             m_bMakeLevelMap = false;
             m_iLMScreenshotFragment = -1;
@@ -368,8 +389,8 @@ bool CDemoRecord::ProcessCam(CameraPose& view)
             m_Font.OutNext("= ScreenShot");
         }
 
-        m_vVelocity.lerp(m_vVelocity, m_vT, 0.3f);
-        m_vAngularVelocity.lerp(m_vAngularVelocity, m_vR, 0.3f);
+        m_vVelocity.lerp(m_vVelocity, m_vT, g_demo_camera->smoothing);
+        m_vAngularVelocity.lerp(m_vAngularVelocity, m_vR, g_demo_camera->smoothing);
 
         float speed = m_fSpeed1, ang_speed = m_fAngSpeed1;
         switch (m_speed)
@@ -525,7 +546,7 @@ void CDemoRecord::IR_OnKeyboardPress(int dik)
     }
 
     case kPAUSE:
-        Device.Pause(!Device.Paused(), true, true, "demo_record");
+        Device.TogglePause("demo_record");
         break;
     default: break;
     }
@@ -576,11 +597,11 @@ void CDemoRecord::IR_OnKeyboardHold(int dik)
         break; // Turn Right
 
     case SDL_SCANCODE_KP_9:
-        vR_delta.z -= 2.0f;
+        vR_delta.z -= g_demo_camera->roll;
         break; // Turn Right
 
     case SDL_SCANCODE_KP_7:
-        vR_delta.z += 2.0f;
+        vR_delta.z += g_demo_camera->roll;
         break; // Turn Right
 
     default:
@@ -666,7 +687,7 @@ void CDemoRecord::OnAxisMove(float x, float y, float scaleX, float scaleY, bool 
     if (!fis_zero(x) || !fis_zero(y))
     {
         vR_delta.y += (invertX ? -1.f : 1.f) * x * scaleX; // heading
-        vR_delta.x += (invertY ? -1.f : 1.f) * y * scaleY * (3.f / 4.f); // pitch
+        vR_delta.x += (invertY ? -1.f : 1.f) * y * scaleY * g_demo_camera->pitch;
     }
     update_whith_timescale(m_vR, vR_delta);
 }
@@ -679,7 +700,7 @@ void CDemoRecord::IR_OnMouseMove(float dx, float dy)
         return;
     }
 
-    const float scale = .5f; // psMouseSens;
+    const float scale = g_demo_camera->mouse;
     OnAxisMove(dx, dy, scale, scale, false, psMouseInvert.test(1));
 }
 
@@ -712,13 +733,14 @@ void CDemoRecord::IR_OnControllerHold(int key, const ControllerAxisState& state)
         return;
     }
 
+    const DemoCamera& camera = *g_demo_camera;
     const float look = state.magnitude;
     movement_speed speed = speed_1;
-    if (look >= 0.9f)
+    if (look >= camera.pad_fastest)
         speed = speed_3;
-    else if (look >= 0.75f)
+    else if (look >= camera.pad_fast)
         speed = speed_2;
-    else if (look < 0.45f)
+    else if (look < camera.pad_slowest)
         speed = speed_0;
 
     switch (GetBindedAction(key))
@@ -726,7 +748,7 @@ void CDemoRecord::IR_OnControllerHold(int key, const ControllerAxisState& state)
     case kLOOK_AROUND:
     {
         m_angle_speed = speed;
-        OnAxisMove(state.x, state.y, .05f, .05f, psGamepadFlags.test(GamepadInvertX), psGamepadFlags.test(GamepadInvertY));
+        OnAxisMove(state.x, state.y, camera.pad, camera.pad, psGamepadFlags.test(GamepadInvertX), psGamepadFlags.test(GamepadInvertY));
         break;
     }
 
@@ -753,16 +775,16 @@ void CDemoRecord::IR_OnControllerHold(int key, const ControllerAxisState& state)
 
         if (!fis_zero(state.x))
         {
-            if (state.x > 0.35f)
+            if (state.x > camera.pad_dead)
                 vT_delta.x += 1.0f;
-            else if (state.x < -0.35f)
+            else if (state.x < -camera.pad_dead)
                 vT_delta.x -= 1.0f;
         }
         if (!fis_zero(state.y))
         {
-            if (state.y > 0.35f)
+            if (state.y > camera.pad_dead)
                 vT_delta.y -= 1.0f;
-            else if (state.y < -0.35f)
+            else if (state.y < -camera.pad_dead)
                 vT_delta.y += 1.0f;
         }
 
@@ -840,7 +862,7 @@ void CDemoRecord::MakeScreenshot()
 
 void CDemoRecord::MakeLevelMapScreenshot(bool bHQ)
 {
-    m_CurrentWeatherCycle = g_pGamePersistent->pEnvironment->SwitchCycle("map");
+    g_pGamePersistent->pEnvironment->LayCycle(g_demo_camera->map_weather);
 
     if (!bHQ)
         m_iLMScreenshotFragment = -1;

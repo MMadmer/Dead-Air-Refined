@@ -1,0 +1,170 @@
+; What presses the snow and what it leaves there (docs/dead-air/WINTER.md): feet, bodies, things at rest and in motion,
+; blasts, bullets, fires and trodden places. Lengths are metres; the sharpness of an edge is a share of the radius.
+
+; Feet and bodies, and what all of the rest asks of the snow.
+[engine_snow_prints]
+window = 96              ; from the camera within which the snow is pressed
+contact = 0.03           ; a sole this close over the snow stands on it
+under_roof = 0.6         ; under the topmost surface from which a thing is under a roof, and the snow up there is not its business
+under_cover = 0.8        ; under the highest place of a metre of roof within which a thing still stands on it
+depth_least = 0.02       ; of snow, for a strike on the ground to be one into the snow
+over_surface = 0.08      ; over the snow within which a strike is still one into it
+print_depth_least = 0.01 ; of snow, for a fire or a trodden place to show in it
+creature_reserve = 512   ; prints of a frame that are kept for the creatures, whatever else there is to lay
+foot_jump = 1            ; a foot that is farther from where it was a frame ago has not gone there through the snow
+foot_sharp = 0.06        ; the edge of a foot's print
+body_jump = 2            ; the same for a body
+body_sharp = 0.12        ; the edge of a body's trough
+small_body = 0.15        ; the radius of a body below which it is a small one
+; Of the snow that is ploughed aside, the share that falls back into the furrow: a leg's narrow one keeps most of its walls, a
+; low body's fills more, the smaller the body the more.
+fall_leg = 0.3        ; behind a leg
+fall_leg_small = 0.45 ; behind a small creature's leg
+fall_body = 0.35      ; behind a body
+fall_body_small = 0.7 ; behind a small one
+; The lowest point of the trunk over the feet, where the pose says more than the kind.
+belly_wounded = 0.12  ; of a man who lies wounded
+belly_crouched = 0.55 ; of the player who crouches
+belly_low = 0.35      ; of the player who crouches low
+
+; What a creature is to the snow, by its class: <foot radius>, <body radius>, <belly height>, <reach>, <pack>, or none. No
+; radius: no print of it. The belly is the lowest point of the trunk over the feet: a man's only pushes the grass. The reach is
+; how deep a foot or the body goes under the surface, about the knee. The pack is the kilograms a cubic metre a planted foot
+; presses loose snow to, by the weight on it: a rat runs over settled snow and swims in a drift, a dog packs fresh powder to a
+; fifth of its depth, a man settled snow to under half, a boar or a giant to firn and ice.
+; [snow_deformers] of dead_air_x64_seasons.ltx goes before this, and the row `snow` of a kind before both.
+[engine_snow_creatures]
+usual = 0.10, 0.30, 0.60, 0.45, 480    ; whatever is not named here
+S_ACTOR = 0.12, 0.30, 0.90, 0.50, 520  ; the player
+AI_STL_S = 0.12, 0.30, 0.90, 0.50, 520 ; people
+SM_TUSHK = 0.06, 0.12, 0.10, 0.20, 260 ; tushkans
+SM_RAT = 0.00, 0.08, 0.03, 0.08, 220   ; rats
+SM_DOG_S = 0.07, 0.20, 0.42, 0.35, 400 ; dogs
+SM_P_DOG = 0.08, 0.22, 0.44, 0.38, 440 ; pseudodogs
+SM_DOG_P = 0.08, 0.22, 0.44, 0.38, 440 ; psy dogs
+SM_DOG_F = none                        ; the phantoms of one
+SM_BOARW = 0.10, 0.35, 0.35, 0.40, 580 ; boars
+SM_FLESH = 0.10, 0.40, 0.30, 0.40, 600 ; fleshes
+SM_CAT_S = 0.06, 0.15, 0.30, 0.25, 300 ; cats
+SM_SNORK = 0.10, 0.30, 0.20, 0.45, 480 ; snorks
+SM_BLOOD = 0.12, 0.30, 0.90, 0.50, 560 ; bloodsuckers
+SM_CONTR = 0.12, 0.30, 0.90, 0.50, 520 ; controllers
+SM_BURER = 0.14, 0.35, 0.45, 0.45, 540 ; burers
+SM_CHIMS = 0.12, 0.40, 0.40, 0.50, 600 ; chimeras
+SM_GIANT = 0.25, 0.80, 0.45, 0.60, 700 ; pseudogiants
+SM_IZLOM = 0.12, 0.30, 0.90, 0.50, 520 ; izloms
+SM_ZOMBI = 0.12, 0.30, 0.90, 0.50, 520 ; zombies
+SM_POLTR = none                        ; poltergeists
+
+; Corpses, loot and artefacts that have come to rest leave a hollow.
+[engine_snow_rest]
+rings = 44, 22            ; from the camera, within the window above: on coming nearer than one of them a print is laid anew
+scan = 0.5                ; seconds between two looks for what lies round the camera
+height = 60               ; over and under the camera within which it is looked for
+moved = 0.2               ; it has lain still if it is no farther than that from where it was
+scan_prints = 1024        ; prints one look lays at the most
+pack_least = 220          ; kg/m3 a weightless thing would press the snow to ...
+pack_mass = 3             ; ... and more for every kilogram of it
+pack = 230, 650           ; the least and the most of that
+discs_most = 8            ; discs a print has along a side of a box at the most
+corpse_step = 0.12, 0.6   ; between the discs under a part of a corpse, by its width
+corpse_disc = 0.75        ; the radius of one, in that distance
+corpse_disc_least = 0.08  ; the least radius of one
+corpse_sink = 0.4         ; of its height a part of a corpse sinks in at the most
+corpse_shift = 0.3        ; of the distance a disc lies off its place
+corpse_size = 0.85, 1.25  ; the radius of a disc, times that
+corpse_sharp = 0.03, 0.1  ; the edge of one
+thing_step = 0.12, 0.35   ; between the discs under a thing
+thing_step_width = 0.5    ; that distance, in the width of its box
+thing_disc = 1.1          ; the radius of one, in the distance: the flat floors of the discs join
+thing_disc_least = 0.3    ; the least radius of one: a narrower hollow closes over the thing again
+scuffs = 10               ; patches the fall of a corpse has churned round it, forty at the most
+scuff_reach = 0.3         ; past the corpse they reach
+scuff_height = 0.03, 0.12 ; over the lowest of it
+scuff_radius = 0.1, 0.24  ; metres, the radius of one
+scuff_sharp = 0.08, 0.2   ; the edge of one
+scuff_fall = 0.35, 0.65   ; of its snow falls back into it
+
+; Things in motion plough a furrow: a barrel that rolls, a crate that is pushed, a body that is dragged.
+[engine_snow_moving]
+scan = 0.15       ; seconds between two looks for them
+window = 40       ; from the camera within which they are looked for
+height = 30       ; over and under it
+things = 8        ; of them at once at the most
+slowest = 0.25    ; metres a second; what is slower creeps where it lies
+jump = 1          ; a part farther from where it was a frame ago has not gone there through the snow
+upright = 0.7     ; how far from the level an axis of a box stands that is no side of its footprint, the sine of it
+half = 0.06, 0.4  ; half the width of a furrow at the least and at the most
+half_usual = 0.15 ; the same for a box without such a side
+sharp = 0.1       ; the edge of a furrow
+fall = 0.35       ; of its snow falls back into it
+
+; A blast near the ground blows an irregular hole: a core and lobes round it.
+[engine_snow_crater]
+of_blast = 0.3        ; its radius, in the radius of the blast
+radius = 0.6, 3       ; the least and the greatest
+air = 0.4             ; of its radius over the snow from which a blast in the air throws nothing off the ground
+core = 0.75           ; the radius of the core, in the radius of the hole
+sharp = 0.03          ; the edge of both
+lobes = 7             ; of snow thrown out round the hole
+lobe_turn = 0.3       ; radians a lobe is off its even place
+lobe_away = 0.35, 0.6 ; from the middle, in the radius of the hole
+lobe_size = 0.3, 0.5  ; the radius of one, in the same
+
+; A bullet bores a channel from where it went in to where it struck, with a dent where it went in.
+[engine_snow_bullet]
+window = 60          ; from the camera
+flattest = 0.05      ; the sine of the flattest way down that is followed back to the surface
+back = 1             ; of it at the most
+of_mark = 0.5        ; the radius of the channel, in the size of the mark the bullet leaves
+radius = 0.035, 0.06 ; the least and the greatest
+on_roof = 1.35       ; wider on a roof, whose snow is drawn coarser
+sharp = 0.05         ; the edge of both
+dent_depth = 0.04    ; metres of the dent round the channel
+dent_size = 1.6      ; the radius of the dent, in the radius of the channel
+
+; A fire keeps its pit all but bare and thaws the snow round it in a bowl without an edge. What is melted comes back only
+; with fresh snow.
+[engine_snow_fires]
+window = 60       ; from the camera
+pit = 0.55        ; the radius of the pit of a campfire
+pit_melted = 0.35 ; more of it round one that has burnt long
+pit_sharp = 0.05  ; its edge
+dust = 0.03       ; of snow lie in the pit of one that does not burn: its logs and stones show
+thaw = 2.5        ; the radius of the thaw round one that has burnt long
+thawed = 0.7      ; of the snow is gone there
+thaw_sharp = 0.02 ; the edge of the thaw
+bed = 0.6         ; the size of a fire of a module that thaws as much as a campfire; another thaws by its own
+on_wood = 0.25    ; under its flame, a surface nearer than that is the wood of the fire itself: the snow lies on the ground
+
+; A trodden place ([trodden:] of a module's overlay.things): packed as feet pack it, in an outline that wanders, with a few
+; prints out past it.
+[engine_snow_trodden]
+window = 60                       ; from the camera to its edge
+pack = 450                        ; kg/m3, as a path that is walked all winter
+prints_most = 160                 ; of one place and frame
+slope = 0.6                       ; up or down a metre of the way the ground round it may go and still be the same
+ragged = 0.18                     ; of its radius its edge wanders in and out
+wave_weight = 0.5, 0.8, 0.6, 0.35 ; how much each of the four waves of that edge counts
+waves = 1, 2, 3, 5                ; of each round the whole of it
+core_least = 0.25                 ; the radius of its even middle
+sharp = 0.03                      ; the edge of the middle and of the lobes
+lobe = 0.35                       ; the radius of the prints its edge is made of, in its own radius
+lobe_radius = 0.25, 1.2           ; the least and the greatest
+lobe_step = 1.2                   ; from one to the next, in the radius of one
+lobes = 10, 96                    ; of them
+lobe_shift = 0.6                  ; of that distance a print lies off its even place at the most, to both sides together
+trail_every = 5                   ; of its edge for a trail that leads off it
+trails = 2, 6                     ; of them
+trail_turn = 0.9                  ; radians a trail is off the way straight out, to both sides together
+trail_bend = 0.3                  ; radians it turns with every step, to both sides together
+trail_steps = 4                   ; of a trail at the least ...
+trail_steps_more = 7              ; ... and up to so many more, this number itself left out
+stride = 0.33                     ; metres from one foot to the next
+side = 0.11                       ; a foot goes to the side of the way
+foot = 0.13                       ; the radius of a foot's print
+step_every = 0.9                  ; of its edge for a single step past it
+steps = 6, 40                     ; of them
+step_out = 0.05                   ; past the edge at the least ...
+step_out_more = 0.45              ; ... and up to so much more
+step_aside = 0.2                  ; along the edge, to both sides together

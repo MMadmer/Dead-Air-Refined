@@ -1,0 +1,44 @@
+; What happens where something meets a surface: a foot comes down, a body falls, a thing strikes. Sound, dust, splashes and
+; marks by the power of the contact: of a step its own, else the speed into the surface by the root of the mass.
+
+[engine_contacts]
+least_power = 0.1             ; weaker contacts of a body or a thing ask for nothing: it lies there
+mark_size = 0.09              ; metres
+splash_apart = 0.2            ; metres, splashes nearer to each other are one
+splash_time = 3               ; seconds they are so
+big_splash = 0.5              ; of the power with which a thing throws the widest ring, from which it is the big one
+step_sound_over = 0.5         ; metres over the foot
+step_dust_over = 0.05         ; metres out of the surface
+loudest = 200                 ; the volume of a blow with the power of the heaviest thing at the greatest speed
+heaviest = 10000              ; kilograms, of such a thing
+quietest_voice = 0.33         ; of its volume: what is dragged through grass, while what throws up dust is heard in full
+
+; Creatures hear the steps too.
+[engine_contacts_steps]
+reach = 200                   ; metres from the eye, farther there is neither sound nor dust
+sound = 0                     ; the power from which it is heard
+dust = 0                      ; from which it throws up dust
+splash = 0                    ; from which it throws up water
+sounds = 24                   ; of them begin in one frame
+dusts = 16                    ; the same
+marks = 0                     ; the same: a step leaves none, for it has no power of a mark
+
+[engine_contacts_bodies]
+reach = 70                    ; metres from the eye
+sound = 20                    ; the power from which it is heard
+dust = 60                     ; the power from which it throws up dust
+splash = 60                   ; the power from which it throws up water
+mark = 100                    ; the power from which it leaves a mark
+sounds = 12                   ; of them in one frame
+dusts = 12                    ; the same
+marks = 4                     ; the same
+
+[engine_contacts_things]
+reach = 70                    ; metres from the eye
+sound = 10                    ; the power from which it is heard
+dust = 15                     ; the power from which it throws up dust
+splash = 3.75                 ; the power from which it throws up water
+mark = 30                     ; the power from which it leaves a mark
+sounds = 24                   ; of them in one frame
+dusts = 24                    ; the same
+marks = 16                    ; the same

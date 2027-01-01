@@ -1,0 +1,31 @@
+; How monsters go: how they look for a way, the covers they choose, and when they have come where they go.
+
+; How a way is looked for.
+[engine_beast_path]
+failed_for = 3000             ; ms its path counts as failed after it was not found
+place_within = 30             ; metres: the nearest place it can stand in is looked for no farther off
+tries = 5                     ; times another place is looked for when the one it goes to is where it stands
+tries_at = 30                 ; metres away, in any direction
+stands_there = 0.5            ; metres: no farther off it stands there
+ends_within = 1               ; metres to the end of its path
+
+; What a habit that says nothing of its path goes by.
+[engine_beast_usual_path]
+looked_over = 5000            ; ms between two looks for the way
+ends_within = 3               ; metres to the end of its path
+cover_away = 5, 30            ; metres from the place it goes to, if it goes to cover there
+cover_deviation = 1           ; metres
+cover_radius = 30             ; metres the cover is looked for within
+
+; The covers, and the ends of the ways.
+[engine_monster_ways]
+close_cover_from = 0.1        ; metres from its enemy, where the covers begin for one that runs at him
+hides = 10, 30                ; metres from a place, where a cover to hide in is looked for
+home_cover_from = 1           ; metres from the middle of its home, nearer than which no cover there is taken
+hides_from = 2                ; metres to a cover, nearer than which it is taken to be there already
+hides_search = 20             ; metres about the monster, where a cover to run away to is looked for
+cover_step = 30               ; degrees between the directions looked along for the one with the least cover
+looks_ahead = 10              ; metres ahead, where the point it turns to look at is
+comes_within = 1              ; metres from a place it has to get to exactly
+begun_after = 200             ; milliseconds after which a way that was found may be at its end
+awaited = 3000                ; milliseconds a way is waited for

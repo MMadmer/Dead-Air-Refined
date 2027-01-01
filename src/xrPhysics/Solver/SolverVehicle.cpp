@@ -17,10 +17,21 @@ namespace Solver
 {
 namespace
 {
-constexpr float least_length = 0.01f; // of a spring: pressed down to it, the wheel holds the body as a stone would
-constexpr float least_up = 0.3f; // of the normal of what a wheel stands on: steeper is a wall
-constexpr float rounding = 0.1f; // of a wheel's edge, by the half of its width
-constexpr float droop_speed = 3.f; // m/s at which a wheel in the air is shown to go down
+// configs\engine\wheels.ltx
+struct Wheels
+{
+    float shortest_spring, steepest, rounded, droops, rolls;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(shortest_spring, "shortest_spring", 0.001f);
+        in(steepest, "steepest", 0.f, 1.f);
+        in(rounded, "rounded", 0.f, 1.f);
+        in(droops, "droops", 0.f);
+        in(rolls, "rolls", 0.f);
+    }
+};
+const Tuning::Table<Wheels> g_wheels{"engine_wheels"};
 
 // How heavy two bodies are for a push between them along a way: kg.
 float mass_between(const JPH::Body& one, JPH::Vec3Arg arm_one, const JPH::Body& other, JPH::Vec3Arg arm_other, JPH::Vec3Arg way)
@@ -207,9 +218,9 @@ public:
 
     bool turns() const
     {
-        constexpr float still = 0.05f; // m/s
+        const float still = g_wheels->rolls;
         return std::ranges::any_of(
-            rims, [](const Rim& rim) { return _abs(rim.speed) > still || (rim.pull > 0.f && rim.aim != 0.f); });
+            rims, [still](const Rim& rim) { return _abs(rim.speed) > still || (rim.pull > 0.f && rim.aim != 0.f); });
     }
 
     JPH::Ref<JPH::VehicleControllerSettings> GetSettings() const override { return nullptr; }
@@ -295,7 +306,7 @@ public:
     void AddHit(const JPH::ShapeCastResult& hit) override
     {
         const JPH::Vec3 out = -hit.mPenetrationAxis.NormalizedOr(JPH::Vec3::sZero());
-        if (out.Dot(m_down) > -least_up || hit.GetEarlyOutFraction() >= GetEarlyOutFraction())
+        if (out.Dot(m_down) > -g_wheels->steepest || hit.GetEarlyOutFraction() >= GetEarlyOutFraction())
             return;
         found = hit;
         normal = out;
@@ -333,7 +344,7 @@ class WheelCast final : public JPH::VehicleCollisionTesterCastCylinder
 {
 public:
     WheelCast(const JPH::Body& body, const JPH::BodyID& level)
-        : VehicleCollisionTesterCastCylinder(body.GetObjectLayer(), rounding), m_body(body), m_level(level)
+        : VehicleCollisionTesterCastCylinder(body.GetObjectLayer(), g_wheels->rounded), m_body(body), m_level(level)
     {
     }
 
@@ -345,7 +356,7 @@ public:
             return false;
         const JPH::WheelSettings& wheel = *vehicle.GetWheel(number)->GetSettings();
         const float half_width = 0.5f * wheel.mWidth;
-        JPH::CylinderShape form(half_width, wheel.mRadius, rounding * std::min(half_width, wheel.mRadius));
+        JPH::CylinderShape form(half_width, wheel.mRadius, g_wheels->rounded * std::min(half_width, wheel.mRadius));
         form.SetEmbedded();
         JPH::RMat44 highest = vehicle.GetWheelWorldTransform(number, JPH::Vec3::sAxisY(), JPH::Vec3::sAxisX());
         highest.SetTranslation(origin);
@@ -380,7 +391,7 @@ public:
             ice, JPH::SpecifiedBroadPhaseLayerFilter(level_tree), system.GetDefaultLayerFilter(layer), {},
             GroundFilter(record_of(m_body)->rules, origin + wheel.mRadius * down, true));
         const JPH::Vec3 surface = -ice.found.mPenetrationAxis.NormalizedOr(JPH::Vec3::sZero());
-        if (ice.found.mPenetrationDepth <= 0.f || surface.Dot(down) > -least_up)
+        if (ice.found.mPenetrationDepth <= 0.f || surface.Dot(down) > -g_wheels->steepest)
             return ground;
         const JPH::Vec3 lowest = lowest_of(highest.GetAxisY(), wheel, surface);
         const float gap = (ice.found.mContactPointOn2 - lowest).Dot(surface) / down.Dot(surface);
@@ -418,13 +429,14 @@ void set_axle_of(JPH::WheelSettings& wheel, JPH::Vec3Arg axle, JPH::Vec3Arg ahea
 JPH::Ref<JPH::WheelSettings> settings_of(const WheelDesc& wheel, const VehicleDesc& desc)
 {
     const JPH::Vec3 up = to_jolt(desc.up).Normalized();
-    const float rise = std::max(wheel.rise, 2.f * least_length);
+    const float shortest = g_wheels->shortest_spring;
+    const float rise = std::max(wheel.rise, 2.f * shortest);
     const JPH::Ref<JPH::WheelSettings> settings = new JPH::WheelSettings;
     settings->mPosition = to_jolt(wheel.hub) + rise * up;
     settings->mSuspensionDirection = -up;
     settings->mSteeringAxis = up;
     set_axle_of(*settings, to_jolt(wheel.axle).Normalized(), to_jolt(desc.ahead).Normalized());
-    settings->mSuspensionMinLength = least_length;
+    settings->mSuspensionMinLength = shortest;
     settings->mSuspensionMaxLength = rise;
     settings->mSuspensionSpring = JPH::SpringSettings(
         JPH::ESpringMode::StiffnessAndDamping, wheel.spring.stiffness, wheel.spring.damping);
@@ -558,7 +570,7 @@ void Vehicle::Inside::show(Shown& wheel, bool goes)
     Tyre& tyre = *wheel.tyre;
     if (goes)
         tyre.end_step(body);
-    wheel.raised = std::max(tyre.raised(), wheel.raised - droop_speed * fixed_step);
+    wheel.raised = std::max(tyre.raised(), wheel.raised - g_wheels->droops * fixed_step);
     if (wheel.body == BodyId::none)
         return;
 

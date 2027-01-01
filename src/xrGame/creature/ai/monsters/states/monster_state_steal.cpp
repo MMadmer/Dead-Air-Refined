@@ -8,6 +8,20 @@
 #include "creature/ai/monsters/monster_enemy_manager.h"
 #include "creature/ai/monsters/monster_hit_memory.h"
 #include "creature/ai/monsters/monster_sound_defs.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct MonsterStealing
+{
+    Fvector2 distance;
+    void Read(const Tuning::Section& in)
+    {
+        in(distance, "distance", 0.f, 10000.f);
+    }
+};
+const Tuning::Table<MonsterStealing> g_monster_stealing{"engine_monster_attack_stealing"};
+} // namespace
 
 void CStateMonsterSteal::initialize()
 {
@@ -59,9 +73,9 @@ bool CStateMonsterSteal::check_conditions()
 
     // check distance to enemy
     const float dist = object->MeleeChecker.distance_to_enemy(object->EnemyMan.get_enemy());
-    if (dist < STEAL_MIN_DISTANCE)
+    if (dist < g_monster_stealing->distance.x)
         return false;
-    else if (dist > STEAL_MAX_DISTANCE)
+    else if (dist > g_monster_stealing->distance.y)
         return false;
 
     return true;

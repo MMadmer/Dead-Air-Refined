@@ -5,6 +5,8 @@
 
 #include "Ground.h"
 
+#include "xrCore/Tuning.h"
+
 #include <bit>
 #include <cmath>
 
@@ -13,6 +15,21 @@ namespace crowd
 namespace
 {
 constexpr u32 none = Nav::Floor::None;
+
+// configs\engine\crowds.ltx
+struct BodyRules
+{
+    float storey, ahead; // metres up or down, and seconds
+    u32 told_for;        // ticks
+
+    void Read(const Tuning::Section& in)
+    {
+        in(storey, "storey");
+        in(ahead, "ahead");
+        in(told_for, "told_for", 1);
+    }
+};
+const Tuning::Table<BodyRules> g_bodies{"engine_crowds_bodies"};
 
 // The columns of a question, a lane at a time.
 class Reader
@@ -65,6 +82,8 @@ void Service::leave()
     m_lanes.clear();
     m_bodies.clear();
 }
+
+void Service::want_bodies() const { m_bodies_wanted.store(g_bodies->told_for, std::memory_order_relaxed); }
 
 void Service::begin_tick(const float seconds)
 {
@@ -128,7 +147,7 @@ void Service::feel_crowding(const effects::Question& question) const
 {
     leave_unanswered(question);
     want_bodies();
-    constexpr float storey = 2, ahead = 0.5f; // metres up or down, and seconds
+    const float storey = g_bodies->storey, ahead = g_bodies->ahead;
     const Reader ask(question);
     if (m_bodies.empty())
         return;

@@ -1,0 +1,7 @@
+; The collector of the scripts' memory: a cycle of it begins once the heap has grown past what the last one left by the
+; headroom, and goes on a little every frame.
+
+[engine_script_memory]
+frame = 1000                  ; microseconds of a frame it works: of the time the frame waits anyway first
+headroom = 64, 256            ; megabytes: as large as the heap itself, within these
+pause = 110, 1000             ; per cent of what the last cycle left, at which the next begins, within these

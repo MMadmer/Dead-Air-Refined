@@ -9,38 +9,41 @@
 #include "RainSound.h"
 
 #include "xrCDB/xr_collide_defs.h"
+#include "xrCore/Tuning.h"
 
 // What falls is heard, felt and answered for here; the sheet the player sees is the renderer's
 // (Layers/Vulkan/Render/da_rain_sheet.h, docs/dead-air/WEATHER.md).
 namespace da_rain
 {
-// A large drop reaches ~9 m/s terminal velocity - the denominator of the wind slant.
-constexpr float fall_ms = 9.0f;
-
-// Sky-cover probe: rays, their reach, and the share of the weight the fall axis itself carries.
+// The sky-cover probe: the rays from the eye, the first of them along the fall of the drops.
 constexpr int cover_rays = 5;
-// The shelter test is a question about what is OVERHEAD, and it is answered by rays that stay
-// overhead. Its axis leans with the wind like the drops do, but never past this; the four rays
-// round it sit this far off it; and they reach this far. At the old thirty metres with the axis
-// at the drops' own slant and
-// the ring thirty-five degrees round it, the lowest ray left the eye ten degrees above the
-// horizon and the rest not much higher, and on open marsh in a storm every one of the five found
-// a fence, a tree or a rise in the ground within range: the cover went to zero in ten seconds,
-// and with it the rain's own sound, the radiation the scripts take from it, and the water on the
-// visor - which dried while it poured.
-//
-// The range is what a roof may BE, not what may be nearby, and the angles are what keep the two
-// apart: the axis is within thirty degrees of straight up and so reaches seventeen metres of
-// height, which clears a hangar or a factory bay; the ring is at most fifty-five degrees off
-// vertical, so it passes eleven metres up by the time it is sixteen out, and a fence or a hedge
-// across the yard goes under it. At twelve metres a tall roof read as open sky.
-constexpr float cover_slant = deg2rad(30.f);
-constexpr float cover_spread = 0.47f; // tan of ~25 degrees, as the off-axis mad below uses it
-constexpr float cover_range = 20.f;
 
-// A visor gets wet from snow too: the flakes melt on the glass, at this share of what rain would do.
-constexpr float flake_visor_share = 0.3f;
-constexpr float drift_density = 0.6f; // the sheet's density of a full drift
+// configs\engine\rain.ltx
+struct Rain
+{
+    float fall_ms;
+    Fvector2 cover_wind;
+    float cover_slant, cover_spread, cover_range, cover_above, cover_axis;
+    u32 crowns;
+    float crown_step;
+    float flake_visor_share, drift_density;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fall_ms, "fall_speed", EPS);
+        in(cover_wind, "cover_wind");
+        in(cover_slant, "cover_slant", 0.f, 90.f);
+        in(cover_spread, "cover_spread");
+        in(cover_range, "cover_range", 0.f);
+        in(cover_above, "cover_above");
+        in(cover_axis, "cover_axis", 0.f);
+        in(crowns, "crowns", 1);
+        in(crown_step, "crown_step", EPS);
+        in(flake_visor_share, "flake_visor_share");
+        in(drift_density, "drift_density");
+    }
+};
+inline const Tuning::Table<Rain> g_rain{"engine_rain"};
 
 // How open a place is, 0..1, by the light on an object there: the brightest face of its hemisphere cube (+X, +Y, +Z, -X,
 // -Y, -Z), but for the one lit from below. The light is of the sky by rays and of the lamps round it, not of the hour.

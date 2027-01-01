@@ -1,0 +1,101 @@
+; What two companies do when they meet near the player: they greet, sit down together, take a toll, treat a wounded one,
+; hand goods over, storm a place, walk with the player (dead_air_x64_life_acts.script). Poses are states of
+; state_lib.script, sounds are themes of the game's sound scripts.
+
+[engine_company_acts]
+looks_every = 0.2             ; seconds from one step of an act to the next
+meet_within = 60              ; metres between the two who speak for them: farther apart two companies have not met yet
+heeds_within = 25             ; metres: who is walked up to stops there and looks
+waits_pose = wait             ; of him who listens, and of him who has come and waits
+walks_pose = walk             ; of him who comes up without haste
+near_kept = 1.5               ; of the distance he walks up to: he sets out again when the other is farther than that
+near_margin = 1               ; metres more
+comes_up_to = 0.6             ; of the distance he walks up to: where his way ends
+target_moved = 1              ; square metres the other may move before the way is made anew
+way_again = 1                 ; seconds between two ways
+arrived = 0.5                 ; square metres to a place: he is there
+way_for = 20                  ; seconds a way to a place may take: after that he stays where he is
+unseen_for = 4                ; seconds he stands before the other without seeing him: nothing comes of it
+least = 45                    ; seconds an act of words may take at least
+longest = 120                 ; seconds an act of words may take at most
+fire_held_longer = 10         ; seconds longer than an act, or a visit, the two hold their fire
+
+[engine_company_greeting]
+near = 3                      ; metres to the other
+pose = hello                  ; of him who greets
+sound = meet_hello            ; of both, and of one who lets the player pass
+answered_after = 2            ; seconds from the word to the answer
+parts_after = 3               ; seconds from the answer until they part or sit down
+
+; Guests at a fire.
+[engine_company_guests]
+most = 6                      ; guests who sit down
+poses = sit_ass, sit_knee, sit ; everybody his own of these
+circles = 2.5, 3.5, 4.5       ; metres from the host: a free place is looked for on the first, then on the next
+apart = 2                     ; square metres between a guest and the host, at least
+
+; A toll between two companies.
+[engine_company_toll]
+fire_held = 3                 ; seconds the fire is held while they come nearer, before the act begins
+near = 4                      ; metres to him of whom it is demanded
+comes_pose = raid             ; of him who comes up
+demands_pose = threat_na      ; of him and of those who cover him
+yields_pose = hands_up        ; of those who pay
+covering = 4                  ; people who aim beside him, at most
+yielding = 6                  ; people who raise their hands, at most
+demand_sound = robbery_scene_stop ; what he says first
+demand_stand_in = meet_stop   ; when the community has no word for the first
+paid_sound = robbery_scene_after_pay_first ; what he says with the money in his hands
+decided_after = 1.5           ; seconds from the demand until they raise their hands or reach for their weapons
+paid_after = 5                ; seconds from then until the money changes hands
+parts_after = 3               ; seconds from then until they part
+peace = 300                   ; seconds they leave each other alone after it
+
+; A toll asked of the player, or a way let free to him; what is not here is as between two companies.
+[engine_player_toll]
+lost_at = 70                  ; metres to the player: he is not followed any farther
+refused_at = 12               ; metres to the player: who walks away from a demand refuses it
+talks_after = 1.5             ; seconds from the demand until the talk opens
+talks_nearer = 2              ; metres more than the distance of the demand: the talk opens within them
+answer_for = 600              ; seconds they wait for what the player answers
+heard_after = 0.5             ; seconds from the opening of the talk until it is looked whether it is over
+tries = 3                     ; times the talk is opened: cut off for the last time it is a refusal
+fights_from = 2               ; people: fewer let him pass when he refuses
+fight_sound = robbery_scene_kill_actor ; what he says when they turn upon the player
+parts_after = 2.5             ; seconds from the answer until they part
+peace = 60                    ; seconds they leave the player alone after it
+
+[engine_company_treatment]
+hurt = 0.9                    ; of the whole health: who has less is treated on his feet
+near = 2                      ; metres to him
+sound = wounded_medkit        ; of the medic
+thanks_sound = help_thanks    ; of the one he has treated
+takes = 4                     ; seconds
+parts_after = 3               ; seconds from the thanks until they part
+ground_near = 16              ; square metres between a lying man and the way point under him: farther off his own is taken
+reached = 15                  ; square metres from the way point to him: farther off nobody can treat him
+healer_near = 3               ; metres to who acts out the help: he is taken for the healer
+
+[engine_company_goods]
+near = 2                      ; metres to who takes them
+gives_pose = talk_default     ; of him who hands them over
+takes_pose = wait_trade       ; of him who takes them
+sound = trade                 ; of both
+takes = 20                    ; seconds it takes at least
+answered_after = 6            ; seconds from the first word to the answer
+
+; The last of the way of an assault, and a company that goes with the player.
+[engine_company_march]
+runs_within = 150             ; metres to the place: from there on they run
+runs_sound = fight_attack     ; of the leader as they begin to run
+waits_at = 30                 ; metres to the player: the leader stops and waits for him
+waits_sound = meet_wait       ; of the leader as he stops
+goes_on_at = 12               ; metres to the player: he goes on
+bound_for = 6                 ; seconds an escort or a captive is one after the engine has said so; it says so each second
+
+[engine_company_captive]
+pose = prisoner               ; of one who is held
+guarded_within = 25           ; metres: with an enemy of his so near nobody can free him
+follows_near = 4              ; metres to the player once he is free
+runs_beyond = 12              ; metres to the player: he runs
+runs_pose = run               ; of one who has fallen behind

@@ -25,6 +25,7 @@
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
 #include "object/PhysicsShellHolder.h"
+#include "creature/ai/monsters/states/monster_meal.h"
 
 std::span<const StateNode> CStateMonsterEat::tree()
 {
@@ -174,7 +175,7 @@ void CStateMonsterEat::setup_substates()
         SStateDataAction data;
         data.action = ACT_STAND_IDLE;
         data.spec_params = 0;
-        data.time_out = 1500;
+        data.time_out = g_monster_meal->looks_it_over;
         data.sound_type = MonsterSound::eMonsterSoundEat;
         data.sound_delay = object->db().m_dwEatSndDelay;
 
@@ -189,13 +190,13 @@ void CStateMonsterEat::setup_substates()
 
         data.point = object->CorpseMan.get_corpse_position();
         data.action.action = ACT_WALK_FWD;
-        data.distance = 15.f;
+        data.distance = g_monster_meal->walks_away;
         data.accelerated = true;
         data.braking = true;
         data.accel_type = eAT_Calm;
-        data.cover_min_dist = 20.f;
-        data.cover_max_dist = 30.f;
-        data.cover_search_radius = 25.f;
+        data.cover_min_dist = g_monster_meal->walks_away_hides.x;
+        data.cover_max_dist = g_monster_meal->walks_away_hides.y;
+        data.cover_search_radius = g_monster_meal->walks_away_search;
         data.action.sound_type = MonsterSound::eMonsterSoundIdle;
         data.action.sound_delay = object->db().m_dwIdleSndDelay;
 
@@ -209,7 +210,7 @@ void CStateMonsterEat::setup_substates()
         SStateDataAction data;
         data.action = ACT_REST;
         data.spec_params = 0;
-        data.time_out = 8500;
+        data.time_out = g_monster_meal->rests;
         data.sound_type = MonsterSound::eMonsterSoundIdle;
         data.sound_delay = object->db().m_dwIdleSndDelay;
 
@@ -262,5 +263,5 @@ bool CStateMonsterEat::check_start_conditions()
 
 bool CStateMonsterEat::hungry()
 {
-    return ((m_time_last_eat == 0) || (m_time_last_eat + TIME_NOT_HUNGRY < time()));
+    return ((m_time_last_eat == 0) || (m_time_last_eat + g_monster_meal->not_hungry_for < time()));
 }

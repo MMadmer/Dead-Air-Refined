@@ -4,10 +4,30 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Pda/UIRows.h"
 
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_input.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/ui_focus.h"
+
+namespace
+{
+struct PdaRowsData
+{
+    u32 double_click;
+    float row_height, bar_width, bar_grip, thumb_least, step_most;
+    void Read(const Tuning::Section& in)
+    {
+        in(double_click, "double_click");
+        in(row_height, "row_height", 1.f);
+        in(bar_width, "bar_width");
+        in(bar_grip, "bar_grip");
+        in(thumb_least, "thumb_least");
+        in(step_most, "step_most");
+    }
+};
+const Tuning::Table<PdaRowsData> g_pda_rows{"engine_pda_rows"};
+} // namespace
 
 CUIRow::CUIRow(const pcstr name) : CUIWindow(name) { UI().Focus().RegisterFocusable(this); }
 CUIRow::~CUIRow() { UI().Focus().UnregisterFocusable(this); }
@@ -38,9 +58,8 @@ bool CUIRow::OnMouseAction(const float x, const float y, const EUIMessages mouse
     if (mouse_action != WINDOW_LBUTTON_DOWN && mouse_action != WINDOW_LBUTTON_DB_CLICK)
         return false;
     // Two quick clicks at two rows are no double click of either.
-    constexpr u32 apart = 400;
     const u32 before = std::exchange(m_clicked, Device.dwTimeContinual);
-    if (act_twice && before && m_clicked - before < apart)
+    if (act_twice && before && m_clicked - before < g_pda_rows->double_click)
     {
         m_clicked = 0;
         act_twice();
@@ -50,7 +69,9 @@ bool CUIRow::OnMouseAction(const float x, const float y, const EUIMessages mouse
     return true;
 }
 
-CUIRows::CUIRows() : CUIWindow("CUIRows"), m_pad(xr_new<CUIWindow>("Rows pad"))
+CUIRows::CUIRows()
+    : CUIWindow("CUIRows"), m_pad(xr_new<CUIWindow>("Rows pad")), m_row_height(g_pda_rows->row_height),
+      m_bar_width(g_pda_rows->bar_width)
 {
     m_pad->SetAutoDelete(true);
     AttachChild(m_pad);
@@ -245,7 +266,7 @@ void CUIRows::ScrollToRow(const int number)
         ScrollTo(below - GetHeight());
 }
 
-float CUIRows::Step() const { return std::min(m_row_height + m_gap, GetHeight() * 0.5f); }
+float CUIRows::Step() const { return std::min(m_row_height + m_gap, GetHeight() * g_pda_rows->step_most); }
 
 void CUIRows::Reveal(const CUIWindow& inner)
 {
@@ -265,7 +286,7 @@ bool CUIRows::OnMouseAction(const float x, const float y, const EUIMessages mous
     {
     case WINDOW_LBUTTON_DOWN:
     case WINDOW_LBUTTON_DB_CLICK:
-        m_by_bar = !Fits() && x >= GetWidth() - m_bar_width * 2.f;
+        m_by_bar = !Fits() && x >= GetWidth() - m_bar_width * g_pda_rows->bar_grip;
         if (m_by_bar)
             return true;
         break;
@@ -310,6 +331,6 @@ void CUIRows::Draw()
     UIShape::Draw(bar, m_track);
     const float visible = GetHeight();
     const float top = rect.lt.y + visible * m_place / m_whole;
-    const float length = std::max(visible * visible / m_whole, 16.f);
+    const float length = std::max(visible * visible / m_whole, g_pda_rows->thumb_least);
     UIShape::Draw(Frect().set(bar.lt.x, top, bar.rb.x, std::min(top + length, rect.rb.y)), m_thumb);
 }

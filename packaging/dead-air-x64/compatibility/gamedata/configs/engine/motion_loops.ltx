@@ -1,0 +1,29 @@
+; A motion that repeats must not jerk where its end meets its beginning. Where the keys of a bone do, a few of them to both
+; sides of that seam are made anew. A kink is how sharply the keys bend, by the second difference of three of them.
+
+[engine_motion_loops]
+least_frames = 8              ; frames a motion has to have
+least_kink = 2                ; times as sharp as the motion is by itself: what is less is left as it is
+kink_share = 0.9              ; of its keys bend less than what counts as its own sharpness
+gap_most = 0.5                ; of the swing of a bone, from its end to its beginning: what is wider does not close
+open_most = 0.3               ; of the bones that move: with more of them open it is no loop, whatever its file says
+rests_under = 0.25            ; of the faster side of the seam, the speed of the other: such a bone comes to rest there
+floor_turn = 2e-4             ; radians, and
+floor_place = 2e-5            ; metres, that are no movement: less than one step of a stored key
+curve_most = 1.5              ; times its own sharpness, the most the new keys may bend
+curve_of_seam = 0.5           ; or so much of the kink there was
+parts_most = 0.003            ; metres two parts of the body may come away from each other by it
+
+; How many keys are made anew and how they are smoothed.
+window_share = 0.2            ; of the motion, to either side of the seam
+window_least = 3              ; frames
+window_most = 15              ; frames
+smoothings = 1, 4, 16, 64     ; tried one after another until the new keys bend little enough
+
+; The motion is carried on past its ends by its own rhythm, where that foretells its keys well enough, or by a curve.
+foretold_from = 12            ; frames a motion has to have for it
+order_share = 3               ; one key in so many is looked back at
+order_least = 2               ; keys
+order_most = 12               ; keys
+foretold_within = 1.5         ; times the error of the curve
+strays_most = 1.5             ; times the swing of the bone, as far as it may be carried

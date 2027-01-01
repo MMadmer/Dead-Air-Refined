@@ -6,11 +6,26 @@
 
 #include "xrCore/DiskFiles.h"
 #include "xrCore/Text/CodePage.h"
+#include "xrCore/Tuning.h"
 #include "xrLocalization/Languages.h"
-
 
 namespace
 {
+struct HtmlPageData
+{
+    float font_size, sub_part, super_part, marker;
+    u32 sheets_most;
+    void Read(const Tuning::Section& in)
+    {
+        in(font_size, "font_size", 1.f);
+        in(sub_part, "sub_part", EPS);
+        in(super_part, "super_part", EPS);
+        in(marker, "marker");
+        in(sheets_most, "sheets_most");
+    }
+};
+const Tuning::Table<HtmlPageData> g_html_page{"engine_html_page"};
+
 // CSS gives each corner its own radii, a page is drawn with one pair: the largest of them, which keeps a circle a circle
 float radius_x(const litehtml::border_radiuses& r)
 {
@@ -151,8 +166,8 @@ litehtml::uint_ptr CommunityHtmlCanvas::create_font(const litehtml::font_descrip
         fm->height = fm->ascent + fm->descent;
         fm->ch_width = m_painter.Width(*font, "0");
         fm->draw_spaces = descr.style == litehtml::font_style_italic || descr.decoration_line != litehtml::text_decoration_line_none;
-        fm->sub_shift = size / 5;
-        fm->super_shift = size / 3;
+        fm->sub_shift = size / g_html_page->sub_part;
+        fm->super_shift = size / g_html_page->super_part;
     }
     return litehtml::uint_ptr(font);
 }
@@ -161,6 +176,8 @@ void CommunityHtmlCanvas::delete_font(litehtml::uint_ptr hFont)
 {
     HtmlPainter::Forget(reinterpret_cast<HtmlPainter::Font*>(hFont));
 }
+
+litehtml::pixel_t CommunityHtmlCanvas::get_default_font_size() const { return g_html_page->font_size; }
 
 litehtml::pixel_t CommunityHtmlCanvas::text_width(const char* text, litehtml::uint_ptr hFont)
 {
@@ -180,7 +197,7 @@ void CommunityHtmlCanvas::draw_list_marker(litehtml::uint_ptr, const litehtml::l
 {
     if (measure(marker.pos) || !m_drawing)
         return;
-    const float size = std::min(marker.pos.width, marker.pos.height) * 0.4f;
+    const float size = std::min(marker.pos.width, marker.pos.height) * g_html_page->marker;
     const float cx = marker.pos.x + marker.pos.width * 0.5f;
     const float cy = marker.pos.y + marker.pos.height * 0.5f;
     switch (marker.marker_type)
@@ -214,7 +231,7 @@ bool CommunityHtmlCanvas::read_local(const char* src, xr_vector<u8>& bytes) cons
 void CommunityHtmlCanvas::import_css(litehtml::string& text, const litehtml::string& url, litehtml::string&)
 {
     // litehtml follows an import as deep as it leads, and a sheet may bring in itself under any of its names.
-    constexpr u32 most = 64;
+    const u32 most = g_html_page->sheets_most;
     xr_vector<u8> bytes;
     if (m_sheets > most || !read_local(url.c_str(), bytes))
         return;

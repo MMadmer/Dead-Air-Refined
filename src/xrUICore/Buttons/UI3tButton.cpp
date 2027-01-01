@@ -1,6 +1,18 @@
 #include "pch.hpp"
 #include "UI3tButton.h"
 #include "Hint/UIHint.h"
+#include "TunedColor.h"
+
+namespace
+{
+struct ButtonWords
+{
+    u32 off;
+
+    void Read(const Tuning::Section& in) { ui::tuned::Color(in, off, "off"); }
+};
+const Tuning::Table<ButtonWords> g_button_words{"engine_button"};
+} // namespace
 
 CUI3tButton::CUI3tButton()
 {
@@ -10,7 +22,7 @@ CUI3tButton::CUI3tButton()
     m_bUseTextColor[S_Touched] = false;
 
     m_dwTextColor[S_Enabled] = 0xFFFFFFFF;
-    m_dwTextColor[S_Disabled] = 0xFFAAAAAA;
+    m_dwTextColor[S_Disabled] = g_button_words->off;
     m_dwTextColor[S_Highlighted] = 0xFFFFFFFF;
     m_dwTextColor[S_Touched] = 0xFFFFFFFF;
 

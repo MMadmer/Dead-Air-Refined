@@ -2,10 +2,33 @@
 
 -- The simulation of life (docs/dead-air/LIFE.md, 12): how many people and mutants there are, of the
 -- intended number. The base game adds both rows; an answer chosen from its longer lists stays as it is.
-local POPULATIONS = {
-	alife_stalker_pop = { 0.50, 0.75, 1.00, 1.25 },
-	alife_mutant_pop = { 0.50, 0.75, 1.00, 1.50 },
-}
+local POPULATIONS = {}
+for i = 0, system_ini():line_count("engine_population_choices") - 1 do
+	local _, key, shares = system_ini():r_line("engine_population_choices", i, "", "")
+	POPULATIONS[key] = {}
+	for share in string.gmatch(shares, "[^,%s]+") do
+		table.insert(POPULATIONS[key], tonumber(share))
+	end
+end
+
+-- The language is the engine's (g_language): the row shows it and changes it. localization.ltx, which the base game's row
+-- writes, and the line of axr_options.ltx follow for whoever reads them.
+local function offer_language(row)
+	local base_on_accept = row.on_accept
+	row.on_set_values = function(menu, optMgr, ctrl)
+		ctrl:SetText(get_console():get_token("g_language"))
+	end
+	row.on_accept = function(menu, optMgr, ctrl)
+		local language, restart = ctrl:GetText(), menu.b__require_restart
+		base_on_accept(menu, optMgr, ctrl)
+		if (language and language ~= "" and language ~= get_console():get_token("g_language")) then
+			menu.b__require_restart = true
+			get_console():execute_deferred("g_language " .. language)
+		else
+			menu.b__require_restart = restart
+		end
+	end
+end
 
 -- The base game writes the answers of its own rows and then calls their on_accept.
 local base_opt_menu_on_init = axr_main_options.opt_menu_on_init
@@ -24,8 +47,45 @@ axr_main_options.opt_menu_on_init = function(menu)
 			end
 		end
 	end
+	local language = menu.gameplay_options["localization"]
+	if (language and language.on_accept) then
+		offer_language(language)
+	end
 end
 dead_air_x64_life_zone.ask_for_new_games()
+
+-- What an answer of [mm_options] of axr_options.ltx is while the file does not have it: the `default` of its row says it,
+-- and [engine_option_defaults] for an answer without such a row. It is put into the file as soon as the scripts run, for
+-- the base game did that only when the options were opened: whoever reads an answer finds it and has no default of his own.
+local DEFAULTS = "engine_option_defaults"
+
+local function typed(text)
+	return text == "true" or (text ~= "false" and (tonumber(text) or text))
+end
+
+function default_of(key)
+	return typed(system_ini():r_string(DEFAULTS, key))
+end
+
+local function fill_in()
+	axr_main_options.opt_menu_on_init({ gameplay_options = {} })
+
+	local config, settings, missing = axr_main.config, system_ini(), false
+	for i = 0, settings:line_count(DEFAULTS) - 1 do
+		local _, key, text = settings:r_line(DEFAULTS, i, "", "")
+		if not config:line_exist("mm_options", key) then
+			config:w_value("mm_options", key, typed(text))
+			missing = true
+		end
+	end
+	local language = get_console():get_token("g_language")
+	if language and config:r_value("mm_options", "localization", 0) ~= language then
+		config:w_value("mm_options", "localization", language)
+		missing = true
+	end
+	if missing then config:save() end
+end
+fill_in()
 
 -- Saving at a campfire alone took the key of the console away for good.
 if (xr_actor and xr_actor.rebind_savescum) then

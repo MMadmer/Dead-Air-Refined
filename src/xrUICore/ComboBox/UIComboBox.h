@@ -140,7 +140,7 @@ private:
     CUIStatic m_text{ "Text" };
     CUIStatic m_rowText{ "Row text" };
     CGameFont* m_font{};
-    u32 m_textColor[2]{ 0xFFE8E6E0, 0xFF5E5B55 };
+    u32 m_textColor[2]; // when it can be chosen from, and when it cannot
 
     SUIShapeSkin m_fieldLook;
     SUIShapeStyle m_listLook;

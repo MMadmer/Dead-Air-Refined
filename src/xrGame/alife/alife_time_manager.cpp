@@ -26,11 +26,10 @@ void CALifeTimeManager::init(LPCSTR section)
 
 void CALifeTimeManager::save(IWriter& memory_stream)
 {
-    m_game_time = game_time();
-    m_start_time = Device.dwTimeGlobal;
+    settle();
     memory_stream.open_chunk(GAME_TIME_CHUNK_DATA);
     memory_stream.w(&m_game_time, sizeof(m_game_time));
-    memory_stream.w_float(m_time_factor);
+    memory_stream.w_float(time_factor());
     memory_stream.w_float(m_normal_time_factor);
     memory_stream.close_chunk();
 };
@@ -43,3 +42,16 @@ void CALifeTimeManager::load(IReader& file_stream)
     m_normal_time_factor = file_stream.r_float();
     m_start_time = Device.dwTimeGlobal;
 };
+
+void CALifeTimeManager::hold_time_factor(const shared_str& who, float time_factor)
+{
+    settle();
+    std::erase_if(m_holds, [&who](const Hold& hold) { return hold.who == who; });
+    m_holds.push_back({who, time_factor});
+}
+
+void CALifeTimeManager::release_time_factor(const shared_str& who)
+{
+    settle();
+    std::erase_if(m_holds, [&who](const Hold& hold) { return hold.who == who; });
+}

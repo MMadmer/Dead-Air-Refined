@@ -23,9 +23,67 @@
 #include "object/GameObject.h"
 #include "creature/movement_manager.h"
 #include "object/creature_drive.h"
+#include "xrCore/Tuning.h"
 #include "xrNav/Path.h"
 
 #include <utility>
+
+namespace
+{
+// configs\engine\beast_gait.ltx
+struct Turns
+{
+    float begins_at, ends_at; // degrees
+    float goes_at_once, turns_first; // degrees
+    float standing, going;
+    float turns_longest;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(begins_at, "begins_at");
+        in(ends_at, "ends_at");
+        in(goes_at_once, "goes_at_once");
+        in(turns_first, "turns_first");
+        in(standing, "standing");
+        in(going, "going");
+        in(turns_longest, "turns_longest");
+    }
+};
+const Tuning::Table<Turns> g_turns{"engine_beast_turn"};
+
+struct Held
+{
+    float still, still_share;
+    float moves, moves_share;
+    float patience;
+    float stops_short;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(still, "still");
+        in(still_share, "still_share");
+        in(moves, "moves");
+        in(moves_share, "moves_share");
+        in(patience, "patience");
+        in(stops_short, "stops_short");
+    }
+};
+const Tuning::Table<Held> g_held{"engine_beast_held"};
+
+struct Changes
+{
+    float seen_in;
+    void Read(const Tuning::Section& in) { in(seen_in, "seen_in"); }
+};
+const Tuning::Table<Changes> g_changes{"engine_beast_motion"};
+
+struct Bounce
+{
+    float speed_bounce;
+    void Read(const Tuning::Section& in) { in(speed_bounce, "speed_bounce"); }
+};
+const Tuning::Table<Bounce> g_bounce{"engine_beast_body"};
+} // namespace
 
 void CControlAnimationBase::update_frame()
 {
@@ -172,7 +230,7 @@ void CControlAnimationBase::SetTurnAnimation()
     {
         // The feet are not moved for a trifle, and a turn is brought to its end.
         const bool turning = prev_motion == eAnimStandTurnLeft || prev_motion == eAnimStandTurnRight;
-        if (away > (turning ? deg(1) : deg(5)))
+        if (away > deg2rad(turning ? g_turns->ends_at : g_turns->begins_at))
             m_object->SetTurnAnimation(turn_left);
         if (!goes_its_way())
         {
@@ -210,20 +268,20 @@ u32 CControlAnimationBase::way_gait() const
 // Who stands with his back to his way turns before he goes, but not for ever: something may keep him from it.
 bool CControlAnimationBase::turns_first(const float away)
 {
-    constexpr float standing = 0.5f, going = 1.f, longest = 2.5f;
     const float speed = m_body.velocity.magnitude();
-    if (!goes_its_way() || m_object->drive().yaw() || away < deg(25) || speed > going)
+    if (!goes_its_way() || m_object->drive().yaw() || away < deg2rad(g_turns->goes_at_once) ||
+        speed > g_turns->going)
     {
         m_turns_first = false;
         m_turns_for = 0.f;
         return false;
     }
     if (m_turns_for <= 0.f)
-        m_turns_first = away > deg(45) && speed < standing;
+        m_turns_first = away > deg2rad(g_turns->turns_first) && speed < g_turns->standing;
     if (m_turns_first)
     {
         m_turns_for += m_object->client_update_fdelta();
-        m_turns_first = m_turns_for < longest;
+        m_turns_first = m_turns_for < g_turns->turns_longest;
     }
     return m_turns_first;
 }
@@ -269,7 +327,7 @@ void CControlAnimationBase::SelectVelocities()
     const float linear = _abs(m_anim_storage[m_asked]->velocity.velocity.linear), goal = linear * kept;
     if (fis_zero(linear))
         stop_now();
-    else if (accel_check_braking(-2.f, linear)) // - проверить на возможность торможения
+    else if (accel_check_braking(g_held->stops_short, linear)) // - проверить на возможность торможения
         m_object->move().stop_accel();
     else
     {
@@ -277,25 +335,25 @@ void CControlAnimationBase::SelectVelocities()
         move.set_velocity(goal);
         // Before a sharp turn it slows down as hard as it can.
         if (kept < 1.f && m_man->movement().velocity_current() > move.velocity())
-            move.set_accel(_max(move.accel(), hard_braking));
+            move.set_accel(_max(move.accel(), beast::going->hard_braking));
     }
 
     // Nobody runs on the spot: who is held stands until he gets on, and begins from a stand when he has nowhere to go yet.
-    constexpr float still = 0.12f, moves = 0.3f, patience = 0.3f;
+    const Held& held_by = *g_held;
     const gait::Gait* const asked = fis_zero(linear) ? nullptr : gait_of(first_motion(m_asked));
     const bool held = asked && asked->goes() && !has_override_animation() &&
-        m_body.velocity.magnitude() < (m_held_back ? _min(moves, goal / 2.f) : _min(still, goal / 4.f));
+        m_body.velocity.magnitude() < (m_held_back ? _min(held_by.moves, goal * held_by.moves_share) :
+                                                        _min(held_by.still, goal * held_by.still_share));
     m_held = held ? m_held + m_object->client_update_fdelta() : 0.f;
-    m_held_back = m_held > patience;
+    m_held_back = m_held > held_by.patience;
     if (m_held_back && !goes_its_way())
         m_object->move().stop();
 
     if (!fis_zero(linear) && cur_anim_info().get_motion() == m_asked)
     {
-        constexpr float ahead = 0.2f; // seconds: by then a motion that begins now is what is seen
         const float speed = m_man->movement().real_velocity();
         float soon = speed;
-        def_lerp(soon, m_object->move().velocity(), m_object->move().accel(), ahead);
+        def_lerp(soon, m_object->move().velocity(), m_object->move().accel(), g_changes->seen_in);
 
         EMotionAnim fit{};
         float rate{};
@@ -319,8 +377,6 @@ void CControlAnimationBase::SelectVelocities()
     m_object->dir().set_full_speed(on_spot || scripted || !goes_its_way() ? 0.f : linear);
 }
 
-#define VELOCITY_BOUNCE_THRESHOLD 1.5f
-
 void CControlAnimationBase::CheckVelocityBounce()
 {
     Fvector temp_vec;
@@ -336,7 +392,7 @@ void CControlAnimationBase::CheckVelocityBounce()
 
     float ratio = ((prev_speed > cur_speed) ? (prev_speed / cur_speed) : (cur_speed / prev_speed));
 
-    if (ratio > VELOCITY_BOUNCE_THRESHOLD)
+    if (ratio > g_bounce->speed_bounce)
     {
         if (prev_speed > cur_speed)
             ratio = -ratio;

@@ -3,6 +3,7 @@
 
 #include "pch_script.h"
 #include "interface/sources/Sources.h"
+#include "interface/sources/SourceData.h"
 
 #include "interface/GameUI.h"
 #include "item/ActorHelmet.h"
@@ -18,6 +19,7 @@
 #include "object/character_info.h"
 #include "object/script_game_object.h"
 #include "player/Actor.h"
+#include "xrCore/Tuning.h"
 #include "xrLocalization/StringTable.h"
 #include "xrInterface/Model/Inventory.h"
 #include "xrInterface/Model/Workshop.h"
@@ -25,7 +27,6 @@
 #include "xrInterface/Views/Talk/UITalkWnd.h"
 #include "xrScriptEngine/script_function.hpp"
 
-#include <array>
 #include <charconv>
 
 namespace
@@ -72,6 +73,20 @@ CInventoryOwner* bench_technician()
     return smart_cast<CInventoryOwner*>(Level().Objects.net_Find(s_workshop.technician));
 }
 
+struct Workbench
+{
+    float weapon_larger, helmet_larger;
+    shared_str weapon_sheet, armour_sheet;
+    void Read(const Tuning::Section& in)
+    {
+        in(weapon_larger, "weapon_larger");
+        in(helmet_larger, "helmet_larger");
+        in(weapon_sheet, "weapon_sheet");
+        in(armour_sheet, "armour_sheet");
+    }
+};
+const Tuning::Table<Workbench> g_workbench{"engine_workbench"};
+
 // What the player has with him, else nothing.
 CInventoryItem* bench_item(u16 id)
 {
@@ -88,7 +103,7 @@ u32 bench_faults(const CInventoryItem& item)
 bool bench_needs_repair(const CInventoryItem& item)
 {
     // A magazine taken out is no fault.
-    if (item.GetCondition() > 0.99f && !(bench_faults(item) & ~u32(eWeaponConditionMagazineRemoved)))
+    if (item.GetCondition() > sources::g_item_windows->as_new && !(bench_faults(item) & ~u32(eWeaponConditionMagazineRemoved)))
         return false;
     return pSettings->read_if_exists<bool>(item.m_section_id, "allow_repair", !smart_cast<const CEatableItem*>(&item));
 }
@@ -133,13 +148,8 @@ std::optional<u32> bench_price(const BenchUpgrade& upgrade)
 // Which way of a property of the game is a gain. Those of mods are not known.
 s8 bench_gain(const shared_str& property)
 {
-    static constexpr std::array less{"prop_recoil", "prop_weight", "prop_weightoutfit"};
-    static constexpr std::array more{"prop_reliability", "prop_bullet_speed", "prop_rpm", "prop_dispersion",
-        "prop_inertion", "prop_ammo_size", "prop_armor", "prop_damage", "prop_durability", "prop_restore_bleeding",
-        "prop_restore_health", "prop_power", "prop_tonnage", "prop_electro", "prop_thermo", "prop_radio", "prop_chem",
-        "prop_psy", "prop_artefact"};
-    const auto is = [&](pcstr id) { return !xr_strcmp(property, id); };
-    return s8(std::ranges::any_of(less, is) ? -1 : std::ranges::any_of(more, is) ? 1 : 0);
+    const sources::ItemWindows& data = *sources::g_item_windows;
+    return s8(std::ranges::contains(data.better_low, property) ? -1 : std::ranges::contains(data.better_high, property) ? 1 : 0);
 }
 
 // The scripts word an effect as the name of the property and a number with its unit.
@@ -288,16 +298,16 @@ ui::BenchView bench_view(const CInventoryItem& item)
     if (const Irect& at = item.GetUpgrIconRect(); (outfit || helmet || weapon) && bench_own_picture(item, at))
     {
         const bool of_weapons = weapon && !smart_cast<const CWeaponRPG7*>(&item);
-        bench.sheet = of_weapons ? "ui" DELIMITER "ui_actor_weapons" : "ui" DELIMITER "ui_actor_armor";
+        bench.sheet = of_weapons ? g_workbench->weapon_sheet : g_workbench->armour_sheet;
         bench.at.set(at.lt.x, at.lt.y);
         bench.size.set(at.rb.x, at.rb.y); // the right bottom of the rectangle is its size
         bench.span.set(float(at.rb.x), float(at.rb.y));
     }
     else
     {
-        // The points were marked on large pictures: so much larger is a thing there than in its icon.
-        const float larger = weapon ? 1.17f : helmet ? 1.4f : 1.f;
-        bench.span.set(bench.item.size.x * INV_GRID_WIDTH * larger, bench.item.size.y * INV_GRID_HEIGHT * larger);
+        const float larger = weapon ? g_workbench->weapon_larger : helmet ? g_workbench->helmet_larger : 1.f;
+        const Fvector2& cell = ui::icons::g_sheets->cell;
+        bench.span.set(bench.item.size.x * cell.x * larger, bench.item.size.y * cell.y * larger);
     }
     if (const UpgradeGraph::Item* const tree = s_workshop.upgrades ? bench_tree(item) : nullptr)
         bench.scheme = tree->scheme;

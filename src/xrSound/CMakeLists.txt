@@ -31,6 +31,7 @@ target_sources_grouped(
     SoundSelection.h
     SoundTable.h
     SoundTypes.h
+    VolumeHold.h
 )
 
 target_sources_grouped(

@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 
 #include "item/CustomOutfit.h"
+#include "item/carried_data.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "base/inventory_space.h"
 #include "item/Inventory.h"
@@ -55,7 +56,7 @@ void CCustomOutfit::OnH_A_Chield()
 // upgrade whenever the mod's inventory/max_belt exceeded it.
 static u32 belt_capacity()
 {
-    return pSettings->read_if_exists<u32>("inventory", "max_belt", 5);
+    return pSettings->read_if_exists<u32>("inventory", "max_belt", g_inventory_usual->max_belt);
 }
 
 void CCustomOutfit::Load(LPCSTR section)

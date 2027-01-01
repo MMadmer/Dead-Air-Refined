@@ -4,7 +4,8 @@
 // Intel XeSS Super Resolution (Externals/xess/README.md) in the upscale slot, through libxess.dll (any GPU with Shader
 // Model 6.4 and DP4a; the Intel-optimised model on Arc and Iris Xe). The input is the same as FSR's: linear light at
 // the frame's exposure, standard depth, motion vectors at render size without the jitter, the reactive mask as XeSS's responsive
-// pixel mask. It records into the immediate context's native command list between the layer's Begin/EndNative.
+// pixel mask. It records into the immediate context's native command list between the layer's Begin/EndNative, on the
+// thread that records.
 
 #include "stdafx.h"
 
@@ -12,6 +13,9 @@
 #include "da_xess.h"
 #include "Layers/Vulkan/Core/gvk_commands.h"
 #include "Layers/Vulkan/Core/gvk_interop.h"
+
+#include <atomic>
+#include <utility>
 
 namespace xray::render
 {
@@ -74,6 +78,7 @@ class xess_upscaler final : public IUpscaler
     xess_context_handle_t m_context{};
     u32 m_displayW{}, m_displayH{};
     bool m_resetNext{};
+    std::atomic<bool> m_failed{}; // set where it is recorded: the next frame falls back
     string64 m_name{};
 
 public:
@@ -111,6 +116,7 @@ public:
         m_displayW = displayW;
         m_displayH = displayH;
         m_resetNext = true;
+        m_failed = false;
         xr_sprintf(m_name, "XeSS %u.%u.%u (Vulkan)", xess->version.major, xess->version.minor, xess->version.patch);
         Msg("* [XeSS] ready through [%s]: %ux%u -> %ux%u", m_name, Device.dwRenderWidth, Device.dwRenderHeight,
             displayW, displayH);
@@ -139,7 +145,7 @@ public:
     bool Dispatch(const UpscaleFrame& frame) override
     {
         const DaXess* xess = da_xess();
-        if (!m_context || !xess || !frame.color || !frame.depth || !frame.output)
+        if (!m_context || !xess || !frame.color || !frame.depth || !frame.output || m_failed.exchange(false))
             return false;
         if (frame.renderW > m_displayW || frame.renderH > m_displayH || frame.displayW > m_displayW ||
             frame.displayH > m_displayH)
@@ -157,19 +163,28 @@ public:
             m_resetNext = true;
             return true;
         }
+        UpscaleFrame recorded = frame;
+        recorded.reset |= std::exchange(m_resetNext, false);
+        // (On the thread that records: this one would stop for everything recorded before it.)
+        return gvk::RunNative(HW.get_context(CHW::IMM_CTX_ID), [this, xess, recorded](gvk::Context* native) {
+            if (!Record(native, *xess, recorded))
+                m_failed = true;
+        });
+    }
+
+private:
+    bool Record(gvk::Context* imm, const DaXess& xess, const UpscaleFrame& frame)
+    {
         // Stored NDC(cur) - NDC(prev), y up; XeSS wants prev - cur in render pixels, y down. The jitter is AMD's
         // convention too: render pixels, y down, the offset the projection carried.
-        xess->SetVelocityScale(m_context, -0.5f * float(frame.renderW), 0.5f * float(frame.renderH));
+        xess.SetVelocityScale(m_context, -0.5f * float(frame.renderW), 0.5f * float(frame.renderH));
 
-        gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID);
-        xess_result_t result;
         // The inputs in SHADER_READ_ONLY_OPTIMAL, the output in GENERAL, as XeSS expects them.
         gvk::NativeImage color, depth, velocity, reactive, output;
         if (!gvk::PrepareNativeImage(imm, frame.color, false, color) ||
             !gvk::PrepareNativeImage(imm, frame.depth, false, depth) ||
-            !gvk::PrepareNativeImage(imm, frame.output, true, output))
-            return false;
-        if (frame.velocity && !gvk::PrepareNativeImage(imm, frame.velocity, false, velocity))
+            !gvk::PrepareNativeImage(imm, frame.output, true, output) ||
+            !gvk::PrepareNativeImage(imm, frame.velocity, false, velocity))
             return false;
         if (frame.reactive && !gvk::PrepareNativeImage(imm, frame.reactive, false, reactive))
             return false;
@@ -202,10 +217,10 @@ public:
         p.jitterOffsetX = frame.jitterX;
         p.jitterOffsetY = frame.jitterY;
         p.exposureScale = 1.f;
-        p.resetHistory = frame.reset || m_resetNext ? 1u : 0u;
+        p.resetHistory = frame.reset ? 1u : 0u;
         p.inputWidth = frame.renderW;
         p.inputHeight = frame.renderH;
-        result = xess->Execute(m_context, static_cast<VkCommandBuffer>(command), &p);
+        const xess_result_t result = xess.Execute(m_context, static_cast<VkCommandBuffer>(command), &p);
         // XeSS bound its own pipelines and descriptor sets: the layer applies the engine's again.
         gvk::EndNative(imm);
         if (result != XESS_RESULT_SUCCESS)
@@ -213,10 +228,10 @@ public:
             Msg("! [XeSS] execution failed (%d)", int(result));
             return false;
         }
-        m_resetNext = false;
         return true;
     }
 
+public:
     void RenderSize(int quality, u32 displayW, u32 displayH, u32& renderW, u32& renderH) override
     {
         da_upscaler_default_render_size(UpscalerKind::XeSS, quality, displayW, displayH, renderW, renderH);

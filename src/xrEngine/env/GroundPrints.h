@@ -15,12 +15,15 @@ class CInifile;
 
 namespace env::ground
 {
+// The slump of ground that does not say its own.
+float usual_slump();
+
 // How deep ground gives under a man who stands on one foot, metres: dry, and soaked through.
 struct Softness
 {
     float dry{};
     float soaked{};
-    float slump{0.35f}; // the share of a print's radius its walls slide down over while it is dry: wide in loose sand
+    float slump{usual_slump()}; // the share of a print's radius its walls slide down over while it is dry: wide in loose sand
 
     [[nodiscard]] bool gives() const { return dry > 0.f || soaked > 0.f; }
     bool operator==(const Softness&) const = default;
@@ -40,7 +43,7 @@ class Softnesses
     xr_vector<Row> m_rows;
 
 public:
-    Softnesses(); // the built-in ones
+    Softnesses(); // those of [engine_ground_prints_soils]
     // The rows of [ground_prints] over them: `<material> = <softness>`.
     void read(const CInifile& config);
     // Of `materials\earth` or `earth`.

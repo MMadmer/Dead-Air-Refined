@@ -1,0 +1,34 @@
+; The window of a new game: the sets a player begins with, and where the game begins. Lengths are units of the interface, 768 to
+; its height.
+
+[engine_new_game_window]
+points = 100                  ; what the sets may cost together
+sum_gap = 6                   ; from the caption of a list of sets to the points in it
+hint_margin = 8               ; the least from a hint to the upper and to the lower edge of the screen
+dear_sign = 120               ; of 255: the opacity of the sign of a set dearer than the points left
+row_words = 400, 22           ; the width and the height of the words of a set where the layout has no place for them; a row is as high
+row_colour = 130, 128, 120    ; red, green, blue, of 255: these words
+
+; The sets by their numbers, from 1: the text st_loadout_<number> is the name of a set. First stand the sets of things, then a set
+; for every perk of [engine_start_kit], in the order they have there. A module adds sets with [xms_start_kits].
+[engine_new_game_sets]
+points = 30, 50, 20, 40, 30, 60, 40, 20, 20, 20, 20, 30, 30, 30, 30, 30 ; what each of them costs
+
+; What a set of things gives: section[:count], for ammunition the count of boxes; a|b is one of them at random.
+[engine_new_game_set_things]
+1 = wpn_toz34_obrez|wpn_bm16, ammo_12x70_buck, novice_outfit, helm_cloth_mask, device_flashlight, cigarettes_russian_2
+2 = wpn_knife3, wpn_ak74u, ammo_5.45x39_ap:2, grenade_f1:3
+3 = tushonka:2, medkit, bandage:3, antirad, drug_charcoal_5, bottle_metal_3
+4 = helm_respirator, geiger, detector_simple, lead_box, backpack_heavy
+5 = itm_repairkit_tier_1, tarpaulin, textolite, capacitors, transistors, colophony, copper_coil, rope, swiss, textile_patch_b, wpn_hand_hammer, wpn_addon_scope_pu
+6 = stalker_outfit, device_torch_dummy
+7 = merc_outfit, device_lighter, wpn_sil_9mm, batteries_dead, grooming, picture_woman, cards, flashlight_broken, mirror
+
+; Where the game begins. A place is a section of plugins\faction_start_locations.ltx, the text ui_st_<place> its name
+; (without the _ a place may begin with).
+[engine_new_game_start]
+place = _rookie_village
+last_stand_place = military_base ; in the mode of the last stand
+last_stand_faction = freedom  ; whose man the player is in it
+own_vertex = 5303             ; of the game graph: a place at this vertex needs no change of the level
+start_after = 500             ; milliseconds from the first update of the player to what the modes change and to the change of the level

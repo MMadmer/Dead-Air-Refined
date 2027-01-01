@@ -9,6 +9,7 @@
 #include "xrEngine/game_object_space.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
+#include "place/broken_things.h"
 #include "place/car_memory.h"
 #include "xrPhysics/IPHWorld.h"
 #include "object/damage_manager.h"
@@ -26,6 +27,30 @@
 #include "base/xrMessages.h"
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\car_body.ltx
+struct CarBody
+{
+    shared_str exhaust;
+    float doors_push, explodes_after, wheel_health, door_health, weighs;
+    shared_str motion;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(exhaust, "exhaust");
+        in(doors_push, "doors_push");
+        in(explodes_after, "explodes_after");
+        in(wheel_health, "wheel_health");
+        in(door_health, "door_health");
+        in(weighs, "weighs");
+        in(motion, "motion");
+    }
+};
+const Tuning::Table<CarBody> g_car_body{"engine_car"};
+} // namespace
 
 BONE_P_MAP CCar::bone_map = BONE_P_MAP();
 
@@ -33,12 +58,12 @@ CCar::CCar() : SeatHost(*part<Parts::Seats>())
 {
     m_memory = nullptr;
     m_driver_anim_type = 0;
-    m_exhaust_particles = "vehiclefx" DELIMITER "exhaust_1";
+    m_exhaust_particles = g_car_body->exhaust;
 
     //у машины слотов в инвентаре нет
     inventory = xr_new<CInventory>(*this);
     inventory->SetSlotsUseful(false);
-    m_doors_torque_factor = 2.f;
+    m_doors_torque_factor = g_car_body->doors_push;
     b_exploded = false;
 }
 
@@ -421,7 +446,7 @@ void CCar::CreateSkeleton(CSE_Abstract* po)
     IKinematicsAnimated* pKA = smart_cast<IKinematicsAnimated*>(pVis);
     if (pKA)
     {
-        pKA->PlayCycle("idle");
+        pKA->PlayCycle(g_car_body->motion.c_str());
         pK->CalculateBones(TRUE);
     }
     phys_shell_verify_object_model(*this);
@@ -439,19 +464,19 @@ void CCar::Init()
     IKinematics* pKinematics = smart_cast<IKinematics*>(Visual());
     if (const CInifile* const said = of_model("air_resistance"))
     {
-        PPhysicsShell()->SetAirResistance(default_k_l * said->r_float("air_resistance", "linear_factor"),
-            default_k_w * said->r_float("air_resistance", "angular_factor"));
+        PPhysicsShell()->SetAirResistance(g_free_bodies->air * said->r_float("air_resistance", "linear_factor"),
+            g_free_bodies->turn_air * said->r_float("air_resistance", "angular_factor"));
     }
     b_exploded = false;
     m_root_transform.set(bone_map.find(pKinematics->LL_GetBoneRoot())->second.element->mXFORM);
     m_pPhysicsShell->set_DynamicScales(1.f, 1.f);
     CDamagableItem::Init(GetfHealth(), 3);
-    const float l_time_to_explosion = chassis().text().read("time_to_explosion", 120.f);
+    const float l_time_to_explosion = chassis().text().read("time_to_explosion", g_car_body->explodes_after);
     CDelayedActionFuse::Initialize(l_time_to_explosion, CDamagableItem::DamageLevelToHealth(2));
     for (auto& [bone, wheel] : m_wheels_map)
     {
         wheel.Init();
-        wheel.CDamagableHealthItem::Init(100.f, 2);
+        wheel.CDamagableHealthItem::Init(g_car_body->wheel_health, 2);
     }
 
     {
@@ -469,7 +494,7 @@ void CCar::Init()
         for (; i != e; ++i)
         {
             i->second.Init();
-            i->second.CDamagableHealthItem::Init(100, 1);
+            i->second.CDamagableHealthItem::Init(g_car_body->door_health, 1);
         }
     }
 
@@ -514,7 +539,7 @@ float CCar::EffectiveGravity()
 {
     float g = physics_world()->Gravity();
     if (CPHUpdateObject::IsActive())
-        g *= 0.5f;
+        g *= g_car_body->weighs;
     return g;
 }
 float CCar::AntiGravityAccel() { return physics_world()->Gravity() - EffectiveGravity(); }
@@ -661,7 +686,7 @@ void CCar::CarExplode()
     seats().clear();
 
     if (CPHDestroyable::CanDestroy())
-        CPHDestroyable::Destroy(ID(), "physic_destroyable_object");
+        CPHDestroyable::Destroy(ID(), g_broken_things->piece.c_str());
 }
 
 IFactoryObject* CCar::_construct()

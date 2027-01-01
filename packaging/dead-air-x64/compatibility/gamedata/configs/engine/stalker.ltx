@@ -1,0 +1,29 @@
+; A stalker himself: what of him belongs to none of the other files of his.
+
+[engine_stalker]
+throws_every = 20000          ; milliseconds from one grenade he throws to the next
+holds_trigger_of = 2          ; of so many who die with a weapon ready one fires on as he falls, where his section allows it
+experienced_rank = 100        ; from this rank on he has the skills [ranks_properties] gives the experienced, below it a part of them
+view_aspect = 0.75            ; the height of the picture to its width, seen with his eyes
+
+; Out of a fight.
+[engine_stalker_idle]
+weapon_ready_for = 30000, 60000 ; milliseconds his weapon stays in his hands after there was a reason for it
+keeps_task = 30000            ; milliseconds he keeps to the work of his camp before he thinks of another thing
+
+; A dead man's finger on the trigger.
+[engine_stalker_death]
+fires_for = 500               ; milliseconds after the death
+
+; A victim of the knife while he is held.
+[engine_stalker_held]
+taken_in = 0.2                ; seconds in which he goes over to the movement of both
+freed_in = 0.3                ; seconds in which he is let go of
+
+; On a seat.
+[engine_stalker_sits]
+sees_ahead = 0.3              ; he turns his head to an enemy before him: the cosine of the angle to his body, at least
+
+; What he touches.
+[engine_stalker_touch]
+rest_dropped = 2000           ; milliseconds in which a thing he has let go of is not taken again

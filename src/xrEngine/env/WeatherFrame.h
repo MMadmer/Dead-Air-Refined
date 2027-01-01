@@ -26,14 +26,14 @@ struct SkySun
 struct FrontFrame
 {
     // How far from the eye the outer places of `clouds` are, metres.
-    static constexpr float reach = 6000.f;
+    static float Reach();
 
     Fvector2 way{0.f, -1.f}; // it goes this way over the ground, x and z of the world
     float wind_ms{}; // at 10 m
     float strikes{}; // of its lightning, a minute
-    // How far the deck is closed, 0..1, at -reach, a third of that, the same ahead and +reach along the way.
+    // How far the deck is closed, 0..1, at -Reach, a third of that, the same ahead and +Reach along the way.
     std::array<float, 4> clouds{};
-    // The rain it brings, 0..1, at even places from -reach to +reach along the way: the middle one is the eye.
+    // The rain it brings, 0..1, at even places from -Reach to +Reach along the way: the middle one is the eye.
     static constexpr u32 rain_places = 17;
     std::array<float, rain_places> rain{};
 };
@@ -43,12 +43,12 @@ struct WeatherFrame
 {
     // The clock the weather runs by, seconds of the day: the level's own, moved so that the cycles' dawn and dusk are the
     // season's.
-    float clock{43200.f};
+    float clock{};
     // How far the sky is between its two pictures: 0 the first, 1 the second.
     float weight{};
     SkySun sky_sun;
 
-    float far_plane{400.f};
+    float far_plane{};
 
     Fvector3 sky_color{1.f, 1.f, 1.f};
     float sky_rotation{};
@@ -57,9 +57,9 @@ struct WeatherFrame
 
     Fvector3 fog_color{1.f, 1.f, 1.f};
     float fog_density{};
-    float fog_distance{400.f};
-    float fog_near{340.f};
-    float fog_far{396.f};
+    float fog_distance{};
+    float fog_near{};
+    float fog_far{};
 
     Fvector3 ambient{};
     Fvector4 hemi_color{1.f, 1.f, 1.f, 1.f}; // w: the renderer's correction
@@ -81,6 +81,8 @@ struct WeatherFrame
     // What the weather is written with, for the shaders of the mods; the wind that blows is EnvironmentFrame::wind.
     float wind_velocity{};
 };
+// What stands before the first weather is mixed.
+WeatherFrame NoWeather();
 
 // The discharge of EnvironmentFrame::lightning (Lightning.h): a light of its own beside the sun.
 struct LightningFrame

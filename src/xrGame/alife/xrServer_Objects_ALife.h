@@ -425,8 +425,6 @@ public:
     //  using inherited::load(IReader&);
 private:
     u32 m_freeze_time{};
-    static const u32 m_freeze_delta_time;
-    static const u32 random_limit;
 
 private:
     static constexpr

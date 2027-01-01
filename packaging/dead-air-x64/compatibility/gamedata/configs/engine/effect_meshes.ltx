@@ -1,0 +1,15 @@
+; The models an effect throws about: stones, splinters, leaves, birds. Those of a size on the screen are drawn together, with
+; the detail that will do for the greatest of them. A size is the height of the model in the height of the picture.
+
+[engine_effect_meshes]
+sizes = 0.2, 0.13, 0.085, 0.055, 0.035, 0.022, 0.012 ; the greatest of each group after the first, which has no limit
+poses_apart = 1, 2, 3, 4, 6, 8, 12 ; of the same groups: so many poses of a motion in a row are drawn as one
+detail = 0.67                 ; of its size: the detail one of a crowd is drawn with
+shadow_detail = 0.2           ; the same of its shadow
+plain_below = 0.13            ; a smaller one needs no shader of near things
+poses_a_frame = 16            ; poses of motions worked out in a frame at the most
+
+[engine_effect_meshes_poses]
+a_second = 60                 ; poses a second of a motion is cut into
+longest = 30                  ; seconds of a motion that are taken
+window_sizes = 2, 0.2, 0.1    ; the greatest size the whole, the half and the least detail will do for, of a model that has the stock levels

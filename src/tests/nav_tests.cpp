@@ -785,7 +785,7 @@ TEST(nav, a_long_way_is_found_when_there_is_one)
                     const bool step = node->link(0) == path[n] || node->link(1) == path[n] || node->link(2) == path[n] || node->link(3) == path[n];
                     broken += !step || !open[path[n]];
                 }
-                if (level->ground().search(query, Nav::Search::Slice, plain))
+                if (level->ground().search(query, Nav::g_ground_ways->slice, plain))
                     other += path != plain;
                 else
                     ++beyond;
@@ -822,7 +822,7 @@ TEST(nav, a_long_way_is_found_when_there_is_one)
         const std::unique_ptr<Nav::Search> search = level->ground().make_search();
         search->begin({from, to});
         xr_vector<u32> path;
-        u32 slices = 0, visits = Nav::Search::Slice / 4;
+        u32 slices = 0, visits = Nav::g_ground_ways->slice / 4;
         Nav::Outcome outcome;
         while ((outcome = search->go_on(from, visits, path)) == Nav::Outcome::More && ++slices < 1000)
         {
@@ -835,7 +835,7 @@ TEST(nav, a_long_way_is_found_when_there_is_one)
             if (slices == 3)
                 for (const u32 id : besides)
                     open.open(id);
-            visits = Nav::Search::Slice;
+            visits = Nav::g_ground_ways->slice;
         }
         CHECK(outcome != Nav::Outcome::More, "%u slices", slices);
         for (const u32 id : besides)

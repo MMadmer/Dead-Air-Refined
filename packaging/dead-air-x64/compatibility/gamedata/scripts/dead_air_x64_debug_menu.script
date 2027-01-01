@@ -51,6 +51,40 @@ local function r_float(sec, key, def)
 	return def
 end
 
+-- The lists and numbers of configs\engine\debug_menu.ltx. A pattern is one of Lua.
+local function list_of(sec, key)
+	local list = {}
+	for part in string.gmatch(ini:r_string(sec, key), "[^,%s]+") do
+		list[#list + 1] = tonumber(part) or part
+	end
+	return list
+end
+
+local function number_of(sec, key)
+	return tonumber(ini:r_string(sec, key))
+end
+
+local function matches(text, patterns)
+	for _, pattern in ipairs(patterns) do
+		if string.find(text, pattern) then return true end
+	end
+	return false
+end
+
+local function is_among(value, list)
+	for _, one in ipairs(list) do
+		if one == value then return true end
+	end
+	return false
+end
+
+local THINGS, KINDS = "engine_debug_things", "engine_debug_kinds"
+local SQUADS, SETS = "engine_debug_squads", "engine_debug_sets"
+local MOST_THINGS = number_of(THINGS, "most")
+local KNIFE_AMMO = list_of(THINGS, "knife_ammo")
+local BOXED_AMMO = list_of(KINDS, "boxed")
+local OUTFITS = list_of(KINDS, "outfits")
+
 -- 43000 as "43 000 RU"
 local function money(sum)
 	local text, more = string.format("%.0f", sum), 1
@@ -71,21 +105,20 @@ local function section_name(sec)
 end
 
 local function is_ammo(sec)
-	local class = r_string(sec, "class")
-	return string.find(class, "^AMMO") or string.find(class, "^S_AMMO") or false
+	return matches(r_string(sec, "class"), BOXED_AMMO)
 end
 
 -- A knife's "ammo" is its swing: never a box of its own.
 local function knife_ammo(sec)
-	return string.find(sec, "^ammo_knife") ~= nil
+	return matches(sec, KNIFE_AMMO)
 end
 
 -- the name of a mutant by its species: the encyclopedia's, where it has the species
-local encyclopedia_names = { psy_dog = "psydog", controller = "controler" }
+local NAMES = "engine_debug_mutant_names"
 local function mutant_name(sec)
 	local species = r_string(sec, "species")
 	if species ~= "" then
-		local id = "encyclopedia_mutants_" .. (encyclopedia_names[species] or species)
+		local id = "encyclopedia_mutants_" .. (ini:line_exist(NAMES, species) and ini:r_string(NAMES, species) or species)
 		local text = game.translate_string(id)
 		if text ~= "" and text ~= id then return text end
 	end
@@ -94,9 +127,12 @@ local function mutant_name(sec)
 end
 
 -- its picture in the encyclopedia
+local PICTURES = "engine_mutant_pictures"
+local PICTURE_WIDTH, PICTURE_HEIGHT = number_of(PICTURES, "width"), number_of(PICTURES, "height")
+
 local function mutant_face(sec)
 	local picture = ui_mutant_loot and ui_mutant_loot.picture_of and ui_mutant_loot.picture_of(r_string(sec, "species"))
-	return picture and { file = picture.file, x = picture.x, y = picture.y, w = 393, h = 200 } or nil
+	return picture and { file = picture.file, x = picture.x, y = picture.y, w = PICTURE_WIDTH, h = PICTURE_HEIGHT } or nil
 end
 
 -- the point a step or two in front of the actor on the ground, with its level and game vertices
@@ -120,16 +156,16 @@ local item_cats = { "st_dbg_cat_weapons", "st_dbg_cat_ammo", "st_dbg_cat_outfits
 	"st_dbg_cat_artefacts", "st_dbg_cat_medicine", "st_dbg_cat_food", "st_dbg_cat_devices", "st_dbg_cat_quest",
 	"st_dbg_cat_other" }
 
+-- The kinds a class is looked for in, one after another: their patterns and their categories.
+local item_kinds = { { list_of(KINDS, "ammo"), 2 }, { list_of(KINDS, "weapons"), 1 }, { list_of(KINDS, "helmets"), 4 },
+	{ OUTFITS, 3 }, { list_of(KINDS, "artefacts"), 5 }, { list_of(KINDS, "medicine"), 6 }, { list_of(KINDS, "food"), 7 },
+	{ list_of(KINDS, "devices"), 8 } }
+
 local function item_category(sec, class)
 	if ini:line_exist(sec, "quest_item") and ini:r_bool(sec, "quest_item") then return 9 end
-	if string.find(class, "^AMMO") or string.find(class, "^S_AMMO") or class == "S_OG7B" or class == "S_VOG25" or class == "S_M209" then return 2 end
-	if string.find(class, "^WP_") or string.find(class, "^G_") or class == "W_BINOC" or class == "II_BOLT" then return 1 end
-	if class == "E_HLMET" or class == "EQ_HLMET" or class == "E_HELMET" then return 4 end
-	if string.find(class, "STLK") or class == "E_STLK" or class == "EQU_STLK" then return 3 end
-	if string.find(class, "^ART") or class == "SCRPTART" or string.find(class, "ARTEF") then return 5 end
-	if class == "II_MEDKI" or class == "II_BANDG" or class == "II_ANTIR" or class == "S_MEDKI" or class == "S_BANDG" or class == "S_ANTIR" then return 6 end
-	if class == "II_FOOD" or class == "S_FOOD" or class == "II_BOTTL" or class == "S_BOTTL" then return 7 end
-	if string.find(class, "^DET") or string.find(class, "^D_") or class == "TORCH_S" or class == "TORCH" or class == "II_DOC" then return 8 end
+	for _, kind in ipairs(item_kinds) do
+		if matches(class, kind[1]) then return kind[2] end
+	end
 	return 10
 end
 
@@ -137,12 +173,13 @@ local items
 local function build_items()
 	if items then return items end
 	items = { entries = {}, by_key = {} }
+	local left_out = list_of(THINGS, "left_out")
 	ini:section_for_each(function(sec)
 		local class = r_string(sec, "class")
 		local inv_name = r_string(sec, "inv_name")
 		if class ~= "" and inv_name ~= "" and inv_name ~= "default" and ini:line_exist(sec, "visual")
 			and r_float(sec, "inv_grid_width", 0) > 0 and r_float(sec, "inv_grid_height", 0) > 0
-			and not string.find(sec, "^mp_") and not string.find(sec, "_hud$") then
+			and not matches(sec, left_out) then
 			local cost = r_float(sec, "cost", 0)
 			local e = { key = sec, name = tr(inv_name), sec = sec, cat = item_category(sec, class), icon = sec,
 				note = cost > 0 and money(cost) or "" }
@@ -176,7 +213,7 @@ add_tab("items", "st_dbg_tab_items", {
 	describe = function(key)
 		local card = item_card(key)
 		card.choice = { "st_dbg_into_inventory", "st_dbg_in_front" }
-		card.count = { min = 1, max = 500, default = 1 }
+		card.count = { min = 1, max = MOST_THINGS, default = 1 }
 		card.primary = "st_dbg_spawn"
 		return card
 	end,
@@ -200,10 +237,12 @@ add_tab("items", "st_dbg_tab_items", {
 				end
 			end
 		else
-			local pos, lvid, gvid = in_front(1.6)
-			pos.y = pos.y + 0.4
+			local pos, lvid, gvid = in_front(number_of(THINGS, "ahead"))
+			pos.y = pos.y + number_of(THINGS, "height")
+			local spread, height_step = number_of(THINGS, "spread"), number_of(THINGS, "height_step")
 			for i = 1, count do
-				local p = vector():set(pos.x + math.random() * 0.4 - 0.2, pos.y + 0.05 * i, pos.z + math.random() * 0.4 - 0.2)
+				local p = vector():set(pos.x + math.random() * spread - spread / 2, pos.y + height_step * i,
+					pos.z + math.random() * spread - spread / 2)
 				local ok
 				if ammo then
 					ok = alife():create_ammo(key, p, lvid, gvid, 65535, math.max(math.floor(r_float(key, "box_size", 1)), 1))
@@ -228,40 +267,43 @@ end
 
 local function build_npcs()
 	if npcs then return npcs end
+	local mutant_factions, ranks = list_of(SQUADS, "mutants"), list_of(SQUADS, "ranks")
+	local simulation, left_out = list_of(SQUADS, "simulation"), list_of(SQUADS, "left_out")
+	local kind_of_mutants = ini:r_string(SQUADS, "kind_of_mutants")
 	npcs = { entries = {}, by_key = {}, cats = {}, cat_of = {} }
 	local function cat_of(f)
 		if not npcs.cat_of[f] then
-			npcs.cats[#npcs.cats + 1] = string.find(f, "^monster") and "st_dbg_cat_mutants" or faction_name(f)
+			npcs.cats[#npcs.cats + 1] = matches(f, mutant_factions) and "st_dbg_cat_mutants" or faction_name(f)
 			npcs.cat_of[f] = #npcs.cats
 		end
 		return npcs.cat_of[f]
 	end
 	-- the mutants share one category
 	local function key_faction(f)
-		return string.find(f, "^monster") and "monster" or f
+		return matches(f, mutant_factions) and "monster" or f
 	end
 	ini:section_for_each(function(sec)
-		if sec ~= "online_offline_group" and ini:line_exist(sec, "faction")
+		if not is_among(sec, left_out) and ini:line_exist(sec, "faction")
 			and (ini:line_exist(sec, "npc_random") or ini:line_exist(sec, "npc")) then
 			local f = r_string(sec, "faction")
 			local members = r_string(sec, "npc_in_squad")
 			local list = r_string(sec, "npc_random") ~= "" and r_string(sec, "npc_random") or r_string(sec, "npc")
 			local first = string.match(list, "^%s*([^,%s]+)") or ""
 			local name
-			local mutants = string.find(f, "^monster") ~= nil
+			local mutants = matches(f, mutant_factions)
 			if mutants then
-				local kind = string.match(sec, "^simulation_(.+)$") or first
+				local kind = string.match(sec, kind_of_mutants) or first
 				name = mutant_name(first) or tr("st_dbg_squad_of") .. " " .. string.gsub(kind, "_", " ")
 			else
 				name = faction_name(f)
-				for _, rank in ipairs({ "novice", "advanced", "experienced", "veteran", "expert", "master", "elite" }) do
+				for _, rank in ipairs(ranks) do
 					if string.find(sec, rank, 1, true) then
 						name = name .. ", " .. tr("st_dbg_rank_" .. rank)
 						break
 					end
 				end
 			end
-			local sim = string.find(sec, "sim_squad", 1, true) or string.find(sec, "^simulation_")
+			local sim = matches(sec, simulation)
 			local least, most = string.match(members, "(%d+)%s*,%s*(%d+)")
 			local e = { key = sec, name = name, sec = sec, cat = cat_of(key_faction(f)), sim = sim and 0 or 1,
 				note = least and least ~= most and least .. " - " .. most or string.match(members, "%d+") or "",
@@ -307,7 +349,8 @@ add_tab("npc", "st_dbg_tab_npc", {
 		local members = r_string(key, "npc_random")
 		return { title = e.name, sub = key, person = e.person, face = e.face,
 			body = listed(members ~= "" and members or r_string(key, "npc"), "\\n"),
-			count = { min = 1, max = 10, default = 1 }, primary = "st_dbg_spawn_in_front", second = "st_dbg_spawn_here" }
+			count = { min = 1, max = number_of(SQUADS, "most"), default = 1 },
+			primary = "st_dbg_spawn_in_front", second = "st_dbg_spawn_here" }
 	end,
 	act = function(key, button, count, choice)
 		local made = 0
@@ -316,7 +359,7 @@ add_tab("npc", "st_dbg_tab_npc", {
 			if button == "second" then
 				pos, lvid, gvid = db.actor:position(), db.actor:level_vertex_id(), db.actor:game_vertex_id()
 			else
-				pos, lvid, gvid = in_front(6 + 2 * (i - 1))
+				pos, lvid, gvid = in_front(number_of(SQUADS, "ahead") + number_of(SQUADS, "apart") * (i - 1))
 			end
 			made = made + spawn_squad(key, pos, lvid, gvid)
 		end
@@ -344,6 +387,7 @@ end
 local function build_points()
 	if points then return points end
 	points = { entries = {}, by_key = {}, cats = {}, cat_of = {} }
+	local left_out = list_of("engine_debug_points", "left_out")
 	local gg = game_graph()
 	local function level_of(gvid)
 		if not gvid or not gg:valid_vertex_id(gvid) then return nil end
@@ -363,7 +407,7 @@ local function build_points()
 	if gini:section_exist(maps) then
 		for i = 0, gini:line_count(maps) - 1 do
 			local _, lname = gini:r_line(maps, i, "", "")
-			if lname ~= "fake_start" then cat_of(lname) end
+			if not is_among(lname, left_out) then cat_of(lname) end
 		end
 	end
 	local function add(key, name, sec, lname, pos, lvid, gvid, sign)
@@ -434,6 +478,11 @@ local function toggle(cmd)
 		set = function(on) console:execute(cmd .. " " .. (on and "1" or "0")) end }
 end
 
+local function range_of(key)
+	local numbers = list_of("engine_debug_player", key)
+	return { min = numbers[1], max = numbers[2], default = numbers[3] }
+end
+
 local player = {
 	{ key = "god", cat = 1, name = "st_dbg_p_god", sec = "g_god", sw = toggle("g_god") },
 	{ key = "ammo", cat = 1, name = "st_dbg_p_ammo", sec = "g_unlimitedammo", sw = toggle("g_unlimitedammo") },
@@ -443,8 +492,8 @@ local player = {
 		set = function(on) console:execute("g_no_clip " .. (on and "1" or "0")) end } },
 	{ key = "weapon", cat = 1, name = "st_dbg_p_weapon", sec = "hud_weapon", sw = toggle("hud_weapon") },
 	{ key = "heal", cat = 2, name = "st_dbg_p_heal", sec = "heal" },
-	{ key = "money", cat = 3, name = "st_dbg_p_money", sec = "money", count = { min = 1, max = 1000000, default = 10000 } },
-	{ key = "weight", cat = 4, name = "st_dbg_p_weight", sec = "max_weight", count = { min = 10, max = 10000, default = 200 } },
+	{ key = "money", cat = 3, name = "st_dbg_p_money", sec = "money", count = range_of("money") },
+	{ key = "weight", cat = 4, name = "st_dbg_p_weight", sec = "max_weight", count = range_of("weight") },
 }
 local player_by_key = {}
 for _, p in ipairs(player) do player_by_key[p.key] = p end
@@ -716,7 +765,7 @@ local function build_world()
 	for i, m in ipairs(months) do
 		add({ key = "season:" .. m, cat = 4, name = "st_dbg_month_" .. i, season = m })
 	end
-	for _, k in ipairs({ 1, 5, 10, 20, 50, 100 }) do
+	for _, k in ipairs(list_of("engine_debug_world", "speeds")) do
 		add({ key = "speed:" .. k, cat = 5, name = "x" .. k, speed = k })
 	end
 	return world
@@ -754,10 +803,10 @@ add_tab("world", "st_dbg_tab_world", {
 			end
 			pcall(function() level_weathers.get_weather_manager():forced_weather_change() end)
 		elseif e.weather then
-			pcall(function() level.climate_set_sky_driven(false) end)
 			level.set_weather(e.weather, true)
 		elseif key == "climate" then
-			pcall(function() level.climate_set_sky_driven(true) end)
+			-- The climate takes up a sky that is not its own by itself.
+			level.climate_set_cycle("")
 		elseif key == "surge" then
 			surge_manager.start_surge()
 		elseif key == "surge_stop" then
@@ -841,7 +890,7 @@ add_tab("story", "st_dbg_tab_story", {
 })
 
 -- ---- what is near ----------------------------------------------------------------------------------------------------
-local NEAR_RADIUS = 80
+local NEAR_RADIUS = number_of("engine_debug_surroundings", "radius")
 local near = { by_key = {} }
 
 -- a texture, or a piece of one: { file, x, y, w, h }
@@ -921,11 +970,10 @@ add_tab("near", "st_dbg_tab_near", {
 -- equipment.
 local LOADOUTS_FILE = "dead_air_x64_loadouts.ltx"
 -- The base equipment a replace keeps: the power bank, the PDA, the torch the lamps shine through, the bolt.
-local keep_sections = { wpn_upd = true, device_pda = true, device_torch = true, bolt = true }
--- The slots a set dresses (the knife, both rifles, the pistol, the outfit, the detector, the helmet, the binoculars, the
--- backpack); an item's own slot is its config's plus one.
-local wear_slots = { [1] = true, [2] = true, [3] = true, [5] = true, [7] = true, [9] = true, [12] = true, [14] = true,
-	[15] = true }
+local kept_things, kept_kinds = list_of(SETS, "kept_things"), list_of(SETS, "kept_kinds")
+-- The slots a set dresses, as they stand in it (the outfit, the helmet, the backpack, both rifles, the pistol, the knife,
+-- the detector, the binoculars); an item's own slot is its config's plus one.
+local worn_slots = { 7, 12, 15, 3, 2, 5, 1, 9, 14 }
 local RIFLE_SLOT, RIFLE_SLOT_2 = 3, 2
 local loadout_choice = 1
 local equip_pending = {}
@@ -1013,8 +1061,8 @@ end
 -- The base equipment and the quest items stay through a replace and out of a captured set.
 local function kept(item)
 	local sec = item:section()
-	return keep_sections[sec] or (ini:line_exist(sec, "quest_item") and ini:r_bool(sec, "quest_item"))
-		or string.find(sec, "^anm_") or string.find(sec, "^animation_")
+	return is_among(sec, kept_things) or (ini:line_exist(sec, "quest_item") and ini:r_bool(sec, "quest_item"))
+		or matches(sec, kept_kinds)
 end
 
 -- What the actor carries now as a set: the worn and slotted things first, ammo in whole boxes.
@@ -1027,12 +1075,12 @@ local function capture()
 		end
 		counts[sec] = counts[sec] + n
 	end
-	for _, slot in ipairs({ 7, 12, 15, 3, 2, 5, 1, 9, 14 }) do
+	for _, slot in ipairs(worn_slots) do
 		local it = db.actor:item_in_slot(slot)
 		if it and not kept(it) then add(it:section(), 1) end
 	end
 	local slotted = {}
-	for _, slot in ipairs({ 7, 12, 15, 3, 2, 5, 1, 9, 14 }) do
+	for _, slot in ipairs(worn_slots) do
 		local it = db.actor:item_in_slot(slot)
 		if it then slotted[it:id()] = true end
 	end
@@ -1064,7 +1112,7 @@ local function capture_name()
 	local parts = {}
 	for _, slot in ipairs({ 7, 3, 2, 5 }) do
 		local it = db.actor:item_in_slot(slot)
-		if it and #parts < 2 then parts[#parts + 1] = section_name(it:section()) end
+		if it and #parts < number_of(SETS, "name_things") then parts[#parts + 1] = section_name(it:section()) end
 	end
 	return #parts > 0 and table.concat(parts, " + ") or tr("st_dbg_lo_new_name")
 end
@@ -1124,7 +1172,7 @@ local function apply_loadout(set, replace)
 			end
 		end
 	end
-	equip_deadline = time_global() + 5000
+	equip_deadline = time_global() + number_of(SETS, "put_on_within")
 	for _, it in ipairs(items) do
 		if not ini:section_exist(it.sec) or knife_ammo(it.sec) then
 			missing[#missing + 1] = it.sec
@@ -1135,8 +1183,8 @@ local function apply_loadout(set, replace)
 					made = made + 1
 					local slot = base_slot(it.sec)
 					if slot == RIFLE_SLOT and taken[RIFLE_SLOT] then slot = RIFLE_SLOT_2 end
-					local grenade = string.find(r_string(it.sec, "class"), "^G_")
-					if wear_slots[slot] and not taken[slot] and not grenade then
+					local grenade = matches(r_string(it.sec, "class"), list_of(KINDS, "grenades"))
+					if is_among(slot, worn_slots) and not taken[slot] and not grenade then
 						taken[slot] = true
 						equip_pending[#equip_pending + 1] = { id = se.id, slot = slot }
 					end
@@ -1187,7 +1235,7 @@ local function set_icon(set)
 	local first
 	for _, it in ipairs(set.items) do
 		if ini:section_exist(it.sec) then
-			if string.find(r_string(it.sec, "class"), "STLK") then return it.sec end
+			if matches(r_string(it.sec, "class"), OUTFITS) then return it.sec end
 			first = first or it.sec
 		end
 	end
@@ -1252,13 +1300,14 @@ add_tab("loadouts", "st_dbg_tab_loadouts", {
 				return { title = "st_dbg_lo_done", sub = set.id, body = "st_dbg_lo_edit_hint", primary = "st_dbg_lo_done_button" }
 			elseif key == LO_AMMO then
 				return { title = "st_dbg_lo_ammo_entry", body = "st_dbg_lo_ammo_hint",
-					count = { min = 0, max = 50, default = set.ammo_boxes or 0, reset = 1 }, primary = "st_dbg_lo_set_count" }
+					count = { min = 0, max = number_of(SETS, "ammo_boxes_most"), default = set.ammo_boxes or 0, reset = 1 },
+					primary = "st_dbg_lo_set_count" }
 			end
 			local sec = string.match(key, "^has:(.+)$")
 			if sec then
 				local n = set_count(set, sec)
 				local card = item_card(sec, in_set_text(sec, n))
-				card.count = { min = 1, max = 500, default = math.max(n, 1), reset = 1 }
+				card.count = { min = 1, max = MOST_THINGS, default = math.max(n, 1), reset = 1 }
 				card.primary, card.second = "st_dbg_lo_set_count", "st_dbg_lo_remove"
 				return card
 			end
@@ -1266,7 +1315,7 @@ add_tab("loadouts", "st_dbg_tab_loadouts", {
 			if sec then
 				local n = set_count(set, sec)
 				local card = item_card(sec, n > 0 and in_set_text(sec, n) or tr("st_dbg_lo_not_in_set"))
-				card.count = { min = 1, max = 500, default = 1, reset = 1 }
+				card.count = { min = 1, max = MOST_THINGS, default = 1, reset = 1 }
 				card.primary = "st_dbg_lo_add"
 				if n > 0 then card.second = "st_dbg_lo_remove" end
 				return card
@@ -1319,7 +1368,7 @@ add_tab("loadouts", "st_dbg_tab_loadouts", {
 				write_set(user, { id = id, name = capture_name(), items = capture(), ammo_boxes = 0 })
 			else
 				write_set(user, { id = id, name = fmt("st_dbg_lo_own_name_fmt", tonumber(string.match(id, "%d+")) or 1),
-					items = {}, ammo_boxes = 4 })
+					items = {}, ammo_boxes = number_of(SETS, "ammo_boxes") })
 				lo_editing = id
 			end
 			save_user(user)

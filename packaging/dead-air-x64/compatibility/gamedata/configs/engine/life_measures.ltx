@@ -1,0 +1,189 @@
+; The numbers of the systems of the life (docs/dead-air/LIFE.md, 3). Behind each: how far it may go. A module sets one in
+; [life_fights] and the rest, or in [life_fights_<module>] for the games it is made for alone; what it writes goes before
+; the number here, and a value out of its bounds is one line in the log and counts as not written. Times are 30m, 6h or 2d.
+
+; Fights far away.
+[engine_life_measures_fights]
+at_home = 1.25                ; 0.1 to 10: of the strength of whoever defends his place
+by_surprise = 1.3             ; 0.1 to 10: and of whoever attacks, in the first round
+at_night = 0.7                ; 0 to 2: of what people hit in the dark
+least_hit = 0.01              ; 0 to 0.4: of one man in a round, whoever shoots
+most_hit = 0.8                ; 0.4 to 1
+for_home = 0.1                ; 0 to 1: losses that are borne on top of breaks_at at home
+pack_breaks_at = 0.35         ; 0.1 to 1: losses at which beasts leave, before their courage
+gives_up_to = 3               ; 1 to 100: so many times stronger: whoever can speak lays down his arms
+overrun = 0.5                 ; 0 to 1: of the strength of the others: whoever has less calls for help
+most_rounds = 30              ; 1 to 200: then both sides part
+shots = 10                    ; 0 to 100: of each in a round: what his store of rounds loses
+shaken = 6h                   ; 0 to 30d: people keep away from there
+driven_off = 2d               ; 0 to 30d: and beasts
+short_rest = 10m              ; 5m to 1d: where somebody ran to
+help_stays = 2h               ; 10m to 5d: whoever came to help
+night = 21-5                  ; hours: the dark of a fight
+
+; Companies on their ways and at their places.
+[engine_life_measures_companies]
+moment = 1m                   ; 1m to 30m: until whoever was interrupted is asked what he wants
+fright = 2h                   ; 10m to 5d: at the place it ran to
+ask_again = 1h                ; 5m to 1d: a script, or those who have not come yet
+stuck = 6h                    ; 10m to 5d: whoever has neither a home nor a way there
+watched = 3h                  ; 10m to 2d: a walk of the game, until it is told once more
+parting = 30m                 ; 1m to 12h: after a hazard, until the shelter is left
+first_stay = 12h              ; 10m to 10d: of newcomers in their new home
+held_for = 5d                 ; 1h to 60d: of a captive nobody comes for
+night = 22-5                  ; hours: people stop on their way
+near_enough = 1100            ; 0 to 5000: metres; whoever has no more left goes on in the dark
+within_place = 150            ; 10 to 1000: metres
+longest_pause = 4             ; 1 to 6: steps; a pause after nothing was found doubles from an hour on
+longest_watch = 6             ; 0 to 72: hours more at a post nobody comes for
+longest_hold = 12             ; 0 to 72: and at a stake
+tries_again = 2               ; 0 to 5: whose goal was taken
+calmed = -0.15                ; -2 to 0: the fear of a place a patrol has walked through
+thanks = 15                   ; 0 to 100: of a tie, to a guide
+in_vain = 0.3                 ; 0 to 1: of what an errand gives when nothing came of it
+worth = 1, 1.4, 1.9, 2.5      ; 0.1 to 20: of a man in a fight, by his step of rank
+grades = 0.7, 1, 1.4          ; 0.1 to 20: of beasts, by the strength of their squad
+hurt = 0.4                    ; 0 to 1: of the worth of a sound one
+
+; Two companies come upon each other.
+[engine_life_measures_meetings]
+night = 21-5                  ; hours
+seen_by_day = 0.9             ; 0 to 1: the chance to see another company in time
+seen_by_night = 0.45          ; 0 to 1
+seen_by_its_lamp = 0.2        ; 0 to 1: more, by night
+seen_for_each = 0.03          ; 0 to 1: more, of its people
+owes = 20                     ; 1 to 100: of a tie: from here on he spares whoever saved him
+likes = 50                    ; 1 to 100: and a friend
+hates = 30                    ; 1 to 100: and goes for a foe
+hopeless = 2.5                ; 1 to 100: so much stronger, and whoever can speak does not fight
+surest = 0.95                 ; 0.1 to 1: no chance is above it
+a_word = 10m                  ; 1m to 2h: of two who stop to talk
+in_passing = 2h               ; 5m to 1d: of enemies at truce
+wary = 6h                     ; 0 to 10d: whoever gave way keeps away
+to_part = 1h                  ; 5m to 1d: of enemies under one roof
+
+; Where people go: the weights of a choice.
+[engine_life_measures_choice]
+factor_least = 0.05           ; 0.001 to 1: of any factor of a weight, and of an occupation too
+factor_most = 5               ; 1 to 5
+half_way = 2h                 ; 1m to 5d: a way of so long is worth half
+fields_full = 2d              ; 0 to 30d: after an emission artefacts are looked for the more
+looked_for = 5d               ; 0 to 60d: whoever is missing
+parting = 30m                 ; 0 to 12h: after a hazard, until the shelter is left
+clearly_enough = 0.8          ; 0 to 1.5: of the strength of a pack, for a hunt
+night = 22-5                  ; hours
+camp_within = 600             ; 0 to 5000: metres
+unloved = 3000                ; 0 to 20000: metres a home is the farther that has neither a mark nor an owner of theirs
+frightful = 0.5               ; 0.05 to 5: the fear at which nobody camps there
+
+; War, councils and relations.
+[engine_life_measures_factions]
+look = 30m                    ; 5m to 6h: between two looks at an assault
+dawn = 5.5h                   ; 0 to 23h59m: of the day: an assault begins
+longest_campaign = 15d        ; 1d to 90d
+raid_rest = 2d                ; 0 to 60d: after a raid
+changed_lately = 2d           ; 0 to 60d: a place that changed hands is no stake yet
+assault_stays = 6h            ; 1h to 5d
+watch = 12h                   ; 1h to 5d: of a post given by a council
+measured_by = 50              ; 1 to 1000: people: the faction every fact of a war is measured by
+drift_bound = 200             ; 10 to 5000: of a relation, in ten days; a tenth of it is forgotten a day
+drift_told = 50               ; 1 to 1000: of a relation, before the game hears of it
+drift_back = 5                ; 0 to 1000: of a relation, a day of peace
+orders_a_day = 2              ; 1 to 20: of a council
+stakes_looked_at = 8          ; 1 to 64: before a council gives up for the day
+ring = 1000                   ; 100 to 10000: metres of one of the three rings of influence
+meets_them = 3000             ; 0 to 20000: metres a guide goes to newcomers
+most_tries = 2                ; 1 to 20: of a campaign
+gathers = 1.3                 ; 0.1 to 10: of the strength of the defenders, what is gathered against them
+gathers_least = 1             ; 0.1 to 10: with less nobody sets out; no more than gathers
+weaker_neighbour = 1.5        ; 0.1 to 10: both, of a faction whose council is that of a base
+
+; Emissions and storms.
+[engine_life_measures_hazards]
+scripts_silent = 2h           ; 10m to 2d: the scripts said that it rages and never that it is over
+parting = 1h                  ; 10m to 12h: for guests of one shelter to leave each other in peace
+under_a_roof = 0.4            ; 0 to 1: of the harm, in a camp that is no shelter
+ran_for_it = 0.4              ; 0 to 1: and with a shelter within reach
+suit = 1.3, 1, 0.75, 0.5      ; 0 to 5: of the harm, by the step of rank
+weight = 60                   ; 0 to 100: of its entry in the journal
+
+; Packs.
+[engine_life_measures_beasts]
+between_rare = 3d             ; 0 to 60d: of one rare family, in the whole Zone
+fright = 2d                   ; 0 to 30d: of fire and losses
+frightful = 0.5               ; 0.05 to 5: the fear of a place at which a pack leaves it
+outmatched = 1.3              ; 0.1 to 20: so much stronger than whoever is there it has to be to come
+large = 3                     ; 1 to 100: the weight of a family from which on it is a large beast
+
+; Places and the roles in them.
+[engine_life_measures_places]
+news_half = 2d                ; 1h to 60d: so fast what is known at a place grows old
+blood_dries = 2d              ; 0 to 30d: so long a place counts as emptied by a fight
+lines_wait = 3d               ; 1h to 30d: for the birth lines of a place to name somebody
+on_the_way = 4d               ; 1d to 30d: at most, for whoever comes for a role
+role_given_up = 8d            ; 1d to 90d
+comes_least = 6h              ; 10m to 1d: until whoever takes a role sets out
+comes_most = 30h              ; 1d to 10d
+fear_most = 2                 ; 0.5 to 5
+
+; The day of a base.
+[engine_life_measures_shifts]
+owl = 3h                      ; 0 to 12h: a night owl lives that much later
+soon = 10m                    ; 0 to 1h: a part of the day that ends sooner is over for whoever chooses now
+handover = 5m                 ; 1m to 1h: the next man is on his way to the post
+longer = 30m                  ; 5m to 6h: nobody has come: the watch goes on
+good_sleep = 3h               ; 0 to 12h
+woken_after = 4h              ; 0 to 12h: a sleeper may be called to a post
+shelter_most = 6h             ; 2h to 2d
+night = 21-6                  ; hours: the outer posts change
+tired = 0.85                  ; 0 to 1: of the need of rest: he is not called any more
+
+; People.
+[engine_life_measures_people]
+friendship = 20               ; 1 to 100: of a tie: a friend from here on, a foe below minus it
+loyal = 20                    ; -100 to 100: of a trait: who comes for his friend
+of_evenings = 30              ; 0 to 100: evenings alone make nobody a closer friend
+hurt_below = 60               ; 0 to 100: the health at which somebody counts as wounded when the life meets him
+night_owls = 12               ; 1 to 1000: one in so many
+dream_days = 20               ; 1 to 1000: before character may bend it
+
+; The goods of bases.
+[engine_life_measures_stores]
+most_held = 1.4               ; 1 to 10: of the intended store: there the index of supply is at its greatest
+least_index = 0.5             ; 0.1 to 0.9
+most_index = 1.2              ; 1 to 3
+index_step = 0.05             ; 0 to 1: a smaller change is not told
+landed_a_day = 3              ; 0 to 100: days of need that come from outside in a day at most
+leaves_a_day = 0.25           ; 0 to 1: of the artefacts a base holds
+scarcity = 0.15               ; 0 to 5: on a price where the index is at its least
+kept_back = 0.6               ; 0 to 1: of its own store, before a base sends anything to another
+meals = 3                     ; 0 to 20: for the way
+dressings = 2                 ; 0 to 20
+loads_of_rounds = 2           ; 0 to 20
+
+; Offers and threats.
+[engine_life_measures_journal]
+remembered_offer = 2d         ; 1h to 30d: how long the giver can say why it is no more
+pursued = 10d                 ; 1h to 90d
+offers_a_day = 2              ; 0 to 20: new ones at a base
+friendship = 10               ; 1 to 100: the least tie of one who asks after another
+
+; Calls and talk over the PDA.
+[engine_life_measures_air]
+asks_again = 30m              ; 5m to 1d
+kept_after = 12h              ; 10m to 10d: a call that was met: whoever comes late is told so
+call_least = 3h               ; 10m to 1d: of a call
+call_most = 1d                ; 1d to 10d
+mourned = 3d                  ; 1h to 60d
+remembered_offer = 3d         ; 1h to 30d
+friendship = 30               ; 1 to 100: of a tie
+liking = 10                   ; 1 to 100: of a tie: his death is a loss
+near_lair = 1500              ; 100 to 20000: metres
+price_by_word = 0.7           ; 0.05 to 2: of what a base gives for it
+
+; The choice of a way.
+[engine_life_measures_roads]
+wounded = 0.7                 ; 0.1 to 1: of the usual pace
+loaded = 0.85                 ; 0.1 to 1
+fear_of_danger = 4            ; 0 to 50: a stretch costs its length times 1 + so much of the danger
+on_the_level = 4              ; 1 to 100: what happened elsewhere on a level counts this many times less

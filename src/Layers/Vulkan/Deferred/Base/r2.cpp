@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "xrCore/PostProcess/PPInfo.hpp"
+#include "xrCore/Tuning.h"
 
 #include "xrEngine/Accessibility.h"
 #include "xrEngine/Environment.h"
@@ -29,6 +30,7 @@
 #include "Layers/Vulkan/Render/da_far_lights.h"
 #include "Layers/Vulkan/Render/da_ground_wet.h"
 #include "Layers/Vulkan/Render/da_haze.h"
+#include "Layers/Vulkan/Render/da_scene_light.h"
 #include "Layers/Vulkan/Render/da_sky.h"
 #include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
@@ -68,7 +70,37 @@ void flush_screenshots();
 
 CRender RImplementation;
 
-float r_dtex_range = 50.f;
+namespace
+{
+// configs\engine\size_on_screen.ltx
+struct ReliefStart
+{
+    float relief_range;
+
+    void Read(const Tuning::Section& in) { in(relief_range, "relief_range", EPS); }
+};
+const Tuning::Table<ReliefStart> g_relief_start{"engine_size_on_screen_start"};
+
+// configs\engine\raindrop_rings.ltx
+struct RaindropRings
+{
+    int life;
+
+    void Read(const Tuning::Section& in) { in(life, "life", 1); }
+};
+const Tuning::Table<RaindropRings> g_raindrop_rings{"engine_raindrop_rings"};
+
+// configs\engine\material_sets.ltx
+struct MaterialSets
+{
+    float reflectance;
+
+    void Read(const Tuning::Section& in) { in(reflectance, "reflectance"); }
+};
+const Tuning::Table<MaterialSets> g_material_sets{"engine_material_sets"};
+} // namespace
+
+float r_dtex_range{};
 //////////////////////////////////////////////////////////////////////////
 ShaderElement* CRender::rimp_select_sh_dynamic(CRenderVisual* pVisual, float cdist_sq, u32 phase)
 {
@@ -243,10 +275,8 @@ static class cl_da_wet_look : public R_frame_setup
     }
 } binder_da_wet_look;
 
-// The life of one raindrop ring: the front runs at ~0.35 m/s and the packet is dead by 0.25 m.
-// MUST match DA_RING_RADIUS / the cycle comment in shaders/r3/da_wetness.h - the shader counts
-// in these cycles and never sees the seconds.
-static constexpr double da_ring_cycle = 0.71;
+// The shader has how far a raindrop ring runs (DA_RING_RADIUS of r3\da_wetness.h, 0.25 m), counts in the cycles of a ring's
+// life and never sees the seconds: the front's speed, ~0.35 m/s, is the one over the other.
 static constexpr double da_ring_wrap = 2048.0;
 
 // Wet-surface controls: x = fill-map placement (r__puddle_fill), y = rain ring layers
@@ -261,7 +291,8 @@ static class cl_da_wet_params : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const float clock = float(std::fmod(Device.clock.simSeconds / da_ring_cycle, da_ring_wrap));
+        const double cycle = g_raindrop_rings->life / 1000.0;
+        const float clock = float(std::fmod(Device.clock.simSeconds / cycle, da_ring_wrap));
         cmd_list.set_c(C, float(ps_r__puddle_fill), float(ps_r__rain_quality), ps_r__puddles_ripple,
             clock);
     }
@@ -295,49 +326,23 @@ static class cl_da_puddle_look3 : public R_frame_setup
     }
 } binder_da_puddle_look3;
 
-// Haze: sky-coloured fog and the height layer, consumed by combine_1.ps. The value goes RAW:
-// the shader branches on a 0.001 threshold and applies its own scale inside, so dividing here
-// would put the whole working range under the branch's own cutoff. The master multiplies both
-// halves; zero means "do nothing", which is the invariant every haze branch is written around -
-// gating them with a define would double the shader cache instead.
+// Haze: sky-coloured fog and the height layer, consumed by combine_1.ps.
 static class cl_da_fog : public R_frame_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        const float k = ps_r__fog;
-        cmd_list.set_c(C, ps_r__fog_sky * k, ps_r__fog_sky_mip, ps_r__fog_height * k,
-            ps_r__fog_height_falloff);
-    }
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_scene_fog()); }
 } binder_da_fog;
 
-// Second haze constant: density ceiling, layer reference altitude, horizon flattening.
-// (The sky-band experiment that lived in w is gone: painting the skydome by an altitude
-// band read as a dirty stripe, and the mixer's scaled fog_far made every density metric
-// unreliable. Silhouette convergence is solved from the OBJECT side instead - the mip fog
-// in combine_1 now converges to the true skydome colour via da_sky_tint.)
+// (Painting the skydome by an altitude band read as a dirty stripe, and the mixer's scaled fog_far made every density
+// metric unreliable: silhouettes converge from the OBJECT side - the mip fog in combine_1 goes to the true skydome colour
+// of da_sky_tint.)
 static class cl_da_fog2 : public R_frame_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        cmd_list.set_c(C, ps_r__fog_max, ps_r__fog_height_base, ps_r__fog_sky_flat, 0.f);
-    }
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_scene_fog2()); }
 } binder_da_fog2;
 
-float da_sky_overcast(); // Blender_Recorder_StandartBinding.cpp
-
-// Skydome tint for the sky-matched haze in combine_1: the dome is painted with the weather
-// sky_color (per-vertex on the dome), NOT env_color - fog that converges to the sky must
-// use the same tint or silhouettes converge to a colour the visible sky never had. The deck's
-// pass then darkens a fogged overcast sky by w (da_clouds.ps), so the tint carries that too.
 static class cl_da_sky_tint : public R_frame_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        const env::WeatherFrame& weather = env::frame().weather;
-        const float overcast = da_sky_overcast();
-        const float k = 1.f - overcast;
-        cmd_list.set_c(C, weather.sky_color.x * k, weather.sky_color.y * k, weather.sky_color.z * k, overcast);
-    }
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_scene_sky_tint()); }
 } binder_da_sky_tint;
 
 // The tone curve of the output transform (da_tone.h): x = the toned luminance that has turned white, y = white point,
@@ -378,7 +383,7 @@ static class cl_da_pbr : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, ps_r__pbr_metal, 0.04f, float(da_dither_frame()), 0.f);
+        cmd_list.set_c(C, ps_r__pbr_metal, g_material_sets->reflectance, float(da_dither_frame()), 0.f);
     }
 } binder_da_pbr;
 
@@ -566,6 +571,7 @@ void CRender::create()
     // quality tier the one place those values come from.
     xrRender_apply_preset();
 
+    r_dtex_range = g_relief_start->relief_range;
     m_skinning = false;
 
     // For ATI it's much faster to use D32F format
@@ -606,7 +612,6 @@ void CRender::create()
     o.distortion_enabled = (strstr(Core.Params, "-nodistort")) ? FALSE : TRUE;
     o.distortion = o.distortion_enabled;
     o.disasm = (strstr(Core.Params, "-disasm")) ? TRUE : FALSE;
-    o.tessellation = ps_r2_ls_flags_ext.test(R2FLAGEXT_ENABLE_TESSELLATION);
 
     // constants
     Resources->RegisterConstantSetup("parallax", &binder_parallax);

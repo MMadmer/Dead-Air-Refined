@@ -1,4 +1,5 @@
 target_sources(xrInterface PRIVATE
+    BagWindowLook.h
     BenchScreens.cpp
     BenchScreens.h
     InventoryScreens.cpp

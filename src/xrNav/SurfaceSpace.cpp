@@ -11,14 +11,10 @@ namespace Nav
 {
 namespace
 {
-// Metres; near the side of a node of the ground.
-constexpr float FinestCell = .7f;
-// In a corner of a room the surfels of both walls lie in cells next to each other, whatever the body.
-constexpr float CellsOfRadius = 1.6f;
-
 SurfaceGrid surface_grid(const Fbox& level, const float radius)
 {
-    SurfaceGrid grid{level.vMin, std::max(FinestCell, CellsOfRadius * radius), radius};
+    SurfaceGrid grid{
+        level.vMin, std::max(g_surface_making->cell, g_surface_making->cell_by_radius * radius), radius};
     // What the level ends with does not lie on the border of a cell.
     grid.corner.sub(grid.cell / 2.f);
     return grid;
@@ -71,7 +67,6 @@ std::shared_ptr<const SurfaceTile> SurfaceSpace::tile(const u32 index) const
 
 bool SurfaceSpace::holds(const Fvector& place, const Fvector& up) const
 {
-    constexpr float even = .8f; // of the cosine
     // The surface may lie in the next cell under the place or over it.
     for (const float over : {0.f, -1.f, 1.f})
     {
@@ -86,7 +81,7 @@ bool SurfaceSpace::holds(const Fvector& place, const Fvector& up) const
             if (found == SurfaceTile::None)
                 continue;
             const Surfel& surfel = surfaces->surfels()[found];
-            if (surfel.normal.dotproduct(up) > even &&
+            if (surfel.normal.dotproduct(up) > g_surface_making->holds_even &&
                 std::abs(Fvector().sub(place, surfel.position).dotproduct(surfel.normal)) < m_grid.cell / 2.f)
                 return true;
         }
@@ -131,7 +126,7 @@ void SurfaceSpace::changed(const Fbox& box)
     // A tile is made of more than what lies in it, and the most of that below.
     Fbox reached = box;
     reached.grow(m_grid.corner.x - box_of(0).vMin.x);
-    reached.vMax.y += FallReach;
+    reached.vMax.y += g_surface_making->falls_deepest;
     all_in(reached, [&](const u32 tile) {
         if (box_of(tile).intersect(box))
             m_tiles.changed(tile);

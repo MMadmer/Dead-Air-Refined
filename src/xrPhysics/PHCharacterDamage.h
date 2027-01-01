@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 #include "IColisiondamageInfo.h"
+#include "OnFeet.h"
 #include <utility>
 
 class IPhysicsShellHolder;
@@ -10,8 +11,6 @@ struct SGameMtl;
 // The hardest blow a character has taken since the game asked for it, and whose it was.
 class CPHCharacterDamage final : public ICollisionDamageInfo
 {
-    static constexpr float least_blow = 1.f; // m/s, that is more than a touch
-
 public:
     // How the character and what it meets go at the point of the contact, along the normal into the character.
     struct Blow
@@ -31,7 +30,7 @@ public:
     void Clear();
     void TakeStanding(const Blow& blow); // from what does not move
     void TakeMoving(const Blow& blow);
-    bool Waits() const { return m_speed > least_blow; } // for the game to ask
+    bool Waits() const { return m_speed > g_on_feet->least_blow; } // for the game to ask
 
     // The speed is spent by the one who asks.
     float ContactVelocity() const override { return std::exchange(m_speed, 0.f); }

@@ -1,0 +1,19 @@
+; How monsters eat the dead they find. What a meal gives stands in the section of the monster.
+
+[engine_monster_meal]
+not_hungry_for = 20000        ; milliseconds after a meal, in which it wants no other
+looks_it_over = 1500          ; milliseconds it looks the dead over before it eats
+eats_for = 20000              ; milliseconds of one meal at most
+reach_slack = 0.5             ; metres nearer than its reach it has to come to begin, and farther, to stop
+rests = 8500                  ; milliseconds of its rest after the meal
+walks_away = 15               ; metres it goes away from the dead then
+walks_away_hides = 20, 30     ; metres from there, where a cover to go to is looked for
+walks_away_search = 25        ; metres about the monster, where that is
+dragged_within = 2            ; metres from the place it drags the dead to, where it is there
+dragged_no_farther = 20       ; metres it drags the dead where there is no such place
+
+; In a pack.
+[engine_monster_meal_pack]
+looks_it_over = 500           ; milliseconds it looks the dead over before it eats
+rests = 500                   ; milliseconds of its rest after the meal
+leader_within = 5             ; metres to the leader, where the others leave the meal to him

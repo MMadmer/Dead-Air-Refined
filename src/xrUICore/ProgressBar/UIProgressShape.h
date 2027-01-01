@@ -29,7 +29,7 @@ public:
 
 protected:
     bool m_bClockwise{ true };
-    u32 m_sectorCount{ 8 };
+    u32 m_sectorCount;
     float m_stage{};
     CUIStatic* m_pTexture{};
     CUIStatic* m_pBackground{};

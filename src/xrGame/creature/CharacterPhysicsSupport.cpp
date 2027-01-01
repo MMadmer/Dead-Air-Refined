@@ -25,6 +25,7 @@
 #include "item/InventoryOwner.h"
 #include "item/Inventory.h"
 #include "creature/stalker_movement_manager_smart_cover.h"
+#include "object/struck_body.h"
 
 // const float default_hinge_friction = 5.f;//gray_wolf comment
 
@@ -158,13 +159,13 @@ void CCharacterPhysicsSupport::in_NetSpawn(CSE_Abstract* e)
     {
         if (m_eType == etStalker)
         {
-            ka->PlayCycle("waunded_1_idle_0");
+            ka->PlayCycle(g_struck_body->dead_man_motion.c_str());
         }
         else
-            ka->PlayCycle("death_init");
+            ka->PlayCycle(g_struck_body->lies_motion.c_str());
     }
     else if (!m_EntityAlife.animation_movement_controlled())
-        ka->PlayCycle("death_init"); ///непонятно зачем это вообще надо запускать
+        ka->PlayCycle(g_struck_body->lies_motion.c_str()); ///непонятно зачем это вообще надо запускать
     ///этот хак нужен, потому что некоторым монстрам
     ///анимация после спона, может быть вообще не назначена
     pK->CalculateBones_Invalidate();
@@ -185,9 +186,6 @@ void CCharacterPhysicsSupport::in_NetSpawn(CSE_Abstract* e)
     {
         m_hit_animations.SetupHitMotions(*smart_cast<IKinematicsAnimated*>(m_EntityAlife.Visual()));
     }
-    anim_mov_state.init();
-
-    anim_mov_state.active = m_EntityAlife.animation_movement_controlled();
     CInifile* ini = m_EntityAlife.spawn_ini();
     if (ini && ini->section_exist("physics") && ini->line_exist("physics", "controller_can_be_moved_by_player"))
         m_PhysicMovementControl->SetActorMovable(!!ini->r_bool("physics", "controller_can_be_moved_by_player"));
@@ -310,23 +308,6 @@ void CCharacterPhysicsSupport::in_shedule_Update(u32 DT)
 }
 
 BOOL b_death_anim_velocity = TRUE;
-const float cmp_angle = M_PI / 10.f;
-const float cmp_ldisp = 0.1f;
-IC bool cmp(const Fmatrix& f0, const Fmatrix& f1)
-{
-    Fmatrix if0;
-    if0.invert(f0);
-    Fmatrix cm;
-    cm.mul_43(if0, f1);
-
-    Fvector ax;
-    float ang;
-    Fquaternion q;
-    q.set(cm);
-    q.get_axis_angle(ax, ang);
-
-    return ang < cmp_angle && cm.c.square_magnitude() < cmp_ldisp * cmp_ldisp;
-}
 
 void CCharacterPhysicsSupport::KillHit(SHit& H)
 {
@@ -334,9 +315,6 @@ void CCharacterPhysicsSupport::KillHit(SHit& H)
     VERIFY(m_EntityAlife.Visual()->dcast_PKinematics());
 
     m_character_shell_control.TestForWounded(m_EntityAlife.XFORM(), m_EntityAlife.Visual()->dcast_PKinematics());
-    Fmatrix prev_pose;
-    prev_pose.set(mXFORM);
-
     Fvector start;
     start.set(m_EntityAlife.Position());
     Fvector velocity;
@@ -353,7 +331,7 @@ void CCharacterPhysicsSupport::KillHit(SHit& H)
     if ((holder && (holder->wounded() || holder->held() || holder->movement().current_params().cover())) || off_ground())
         m = MotionID();
 
-    if (m.valid()) //&& cmp( prev_pose, mXFORM )
+    if (m.valid())
     {
         destroy(m_interactive_motion);
         if (false && b_death_anim_velocity)
@@ -376,27 +354,27 @@ void CCharacterPhysicsSupport::KillHit(SHit& H)
         m_flags.set(fl_block_hit, TRUE);
     }
 }
-const u32 hit_valide_time = 1000;
+
 void CCharacterPhysicsSupport::in_Hit(SHit& H, bool is_killing)
 {
     m_sv_hit = H;
     m_sv_hit_by = H.who;
-    m_hit_valide_time = Device.dwTimeGlobal + hit_valide_time;
+    m_hit_valide_time = Device.dwTimeGlobal + g_struck_body->blow_lasts;
     if (esRemoved == m_eState)
         return;
     if (m_flags.test(fl_block_hit))
     {
         VERIFY2(!m_EntityAlife.g_Alive(),
             make_string("entity [%s][%d] is dead", m_EntityAlife.Name(), m_EntityAlife.ID()).c_str());
-        if (Device.dwTimeGlobal - m_EntityAlife.GetLevelDeathTime() >= 2000)
+        if (Device.dwTimeGlobal - m_EntityAlife.GetLevelDeathTime() >= g_struck_body->rests_after)
             m_flags.set(fl_block_hit, FALSE);
         else
             return;
     }
 
     // A body that comes apart limb by limb is not replaced by bones.
-    if (m_EntityAlife.g_Alive() && is_killing && H.type() == ALife::eHitTypeExplosion && H.damage() > 70.f &&
-        !(m_gore && m_gore->comes_apart()))
+    if (m_EntityAlife.g_Alive() && is_killing && H.type() == ALife::eHitTypeExplosion &&
+        H.damage() > g_struck_body->explosion_bursts && !(m_gore && m_gore->comes_apart()))
         CPHDestroyable::Destroy();
 
     if ((!m_EntityAlife.g_Alive() || is_killing))
@@ -415,8 +393,8 @@ void CCharacterPhysicsSupport::in_Hit(SHit& H, bool is_killing)
         !m_flags.test(fl_death_anim_on)) //&& Type() == etStalker
     {
         // Where the springs move the body the clips of a light blow are but a hint beside them.
-        constexpr float heavy_blow = 50.f, hint = 0.3f; // N s
-        const float share = leans ? std::clamp(H.phys_impulse() / heavy_blow, hint, 1.f) : 1.f;
+        const float share =
+            leans ? std::clamp(H.phys_impulse() / g_struck_body->heavy_blow, g_struck_body->lightest_hint, 1.f) : 1.f;
         m_hit_animations.PlayHitMotion(H.direction(), H.bone_space_position(), H.bone(), m_EntityAlife, share);
     }
 
@@ -441,7 +419,7 @@ IC void CCharacterPhysicsSupport::UpdateDeathAnims()
             m_interactive_motion)) //! m_flags.test(fl_use_death_motion)//!b_death_anim_on&&m_pPhysicsShell->isFullActive()
     {
         DestroyIKController();
-        smart_cast<IKinematicsAnimated*>(m_EntityAlife.Visual())->PlayCycle("death_init");
+        smart_cast<IKinematicsAnimated*>(m_EntityAlife.Visual())->PlayCycle(g_struck_body->lies_motion.c_str());
         m_flags.set(fl_death_anim_on, TRUE);
     }
 }
@@ -551,7 +529,7 @@ void CCharacterPhysicsSupport::CreateSkeleton(CPhysicsShell*& pShell)
 
     pShell->mXFORM.set(mXFORM);
 
-    pShell->SmoothElementsInertia(0.3f);
+    pShell->SmoothElementsInertia(g_struck_body->shell_inertia);
     pShell->set_PhysicsRefObject(&m_EntityAlife);
     SAllDDOParams disable_params;
     disable_params.Load(smart_cast<IKinematics*>(m_EntityAlife.Visual())->LL_UserData());
@@ -626,7 +604,7 @@ void CCharacterPhysicsSupport::ForceTransform(const Fmatrix& m)
     set_movement_position(m.c);
     movement()->SetVelocity(0, 0, 0);
 }
-static const u32 physics_shell_animated_destroy_delay = 3000;
+
 void CCharacterPhysicsSupport::destroy_animation_collision()
 {
     xr_delete(m_physics_shell_animated);
@@ -634,7 +612,7 @@ void CCharacterPhysicsSupport::destroy_animation_collision()
 }
 void CCharacterPhysicsSupport::create_animation_collision()
 {
-    m_physics_shell_animated_time_destroy = Device.dwTimeGlobal + physics_shell_animated_destroy_delay;
+    m_physics_shell_animated_time_destroy = Device.dwTimeGlobal + g_struck_body->moved_shell_lasts;
     if (m_physics_shell_animated)
         return;
     m_physics_shell_animated = xr_new<physics_shell_animated>(&m_EntityAlife, true);
@@ -661,7 +639,7 @@ void CCharacterPhysicsSupport::ActivateShell(IGameObject* who)
     VERIFY(m_pPhysicsShell);
     m_pPhysicsShell->Enable();
     if (!m_dying.looked())
-        m_pPhysicsShell->set_LinearVel(Fvector().set(0, -1, 0));
+        m_pPhysicsShell->set_LinearVel(Fvector().set(0.f, -g_struck_body->falls_at, 0.f));
 }
 bool CCharacterPhysicsSupport::has_shell_collision_place(const CPhysicsShellHolder* obj) const
 {
@@ -812,7 +790,7 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
 
     if (m_eType != etBitting)
     {
-        physics_root = K->LL_BoneID("bip01_pelvis");
+        physics_root = K->LL_BoneID(g_struck_body->shell_root);
         K->LL_SetBoneRoot(physics_root);
     }
     //
@@ -1016,20 +994,6 @@ void CCharacterPhysicsSupport::FlyTo(const Fvector& disp)
     R_ASSERT(m_pPhysicsShell);
     if (!fis_zero(disp.magnitude(), EPS_L))
         m_pPhysicsShell->TransformPosition(Fmatrix().translate(m_pPhysicsShell->free_way(disp)));
-}
-
-void CCharacterPhysicsSupport::on_create_anim_mov_ctrl()
-{
-    VERIFY(!anim_mov_state.active);
-    m_PhysicMovementControl->SetNonInteractive(true);
-    anim_mov_state.active = true;
-}
-
-void CCharacterPhysicsSupport::on_destroy_anim_mov_ctrl()
-{
-    VERIFY(anim_mov_state.active);
-    m_PhysicMovementControl->SetNonInteractive(false);
-    anim_mov_state.active = false;
 }
 
 bool CCharacterPhysicsSupport::is_interactive_motion() { return is_imotion(m_interactive_motion); }

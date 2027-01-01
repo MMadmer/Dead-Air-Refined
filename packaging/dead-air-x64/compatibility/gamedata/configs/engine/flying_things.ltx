@@ -1,0 +1,40 @@
+; Things a monster raises into the air by its will, holds there and throws. A monster may have any of the first ones in its
+; own section (Tele_*, tele_*); what stands here is for the one that is silent.
+
+; Of one that raises them about the player it has found: a poltergeist.
+[engine_flying_things]
+reach = 50                    ; metres from the creature to the player, at most
+radius = 10                   ; metres around the player, the creature and half way between them, where things are looked for
+lightest = 40                 ; kilograms of a thing it takes
+heaviest = 500                ; the same, at most
+count = 10                    ; of things in the air at once
+rests = 3000                  ; milliseconds between two times it does so
+holds = 3000                  ; milliseconds it holds them before it throws
+between_raises = 500          ; milliseconds between two things it raises, half of them sure and half rolled
+between_throws = 500          ; the same between two it throws
+longest = 10000               ; milliseconds one thing stays in the air
+height = 10                   ; metres a thing rises
+raise_speed = 3               ; metres a second
+throw_speed = 30              ; metres a second
+damage = 0.5                  ; of the first blow of a thrown thing
+blow_from = 0.5               ; of the least speed that damages, from which a touch is that blow
+
+; Of one that raises them before itself: a burer.
+[engine_flying_things_held]
+longest = 10000               ; milliseconds it does so
+nearest = 8                   ; metres to the enemy
+farthest = 30                 ; the same, at most
+raise_speed = 5               ; metres a second
+throw_speed = 30              ; metres a second
+height = 2                    ; metres a thing rises
+longest_of_one = 10000        ; milliseconds one thing stays in the air
+
+; The thing itself while it is lifted, held and thrown, whoever does it.
+[engine_telekinesis]
+lifted_for = 5000             ; ms it takes at the most to lift it: then it is held where it is
+spin = 2.5                    ; metres a second a push in any direction gives it while it is lifted, if it is to be turned
+hover = 0.6                   ; metres above the height it was lifted to
+hover_pull = 5                ; metres a second in a second it is drawn to that height by
+thrown_for = 3000             ; ms after it was thrown it is let go of
+throw = 20                    ; metres a second it is thrown with, times the power of the throw
+dropped = 0.5                 ; metres a second the push down gives it when it is let go of

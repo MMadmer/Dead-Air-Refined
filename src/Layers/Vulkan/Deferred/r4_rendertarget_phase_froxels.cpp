@@ -14,6 +14,7 @@
 
 #include "Layers/Vulkan/Render/blenders/blender_da_froxel.h"
 #include "Layers/Vulkan/Deferred/da_air_lamps.h"
+#include "Layers/Vulkan/Deferred/da_lamp_light.h"
 #include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
 #include "Layers/Vulkan/Deferred/da_particle_light.h"
@@ -31,45 +32,80 @@ namespace xray::render
 {
 namespace
 {
-// r2_sun_shafts low / medium / high (the Default, High and Extreme presets): render pixels per froxel, slices, render
-// pixels per froxel of the lamps' volume.
-struct FroxelTier
+// The volume by r2_sun_shafts: low, medium, high.
+struct AirGrid
 {
-    u32 tile;
-    u32 slices;
-    u32 lamp_tile;
-};
-constexpr FroxelTier kTiers[] = {{16, 64, 16}, {12, 64, 12}, {8, 96, 12}};
+    std::array<u32, 3> tile{}, slices{}, lamp_tile{}; // render pixels a froxel, slices, render pixels a froxel of the lamps' volume
+    float nearest{}, farthest{};
 
-constexpr float kNear = 0.1f;
-constexpr float kFar = 200.f;
-// The air scatters (and dims) one e-fold of light every 40 m at the eyes of a person on the ground. What it scatters toward the eye
-// grows with the sunlit path and levels off by some 80 m of lit air at four times the weather's shaft strength: the
-// stock shafts lifted every pixel by the strength, a wall at arm's length as much as the horizon, and the same light
-// gathered where the air is deep keeps the frame's brightness (measured 7.1 against 8.1 of 255 at noon).
-constexpr float kExtinction = 1.f / 40.f;
-constexpr float kLevel = 4.f;
-// The air thins by e every 60 m up from there, the ground being its mean height within 32 m of the camera; the wisps are
-// 14 m across and move the density by up to 60 %.
-constexpr float kHeightFalloff = 1.f / 60.f;
-constexpr float kEyesHeight = 1.7f;
-constexpr float kGroundRadius = 32.f;
-constexpr float kNoiseFrequency = 1.f / 14.f;
-constexpr float kNoiseShare = 0.6f;
-// The medium drifts slower than the wind at 10 m: it is the air near the ground.
-constexpr float kDriftShare = 0.6f;
-// Where a local source of wind moves the medium: how long a wisp is followed before it is given up for another, s, and
-// how fast the air is that breaks the wisps up into small ones, m/s.
-constexpr float kStirWalk = 2.5f, kStirBreaks = 3.f;
-// The history's share (DOOM keeps 0.95; a swaying crown's shadow must not trail).
-constexpr float kHistory = 0.9f;
-// The lamps' history: as much of it, less in the reach of a lamp that changed; of a froxel sampled every other frame
-// (the traced lamps) as much over two of them.
-constexpr float kLampHistory = 0.9f, kLampHistoryChanged = 0.5f, kLampHistoryTraced = 0.81f;
-// What a beam of the stock renderer lit a metre of view depth with, per unit of the lamp's light and radius of the sphere
-// about it: a hundred slices across the sphere adding an eightieth of the light each, times the mean of their noise
-// (tools/qa/render/lamp_air.py). The authored intensities were made against it.
-constexpr float kBeamGain = 99.f / 80.f * 0.754f;
+    void Read(const Tuning::Section& in)
+    {
+        in(tile, "tile", 1u, 256u);
+        in(slices, "slices", 1u, 512u);
+        in(lamp_tile, "lamp_tile", 1u, 256u);
+        in(nearest, "nearest", 0.01f);
+        in(farthest, "farthest", nearest + 1.f);
+    }
+};
+const Tuning::Table<AirGrid> g_air_grid{"engine_air_light_grid"};
+
+// The air scatters (and dims) one e-fold of light a path at the eyes of a person on the ground. What it scatters toward the
+// eye grows with the sunlit path and levels off by some two paths of lit air: the stock shafts lifted every pixel by the
+// strength, a wall at arm's length as much as the horizon, and the same light gathered where the air is deep keeps the
+// frame's brightness (measured 7.1 against 8.1 of 255 at noon).
+struct AirMedium
+{
+    float path{}, level{};
+    float thinning{}, eyes{}, ground_radius{}; // the air thins by e a `thinning` up from the eyes over the mean ground
+    float wisp{}, wisp_share{};
+    float drift{}; // of the wind at 10 m: it is the air near the ground
+    // Where a local source of wind moves the medium: how long a wisp is followed before it is given up for another, and how
+    // fast the air is that breaks the wisps up into small ones.
+    float stir_walk{}, stir_breaks{};
+    float history{}; // (a swaying crown's shadow must not trail)
+
+    void Read(const Tuning::Section& in)
+    {
+        in(path, "path", 0.1f);
+        in(level, "level");
+        in(thinning, "thinning", 0.1f);
+        in(eyes, "eyes");
+        in(ground_radius, "ground_radius");
+        in(wisp, "wisp", 0.1f);
+        in(wisp_share, "wisp_share");
+        in(drift, "drift");
+        in(stir_walk, "stir_walk", 0.01f);
+        in(stir_breaks, "stir_breaks", 0.01f);
+        in(history, "history", 0.f, 1.f);
+    }
+    float extinction() const { return 1.f / path; }
+    float noise_frequency() const { return 1.f / wisp; }
+};
+const Tuning::Table<AirMedium> g_air_medium{"engine_air_light"};
+
+struct AirLamps
+{
+    // The history's share, less in the reach of a lamp that changed; of a froxel sampled every other frame (the traced
+    // lamps) as much over two of them.
+    float history{}, history_changed{}, history_traced{};
+    // What a beam of the stock renderer lit a metre of view depth with, per unit of the lamp's light and radius of the
+    // sphere about it: a hundred slices across the sphere adding an eightieth of the light each, times the mean of their
+    // noise (tools/qa/render/lamp_air.py). The authored intensities were made against it.
+    float beam_gain{};
+    float torch_search{};
+    float torch_edge{}; // from the cone's edge to its axis: where the beam has its whole light
+
+    void Read(const Tuning::Section& in)
+    {
+        in(history, "history", 0.f, 1.f);
+        in(history_changed, "history_changed", 0.f, 1.f);
+        in(history_traced, "history_traced", 0.f, 1.f);
+        in(beam_gain, "beam_gain");
+        in(torch_search, "torch_search");
+        in(torch_edge, "torch_edge");
+    }
+};
+const Tuning::Table<AirLamps> g_air_lamps{"engine_air_light_lamps"};
 // A group of the lamps' passes, froxels a side.
 constexpr u32 kLampGroup = 4;
 } // namespace
@@ -122,7 +158,9 @@ u32 g_shown = 0; // the last frame the air showed light, 0: none yet
 
 DaAirSpan froxel_span()
 {
-    return {{kNear, kFar - kNear, 1.f / (kFar - kNear), kFar}, {1.f / Device.mProject.i.x, 1.f / Device.mProject.j.y, 0.f, 0.f}};
+    const float nearest = g_air_grid->nearest, farthest = g_air_grid->farthest;
+    return {{nearest, farthest - nearest, 1.f / (farthest - nearest), farthest},
+        {1.f / Device.mProject.i.x, 1.f / Device.mProject.j.y, 0.f, 0.f}};
 }
 float g_ground = -flt_max; // the ground's height round the camera, -flt_max: none is known (an underground level)
 
@@ -140,16 +178,28 @@ struct DaTorch
 DaTorch g_torch;
 // A lamp's in-scatter per unit of its light, by the weather, the torch's and every other's: the air of the volume holds
 // the day's haze, which would show a beam even in clear air; a beam stands out in a fog and a rain, and never hides what
-// it lights. Fog reaching 1000 m leaves 1.5 % of it, 100 m 15 %, a full rain 12 % more (look constants over
-// r__froxel_torch); under 3 % (clear air) there is none.
-constexpr float kHazeFog = 15.f, kHazeRain = 0.12f, kHazeMin = 0.03f, kHazeMax = 0.3f;
+// it lights.
+struct AirHaze
+{
+    float fog{}, rain{}, least{}, most{};
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fog, "fog");
+        in(rain, "rain");
+        in(least, "least");
+        in(most, "most");
+    }
+};
+const Tuning::Table<AirHaze> g_air_haze{"engine_air_haze"};
 
 float air_haze()
 {
     const env::WeatherFrame& weather = env::frame().weather;
+    const AirHaze& haze = *g_air_haze;
     const float k = ps_r__froxel_torch *
-        std::min(kHazeFog / std::max(weather.fog_distance, 1.f) + kHazeRain * weather.rain_density, kHazeMax);
-    return k >= kHazeMin ? k : 0.f;
+        std::min(haze.fog / std::max(weather.fog_distance, 1.f) + haze.rain * weather.rain_density, haze.most);
+    return k >= haze.least ? k : 0.f;
 }
 
 void release_lamps(DaFroxelLamps& l)
@@ -183,9 +233,10 @@ bool allocate(DaFroxels& f, u32 tier)
 {
     release(f);
     f.tier = tier;
-    f.w = (Device.dwRenderWidth + kTiers[tier].tile - 1) / kTiers[tier].tile;
-    f.h = (Device.dwRenderHeight + kTiers[tier].tile - 1) / kTiers[tier].tile;
-    f.d = kTiers[tier].slices;
+    const u32 tile = g_air_grid->tile[tier];
+    f.w = (Device.dwRenderWidth + tile - 1) / tile;
+    f.h = (Device.dwRenderHeight + tile - 1) / tile;
+    f.d = g_air_grid->slices[tier];
     const pcstr names[3] = {da_froxel_cur_rt, da_froxel_hist_rt, da_froxel_int_rt};
     for (u32 i = 0; i < 3; ++i)
     {
@@ -209,7 +260,7 @@ bool allocate(DaFroxels& f, u32 tier)
         f.named[i]->surface_set(f.tex[i]);
     }
     f.frame = 0;
-    Msg("* [froxels] %ux%ux%u, %.0f m", f.w, f.h, f.d, kFar);
+    Msg("* [froxels] %ux%ux%u, %.0f m", f.w, f.h, f.d, g_air_grid->farthest);
     return true;
 }
 
@@ -219,7 +270,7 @@ bool allocate_lamps(DaFroxels& f)
     DaFroxelLamps& l = f.lamps;
     if (l.failed)
         return false;
-    const u32 tile = kTiers[f.tier].lamp_tile;
+    const u32 tile = g_air_grid->lamp_tile[f.tier];
     l.w = (Device.dwRenderWidth + tile - 1) / tile;
     l.h = (Device.dwRenderHeight + tile - 1) / tile;
     l.d = f.d;
@@ -300,7 +351,8 @@ bool begin_lamps(CBackend& cmd_list, DaFroxels& f, bool traced)
         set_grid(cmd_list, lamp_grid(l));
         cmd_list.set_c("m_froxel_v2w", Device.mInvView);
         cmd_list.set_c("m_froxel_reproj", f.reproject);
-        cmd_list.set_c("da_froxel_keep", history ? (traced ? kLampHistoryTraced : kLampHistory) : 0.f, kLampHistoryChanged,
+        const AirLamps& look = *g_air_lamps;
+        cmd_list.set_c("da_froxel_keep", history ? (traced ? look.history_traced : look.history) : 0.f, look.history_changed,
             da_light_grid_frame().changed ? 1.f : 0.f, traced ? 1.f + float(Device.dwFrame & 1) : 0.f);
     });
     return true;
@@ -318,7 +370,7 @@ void capture_torch()
     // actor); the actor's torch is the one never demoted from its shadow (CTorch::UpdateCL), its widest-reaching spot.
     const ScratchScope scratch;
     ScratchVector<ISpatial*> around(scratch);
-    g_pGamePersistent->SpatialSpace.q_sphere(around, STYPE_LIGHTSOURCE, Device.vCameraPosition, 10.f);
+    g_pGamePersistent->SpatialSpace.q_sphere(around, STYPE_LIGHTSOURCE, Device.vCameraPosition, g_air_lamps->torch_search);
     const light* best = nullptr;
     for (ISpatial* s : around)
     {
@@ -351,7 +403,7 @@ std::optional<DaAirSpan> da_air_span()
 
 void da_froxel_capture()
 {
-    g_ground = da_snow_ground_mean(Device.vCameraPosition.x, Device.vCameraPosition.z, kGroundRadius);
+    g_ground = da_snow_ground_mean(Device.vCameraPosition.x, Device.vCameraPosition.z, g_air_medium->ground_radius);
     capture_torch();
 }
 
@@ -368,9 +420,9 @@ DaAirLamp da_air_lamp(const light& L, bool shadowed)
     // The sphere about the lamp the beam's slices were spread over: a cone's own, a cube face's.
     const float radius = std::max(L.flags.type == IRender_Light::SPOT ? L.spatial.sphere.R : L.range * 0.7071f, 0.05f);
     // (The player's torch is the volume's own light, r4_rendertarget_phase_froxels.cpp DaTorch.)
-    const float haze = shadowed && !L.flags.bNeverDemote ? air_haze() * kExtinction : 0.f;
-    const float beam = L.flags.bVolumetric ? kBeamGain * L.m_volumetric_intensity / radius : 0.f;
-    const float reach = L.range * .95f * (L.flags.bVolumetric ? L.m_volumetric_distance : 1.f);
+    const float haze = shadowed && !L.flags.bNeverDemote ? air_haze() * g_air_medium->extinction() : 0.f;
+    const float beam = L.flags.bVolumetric ? g_air_lamps->beam_gain * L.m_volumetric_intensity / radius : 0.f;
+    const float reach = L.range * g_lamp_light->reach * (L.flags.bVolumetric ? L.m_volumetric_distance : 1.f);
     if (reach <= 0.05f || haze + beam <= 0.f)
         return air;
     air.gain = haze + beam;
@@ -382,8 +434,8 @@ DaAirLamp da_air_glow(const float range, const float volumetric)
 {
     if (volumetric <= 0.f || !da_air_lamps_on())
         return {};
-    const float reach = range * .95f;
-    return {kBeamGain * volumetric / (range * 0.7071f), 1.f / (reach * reach)};
+    const float reach = range * g_lamp_light->reach;
+    return {g_air_lamps->beam_gain * volumetric / (range * 0.7071f), 1.f / (reach * reach)};
 }
 
 void CRenderTarget::froxels_create()
@@ -429,7 +481,7 @@ bool CRenderTarget::phase_froxel_air(CBackend& cmd_list, bool lamps)
     // the sun's visibility while there is a sun.
     const env::WeatherFrame& weather = env::frame().weather;
     const float strength = (weather.sun_shafts + ps_r2_sun_shafts_value) * cloud_sun_visibility *
-        kLevel * ps_r__froxel_strength;
+        g_air_medium->level * ps_r__froxel_strength;
     const bool glow = cascades && strength > 0.0001f;
     light* sun = (light*)RImplementation.Lights.sun._get();
     Fvector colour{sun->color.r, sun->color.g, sun->color.b};
@@ -440,10 +492,11 @@ bool CRenderTarget::phase_froxel_air(CBackend& cmd_list, bool lamps)
     if (!glow && !torch && !lamps && !(da_particle_light_wanted() && length > 0.01f))
         return false;
 
-    const u32 tier = std::clamp<u32>(ps_r_sun_shafts, 1, std::size(kTiers)) - 1;
+    const u32 tier = std::clamp<u32>(ps_r_sun_shafts, 1, u32(g_air_grid->tile.size())) - 1;
+    const u32 tile = g_air_grid->tile[tier];
     const u64 key = (u64(tier + 1) << 40) | (u64(Device.dwRenderWidth) << 20) | u64(Device.dwRenderHeight);
-    if (!f.tex[0] || f.tier != tier || f.w != (Device.dwRenderWidth + kTiers[tier].tile - 1) / kTiers[tier].tile ||
-        f.h != (Device.dwRenderHeight + kTiers[tier].tile - 1) / kTiers[tier].tile)
+    if (!f.tex[0] || f.tier != tier || f.w != (Device.dwRenderWidth + tile - 1) / tile ||
+        f.h != (Device.dwRenderHeight + tile - 1) / tile)
     {
         if (f.failed == key)
             return false;
@@ -466,10 +519,11 @@ bool CRenderTarget::phase_froxel_air(CBackend& cmd_list, bool lamps)
 
     // The medium drifts with the wind; the noise's lattice repeats every 256 cells, and so does the drift.
     const float dt = std::min(Device.fTimeDelta, 0.1f);
-    const float period = 256.f / kNoiseFrequency;
+    const AirMedium& medium = *g_air_medium;
+    const float period = 256.f / medium.noise_frequency();
     const env::WindFrame& air = env::frame().wind;
-    f.drift.x = fmodf(f.drift.x - _sin(air.dir) * air.SpeedMs() * kDriftShare * dt, period);
-    f.drift.z = fmodf(f.drift.z - _cos(air.dir) * air.SpeedMs() * kDriftShare * dt, period);
+    f.drift.x = fmodf(f.drift.x - _sin(air.dir) * air.SpeedMs() * medium.drift * dt, period);
+    f.drift.z = fmodf(f.drift.z - _cos(air.dir) * air.SpeedMs() * medium.drift * dt, period);
 
     // (Air whose sun was not read is no history of its shadows.)
     const bool history = f.frame && f.frame + 1 == Device.dwFrame && !da_history_reset() && (f.cascades || !cascades);
@@ -505,11 +559,12 @@ bool CRenderTarget::phase_froxel_air(CBackend& cmd_list, bool lamps)
         // ground (rooms) the air is as dense at every height.
         const bool ground = g_ground > -flt_max;
         const bool wisps = glow || torch || da_air_lamps_on();
-        cmd_list.set_c("da_froxel_media", kExtinction, ground ? kHeightFalloff : 0.f, wisps ? kNoiseShare : 0.f,
-            ground ? g_ground + kEyesHeight : 0.f);
-        cmd_list.set_c("da_froxel_wind", f.drift.x, 0.f, f.drift.z, kNoiseFrequency);
-        cmd_list.set_c("da_froxel_frame", jitter, float(cascades), history ? kHistory : 0.f, fmodf(air.time, kStirWalk) / kStirWalk);
-        cmd_list.set_c("da_froxel_stir", kStirWalk, 1.f / kStirBreaks, 0.f, 0.f);
+        cmd_list.set_c("da_froxel_media", medium.extinction(), ground ? 1.f / medium.thinning : 0.f, wisps ? medium.wisp_share : 0.f,
+            ground ? g_ground + medium.eyes : 0.f);
+        cmd_list.set_c("da_froxel_wind", f.drift.x, 0.f, f.drift.z, medium.noise_frequency());
+        cmd_list.set_c("da_froxel_frame", jitter, float(cascades), history ? medium.history : 0.f,
+            fmodf(air.time, medium.stir_walk) / medium.stir_walk);
+        cmd_list.set_c("da_froxel_stir", medium.stir_walk, 1.f / medium.stir_breaks, 0.f, 0.f);
     });
     if (cascades)
         rt_smap_depth->set_slice_read(SE_SUN_FAR);
@@ -526,7 +581,7 @@ bool CRenderTarget::phase_froxel_air(CBackend& cmd_list, bool lamps)
 
 void CRenderTarget::phase_froxel_lamps(CBackend& cmd_list, const DaLvAir& air)
 {
-    if (!air.count || !m_froxels || air.z0 >= kFar)
+    if (!air.count || !m_froxels || air.z0 >= g_air_grid->farthest)
         return;
     if (!froxels_ran() && !phase_froxel_air(cmd_list, true))
         return;
@@ -544,7 +599,8 @@ void CRenderTarget::phase_froxel_lamps(CBackend& cmd_list, const DaLvAir& air)
         first = lo;
         groups = hi > lo ? (hi - lo + kLampGroup - 1) / kLampGroup : 0;
     };
-    const auto depth = [](float z) { return _sqrt(clampr((z - kNear) / (kFar - kNear), 0.f, 1.f)); };
+    const float nearest = g_air_grid->nearest, farthest = g_air_grid->farthest;
+    const auto depth = [nearest, farthest](float z) { return _sqrt(clampr((z - nearest) / (farthest - nearest), 0.f, 1.f)); };
     const float px = .5f * Device.mProject.i.x, py = .5f * Device.mProject.j.y;
     u32 first[3], groups[3];
     cells(.5f + px * air.x0, .5f + px * air.x1, l.w, first[0], groups[0]);
@@ -588,7 +644,7 @@ void CRenderTarget::phase_froxel_apply(CBackend& cmd_list)
         set_grid(cmd_list, g_frame.grid);
         cmd_list.set_c("m_froxel_v2w", Device.mInvView);
         cmd_list.set_c("da_froxel_sun", f.glow.x, f.glow.y, f.glow.z, 0.f);
-        cmd_list.set_c("da_froxel_air_lamps", lamps ? 1.f : 0.f, 1.f / kExtinction, 0.f, 0.f);
+        cmd_list.set_c("da_froxel_air_lamps", lamps ? 1.f : 0.f, 1.f / g_air_medium->extinction(), 0.f, 0.f);
         // The torch in view space: position and 1 / range^2 (0: none), direction and the cone's cosine, its light at
         // the beam's strength and the cosine where the cone's edge has faded in, or the shape of a torch's own beam.
         Fvector pos{}, dir{};
@@ -597,7 +653,7 @@ void CRenderTarget::phase_froxel_apply(CBackend& cmd_list)
         dir.normalize_safe();
         const float k = f.torch;
         const float shape = g_torch.beam != TorchBeam::none ? 1.f + float(g_torch.beam) :
-            g_torch.cos_half + (1.f - g_torch.cos_half) * 0.6f;
+            g_torch.cos_half + (1.f - g_torch.cos_half) * g_air_lamps->torch_edge;
         cmd_list.set_c("da_froxel_torch_pos", pos.x, pos.y, pos.z, k > 0.f ? 1.f / (g_torch.range * g_torch.range) : 0.f);
         cmd_list.set_c("da_froxel_torch_dir", dir.x, dir.y, dir.z, g_torch.cos_half);
         cmd_list.set_c("da_froxel_torch_col", g_torch.colour.x * k, g_torch.colour.y * k, g_torch.colour.z * k,

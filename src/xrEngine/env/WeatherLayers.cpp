@@ -6,6 +6,7 @@
 #include "env/WeatherLayers.h"
 
 #include "env/Weather.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 
@@ -13,33 +14,48 @@ namespace env
 {
 namespace
 {
-constexpr float color_most = 4.f, distance_most = 9000.f;
-
-constexpr std::array<WeatherLayers::KeyRow, WeatherLayers::key_count> key_rows{{
-    {"fog_color", 3, 0.f, color_most},
-    {"fog_tint", 3, 0.f, color_most},
-    {"sky_color", 3, 0.f, color_most},
-    {"sky_tint", 3, 0.f, color_most},
-    {"ambient", 3, 0.f, color_most},
-    {"ambient_tint", 3, 0.f, color_most},
-    {"hemi_color", 3, 0.f, color_most},
-    {"hemi_tint", 3, 0.f, color_most},
-    {"sun_color", 3, 0.f, color_most},
-    {"sun_tint", 3, 0.f, color_most},
-    {"clouds_color", 3, 0.f, color_most},
-    {"clouds_tint", 3, 0.f, color_most},
-    {"fog_density", 1, 0.f, 1.f},
-    {"fog_distance", 1, 1.f, distance_most},
-    {"far_plane", 1, 50.f, distance_most},
-    {"clouds", 1, 0.f, 1.f},
-    {"rain", 1, 0.f, 1.f},
-    {"sun_shafts", 1, 0.f, 1.f},
-}};
+struct LayerLimits
+{
+    u32 most;
+    std::array<WeatherLayers::KeyRow, WeatherLayers::key_count> rows;
+    void Read(const Tuning::Section& in)
+    {
+        float color_most{}, distance_most{}, fog_distance_least{}, far_plane_least{};
+        in(most, "most", 1u, 1000u);
+        in(color_most, "colour_most", 0.f);
+        in(distance_most, "distance_most", 1.f);
+        in(fog_distance_least, "fog_distance_least", 0.001f, distance_most);
+        in(far_plane_least, "far_plane_least", 0.001f, distance_most);
+        rows = {{
+            {"fog_color", 3, 0.f, color_most},
+            {"fog_tint", 3, 0.f, color_most},
+            {"sky_color", 3, 0.f, color_most},
+            {"sky_tint", 3, 0.f, color_most},
+            {"ambient", 3, 0.f, color_most},
+            {"ambient_tint", 3, 0.f, color_most},
+            {"hemi_color", 3, 0.f, color_most},
+            {"hemi_tint", 3, 0.f, color_most},
+            {"sun_color", 3, 0.f, color_most},
+            {"sun_tint", 3, 0.f, color_most},
+            {"clouds_color", 3, 0.f, color_most},
+            {"clouds_tint", 3, 0.f, color_most},
+            {"fog_density", 1, 0.f, 1.f},
+            {"fog_distance", 1, fog_distance_least, distance_most},
+            {"far_plane", 1, far_plane_least, distance_most},
+            {"clouds", 1, 0.f, 1.f},
+            {"rain", 1, 0.f, 1.f},
+            {"sun_shafts", 1, 0.f, 1.f},
+        }};
+    }
+};
+const Tuning::Table<LayerLimits> g_layer_limits{"engine_weather_layers"};
 
 float toward(float from, float to, float share) { return from + (to - from) * share; }
 } // namespace
 
-std::span<const WeatherLayers::KeyRow, WeatherLayers::key_count> WeatherLayers::Keys() { return key_rows; }
+std::span<const WeatherLayers::KeyRow, WeatherLayers::key_count> WeatherLayers::Keys() { return g_layer_limits->rows; }
+
+size_t WeatherLayers::Most() { return g_layer_limits->most; }
 
 WeatherLayers::Layer* WeatherLayers::Find(const shared_str& owner)
 {
@@ -69,9 +85,9 @@ bool WeatherLayers::Set(const shared_str& owner, const Shares& shares, float sec
     Layer* layer = Find(owner);
     if (!layer)
     {
-        if (m_layers.size() >= most)
+        if (m_layers.size() >= Most())
             std::erase_if(m_layers, [](const Layer& other) { return other.leaves; });
-        if (m_layers.size() >= most)
+        if (m_layers.size() >= Most())
             return false;
         layer = &m_layers.emplace_back();
         layer->owner = owner;

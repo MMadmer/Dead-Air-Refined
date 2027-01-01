@@ -56,6 +56,7 @@
 #include "creature/stalker_base_action.h"
 #include "xrAICore/Components/problem_solver.h"
 #include "base/inventory_space.h"
+#include "creature/stalker_data.h"
 
 using namespace StalkerSpace;
 using namespace StalkerDecisionSpace;
@@ -170,7 +171,7 @@ void CStalkerCombatPlanner::initialize()
         CScriptActionPlanner::m_storage.property(eWorldPropertyUseSuddenness) ? DaAi::Comms::quiet : 0;
     // Contact is news only from an NPC that saw the enemy itself: entering combat on a report or a friend's alarm,
     // it went out again to every post on the level and came back as fresh news.
-    if (!alarm_enemy || !DaAi::Know::seen_own_within(object(), *alarm_enemy, 5000) ||
+    if (!alarm_enemy || !DaAi::Know::seen_own_within(object(), *alarm_enemy, g_stalker_combat->fresh_contact) ||
         !DaAi::Comms::request(object(), DaAi::Comms::Kind::contact, alarm_enemy->ID(), 0, alarm_flags))
     {
         if (m_object->memory().visual().visible_now(alarm_enemy))
@@ -194,7 +195,7 @@ void CStalkerCombatPlanner::finalize()
     if (!object().g_Alive())
         return;
 
-    object().memory().danger().time_line(Device.dwTimeGlobal + 3000);
+    object().memory().danger().time_line(Device.dwTimeGlobal + g_stalker_combat->danger_after);
     if (object().agent_manager().member().registered_in_combat(m_object))
         object().agent_manager().member().unregister_in_combat(m_object);
 
@@ -213,7 +214,7 @@ void CStalkerCombatPlanner::add_evaluators()
 {
     add_evaluator(eWorldPropertyPureEnemy, xr_new<CStalkerPropertyEvaluatorEnemies>(m_object, "is_there_enemies", 0));
     add_evaluator(eWorldPropertyEnemy, xr_new<CStalkerPropertyEvaluatorEnemies>(m_object, "is_there_enemies_delayed",
-                                           POST_COMBAT_WAIT_INTERVAL, &m_last_wounded));
+                                           g_stalker_combat->lasts_after, &m_last_wounded));
     add_evaluator(eWorldPropertySeeEnemy, xr_new<CStalkerPropertyEvaluatorSeeEnemy>(m_object, "see enemy"));
     add_evaluator(eWorldPropertyEnemySeeMe, DaAi::Know::make_enemy_see_me_evaluator(m_object, "enemy see me"));
     add_evaluator(eWorldPropertyItemToKill, xr_new<CStalkerPropertyEvaluatorItemToKill>(m_object, "item to kill"));

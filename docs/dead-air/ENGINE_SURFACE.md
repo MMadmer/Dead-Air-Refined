@@ -149,15 +149,15 @@ Where to look first: `control_manager_custom.cpp` (713), `control_jump.cpp`
 
 What a monster does is Grizzly's: one state class without templates (`state.h`),
 the states of a species as a table in one block of memory (`state_tree.h`,
-`brains.cpp`) and the choice between them as rows of words, built in
-(`brain_rows.cpp`) and in configs (`skills.h`; MODDING.md, "The brain of a
+`brains.cpp`) and the choice between them as rows of words, the engine's own
+(`configs\engine\minds.ltx`) and those of configs (`skills.h`; MODDING.md, "The brain of a
 mutant"). A pack is a list of members by their ids (`ai_monster_squad.h`) that
 shares out the ways to an enemy by roles, rows of the same kind (`pack.h`).
 `src/tests/brain_tests.cpp` and `pack_tests.cpp` hold the rows of every species and
 the roles to their rules.
 
 What a monster is made of is rows too: its motions, leaps, senses, habits, mind and
-parts (`creature_kind.h`, the species in `creature_rows.cpp`; MODDING.md, "What a
+parts (`creature_kind.h`, the species in `configs\engine\species.ltx`; MODDING.md, "What a
 mutant is made of"; `src/tests/creature_kind_tests.cpp`). Every species is
 a line of `species.h`: a name for scripts and for the factory of objects.
 

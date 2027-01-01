@@ -14,6 +14,21 @@
 #include "creature/ai/monsters/states/state_data.h"
 #include "base/ai_space.h"
 #include "object/GameObject.h"
+#include "creature/ai/monsters/states/monster_ways.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct HearingInterest
+{
+    float there_within;
+    void Read(const Tuning::Section& in)
+    {
+        in(there_within, "there_within");
+    }
+};
+const Tuning::Table<HearingInterest> g_hearing_interest{"engine_monster_hearing_interest"};
+} // namespace
 
 std::span<const StateNode> CStateMonsterHearInterestingSound::tree()
 {
@@ -51,7 +66,7 @@ void CStateMonsterHearInterestingSound::setup_substates()
         data.accelerated = true;
         data.braking = false;
         data.accel_type = eAT_Calm;
-        data.completion_dist = 2.f;
+        data.completion_dist = g_hearing_interest->there_within;
         data.action.sound_type = MonsterSound::eMonsterSoundIdle;
         data.action.sound_delay = object->db().m_dwIdleSndDelay;
 
@@ -69,7 +84,7 @@ void CStateMonsterHearInterestingSound::setup_substates()
 
         Fvector dir;
         object->CoverMan->less_cover_direction(dir);
-        data.point.mad(object->Position(), dir, 10.f);
+        data.point.mad(object->Position(), dir, g_monster_ways->looks_ahead);
 
         state->configure(data);
 

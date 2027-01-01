@@ -17,6 +17,7 @@
 #include "xrScriptEngine/script_engine.hpp"
 #include "object/GameObject.h"
 #include "object/script_game_object.h"
+#include "run/module_places.h"
 #include "xrEngine/IGame_Level.h"
 
 extern xr_vector<CLevelChanger*> g_lchangers;
@@ -32,8 +33,6 @@ constexpr u16 kWorldNs = 0xFF02;
 constexpr u8 kBlobVersion = 1;
 constexpr pcstr kClosedInvitation = "st_xms_transition_closed";
 constexpr pcstr kDefaultInvitation = "level_changer_invitation";
-// a navmesh cell this far from a drawn waypoint still counts as its place
-constexpr float kPathSnap = 15.f;
 
 struct RuleSet
 {
@@ -573,8 +572,8 @@ void RegisterModulePaths(pcstr level_name)
                 // the level, or a module registered before - which is all a module made before paths
                 // had their module's name ever asked for.
                 const xr_string qualified = m.id + "." + p.name;
-                if (storage->set_runtime_path(qualified.c_str(), points, links, kPathSnap, ai().get_level_graph(),
-                        ai().get_cross_table(), ai().get_game_graph()))
+                if (storage->set_runtime_path(qualified.c_str(), points, links, g_module_places->ground_within,
+                        ai().get_level_graph(), ai().get_cross_table(), ai().get_game_graph()))
                 {
                     ++registered;
                     // an alias over a name that is taken would replace that name's path
@@ -585,7 +584,7 @@ void RegisterModulePaths(pcstr level_name)
                 {
                     Msg("! XMS: [%s] path %s on %s not registered - a point is more than %.0f m from the navmesh, "
                         "or a path is named %s already",
-                        m.id.c_str(), p.name.c_str(), level_name, kPathSnap, qualified.c_str());
+                        m.id.c_str(), p.name.c_str(), level_name, g_module_places->ground_within, qualified.c_str());
                     ++refused;
                 }
             }
@@ -677,6 +676,15 @@ pcstr lua_describe()
     return text.c_str();
 }
 
+// The manifest keys of the rules, in their order.
+luabind::object lua_rules(lua_State* L)
+{
+    luabind::object out = luabind::newtable(L);
+    for (u32 i = 0; i < Rules::Count; ++i)
+        out[int(i) + 1] = Rules::Key(i);
+    return out;
+}
+
 // The rules a mode's module offers the player on the new-game screen, with the author's
 // defaults: { { key = "npc_quests", keep = false }, ... } in rule order.
 luabind::object lua_choices(lua_State* L, pcstr mode_id)
@@ -718,7 +726,8 @@ void ScriptRegister(lua_State* L)
         def("xms_native_world_declared", &lua_declared),
         def("xms_native_world_settle", &lua_settle),
         def("xms_native_world_describe", &lua_describe),
-        def("xms_native_world_choices", &lua_choices)
+        def("xms_native_world_choices", &lua_choices),
+        def("xms_native_world_rules", &lua_rules)
     ];
 }
 }

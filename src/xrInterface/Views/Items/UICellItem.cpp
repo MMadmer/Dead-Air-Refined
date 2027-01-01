@@ -1,5 +1,6 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Items/UICellItem.h"
+#include "xrInterface/Views/Items/ItemCellLook.h"
 #include "xrInterface/Views/Items/UIDragDropListEx.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 
@@ -18,14 +19,6 @@ CUICellItem* CUICellItem::m_mouse_selected_item = nullptr;
 
 namespace
 {
-// Held for so long, the button of the choice takes the thing into the hand.
-constexpr u32 HOLD_TO_CARRY = 350;
-// What is left of a thing used in parts is counted one by one up to so many.
-constexpr int COUNTED_PORTIONS = 12;
-constexpr float PORTION_STEP = 6.4f; // units of 768 lines
-// Of a thing whose last one is in the hand.
-constexpr u32 LEFT_ALPHA = 90;
-
 // The layout that has the node. The parts of a cell stood in actor_menu_item.xml, and there a mod may have its own. A
 // screen makes hundreds of cells in one frame: each layout is read once for all of them.
 CUIXml* cell_layout(pcstr node)
@@ -91,7 +84,7 @@ void show_portions(CUIProgressBar& bar, SUIShapeStyle& comb, int portions, float
     const float across = UI().ClientToScreenScaledX(1.f), unit = UI().ClientToScreenScaledY(1.f);
     const float gap = std::max(1.f, std::round(comb.gap * unit));
     const float count = float(portions);
-    const float step = std::max(gap + 1.f, std::floor(std::min(PORTION_STEP * unit, (width * across + gap) / count)));
+    const float step = std::max(gap + 1.f, std::floor(std::min(g_item_cell_look->portion_step * unit, (width * across + gap) / count)));
     comb.gap = gap / unit;
     comb.segment = step / unit;
     set_length(bar, (count * step - gap + 1.f) / across);
@@ -160,7 +153,7 @@ void CUICellItem::DrawTexture()
     const bool upright = m_pParentList && m_pParentList->GetVerticalPlacement();
     u32 color = GetTextureColor();
     if (m_carried && m_childs.empty())
-        color = subst_alpha(color, color_get_A(color) * LEFT_ALPHA / 255);
+        color = subst_alpha(color, color_get_A(color) * g_item_cell_look->pale / 255);
 
     Frect rect;
     GetAbsoluteRect(rect);
@@ -176,7 +169,8 @@ void CUICellItem::PlaceParts()
     if (!m_wear || !m_wear->GetVisible())
         return;
     m_wear->SetWndPos({m_wear_margin.x, GetHeight() - m_wear->GetHeight() - m_wear_margin.y});
-    ShowWear(*m_wear, m_view, std::min(m_wear_width, std::max(GetWidth() - 2.f * m_wear_margin.x, 1.f)), 13.f);
+    ShowWear(*m_wear, m_view, std::min(m_wear_width, std::max(GetWidth() - 2.f * m_wear_margin.x, 1.f)),
+        g_item_cell_look->wear_steps);
 }
 
 void CUICellItem::ShowWear(CUIProgressBar& bar, const ui::ItemView& view, float width, float steps)
@@ -194,7 +188,7 @@ void CUICellItem::ShowWear(CUIProgressBar& bar, const ui::ItemView& view, float 
     bar.ShowPercent(portions ? -1.f : share);
     if (SUIShapeStyle* comb = comb_of(fill))
     {
-        const bool counted = portions && view.uses_most <= COUNTED_PORTIONS;
+        const bool counted = portions && view.uses_most <= g_item_cell_look->portions_counted;
         bar.ShowBackground(!counted);
         if (counted)
             show_portions(bar, *comb, view.uses_most, width);
@@ -208,21 +202,22 @@ void CUICellItem::ShowWear(CUIProgressBar& bar, const ui::ItemView& view, float 
         if (!bar.GetFillTint(least, middle, most, with_middle))
         {
             u32 color = 0xFFFFFFFF;
-            UITheme::Color(portions || share > 0.66f ? "good" : share > 0.33f ? "warn" : "bad", color);
+            UITheme::Color((portions ? g_item_cell_look->wear_colors[0] : g_item_worn_from->ColorOf(share, 1.f)).c_str(), color);
             fill.SetTextureColor(color);
         }
         return;
     }
 
-    // A picture of a scale: so many steps of wear, or one segment of eight for each portion.
+    // A picture of a scale: so many steps of wear, or one segment of the picture for each portion.
+    const int segments = g_item_cell_look->scale_portions;
     set_length(bar, width);
-    bar.ShowBackground(!portions || view.uses_most >= 8);
+    bar.ShowBackground(!portions || view.uses_most >= segments);
     if (!portions)
         show(float(iCeil(share * steps)) / steps);
-    else if (view.uses_most > 8 || !view.uses)
+    else if (view.uses_most > segments || !view.uses)
         show(share);
     else
-        show(float(view.uses) * 0.125f - 0.0625f);
+        show((float(view.uses) - 0.5f) / float(segments));
 }
 
 void CUICellItem::UpdateItemText()
@@ -269,8 +264,8 @@ void CUICellItem::ShowCount(int count)
     xr_sprintf(text, "%d", count);
     m_text->SetText(text);
     m_text->AdjustWidthToText();
-    // The plate stands out from the number by half of its own height.
-    const float around = m_text_size.y * 0.5f * UI().get_current_kx();
+    // The plate stands out from the number by a part of its own height.
+    const float around = m_text_size.y * g_item_cell_look->plate_around * UI().get_current_kx();
     m_text->SetWidth(std::max(m_text_size.x, m_text->GetWidth() + around));
 }
 
@@ -385,7 +380,7 @@ bool CUICellItem::OnKeyboardAction(int dik, EUIMessages keyboard_action)
     case WINDOW_KEY_HOLD:
         if (!m_pressed_at)
             return false;
-        if (Device.dwTimeContinual - m_pressed_at >= HOLD_TO_CARRY)
+        if (Device.dwTimeContinual - m_pressed_at >= g_item_cell_look->hold_to_carry)
         {
             m_pressed_at = 0;
             GetMessageTarget()->SendMessage(this, DRAG_DROP_ITEM_DRAG, this);
@@ -542,7 +537,10 @@ void CUIDragItem::Draw()
     GetAbsoluteRect(rect);
     u32 shade = 0;
     if (UITheme::Color("shade", shade))
-        ItemPicture::Draw(m_view, Frect(rect).add(3.f * UI().get_current_kx(), 4.f), false, shade);
+    {
+        const Fvector2& aside = g_item_cell_look->carried_shade;
+        ItemPicture::Draw(m_view, Frect(rect).add(aside.x * UI().get_current_kx(), aside.y), false, shade);
+    }
     ItemPicture::Draw(m_view, rect, false, 0xFFFFFFFF);
     if (m_custom_draw)
         m_custom_draw->OnDraw(this);

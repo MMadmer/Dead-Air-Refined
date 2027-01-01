@@ -14,7 +14,23 @@ namespace xray::render
 {
 namespace
 {
-constexpr u32 NO_STRAND = u32(-1), MOST = 4;
+constexpr u32 NO_STRAND = u32(-1);
+
+// configs\engine\torn_limb.ltx.
+struct FingerPieces
+{
+    u32 most, least_places, least_of_largest;
+    float beside;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(most, "most", 2, 16);
+        in(least_places, "least_places", 1);
+        in(least_of_largest, "least_of_largest", 1);
+        in(beside, "beside");
+    }
+};
+const Tuning::Table<FingerPieces> g_finger_pieces{"engine_torn_limb_fingers"};
 
 // Of `offset` what goes across the axis.
 Fvector aside(const Fvector& offset, const Fvector& axis)
@@ -80,18 +96,20 @@ bool Hand::tell_apart(const u32 depth, const Fvector& axis)
     u32 largest = 0;
     for (const Piece& piece : pieces)
         largest = std::max(largest, piece.size);
-    std::erase_if(pieces, [&](const Piece& piece) { return piece.size < 6 || piece.size * 4 < largest; });
-    constexpr float beside = 0.006f;
+    const FingerPieces& told_by = *g_finger_pieces;
+    std::erase_if(pieces, [&](const Piece& piece) {
+        return piece.size < told_by.least_places || piece.size * told_by.least_of_largest < largest;
+    });
     u32 count = 0;
     for (auto piece = pieces.begin(); piece != pieces.end(); ++piece)
     {
         piece->middle.div(float(piece->size));
         const auto same = std::find_if(pieces.begin(), piece, [&](const Piece& other) {
-            return aside(Fvector().sub(piece->middle, other.middle), axis).magnitude() < beside;
+            return aside(Fvector().sub(piece->middle, other.middle), axis).magnitude() < told_by.beside;
         });
         piece->strand = same != piece ? same->strand : count++;
     }
-    if (count < 2 || count > MOST)
+    if (count < 2 || count > told_by.most)
         return false;
     for (u32 node = 0; node < nodes.size(); ++node)
         if (below(node))

@@ -1,0 +1,38 @@
+; The quests of modules (*.nqasset) and their behaviour graphs (*.behasset): how often they are looked at, and what the game
+; makes of a word of theirs. What a parameter of a node is when the author leaves it out stands in nq\catalog.ltx.
+
+[engine_quests]
+poll_every = 250              ; milliseconds from one look at everything that waits to the next; a trigger may ask for less (check_every)
+retry_after = 5000            ; milliseconds until a step that failed is begun or asked again
+longest_gap = 60              ; seconds between two looks that count as time played; a longer one, a pause or a load, counts for nothing
+debug_tip = 4000              ; milliseconds a line of the debugging of quests stands on the screen
+characters_kept = 10000       ; milliseconds the characters found in the world are remembered before they are looked for anew
+
+; A place of a quest: a point, an object or a smart terrain with a radius.
+[engine_quest_places]
+radius = 5                    ; metres, of a place that names none
+smart_radius = 25             ; metres, of a smart terrain when neither the place nor the terrain (arrive_dist) says it
+tries = 16                    ; points of a place looked at for one that can be walked on, before its middle is taken
+
+; A squad that is to be killed stays within its zone while nobody sees it: whoever drifted out is put back.
+[engine_quest_squads]
+back_every = 16               ; looks of its objective (poll_every) from one such check to the next
+back_spread = 0.8             ; of the radius of the zone: how far from its middle he is put at most
+
+; The relation of a whole community to that of the player, when a quest sets it by a word.
+[engine_quest_relations]
+community_enemy = -5000       ; goodwill
+community_friend = 5000       ; goodwill
+
+; The tasks of a quest in the PDA.
+[engine_quest_tasks]
+icon = ui_pda2_mtask_overlay  ; the picture of a task that names none
+story_spot = storyline_task_location ; the mark on the map of a task of the storyline: a node of ui\map_spots.xml
+story_blink = ui_storyline_task_blink ; the mark over it that blinks for a while when it is new or has moved
+side_spot = secondary_task_location ; the mark of any other task
+side_blink = ui_secondary_task_blink ; and the one that blinks over it
+
+; The conditions of the quests, asked again and again a part at a time.
+[engine_quest_checks]
+longest_wait = 100            ; milliseconds a condition waits for its turn at most, unless the frame itself is longer
+budget = 100                  ; microseconds of a frame they are asked in

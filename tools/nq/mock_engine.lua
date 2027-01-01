@@ -383,14 +383,19 @@ local function task_state_changed(t, state)
 end
 
 function actor_mt:get_task(id, only_inprocess)
+	local last = nil
 	for _, t in ipairs(self._tasks) do
-		if (t._id == id and (not only_inprocess or t._state == 1)) then return t end
+		if (t._id == id) then
+			if (t._state == 1) then return t end
+			last = t
+		end
 	end
-	return nil
+	return not only_inprocess and last or nil
 end
 function actor_mt:give_task(t, dt, check_existing, ttl)
 	if (self:get_task(t:get_id(), true)) then printf("! task [%s] already inprocess", t:get_id()) return end
 	t._state = 1
+	for _, o in pairs(t._objectives or {}) do o._state = 1 end
 	self._tasks[#self._tasks + 1] = t
 	mock.task_events[#mock.task_events + 1] = { "given", t:get_id() }
 	task_state_changed(t, task.in_progress)
@@ -411,6 +416,13 @@ function actor_mt:set_task_state(state, id, objective_id)
 	end
 	t._state = state
 	if (state == 0 or state == 2) then t:remove_map_locations(false) end
+	-- and the steps still running go the way of the task
+	for _, o in pairs(t._objectives or {}) do
+		if (o._state == 1) then
+			o._state = state
+			if (state == 0 or state == 2) then o:remove_map_locations(false) end
+		end
+	end
 	mock.task_events[#mock.task_events + 1] = { state == 2 and "completed" or state == 0 and "failed" or tostring(state), id }
 	task_state_changed(t, state)
 end
@@ -485,7 +497,7 @@ function gt_mt:add_fail_func(s) end
 local ob_mt = {}
 ob_mt.__index = ob_mt
 function SGameTaskObjective(task_obj, idx)
-	return setmetatable({ _task = task_obj, _idx = idx, _title = "", _descr = "", _state = 1 }, ob_mt)
+	return setmetatable({ _task = task_obj, _idx = idx, _title = "", _descr = "", _state = 65535 }, ob_mt)
 end
 function ob_mt:get_idx() return self._idx end
 function ob_mt:get_title() return self._title end
@@ -500,7 +512,7 @@ function ob_mt:set_map_object_id(id) self._map_obj = id end
 function ob_mt:set_map_hint(s) self._hint = s end
 function ob_mt:set_icon_name(s) self._icon = s end
 function ob_mt:remove_map_locations(notify) self._map_loc = nil self._map_obj = nil end
-function ob_mt:change_map_location(spot, id) self._map_loc = spot self._map_obj = id end
+function ob_mt:change_map_location(spot, id) self._map_loc = spot self._map_obj = id self._state = 1 end
 -- a hidden step still runs, it just takes no room in the PDA
 function ob_mt:is_visible() return self._hidden ~= true end
 function ob_mt:set_visible(v) self._hidden = not v end
@@ -843,6 +855,7 @@ level = {
 	map_add_object_spot_ser = function(id, spot, hint) mock.spots[id .. "|" .. spot] = hint or "" end,
 	map_remove_object_spot = function(id, spot) mock.spots[id .. "|" .. spot] = nil end,
 	map_has_object_spot = function(id, spot) return mock.spots[id .. "|" .. spot] and 1 or 0 end,
+	map_has_free_object_spot = function(id, spot) return mock.spots[id .. "|" .. spot] ~= nil end,
 	get_time_hours = function() return mock.time_hours end,
 	get_start_time = function() return ctime(0) end,
 }
@@ -1137,6 +1150,7 @@ function ini_mt:r_string(s, k) local sec = self.d.sections[s] return sec and sec
 function ini_mt:r_string_ex(s, k) return self:r_string(s, k) end
 function ini_mt:r_u32(s, k) return tonumber(self:r_string(s, k)) end
 function ini_mt:r_s32(s, k) return tonumber(self:r_string(s, k)) end
+function ini_mt:r_float(s, k) return tonumber(self:r_string(s, k)) end
 function ini_mt:r_bool(s, k) local v = self:r_string(s, k) return v == "true" or v == "on" or v == "1" end
 function ini_mt:section_for_each(fn) for _, name in ipairs(self.d.order) do fn(name) end end
 
@@ -1241,8 +1255,16 @@ class = ON_OFF_S
 faction = army
 npc = sim_default_military_1, sim_default_military_2, sim_default_military_3
 ]]
-local system_ini_obj = setmetatable({ d = parse_ini(SYSTEM_INI) }, ini_mt)
-function system_ini() return system_ini_obj end
+-- with the tables of the engine as they ship (configs\engine)
+local system_ini_obj = nil
+function system_ini()
+	if not (system_ini_obj) then
+		local text, dir = { SYSTEM_INI }, mock.opts.config_dir .. "\\engine"
+		for _, name in ipairs(mock.dir_files(dir, "*.ltx")) do text[#text + 1] = read_file(dir .. "\\" .. name) end
+		system_ini_obj = setmetatable({ d = parse_ini(table.concat(text, "\n")) }, ini_mt)
+	end
+	return system_ini_obj
+end
 
 -- ---------------------------------------------------------------------------- FS
 FS = { FS_ListFiles = 1, FS_ListFolders = 2, FS_ClampExt = 4, FS_RootOnly = 8 }

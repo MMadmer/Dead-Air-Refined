@@ -26,6 +26,44 @@
 #include "object/GameObject.h"
 #include "xrCDB/xr_area.h"
 #include "xrEngine/IGame_Level.h"
+#include "creature/ai/monsters/rats/rat_rules.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct RatRunning
+{
+    float turns_on_spot_from, slows_from, attacks_until, turns_back_to, room, way_point_within;
+    void Read(const Tuning::Section& in)
+    {
+        in(turns_on_spot_from, "turns_on_spot_from");
+        in(slows_from, "slows_from");
+        in(attacks_until, "attacks_until");
+        in(turns_back_to, "turns_back_to");
+        in(room, "room");
+        in(way_point_within, "way_point_within");
+    }
+};
+const Tuning::Table<RatRunning> g_rat_running{"engine_rat_running"};
+
+struct RatSteering
+{
+    float level_within, steepest, levels, turn, turn_kept, turn_share, straight_from, nearly_from, least_turn;
+    void Read(const Tuning::Section& in)
+    {
+        in(level_within, "level_within");
+        in(steepest, "steepest");
+        in(levels, "levels");
+        in(turn, "turn");
+        in(turn_kept, "turn_kept");
+        in(turn_share, "turn_share");
+        in(straight_from, "straight_from");
+        in(nearly_from, "nearly_from");
+        in(least_turn, "least_turn");
+    }
+};
+const Tuning::Table<RatSteering> g_rat_steering{"engine_rat_steering"};
+} // namespace
 
 IC bool CAI_Rat::bfCheckIfOutsideAIMap(Fvector& tTemp1)
 {
@@ -71,9 +109,10 @@ void CAI_Rat::select_speed()
     clamp(fAngle, -.99999f, .99999f);
     fAngle = acosf(fAngle);
 
+    const RatRunning& rules = *g_rat_running;
     if (_abs(m_fSpeed - m_fMinSpeed) <= EPS_L)
     {
-        if (fAngle >= 2 * PI_DIV_3)
+        if (fAngle >= deg2rad(rules.turns_on_spot_from))
         {
             m_fSpeed = 0;
             m_fASpeed = m_fNullASpeed;
@@ -87,13 +126,13 @@ void CAI_Rat::select_speed()
     }
     else if (_abs(m_fSpeed - m_fMaxSpeed) <= EPS_L)
     {
-        if (fAngle >= 2 * PI_DIV_3)
+        if (fAngle >= deg2rad(rules.turns_on_spot_from))
         {
             m_fSpeed = 0;
             m_fASpeed = m_fNullASpeed;
             movement().m_body.target.yaw = -y;
         }
-        else if (fAngle >= PI_DIV_2)
+        else if (fAngle >= deg2rad(rules.slows_from))
         {
             m_fSpeed = m_fMinSpeed;
             m_fASpeed = m_fMinASpeed;
@@ -106,12 +145,12 @@ void CAI_Rat::select_speed()
     }
     else if (_abs(m_fSpeed - m_fAttackSpeed) <= EPS_L)
     {
-        if (fAngle >= PI_DIV_2)
+        if (fAngle >= deg2rad(rules.slows_from))
         {
             m_fSpeed = m_fMinSpeed;
             m_fASpeed = m_fMinASpeed;
         }
-        else if (fAngle >= PI_DIV_4)
+        else if (fAngle >= deg2rad(rules.attacks_until))
         {
             m_fSpeed = m_fMaxSpeed;
             m_fASpeed = m_fMaxASpeed;
@@ -162,7 +201,8 @@ void CAI_Rat::select_speed()
 void CAI_Rat::make_turn()
 {
     m_fSpeed = m_fCurSpeed = 0.f;
-    if (m_bFiring && (angle_difference(movement().m_body.target.yaw, movement().m_body.current.yaw) < PI_DIV_6))
+    if (m_bFiring &&
+        (angle_difference(movement().m_body.target.yaw, movement().m_body.current.yaw) < deg2rad(g_rat->faces_within)))
     {
         return;
     }
@@ -171,7 +211,7 @@ void CAI_Rat::make_turn()
     //[%f]",Device.dwTimeGlobal,*cName(),movement().m_body.current.pitch,movement().m_body.target.pitch,get_custom_pitch_speed(0.f));
 
     m_turning = true;
-    movement().m_body.speed = PI_MUL_2;
+    movement().m_body.speed = deg2rad(g_rat->turn_speed);
 
     Fvector tSavedPosition = Position();
     m_tHPB.x = -movement().m_body.current.yaw;
@@ -220,22 +260,23 @@ Fvector CAI_Rat::calc_position()
     Fvector tOffset;
     tOffset.sub(m_tGoalDir, Position());
 
+    const RatSteering& rules = *g_rat_steering;
     if (!m_bStraightForward)
     {
-        if (tOffset.y > 1.0)
+        if (tOffset.y > rules.level_within)
         { // We're too low
             m_tHPB.y += fAT;
-            if (m_tHPB.y > 0.8f)
-                m_tHPB.y = 0.8f;
+            if (m_tHPB.y > rules.steepest)
+                m_tHPB.y = rules.steepest;
         }
-        else if (tOffset.y < -1.0)
+        else if (tOffset.y < -rules.level_within)
         { // We're too high
             m_tHPB.y -= fAT;
-            if (m_tHPB.y < -0.8f)
-                m_tHPB.y = -0.8f;
+            if (m_tHPB.y < -rules.steepest)
+                m_tHPB.y = -rules.steepest;
         }
         else // Add damping
-            m_tHPB.y *= 0.95f;
+            m_tHPB.y *= rules.levels;
     }
 
     tDirection.normalize_safe();
@@ -244,7 +285,7 @@ Fvector CAI_Rat::calc_position()
     float fDot = tDirection.dotproduct(tOffset);
     float fSafeDot = fDot;
 
-    fDot = (1.0f - fDot) / 2.0f * fAT * 10.0f;
+    fDot = (1.0f - fDot) / 2.0f * fAT * rules.turn;
 
     tOffset.crossproduct(tOffset, tDirection);
 
@@ -252,27 +293,27 @@ Fvector CAI_Rat::calc_position()
     {
         if (tOffset.y > 0.01f)
         {
-            if (fSafeDot > .95f)
+            if (fSafeDot > rules.straight_from)
                 m_fDHeading = 0.f;
-            else if (fSafeDot > 0.75f)
-                m_fDHeading = .10f;
-            m_fDHeading = (m_fDHeading * 9.0f + fDot) * 0.1f;
+            else if (fSafeDot > rules.nearly_from)
+                m_fDHeading = rules.least_turn;
+            m_fDHeading = (m_fDHeading * rules.turn_kept + fDot) * rules.turn_share;
         }
         else if (tOffset.y < 0.01f)
         {
-            if (fSafeDot > .95f)
+            if (fSafeDot > rules.straight_from)
                 m_fDHeading = 0.f;
-            else if (fSafeDot > 0.75f)
-                m_fDHeading = -.10f;
-            m_fDHeading = (m_fDHeading * 9.0f - fDot) * 0.1f;
+            else if (fSafeDot > rules.nearly_from)
+                m_fDHeading = -rules.least_turn;
+            m_fDHeading = (m_fDHeading * rules.turn_kept - fDot) * rules.turn_share;
         }
     }
     else
     {
         if (tOffset.y > 0.01f)
-            m_fDHeading = (m_fDHeading * 9.0f + fDot) * 0.1f;
+            m_fDHeading = (m_fDHeading * rules.turn_kept + fDot) * rules.turn_share;
         else if (tOffset.y < 0.01f)
-            m_fDHeading = (m_fDHeading * 9.0f - fDot) * 0.1f;
+            m_fDHeading = (m_fDHeading * rules.turn_kept - fDot) * rules.turn_share;
     }
 
     m_tHPB.x += m_fDHeading;
@@ -329,7 +370,7 @@ void CAI_Rat::move(bool bCanAdjustSpeed, bool bStraightForward)
     if (bCanAdjustSpeed)
         select_speed();
 
-    if ((angle_difference(movement().m_body.target.yaw, movement().m_body.current.yaw) > PI_DIV_6))
+    if (angle_difference(movement().m_body.target.yaw, movement().m_body.current.yaw) > deg2rad(g_rat->faces_within))
     {
         make_turn();
         return;
@@ -367,7 +408,7 @@ void CAI_Rat::move(bool bCanAdjustSpeed, bool bStraightForward)
     if (m_bNoWay &&
         (!m_turning || (angle_difference(movement().m_body.target.yaw, movement().m_body.current.yaw) < EPS_L)))
     {
-        if ((Device.dwTimeGlobal - m_previous_query_time > TIME_TO_RETURN) || (!m_previous_query_time))
+        if ((Device.dwTimeGlobal - m_previous_query_time > g_rat->turns_back_every) || (!m_previous_query_time))
         {
             movement().m_body.target.yaw = movement().m_body.current.yaw + PI;
             movement().m_body.target.yaw = angle_normalize(movement().m_body.target.yaw);
@@ -375,7 +416,7 @@ void CAI_Rat::move(bool bCanAdjustSpeed, bool bStraightForward)
             tTemp.setHP(-movement().m_body.target.yaw, -movement().m_body.target.pitch);
             if (m_bStraightForward)
             {
-                tTemp.mul(100.f);
+                tTemp.mul(g_rat_running->turns_back_to);
             }
 
             if (!m_walk_on_way)
@@ -413,7 +454,8 @@ void CAI_Rat::select_next_home_position()
                 {
                     m_current_graph_point = m_next_graph_point;
                     m_next_graph_point = (*i).vertex_id();
-                    m_time_to_change_graph_point = Device.dwTimeGlobal + Random.randI(60000) + 60000;
+                    m_time_to_change_graph_point =
+                        Device.dwTimeGlobal + Random.randI(g_rat->stays_at_point.x, g_rat->stays_at_point.y);
                     return;
                 }
         }
@@ -433,7 +475,8 @@ void CAI_Rat::select_next_home_position()
                     {
                         m_current_graph_point = m_next_graph_point;
                         m_next_graph_point = (*i).vertex_id();
-                        m_time_to_change_graph_point = Device.dwTimeGlobal + Random.randI(60000) + 60000;
+                        m_time_to_change_graph_point =
+                            Device.dwTimeGlobal + Random.randI(g_rat->stays_at_point.x, g_rat->stays_at_point.y);
                         return;
                     }
                     ++iBranches;
@@ -445,7 +488,7 @@ void CAI_Rat::select_next_home_position()
 bool CAI_Rat::can_stand_in_position()
 {
     xr_vector<IGameObject*> tpNearestList;
-    Level().ObjectSpace.GetNearest(tpNearestList, Position(), 0.2f, this);
+    Level().ObjectSpace.GetNearest(tpNearestList, Position(), g_rat_running->room, this);
     if (tpNearestList.empty())
         return (true);
 
@@ -523,7 +566,8 @@ Fvector CAI_Rat::get_next_target_point()
 
     const CPatrolPath::CVertex* vertex = m_path->vertex(m_current_way_point);
 
-    if (Position().distance_to(ai().level_graph().vertex_position(vertex->data().level_vertex_id())) < 1.5f)
+    if (Position().distance_to(ai().level_graph().vertex_position(vertex->data().level_vertex_id())) <
+        g_rat_running->way_point_within)
     {
         if (CMonsterSquad* squad = monster_squad().get_squad(this))
             squad->SetLeader(this);

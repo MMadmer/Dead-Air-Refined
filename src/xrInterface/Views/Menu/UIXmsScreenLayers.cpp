@@ -9,11 +9,21 @@
 #include "xrLocalization/Languages.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrCore/DiskFiles.h"
+#include "xrCore/Tuning.h"
 #include "xrUICore/ui_defs.h"
 
 namespace
 {
 u32 s_serial = 0;
+
+// configs\engine\screen_layers.ltx
+struct ScreenLayers
+{
+    shared_str picture;
+
+    void Read(const Tuning::Section& in) { in(picture, "picture"); }
+};
+const Tuning::Table<ScreenLayers> g_screen_layers{"engine_screen_layers"};
 
 bool read_text(const xr_string& path, xr_string& out) { return ReadDiskFile(path.c_str(), out) == DiskRead::Done; }
 } // namespace
@@ -120,7 +130,7 @@ void CUIXmsScreenLayers::AddLayer(const XMS::Module& module, const XMS::ScreenLa
         break;
     }
     case Layer::Shader:
-        st->InitTextureEx(layer.base.empty() ? "ui" DELIMITER "ui_common" : layer.base.c_str(), layer.name.c_str());
+        st->InitTextureEx(layer.base.empty() ? g_screen_layers->picture.c_str() : layer.base.c_str(), layer.name.c_str());
         break;
     case Layer::Page:
         if (!AddPage(module, layer, st, place))

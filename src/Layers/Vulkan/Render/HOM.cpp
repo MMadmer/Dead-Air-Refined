@@ -7,6 +7,7 @@
 #include "HOM.h"
 #include "xrEngine/GameFont.h"
 #include "xrCore/_fbox2.h"
+#include "xrCore/Tuning.h"
 
 #include <xmmintrin.h>
 
@@ -186,6 +187,14 @@ BOOL CHOM::visible(const Fbox3& B) const
     return visible_box(B);
 }
 
+struct LevelOcclusion
+{
+    Ivector2 seen;
+
+    void Read(const Tuning::Section& in) { in(seen, "seen", 1, 100000); }
+};
+static const Tuning::Table<LevelOcclusion> g_occlusion{"engine_occlusion"};
+
 // What was seen is seen for some frames more; what was hidden is asked about again in the next one.
 BOOL CHOM::visible(const Fbox& box, u32& next_test) const
 {
@@ -193,7 +202,7 @@ BOOL CHOM::visible(const Fbox& box, u32& next_test) const
         return TRUE;
 
     const BOOL result = visible_box(box);
-    next_test = Device.dwFrame + (result ? ::Random.randI(5 * 2, 5 * 5) : 1);
+    next_test = Device.dwFrame + (result ? ::Random.randI(g_occlusion->seen.x, g_occlusion->seen.y) : 1);
     return result;
 }
 

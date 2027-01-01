@@ -4,6 +4,7 @@
 // The debug menu's side of the game: what dead_air_x64_debug_menu.script lists and does (docs/dead-air/DEBUG_MENU.md).
 
 #include "StdAfx.h"
+#include "interface/sources/SourceData.h"
 #include "interface/sources/Sources.h"
 
 #include "base/character_definitions.h"
@@ -18,6 +19,13 @@ namespace
 using luabind::object;
 
 constexpr pcstr debug_script = "dead_air_x64_debug_menu";
+
+struct DebugMenu
+{
+    int count_most;
+    void Read(const Tuning::Section& in) { in(count_most, "count_most", 1); }
+};
+const Tuning::Table<DebugMenu> g_debug_menu{"engine_debug_menu"};
 
 bool is_of(const object& value, int type) { return value.is_valid() && luabind::type(value) == type; }
 
@@ -149,8 +157,8 @@ std::optional<ui::DebugCard::Place> place_at(const object& table)
     if (!description.section_exist("level_map"))
         return std::nullopt;
     ui::DebugCard::Place place;
-    place.texture = description.read_if_exists<pcstr>("level_map", "texture", "ui\\ui_nomap2");
-    Fvector4 bounds = description.read_if_exists<Fvector4>("level_map", "bound_rect", {-10000.f, -10000.f, 10000.f, 10000.f});
+    place.texture = description.read_if_exists<pcstr>("level_map", "texture", g_level_picture->texture.c_str());
+    Fvector4 bounds = description.read_if_exists<Fvector4>("level_map", "bound_rect", g_level_picture->bounds);
     description.read_if_exists(bounds, level.c_str(), "bound_rect");
     place.texture = description.read_if_exists<pcstr>(level.c_str(), "texture", place.texture.c_str());
     place.bounds.set(bounds.x, bounds.y, bounds.z, bounds.w);
@@ -234,7 +242,7 @@ ui::DebugCard debug_card(const xr_string& tab, const xr_string& key)
     {
         card.counts = true;
         card.count_min = integer_at(count, "min", 1);
-        card.count_max = std::max(integer_at(count, "max", 100), card.count_min);
+        card.count_max = std::max(integer_at(count, "max", g_debug_menu->count_most), card.count_min);
         card.count_default = std::clamp(integer_at(count, "default", 1), card.count_min, card.count_max);
         card.count_reset = integer_at(count, "reset", 0) != 0;
         card.count_step = integer_at(count, "step", 0);

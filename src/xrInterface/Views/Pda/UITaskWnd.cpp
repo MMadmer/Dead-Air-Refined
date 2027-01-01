@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Pda/UITaskWnd.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrInterface/Views/Pda/UIMapFilters.h"
@@ -20,7 +21,20 @@
 namespace
 {
 constexpr pcstr PDA_TASK_XML = "pda_tasks.xml";
-}
+
+struct FollowedTaskData
+{
+    u32 hint_wait;
+    float step_gap, name_most;
+    void Read(const Tuning::Section& in)
+    {
+        in(hint_wait, "hint_wait");
+        in(step_gap, "step_gap");
+        in(name_most, "name_most");
+    }
+};
+const Tuning::Table<FollowedTaskData> g_followed_task{"engine_pda_followed_task"};
+} // namespace
 
 // ---- the followed task
 void CUITaskItem::Init(CUIXml& xml, const pcstr path)
@@ -31,7 +45,7 @@ void CUITaskItem::Init(CUIXml& xml, const pcstr path)
         return node;
     };
     CUIXmlInit::InitWindow(xml, path, 0, this);
-    m_hint_wait = u32(xml.ReadAttribInt(path, 0, "hint_wt", 500));
+    m_hint_wait = u32(xml.ReadAttribInt(path, 0, "hint_wt", int(g_followed_task->hint_wait)));
     m_icon = UIHelper::CreateStatic(xml, of("t_icon"), this, false);
     m_icon_over = UIHelper::CreateStatic(xml, of("t_icon_over"), this, false);
     m_caption = UIHelper::CreateStatic(xml, of("t_caption"), this);
@@ -41,7 +55,7 @@ void CUITaskItem::Init(CUIXml& xml, const pcstr path)
     if (!m_step)
         return;
     m_step->SetEllipsis(true);
-    m_step_gap = xml.ReadAttribFlt(of("t_step"), 0, "gap", 12.f);
+    m_step_gap = xml.ReadAttribFlt(of("t_step"), 0, "gap", g_followed_task->step_gap);
     m_sign = pda::make_shape(xml, of("t_sign"), this);
 }
 
@@ -70,7 +84,7 @@ void CUITaskItem::ShowTask(const ui::TaskView* const task)
         return;
     // The step stands after the name, whatever its length.
     m_caption->AdjustWidthToText();
-    m_caption->SetWidth(std::min(m_caption->GetWidth(), m_caption_width * 0.6f));
+    m_caption->SetWidth(std::min(m_caption->GetWidth(), m_caption_width * g_followed_task->name_most));
     float x = m_caption->GetWndPos().x + m_caption->GetWidth() + m_step_gap;
     if (m_sign)
     {
@@ -186,7 +200,7 @@ bool CUITaskWnd::Init()
     };
     m_list->to_map = [this](const shared_str& task, const u16 step) { GoTo(task, step); };
     m_list->mark = [this](const shared_str& task, const u16 step, const bool shown) {
-        if (IsSecondaryTasksEnabled())
+        if (ui::tasks().shown->secondary_tasks)
             ui::tasks().mark(task, step, shown);
         ui::tasks().Expire();
     };
@@ -205,6 +219,8 @@ bool CUITaskWnd::Init()
     m_legend->Show(false);
 
     m_binder.Watch(ui::tasks().tasks, [this] { ShowTasks(); });
+    if (m_filters)
+        m_binder.Bind(ui::tasks().shown, m_filters, &CUIMapFilters::Tick);
     return true;
 }
 
@@ -242,26 +258,9 @@ xr_vector<SInputRow> CUITaskWnd::Inputs()
     };
 }
 
-void CUITaskWnd::ReloadTaskInfo()
-{
-    ui::tasks().show_marks(
-        {IsTreasuresEnabled(), IsPrimaryObjectsEnabled(), IsSecondaryTasksEnabled(), IsQuestNpcsEnabled()});
-    ui::tasks().Expire();
-}
-
 void CUITaskWnd::ShowTasks()
 {
     const auto& tasks = ui::tasks().tasks;
-    // A new task brings marks of its own, and so does its next step.
-    xr_vector<std::pair<shared_str, u16>> steps;
-    for (const auto& row : tasks.Rows())
-    {
-        const auto now = std::ranges::find(row.value.steps, ui::StepState::Current, &ui::StepView::state);
-        steps.emplace_back(row.value.id, now != row.value.steps.end() ? now->id : u16(0));
-    }
-    if (std::exchange(m_steps, steps) != steps)
-        ReloadTaskInfo();
-
     const ui::TaskView* story = nullptr;
     const ui::TaskView* side = nullptr;
     for (const auto& row : tasks.Rows())
@@ -316,7 +315,7 @@ void CUITaskWnd::ShowIndex(const ui::TaskView* const followed)
 void CUITaskWnd::GoTo(const shared_str& id, const u16 step)
 {
     const ui::TaskView* const task = ui::tasks().tasks.Find(id);
-    if (!task || (!task->story && !IsSecondaryTasksEnabled()))
+    if (!task || (!task->story && !ui::tasks().shown->secondary_tasks))
         return;
     if (const std::optional<ui::MapPlace> place = ui::tasks().find(id, step))
         m_map->SetTargetMap(place->level, place->at, true);
@@ -363,7 +362,7 @@ void CUITaskWnd::Show(const bool status)
     // The list stays as the player left it, only its keys go with the page.
     m_list->TakeKeys(status && m_list->IsShown());
     if (status)
-        ReloadTaskInfo();
+        ui::tasks().Expire();
 }
 
 void CUITaskWnd::Update()
@@ -398,7 +397,8 @@ void CUITaskWnd::SendMessage(CUIWindow* pWnd, const s16 msg, void* pData)
 {
     if (msg == PDA_TASK_RELOAD_FILTERS)
     {
-        ReloadTaskInfo();
+        ui::tasks().show_marks(m_filters->Chosen(ui::tasks().shown));
+        ui::tasks().Expire();
         return;
     }
     if (msg == WINDOW_KEYBOARD_CAPTURE_LOST && pWnd == this && (pData == m_filters || pData == m_list))
@@ -409,48 +409,4 @@ void CUITaskWnd::SendMessage(CUIWindow* pWnd, const s16 msg, void* pData)
     }
     inherited::SendMessage(pWnd, msg, pData);
     CUIWndCallback::OnEvent(pWnd, msg, pData);
-}
-
-bool CUITaskWnd::IsTreasuresEnabled() const
-{
-    return !m_filters || m_filters->IsFilterEnabled(CUIMapFilters::Treasures);
-}
-
-bool CUITaskWnd::IsQuestNpcsEnabled() const
-{
-    return !m_filters || m_filters->IsFilterEnabled(CUIMapFilters::QuestNpcs);
-}
-
-bool CUITaskWnd::IsSecondaryTasksEnabled() const
-{
-    return !m_filters || m_filters->IsFilterEnabled(CUIMapFilters::SecondaryTasks);
-}
-
-bool CUITaskWnd::IsPrimaryObjectsEnabled() const
-{
-    return !m_filters || m_filters->IsFilterEnabled(CUIMapFilters::PrimaryObjects);
-}
-
-void CUITaskWnd::TreasuresEnabled(const bool enable)
-{
-    if (m_filters)
-        m_filters->SetFilterEnabled(CUIMapFilters::Treasures, enable);
-}
-
-void CUITaskWnd::QuestNpcsEnabled(const bool enable)
-{
-    if (m_filters)
-        m_filters->SetFilterEnabled(CUIMapFilters::QuestNpcs, enable);
-}
-
-void CUITaskWnd::SecondaryTasksEnabled(const bool enable)
-{
-    if (m_filters)
-        m_filters->SetFilterEnabled(CUIMapFilters::SecondaryTasks, enable);
-}
-
-void CUITaskWnd::PrimaryObjectsEnabled(const bool enable)
-{
-    if (m_filters)
-        m_filters->SetFilterEnabled(CUIMapFilters::PrimaryObjects, enable);
 }

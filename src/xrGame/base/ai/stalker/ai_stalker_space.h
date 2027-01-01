@@ -8,7 +8,16 @@
 
 #pragma once
 
-#define MAX_HEAD_TURN_ANGLE (1.f * PI_DIV_4)
+#include "xrCore/Tuning.h"
+
+// configs\engine\stalker_head.ltx.
+struct StalkerHead
+{
+    float turn; // degrees
+
+    void Read(const Tuning::Section& in) { in(turn, "turn"); }
+};
+inline const Tuning::Table<StalkerHead> g_stalker_head{"engine_stalker_head"};
 
 namespace StalkerSpace
 {

@@ -7,8 +7,32 @@
 #include "SoundMix.h"
 #include "SoundStream.h"
 
+#include "xrCore/Tuning.h"
+
 class SoundCache;
 class SoundEffects;
+
+// configs\engine\sound_playing.ltx
+struct SoundVoicesData
+{
+    float fade;
+    double halfway;
+    float loudest, turn, step, foresight, range_settles;
+    float world_glide;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fade, "fade", .001f);
+        read_seconds(in, halfway, "halfway");
+        in(loudest, "loudest", 1.f);
+        in(turn, "turn");
+        in(step, "step");
+        in(foresight, "foresight", 0.f);
+        in(range_settles, "range_settles", .001f);
+        in(world_glide, "world_glide", .001f);
+    }
+};
+inline const Tuning::Table<SoundVoicesData> g_sound_voices{"engine_sound_voices"};
 
 // A voice: one source of OpenAL that plays one sound, from the decoded sample of a short one or from a stream. It
 // never begins or ends with a step in the wave: what is cut off fades out, what comes in halfway fades in. Of the
@@ -16,8 +40,6 @@ class SoundEffects;
 class SoundVoice final : Noncopyable
 {
 public:
-    static constexpr float FADE = .03f; // seconds
-
     // What is the same for every voice at the moment.
     struct Tick
     {
@@ -39,7 +61,7 @@ public:
     void start(const SoundVoiceState& state, ALint64SOFT due = 0);
     void tell(const SoundVoiceState& state) { m_state = state; }
     // Fades out and is free then; sounds on for a while before it does.
-    void leave(float seconds = FADE, float lag = 0.f);
+    void leave(float seconds = g_sound_voices->fade, float lag = 0.f);
     // Fades back in unless it is free already.
     void stay() { m_leaving = false; }
     // The sound is over for the game: what the device has not played of it yet is still heard.
@@ -62,7 +84,10 @@ public:
     [[nodiscard]] bool restless() const { return !m_sounding || (m_fade < 1.f && !m_paused); }
     [[nodiscard]] bool leaving() const { return m_leaving; }
     // How much of it there is still to be heard while it fades, 0 to 1. Two that cross are as loud together as either.
-    [[nodiscard]] float fade() const { return m_fade_time > FADE ? std::sin(m_fade * PI_DIV_2) : m_fade; }
+    [[nodiscard]] float fade() const
+    {
+        return m_fade_time > g_sound_voices->fade ? std::sin(m_fade * PI_DIV_2) : m_fade;
+    }
     // For how long the sound has stood still although the game believes it goes on, in seconds since its start.
     [[nodiscard]] float stood() const { return m_stood; }
     // The stream it plays from, none while it plays a sample.
@@ -80,7 +105,7 @@ private:
     double m_begins{};
     ALint64SOFT m_due{};
     float m_fade{ 1.f }; // how far it is in,
-    float m_fade_time{ FADE }; // of so many seconds
+    float m_fade_time{}; // of so many seconds
     float m_level{}; // what its rule makes of the recording; zero until that is known
     float m_range{ 1.f }; // what the dynamic range makes of it
     float m_lag{};

@@ -1,0 +1,10 @@
+; How a poltergeist no one has found yet goes about the one it plays with.
+
+[engine_poltergeist_hidden]
+detection_fly_around_distance = 15             ; metres of its ring about him, unless its section says it
+detection_fly_around_change_direction_time = 7 ; seconds it goes one way about him, unless its section says it
+directions = 12                                ; places of the ring looked at
+ring_step = 0.1                                ; of the ring, by which it shrinks where there is no way, and grows where there is
+ring_least = 0.1                               ; of the ring at least
+way_end = 3                                    ; metres to the end of its way, where it stops
+rebuild = 200                                  ; milliseconds between two ways it looks for

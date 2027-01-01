@@ -2,8 +2,26 @@
 #include "xrUICore/Static/UIShapeStyle.h"
 #include "UICustomEdit.h"
 #include "Lines/UILines.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/line_edit_control.h"
 #include "xrEngine/xr_input.h"
+
+namespace
+{
+struct EditField
+{
+    float wheel_lines, cursor_down;
+    shared_str cursor;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(wheel_lines, "wheel_lines");
+        in(cursor_down, "cursor_down");
+        in(cursor, "cursor");
+    }
+};
+const Tuning::Table<EditField> g_edit_field{"engine_edit_field"};
+} // namespace
 
 // XXX: replace u32 and int with size_t
 
@@ -149,7 +167,7 @@ bool CUICustomEdit::OnMouseAction(float x, float y, EUIMessages mouse_action)
     {
         float line = TextItemControl()->m_pFont->CurrentHeight_();
         UI().ClientToScreenScaledHeight(line);
-        m_scroll += (mouse_action == WINDOW_MOUSE_WHEEL_DOWN ? 3.f : -3.f) * line;
+        m_scroll += (mouse_action == WINDOW_MOUSE_WHEEL_DOWN ? g_edit_field->wheel_lines : -g_edit_field->wheel_lines) * line;
         Stale();
         return true;
     }
@@ -339,12 +357,12 @@ void CUICustomEdit::Draw()
     if (m_bInputFocus) // draw cursor here
     {
         out.x = pos.x + 0.0f + TextItemControl()->GetTextOffset().x + TextItemControl()->GetIndentByAlign();
-        out.y = pos.y + 2.0f + TextItemControl()->GetTextOffset().y + TextItemControl()->GetVIndentByAlign();
+        out.y = pos.y + g_edit_field->cursor_down + TextItemControl()->GetTextOffset().y + TextItemControl()->GetVIndentByAlign();
         UI().ClientToScreenScaled(out);
 
         out.x += m_dx_cur; // cursor_str
 
-        font->Out(out.x, out.y, "_");
+        font->Out(out.x, out.y, "%s", g_edit_field->cursor.c_str());
     }
     font->OnRender();
 }

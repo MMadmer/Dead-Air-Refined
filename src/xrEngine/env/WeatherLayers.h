@@ -20,7 +20,7 @@ namespace env
 class WeatherLayers
 {
 public:
-    static constexpr size_t most = 16;
+    static size_t Most(); // layers at once
 
     // A colour takes the place of the weather's, a tint is a factor of it: the night stays a night under it.
     enum Key : u8

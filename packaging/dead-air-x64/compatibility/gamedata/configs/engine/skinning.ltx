@@ -1,0 +1,21 @@
+; The skinning of a mutant, when its carcass is opened and when parts are cut out of it. The hands, their knives, the sound
+; and the length of the scene are in items\items\items_anm_harvest.ltx, the particles of the blood in
+; items\items\animations_settings.ltx.
+
+[engine_skinning]
+knife = wpn_knife5                      ; the knife in the hands when there is none to go by
+done_sound = interface\item_usage\harvest_use_success ; the parts have been cut out
+camera = itemuse_anm_effects\harvest_skin_use.anm, itemuse_anm_effects\test.anm ; movements of the camera, all at once
+look_bone = bip01_spine1                ; where the player looks
+look_height = 0.8                       ; metres above that bone
+blood_moments = 1, 1.6, 2.1, 2.2        ; seconds from the start: the blood of a cut
+blood_bones = bip01_spine1, bip01_spine2, bip01_spine, bip01_pelvis, bip01_head ; one of them for each cut
+blood_height = 0.1                      ; metres above that bone
+scene = item_ea_harv_wpn_knife          ; its sound and its length; with _hud after it, the hands of a knife that has none of its own
+knife_scenes = item_ea_harv_            ; the hands of a knife: this, the section of the knife, _hud
+device_back_after = 0.5                 ; seconds after the end of the scene the device returns to the left hand
+
+; What the player may ask for instead: the scene ends at once, the carcass stays as it was, and the press does what it
+; does. Names of actions, as the scripts have them (key_bindings).
+cut_short_by = kFWD, kBACK, kL_STRAFE, kR_STRAFE, kMOVE_AROUND, kL_LOOKOUT, kR_LOOKOUT, kJUMP, kCROUCH, kCROUCH_TOGGLE, kACCEL, kSPRINT_TOGGLE, kWPN_1, kWPN_2, kWPN_3, kWPN_4, kWPN_5, kWPN_6, kWPN_7, kWPN_8, kWPN_NEXT, kWEAPON_WHEEL, kNEXT_SLOT, kPREV_SLOT, kWPN_FIRE, kWPN_ZOOM, kWPN_RELOAD, kKICK, kDETECTOR, kQUICK_USE_1, kQUICK_USE_2, kQUICK_USE_3, kQUICK_USE_4, kUSE_BANDAGE, kUSE_MEDKIT, kINVENTORY, kQUIT
+heeds_after = 0.3                       ; seconds from the start: the second click in the window of the parts ends nothing

@@ -13,8 +13,10 @@
 #include "xrCore/xrCore.h"
 #include "xrCore/Platform/File.h"
 #include "xrCore/Platform/Thread.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/Threading/OwnThread.h"
 #include "xrEngine/Engine.h"
+#include "xrEngine/Load/LoadingBar.h"
 #include "xrEngine/da_loading_presenter.h"
 #include "xrEngine/da_watchdog.h"
 #include "xrEngine/da_media.h"
@@ -47,7 +49,22 @@ using impl::ResultText;
 
 // The format a frame is drawn in: what the window is shown (Platform::LoadingWindow).
 constexpr VkFormat kFrameFormat = VK_FORMAT_B8G8R8A8_UNORM;
-constexpr auto kFramePeriod = std::chrono::microseconds(16'667);
+
+// configs\engine\loading_screen.ltx
+struct LoadingFrames
+{
+    float rate;
+    u32 slow, saved_every;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(rate, "rate", 1.f);
+        in(slow, "slow");
+        in(saved_every, "saved_every");
+    }
+    std::chrono::microseconds period() const { return std::chrono::microseconds(std::lround(1e6f / rate)); }
+};
+const Tuning::Table<LoadingFrames> g_loading_frames{"engine_loading_frames"};
 
 // ---- the device's own shaders --------------------------------------------------------------------------------
 
@@ -883,7 +900,7 @@ private:
     bool m_cursorTold{};
     // what the frames took, from the first command to the window, in microseconds
     u64 m_spent{};
-    // loading_screen_capture: frames of its own saved four times a second, for the QA of what the game cannot
+    // loading_screen_capture: frames of its own saved while it draws, for the QA of what the game cannot
     // capture (its r__capture takes its own frames)
     u32 m_captured{}, m_capturedAt{};
 
@@ -1586,7 +1603,7 @@ private:
             }
             // the constants the game gives the interface's shaders (da_media.h)
             const float seconds = float(time % 3600000) * 0.001f;
-            p->set("xms_ui_time", { seconds, float(time - m_opened) * 0.001f, 1.f / 60.f, 0.f });
+            p->set("xms_ui_time", { seconds, float(time - m_opened) * 0.001f, 1.f / g_loading_frames->rate, 0.f });
             p->set("xms_ui_rect", rect);
             p->set("xms_ui_uv", layer.uv);
             p->set("xms_ui_cursor", { 0.f, 0.f, 0.f, 0.f });
@@ -1612,7 +1629,7 @@ private:
             switch (layer.orient)
             {
             case 1: cut.set(0, bh - len, bw, bh); break;
-            case 2: cut.set(bw - len * 1.01f, 0, bw, bh); break;
+            case 2: cut.set(bw - len * g_loading_bar->back_over, 0, bw, bh); break;
             case 3: cut.set(0, 0, bw, len); break;
             case 4: cut.set(bw / 2.f - len, 0, bw / 2.f + len, bh); break;
             case 5: cut.set(0, bh / 2.f - len, bw, bh / 2.f + len); break;
@@ -1667,7 +1684,7 @@ private:
 
     bool capture_due(u32 time) const
     {
-        return psLoadingScreenCapture && captureDir[0] && (!m_captured || time - m_capturedAt >= 250);
+        return psLoadingScreenCapture && captureDir[0] && (!m_captured || time - m_capturedAt >= g_loading_frames->saved_every);
     }
 
     // uncompressed 32-bit TGA, top row first
@@ -1705,14 +1722,14 @@ private:
     void render(u32 time)
     {
         const auto began = std::chrono::steady_clock::now();
-        m_nextFrame = std::max(m_nextFrame + kFramePeriod, began);
+        m_nextFrame = std::max(m_nextFrame + g_loading_frames->period(), began);
         Frame& f = m_frame;
         m_gpu.collect(false);
 
-        // progress eases after each step: half the way in about a tenth of a second
-        const float dt = std::min(float(time - m_easedAt) * 0.001f, 0.25f);
+        // the progress comes in steps, and what shows it eases after them
+        const float dt = std::min(float(time - m_easedAt) * 0.001f, g_loading_bar->step);
         m_easedAt = time;
-        m_eased += (progress.load(std::memory_order_relaxed) - m_eased) * (1.f - std::exp(-dt * 7.f));
+        m_eased += (progress.load(std::memory_order_relaxed) - m_eased) * (1.f - std::exp(-dt * g_loading_bar->ease));
 
         vk().vkResetFences(m_gpu.device, 1, &f.fence);
         m_gpu.resetCommandBuffer(f.cmd, 0);
@@ -1807,7 +1824,7 @@ private:
         if (m_frameCount++)
         {
             m_longest = std::max(m_longest, time - m_lastFrame);
-            m_slow += time - m_lastFrame > 50;
+            m_slow += time - m_lastFrame > g_loading_frames->slow;
         }
         else
             m_firstFrame = time - m_opened;
@@ -1901,8 +1918,8 @@ private:
                 m_shown = false;
                 hide_window();
                 Msg("* [loading] its own thread drew %u frame(s), the first %u ms after it was asked for; the longest wait "
-                    "between two %u ms, %u over 50 ms; a frame took %.1f ms", m_frameCount, m_firstFrame, m_longest, m_slow,
-                    double(m_spent) / 1000.0 / std::max(m_frameCount, 1u));
+                    "between two %u ms, %u over %u ms; a frame took %.1f ms", m_frameCount, m_firstFrame, m_longest, m_slow,
+                    g_loading_frames->slow, double(m_spent) / 1000.0 / std::max(m_frameCount, 1u));
                 clear_layers();
                 m_scene.clear();
                 m_gpu.idle();

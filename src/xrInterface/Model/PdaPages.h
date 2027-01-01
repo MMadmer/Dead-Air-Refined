@@ -47,10 +47,12 @@ struct TaskView
     bool operator==(const TaskView&) const = default;
 };
 
-// Which marks the maps show, by the filters of the page of tasks.
+// Which kinds of marks the maps show.
 struct MarksShown
 {
     bool treasures{true}, primary_objects{true}, secondary_tasks{true}, quest_people{true};
+
+    bool operator==(const MarksShown&) const = default;
 };
 
 class Tasks final : public Model
@@ -58,6 +60,7 @@ class Tasks final : public Model
 public:
     // Those in progress, the weightiest first.
     List<TaskView> tasks{*this};
+    Field<MarksShown> shown{*this};
 
     // The task and its step; 0: the task itself.
     Command<const shared_str&, u16> follow;
@@ -142,8 +145,8 @@ class FactionWar final : public Model
 {
 public:
     Field<FactionStanding> our{*this}, enemy{*this};
-    Field<int> members_most{*this, 100};
-    Field<float> resource_most{*this, 100.f}, power_most{*this, 100.f};
+    Field<int> members_most{*this, 1};
+    Field<float> resource_most{*this, 1.f}, power_most{*this, 1.f};
 };
 FactionWar& faction_war();
 

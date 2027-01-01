@@ -4,11 +4,10 @@
 // The automatic levels of detail of the models drawn whole (docs/dead-air/CLUSTERS.md, "Automatic levels of detail"):
 // a skinned or rigid model mesh that ships without its own (a progressive mesh has its sliding windows) gets a chain
 // the production way - each level reduced from the full one, not from the last, to a half, a quarter and an eighth of its
-// triangles by the quadric reducer (da_mesh_simplify.h: the reducer's weights, a normal 16, a tangent frame 0.1, a texture
-// set 0.5 over its range, the border lines 512 times their length, the degree penalty 100), the bones' regions kept apart
+// triangles by the quadric reducer (da_mesh_simplify.h; its weights: configs\engine\model_levels.ltx), the bones' regions kept apart
 // - and its screen sizes from each level's deviation (the size at which the deviation is the pixel error's share of a
 // 1920 x 1080 view of 90 degrees). A model takes the coarsest level whose size its own still reaches; a change crosses
-// over a dithered half second in the G-buffer (the two levels' pixels complementary), the shadow maps take the camera's
+// over a dithered moment in the G-buffer (the two levels' pixels complementary), the shadow maps take the camera's
 // level. Built on the loaders' threads after the model loads and kept in the store of cooked data; only the indices are
 // new (every level reuses the model's vertices, bones and weights).
 #pragma once
@@ -29,9 +28,10 @@ struct DaAutoLodSource
     const u16* indices{};
     u32 index_count{};
     float radius{};
-    // Each of half the triangles of the one before it, the whole one among them. Past the fourth the bones' regions are no
-    // longer kept apart: such a level is for a model of a few pixels.
-    u32 levels{4};
+    // Each of half the triangles of the one before it, the whole one among them; 0: as many as a model drawn by itself has
+    // (configs\engine\model_levels.ltx). Past those the bones' regions are no longer kept apart: such a level is for a model
+    // of a few pixels.
+    u32 levels{};
 };
 
 // A new chain for the mesh (one reference, the caller's), or nullptr for a mesh too small to reduce. From any thread.

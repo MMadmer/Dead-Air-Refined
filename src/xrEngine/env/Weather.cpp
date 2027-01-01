@@ -5,6 +5,7 @@
 
 #include "env/Weather.h"
 
+#include "env/EnvironmentFrame.h"
 #include "env/SunLight.h"
 #include "Render.h"
 #include "da_climate.h"
@@ -12,6 +13,7 @@
 #include "xr_efflensflare.h"
 
 #include "Common/LevelGameDef.h"
+#include "xrCore/Tuning.h"
 #include "xrXms/xms_level_things.h"
 
 float psVisDistance = 1.f;
@@ -22,8 +24,54 @@ float g_env_time_pin = -1.f;
 
 namespace
 {
-// The seconds a weather goes over into an effect, and out of it.
-constexpr float effect_transition = 5.f;
+struct WeatherMix
+{
+    float effect_comes, reflections, fog_begins, fog_ends;
+    void Read(const Tuning::Section& in)
+    {
+        in(effect_comes, "effect_comes", 0.f);
+        in(reflections, "reflections", 0.f);
+        in(fog_begins, "fog_begins", 0.f);
+        in(fog_ends, "fog_ends", 0.001f);
+    }
+};
+const Tuning::Table<WeatherMix> g_weather_mix{"engine_weather"};
+
+struct WeatherBefore
+{
+    float clock, far_plane, fog_distance;
+    void Read(const Tuning::Section& in)
+    {
+        in(clock, "clock", 0.f, DAY_LENGTH);
+        in(far_plane, "far_plane", 1.f);
+        in(fog_distance, "fog_distance", 1.f);
+    }
+};
+const Tuning::Table<WeatherBefore> g_weather_before{"engine_weather_before"};
+
+struct WeatherClock
+{
+    float factor, jump, follows;
+    void Read(const Tuning::Section& in)
+    {
+        in(factor, "factor", 0.f);
+        in(jump, "jump", 0.f);
+        in(follows, "follows", 0.f);
+    }
+};
+const Tuning::Table<WeatherClock> g_weather_clock{"engine_weather_clock"};
+
+struct WeatherStorm
+{
+    float front_reach, bolt_life, haze;
+    void Read(const Tuning::Section& in)
+    {
+        in(front_reach, "front_reach", 1.f);
+        in(bolt_life, "bolt_life", 0.f);
+        in(haze, "haze", 0.f, 0.999f);
+    }
+};
+const Tuning::Table<WeatherStorm> g_weather_storm{"engine_weather_storm"};
 
 // The angle's way from a to b is the shorter one: 350 degrees and 10 meet at 0, not at 180.
 float mix_angle(float a, float b, float f)
@@ -67,9 +115,25 @@ void forget(env::Weather::Set& set)
 
 // ---- The mix --------------------------------------------------------------------------------
 
+float env::FrontFrame::Reach() { return g_weather_storm->front_reach; }
+
+env::WeatherFrame env::NoWeather()
+{
+    WeatherFrame none;
+    none.clock = g_weather_before->clock;
+    none.far_plane = g_weather_before->far_plane;
+    none.fog_distance = g_weather_before->fog_distance;
+    none.fog_near = g_weather_mix->fog_begins * none.fog_distance;
+    none.fog_far = g_weather_mix->fog_ends * none.fog_distance;
+    return none;
+}
+
 CEnvDescriptorMixer::CEnvDescriptorMixer()
     : CEnvDescriptor("00:00:00")
 {
+    const env::WeatherFrame before = env::NoWeather();
+    fog_near = before.fog_near;
+    fog_far = before.fog_far;
     use_dynamic_sun_dir = pSettingsGrizzly->read_if_exists<bool>("environment", "dynamic_sun_dir", true);
 }
 
@@ -210,23 +274,24 @@ void CEnvDescriptorMixer::lerp(const env::Weather& weather, const CEnvDescriptor
 
 void CEnvDescriptorMixer::derive()
 {
-    fog_near = (1.0f - fog_density) * 0.85f * fog_distance;
-    fog_far = 0.99f * fog_distance;
+    const WeatherMix& law = *g_weather_mix;
+    fog_near = (1.0f - fog_density) * law.fog_begins * fog_distance;
+    fog_far = law.fog_ends * fog_distance;
 
     if (soc_style)
     {
         env_color =
         {
-            sky_color.x * 2 + EPS, sky_color.y * 2 + EPS,
-            sky_color.z * 2 + EPS, weight
+            sky_color.x * law.reflections + EPS, sky_color.y * law.reflections + EPS,
+            sky_color.z * law.reflections + EPS, weight
         };
     }
     else
     {
         env_color =
         {
-            hemi_color.x * 2 + EPS, hemi_color.y * 2 + EPS,
-            hemi_color.z * 2 + EPS, weight
+            hemi_color.x * law.reflections + EPS, hemi_color.y * law.reflections + EPS,
+            hemi_color.z * law.reflections + EPS, weight
         };
     }
 }
@@ -235,8 +300,9 @@ namespace env
 {
 // ---- The configs ----------------------------------------------------------------------------
 
-Weather::Weather()
+Weather::Weather() : m_factor(g_weather_clock->factor)
 {
+    forget_frames(); // what they say until the first weather is published
     const auto open = [](pcstr name) -> CInifile*
     {
         string_path path;
@@ -275,6 +341,8 @@ void Weather::Unload()
     ambients.clear();
     m_keys = nullptr;
     m_name = nullptr;
+    m_laid_name = nullptr;
+    m_climate_cycle = nullptr;
     m_flares = nullptr;
     m_bolts = nullptr;
 }
@@ -613,7 +681,12 @@ float Weather::Normalize(float time)
     return time < 0.f ? time + DAY_LENGTH : time;
 }
 
-void Weather::Skip(float seconds) { m_clock = Normalize(m_clock + seconds); }
+void Weather::Skip(float seconds)
+{
+    m_clock = Normalize(m_clock + seconds);
+    if (EffectRules())
+        MoveEffect(0.f, seconds);
+}
 
 void Weather::SetClock(float level_time, float factor)
 {
@@ -623,20 +696,21 @@ void Weather::SetClock(float level_time, float factor)
 
     // The cycles' dawn and dusk land on the season's sunrise and sunset. An effect holds the offset, its keys are laid on
     // the clock it started on; after it, a jump of the season or the option switched, the offset eases over to the new one
-    // at six seconds of the sky a second.
+    // at so many seconds of the sky a second.
     const auto shorter = [](float v) { return v - DAY_LENGTH * std::floor(v / DAY_LENGTH + 0.5f); };
     const float target = shorter(da_sky_clock(level_time, da_season_day()) - level_time);
     const bool first = m_offset_at < 0.f;
     const float step = first ? DAY_LENGTH : std::abs(shorter(level_time - m_offset_at));
-    if (pinned || step > 600.f)
+    const float jump = g_weather_clock->jump;
+    if (pinned || step > jump)
     {
         // A load, a pinned clock, a sleep or a jump of the time: the sky of the new moment at once.
         m_offset = target;
-        m_jumped |= !first && step > 600.f;
+        m_jumped |= !first && step > jump;
     }
     else if (!EffectRules())
     {
-        const float most = 6.f * std::max(step, 1.f);
+        const float most = g_weather_clock->follows * std::max(step, 1.f);
         m_offset += clampr(shorter(target - m_offset), -most, most);
     }
     m_offset_at = level_time;
@@ -686,7 +760,7 @@ void Weather::Play(const shared_str& name, Keys& keys)
 void Weather::Reset()
 {
     if (std::exchange(m_effect, false))
-        if (const auto cycle = cycles.find(m_cycle_name); cycle != cycles.end())
+        if (const auto cycle = cycles.find(CycleName()); cycle != cycles.end())
             Play(cycle->first, cycle->second);
     now.env_ambient = nullptr;
     now.lens_flare = nullptr;
@@ -695,29 +769,51 @@ void Weather::Reset()
     m_cut = true;
 }
 
-void Weather::SetCycle(const shared_str& name, bool forced)
+Weather::Set::iterator Weather::FindCycle(const shared_str& name)
 {
     R_ASSERT2(name.size(), "Empty weather name");
     const auto it = cycles.find(name);
     if (it == cycles.end())
-    {
         Msg("! Invalid weather name: %s", name.c_str());
-        return;
-    }
-    R_ASSERT3(!it->second.empty(), "Weather cycle has no descriptors", name.c_str());
+    else
+        R_ASSERT3(!it->second.empty(), "Weather cycle has no descriptors", name.c_str());
+    return it;
+}
 
+void Weather::SetCycle(const shared_str& name, bool forced)
+{
+    const auto it = FindCycle(name);
+    if (it == cycles.end())
+        return;
     m_cycle_name = it->first;
+    if (m_laid_name.empty())
+        ShowCycle(it, forced);
+}
+
+void Weather::LayCycle(const shared_str& name)
+{
+    if (!xr_strcmp(name, m_laid_name))
+        return;
+    const auto it = FindCycle(name.size() ? name : m_cycle_name);
+    if (it == cycles.end())
+        return;
+    m_laid_name = name;
+    ShowCycle(it, true);
+}
+
+void Weather::ShowCycle(Set::iterator cycle, bool forced)
+{
     if (forced)
         Reset();
     if (!EffectRules())
     {
         // (An effect without keys goes on over the new cycle and stays the weather's name.)
-        const shared_str playing = m_effect ? m_name : it->first;
-        Play(playing, it->second);
+        const shared_str playing = m_effect ? m_name : cycle->first;
+        Play(playing, cycle->second);
     }
     if (forced)
     {
-        const auto [first, second] = Around(it->second, m_clock);
+        const auto [first, second] = Around(cycle->second, m_clock);
         Use(first, second);
     }
 }
@@ -743,7 +839,7 @@ bool Weather::PlayEffect(const shared_str& name)
 
     Keys& cycle = *m_keys;
     Keys& effect = it->second;
-    const float transition = effect_transition * m_factor;
+    const float transition = g_weather_mix->effect_comes * m_factor;
     m_timeline = &effect.timeline;
     if (effect.empty())
     {
@@ -806,21 +902,26 @@ bool Weather::PlayEffectFrom(const shared_str& name, float time_left)
         return true;
     }
 
-    for (CEnvDescriptor* key : *m_keys)
-        key->exec_time = Normalize(key->exec_time - m_effect_time + time_left);
-    std::sort(m_keys->begin(), m_keys->end(), earlier);
+    MoveEffect(m_effect_time, time_left);
     m_effect_time = time_left;
     const auto [first, second] = Around(*m_keys, m_clock);
     Use(first, second);
     return true;
 }
 
+void Weather::MoveEffect(float from, float to)
+{
+    for (CEnvDescriptor* key : *m_keys)
+        key->exec_time = Normalize(key->exec_time - from + to);
+    std::sort(m_keys->begin(), m_keys->end(), earlier);
+}
+
 void Weather::StopEffect()
 {
     if (!m_effect)
         return;
-    const auto cycle = cycles.find(m_cycle_name);
-    R_ASSERT3(cycle != cycles.end(), "Invalid weather cycle after weather effect", m_cycle_name.c_str());
+    const auto cycle = cycles.find(CycleName());
+    R_ASSERT3(cycle != cycles.end(), "Invalid weather cycle after weather effect", CycleName().c_str());
 
     const bool ruled = EffectRules();
     m_effect = false;
@@ -885,7 +986,7 @@ void Weather::Mix(const Fvector& eye)
 void Weather::Blow(const Timeline& storm, const Fvector& eye)
 {
     // It comes and goes with the seconds the weather goes over into the effect and back.
-    const float over = std::max(effect_transition * m_factor, EPS_L);
+    const float over = std::max(g_weather_mix->effect_comes * m_factor, EPS_L);
     const float share = clampr(std::min(m_effect_length + over - m_effect_time, m_effect_time) / over, 0.f, 1.f);
     const float time = StormTime(eye);
     const auto part = [&](Timeline::Track track) { return clampr(share * storm.Value(track, time), 0.f, 1.f); };
@@ -900,7 +1001,7 @@ void Weather::Blow(const Timeline& storm, const Fvector& eye)
         const float middle = 0.5f * float(places.size() - 1);
         for (size_t i = 0; i < places.size(); ++i)
         {
-            const float ahead = FrontFrame::reach * (float(i) / middle - 1.f);
+            const float ahead = FrontFrame::Reach() * (float(i) / middle - 1.f);
             const float there = StormTime(Fvector().set(eye.x + now.front.way.x * ahead, eye.y, eye.z + now.front.way.y * ahead));
             places[i] = clampr(share * storm.Value(track, there), 0.f, 1.f);
         }
@@ -922,10 +1023,10 @@ void Weather::Blow(const Timeline& storm, const Fvector& eye)
         // The weather says it by the seconds from one strike to the next.
         const float period = 60.f / now.front.strikes;
         now.bolt_period = now.bolt_period > EPS_L ? std::min(now.bolt_period, period) : period;
-        now.bolt_duration = std::max(now.bolt_duration, 0.25f);
+        now.bolt_duration = std::max(now.bolt_duration, g_weather_storm->bolt_life);
     }
 
-    const float view = 1.f - 0.95f * part(Timeline::haze);
+    const float view = 1.f - g_weather_storm->haze * part(Timeline::haze);
     now.fog_distance *= view;
     now.fog_near *= view;
     now.fog_far *= view;

@@ -1,0 +1,25 @@
+; A fight of companies beyond the reach where people come online: what the player hears and sees of it. A pair is the
+; least and the most of a roll.
+
+[engine_far_fight]
+farthest = 1100               ; metres to the player; the recordings of a far shot end there
+height = 1.4                  ; metres of the guns above the ground
+of_company = 4                ; people of a company whose weapons are heard at most
+shooters = 6                  ; in a round of the fight at most
+round = 4000, 20000           ; milliseconds: how short and how long the time of a round may be
+apart = 15, 30                ; metres of either side from the middle of the fight
+astray = 5                    ; metres of a gun from the place of its side, either way
+bursts = 1, 2                 ; of a gun in a round
+burst_rounds = 2, 4           ; in a burst of a weapon that fires bursts; any other fires one
+between_bursts = 1200, 4000   ; milliseconds, the most not included
+rounds_a_minute = 600         ; of a weapon whose section has no rpm
+fewest_rounds_a_minute = 30   ; a slower weapon is heard as if it fired so
+waiting = 64                  ; shots yet to come at most
+too_late = 500                ; milliseconds after its time a shot is left out
+
+; The flash of such a shot at night.
+[engine_far_fight_flash]
+night = 21, 5                 ; hours of the day it is seen from and until
+lasts = 60                    ; milliseconds
+range = 18                    ; metres it lights up
+color = 1, 0.72, 0.42         ; red, green, blue

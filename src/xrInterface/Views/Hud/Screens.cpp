@@ -86,7 +86,7 @@ void tell_hud()
     tip.object = 1;
     tip.text = words;
     tip.act = ui::HudAct::Search;
-    tip.drag = true;
+    tip.drag_key = SDL_SCANCODE_LSHIFT;
     hud.tip = tip;
     hud.aim = ui::HudAim{.relation = ui::HudRelation::Friend, .name = words, .metres = 12};
     hud.crosshair = ui::HudCrosshair{.shown = true, .spread = 0.01f, .length = 0.004f, .nearest = 0.004f, .farthest = 0.05f};

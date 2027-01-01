@@ -28,16 +28,20 @@
 --      off - so it goes down visor_worn, and without it the renderer neither steps nor draws the
 --      water, whether the rain or a dunk would have put it there.
 
-local wipe_section = "animation_clean_mask" -- the item the cleaning animation rides on
+local wipe_section = system_ini():r_string("engine_visor_cleaning", "item")
 local wipe_slot = 13
 -- When the hand actually reaches the glass, and how long the sweep takes, in seconds. Both belong
--- to the animation and so both live here rather than in the engine. The trigger below is the
--- moment the cleaning item becomes the ACTIVE item, not the moment it is created: the game has to
--- put away whatever was in the hands first, and firing on creation wiped the visor while the
--- player was still watching a rifle being holstered.
-local wipe_delay = 0.35
-local wipe_len = 0.55
-local back_after = 300 -- ms the wipe needs to give the hands back
+-- to the animation. The trigger below is the moment the cleaning item becomes the ACTIVE item, not
+-- the moment it is created: the game has to put away whatever was in the hands first, and firing on
+-- creation wiped the visor while the player was still watching a rifle being holstered.
+local wipe_delay = system_ini():r_float("engine_visor_cleaning", "begins")
+local wipe_len = system_ini():r_float("engine_visor_wipe", "lasts")
+local back_after = system_ini():r_float("engine_visor_cleaning", "hands_back")
+-- As text: a number of the settings has the precision of a float.
+local wet_from = tonumber(system_ini():r_string("engine_visor_rain", "wet_from"))
+local told_by = tonumber(system_ini():r_string("engine_visor_rain", "told_by"))
+local told_every = system_ini():r_float("engine_visor_rain", "told_every")
+local wet_for = system_ini():r_float("engine_visor_rain", "wet_for")
 
 local was_wiping = false
 local held_slot = 0 -- what was in the hands when the key went down
@@ -54,7 +58,7 @@ local function mask_worn()
         return false
     end
     if axr_main and axr_main.config
-        and axr_main.config:r_value("mm_options", "enable_mask_hud", 1, false) == false then
+        and axr_main.config:r_value("mm_options", "enable_mask_hud", 1) ~= true then
         return false
     end
     return dinamic_hud.ishud() and true or false
@@ -75,13 +79,13 @@ local function update()
         rate = level.get_rain_exposure() or 0
         if rate < 0 then rate = 0 elseif rate > 1 then rate = 1 end
     end
-    if rate < 0.2 then wet_since = nil elseif not wet_since then wet_since = time_global() end
+    if rate < wet_from then wet_since = nil elseif not wet_since then wet_since = time_global() end
 
-    -- Only when something has actually moved, and in any case once a second: the channels are
+    -- Only when something has actually moved, and in any case now and then: the channels are
     -- ours, but a value that is only ever pushed on change is one lost load screen away from
     -- being stale.
     local now = time_global()
-    if worn ~= pushed_worn or math.abs(rate - pushed) > 0.01 or (now - pushed_at) > 1000 then
+    if worn ~= pushed_worn or math.abs(rate - pushed) > told_by or (now - pushed_at) > told_every then
         pushed, pushed_worn, pushed_at = rate, worn, now
         get_console():execute(worn and "visor_worn 1" or "visor_worn 0")
         get_console():execute(string.format("visor_rate %.3f", rate))
@@ -121,7 +125,7 @@ end
 
 -- The facts of the lesson about the glass (configs/ui/ui_lessons.xml): drops have stood on it for a while, the hand wipes it.
 function is_glass_wet()
-    return wet_since ~= nil and time_global() - wet_since > 6000
+    return wet_since ~= nil and time_global() - wet_since > wet_for
 end
 
 function is_glass_wiped()

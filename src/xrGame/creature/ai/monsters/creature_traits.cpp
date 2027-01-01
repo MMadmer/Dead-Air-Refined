@@ -6,12 +6,27 @@
 #include "creature/ai/monsters/brains.h"
 #include "creature/ai/monsters/creature_part.h"
 #include "level/da_snow_profile.h"
+#include "xrCore/Tuning.h"
 #include "xrNet/Text.h"
 
 using namespace std::string_view_literals;
 
 namespace
 {
+// configs\engine\species.ltx: what a creature is of which its rows say nothing.
+struct Usual
+{
+    u32 remembers;
+    float repath;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(remembers, "remembers");
+        in(repath, "repath");
+    }
+};
+const Tuning::Table<Usual> g_usual{"engine_species"};
+
 struct Habit
 {
     std::string_view name;
@@ -35,7 +50,17 @@ constexpr Habit habits[] = {
 };
 
 constexpr std::string_view part_row = "part.";
+
+const CreatureParts::Kind* part_of(std::string_view name, xr_string& mistake)
+{
+    const CreatureParts::Kind* const part = CreatureParts::find(name);
+    if (!part)
+        mistake = RowText::sentence("there is no part \"", name, "\"");
+    return part;
+}
 } // namespace
+
+CreatureTraits::CreatureTraits() : remembers(g_usual->remembers), repath(g_usual->repath) {}
 
 RowText::Reading CreatureTraits::read(const RowText::Row& row, xr_string& mistake)
 {
@@ -48,6 +73,9 @@ RowText::Reading CreatureTraits::read(const RowText::Row& row, xr_string& mistak
 
     if (name.starts_with(part_row))
         return taken(read_part(name.substr(part_row.size()), words, mistake));
+
+    if (name == "made_of"sv)
+        return taken(read_made_of(words, mistake));
 
     if (name == "drive"sv)
         return taken(read_drives(words, mistake));
@@ -100,12 +128,9 @@ RowText::Reading CreatureTraits::read(const RowText::Row& row, xr_string& mistak
 
 bool CreatureTraits::read_part(std::string_view name, std::string_view words, xr_string& mistake)
 {
-    const CreatureParts::Kind* const part = CreatureParts::find(name);
+    const CreatureParts::Kind* const part = part_of(name, mistake);
     if (!part)
-    {
-        mistake = RowText::sentence("there is no part \"", name, "\"");
         return false;
-    }
 
     bool has;
     if (!RowText::switched(words, has, mistake))
@@ -113,6 +138,21 @@ bool CreatureTraits::read_part(std::string_view name, std::string_view words, xr
     std::erase(parts, part);
     if (has)
         parts.push_back(part);
+    return true;
+}
+
+bool CreatureTraits::read_made_of(std::string_view words, xr_string& mistake)
+{
+    xr_vector<const CreatureParts::Kind*> read;
+    while (!words.empty())
+    {
+        const CreatureParts::Kind* const part = part_of(RowText::next(words, ','), mistake);
+        if (!part)
+            return false;
+        if (std::ranges::find(read, part) == read.end())
+            read.push_back(part);
+    }
+    parts = std::move(read);
     return true;
 }
 

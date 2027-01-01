@@ -141,16 +141,26 @@ void describe_waiting()
     if (facts.empty() && !has_unsaid)
         return;
     facts.reserve(facts.size() + s_ledger.waiting.size());
+    xr_vector<u16> described; // as they are by now: what they have gained until then is in it
     for (life::Fact& fact : s_ledger.waiting)
     {
         auto* const squad = std::get_if<SquadHere>(&fact.what);
         auto* const person = std::get_if<PersonHere>(&fact.what);
         if (squad && is_unsaid(*squad) && !say(world, *squad))
             continue;
-        if (person && is_unsaid(*person) && !say(world, *person))
-            continue;
+        if (person && is_unsaid(*person))
+        {
+            if (!say(world, *person))
+                continue;
+            described.push_back(person->object);
+        }
         facts.push_back(std::move(fact));
     }
+    if (!described.empty())
+        std::erase_if(facts, [&described](const life::Fact& fact) {
+            const auto* const gained = std::get_if<life::fact::Gained>(&fact.what);
+            return gained && std::ranges::contains(described, gained->object);
+        });
     s_ledger.waiting = std::move(facts);
 }
 
@@ -171,11 +181,15 @@ life::Index vertex_of(const life::Map* const map, const u32 vertex)
     return map && vertex < map->vertices.size() ? life::Index(vertex) : life::none;
 }
 
-void tell_of_body(CSE_ALifeHumanAbstract& person)
+void tell_of_body(const CSE_ALifeHumanAbstract& person)
 {
-    CSE_ALifeTraderAbstract& self = person; // (a beast has a rank as well)
-    Tell(life::fact::Body{ person.ID, u8(std::clamp(int(std::ceil(person.get_health() * 100.f)), 1, 100)),
-        u16(std::clamp(self.Rank(), 0, 0xffff)), self.m_dwMoney });
+    Tell(life::fact::Body{ person.ID, u8(std::clamp(int(std::ceil(person.get_health() * 100.f)), 1, 100)) });
+}
+
+bool is_community(const int index)
+{
+    const auto& rules = LifeView::Now().rules;
+    return rules && index >= 0 && size_t(index) < rules->communities.size();
 }
 
 // Whether an emission is at work where the player is.
@@ -311,6 +325,32 @@ void Switched(CSE_ALifeDynamicObject& object, const bool online)
     else if (auto* const person = online ? nullptr : smart_cast<CSE_ALifeHumanAbstract*>(&object);
         person && person->m_group_id == no_object && person->g_Alive())
         tell_of_body(*person);
+}
+
+void Paid(const u16 object, const u32 had, const u32 has)
+{
+    const auto sum = [](const u32 money) { return s32(std::min<s64>(money, life::most_money)); };
+    if (const s32 money = sum(has) - sum(had); money && object)
+        Tell(life::fact::Gained{ .object = object, .money = money });
+}
+
+// As a person is described: a life has no rank below nothing.
+void Ranked(const u16 object, const int was, const int is)
+{
+    if (const s32 rank = std::clamp(is, 0, 0xffff) - std::clamp(was, 0, 0xffff); rank && object)
+        Tell(life::fact::Gained{ .object = object, .rank = rank });
+}
+
+void Joined(const u16 object, const int community)
+{
+    if (object && is_community(community))
+        Tell(life::fact::Community{ object, u8(community) });
+}
+
+void Related(const int from, const int to, const int relation)
+{
+    if (is_community(from) && is_community(to))
+        Tell(life::fact::Relations{ u8(from), u8(to), s16(std::clamp(relation, -32768, 32767)) });
 }
 
 void Moved(CSE_ALifeOnlineOfflineGroup& squad)

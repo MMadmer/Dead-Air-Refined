@@ -26,6 +26,18 @@
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects.h"
 #include "base/xrServer_Space.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct LauncherAim
+{
+    float aims_within; // metres
+
+    void Read(const Tuning::Section& in) { in(aims_within, "aims_within", 1.f); }
+};
+const Tuning::Table<LauncherAim> g_launcher_aim{"engine_rocket"};
+} // namespace
 
 CRocketLauncher::CRocketLauncher()
 {
@@ -123,9 +135,9 @@ void CRocketLauncher::LaunchRocket(const CGameObject& launcher, const combat::Li
 
 Fvector CRocketLauncher::LobbedDirection(const combat::Line& line) const
 {
-    constexpr float reach = 300.f;
     collide::rq_result target;
-    if (!Level().ObjectSpace.RayPick(line.position, line.direction, reach, collide::rqtStatic, target, nullptr))
+    if (!Level().ObjectSpace.RayPick(
+            line.position, line.direction, g_launcher_aim->aims_within, collide::rqtStatic, target, nullptr))
         return line.direction;
 
     Fvector ways[2];

@@ -14,6 +14,7 @@
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_point.h"
+#include "xrCore/Tuning.h"
 
 namespace LifeSeats
 {
@@ -119,6 +120,28 @@ const CPatrolPoint* first_point(const CPatrolPathStorage& ways, const xr_string&
     return way && !way->vertices().empty() ? &way->vertices().begin()->second->data() : nullptr;
 }
 
+// configs\engine\life_terrains.ltx
+struct SeatsTable
+{
+    u32 at_post, patrol, patrol_most, by_room, round_fire;
+    float from_fire, from_middle, ring;
+    Ivector2 edge_from;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(at_post, "at_post");
+        in(patrol, "patrol");
+        in(patrol_most, "patrol_most");
+        in(by_room, "by_room", 0, 1000);
+        in(round_fire, "round_fire", 1, 8);
+        in(from_fire, "from_fire");
+        in(from_middle, "from_middle");
+        in(ring, "ring");
+        in(edge_from, "edge_from", 1, 1000);
+    }
+};
+const Tuning::Table<SeatsTable> g_seats{"engine_life_seats"};
+
 // Directions around a spot, in fixed numbers: a map is the same on every system.
 constexpr float around[8][2]{
     {1.f, 0.f}, {-0.5f, 0.8660254f}, {-0.5f, -0.8660254f}, {0.5f, 0.8660254f}, {-1.f, 0.f}, {0.5f, -0.8660254f},
@@ -135,7 +158,7 @@ public:
     void read(xr_vector<life::Seat>& seats)
     {
         ways("_sleep_", "", SeatKind::Bed);
-        ways("_guard_", "_walk", SeatKind::Post, 2); // the man of the post and the one who comes with him
+        ways("_guard_", "_walk", SeatKind::Post, g_seats->at_post);
         ways("_camper_", "_walk", SeatKind::Post);
         ways("_sniper_", "_walk", SeatKind::Lookout);
         ways("_walker_", "_walk", SeatKind::Walk);
@@ -188,7 +211,6 @@ private:
     // The first point of a patrol says for how many men it is: "wp00|a=patrol|count=2".
     void patrols()
     {
-        constexpr u32 usual = 3, most = 16;
         for (u32 i = 1;; ++i)
         {
             const xr_string name = numbered(m_place.name, "_patrol_", i, "_walk");
@@ -197,7 +219,7 @@ private:
                 return;
             const pcstr words = point->name().c_str();
             const pcstr count = words ? strstr(words, "|count=") : nullptr;
-            const u32 men = count ? std::min(u32(std::max(atoi(count + 7), 0)), most) : usual;
+            const u32 men = count ? std::min(u32(std::max(atoi(count + 7), 0)), g_seats->patrol_most) : g_seats->patrol;
             ++m_group;
             for (u32 n = 0; n < men; ++n)
                 add(SeatKind::Walk, name, point->position(), point->level_vertex_id());
@@ -218,12 +240,11 @@ private:
     }
 
     // As many jobs as the scripts make for a fire and for the open ground (gulag_general).
-    [[nodiscard]] u32 loose_jobs() const { return m_place.room ? m_place.room * 3u : 1u; }
+    [[nodiscard]] u32 loose_jobs() const { return m_place.room ? m_place.room * g_seats->by_room : 1u; }
 
     void fires()
     {
-        constexpr u32 round_one = 6;
-        constexpr float metres = 1.6f;
+        const float metres = g_seats->from_fire;
         xr_vector<const Spot*> burning;
         for (u32 i = 1;; ++i)
         {
@@ -232,7 +253,7 @@ private:
                 break;
             burning.push_back(fire);
         }
-        const u32 count = std::min(loose_jobs(), u32(burning.size()) * round_one);
+        const u32 count = std::min(loose_jobs(), u32(burning.size()) * g_seats->round_fire);
         const u8 first = m_group;
         for (u32 i = 0; i < count; ++i)
         {
@@ -253,7 +274,7 @@ private:
         ++m_group;
         for (u32 i = 0; i < loose_jobs(); ++i)
         {
-            const float metres = 2.5f + 1.5f * float(i / 8);
+            const float metres = g_seats->from_middle + g_seats->ring * float(i / 8);
             Fvector position{m_place.x + around[i % 8][0] * metres, m_place.y, m_place.z + around[i % 8][1] * metres};
             add(SeatKind::Ground, numbered(m_place.name, "_point_", i + 1, ""), position, ground_node());
         }
@@ -362,7 +383,6 @@ private:
         return SeatKind(found - std::begin(seat_words));
     }
 
-    // The posts at the edge are those in the outer third of the place.
     void mark_edge()
     {
         const auto far_from_middle = [this](const life::Seat& seat) {
@@ -372,9 +392,11 @@ private:
         float farthest = 0;
         for (const life::Seat& seat : m_seats)
             farthest = std::max(farthest, far_from_middle(seat));
+        const float part = float(g_seats->edge_from.x * g_seats->edge_from.x),
+                    whole = float(g_seats->edge_from.y * g_seats->edge_from.y);
         for (life::Seat& seat : m_seats)
             seat.outer = (seat.kind == SeatKind::Post || seat.kind == SeatKind::Lookout) &&
-                far_from_middle(seat) * 9 >= farthest * 4;
+                far_from_middle(seat) * whole >= farthest * part;
     }
 };
 } // namespace

@@ -1,6 +1,7 @@
 #include "pch_script.h"
 #include "object/PhysicObject.h"
 #include "base/Hit.h"
+#include "place/broken_things.h"
 #include "place/DestroyablePhysicsObject.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Include/xrRender/Kinematics.h"
@@ -103,7 +104,7 @@ void CDestroyablePhysicsObject::Destroy(const IGameObject* by)
     const CGameObject* who_object = smart_cast<const CGameObject*>(by);
     if (const auto& listener = callback(GameObject::eDeath))
         listener(lua_game_object(), who_object ? who_object->lua_game_object() : nullptr);
-    CPHDestroyable::Destroy(ID(), "physic_destroyable_object");
+    CPHDestroyable::Destroy(ID(), g_broken_things->piece.c_str());
     if (m_destroy_sound._handle())
     {
         m_destroy_sound.play_at_pos(this, Position());

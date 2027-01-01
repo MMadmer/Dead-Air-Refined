@@ -13,13 +13,26 @@
 #include <cstdint>
 #include <span>
 
+#include "xrCore/Tuning.h"
+
 #include "../../../../packaging/dead-air-x64/compatibility/gamedata/shaders/r3/da_impostor.h"
 
 namespace xray::render
 {
-// How far under a face of a box, in shares of the box's longest side, what lies along it may be: three texels of a
-// shell's picture.
-constexpr float kImpostorRelief = 0.05f;
+// configs\engine\impostors.ltx
+struct ImpostorShapes
+{
+    float face_relief, face_along, face_filled, edge;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(face_relief, "face_relief"); // (three texels of a shell's picture)
+        in(face_along, "face_along", 0.f, 1.f);
+        in(face_filled, "face_filled");
+        in(edge, "edge");
+    }
+};
+inline const Tuning::Table<ImpostorShapes> g_impostor_shapes{"engine_impostors_shape"};
 
 // The box round the vertices of a mesh and what lies along its faces.
 struct ImpostorHull
@@ -56,7 +69,7 @@ inline ImpostorHull impostor_hull(const float* positions, uint32_t vertices, con
         hull.reach = std::max(hull.reach, std::hypot(p[0] - hull.middle(0), p[1] - hull.middle(1), p[2] - hull.middle(2)));
     }
 
-    const float relief = hull.longest() * kImpostorRelief;
+    const float relief = hull.longest() * g_impostor_shapes->face_relief, along = g_impostor_shapes->face_along;
     for (uint32_t i = 0; i + 2 < corners; i += 3)
     {
         const float* p[3];
@@ -72,7 +85,7 @@ inline ImpostorHull impostor_hull(const float* positions, uint32_t vertices, con
         const float twice = std::hypot(normal[0], normal[1], normal[2]);
         for (int axis = 0; axis < 3; ++axis)
         {
-            if (std::abs(normal[axis]) <= 0.8f * twice)
+            if (std::abs(normal[axis]) <= along * twice)
                 continue;
             const bool low_side = normal[axis] < 0.f;
             const float face = low_side ? hull.low[axis] : hull.high[axis];
@@ -96,7 +109,7 @@ inline ImpostorHull impostor_join(std::span<const ImpostorHull> parts)
     }
     if (hull.empty())
         return hull;
-    const float relief = hull.longest() * kImpostorRelief;
+    const float relief = hull.longest() * g_impostor_shapes->face_relief;
     for (const ImpostorHull& part : parts)
     {
         if (part.empty())
@@ -130,8 +143,6 @@ struct ImpostorShape
 // A model whose walls and roof fill the faces of its box gets a shell, any other one views from all sides.
 inline ImpostorShape impostor_shape(const ImpostorHull& hull)
 {
-    constexpr float kFilled = 0.8f; // the share of a face
-    constexpr float kEdge = 0.02f; // a face that narrow for the longest side is the edge of a sheet
     constexpr int kFloor = 3;
 
     ImpostorShape shape;
@@ -144,12 +155,12 @@ inline ImpostorShape impostor_shape(const ImpostorHull& hull)
         // (A ray needs a box with an inside.)
         shape.half[axis] = std::max(0.5f * hull.size(axis), 0.005f * longest);
         const float across = hull.size((axis + 1) % 3), along = hull.size((axis + 2) % 3);
-        if (std::min(across, along) <= kEdge * longest)
+        if (std::min(across, along) <= g_impostor_shapes->edge * longest)
             continue;
         for (int side = 0; side < 2; ++side)
         {
             const int wall = axis * 2 + side;
-            if (wall != kFloor && hull.faces[wall] < kFilled * across * along)
+            if (wall != kFloor && hull.faces[wall] < g_impostor_shapes->face_filled * across * along)
                 shape.shell = false;
         }
     }

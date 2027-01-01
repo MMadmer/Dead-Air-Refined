@@ -19,6 +19,66 @@ local _current_stealth_mode = true
 local _particle_valid = nil
 local _particle_invalid = nil
 ------------------------------------------
+-- Who is a companion
+------------------------------------------
+-- The squads of companion_squads are. What else says so of a person follows his squad here, whether he is on the level or
+-- not: the count of those the player took himself and the marks of his record, by which his squad is one again after a
+-- load. His logic and his info portions he gets or loses as he comes online (xr_motivator).
+local MARKS = { "companion", "companion_cannot_dismiss", "companion_cannot_teleport" }
+
+local function mark_people(squad, marks, is_counted)
+	for k in squad:squad_members() do
+		local state = alife_storage_manager.get_se_obj_state(k.object or alife():object(k.id), marks ~= nil)
+		for _, mark in ipairs(state and MARKS or {}) do
+			if not (marks) then
+				state[mark] = nil
+			elseif (marks[mark] ~= nil) then
+				state[mark] = marks[mark] or nil
+			end
+		end
+		non_task_companions[k.id] = is_counted or nil
+	end
+end
+
+local TASK_MARKS = { companion = true, companion_cannot_dismiss = true, companion_cannot_teleport = false }
+local GUIDE_MARKS = { companion = true, companion_cannot_dismiss = true, companion_cannot_teleport = true }
+
+-- The base scripts that change a squad see only those of it who are online.
+local function complete_base_scripts()
+	local function complete(script, name, squad_of, marks, is_counted)
+		local change = script and script[name]
+		if not (change) then return end
+		script[name] = function(...)
+			local squad = squad_of(...)
+			change(...)
+			if (squad) then
+				mark_people(squad, companion_squads[squad.id] ~= nil and marks or nil, is_counted)
+			end
+		end
+	end
+	local function of_task(actor,npc,p)
+		return p and p[1] and get_story_squad(p[1])
+	end
+	local function of_speaker(actor,npc)
+		local speaker = dialogs.who_is_npc(actor,npc)
+		return speaker and get_object_squad(speaker)
+	end
+	complete(xr_effects, "add_task_companion", of_task, TASK_MARKS)
+	complete(xr_effects, "remove_task_companion", of_task)
+	complete(dialogs_escape, "set_esc_2_12_stalker_fanat_as_companion", of_speaker, GUIDE_MARKS)
+	complete(dialogs_axr_companion, "become_actor_companion", of_speaker, { companion = true }, true)
+end
+
+local function forget_strangers()
+	for id in pairs(non_task_companions) do
+		local se_obj = alife():object(id)
+		local squad_id = se_obj and se_obj.group_id
+		if not (squad_id and companion_squads[squad_id] ~= nil) then
+			non_task_companions[id] = nil
+		end
+	end
+end
+------------------------------------------
 -- Localized Functions
 ------------------------------------------
 local function on_fighting_actor(npc)
@@ -165,12 +225,15 @@ local function on_game_load()
 		c_idx = c_idx + 1
 		cid = alun_utils.load_var(db.actor,"companion_"..c_idx)
 	end
+	forget_strangers()
 end 
 
 ---------------------------------
 -- Register Callbacks
 ---------------------------------
 function on_game_start()
+	complete_base_scripts()
+
 	local ini = ini_file("ai_tweaks\\axr_companions.ltx")
 	Enabled = ini:r_bool_ex("main","enable",false)
 	if not (Enabled) then return end
@@ -276,6 +339,7 @@ function remove_from_actor_squad(npc)
 	if (squad) then 
 		squad.scripted_target = nil
 		companion_squads[squad.id] = nil
+		mark_people(squad)
 	end
 	
 	non_task_companions[npc:id()] = nil

@@ -6,9 +6,26 @@
 
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
+#include "xrCore/Tuning.h"
 #include "xrUICore/Static/UIShape.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
+
+namespace
+{
+// configs\engine\item_look.ltx
+struct FactsLook
+{
+    float closest, effects_bottom;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(closest, "closest", 0.f, 1.f);
+        in(effects_bottom, "effects_bottom");
+    }
+};
+const Tuning::Table<FactsLook> g_facts_look{"engine_item_look_facts"};
+} // namespace
 
 void CUIItemFacts::ReadBlock(CUIXml& xml, const pcstr node, const pcstr line, const float bottom)
 {
@@ -66,7 +83,7 @@ bool CUIItemFacts::InitEffects(CUIXml& xml, const pcstr node)
 {
     if (!xml.NavigateToNode(node, 0))
         return false;
-    ReadBlock(xml, node, "upgr_line", 10.f);
+    ReadBlock(xml, node, "upgr_line", g_facts_look->effects_bottom);
     m_effect_height = GetHeight();
 
     string256 path;
@@ -128,7 +145,7 @@ bool CUIItemFacts::End()
         for (const SShown& it : m_shown)
             all += it.length;
         // they spread as far apart as the line lets them
-        const float gap = clampr((width - all) / float(std::max<size_t>(m_shown.size(), 2) - 1), m_gap * 0.5f, m_gap);
+        const float gap = clampr((width - all) / float(std::max<size_t>(m_shown.size(), 2) - 1), m_gap * g_facts_look->closest, m_gap);
 
         float x = 0.f;
         for (const auto& [cell, length] : m_shown)

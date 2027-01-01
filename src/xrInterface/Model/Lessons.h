@@ -26,7 +26,7 @@ struct Lesson
     shared_str when;             // the fact that calls for it; none: only a script shows it
     shared_str learnt;           // the fact that ends it; none: a button of it is pressed while the card is up
     int shows{1};                // in one playthrough
-    float seconds{8.f};          // it stays, no fewer than it takes to read it
+    float seconds{};             // it stays, no fewer than it takes to read it
 };
 
 // What the game says of a fact.
@@ -36,6 +36,7 @@ struct LessonFact
     int action{-1}; // the button it is about, where the table names none
 };
 
+// Made of its row for what the player holds.
 struct LessonCard
 {
     shared_str id, title, words, sign, picture;
@@ -80,6 +81,7 @@ private:
     [[nodiscard]] int TimesShown(const shared_str& id) const;
     [[nodiscard]] bool Open(const Lesson& row) const;
     [[nodiscard]] bool Performed(const Lesson& row, const LessonCard& shown) const;
+    [[nodiscard]] static LessonCard CardOf(const Lesson& row, int action);
     bool Put(const Lesson& row, int action, float now);
     void LookAtCard(float now);
     void Drop();
@@ -94,6 +96,7 @@ private:
     xr_vector<Memory> m_memory;
     xr_vector<Pause> m_pauses;
     xr_vector<shared_str> m_asked; // by a script
+    int m_action{-1};   // the button the fact of the card is about
     float m_since{};    // when the card came
     bool m_read{};      // it has been up for long enough
     bool m_performed{}; // since it came

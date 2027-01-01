@@ -1,0 +1,40 @@
+; The ground the snow lies on as the renderer sees it (docs/dead-air/SNOW.md): what each material of a level is to the snow,
+; the window of the ground round the player, and the snow on roofs as geometry of its own. Five values a line are Minimum,
+; Low, Default, High and Extreme.
+
+; Materials by their names in gamemtl.xr, the folder left out. The season's own list ([snow_bake] of
+; dead_air_x64_seasons.ltx) is asked first.
+[engine_snow_materials]
+road = asphalt, gravel, concrete                                  ; rolled by wheels
+skip = bush, bush_sux, death, fake, occ, water, water_radiation   ; carries no snow
+trunk = tree_trunk                                                ; nor does it: the snow lies on the ground round a tree
+rail = metal, metal_pipe                                          ; these over ballast are a railway ...
+ballast = gravel                                                  ; ... and this along it is no road
+rail_dilation = 8                                                 ; metres from a rail
+rail_below = 0.5                                                  ; metres under the lowest ballast a rail may lie
+rail_above = 1                                                    ; metres over the highest
+
+; What lies round the player, by texels of it.
+[engine_snow_ground]
+side = 512, 512, 512, 1024, 1024       ; texels, whole numbers of 16
+texel = 0.5, 0.25, 0.25, 0.25, 0.25    ; metres
+blend = 4                              ; metres at its edge over which the snow goes over into the level's own ground
+
+; The snow on what stands over the terrain: roofs, decks, buses, containers.
+[engine_snow_roofs]
+edge_step = 0.3               ; metres, the longest side of a triangle near an open edge, where the snow is rounded off
+edge_segments = 24            ; the most pieces a side near an open edge is cut into
+edge_reach = 0.6              ; metres from an open edge the rounding reads
+steepest = 0.5                ; the cosine of the steepest face snow lies on
+over_ground = 1.8             ; metres: a lower cover keeps the snow painted on its own surface
+corner_over_ground = 0.3      ; metres, each corner of a face
+cover_height = 60             ; metres over a place in which another surface covers it
+cover_from = 1                ; metres over a place the highest surface there has to be for that to be looked at
+vertices = 2                  ; the most of a level, times 1048576
+snow_height = 0.6             ; metres the snow raises a piece at the most, for what of it is in view
+; Faces that touch carry snow together when they are a broad and smooth surface. Small, narrow or crumpled ones - sills,
+; fences, a wreck's roof - keep the snow painted on.
+least_area = 1.5              ; square metres
+least_width = 0.15            ; metres, the area over the length of the open edges: about half the width
+crease_cosine = 0.94          ; between two faces: less is a crease
+most_creases = 1              ; metres of them a square metre

@@ -6,6 +6,8 @@
 //   mind            = <a mind: brains.h>: the states it has and the skills it chooses between
 //   sense.<sense>   = on | off: sight, hearing and scent, which tells an enemy near by; all are on
 //   part.<part>     = on: does what the part does (creature_part.h)
+//   made_of         = <part>[, <another>]...: does what these do and no others, in the order they are made and asked;
+//                     the rows of single parts go over it, for they come after it in the order of the names
 //   drive           = <a drive>[, <another>]...: how its body moves, by the first one to begin with (creature_drive.h)
 //
 //   drags_corpses   = on: takes a corpse to a quiet place before it eats
@@ -52,12 +54,15 @@ struct CreatureTraits
 
     std::optional<float> strength;
     std::optional<SnowProfile> snow;
-    u32 remembers{20000}; // ms
-    float repath{20.f}; // ms
+    u32 remembers; // ms
+    float repath; // ms
+
+    CreatureTraits();
 
     RowText::Reading read(const RowText::Row& row, xr_string& mistake);
 
 private:
     bool read_part(std::string_view name, std::string_view words, xr_string& mistake);
+    bool read_made_of(std::string_view words, xr_string& mistake);
     bool read_drives(std::string_view words, xr_string& mistake);
 };

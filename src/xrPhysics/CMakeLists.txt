@@ -165,7 +165,9 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\PhyMove\\Character"
     FILES
+    Bearers.h
     IColisiondamageInfo.h
+    OnFeet.h
     PHCharacter.cpp
     PHCharacter.h
     PHCharacterCling.cpp

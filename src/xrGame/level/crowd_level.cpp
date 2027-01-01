@@ -15,9 +15,19 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/xr_object_list.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
+// configs\engine\small_animals.ltx
+struct CrowdBodies
+{
+    Fvector2 radius;
+
+    void Read(const Tuning::Section& in) { in(radius, "radius", 0.f, 100.f); }
+};
+const Tuning::Table<CrowdBodies> g_crowd_bodies{"engine_crowd_bodies"};
+
 // No restrictor holds a crowd: they are up for the search of one creature at a time.
 class CrowdFloor final : public CLevelFloor<Nav::Floor>
 {
@@ -107,7 +117,8 @@ void TellBodies()
         if (CCharacterPhysicsSupport* const support = creature->character_physics_support(); support && support->movement()->CharacterExist())
             support->movement()->GetCharacterVelocity(body.velocity);
         const Fbox& box = creature->BoundingBox();
-        body.radius = std::clamp(std::min(box.vMax.x - box.vMin.x, box.vMax.z - box.vMin.z) * 0.5f, 0.3f, 2.f);
+        body.radius = std::clamp(std::min(box.vMax.x - box.vMin.x, box.vMax.z - box.vMin.z) * 0.5f,
+            g_crowd_bodies->radius.x, g_crowd_bodies->radius.y);
     }
 }
 } // namespace CrowdLevel

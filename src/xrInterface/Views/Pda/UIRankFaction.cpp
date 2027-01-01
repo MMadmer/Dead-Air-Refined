@@ -7,6 +7,7 @@
 #include "xrInterface/Model/PdaPages.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
+#include "xrInterface/Views/Pda/PdaRanksData.h"
 #include "xrInterface/Views/Pda/UIPdaPage.h"
 #include "xrUICore/ProgressBar/UIProgressBar.h"
 #include "xrUICore/Static/UIStatic.h"
@@ -38,9 +39,9 @@ void CUIRankFaction::Init(CUIXml& xml, const pcstr path)
     const auto after = [](CUIStatic* const caption, CUIStatic* const value) {
         if (!caption || !value)
             return;
-        constexpr float gap = 10.f;
         caption->AdjustWidthToText();
-        value->SetWndPos({caption->GetWndPos().x + caption->GetWidth() + gap, value->GetWndPos().y});
+        value->SetWndPos(
+            {caption->GetWndPos().x + caption->GetWidth() + g_pda_ranks->faction_gap, value->GetWndPos().y});
     };
     after(location, m_location);
     after(power, m_power);

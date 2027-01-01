@@ -9,6 +9,7 @@
 #include "Include/xrRender/RenderVisual.h"
 #include "object/entity_alive.h"
 #include "xrCore/Animation/Bone.hpp"
+#include "xrCore/Tuning.h"
 #include "xrCore/xr_ini.h"
 
 #include <algorithm>
@@ -23,38 +24,70 @@ namespace
 {
 constexpr pcstr told_in = "dangling";
 
-// Under this a bone is an eye or a lid and not something that hangs, metres.
-constexpr float least_lever = 0.04f, least_hanging = 0.03f;
-// What two bones on the two sides of a body may differ by, and how far from the middle of it they are.
-constexpr float as_mirrored = 0.04f, off_the_middle = 0.02f;
-// The chain of a leg that no name tells is this long against the whole skeleton.
-constexpr float limb_reaches = 0.35f;
-constexpr u32 limb_bones = 3, hose_bones = 3;
+// configs\engine\dangling_parts.ltx
+struct Hanging
+{
+    float least_lever, least_hanging, hangs_down_from;
+    float as_mirrored, off_the_middle, aside_from;
+    float limb_reaches;
+    u32 limb_bones, hose_bones;
+    float swings_of_metre, slowest, fastest;
+    float stiffer_single, stiffer_ear;
+    float damping_single, damping_chain;
+    float most_single, most_chain;
 
-// Swings a second of a rod a metre long that hangs by its end, stiffer than its weight alone makes it.
-constexpr float swings_of_metre = 0.95f;
-constexpr float slowest = 1.5f, fastest = 5.f;
-constexpr float stiffer_single = 1.25f, stiffer_ear = 1.8f;
-constexpr float damping_single = 0.3f, damping_chain = 0.4f;
-constexpr float most_single = 16.f * PI / 180.f, most_chain = 20.f * PI / 180.f;
+    void Read(const Tuning::Section& in)
+    {
+        in(least_lever, "least_lever");
+        in(least_hanging, "least_hanging", EPS_L);
+        in(hangs_down_from, "hangs_down_from");
+        in(as_mirrored, "as_mirrored");
+        in(off_the_middle, "off_the_middle");
+        in(aside_from, "aside_from", EPS_L);
+        in(limb_reaches, "limb_reaches");
+        in(limb_bones, "limb_bones");
+        in(hose_bones, "hose_bones");
+        in(swings_of_metre, "swings_of_metre");
+        in(slowest, "slowest");
+        in(fastest, "fastest", slowest);
+        in(stiffer_single, "stiffer_single");
+        in(stiffer_ear, "stiffer_ear");
+        in(damping_single, "damping_single");
+        in(damping_chain, "damping_chain");
+        in(most_single, "most_single");
+        in(most_chain, "most_chain");
+    }
+};
+const Tuning::Table<Hanging> g_hanging{"engine_dangling_parts"};
 
-// Words that stand anywhere in a name, and those that only count where a run of letters ends: "leg" is not in "legend".
-constexpr pcstr limb_words[] = {"thigh", "calf", "horselink", "foot", "clavicle", "shoulder", "upperarm", "forearm", "hand",
-    "finger", "thumb", "upleg", "twist", "knee", "elbow"};
-constexpr pcstr limb_endings[] = {"arm", "leg", "toe", "index", "middle", "pink", "pinky", "ring"};
-constexpr pcstr trunk_words[] = {"pelvis", "spine", "neck"};
-constexpr pcstr trunk_endings[] = {"root", "hip", "chest"};
-constexpr pcstr face_words[] = {"eye", "jaw", "brow", "cheek", "tongue", "teeth", "tooth", "snout", "mouth"};
-constexpr pcstr face_endings[] = {"lid", "lip", "nose", "click"};
-constexpr pcstr weapon_words[] = {"wpn", "weapon"};
-constexpr pcstr weapon_endings[] = {"gun"};
-constexpr pcstr loose_words[] = {"cloak", "cape", "strap", "hose", "pouch"};
+using Words = xr_vector<xr_string>;
+struct BoneWords
+{
+    Words limb_words, limb_endings, trunk_words, trunk_endings, head_endings, face_words, face_endings;
+    Words weapon_words, weapon_endings, loose_words, ear_runs;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(limb_words, "limb_words");
+        in(limb_endings, "limb_endings");
+        in(trunk_words, "trunk_words");
+        in(trunk_endings, "trunk_endings");
+        in(head_endings, "head_endings");
+        in(face_words, "face_words");
+        in(face_endings, "face_endings");
+        in(weapon_words, "weapon_words");
+        in(weapon_endings, "weapon_endings");
+        in(loose_words, "loose_words");
+        in(ear_runs, "ear_runs");
+    }
+};
+const Tuning::Table<BoneWords> g_bone_words{"engine_dangling_words"};
 
 bool letter(const char c) { return std::isalpha(static_cast<unsigned char>(c)) != 0; }
 
-bool has_word(const pcstr name, const std::span<const pcstr> words)
+bool has_word(const pcstr name, const Words& words)
 {
-    return std::ranges::any_of(words, [&](const pcstr word) { return strstr(name, word) != nullptr; });
+    return std::ranges::any_of(words, [&](const xr_string& word) { return strstr(name, word.c_str()) != nullptr; });
 }
 
 bool ends_run(const pcstr name, const pcstr word, const bool whole = false)
@@ -66,9 +99,9 @@ bool ends_run(const pcstr name, const pcstr word, const bool whole = false)
     return false;
 }
 
-bool has_ending(const pcstr name, const std::span<const pcstr> words)
+bool has_ending(const pcstr name, const Words& words, const bool whole = false)
 {
-    return std::ranges::any_of(words, [&](const pcstr word) { return ends_run(name, word); });
+    return std::ranges::any_of(words, [&](const xr_string& word) { return ends_run(name, word.c_str(), whole); });
 }
 
 // Three of them with commas between.
@@ -211,12 +244,12 @@ bool Skeleton::hangs_on(u16 bone, const u16 over) const
 bool Skeleton::twin(const u16 bone) const
 {
     const Joint& joint = m_joints[bone];
-    if (std::abs(joint.place.c.x) < off_the_middle)
+    if (std::abs(joint.place.c.x) < g_hanging->off_the_middle)
         return false;
     Fvector other = joint.place.c;
     other.x = -other.x;
     return std::ranges::any_of(m_joints, [&](const Joint& it) {
-        return &it != &joint && it.bones == joint.bones && it.place.c.distance_to(other) < as_mirrored;
+        return &it != &joint && it.bones == joint.bones && it.place.c.distance_to(other) < g_hanging->as_mirrored;
     });
 }
 
@@ -224,13 +257,13 @@ bool Skeleton::hangs_down(const u16 bone) const
 {
     const Joint& joint = m_joints[bone];
     const Fvector goes = Fvector().sub(joint.end, joint.place.c);
-    return -goes.y >= goes.magnitude() * 0.5f && goes.magnitude() > least_hanging;
+    return -goes.y >= goes.magnitude() * g_hanging->hangs_down_from && goes.magnitude() > g_hanging->least_hanging;
 }
 
 bool Skeleton::ear(const u16 bone) const
 {
     const Joint& joint = m_joints[bone];
-    return joint.parent != BI_NONE && m_joints[joint.parent].role == Role::Head && joint.bones < hose_bones;
+    return joint.parent != BI_NONE && m_joints[joint.parent].role == Role::Head && joint.bones < g_hanging->hose_bones;
 }
 
 // Asked of a bone nothing is known of, once the roles of all are.
@@ -238,14 +271,16 @@ bool Skeleton::swings(const u16 bone) const
 {
     const Joint& joint = m_joints[bone];
     const float lever = joint.end.distance_to(joint.place.c) / float(joint.bones > 1 ? 1 : 2);
-    if (has_word(joint.name, loose_words))
+    const float least_lever = g_hanging->least_lever, least_hanging = g_hanging->least_hanging;
+    if (has_word(joint.name, g_bone_words->loose_words))
         return lever > least_hanging;
     switch (m_joints[joint.parent].role)
     {
     case Role::Trunk: // a tail, a cloak, a mane; or a pouch, which hangs
         return lever > least_hanging && (joint.bones > 1 || hangs_down(bone));
     case Role::Head: // a hose; or one of two ears: what is alone there is a jaw
-        return lever > least_lever && (joint.bones >= hose_bones || twin(bone) || ends_run(joint.name, "ear", true));
+        return lever > least_lever && (joint.bones >= g_hanging->hose_bones || twin(bone) ||
+            has_ending(joint.name, g_bone_words->ear_runs, true));
     case Role::Limb: // a holster: what is on both sides is a muscle or a claw
         return lever > least_lever && !twin(bone) && hangs_down(bone);
     default: return false;
@@ -254,24 +289,26 @@ bool Skeleton::swings(const u16 bone) const
 
 void Skeleton::look()
 {
+    const BoneWords& words = *g_bone_words;
     bool limbs = false;
     for (const u16 i : m_order)
     {
         Joint& joint = m_joints[i];
         const pcstr name = joint.name;
         const Role over = joint.parent == BI_NONE ? Role::Trunk : m_joints[joint.parent].role;
-        if (has_word(name, weapon_words) || has_ending(name, weapon_endings) || over == Role::Fixed)
+        if (has_word(name, words.weapon_words) || has_ending(name, words.weapon_endings) || over == Role::Fixed)
             joint.role = Role::Fixed;
-        else if (has_word(name, limb_words) || has_ending(name, limb_endings))
+        else if (has_word(name, words.limb_words) || has_ending(name, words.limb_endings))
             joint.role = Role::Limb;
-        else if (has_word(name, face_words) || has_ending(name, face_endings))
+        else if (has_word(name, words.face_words) || has_ending(name, words.face_endings))
             joint.role = Role::Fixed;
-        else if (ends_run(name, "head"))
+        else if (has_ending(name, words.head_endings))
             joint.role = Role::Head;
-        else if (joint.parent == BI_NONE || has_word(name, trunk_words) || has_ending(name, trunk_endings))
+        else if (joint.parent == BI_NONE || has_word(name, words.trunk_words) ||
+            has_ending(name, words.trunk_endings))
             joint.role = Role::Trunk;
-        else if (over != Role::Limb && joint.shaped && joint.bones >= limb_bones && twin(i) &&
-            joint.reach > m_size * limb_reaches && !has_word(name, loose_words))
+        else if (over != Role::Limb && joint.shaped && joint.bones >= g_hanging->limb_bones && twin(i) &&
+            joint.reach > m_size * g_hanging->limb_reaches && !has_word(name, words.loose_words))
             joint.role = Role::Limb;
         limbs |= joint.role == Role::Limb;
     }
@@ -357,6 +394,7 @@ const Skeleton::Wish* Skeleton::wished(const u16 bone) const
 
 xr_vector<Part> Skeleton::parts() const
 {
+    const Hanging& how = *g_hanging;
     xr_vector<Part> found;
     for (const u16 i : m_order)
     {
@@ -379,15 +417,15 @@ xr_vector<Part> Skeleton::parts() const
         };
         // The last bone of a chain that has no skin of its own goes on as the one before it.
         Fvector arm = Fvector().sub(joint.end, joint.place.c);
-        if (link.over != on_the_body && arm.magnitude() < least_hanging)
+        if (link.over != on_the_body && arm.magnitude() < how.least_hanging)
             arm.sub(joint.place.c, m_joints[joint.parent].place.c);
-        const float length = std::max(arm.magnitude(), least_hanging);
+        const float length = std::max(arm.magnitude(), how.least_hanging);
         arm.mul(0.5f);
         link.arm = in_bone(arm);
         link.down = in_bone(Fvector().set(0.f, -1.f, 0.f));
         link.bound = joint.bound;
 
-        const bool of_ears = links < hose_bones && ear(first);
+        const bool of_ears = links < how.hose_bones && ear(first);
         if (of_ears || hangs_down(first))
         {
             // Away from the middle of the bone of the body, across the arm.
@@ -395,15 +433,15 @@ xr_vector<Part> Skeleton::parts() const
             middle.add(arm);
             away.sub(middle, Fvector().add(body.place.c, body.arm));
             away.mad(arm, -away.dotproduct(arm) / std::max(arm.square_magnitude(), EPS_S));
-            if (away.magnitude() > 0.01f)
+            if (away.magnitude() > how.aside_from)
                 link.away = in_bone(away.normalize());
         }
 
         const bool chain = links > 1;
-        const float stiffer = of_ears ? stiffer_ear : chain ? 1.f : stiffer_single;
-        link.frequency = clampr(swings_of_metre * stiffer / std::sqrt(length), slowest, fastest);
-        link.damping = chain ? damping_chain : damping_single;
-        link.most = chain ? most_chain : most_single;
+        const float stiffer = of_ears ? how.stiffer_ear : chain ? 1.f : how.stiffer_single;
+        link.frequency = clampr(how.swings_of_metre * stiffer / std::sqrt(length), how.slowest, how.fastest);
+        link.damping = chain ? how.damping_chain : how.damping_single;
+        link.most = (chain ? how.most_chain : how.most_single) * PI / 180.f;
         link.share = 1.f / std::sqrt(float(links));
         if (const Wish* const told = wished(i); told && told->numbers)
         {

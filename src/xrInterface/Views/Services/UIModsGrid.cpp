@@ -5,6 +5,7 @@
 #include "xrInterface/Views/Services/UIModsGrid.h"
 #include "xrInterface/Model/ItemDetails.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrInterface/Views/Services/ServiceParts.h"
@@ -14,6 +15,21 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "xrUICore/ui_focus.h"
+
+namespace
+{
+struct ModsGridData
+{
+    float card_gap;
+    shared_str off_colour;
+    void Read(const Tuning::Section& in)
+    {
+        in(card_gap, "card_gap");
+        in(off_colour, "off_colour");
+    }
+};
+const Tuning::Table<ModsGridData> g_mods_grid{"engine_mods_grid"};
+} // namespace
 
 // ---- a card -------------------------------------------------------------------------------------------
 
@@ -76,7 +92,7 @@ void CUIModCard::Set(const ui::ModView& mod, u32 changed, bool chosen)
     if (m_name)
     {
         m_name->SetText(mod.name.c_str());
-        m_name->SetTextColor(mod.works ? m_nameColor : ServiceParts::Color("text_muted"));
+        m_name->SetTextColor(mod.works ? m_nameColor : ServiceParts::Color(g_mods_grid->off_colour.c_str()));
     }
     if (m_author)
     {
@@ -183,7 +199,7 @@ bool CUIModsGrid::Init(CUIXml& xml, CUIWindow* parent)
     if (!m_view || !xml.NavigateToNode("main:row", 0))
         return false;
     m_card.set(xml.ReadAttribFlt("main:row", 0, "width"), xml.ReadAttribFlt("main:row", 0, "height"));
-    const float gap = xml.ReadAttribFlt("main:row", 0, "gap", 4.f);
+    const float gap = xml.ReadAttribFlt("main:row", 0, "gap", g_mods_grid->card_gap);
     // the gap is one on the screen, so across it is narrower where the interface is stretched
     m_step.set(m_card.x + gap * UI().get_current_kx(), m_card.y + gap);
     const float width = m_view->GetDesiredChildWidth();

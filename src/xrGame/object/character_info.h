@@ -34,6 +34,8 @@ public:
     const CHARACTER_COMMUNITY& Community() const { return m_community; }
     const CHARACTER_RANK& Rank() const { return m_rank; }
     const CHARACTER_REPUTATION& Reputation() const { return m_reputation; }
+    // The record of the person owns these three and gives them here (CInventoryOwner::LearnOf); of a beast, whose record has
+    // none, the community stands here alone.
     void SetCommunity(CHARACTER_COMMUNITY_INDEX community);
     void SetRank(CHARACTER_RANK_VALUE rank) { m_rank.set(rank); }
     void SetReputation(CHARACTER_REPUTATION_VALUE reputation) { m_reputation.set(reputation); }

@@ -1,0 +1,40 @@
+; The shadows of the lamps: which lamps have them, how large their maps are made, how these are drawn and how long they are
+; kept.
+
+; Which lamps have them and how their maps are drawn.
+[engine_lamp_shadows]
+behind = 5                ; metres from the camera: a lamp as near keeps its shadows while it is out of the view
+keeps = 1.5               ; metres nearer a lamp counts whose shadow was drawn in the frame before, where there are more of them
+                          ; than get one (r__light_shadow_budget): two of a like distance do not change places at every step
+keeps_range = 0.15        ; of its range, the same, where that is more
+grass_reach = 40          ; metres from the camera: a lamp nearer than that takes the shadows of the stock grass
+bias_most = 0.0005        ; of the depth of a map a slanting surface is moved back by at most: about 2.5 cm two metres off a lamp,
+                          ; 10 cm at four
+
+; A map.
+[engine_lamp_shadow_map]
+near = 0.1                    ; metres before the lamp, where its shadows begin
+least = 32                    ; texels of a side
+usual = 768                   ; texels at the usual distance, light and width
+most = 1536
+
+; The side of a lamp's shadow map is the usual one (engine_lamp_shadow_map) times what follows, each factor under a root of its
+; own: 2 is the square one, and a higher one lets the factor count for less.
+[engine_lamps_shadow_size]
+distance_root = 2             ; of the lamp's size on the screen
+brightness_root = 16          ; of the strength of its colour
+facing_root = 4               ; of how much the lamp shines against the player's look
+facing = 0.5                  ; how much that changes, either way
+range_root = 4                ; of its range against the one below
+range = 8                     ; metres, the range that is 1
+cone_root = 2                 ; of its cone against the one below
+cone = 90                     ; degrees, the cone that is 1
+step = 0.01                   ; of the side: a smaller change keeps the map as it is
+margin = 5                    ; degrees more than the cone the map takes in, for what is moved and for its edge texels
+
+; The shadows the still things cast, kept from frame to frame: a lamp's face is a square of a page.
+[engine_lamp_shadows_kept]
+sizes = 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536 ; texels, the sides a face may have, from 32 to 2048
+size_stays = 70, 130         ; per cent of its size within which what a face needs leaves it that size
+kept = 20000                 ; milliseconds a face and a page outlast the last look at them: a lamp behind the back is still
+                             ; there when one turns round

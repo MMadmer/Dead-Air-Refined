@@ -1,0 +1,24 @@
+; The motions of the whole body: the landing roll, the parkour and the kills with a knife.
+
+[engine_body_motion]
+foot_aside = 0.11             ; metres from the middle, in a motion that does not say
+
+; The model of the player in the pose of such a motion.
+[engine_posed_body]
+head_nod = 0, 0, 0, 0.4, 0.6  ; what each bone of the back has of it, from the spine up: spine, spine1, spine2, neck, head
+
+; The landing roll: what stands in for the fall_roll_ keys of an actor's section.
+[engine_landing_roll]
+time = 1.2                    ; seconds
+damage_reduction = 0.43       ; of the harm of a stiff landing (Puddle and Maulder 2013, from 0.75 m); less the higher the fall
+threshold_raise = 0.1         ; by how much the speed grows that a landing costs nothing at
+speed_start = 2.6             ; m/s: half of the two together is the mean speed, some two metres of way
+speed_end = 1                 ; m/s
+yaw_sensitivity = 0.25        ; of the look aside while he rolls
+
+; How the roll comes out of what he did and goes into it again, in shares of its time.
+[engine_roll_motion]
+start_fades = 0.1             ; the view is as the motion has it from here on
+feet_leave = 0.125, 0.275     ; the boots stay where they stood until the first, and have left it by the second
+body_comes_back = 0.67        ; from here on the body comes to where his motions hold it
+gets_up = 0.58                ; from here on it goes up, onto its feet

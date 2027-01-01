@@ -9,6 +9,7 @@
 
 #include "da_upscaler.h"
 #include "da_streamline_sl.h"
+#include "Layers/Vulkan/Deferred/DlssModels.h"
 #include "Layers/Vulkan/Core/gvk_commands.h"
 #include <atomic>
 #include <mutex>
@@ -33,22 +34,15 @@ sl::DLSSMode dlss_mode(int quality)
     }
 }
 
-// The neural network of a mode (r__dlss_model: 0 auto, 1 K, 2 L, 3 M). Auto is NVIDIA's default for the mode, which
-// follows the library's updates: today K, M in performance, L in ultra performance. The last two cost the GeForce RTX 20
-// and 30 more than the lower resolution gives back (at 2560x1440 an RTX 3070 takes 2.4 ms for K, 5.1 for M, 6.5 for L),
-// so there auto takes the next lighter one.
 sl::DLSSPreset dlss_model(int quality)
 {
-    switch (ps_r__dlss_model)
+    switch (da_dlss_model(quality))
     {
     case 1: return sl::DLSSPreset::ePresetK;
     case 2: return sl::DLSSPreset::ePresetL;
     case 3: return sl::DLSSPreset::ePresetM;
-    default: break;
+    default: return sl::DLSSPreset::eDefault;
     }
-    if (quality >= 4 && da_streamline_rtx_20_or_30())
-        return quality == 4 ? sl::DLSSPreset::ePresetK : sl::DLSSPreset::ePresetM;
-    return sl::DLSSPreset::eDefault;
 }
 
 sl::DLSSOptions dlss_options(int quality, sl::DLSSPreset model, u32 displayW, u32 displayH)

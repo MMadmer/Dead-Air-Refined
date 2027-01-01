@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "UIPadGlyph.h"
 #include "UIShape.h"
+#include "TunedColor.h"
 
 #include "xrEngine/xr_gamepad.h"
 #include "xrEngine/xr_input.h"
@@ -11,6 +12,84 @@
 namespace
 {
 using Kind = SUIShapeStyle::Kind;
+
+struct SignSizes
+{
+    float rim, letter, two_letters, shape, menu, view, stick, stick_letter, shoulder, shoulder_rim, shoulder_letter,
+        shoulder_two_letters, cross, cross_rim;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(rim, "rim");
+        in(letter, "letter");
+        in(two_letters, "two_letters");
+        in(shape, "shape");
+        in(menu, "menu");
+        in(view, "view");
+        in(stick, "stick");
+        in(stick_letter, "stick_letter");
+        in(shoulder, "shoulder");
+        in(shoulder_rim, "shoulder_rim");
+        in(shoulder_letter, "shoulder_letter");
+        in(shoulder_two_letters, "shoulder_two_letters");
+        in(cross, "cross");
+        in(cross_rim, "cross_rim");
+    }
+};
+const Tuning::Table<SignSizes> g_sizes{"engine_button_signs"};
+
+struct MouseSign
+{
+    Fvector4 body, middle, left, right, wheel;
+    float body_corner, button_corner, wheel_corner;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(body, "body");
+        in(body_corner, "body_corner");
+        in(middle, "middle");
+        in(left, "left");
+        in(right, "right");
+        in(button_corner, "button_corner");
+        in(wheel, "wheel");
+        in(wheel_corner, "wheel_corner");
+    }
+};
+const Tuning::Table<MouseSign> g_mouse{"engine_button_sign_mouse"};
+
+struct SignColours
+{
+    u32 fill, line, sign, green, red, blue, yellow, pink;
+
+    void Read(const Tuning::Section& in)
+    {
+        ui::tuned::Color(in, fill, "fill");
+        ui::tuned::Color(in, line, "line");
+        ui::tuned::Color(in, sign, "sign");
+        ui::tuned::Color(in, green, "green");
+        ui::tuned::Color(in, red, "red");
+        ui::tuned::Color(in, blue, "blue");
+        ui::tuned::Color(in, yellow, "yellow");
+        ui::tuned::Color(in, pink, "pink");
+    }
+};
+const Tuning::Table<SignColours> g_colours{"engine_button_sign_colours"};
+
+struct SignWords
+{
+    shared_str font;
+    float font_height, gap, key_edge, in_place;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(font, "font");
+        in(font_height, "font_height");
+        in(gap, "gap");
+        in(key_edge, "key_edge");
+        in(in_place, "in_place");
+    }
+};
+const Tuning::Table<SignWords> g_words{"engine_button_sign_words"};
 
 // What xms_ui_glyphs.h writes for a number of g_letter.
 constexpr int letter(char c)
@@ -42,7 +121,8 @@ class Painter
     }
 
 public:
-    const u32 fill = color("pad_fill", 0xE81A1918), line = color("pad_line", 0x90E2E0DA), sign = color("pad_sign", 0xFFE2E0DA);
+    const u32 fill = color("pad_fill", g_colours->fill), line = color("pad_line", g_colours->line),
+              sign = color("pad_sign", g_colours->sign);
 
     Painter(const Fvector2& centre, float size, float alpha)
         : m_centre(centre), m_half(size * 0.5f), m_kx(UI().get_current_kx()), m_alpha(alpha) {}
@@ -62,7 +142,7 @@ public:
         SUIShapeStyle style;
         style.fill = faded(fill);
         style.line = faded(rim);
-        style.border = m_half * 0.12f;
+        style.border = m_half * g_sizes->rim;
         style.radius = m_half;
         UIShape::Draw(box(1.f), style);
     }
@@ -74,45 +154,46 @@ public:
     // part: 1 the left bumper, 2 the right one, 3 the left trigger, 4 the right one
     void Shoulder(int part, std::string_view text) const
     {
-        Sign(Kind::PadShoulder, 1.08f, line, float(part));
-        Sign(Kind::PadShoulder, 0.95f, fill | 0xFF000000, float(part));
-        Letters(text, text.size() > 1 ? 0.68f : 0.52f, sign);
+        Sign(Kind::PadShoulder, g_sizes->shoulder_rim, line, float(part));
+        Sign(Kind::PadShoulder, g_sizes->shoulder, fill | 0xFF000000, float(part));
+        Letters(text, text.size() > 1 ? g_sizes->shoulder_two_letters : g_sizes->shoulder_letter, sign);
     }
     void Stick(std::string_view text) const
     {
         Disc(line);
-        Sign(Kind::PadStick, 0.86f, sign);
-        Letters(text, 0.34f, fill | 0xFF000000);
+        Sign(Kind::PadStick, g_sizes->stick, sign);
+        Letters(text, g_sizes->stick_letter, fill | 0xFF000000);
     }
     void Button(std::string_view text) const
     {
         Disc(line);
-        Letters(text, text.size() > 1 ? 0.7f : 0.56f, sign);
+        Letters(text, text.size() > 1 ? g_sizes->two_letters : g_sizes->letter, sign);
     }
     // The left button, the right one, or the wheel between them.
     void Mouse(int button) const
     {
-        Part(-0.62f, -0.96f, 0.62f, 0.96f, 0.6f, fill, line);
-        Part(-0.52f, 0.f, 0.52f, 0.06f, 0.f, line);
+        const MouseSign& mouse = *g_mouse;
+        Part(mouse.body, mouse.body_corner, fill, line);
+        Part(mouse.middle, 0.f, line);
         if (button == MOUSE_1)
-            Part(-0.5f, -0.84f, -0.08f, -0.08f, 0.36f, sign);
+            Part(mouse.left, mouse.button_corner, sign);
         else if (button == MOUSE_2)
-            Part(0.08f, -0.84f, 0.5f, -0.08f, 0.36f, sign);
+            Part(mouse.right, mouse.button_corner, sign);
         else
-            Part(-0.16f, -0.8f, 0.16f, -0.1f, 0.16f, sign);
+            Part(mouse.wheel, mouse.wheel_corner, sign);
     }
 
 private:
-    // A box of a part of the square, in halves of it.
-    void Part(float left, float top, float right, float bottom, float radius, u32 c, u32 rim = 0) const
+    // A box of a part of the square, in halves of it: left, top, right, bottom.
+    void Part(const Fvector4& part, float radius, u32 c, u32 rim = 0) const
     {
         SUIShapeStyle style;
         style.fill = faded(c);
         style.line = faded(rim);
-        style.border = rim ? m_half * 0.12f : 0.f;
+        style.border = rim ? m_half * g_sizes->rim : 0.f;
         style.radius = m_half * radius;
-        UIShape::Draw(Frect().set(m_centre.x + left * m_half * m_kx, m_centre.y + top * m_half,
-            m_centre.x + right * m_half * m_kx, m_centre.y + bottom * m_half), style);
+        UIShape::Draw(Frect().set(m_centre.x + part.x * m_half * m_kx, m_centre.y + part.y * m_half,
+            m_centre.x + part.z * m_half * m_kx, m_centre.y + part.w * m_half), style);
     }
 };
 } // namespace
@@ -134,18 +215,19 @@ bool Draw(int key, const Fvector2& centre, float size, float alpha)
     }
     const GamepadFamily family = pInput->GetGamepadFamily();
     const bool ps = family == GamepadFamily::PlayStation, nx = family == GamepadFamily::Nintendo;
-    const u32 green = color("pad_green", 0xFF86BF62), red = color("pad_red", 0xFFD9624F), blue = color("pad_blue", 0xFF6C9FDB),
-              yellow = color("pad_yellow", 0xFFDDB64C), pink = color("pad_pink", 0xFFCB8DB8);
+    const u32 green = color("pad_green", g_colours->green), red = color("pad_red", g_colours->red),
+              blue = color("pad_blue", g_colours->blue), yellow = color("pad_yellow", g_colours->yellow),
+              pink = color("pad_pink", g_colours->pink);
 
     // The places of the face buttons are the same on every gamepad, their signs are not.
     const auto face = [&](std::string_view xbox, u32 c, Kind shape, u32 shape_color, std::string_view nintendo)
     {
         if (ps)
-            p.Face(shape, 0.52f, shape_color);
+            p.Face(shape, g_sizes->shape, shape_color);
         else if (nx)
             p.Button(nintendo);
         else
-            p.Face(Kind::PadLetters, 0.56f, c, word(xbox));
+            p.Face(Kind::PadLetters, g_sizes->letter, c, word(xbox));
     };
 
     switch (key)
@@ -166,10 +248,10 @@ bool Draw(int key, const Fvector2& centre, float size, float alpha)
     case XR_CONTROLLER_BUTTON_RIGHTSTICK: p.Button(ps ? "R3" : "RS"); break;
 
     case XR_CONTROLLER_BUTTON_START:
-        nx ? p.Button("+") : p.Face(Kind::PadMenu, 0.6f, p.sign);
+        nx ? p.Button("+") : p.Face(Kind::PadMenu, g_sizes->menu, p.sign);
         break;
     case XR_CONTROLLER_BUTTON_BACK:
-        nx ? p.Button("-") : p.Face(Kind::PadView, 0.66f, p.sign);
+        nx ? p.Button("-") : p.Face(Kind::PadView, g_sizes->view, p.sign);
         break;
     case XR_CONTROLLER_BUTTON_TOUCHPAD: p.Sign(Kind::PadTouch, 1.f, p.sign); break;
 
@@ -177,9 +259,9 @@ bool Draw(int key, const Fvector2& centre, float size, float alpha)
     case XR_CONTROLLER_BUTTON_DPAD_DOWN:
     case XR_CONTROLLER_BUTTON_DPAD_LEFT:
     case XR_CONTROLLER_BUTTON_DPAD_RIGHT:
-        p.Sign(Kind::DPad, 1.06f, p.line, 1.f);
-        p.Sign(Kind::DPad, 0.94f, p.fill | 0xFF000000, 1.f);
-        p.Sign(Kind::DPad, 0.94f, p.sign, key == XR_CONTROLLER_BUTTON_DPAD_UP ? 2.f : key == XR_CONTROLLER_BUTTON_DPAD_RIGHT ? 3.f :
+        p.Sign(Kind::DPad, g_sizes->cross_rim, p.line, 1.f);
+        p.Sign(Kind::DPad, g_sizes->cross, p.fill | 0xFF000000, 1.f);
+        p.Sign(Kind::DPad, g_sizes->cross, p.sign, key == XR_CONTROLLER_BUTTON_DPAD_UP ? 2.f : key == XR_CONTROLLER_BUTTON_DPAD_RIGHT ? 3.f :
                 key == XR_CONTROLLER_BUTTON_DPAD_DOWN ? 4.f : 5.f);
         break;
 
@@ -203,7 +285,7 @@ shared_str name_of(int key)
     return name;
 }
 
-CGameFont* words_font() { return UI().Font().Find("letterica18", 14.22f); }
+CGameFont* words_font() { return UI().Font().Find(g_words->font.c_str(), g_words->font_height); }
 
 float words_width(pcstr text)
 {
@@ -230,19 +312,19 @@ void chip(int key, const Fvector2& left, float size, float alpha)
         plate.line = subst_alpha(plate.line, iFloor(color_get_A(plate.line) * alpha));
         UIShape::Draw(Frect().set(left.x, left.y - size * 0.5f, left.x + Width(key, size), left.y + size * 0.5f), plate);
     }
-    write(name_of(key).c_str(), {left.x + size * 0.3f * kx, left.y}, color("pad_sign", 0xFFE2E0DA), alpha);
+    write(name_of(key).c_str(), {left.x + size * g_words->key_edge * kx, left.y}, color("pad_sign", g_colours->sign), alpha);
 }
 } // namespace
 
 float Width(int key, float size)
 {
     const float kx = UI().get_current_kx();
-    return is_sign(key) ? size * kx : _max(words_width(name_of(key).c_str()) + size * 0.6f * kx, size * kx);
+    return is_sign(key) ? size * kx : _max(words_width(name_of(key).c_str()) + size * (g_words->key_edge * 2.f) * kx, size * kx);
 }
 
 float HintWidth(int key, pcstr text, float size)
 {
-    return Width(key, size) + size * 0.3f * UI().get_current_kx() + words_width(text);
+    return Width(key, size) + size * g_words->gap * UI().get_current_kx() + words_width(text);
 }
 
 float DrawHint(int key, pcstr text, const Fvector2& left, float size, float alpha)
@@ -252,13 +334,14 @@ float DrawHint(int key, pcstr text, const Fvector2& left, float size, float alph
         Draw(key, {left.x + width * 0.5f, left.y}, size, alpha);
     else
         chip(key, left, size, alpha);
-    write(text, {left.x + width + size * 0.3f * UI().get_current_kx(), left.y}, color("pad_words", color("pad_sign", 0xFFE2E0DA)), alpha);
+    write(text, {left.x + width + size * g_words->gap * UI().get_current_kx(), left.y},
+        color("pad_words", color("pad_sign", g_colours->sign)), alpha);
     return HintWidth(key, text, size);
 }
 
 bool DrawInPlaceOf(CUIWindow& label, int key)
 {
-    constexpr float size = 19.f;
+    const float size = g_words->in_place;
     Frect rect;
     label.GetAbsoluteRect(rect);
     return Draw(key, { rect.lt.x + size * 0.5f * UI().get_current_kx(), (rect.lt.y + rect.rb.y) * 0.5f }, size);

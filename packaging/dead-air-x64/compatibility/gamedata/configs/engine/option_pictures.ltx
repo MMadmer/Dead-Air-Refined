@@ -1,0 +1,83 @@
+; The pictures of the options: what a row under the cursor changes, as it will be. Sizes are units of the interface, 768 to its
+; height, unless said otherwise.
+
+[engine_option_pictures]
+font = letterica18            ; of the words in them
+font_size = 14.93
+
+; The crosshair.
+[engine_option_crosshair]
+dot = 3                       ; the dot in the middle
+from = 9                      ; from the middle to a stroke
+length = 9                    ; of a stroke
+width = 1.4
+
+; The stick of the look: every point of the field is as bright as the view turns fast there.
+[engine_option_stick]
+field = 0.84                  ; of the smaller side of the picture
+stick = 11                    ; the dot that goes where the stick is held
+rings = 14                    ; rings of points, without the one in the middle
+points = 4                    ; of the first ring, and so many more in each next one
+dot = 1.6, 2.2                ; a point where the view stands, and how much larger one is at the full speed
+light = 36, 210               ; of 255: how solid a point is where the view stands, and how much more at the full speed
+inner_line = 1.4              ; the line round the inner dead zone
+outer_line = 1                ; the line where the outer dead zone begins
+
+; The gamepad, in units of its own: as many of them go over the picture as the field says. Places are from its middle.
+[engine_option_pad]
+field = 460, 300
+grip = 118, 38, 92, 170       ; the middle of the right one, its width and its height; the left one is its mirror
+grip_radius = 46              ; of its corners
+body = 0, -8, 328, 132        ; its middle, its width and its height
+body_radius = 58              ; of its corners
+lit_ring = 1.35               ; of the size of a button: the ring round the one of the row
+lit_line = 1.6                ; units of the interface: the line of that ring
+others = 0.45                 ; how solid the other buttons are then
+cross = 74                    ; over a gamepad that is not there
+cross_line = 3                ; units of the interface
+
+; The middle of a button and its size.
+[engine_option_pad_buttons]
+left_trigger = -118, -128, 34
+right_trigger = 118, -128, 34
+left_bumper = -118, -92, 32
+right_bumper = 118, -92, 32
+back = -34, -30, 22
+start = 34, -30, 22
+left_stick = -106, -28, 52
+right_stick = 52, 28, 52
+up = -52, 12, 24
+down = -52, 48, 24
+left = -72, 30, 24
+right = -32, 30, 24
+y = 106, -56, 26
+a = 106, 0, 26
+x = 78, -28, 26
+b = 134, -28, 26
+
+; The size of the interface: a corner of the backpack as large as it will be. Pixels of a screen 1080 high.
+[engine_option_scale]
+cells = 5, 4                  ; in a row, and rows
+cell = 58
+gap = 2                       ; between two cells
+head = 58                     ; the height of the head with the name
+edge = 14                     ; from the edge of the window to the cells
+rule = 1                      ; units of the interface: the line under the head
+
+; How far from the edges of the screen the signs of the game stand.
+[engine_option_safe]
+size = 0.86                   ; of the picture: the screen in it
+screen = 16, 9                ; its width to its height
+sign = 0.15, 0.05             ; of its width: the lines of a corner, along and down
+line = 2                      ; their width
+
+; The subtitles: the height of the letters and of the line for each of the sizes. The letters are as high as those of the nodes
+; text, large and huge of closecaption_1 in ui_custom_msgs.xml.
+[engine_option_subtitle]
+usual = 15.64, 22
+large = 21.33, 34
+huge = 28.44, 44
+width = 0.9                   ; of the picture: the ground under the words
+back = 150                    ; of 255: how solid that ground is
+bottom = 0.28                 ; of the height of the picture, down from its middle: the line of the speech
+gap = 4                       ; between it and the line of the sounds over it

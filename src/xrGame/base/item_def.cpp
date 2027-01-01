@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "base/item_def.h"
+#include "xrInterface/Views/Kit/Icons.h"
 #include "xrLocalization/StringTable.h"
 
 namespace
@@ -28,8 +29,9 @@ shared_str translated(const shared_str& id) { return id.size() ? StringTable().t
 
 Frect ItemIcon::texture_rect() const
 {
-    const Fvector2 lt{x * cell, y * cell};
-    return Frect().set(lt.x, lt.y, width * cell + lt.x, height * cell + lt.y);
+    const Fvector2& cell = ui::icons::g_sheets->cell;
+    const Fvector2 lt{x * cell.x, y * cell.y};
+    return Frect().set(lt.x, lt.y, width * cell.x + lt.x, height * cell.y + lt.y);
 }
 
 const ItemDef ItemDef::unknown{};

@@ -115,12 +115,7 @@ void CWeapon::Refit()
 
 void CWeapon::TakeAmmoTypes() { m_ammoTypes = m_fit.ammo; }
 
-void CWeapon::TakeFirstAmmoType()
-{
-    m_ammoType = 0;
-    if (!m_ammoTypes.empty())
-        m_DefaultCartridge.Load(m_ammoTypes.front(), 0);
-}
+void CWeapon::TakeFirstAmmoType() { SetAmmoType(0); }
 
 const ScopeMount& CWeapon::ChosenScope() const
 {

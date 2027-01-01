@@ -1,0 +1,27 @@
+; What reaches a place of a level: the sky, the wind, the sun. It is worked out of maps of what stands over the ground.
+
+[engine_openness]
+most_texels = 2048            ; on a side of the map of the roofs
+least_texel = 0.5             ; metres: an eave stays an eave
+leans = 0.3                   ; the y of a surface's normal: a flatter one is a roof or a ceiling, a steeper one is a wall
+slit = 0.3                    ; metres under what stands on the ground that let no wind through
+over_point = 0.6              ; metres: the sky is asked for over the asker's own body and the roughness of the ground
+covers_over = 0.5             ; metres from the point up to a roof that covers it whole; a nearer one does in part
+under_sky = 0.5               ; of the sky over a place has to be there for the rain to fall on it
+ground_looks = 4              ; on a side of a square whose ground is looked for
+
+[engine_openness_wind]
+over_point = 0.8              ; metres, as over_point above
+lee_whole = 5                 ; heights of an obstacle downwind its lee is whole for
+lee_gone = 15                 ; heights downwind there is none
+looks_for = 12                ; metres upwind an obstacle is looked for
+in_lee = 0.35                 ; of the wind is left close behind an obstacle
+under_leaves = 0.45           ; of the wind is left under a crown
+leaves_over = 1               ; metres from the point asked for up to the top of a crown one stands under
+
+[engine_openness_sun]
+over_point = 1                ; metres, as over_point above
+looks = 12                    ; along the way to the sun
+nearest = 2                   ; metres to the first
+farther = 1.43                ; times as far each next one is
+through_leaves = 0.4          ; of the sun is left

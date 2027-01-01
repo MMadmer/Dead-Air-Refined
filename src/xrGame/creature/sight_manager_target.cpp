@@ -23,6 +23,25 @@
 #include "creature/setup_manager.h"
 #include "creature/stalker_movement_manager_base.h"
 #include "xrNav/Path.h"
+#include "object/human_bones.h"
+
+namespace
+{
+// configs\engine\stalker_sight.ltx
+struct CoverLookData
+{
+    float ways_a_side, ways_on_path;
+    float aims_right_by; // metres
+
+    void Read(const Tuning::Section& in)
+    {
+        in(ways_a_side, "ways_a_side", 1.f);
+        in(ways_on_path, "ways_on_path", 1.f);
+        in(aims_right_by, "aims_right_by");
+    }
+};
+const Tuning::Table<CoverLookData> g_cover_look{"engine_stalker_cover_look"};
+} // namespace
 
 void CSightManager::SetPointLookAngles(
     const Fvector& tPosition, float& yaw, float& pitch, Fvector const& look_position, const CGameObject* object)
@@ -68,7 +87,7 @@ bool CSightManager::aim_target(Fvector& my_position, Fvector& aim_target, const 
 
     if (g_actor == object)
     {
-        ::aim_target("bip01_head", aim_target, object);
+        ::aim_target(g_human_bones->head, aim_target, object);
         return (true);
     }
 
@@ -76,7 +95,7 @@ bool CSightManager::aim_target(Fvector& my_position, Fvector& aim_target, const 
     {
         if (stalker->g_Alive())
         {
-            ::aim_target("bip01_head", aim_target, object);
+            ::aim_target(g_human_bones->head, aim_target, object);
             return (true);
         }
     }
@@ -86,7 +105,8 @@ bool CSightManager::aim_target(Fvector& my_position, Fvector& aim_target, const 
 
     m_object->Center(my_position);
     //. hack is here, just because our actor model is animated with 20cm shift
-    m_object->XFORM().transform_tiny(my_position, Fvector().set(.2f, my_position.y - m_object->Position().y, 0.f));
+    m_object->XFORM().transform_tiny(my_position,
+        Fvector().set(g_cover_look->aims_right_by, my_position.y - m_object->Position().y, 0.f));
 
     return (true);
 }
@@ -133,7 +153,7 @@ void CSightManager::SetLessCoverLook(const CLevelGraph::CLevelVertex* tpNode, bo
     if (m_object->movement().detail().path().empty())
         return;
 
-    SetLessCoverLook(tpNode, MAX_HEAD_TURN_ANGLE, bDifferenceLook);
+    SetLessCoverLook(tpNode, deg2rad(g_stalker_head->turn), bDifferenceLook);
 }
 
 void CSightManager::SetLessCoverLook(const CLevelGraph::CLevelVertex* tpNode, float fMaxHeadTurnAngle, bool bDifferenceLook)
@@ -171,7 +191,7 @@ void CSightManager::SetLessCoverLook(const CLevelGraph::CLevelVertex* tpNode, fl
     if (!bDifferenceLook || !bOk)
         for (float fIncrement = object().movement().m_body.target.yaw - fMaxHeadTurnAngle;
              fIncrement <= object().movement().m_body.target.yaw + fMaxHeadTurnAngle;
-             fIncrement += fMaxHeadTurnAngle / 18.f)
+             fIncrement += fMaxHeadTurnAngle / g_cover_look->ways_a_side)
         {
             float fSquare = ai().level_graph().compute_high_square(-fIncrement, fAngleOfView, tpNode);
             if (fSquare > fMaxSquare)
@@ -185,7 +205,7 @@ void CSightManager::SetLessCoverLook(const CLevelGraph::CLevelVertex* tpNode, fl
         float fMaxSquareSingle = -1.f, fSingleIncrement = object().movement().m_head.target.yaw;
         for (float fIncrement = object().movement().m_body.target.yaw - fMaxHeadTurnAngle;
              fIncrement <= object().movement().m_body.target.yaw + fMaxHeadTurnAngle;
-             fIncrement += 2 * fMaxHeadTurnAngle / 60.f)
+             fIncrement += 2 * fMaxHeadTurnAngle / g_cover_look->ways_on_path)
         {
             float fSquare0 = ai().level_graph().compute_high_square(-fIncrement, fAngleOfView, tpNode);
             float fSquare1 = ai().level_graph().compute_high_square(-fIncrement, fAngleOfView, tpNextNode);

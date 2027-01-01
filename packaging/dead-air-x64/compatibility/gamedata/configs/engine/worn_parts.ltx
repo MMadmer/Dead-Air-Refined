@@ -1,0 +1,50 @@
+; The faults of a weapon: parts foul, bend and break. A fault is named by its number, the one in the text
+; st_condition_type_<number> and in condition_avail of a section. 28..31 are the switch of the fire modes and the mounts of the
+; scope, the silencer and the launcher: these bend on a weapon that has them.
+
+[engine_worn_parts]
+fouling = 3, 5, 11, 16, 19, 22                     ; the faults of dirt: mainspring, return spring, barrel, sear, firing pin, bolt
+deformation = 1, 4, 6, 7, 8, 9, 12, 14, 17, 20, 23 ; the faults of wear: receiver, mainspring, return spring, grip, stock, hammer, barrel, trigger, sear, firing pin, bolt
+fouling_play = 0.15                                ; of the rounds from a cleaning to dirt, the luck of a cycle either way
+deformation_rounds = 20                            ; rounds to a bent part besides those its wear gives
+breakage_rounds = 5                                ; rounds to a broken part besides those its wear gives
+wear_least = 0.0001                                ; of the condition a shot takes, on top of what the section says
+wear_times = 1000                                  ; times that: what the rounds between two faults are divided by
+
+; A bent part that is fired on breaks: the fault of it = the fault it becomes.
+[engine_worn_parts_break]
+1 = 2   ; the receiver, worn and cracked
+9 = 10  ; the hammer
+12 = 13 ; the barrel
+14 = 15 ; the trigger
+17 = 18 ; the sear
+20 = 21 ; the firing pin
+
+; What a fault adds to the chance of a misfire.
+[engine_worn_parts_misfire]
+10 = 0.99 ; the hammer is broken
+15 = 0.99 ; the trigger is broken
+16 = 0.01 ; the sear is dirty
+17 = 0.02 ; the sear is bent
+18 = 0.99 ; the sear is broken
+19 = 0.01 ; the firing pin is dirty
+20 = 0.02 ; the firing pin is bent
+21 = 0.99 ; the firing pin is broken
+22 = 0.03 ; the bolt is dirty
+23 = 0.07 ; the bolt is bent
+24 = 0.10 ; the gas tube is cracked
+
+; What a fault adds to the spread of the bullets, radians.
+[engine_worn_parts_spread]
+7 = 0.025  ; the grip is split
+8 = 0.025  ; the stock is broken
+11 = 0.025 ; the barrel is dirty
+12 = 0.05  ; the barrel is bent
+13 = 0.1   ; the barrel is cracked
+
+; What a fault adds to the wear of a shot, in shares of it.
+[engine_worn_parts_wear]
+1 = 0.2  ; the receiver is worn
+2 = 0.4  ; the receiver is cracked
+9 = 0.1  ; the hammer is bent
+14 = 0.1 ; the trigger is bent

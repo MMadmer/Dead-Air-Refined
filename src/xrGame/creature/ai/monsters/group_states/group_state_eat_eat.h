@@ -9,8 +9,6 @@ class CStateGroupEating : public CDogState
 protected:
     using inherited = CDogState;
 
-    static constexpr u32 TIME_TO_EAT = 20000;
-
 protected:
     ObjectRef<CEntityAlive> corpse;
     u32 time_last_eat{};

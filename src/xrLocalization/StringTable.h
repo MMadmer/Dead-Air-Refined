@@ -29,8 +29,6 @@ using STRING_TABLE_CLASHES = xr_vector<STRING_TABLE_CLASH>;
 
 struct STRING_TABLE_DATA
 {
-    shared_str m_fontPrefix;
-    shared_str m_sLanguage;
     shared_str m_sCurrency;
     STRING_TABLE_MAP m_StringTable;
 };
@@ -67,6 +65,13 @@ public:
 
     void rescan();
 
+    // The language the player chose, by its folder; none: the one localization.ltx names. ReloadLanguage takes it in use.
+    static void Choose(pcstr folder);
+    // What localization.ltx named when he did. Mods change the language there, and a choice made before that counts no longer.
+    static void ChosenBeside(pcstr folder);
+    static pcstr LanguageInLtx();
+
+    // Reads the texts again when the language that is to be in use is another one than the one that is.
     void ReloadLanguage();
 
     // Raised every time the strings are read: whoever keeps a translation asks for it again.
@@ -78,9 +83,6 @@ public:
     CodePage GetCodePage() const; // of the texts of the language in use
     shared_str GetCurrency() const;
     xr_token* GetLanguagesToken() const;
-
-    static u32 LanguageID;
-    static string32 LanguageIDInLTX;
 
 private:
     void ReadTexts();

@@ -1,0 +1,18 @@
+; The emissions and storms of the life as the scripts of the game have them, and the beasts they drive past the player.
+
+[engine_life_hazards]
+look_every = 1000             ; milliseconds from one look at their hours, and at the packs they drive, to the next
+new_game = 1                  ; days of the game a life counts as new: the pace chosen for the new game is taken then
+; A leap of the clock, by sleep or by a script, and a hazard whose hour it passes.
+put_off_within = 1            ; hours: its manager puts it off when its hour lies nearer than that to the end of the leap
+put_off_by = 3                ; hours from the end of the leap on
+happened_within = 1           ; hours after its hour: one that was over sooner than that was not put off after all
+settles_for = 1000            ; milliseconds after a leap its hours are not asked for
+settles_frames = 30           ; frames, the same
+
+; The wave: packs that run from a hazard by where the player is.
+[engine_life_wave]
+companies = 128               ; looked through in a frame to find the packs of his level
+away = 250                    ; metres: the lair they run to is no nearer to him, nor to where they start
+driven_for = 3                ; hours of the game they run at most, and are calm
+answered_within = 15000       ; milliseconds a pack stays calm until the life has sent it on its way

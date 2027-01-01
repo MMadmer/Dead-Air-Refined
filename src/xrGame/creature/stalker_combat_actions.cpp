@@ -60,17 +60,87 @@
 #include "creature/stalker_base_action.h"
 #include "creature/stalker_movement_manager_base.h"
 #include "creature/stalker_movement_params.h"
+#include "creature/stalker_data.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/ObjectRef.h"
 
-const float TEMP_DANGER_DISTANCE = 5.f;
-const u32 TEMP_DANGER_INTERVAL = 120000;
+namespace
+{
+// configs\engine\stalker_combat.ltx, milliseconds and metres
+struct FightData
+{
+    u32 watches_way, watches_enemy;
+    float flees_to, flees_around, flees_farther_around;
+    u16 flees_cost;
+    float walks_from, stands_over, at_cover, covers_mate_within;
+    u32 other_posture_after, looks_out_for;
+    float sees_ahead, sees_all, looks_along_within;
+    u32 waits_in_smart_cover;
 
-const float CLOSE_MOVE_DISTANCE = -10.f;
+    void Read(const Tuning::Section& in)
+    {
+        in(watches_way, "watches_way");
+        in(watches_enemy, "watches_enemy");
+        in(flees_to, "flees_to");
+        in(flees_around, "flees_around", 0.f);
+        in(flees_farther_around, "flees_farther_around", 0.f);
+        in(flees_cost, "flees_cost");
+        in(walks_from, "walks_from");
+        in(stands_over, "stands_over");
+        in(at_cover, "at_cover");
+        in(covers_mate_within, "covers_mate_within");
+        in(other_posture_after, "other_posture_after");
+        in(looks_out_for, "looks_out_for");
+        in(sees_ahead, "sees_ahead", EPS);
+        in(sees_all, "sees_all");
+        in(looks_along_within, "looks_along_within");
+        in(waits_in_smart_cover, "waits_in_smart_cover");
+    }
+};
+const Tuning::Table<FightData> g_fight{"engine_stalker_fight"};
 
-const u32 CROUCH_LOOK_OUT_DELTA = 5000;
+struct OtherFloorData
+{
+    u32 unseen_for;
+    float apart, looks_at;
 
-static const u32 s_wait_enemy_in_smart_cover_time = 30 * 1000;
+    void Read(const Tuning::Section& in)
+    {
+        in(unseen_for, "unseen_for");
+        in(apart, "apart");
+        in(looks_at, "looks_at");
+    }
+};
+const Tuning::Table<OtherFloorData> g_other_floor{"engine_stalker_other_floor"};
+
+struct SneakData
+{
+    float runs_from, walks_from, fires_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(runs_from, "runs_from");
+        in(walks_from, "walks_from");
+        in(fires_within, "fires_within");
+    }
+};
+const Tuning::Table<SneakData> g_sneak{"engine_stalker_sneak"};
+
+// configs\engine\stalker_grenade.ltx, radians
+struct ThrowAimData
+{
+    float looks_within, faces_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(looks_within, "looks_within");
+        in(faces_within, "faces_within");
+        looks_within = deg2rad(looks_within);
+        faces_within = deg2rad(faces_within);
+    }
+};
+const Tuning::Table<ThrowAimData> g_throw_aim{"engine_stalker_throw_aim"};
+} // namespace
 
 using namespace StalkerSpace;
 using namespace StalkerDecisionSpace;
@@ -147,9 +217,9 @@ void CStalkerActionMakeItemKilling::initialize()
 
     object().sight().clear();
     object().sight().add_action(eSightActionTypeWatchItem,
-        xr_new<CSightControlAction>(1.f, 3000, CSightAction(SightManager::eSightTypePathDirection)));
+        xr_new<CSightControlAction>(1.f, g_fight->watches_way, CSightAction(SightManager::eSightTypePathDirection)));
     object().sight().add_action(eSightActionTypeWatchEnemy,
-        xr_new<CSightControlAction>(1.f, 3000,
+        xr_new<CSightControlAction>(1.f, g_fight->watches_enemy,
             CSightAction(SightManager::eSightTypePosition,
                 DaAi::Know::known_position(object(), *object().memory().enemy().selected()), false)));
 
@@ -232,7 +302,7 @@ void CStalkerActionRetreatFromEnemy::execute()
         else
             object().CObjectHandler::set_goal(eObjectActionIdle);
         if (step.panic_sound)
-            play_panic_sound(0, 0, 10000);
+            play_panic_sound(0, 0, g_stalker_pauses->after_panic.most, g_stalker_pauses->after_panic.least);
         return;
     }
 
@@ -246,14 +316,15 @@ void CStalkerActionRetreatFromEnemy::execute()
     CMemoryInfo mem_object = object().memory().memory(object().memory().enemy().selected());
     if (mem_object.m_object)
     {
-        object().m_ce_far->setup(mem_object.m_object_params.m_position, 0.f, 300.f);
+        object().m_ce_far->setup(mem_object.m_object_params.m_position, 0.f, g_fight->flees_to);
         point = ai().cover_manager().best_cover(
-            object().Position(), 30.f, *object().m_ce_far, CStalkerMovementRestrictor(m_object, true));
+            object().Position(), g_fight->flees_around, *object().m_ce_far, CStalkerMovementRestrictor(m_object, true));
         if (!point)
         {
-            object().m_ce_far->setup(mem_object.m_object_params.m_position, 0.f, 300.f);
+            object().m_ce_far->setup(mem_object.m_object_params.m_position, 0.f, g_fight->flees_to);
             point = ai().cover_manager().best_cover(
-                object().Position(), 50.f, *object().m_ce_far, CStalkerMovementRestrictor(m_object, true));
+                object().Position(), g_fight->flees_farther_around, *object().m_ce_far,
+                CStalkerMovementRestrictor(m_object, true));
         }
     }
 
@@ -279,13 +350,13 @@ void CStalkerActionRetreatFromEnemy::execute()
         }
     }
 
-    play_panic_sound(0, 0, 10000);
+    play_panic_sound(0, 0, g_stalker_pauses->after_panic.most, g_stalker_pauses->after_panic.least);
 }
 
 _edge_value_type CStalkerActionRetreatFromEnemy::weight(
     const CSConditionState& condition0, const CSConditionState& condition1) const
 {
-    return (_edge_value_type(100));
+    return (_edge_value_type(g_fight->flees_cost));
 }
 // [ai:morale] end retreat_from_enemy
 
@@ -354,7 +425,7 @@ void CStalkerActionGetReadyToKill::execute()
         return;
     }
 
-    if (object().movement().detail().distance_to_target() < 2.f)
+    if (object().movement().detail().distance_to_target() < g_fight->walks_from)
     {
         object().movement().set_movement_type(eMovementTypeWalk);
         object().sight().setup(CSightAction(SightManager::eSightTypeCurrentDirection));
@@ -365,7 +436,7 @@ void CStalkerActionGetReadyToKill::execute()
         object().sight().setup(CSightAction(SightManager::eSightTypePathDirection));
     }
 
-    if (object().movement().detail().distance_to_target() > CLOSE_MOVE_DISTANCE)
+    if (object().movement().detail().distance_to_target() > g_fight->stands_over)
         object().movement().set_body_state(eBodyStateStand);
     CMemoryInfo const mem_object = object().memory().memory(object().memory().enemy().selected());
     if (mem_object.m_object)
@@ -375,7 +446,8 @@ void CStalkerActionGetReadyToKill::execute()
         if (point)
         {
             setup_cover(*point);
-            if (object().movement().path_completed() || object().Position().distance_to(point->position()) < 1.f)
+            if (object().movement().path_completed() ||
+                object().Position().distance_to(point->position()) < g_fight->at_cover)
             {
                 object().brain().affect_cover(true);
             }
@@ -424,7 +496,7 @@ void CStalkerActionKillEnemy::initialize()
     m_storage->set_property(eWorldPropertyLookedOut, false);
     m_storage->set_property(eWorldPropertyPositionHolded, false);
     m_storage->set_property(eWorldPropertyEnemyDetoured, false);
-    play_attack_sound(0, 0, 6000, 4000);
+    play_attack_sound(0, 0, g_stalker_pauses->after_attack.most, g_stalker_pauses->after_attack.least);
     object().brain().affect_cover(true);
 }
 
@@ -489,10 +561,12 @@ void CStalkerActionTakeCover::initialize()
     if (object().memory().enemy().selected() && object().memory().enemy().selected()->human_being())
     {
         if (object().agent_manager().member().can_cry_noninfo_phrase())
-            if (DaAi::Know::known_distance(object(), *object().memory().enemy().selected()) < 10.f)
+            if (DaAi::Know::known_distance(object(), *object().memory().enemy().selected()) <
+                g_fight->covers_mate_within)
                 if (object().memory().visual().visible_now(object().memory().enemy().selected()) &&
                     object().agent_manager().member().group_behaviour())
-                    object().sound().play(eStalkerSoundBackup, 0, 0, 6000, 4000);
+                    object().sound().play(eStalkerSoundBackup, 0, 0, g_stalker_pauses->after_backup.most,
+                        g_stalker_pauses->after_backup.least);
     }
 }
 
@@ -510,7 +584,7 @@ void CStalkerActionTakeCover::execute()
     if (!mem_object.m_object)
         return;
 
-    if (object().movement().detail().distance_to_target() > CLOSE_MOVE_DISTANCE)
+    if (object().movement().detail().distance_to_target() > g_fight->stands_over)
         object().movement().set_body_state(eBodyStateStand);
     else
         object().movement().set_movement_type(m_movement_type);
@@ -521,7 +595,8 @@ void CStalkerActionTakeCover::execute()
     {
         setup_cover(*point);
 
-        if (object().movement().path_completed() && object().Position().distance_to(point->position()) < 1.f)
+        if (object().movement().path_completed() &&
+            object().Position().distance_to(point->position()) < g_fight->at_cover)
             object().brain().affect_cover(true);
         else
             object().brain().affect_cover(false);
@@ -548,11 +623,11 @@ void CStalkerActionTakeCover::execute()
         aim_ready();
         //Alundaio: Prevent stalkers from staring at floor or ceiling for this action
         u32 const level_time = object().memory().visual().visible_object_time_last_seen(mem_object.m_object);
-        if (Device.dwTimeGlobal >= level_time + 3000 && _abs(
-            object().Position().y - mem_object.m_object_params.m_position.y) > 3.5f)
+        if (Device.dwTimeGlobal >= level_time + g_other_floor->unseen_for && _abs(
+            object().Position().y - mem_object.m_object_params.m_position.y) > g_other_floor->apart)
         {
             Fvector3 Vpos = {
-                mem_object.m_object_params.m_position.x, object().Position().y + 1.f,
+                mem_object.m_object_params.m_position.x, object().Position().y + g_other_floor->looks_at,
                 mem_object.m_object_params.m_position.z
             };
             object().sight().setup(CSightAction(SightManager::eSightTypePosition, Vpos, true));
@@ -580,7 +655,7 @@ void CStalkerActionLookOut::initialize()
     // Peek discipline: a trained NPC does not show himself twice in the same stance.
     if (bool crouch{}; DaAi::Tactics::peek_stance(object(), crouch))
         m_storage->set_property(eWorldPropertyUseCrouchToLookOut, crouch);
-    else if (Device.dwTimeGlobal >= m_last_change_time + CROUCH_LOOK_OUT_DELTA)
+    else if (Device.dwTimeGlobal >= m_last_change_time + g_fight->other_posture_after)
     {
         m_storage->set_property(eWorldPropertyUseCrouchToLookOut, !!Random.randI(2));
         m_last_change_time = Device.dwTimeGlobal;
@@ -604,7 +679,7 @@ void CStalkerActionLookOut::initialize()
         object().movement().set_movement_type(eMovementTypeStand);
     }
 
-    set_inertia_time(1000);
+    set_inertia_time(g_fight->looks_out_for);
     object().brain().affect_cover(true);
 }
 
@@ -616,10 +691,11 @@ float current_cover(CAI_Stalker* object)
 
     // Unculled: a wall seen from behind still blocks the look-out.
     collide::rq_result ray_query_result;
-    BOOL result = DaAi::Sense::ray_pick(position, direction, 10.f, collide::rqtStatic, ray_query_result, nullptr);
+    BOOL result = DaAi::Sense::ray_pick(
+        position, direction, g_fight->sees_ahead, collide::rqtStatic, ray_query_result, nullptr);
 
     if (!result)
-        return (100.f);
+        return (g_fight->sees_all);
 
     return (ray_query_result.range);
 }
@@ -639,11 +715,11 @@ void CStalkerActionLookOut::execute()
 
     //Alundaio: Prevent stalkers from staring at floor or ceiling for this action
     u32 const level_time = object().memory().visual().visible_object_time_last_seen(mem_object.m_object);
-    if (Device.dwTimeGlobal >= level_time + 3000 && _abs(
-        object().Position().y - mem_object.m_object_params.m_position.y) > 3.5f)
+    if (Device.dwTimeGlobal >= level_time + g_other_floor->unseen_for && _abs(
+        object().Position().y - mem_object.m_object_params.m_position.y) > g_other_floor->apart)
     {
         Fvector3 Vpos = {
-            mem_object.m_object_params.m_position.x, object().Position().y + 1.f,
+            mem_object.m_object_params.m_position.x, object().Position().y + g_other_floor->looks_at,
             mem_object.m_object_params.m_position.z
         };
         object().sight().setup(CSightAction(SightManager::eSightTypePosition, Vpos, true));
@@ -655,7 +731,7 @@ void CStalkerActionLookOut::execute()
     object().best_cover(mem_object.m_object_params.m_position);
     //-Alundaio
 
-    if (current_cover(m_object) >= 3.f)
+    if (current_cover(m_object) >= g_stalker_combat->looks_out_from)
     {
         object().movement().set_nearest_accessible_position();
         m_storage->set_property(eWorldPropertyLookedOut, true);
@@ -670,14 +746,14 @@ void CStalkerActionLookOut::execute()
         object().m_ce_close->avoid(avoid_position, avoid_radius);
 
     Fvector position = mem_object.m_object_params.m_position;
-    object().m_ce_close->setup(position, 0.f, 170.f, 10.f);
+    object().m_ce_close->setup(position, 0.f, g_stalker_cover->enemy_farthest, g_stalker_cover->enemy_nearest);
     const CCoverPoint* point = ai().cover_manager().best_cover(
-        object().Position(), 10.f, *object().m_ce_close); //,CStalkerMovementRestrictor(m_object,true,false));
+        object().Position(), g_stalker_cover->around, *object().m_ce_close); //,CStalkerMovementRestrictor(m_object,true,false));
     if (!point || (point->position().similar(object().Position()) && object().movement().path_completed()))
     {
-        object().m_ce_close->setup(position, 0.f, 170.f, 10.f);
+        object().m_ce_close->setup(position, 0.f, g_stalker_cover->enemy_farthest, g_stalker_cover->enemy_nearest);
         point = ai().cover_manager().best_cover(
-            object().Position(), 30.f, *object().m_ce_close); //,CStalkerMovementRestrictor(m_object,true,false));
+            object().Position(), g_stalker_cover->farther_around, *object().m_ce_close); //,CStalkerMovementRestrictor(m_object,true,false));
     }
     object().m_ce_close->avoid(avoid_position, 0.f);
 
@@ -714,7 +790,8 @@ void CStalkerActionHoldPosition::initialize()
 
     aim_ready();
 
-    set_inertia_time(DaAi::Tactics::hold_time_ms(object(), 1000 + Random.randI(2000)));
+    set_inertia_time(DaAi::Tactics::hold_time_ms(
+        object(), Random.randI(g_stalker_combat->holds.x, g_stalker_combat->holds.y)));
     object().brain().affect_cover(true);
 }
 
@@ -734,16 +811,16 @@ void CStalkerActionHoldPosition::execute()
 
     object().best_cover(mem_object.m_object_params.m_position);
 
-    if (current_cover(m_object) < 3.f)
+    if (current_cover(m_object) < g_stalker_combat->looks_out_from)
         m_storage->set_property(eWorldPropertyLookedOut, false);
 
     //Alundaio: Prevent stalkers from staring at floor or ceiling for this action
     u32 const level_time = object().memory().visual().visible_object_time_last_seen(mem_object.m_object);
-    if (Device.dwTimeGlobal >= level_time + 3000 && _abs(
-        object().Position().y - mem_object.m_object_params.m_position.y) > 3.5f)
+    if (Device.dwTimeGlobal >= level_time + g_other_floor->unseen_for && _abs(
+        object().Position().y - mem_object.m_object_params.m_position.y) > g_other_floor->apart)
     {
         Fvector3 Vpos = {
-            mem_object.m_object_params.m_position.x, object().Position().y + 1.f,
+            mem_object.m_object_params.m_position.x, object().Position().y + g_other_floor->looks_at,
             mem_object.m_object_params.m_position.z
         };
         object().sight().setup(CSightAction(SightManager::eSightTypePosition, Vpos, true));
@@ -771,7 +848,11 @@ void CStalkerActionHoldPosition::execute()
         //		object().sound().play		(eStalkerSoundDetour,3000,3000,10000,10000);
         // The mate who needs cover asks for it; a holder covering him keeps quiet.
         if (!DaAi::Tactics::quiet_cover_fire(object()))
-            object().sound().play(eStalkerSoundNeedBackup, 3000, 3000, 10000, 10000);
+        {
+            const auto& before = g_stalker_pauses->before_need_backup;
+            const auto& after = g_stalker_pauses->after_need_backup;
+            object().sound().play(eStalkerSoundNeedBackup, before.most, before.least, after.most, after.least);
+        }
         // Suppression aims at the own last-seen point, never at a refreshed belief (F5).
         if (Fvector point; !DaAi::Know::sees_now(object(), enemy) && DaAi::Tactics::suppress_point(object(), point))
             object().sight().setup(CSightAction(SightManager::eSightTypePosition, point, true));
@@ -808,7 +889,8 @@ void CStalkerActionDetourEnemy::initialize()
     if (/**(Random.randF(1.f) < .8f) && **/ object().agent_manager().member().member(m_object).cover())
         object().agent_manager().location().add(
             xr_new<CDangerCoverLocation>(object().agent_manager().member().member(m_object).cover(), Device.dwTimeGlobal,
-                TEMP_DANGER_INTERVAL, TEMP_DANGER_DISTANCE, object().agent_manager().member().mask(&object())));
+                g_stalker_danger->left_cover_for, g_stalker_danger->left_cover_around,
+                object().agent_manager().member().mask(&object())));
 
     object().agent_manager().member().member(m_object).cover(nullptr);
 
@@ -855,16 +937,16 @@ void CStalkerActionDetourEnemy::execute()
         const CCoverPoint* point = nullptr;
         if (!DaAi::Tactics::flank_cover(object(), position, point))
         {
-            object().m_ce_angle->setup(
-                position, 10.f, object().ffGetRange(), mem_object.m_object_params.m_level_vertex_id);
-            point = ai().cover_manager().best_cover(
-                object().Position(), 10.f, *object().m_ce_angle, CStalkerMovementRestrictor(m_object, true));
+            object().m_ce_angle->setup(position, g_stalker_cover->enemy_nearest, object().ffGetRange(),
+                mem_object.m_object_params.m_level_vertex_id);
+            point = ai().cover_manager().best_cover(object().Position(), g_stalker_cover->around, *object().m_ce_angle,
+                CStalkerMovementRestrictor(m_object, true));
             if (!point)
             {
-                object().m_ce_angle->setup(
-                    position, 10.f, object().ffGetRange(), mem_object.m_object_params.m_level_vertex_id);
-                point = ai().cover_manager().best_cover(
-                    object().Position(), 30.f, *object().m_ce_angle, CStalkerMovementRestrictor(m_object, true));
+                object().m_ce_angle->setup(position, g_stalker_cover->enemy_nearest, object().ffGetRange(),
+                    mem_object.m_object_params.m_level_vertex_id);
+                point = ai().cover_manager().best_cover(object().Position(), g_stalker_cover->farther_around,
+                    *object().m_ce_angle, CStalkerMovementRestrictor(m_object, true));
             }
         }
 
@@ -882,11 +964,11 @@ void CStalkerActionDetourEnemy::execute()
 
     //Alundaio: Prevent stalkers from staring at floor or ceiling for this action
     u32 const level_time = object().memory().visual().visible_object_time_last_seen(mem_object.m_object);
-    if (Device.dwTimeGlobal >= level_time + 3000 && _abs(
-        object().Position().y - mem_object.m_object_params.m_position.y) > 3.5f)
+    if (Device.dwTimeGlobal >= level_time + g_other_floor->unseen_for && _abs(
+        object().Position().y - mem_object.m_object_params.m_position.y) > g_other_floor->apart)
     {
         Fvector3 Vpos = {
-            mem_object.m_object_params.m_position.x, object().Position().y + 1.f,
+            mem_object.m_object_params.m_position.x, object().Position().y + g_other_floor->looks_at,
             mem_object.m_object_params.m_position.z
         };
         object().sight().setup(CSightAction(SightManager::eSightTypePosition, Vpos, true));
@@ -1006,7 +1088,7 @@ void CStalkerActionHideFromGrenade::execute()
         {
             if (!m_object->memory().visual().visible_now(object().memory().enemy().selected()))
             {
-                if (position.distance_to_sqr(object().Position()) < _sqr(5.f))
+                if (position.distance_to_sqr(object().Position()) < _sqr(g_fight->looks_along_within))
                     object().sight().setup(CSightAction(SightManager::eSightTypePathDirection, true, true));
                 else
                     object().sight().setup(
@@ -1092,13 +1174,13 @@ void CStalkerActionSuddenAttack::execute()
     {
         //Alundaio: Prevent stalkers from staring at floor or ceiling for this action
         u32 const level_time = object().memory().visual().visible_object_time_last_seen(mem_object.m_object);
-        if (Device.dwTimeGlobal >= level_time + 3000 &&
-            _abs(object().Position().y - mem_object.m_object_params.m_position.y) > 3.5f)
+        if (Device.dwTimeGlobal >= level_time + g_other_floor->unseen_for &&
+            _abs(object().Position().y - mem_object.m_object_params.m_position.y) > g_other_floor->apart)
         {
             const Fvector3 Vpos =
             {
                 mem_object.m_object_params.m_position.x,
-                object().Position().y + 1.f,
+                object().Position().y + g_other_floor->looks_at,
                 mem_object.m_object_params.m_position.z
             };
             object().sight().setup(CSightAction(SightManager::eSightTypePosition, Vpos, true));
@@ -1138,7 +1220,7 @@ void CStalkerActionSuddenAttack::execute()
     }
 
     const float distance = object().Position().distance_to(mem_object.m_object_params.m_position);
-    if (distance >= 15.f)
+    if (distance >= g_sneak->runs_from)
     {
         object().movement().set_body_state(eBodyStateStand);
         object().movement().set_movement_type(
@@ -1146,32 +1228,21 @@ void CStalkerActionSuddenAttack::execute()
     }
     else
     {
-        if (distance >= 8.f)
+        if (distance >= g_sneak->walks_from)
         {
             object().movement().set_body_state(eBodyStateStand);
             object().movement().set_movement_type(eMovementTypeWalk);
         }
         else
         {
-            if (distance >= 6.f)
-            {
-                object().movement().set_body_state(eBodyStateCrouch);
+            object().movement().set_body_state(eBodyStateCrouch);
+            if ((distance >= g_sneak->fires_within) || !visible_now)
                 object().movement().set_movement_type(eMovementTypeRun);
-            }
             else
             {
-                if ((distance >= 4.f) || !visible_now)
-                {
-                    object().movement().set_body_state(eBodyStateCrouch);
-                    object().movement().set_movement_type(eMovementTypeRun);
-                }
-                else
-                {
-                    object().movement().set_body_state(eBodyStateCrouch);
-                    object().movement().set_movement_type(eMovementTypeStand);
+                object().movement().set_movement_type(eMovementTypeStand);
 
-                    fire();
-                }
+                fire();
             }
         }
     }
@@ -1206,7 +1277,7 @@ void CStalkerActionKillEnemyIfPlayerOnThePath::initialize()
     m_storage->set_property(eWorldPropertyPositionHolded, false);
     m_storage->set_property(eWorldPropertyEnemyDetoured, false);
 
-    play_attack_sound(0, 0, 6000, 4000);
+    play_attack_sound(0, 0, g_stalker_pauses->after_attack.most, g_stalker_pauses->after_attack.least);
 
     object().brain().affect_cover(true);
 }
@@ -1369,9 +1440,9 @@ void CStalkerCombatActionThrowGrenade::execute()
 
     // The arm throws to where the body is turned, not the eyes.
     object().sight().face();
-    if (_abs(acosf(cos_alpha)) >= PI_DIV_8 ||
+    if (_abs(acosf(cos_alpha)) >= g_throw_aim->looks_within ||
         (!object().sight().arms().staged() &&
-            angle_difference(object().XFORM().k.getH(), enemy_direction.getH()) > PI_DIV_6))
+            angle_difference(object().XFORM().k.getH(), enemy_direction.getH()) > g_throw_aim->faces_within))
         return;
 
     object().throw_target(enemy_position, enemy_vertex_id, const_cast<CEntityAlive*>(enemy));
@@ -1439,7 +1510,7 @@ void CStalkerCombatActionSmartCover::execute()
         return;
 
     u32 const level_time = object().memory().visual().visible_object_time_last_seen(enemy);
-    if (level_time + s_wait_enemy_in_smart_cover_time >= Device.dwTimeGlobal)
+    if (level_time + g_fight->waits_in_smart_cover >= Device.dwTimeGlobal)
         return;
 
     if (object().agent_manager().member().can_detour(object()) ||

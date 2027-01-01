@@ -7,12 +7,30 @@
 
 #include "Platform/KeyListener.h"
 
+#include "xrCore/Tuning.h"
+
 #include <SDL3/SDL.h>
 
 #include <algorithm>
 
 namespace xray::devices
 {
+namespace
+{
+// configs\engine\gamepad_reading.ltx
+struct TriggerButton
+{
+    float pulled, let_go;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(pulled, "pulled", 0.f, 1.f);
+        in(let_go, "let_go", 0.f, pulled);
+    }
+};
+const Tuning::Table<TriggerButton> g_trigger_button{"engine_gamepad_trigger_button"};
+} // namespace
+
 void Input::start(const u32 window, const bool gamepads)
 {
     m_window = window;
@@ -190,10 +208,9 @@ void Input::tell_text(const u64 time, pcstr text)
         tell({ .time = time, .kind = Event::Kind::Text, .down = *text != '\0', .code = character });
 }
 
-// A trigger is a button too: pulled past a quarter of its way, let go nearer to its rest.
+// A trigger is a button too, let go nearer to its rest than it is pulled.
 void Input::tell_axis(Event event, const u32 axis, const float value)
 {
-    constexpr float PULLED = 0.25f, LET_GO = 0.15f;
     Pad& pad = pad_of(event.device);
     event.code = axis == SDL_GAMEPAD_AXIS_RIGHTX || axis == SDL_GAMEPAD_AXIS_RIGHTY || axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
     switch (axis)
@@ -218,7 +235,7 @@ void Input::tell_axis(Event event, const u32 axis, const float value)
     case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER:
     {
         bool& pulled = pad.pulled[event.code];
-        const bool before = std::exchange(pulled, value > (pulled ? LET_GO : PULLED));
+        const bool before = std::exchange(pulled, value > (pulled ? g_trigger_button->let_go : g_trigger_button->pulled));
         if (!before && !pulled)
             return;
         if (before == pulled && !m_gamepads.heard())

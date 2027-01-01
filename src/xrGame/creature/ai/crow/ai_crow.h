@@ -153,8 +153,8 @@ public:
     void HitImpulse(float amount, Fvector& vWorldDir, Fvector& vLocalDir) override;
     void Hit(SHit* pHDS) override;
     void Die(IGameObject* who) override;
-    virtual float ffGetFov() const { return 150.f; }
-    virtual float ffGetRange() const { return 30.f; }
+    virtual float ffGetFov() const;
+    virtual float ffGetRange() const;
     bool IsVisibleForHUD() override { return false; }
     bool IsVisibleForZones() override { return false; }
     bool UsedAI_Locations() override;

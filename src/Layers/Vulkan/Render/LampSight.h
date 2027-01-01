@@ -8,6 +8,7 @@
 #include "xrCore/_sphere.h"
 #include "xrCore/_vector2.h"
 #include "xrCore/_matrix.h"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
@@ -92,17 +93,24 @@ inline bool lamp_outline(const LampVolume& volume, const Fmatrix& view, const Fm
     return true;
 }
 
+struct LampSightRules
+{
+    u32 misses, holds;
+    float still, grow;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(misses, "misses", 1);
+        in(holds, "holds");
+        in(still, "still", 0.f);
+        in(grow, "grow", 0.f);
+    }
+};
+inline const Tuning::Table<LampSightRules> g_lamp_sight{"engine_lamps_sight"};
+
 // What the answers say of a lamp.
 struct LampSight
 {
-    // One miss is jitter (a sliver of the volume in a doorway), so many in a row are a lamp out of sight.
-    static constexpr u32 Misses = 3;
-    // An answer holds for this many frames, while the eye and the volume stay within Still metres of where they were; the
-    // volume is asked about grown by Grow, which is what its far corners move when its ball does so (light::spatial_move).
-    static constexpr u32 Frames = 5;
-    static constexpr float Still = 0.1f;
-    static constexpr float Grow = 0.25f;
-
     Fvector eye{};
     Fsphere ball{};
     u32 frame{};
@@ -111,7 +119,7 @@ struct LampSight
     // Of the test asked in `at_frame`; the tests come in their order.
     void answer(bool seen, const Fvector& from, const Fsphere& volume, u32 at_frame)
     {
-        if (seen || at_frame - frame > Frames)
+        if (seen || at_frame - frame > g_lamp_sight->holds)
             misses = 0;
         misses += !seen;
         eye = from;
@@ -123,8 +131,9 @@ struct LampSight
     // wherever the player looks.
     bool hidden(const Fvector& from, const Fsphere& volume, u32 now) const
     {
-        return misses >= Misses && now - frame <= Frames && from.distance_to_sqr(eye) <= _sqr(Still) &&
-            volume.P.distance_to(ball.P) + _abs(volume.R - ball.R) <= Still;
+        const LampSightRules& rules = *g_lamp_sight;
+        return misses >= rules.misses && now - frame <= rules.holds && from.distance_to_sqr(eye) <= _sqr(rules.still) &&
+            volume.P.distance_to(ball.P) + _abs(volume.R - ball.R) <= rules.still;
     }
 };
 } // namespace xray::render

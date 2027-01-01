@@ -115,7 +115,15 @@ end
 ROWS = {}
 
 -- One list over the commands of the makers, which switch each other off; their own lists are kept behind it.
-local UPSCALERS = { "fsr", "dlss", "xess" }
+local UPSCALERS = list.ini_list(system_ini(), "engine_option_choices", "upscalers")
+-- The quality each begins with, by the place in its list.
+local UPSCALER_QUALITY = {}
+do
+	local places = list.ini_list(system_ini(), "engine_option_choices", "upscaler_quality")
+	for i, id in ipairs(UPSCALERS) do
+		UPSCALER_QUALITY[id] = tonumber(places[i])
+	end
+end
 
 local function upscaler_on(pages)
 	for _, id in ipairs(UPSCALERS) do
@@ -145,8 +153,6 @@ ROWS.upscaler = function(pages)
 	if (#items < 2) then
 		return nil
 	end
-	-- The quality each begins with, by the place in its list.
-	local quality = { fsr = 2, dlss = 2, xess = 4 }
 	return { live = true, cells = { {
 		items = items,
 		read = function() return upscaler_on(pages) end,
@@ -154,7 +160,7 @@ ROWS.upscaler = function(pages)
 			for _, id in ipairs(UPSCALERS) do
 				local row = pages:row(id)
 				if (row) then
-					row.ctrl:SetCurrentID(id == value and quality[id] or 0)
+					row.ctrl:SetCurrentID(id == value and UPSCALER_QUALITY[id] or 0)
 				end
 			end
 		end,
@@ -241,13 +247,11 @@ end
 
 -- The quality of the picture at once. The engine says whether the numbers of the one that was chosen still stand
 -- (r__preset_kept).
-local PRESETS = { "Minimum", "Low", "Default", "High", "Extreme" }
-
 ROWS.preset = function(pages)
-	local console, items = get_console(), {}
+	local console, presets, items = get_console(), console_tokens("_preset"), {}
 	pages.dialog.combo_preset:SetCurrentOptValue()
 	for i, text in ipairs(texts_of(pages.dialog.combo_preset, 0)) do
-		items[i] = { value = PRESETS[i], text = text }
+		items[i] = { value = presets[i].name, text = text }
 	end
 	return { cells = { {
 		items = items,
@@ -258,14 +262,14 @@ ROWS.preset = function(pages)
 			run("_preset", value)
 			pages.dialog.b__require_restart = true
 		end,
-		default = function() return PRESETS[3] end,
+		default = function() return console:get_default("_preset") end,
 		words = function() return text_of("st_opt_own_many") end,
 		-- It brings its own distance of the grass and anti-aliasing, which the player may move after.
 		picked = function(value)
 			local grass, aa = pages:row("grass_distance"), pages:row("aa")
-			for i, preset in ipairs(PRESETS) do
-				if (preset == value) then
-					if (grass) then grass.ctrl:SetCurrentID(i - 1) end
+			for i, preset in ipairs(presets) do
+				if (preset.name == value) then
+					if (grass) then grass.ctrl:SetCurrentID(ui_mm_opt_video.GRASS_OF_PRESET[i]) end
 					if (aa) then aa.ctrl:SetCurrentID(ui_mm_opt_video.AA_OF_PRESET[i]) end
 				end
 			end
@@ -390,7 +394,7 @@ ROWS.cc_captioning = function(pages)
 		items = items,
 		read = function() return tab:GetActiveId() end,
 		write = function(value) tab:SetActiveTab(value) end,
-		default = function() return "storyonly" end,
+		default = function() return system_ini():r_string("engine_option_choices", "captions") end,
 	} } }
 end
 
@@ -485,8 +489,8 @@ end
 -- The pace of the game while the backpack or the PDA is open, one list over three commands.
 ROWS.acc_slow_windows = function()
 	local console, items = get_console(), { { value = "off", text = text_of("st_acc_time_usual") } }
-	for _, share in ipairs({ 0.5, 0.25, 0.1 }) do
-		items[#items + 1] = { value = tostring(share), text = string.format("%d %%", share * 100) }
+	for _, share in ipairs(list.ini_list(system_ini(), "engine_option_choices", "slow_windows")) do
+		items[#items + 1] = { value = share, text = string.format("%d %%", tonumber(share) * 100) }
 	end
 	local MODES = { "time_dilation_inventory", "time_dilation_pda" }
 	return { cells = { {
@@ -536,7 +540,7 @@ ROWS.zone_speed = function()
 				axr_main.config:save()
 			end
 		end,
-		default = function() return 1000 end,
+		default = function() return dead_air_x64_gameplay_options.default_of("zone_speed") end,
 		-- A speed that a module has set may lie between the offered ones.
 		words = function(value) return "x" .. list.said_number(value / 1000) end,
 	} }, closed = function()
@@ -613,8 +617,7 @@ ROWS.moon_phase = function(pages)
 end
 
 -- The day of the chosen month; under a calendar it is the calendar's.
-local MONTHS = { january = 31, february = 28, march = 31, april = 30, may = 31, june = 30,
-	july = 31, august = 31, september = 30, october = 31, november = 30, december = 31 }
+local MONTHS = list.ini_map(system_ini(), "engine_months")
 
 local function days(count)
 	local items = {}
@@ -633,7 +636,7 @@ ROWS.season_day = function(pages)
 		default = function() return tonumber(console:get_default("r__season_day")) or 1 end,
 	} }, closed = function(row)
 		local season = pages:row("season")
-		local count, cell = MONTHS[season and list.value_of(season)], row.cells[1]
+		local count, cell = tonumber(MONTHS[season and list.value_of(season)]), row.cells[1]
 		if (count and count ~= #cell.items) then
 			local day = math.min(cell.value() or 1, count)
 			cell.fill(days(count))

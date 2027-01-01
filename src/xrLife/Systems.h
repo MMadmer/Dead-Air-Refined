@@ -5,6 +5,7 @@
 // reads only and may run beside others of its kind; one that takes `Life&` is the one writer.
 #pragma once
 
+#include "Amounts.h"
 #include "Facts.h"
 #include "Intents.h"
 #include "Reading.h"
@@ -51,6 +52,9 @@ struct Life
     Intent& intend_person(Index person, intent::Any what);
 };
 
+// So many decide on several threads, out of the frozen state.
+constexpr size_t side_by_side = 64;
+
 // ---- Frame.cpp: what is never offered (LIFE.md, 7) ------------------------------------------------------------------
 namespace frame
 {
@@ -94,6 +98,7 @@ Index derive(Life& life, const fact::PersonHere& here, bool newcomer);
 void meet(Life& life, Index person, const fact::PersonHere& here); // the object of a known record
 // As the game has it: badly hurt, he is a wounded man
 void body(Life& life, Index person, const fact::Body& now);
+void gained(Life& life, Index person, const fact::Gained& more);
 void enlist(Life& life, Index person, u8 community);               // the record alone: he is of another one from now on
 [[nodiscard]] bool passive(EntryKind kind); // the `who` of such an entry suffered what is told; of the others he did it
 [[nodiscard]] Freedom freedom(u16 evidence, bool household);
@@ -265,6 +270,7 @@ void lines(Life& life, const fact::Lines& lines);
 [[nodiscard]] bool in_sight_of_a_base(const Life& life, const Place& place);
 [[nodiscard]] bool in_sight_of_a_base(const Life& life, const Vertex& vertex);
 [[nodiscard]] u32 least_garrison(const Life& life, Index place);
+[[nodiscard]] u32 to_hold(const Life& life, Index place); // people who make it theirs
 void vacate(Life& life, Index place, const Person& was, const Past& past); // a role is empty
 void succeed(Life& life, u32 vacancy);
 // The squad a birth was answered with; `birth` is taken out of the list. None came: the birth goes back to its account.
@@ -328,6 +334,7 @@ void wave(Life& life, Index level, u8 number);       // after a hazard
 void nest_destroyed(Life& life, Index place, u8 family, Serial by);
 void born(Life& life, Index pack);
 [[nodiscard]] bool out(const Life& life, const Company& pack, Time at);
+[[nodiscard]] bool starves(const Life& life, const Company& pack, Time at);
 [[nodiscard]] s32 fed(const Life& life, Index region, u8 family); // K: what the region feeds, thousandths of a pack
 [[nodiscard]] bool last_nest(const Life& life, Index place); // of a family in the world: it is neither hunted nor eaten
 } // namespace beasts
@@ -372,7 +379,7 @@ struct Line
 {
     EntryKind kind = EntryKind::None;
     Cause cause = Cause::Unknown;
-    u8 weight = 10;
+    u8 weight = 0;
     Index place = none, vertex = none;
     Serial who = nobody, whom = nobody;
     u32 about = 0;

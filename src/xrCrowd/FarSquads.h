@@ -114,11 +114,24 @@ private:
     void measure(Squad& squad) const;
 };
 
+// As much of those of the level is read in a frame (configs\engine\far_squads.ltx).
+struct ReadingPace
+{
+    u32 squads, members;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(squads, "squads", 1);
+        in(members, "members", 1);
+    }
+};
+inline const Tuning::Table<ReadingPace> g_far_reading{"engine_far_squads_reading"};
+
 // Reads some of the simulation every frame: a few of all there are, to find those of the level, and a few of those.
 class Reading
 {
 public:
-    static constexpr u32 most_looked_at = 16, most_read = 8, most_members_read = 12;
+    static constexpr u32 most_looked_at = 16;
 
     // As a level comes up.
     void all(const Source& source, Squads& squads);

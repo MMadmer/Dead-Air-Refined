@@ -6,6 +6,7 @@
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
 #include "xrCore/Animation/Gait.h"
 #include "xrCore/BoneSet.h"
+#include "xrCore/Tuning.h"
 #include "Common/Noncopyable.hpp"
 
 #include <algorithm>
@@ -13,15 +14,28 @@
 
 namespace
 {
-// The way is bent over no more than these seconds of a motion, and looked at every so often.
-constexpr float longest_bend = 4.f, shortest_bend = 0.2f, looked_at_every = 0.1f;
-// The feet show the movement; the rest of the body, which leans and sits down over feet that stand, counts for less.
-constexpr float share_of_pelvis = 0.25f;
+// configs\engine\motion_way.ltx
+struct MotionWay
+{
+    float longest_bend, shortest_bend, looked_at_every;
+    float pelvis_share, turn_arm, unseen;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(longest_bend, "longest_bend");
+        in(shortest_bend, "shortest_bend");
+        in(looked_at_every, "looked_at_every", EPS_L);
+        in(pelvis_share, "pelvis_share");
+        in(turn_arm, "turn_arm");
+        in(unseen, "unseen");
+    }
+};
+const Tuning::Table<MotionWay> g_motion_way{"engine_motion_way"};
 
 // What nobody sees is not brought together.
 bool as_one(const Fmatrix& a, const Fmatrix& b)
 {
-    constexpr float apart = 1e-3f;
+    const float apart = g_motion_way->unseen;
     return a.c.distance_to(b.c) < apart && a.i.distance_to(b.i) < apart && a.k.distance_to(b.k) < apart;
 }
 } // namespace
@@ -159,7 +173,7 @@ void animation_movement_controller::begin_nearing()
     m_nearing = Nearing::Done;
     m_seen = m_control_blend->timeCurrent;
 
-    const float pulled_for = AnimationBlend::g_movement_blend_fraction * m_control_blend->timeTotal;
+    const float pulled_for = AnimationBlend::g_times->movement_blend_fraction * m_control_blend->timeTotal;
     if (pulled_for <= EPS_S || as_one(m_pObjXForm, Fmatrix().mul_43(m_startObjXForm, root_at(m_seen))))
         return;
     if (bend_way())
@@ -175,8 +189,8 @@ bool animation_movement_controller::bend_way()
 {
     const float begins = m_seen;
     // A motion that stops at its end stands on the last moment before it.
-    const float ends = std::min(m_control_blend->timeTotal - END_EPS, begins + longest_bend);
-    if (ends - begins < shortest_bend)
+    const float ends = std::min(m_control_blend->timeTotal - END_EPS, begins + g_motion_way->longest_bend);
+    if (ends - begins < g_motion_way->shortest_bend)
         return false;
 
     m_own_start.mul_43(m_pObjXForm, Fmatrix().invert(root_at(begins)));
@@ -204,12 +218,12 @@ bool animation_movement_controller::bend_way()
         {
             const Fmatrix root = root_at(seconds);
             points[0] = root.c;
-            root.transform_tiny(points[1], Fvector().set(0.f, 0.f, 0.3f));
+            root.transform_tiny(points[1], Fvector().set(0.f, 0.f, g_motion_way->turn_arm));
         }
         return points;
     };
 
-    const u32 count = clampr(u32(iCeil((ends - begins) / looked_at_every)), 1u, WayBend::most_pieces);
+    const u32 count = clampr(u32(iCeil((ends - begins) / g_motion_way->looked_at_every)), 1u, WayBend::most_pieces);
     const float piece = (ends - begins) / float(count);
     std::array<float, WayBend::most_pieces> speeds{};
     Points before = points_at(begins);
@@ -221,7 +235,7 @@ bool animation_movement_controller::bend_way()
         {
             for (u32 i = 0; i < feet; ++i)
                 gone += now[i].distance_to(before[i]) / float(feet);
-            gone += now[feet].distance_to(before[feet]) * share_of_pelvis;
+            gone += now[feet].distance_to(before[feet]) * g_motion_way->pelvis_share;
         }
         else
             gone = (now[0].distance_to(before[0]) + now[1].distance_to(before[1])) * 0.5f;

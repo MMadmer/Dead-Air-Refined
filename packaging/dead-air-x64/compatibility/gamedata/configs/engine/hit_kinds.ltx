@@ -1,0 +1,19 @@
+; What a hit of each type is for the flesh, a line for a type: what it harms (health, mind or radiation; the mind and the health
+; together), the type of the immunity that answers it, the type of the boosters that help, and what else holds for it:
+;   dampened = boosters take a part of its power away before the immunity counts
+;   by_bone = the place that was hit counts
+;   wounds = it leaves a wound
+; A type without a line does no harm that is known, and nothing may hit by it.
+
+[engine_hit_kinds]
+burn = health, burn, burn
+light_burn = health, burn, burn
+shock = health, shock, shock
+strike = health, strike, strike
+physic_strike = health, physic_strike, strike
+chemical_burn = health, chemical_burn, chemical_burn, dampened
+telepatic = mind, telepatic, telepatic, dampened
+radiation = radiation, radiation, radiation, dampened
+explosion = health, explosion, explosion, wounds
+fire_wound = health, fire_wound, fire_wound, by_bone, wounds
+wound = health, wound, wound, by_bone, wounds

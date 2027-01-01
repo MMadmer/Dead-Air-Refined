@@ -35,6 +35,7 @@ void Show(World world);
 // Short questions the game asks often.
 [[nodiscard]] const life::Person* Person(u16 object);
 [[nodiscard]] const life::Company* Squad(u16 object);
+[[nodiscard]] u16 Leader(u16 squad);                     // his object; 0xffff: nobody, or a squad the life does not know
 [[nodiscard]] life::Index Place(u16 terrain);
 [[nodiscard]] bool Truce(u16 squad, u16 other);           // the two do not shoot at each other now
 [[nodiscard]] s32 Curve(u32 which);                      // life::Curves, thousandths; 1000 while there is no life

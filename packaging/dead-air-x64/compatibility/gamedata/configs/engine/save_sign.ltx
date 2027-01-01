@@ -1,0 +1,34 @@
+; The sign of saving: a gas mask in a ring of ticks. Lengths are units of the interface, 768 to the height of the screen.
+
+; The first are asked of ui_save_indicator.xml first, by the names of its attributes.
+[engine_save_sign]
+right = 24                    ; from the sign to the right edge of the screen
+y = 384                       ; of the middle of the sign
+size = 40
+slide = 24                    ; how far it slides in
+mask = 0.56                   ; the size of the mask, of the sign's
+badge = 0.4                   ; the size of the tick of the outcome, the same
+arc = 2.2                     ; radians: the part of the ring that runs round
+enter = 0.25                  ; seconds it slides in
+spin = 1.1                    ; seconds of a turn of the arc
+close = 0.25                  ; seconds the ring closes in
+badge_in = 0.3                ; seconds the tick comes out in
+shake = 0.45                  ; seconds the sign shudders when the save has failed
+hold = 1.6                    ; seconds the outcome stays
+hold_failed = 3               ; the same of a save that has failed
+exit = 0.4                    ; seconds it slides out
+
+grace = 500                   ; milliseconds after the request that count as saving: it reaches the queue through the local server
+opacity = 0.85                ; of the sign; of a failure it is whole
+overshoot = 1.2               ; how far the tick grows past its size and back: 0 is not at all
+outcome_from = 0.5            ; of the closing of the ring, when the tick and the shudder begin
+shudder_turns = 3.5           ; there and back while it shudders
+shudder = 4                   ; how far to a side at first
+haze = 1.4                    ; the size of the soft shade under it, of the sign's
+badge_at = 0.9, 0.85          ; from the middle of the sign to that of the tick, across and down, of the size of the tick
+sign = gasmask                ; called as in the "kind" of a shape of a layout
+done_sign = check
+failed_sign = cross
+color = text                  ; a colour of ui_theme.xml
+done_color = good
+failed_color = bad

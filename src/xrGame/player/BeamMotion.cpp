@@ -5,25 +5,52 @@
 #include "player/BeamMotion.h"
 
 #include "base/tuned_number.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct BeamKey
+{
+    pcstr key;
+    float BeamMotion::* number;
+    float least, most;
+    bool angle{};
+};
+constexpr BeamKey beam_keys[]{
+    {"beam_lag", &BeamMotion::lag_limit, 0.1f, 30.f, true},
+    {"beam_lag_rate", &BeamMotion::lag_rate_min, 0.5f, 60.f},
+    {"beam_spring", &BeamMotion::spring, 1.f, 60.f},
+    {"beam_damping", &BeamMotion::damping, 0.05f, 0.95f},
+    {"beam_sway_walk", &BeamMotion::sway_walk, 0.f, 10.f},
+    {"beam_sway_run", &BeamMotion::sway_run, 0.f, 10.f},
+    {"beam_sway_up", &BeamMotion::sway_up, 0.f, 5.f},
+    {"beam_breath_speed", &BeamMotion::breath_speed, 0.f, 10.f},
+    {"beam_breath_pitch", &BeamMotion::breath_pitch, 0.f, 5.f, true},
+    {"beam_breath_heading", &BeamMotion::breath_heading, 0.f, 5.f, true},
+    {"beam_landing", &BeamMotion::landing_dip, 0.f, 15.f, true},
+    {"beam_landing_hard", &BeamMotion::landing_dip_hard, 0.f, 15.f, true},
+};
+
+// As it is written, in degrees.
+struct HandLampBeamData
+{
+    BeamMotion usual;
+
+    void Read(const Tuning::Section& in)
+    {
+        for (const BeamKey& one : beam_keys)
+            in(usual.*one.number, one.key, one.least, one.most);
+    }
+};
+const Tuning::Table<HandLampBeamData> g_hand_lamp_beam{"engine_hand_lamp_beam"};
+} // namespace
 
 void BeamMotion::Load(const CInifile& ini, const pcstr section)
 {
-    const auto number = [&](pcstr key, float usual, float least, float most)
+    for (const BeamKey& one : beam_keys)
     {
-        return tuned_number(ini, section, key, usual, least, most);
-    };
-    const auto angle = [&](pcstr key, float usual, float least, float most) { return deg2rad(number(key, usual, least, most)); };
-
-    lag_limit = angle("beam_lag", 5.f, 0.1f, 30.f);
-    lag_rate_min = number("beam_lag_rate", 4.f, 0.5f, 60.f);
-    spring = number("beam_spring", 16.f, 1.f, 60.f);
-    damping = number("beam_damping", 0.6f, 0.05f, 0.95f);
-    sway_walk = number("beam_sway_walk", 1.2f, 0.f, 10.f);
-    sway_run = number("beam_sway_run", 2.4f, 0.f, 10.f);
-    sway_up = number("beam_sway_up", 0.6f, 0.f, 5.f);
-    breath_speed = number("beam_breath_speed", 1.5f, 0.f, 10.f);
-    breath_pitch = angle("beam_breath_pitch", 0.14f, 0.f, 5.f);
-    breath_heading = angle("beam_breath_heading", 0.1f, 0.f, 5.f);
-    landing_dip = angle("beam_landing", 1.2f, 0.f, 15.f);
-    landing_dip_hard = angle("beam_landing_hard", 2.5f, 0.f, 15.f);
+        const float written =
+            tuned_number(ini, section, one.key, g_hand_lamp_beam->usual.*one.number, one.least, one.most);
+        this->*one.number = one.angle ? deg2rad(written) : written;
+    }
 }

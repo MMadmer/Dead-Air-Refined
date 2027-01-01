@@ -445,11 +445,10 @@ IC float CLevelGraph::nearest(Fvector& destination, const Fvector& position, con
     return (best);
 }
 
-const float corner_r = 0.05f;
-
 IC bool CLevelGraph::intersect(
     Fvector& dst, const Fvector& v1, const Fvector& v2, const Fvector& v3, const Fvector& v4) const
 {
+    const float corner_r = LevelGraph::g_node_rules->corner;
     // corner check (v4 - end, v1-v2 - segm)
     if (v4.similar(v1, corner_r))
     {

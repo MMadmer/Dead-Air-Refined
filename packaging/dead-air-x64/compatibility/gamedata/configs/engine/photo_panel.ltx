@@ -1,0 +1,58 @@
+; The panel of the photo mode: what its rows offer, in steps from end to end. A row whose steps are of one share of the
+; value (the lens, the speed, the focus, the brightness and the range of a lamp) has to begin over zero.
+
+; <row>: its usual value; <row>_range: its ends; <row>_steps: how many steps lie between them.
+[engine_photo_rows]
+lens = 24                     ; millimetres, as on a film 24 mm high
+lens_range = 8, 300
+lens_steps = 72
+roll_steps = 360              ; of the whole turn
+speed = 3                     ; metres a second
+speed_range = 0.1, 10
+speed_steps = 40
+focus = 0                     ; metres; 0: it is found by itself
+focus_range = 0.15, 500
+focus_steps = 120
+exposure = 0                  ; stops
+exposure_range = -4, 4
+exposure_steps = 32
+bloom = 1                     ; times what the game draws
+bloom_range = 0, 3
+bloom_steps = 30
+hour_steps = 144              ; of a day
+turn_steps = 72               ; of the whole turn
+lamp_brightness = 1           ; times the usual light of a lamp
+lamp_brightness_range = 0.1, 10
+lamp_brightness_steps = 40
+lamp_range = 12               ; metres
+lamp_range_range = 1, 60
+lamp_range_steps = 40
+lamp_angle = 70               ; degrees; a lamp at the most of them shines all round
+lamp_angle_range = 10, 160
+lamp_angle_steps = 30
+turned_steps = 40             ; of what goes from -100 to 100 %: the light, the colours, the fog
+share_steps = 20              ; of what goes from 0 to 100 %
+; What is chosen from: the values, and the words of each, an id of a text or the text itself.
+aperture_values = 0, 1, 1.4, 2, 2.8, 4, 5.6, 8, 11, 16
+aperture_words = st_photo_off, f/1, f/1.4, f/2, f/2.8, f/4, f/5.6, f/8, f/11, f/16
+blades_values = 0, 5, 6, 8    ; the corners of a light out of focus; 0: it is round
+blades_words = st_photo_blades_round, st_photo_blades_5, st_photo_blades_6, st_photo_blades_8
+pace_values = 0, 0.1, 0.25, 0.5, 1 ; times the usual pace of the world
+pace_words = st_photo_pace_stands, st_photo_pace_tenth, st_photo_pace_quarter, st_photo_pace_half, st_photo_pace_usual
+aspect_values = 0, 2.3333333, 2.39, 1.7777778, 1.5, 1.33333333, 1, 0.8, 0.5625 ; the width to the height; 0: the screen's
+aspect_words = st_photo_aspect_screen, 21:9, 2.39:1, 16:9, 3:2, 4:3, 1:1, 4:5, 9:16
+lamp_colours = white, warm, fire, cold, moon, red, amber, green, cyan, blue, violet ; st_photo_colour_<name> is its words
+
+; The colours of a lamp: red, green, blue, of 1.
+[engine_photo_lamp_colours]
+white = 1, 1, 1
+warm = 1, 0.84, 0.66
+fire = 1, 0.58, 0.27
+cold = 0.78, 0.88, 1
+moon = 0.48, 0.62, 1
+red = 1, 0.12, 0.08
+amber = 1, 0.62, 0.08
+green = 0.2, 1, 0.24
+cyan = 0.1, 0.9, 1
+blue = 0.12, 0.24, 1
+violet = 0.66, 0.2, 1

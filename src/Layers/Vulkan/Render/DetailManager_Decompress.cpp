@@ -91,7 +91,9 @@ void CDetailManager::cache_Decompress(Slot* S, xrXRC& xrc)
 
     // Prepare to selection
     float density = ps_r__Detail_density;
-    float jitter = density / 1.7f;
+    float jitter = density / g_grass_cards->jitter;
+    const Fvector2 card_scale = g_grass_cards->scale;
+    const float steepest = g_grass_cards->steepest;
     u32 d_size = iCeil(dm_slot_size / density);
     svector<int, dm_obj_in_slot> selected;
 
@@ -207,7 +209,7 @@ void CDetailManager::cache_Decompress(Slot* S, xrXRC& xrc)
                 continue;
 
 // Angles and scale
-            Item.scale = r_scale.randF(Dobj->m_fMinScale * 0.5f, Dobj->m_fMaxScale * 0.9f) * ps_current_detail_height;
+            Item.scale = r_scale.randF(Dobj->m_fMinScale * card_scale.x, Dobj->m_fMaxScale * card_scale.y) * ps_current_detail_height;
             // X-Form BBox
             Fmatrix mScale, mXform;
             Fbox ItemBB;
@@ -215,13 +217,13 @@ void CDetailManager::cache_Decompress(Slot* S, xrXRC& xrc)
             place.rotateY(r_yaw.randF(0, PI_MUL_2));
 
             // Ground correction: tilt the tuft to the terrain normal so slope grass stops standing
-            // in a vertical comb. Capped at ~60 degrees to survive geometry spikes. Applied BEFORE
+            // in a vertical comb. Capped to survive geometry spikes. Applied BEFORE
             // the translate and the BB transform, so shadow culling sees the real bounds.
             if (ground_n.y < 0.9995f)
             {
-                if (ground_n.y < 0.5f)
+                if (ground_n.y < steepest)
                 {
-                    ground_n.y = 0.5f;
+                    ground_n.y = steepest;
                     ground_n.normalize();
                 }
                 Fvector axis;

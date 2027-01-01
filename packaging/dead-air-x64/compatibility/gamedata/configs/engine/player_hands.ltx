@@ -1,0 +1,19 @@
+; The hands of the player: what stands in for the keys of an actor's section, and what he means by a look.
+
+; What an actor's section does not say, by the names it has there.
+[engine_player_hands]
+one_hand_dispersion = 1.6     ; times the spread of a weapon while the other hand holds a lamp or a detector
+one_hand_recoil = 1.5         ; times its recoil then
+one_hand_relax = 0.75         ; times the speed the recoil settles at then
+pickup_reach = 2              ; metres from his feet to the middle of a thing he does not point at
+pickup_miss = 1               ; metres from the line of his look to it
+
+; Which of two such things is meant: the one nearer to the line of his look.
+[engine_player_means]
+miss_per_metre = 0.02         ; metres beside the look a metre farther away is worth
+kept_for = 0.03               ; metres another thing must be nearer to the look to be meant in place of the one that is
+
+[engine_player_points]
+nearest = 0.5                 ; metres: the crosshair never points nearer
+at_eyes = 0.25                ; metres: what is as near is hidden by nothing
+clear_enough = 0.34           ; of the light: the look goes on through what lets more of it through

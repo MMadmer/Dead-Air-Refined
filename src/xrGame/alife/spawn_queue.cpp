@@ -56,8 +56,8 @@ void SpawnQueue::Order(const Fvector& eye, const u32 now)
     for (Unit& unit : m_units)
     {
         const u32 waited = now - unit.since;
-        unit.due = unit.due || waited >= Patience;
-        unit.distance = eye.distance_to(m_waiting[unit.root].entity.position) - Haste * float(waited);
+        unit.due = unit.due || waited >= g_spawn_pace->patience;
+        unit.distance = eye.distance_to(m_waiting[unit.root].entity.position) - g_spawn_pace->haste * float(waited);
         unit.first = unit.place;
     }
     for (u32 i = 0; i < m_units.size(); ++i)

@@ -1,0 +1,27 @@
+; The air of a level for whatever flies, and the ways through it.
+
+; It is kept in cubes of one size for a body.
+[engine_air_space]
+margin = 32               ; metres round the level and over the tallest thing in it
+finest = 1                ; metres, the side of the smallest cube; half of it on a small level, whose passages are narrow
+small_level = 300         ; metres, the longer side of such a one
+coarsest = 4              ; metres, the side of the smallest cube for a big body
+; Where a body has no room, the nearest place that has is looked for.
+room_over = 32            ; cubes straight up, first
+room_around = 8           ; cubes each way, then
+down_as_up = 4            ; cubes down are worth so many times what cubes up are, by the square of the way
+
+[engine_air_way]
+looked_in_frame = 20000   ; cubes a search sees in a frame
+cubes = 40000             ; a way is worth; then it is given up
+towards_goal = 1.5        ; how much what leads to the goal is preferred: the way is longer than the shortest by no more
+slope = 8                 ; it comes down to a place without room by a slope no steeper than one to so many
+
+; How a body in the air passes the others.
+[engine_air_passing]
+minds_for = 4             ; seconds ahead it minds them
+looks_ahead = 2           ; seconds: the air it turns aside to has to be open
+tries = 5                 ; ways aside
+same_within = 0.001       ; of its speed: a way so near to the wanted one is the wanted one
+stands_under = 0.01       ; of its speed: a slower way aside is none
+open_least = 0.1          ; of those seconds ahead: a way aside that is shut is looked at by halves as far as this

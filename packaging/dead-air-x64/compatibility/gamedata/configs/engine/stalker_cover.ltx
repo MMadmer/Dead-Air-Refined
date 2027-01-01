@@ -1,0 +1,27 @@
+; The covers of a stalker: what he looks for, how far, and how long he keeps to one.
+
+; Milliseconds a cover stays the choice before another one is looked for, by what it is for.
+[engine_stalker_cover_lasts]
+close = 3000                  ; near the enemy
+distant = 3000                ; far from him
+best = 1000                   ; to fight from
+aside = 5000                  ; to go round him
+safe = 1000                   ; from a danger
+ambush = 3000
+
+; Metres. A cover is looked for near him first, and farther when there is none.
+[engine_stalker_cover]
+around = 10
+farther_around = 30
+enemy_nearest = 10            ; to what he hides from: no cover is taken nearer to it
+enemy_farthest = 170          ; and none farther from it
+
+; What he holds a cover good for with each kind of weapon, in metres to the enemy. The bands of [ai_weapon_classes] go before.
+[engine_stalker_cover_weapons]
+nearest = 3                   ; whatever he has
+farthest = 170                ; with no weapon at all
+pistol = 10                   ; the farthest with it
+shotgun = 5                   ; the same
+sniper = 20                   ; the nearest with it
+other = 20                    ; the farthest with any other
+worse_by = 1                  ; a cover whose worth has grown so much worse is left for another one

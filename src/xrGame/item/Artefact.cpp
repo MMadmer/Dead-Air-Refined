@@ -24,14 +24,29 @@
 #include "base/xrMessages.h"
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_ALife.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-// Nearer to the eye than this, or held, or on its way to an anomaly, an artefact takes the turns of a thing in use;
-// farther off a few turns in a few seconds are enough.
-constexpr float lively_distance = 50.f; // m
-constexpr u32 lively_turns[]{20, 50}; // ms, the shortest and the longest
-constexpr u32 distant_turns[]{500, 1000};
+struct ArtefactRules
+{
+    using Turns = std::array<u32, 2>; // milliseconds between two turns, the shortest and the longest
+
+    shared_str motion;
+    // Nearer to the eye than this, or held, or on its way to an anomaly, an artefact takes the turns of a thing in use;
+    // farther off a few turns in a few seconds are enough.
+    float lively_within;
+    Turns lively_turns, distant_turns;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(motion, "motion");
+        in(lively_within, "lively_within");
+        in(lively_turns, "lively_turns", 1, 60000);
+        in(distant_turns, "distant_turns", 1, 60000);
+    }
+};
+const Tuning::Table<ArtefactRules> g_artefact{"engine_artefact"};
 
 // The overrides of the artefacts that are not on the level.
 WaitingArtefactOverrides waiting_overrides;
@@ -46,8 +61,8 @@ CArtefact* artefact_on_level(const u16 id)
 
 CArtefact::CArtefact()
 {
-    shedule.t_min = lively_turns[0];
-    shedule.t_max = lively_turns[1];
+    shedule.t_min = g_artefact->lively_turns[0];
+    shedule.t_max = g_artefact->lively_turns[1];
 }
 
 CArtefact::~CArtefact() = default;
@@ -80,7 +95,7 @@ float CArtefact::Value(const ArtefactValue place) const
     }
 }
 
-void CArtefact::SetValue(const ArtefactValue place, const float value)
+void CArtefact::Take(const ArtefactValue place, const float value)
 {
     R_ASSERT3(std::isfinite(value), "A script gives an artefact what is no number", cNameSect().c_str());
     switch (place)
@@ -96,7 +111,18 @@ void CArtefact::SetValue(const ArtefactValue place, const float value)
         m_immunities.SetHitImmunity(artefact_immunities[u32(place) - u32(ArtefactValue::Immunities)], value);
         break;
     }
+}
+
+void CArtefact::SetValue(const ArtefactValue place, const float value)
+{
+    Take(place, value);
     m_overridden |= 1u << u32(place);
+}
+
+void CArtefact::SetBirthValue(const ArtefactValue place, const float value)
+{
+    if (!(m_overridden & 1u << u32(place)))
+        Take(place, value);
 }
 
 void CArtefact::SetArtefactHitImmunity(const ALife::EHitType hitType, const float value)
@@ -175,9 +201,9 @@ bool CArtefact::net_Spawn(CSE_Abstract* DC)
 
     SetAura(true);
     if (IKinematicsAnimated* const model = smart_cast<IKinematicsAnimated*>(Visual());
-        model && model->ID_Cycle_Safe("idle"))
+        model && model->ID_Cycle_Safe(g_artefact->motion.c_str()))
     {
-        model->PlayCycle("idle");
+        model->PlayCycle(g_artefact->motion.c_str());
     }
     SetState(eHidden);
 
@@ -266,9 +292,9 @@ void CArtefact::shedule_Update(u32 dt)
     {
         Fvector center;
         Center(center);
-        m_lively = Device.vCameraPosition.distance_to(center) - Radius() < lively_distance;
+        m_lively = Device.vCameraPosition.distance_to(center) - Radius() < g_artefact->lively_within;
     }
-    const auto& turns = m_lively ? lively_turns : distant_turns;
+    const ArtefactRules::Turns& turns = m_lively ? g_artefact->lively_turns : g_artefact->distant_turns;
     shedule.t_min = turns[0];
     shedule.t_max = turns[1];
 }

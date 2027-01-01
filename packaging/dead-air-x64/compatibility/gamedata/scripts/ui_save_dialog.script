@@ -8,15 +8,27 @@
 -- Modified:    Serhiy Pryshchepa (peacemaker@gsc-game.kiev.ua)
 local saved_game_extension = ui_load_dialog.saved_game_extension
 
+local LIST_FONT = system_ini():r_string("engine_window_lists", "font")
+local NAME_SIZE = system_ini():r_float("engine_window_lists", "name_size")
+local DETAIL_SIZE = system_ini():r_float("engine_window_lists", "detail_size")
+local DETAIL_GAP = system_ini():r_float("engine_window_lists", "detail_gap")
+local ROW_COLOUR = system_ini():r_vector("engine_window_lists", "save_colour")
+
+-- the hours the parts of the day begin at
+local MORNING = system_ini():r_u32("engine_save_names", "morning")
+local DAY = system_ini():r_u32("engine_save_names", "day")
+local EVENING = system_ini():r_u32("engine_save_names", "evening")
+local NIGHT = system_ini():r_u32("engine_save_names", "night")
+
 -- what a name of a save may not hold, as patterns
 local illegal = { [[/]],[[%.]],[[\]],[[%%]],[[%?]],[[%*]],[[:]],[[|]],[["]],[[<]],[[>]],"%^","%(","%)","%[","%]" }
 
 class "save_item" (CUIListBoxItem)
 
 function save_item:__init(height) super(height)
-	self:SetTextColor	(GetARGB(255, 170, 170, 170))
+	self:SetTextColor	(GetARGB(255, ROW_COLOUR.x, ROW_COLOUR.y, ROW_COLOUR.z))
 	self.fn				= self:GetTextItem()
-	self.fn:SetFont		(GetFontOfSize("letterica18", 14.93))
+	self.fn:SetFont		(GetFontOfSize(LIST_FONT, NAME_SIZE))
 	self.fn:SetEllipsis	(true)
 end
 
@@ -57,7 +69,7 @@ end
 -- Where the actor is and the time of the day, for a player who has no name of his own to give.
 function ready_name()
 	local hour = level.get_time_hours()
-	local part = hour < 5 and "night" or hour < 11 and "morning" or hour < 18 and "day" or hour < 22 and "evening" or "night"
+	local part = hour < MORNING and "night" or hour < DAY and "morning" or hour < EVENING and "day" or hour < NIGHT and "evening" or "night"
 	local name = game.translate_string(level.name()) .. ", " .. game.translate_string("st_dax64_save_" .. part)
 	for i=1,#illegal do
 		name = string.gsub(name, illegal[i], "")
@@ -326,8 +338,8 @@ function save_dialog:AddItemToList(file_name, date_time)
 	_itm.fn:SetText		(file_name)
 
 	_itm.fage			= _itm:AddTextField(date_time, self.file_item_fd_sz.x)
-	_itm.fage:SetFont	(GetFontOfSize("letterica18", 14.22))
-	_itm.fage:SetWndPos	(vector2():set(self.file_item_fn_sz.x+4, 0))
+	_itm.fage:SetFont	(GetFontOfSize(LIST_FONT, DETAIL_SIZE))
+	_itm.fage:SetWndPos	(vector2():set(self.file_item_fn_sz.x+DETAIL_GAP, 0))
 
 	-- The words stay the row's name for the scripts.
 	if self.pictured then

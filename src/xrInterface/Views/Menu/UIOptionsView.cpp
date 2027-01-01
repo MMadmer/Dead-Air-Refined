@@ -4,17 +4,160 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Menu/UIOptionsView.h"
 
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_input.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrUICore/FontManager/FontManager.h"
 #include "xrUICore/Static/UIPadGlyph.h"
 #include "xrUICore/Static/UIShape.h"
 
+#include <array>
 #include <cmath>
 #include <numbers>
 
 namespace
 {
+// configs\engine\option_pictures.ltx
+struct OptionFont
+{
+    shared_str font;
+    float size;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(font, "font");
+        in(size, "font_size");
+    }
+};
+const Tuning::Table<OptionFont> g_option_font{"engine_option_pictures"};
+
+struct OptionCrosshair
+{
+    float dot, from, length, width;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(dot, "dot");
+        in(from, "from");
+        in(length, "length");
+        in(width, "width");
+    }
+};
+const Tuning::Table<OptionCrosshair> g_option_crosshair{"engine_option_crosshair"};
+
+struct OptionStick
+{
+    float field, stick;
+    int rings, points;
+    Fvector2 dot, light;
+    float inner_line, outer_line;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(field, "field");
+        in(stick, "stick");
+        in(rings, "rings", 1);
+        in(points, "points", 1);
+        in(dot, "dot");
+        in(light, "light");
+        in(inner_line, "inner_line");
+        in(outer_line, "outer_line");
+    }
+};
+const Tuning::Table<OptionStick> g_option_stick{"engine_option_stick"};
+
+// In the order they are drawn.
+constexpr std::pair<int, pcstr> OptionPadButtons[] = {
+    {XR_CONTROLLER_AXIS_TRIGGER_LEFT, "left_trigger"}, {XR_CONTROLLER_AXIS_TRIGGER_RIGHT, "right_trigger"},
+    {XR_CONTROLLER_BUTTON_LEFTSHOULDER, "left_bumper"}, {XR_CONTROLLER_BUTTON_RIGHTSHOULDER, "right_bumper"},
+    {XR_CONTROLLER_BUTTON_BACK, "back"}, {XR_CONTROLLER_BUTTON_START, "start"},
+    {XR_CONTROLLER_AXIS_LEFT, "left_stick"}, {XR_CONTROLLER_AXIS_RIGHT, "right_stick"},
+    {XR_CONTROLLER_BUTTON_DPAD_UP, "up"}, {XR_CONTROLLER_BUTTON_DPAD_DOWN, "down"},
+    {XR_CONTROLLER_BUTTON_DPAD_LEFT, "left"}, {XR_CONTROLLER_BUTTON_DPAD_RIGHT, "right"},
+    {XR_CONTROLLER_BUTTON_Y, "y"}, {XR_CONTROLLER_BUTTON_A, "a"},
+    {XR_CONTROLLER_BUTTON_X, "x"}, {XR_CONTROLLER_BUTTON_B, "b"},
+};
+
+struct OptionPad
+{
+    Fvector2 field;
+    Fvector4 grip, body;
+    float grip_radius, body_radius;
+    float lit_ring, lit_line, others;
+    float cross, cross_line;
+    Fvector buttons[std::size(OptionPadButtons)]; // their middle and their size
+
+    void Read(const Tuning::Section& in)
+    {
+        in(field, "field");
+        in(grip, "grip");
+        in(grip_radius, "grip_radius");
+        in(body, "body");
+        in(body_radius, "body_radius");
+        in(lit_ring, "lit_ring");
+        in(lit_line, "lit_line");
+        in(others, "others");
+        in(cross, "cross");
+        in(cross_line, "cross_line");
+        const Tuning::Section places = in.beside("engine_option_pad_buttons");
+        for (size_t i = 0; i < std::size(OptionPadButtons); ++i)
+            places(buttons[i], OptionPadButtons[i].second);
+    }
+};
+const Tuning::Table<OptionPad> g_option_pad{"engine_option_pad"};
+
+struct OptionScale
+{
+    Ivector2 cells;
+    float cell, gap, head, edge, rule;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(cells, "cells");
+        in(cell, "cell");
+        in(gap, "gap");
+        in(head, "head");
+        in(edge, "edge");
+        in(rule, "rule");
+    }
+};
+const Tuning::Table<OptionScale> g_option_scale{"engine_option_scale"};
+
+struct OptionSafe
+{
+    float size;
+    Fvector2 screen, sign;
+    float line;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(size, "size");
+        in(screen, "screen");
+        in(sign, "sign");
+        in(line, "line");
+    }
+};
+const Tuning::Table<OptionSafe> g_option_safe{"engine_option_safe"};
+
+struct OptionSubtitle
+{
+    std::array<Fvector2, 3> sizes; // the letters and the line, by the option
+    float width, bottom, gap;
+    u32 back;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(sizes[0], "usual");
+        in(sizes[1], "large");
+        in(sizes[2], "huge");
+        in(width, "width");
+        in(bottom, "bottom");
+        in(gap, "gap");
+        in(back, "back", 0, 255);
+    }
+};
+const Tuning::Table<OptionSubtitle> g_option_subtitle{"engine_option_subtitle"};
+
 u32 theme_colour(pcstr name, float alpha = 1.f)
 {
     u32 colour = 0xFFFFFFFF;
@@ -124,9 +267,9 @@ void CUIOptionsView::Update()
         const float raw = (inner + held.magnitude * (outer - inner)) / held.magnitude;
         at.set(held.x * raw, held.y * raw);
     }
-    constexpr float size = 11.f;
+    const float size = g_option_stick->stick;
     const float kx = UI().get_current_kx();
-    const float field = _min(GetWidth() / kx, GetHeight()) * 0.42f;
+    const float field = _min(GetWidth() / kx, GetHeight()) * g_option_stick->field * 0.5f;
     m_stick->SetWndRect(Frect().set(GetWidth() * 0.5f + (at.x * field - size * 0.5f) * kx, GetHeight() * 0.5f + at.y * field - size * 0.5f,
         GetWidth() * 0.5f + (at.x * field + size * 0.5f) * kx, GetHeight() * 0.5f + at.y * field + size * 0.5f));
     SUIShapeStyle dot;
@@ -159,12 +302,12 @@ void CUIOptionsView::Draw()
 // strokes, dot: 0 or 1.
 void CUIOptionsView::DrawCrosshair() const
 {
+    const auto& [middle, from, length, width] = *g_option_crosshair;
     const u32 colour = theme_colour("text");
     if (Value("dot", 0.f) > 0.f)
-        draw_dot(Round({}, { 3.f, 3.f }), colour);
+        draw_dot(Round({}, { middle, middle }), colour);
     if (Value("strokes", 0.f) <= 0.f)
         return;
-    constexpr float from = 9.f, length = 9.f, width = 1.4f;
     for (const float way : { -1.f, 1.f })
     {
         draw_line(Round({ way * (from + length * 0.5f), 0.f }, { length, width }), colour);
@@ -176,33 +319,34 @@ void CUIOptionsView::DrawCrosshair() const
 void CUIOptionsView::DrawStick() const
 {
     const float inner = Value("inner", 0.f), outer = Value("outer", 1.f), curve = Value("curve", 1.f);
-    const float field = _min(GetWidth() / UI().get_current_kx(), GetHeight()) * 0.84f;
+    const OptionStick& look = *g_option_stick;
+    const float field = _min(GetWidth() / UI().get_current_kx(), GetHeight()) * look.field;
     const u32 light = theme_colour("accent");
 
-    constexpr int rings = 14, step = 4;
-    for (int ring = 1; ring <= rings; ++ring)
+    for (int ring = 1; ring <= look.rings; ++ring)
     {
-        const float reach = float(ring) / rings;
+        const float reach = float(ring) / look.rings;
         const float speed = std::pow(clampr((reach - inner) / _max(outer - inner, 0.01f), 0.f, 1.f), curve);
-        const int points = ring * step;
-        const float size = 1.6f + 2.2f * speed;
+        const int points = ring * look.points;
+        const float size = look.dot.x + look.dot.y * speed;
         for (int point = 0; point < points; ++point)
         {
             const float angle = 2.f * std::numbers::pi_v<float> * float(point) / float(points);
             draw_dot(Round({ std::cos(angle) * reach * field * 0.5f, std::sin(angle) * reach * field * 0.5f }, { size, size }),
-                color_argb(u32(36.f + 210.f * speed), color_get_R(light), color_get_G(light), color_get_B(light)));
+                color_argb(u32(look.light.x + look.light.y * speed), color_get_R(light), color_get_G(light), color_get_B(light)));
         }
     }
     if (inner > 0.f)
-        draw_ring(Round({}, { field * inner, field * inner }), theme_colour("bad"), 1.4f);
+        draw_ring(Round({}, { field * inner, field * inner }), theme_colour("bad"), look.inner_line);
     if (outer < 1.f)
-        draw_ring(Round({}, { field * outer, field * outer }), theme_colour("accent_dim"), 1.f);
+        draw_ring(Round({}, { field * outer, field * outer }), theme_colour("accent_dim"), look.outer_line);
 }
 
 // lit: the button of the row.
 void CUIOptionsView::DrawPad() const
 {
-    const float unit = _min(GetWidth() / UI().get_current_kx() / 460.f, GetHeight() / 300.f);
+    const OptionPad& look = *g_option_pad;
+    const float unit = _min(GetWidth() / UI().get_current_kx() / look.field.x, GetHeight() / look.field.y);
     const auto piece = [&](float x, float y, float w, float h, float radius)
     {
         SUIShapeStyle body;
@@ -210,38 +354,29 @@ void CUIOptionsView::DrawPad() const
         body.radius = radius * unit;
         UIShape::Draw(Round({ x * unit, y * unit }, { w * unit, h * unit }), body);
     };
-    piece(-118.f, 38.f, 92.f, 170.f, 46.f);
-    piece(118.f, 38.f, 92.f, 170.f, 46.f);
-    piece(0.f, -8.f, 328.f, 132.f, 58.f);
+    piece(-look.grip.x, look.grip.y, look.grip.z, look.grip.w, look.grip_radius);
+    piece(look.grip.x, look.grip.y, look.grip.z, look.grip.w, look.grip_radius);
+    piece(look.body.x, look.body.y, look.body.z, look.body.w, look.body_radius);
 
-    struct
-    {
-        int key;
-        float x, y, size;
-    } constexpr buttons[] = {
-        { XR_CONTROLLER_AXIS_TRIGGER_LEFT, -118.f, -128.f, 34.f }, { XR_CONTROLLER_AXIS_TRIGGER_RIGHT, 118.f, -128.f, 34.f },
-        { XR_CONTROLLER_BUTTON_LEFTSHOULDER, -118.f, -92.f, 32.f }, { XR_CONTROLLER_BUTTON_RIGHTSHOULDER, 118.f, -92.f, 32.f },
-        { XR_CONTROLLER_BUTTON_BACK, -34.f, -30.f, 22.f }, { XR_CONTROLLER_BUTTON_START, 34.f, -30.f, 22.f },
-        { XR_CONTROLLER_AXIS_LEFT, -106.f, -28.f, 52.f }, { XR_CONTROLLER_AXIS_RIGHT, 52.f, 28.f, 52.f },
-        { XR_CONTROLLER_BUTTON_DPAD_UP, -52.f, 12.f, 24.f }, { XR_CONTROLLER_BUTTON_DPAD_DOWN, -52.f, 48.f, 24.f },
-        { XR_CONTROLLER_BUTTON_DPAD_LEFT, -72.f, 30.f, 24.f }, { XR_CONTROLLER_BUTTON_DPAD_RIGHT, -32.f, 30.f, 24.f },
-        { XR_CONTROLLER_BUTTON_Y, 106.f, -56.f, 26.f }, { XR_CONTROLLER_BUTTON_A, 106.f, 0.f, 26.f },
-        { XR_CONTROLLER_BUTTON_X, 78.f, -28.f, 26.f }, { XR_CONTROLLER_BUTTON_B, 134.f, -28.f, 26.f },
-    };
     // A stick that is pressed is the stick.
     int lit = iFloor(Value("lit", 0.f));
     if (lit == XR_CONTROLLER_BUTTON_LEFTSTICK)
         lit = XR_CONTROLLER_AXIS_LEFT;
     else if (lit == XR_CONTROLLER_BUTTON_RIGHTSTICK)
         lit = XR_CONTROLLER_AXIS_RIGHT;
-    for (const auto& [key, x, y, size] : buttons)
+    for (size_t i = 0; i < std::size(OptionPadButtons); ++i)
     {
+        const int key = OptionPadButtons[i].first;
+        const auto& [x, y, size] = look.buttons[i];
         const Frect place = Round({ x * unit, y * unit }, { size * unit, size * unit });
         Fvector2 centre;
         place.getcenter(centre);
         if (key == lit)
-            draw_ring(Round({ x * unit, y * unit }, { size * unit * 1.35f, size * unit * 1.35f }), theme_colour("accent"), 1.6f);
-        UIPadGlyph::Draw(key, centre, size * unit, !lit || key == lit ? 1.f : 0.45f);
+        {
+            const float ring = size * unit * look.lit_ring;
+            draw_ring(Round({ x * unit, y * unit }, { ring, ring }), theme_colour("accent"), look.lit_line);
+        }
+        UIPadGlyph::Draw(key, centre, size * unit, !lit || key == lit ? 1.f : look.others);
     }
 
     if (!m_pad_there)
@@ -249,8 +384,8 @@ void CUIOptionsView::DrawPad() const
         SUIShapeStyle cross;
         cross.kind = SUIShapeStyle::Kind::Cross;
         cross.fill = theme_colour("bad");
-        cross.border = 3.f;
-        UIShape::Draw(Round({}, { 74.f * unit, 74.f * unit }), cross);
+        cross.border = look.cross_line;
+        UIShape::Draw(Round({}, { look.cross * unit, look.cross * unit }), cross);
     }
 }
 
@@ -258,15 +393,15 @@ void CUIOptionsView::DrawPad() const
 void CUIOptionsView::DrawScale() const
 {
     const float scale = Value("percent", 100.f) * 0.01f * 768.f / 1080.f;
-    constexpr float cell = 58.f, gap = 2.f, head = 58.f, edge = 14.f;
-    const float side = cell * 5.f + gap * 4.f + edge * 2.f;
-    const Fvector2 size{ side * scale, (head + cell * 4.f + gap * 3.f + edge * 2.f) * scale };
+    const auto& [cells, cell, gap, head, edge, rule] = *g_option_scale;
+    const float side = cell * float(cells.x) + gap * float(cells.x - 1) + edge * 2.f;
+    const Fvector2 size{ side * scale, (head + cell * float(cells.y) + gap * float(cells.y - 1) + edge * 2.f) * scale };
     draw_styled(Round({}, size), "case");
     const float top = -size.y * 0.5f + (head + edge) * scale, left = -size.x * 0.5f + edge * scale;
-    draw_styled(Round({ 0.f, -size.y * 0.5f + head * scale }, { size.x - edge * 2.f * scale, 1.f }), "rule");
-    for (int row = 0; row < 4; ++row)
+    draw_styled(Round({ 0.f, -size.y * 0.5f + head * scale }, { size.x - edge * 2.f * scale, rule }), "rule");
+    for (int row = 0; row < cells.y; ++row)
     {
-        for (int column = 0; column < 5; ++column)
+        for (int column = 0; column < cells.x; ++column)
         {
             draw_styled(Round({ left + ((cell + gap) * float(column) + cell * 0.5f) * scale, top + ((cell + gap) * float(row) + cell * 0.5f) * scale },
                 { cell * scale, cell * scale }), "slot");
@@ -274,7 +409,7 @@ void CUIOptionsView::DrawScale() const
     }
     Fvector2 title = GetAbsoluteCenterPos();
     title.y += -size.y * 0.5f + head * scale * 0.5f;
-    CGameFont* font = UI().Font().Find("letterica18", 14.93f);
+    CGameFont* font = UI().Font().Find(g_option_font->font.c_str(), g_option_font->size);
     write_line(font, title, theme_colour("text"), StringTable().translate("kb_inventory").c_str());
 }
 
@@ -282,22 +417,23 @@ void CUIOptionsView::DrawScale() const
 void CUIOptionsView::DrawSafe() const
 {
     const float kx = UI().get_current_kx();
-    const float wide = _min(GetWidth() / kx, GetHeight() * 16.f / 9.f) * 0.86f;
-    const Fvector2 screen{ wide, wide * 9.f / 16.f };
+    const OptionSafe& look = *g_option_safe;
+    const float wide = _min(GetWidth() / kx, GetHeight() * look.screen.x / look.screen.y) * look.size;
+    const Fvector2 screen{ wide, wide * look.screen.y / look.screen.x };
     const float share = Value("percent", 0.f) * 0.01f;
     const Fvector2 safe{ screen.x * (1.f - 2.f * share), screen.y * (1.f - 2.f * share) };
     draw_styled(Round({}, screen), "net");
 
     // the corners the signs of the game stand in
-    const Fvector2 sign{ wide * 0.15f, wide * 0.05f };
+    const Fvector2 sign{ wide * look.sign.x, wide * look.sign.y };
     const u32 light = theme_colour("accent");
     for (const float x : { -1.f, 1.f })
     {
         for (const float y : { -1.f, 1.f })
         {
             const Fvector2 corner{ x * safe.x * 0.5f, y * safe.y * 0.5f };
-            draw_line(Round({ corner.x - x * sign.x * 0.5f, corner.y }, { sign.x, 2.f }), light);
-            draw_line(Round({ corner.x, corner.y - y * sign.y * 0.5f }, { 2.f, sign.y }), light);
+            draw_line(Round({ corner.x - x * sign.x * 0.5f, corner.y }, { sign.x, look.line }), light);
+            draw_line(Round({ corner.x, corner.y - y * sign.y * 0.5f }, { look.line, sign.y }), light);
         }
     }
 }
@@ -305,21 +441,20 @@ void CUIOptionsView::DrawSafe() const
 // speech, sounds, back: 0 or 1; large: 0 to 2.
 void CUIOptionsView::DrawSubtitle() const
 {
-    // those of the captions, ui_custom_msgs.xml
-    static constexpr std::pair<float, float> sizes[] = { { 15.64f, 22.f }, { 21.33f, 34.f }, { 28.44f, 44.f } };
-    const auto& [letters, line] = sizes[std::clamp(int(Value("large", 0.f)), 0, 2)];
-    CGameFont* font = UI().Font().Find("letterica18", letters);
+    const OptionSubtitle& look = *g_option_subtitle;
+    const auto& [letters, line] = look.sizes[std::clamp(int(Value("large", 0.f)), 0, 2)];
+    CGameFont* font = UI().Font().Find(g_option_font->font.c_str(), letters);
     const auto say = [&](float y, pcstr words, pcstr colour)
     {
         if (Value("back", 0.f) > 0.f)
-            draw_line(Round({ 0.f, y }, { GetWidth() / UI().get_current_kx() * 0.9f, line }), color_rgba(0, 0, 0, 150));
+            draw_line(Round({ 0.f, y }, { GetWidth() / UI().get_current_kx() * look.width, line }), color_rgba(0, 0, 0, look.back));
         Fvector2 at = GetAbsoluteCenterPos();
         at.y += y;
         write_line(font, at, theme_colour(colour), StringTable().translate(words).c_str());
     };
-    const float bottom = GetHeight() * 0.28f;
+    const float bottom = GetHeight() * look.bottom;
     if (Value("speech", 0.f) > 0.f)
         say(bottom, "st_opt_sample_speech", "text");
     if (Value("sounds", 0.f) > 0.f)
-        say(bottom - line - 4.f, "st_opt_sample_sound", "text_dim");
+        say(bottom - line - look.gap, "st_opt_sample_sound", "text_dim");
 }

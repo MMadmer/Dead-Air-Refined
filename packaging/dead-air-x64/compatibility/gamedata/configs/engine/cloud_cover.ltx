@@ -1,0 +1,10 @@
+; How much of the sky the clouds of a weather cover, of 1, and how far such a sky darkens.
+
+[engine_cloud_cover]
+least = 0.2                   ; under the faintest clouds a weather writes
+by_opacity = 0.55             ; added at the full opacity of the weather's clouds
+closed_by_rain = 1.5          ; how fast the weather's rain closes the deck, a unit of it
+shadow_from = 0.02            ; a thinner cover casts no shadow
+darkening_from = 0.4          ; the cover that begins to darken the sky behind the fog
+darkening_to = 0.95           ; the cover that darkens it the most
+darkening = 0.7               ; the most it darkens, a share of the sky's light

@@ -1,0 +1,22 @@
+; The grip of a mind on the player: it seizes him from afar, draws his eyes to itself and strikes. A monster may have the
+; lines tube_condition_* and sound_tube_* in its own section; what stands here is for the one that is silent.
+
+[engine_psy_grip]
+nearest = 10                                                     ; metres to the player
+see_duration = 50                                                ; milliseconds it has to see him before
+rest = 10000                                                     ; milliseconds between two grips
+motions = psy_attack_0, psy_attack_1, psy_attack_2, psy_attack_3 ; getting ready, the seizing, the hold and the blow
+turn_speed = 3                                                   ; radians a second, towards the player
+nearer = 2                                                       ; metres he may have come nearer meanwhile, and be seized
+face = 1.2                                                       ; metres over its feet, where his eyes are drawn
+stops_before = 4.8                                               ; metres before that face, where his sight stops
+narrowest = 10                                                   ; degrees of his view at the end
+throws_back = 530                                                ; metres a second of the impulse he gets for his mass
+throws_up = 60                                                   ; degrees upward from the way to it, which that impulse goes
+beam_under_head = 0.5                                            ; metres under the head of the enemy, where the flash goes
+strike_over_feet = 1.5                                           ; metres over his feet, where it is heard
+sound_prepare = monsters\controller\controller_tube_prepare      ; it gets ready
+sound_start = monsters\controller\controller_first_hit           ; he is seized
+sound_pull = monsters\controller\controller_whoosh               ; his sight flies
+sound_hit_left = monsters\controller\controller_final_hit_l      ; the blow, at the left ear
+sound_hit_right = monsters\controller\controller_final_hit_r     ; the blow, at the right ear

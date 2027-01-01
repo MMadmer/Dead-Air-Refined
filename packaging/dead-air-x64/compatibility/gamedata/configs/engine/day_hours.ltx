@@ -1,0 +1,10 @@
+; The hours of the sky (the clock moved by the length of the season's day) the scripts of the game ask about
+; (dead_air_x64_season_weather.script).
+
+[engine_day_hours]
+day = 6, 21                   ; xr_conditions.is_day: from the first, before the second
+dark_night = 3, 22            ; xr_conditions.is_dark_night: before the first, after the second
+night = 5, 19                 ; xr_conditions.is_night, the same
+light = 5, 21                 ; utils.is_day: from the first, before the second
+lamps = 5, 18                 ; bind_dynamic_light.is_night: before the first, after the second
+helicopters = 6, 20           ; bind_heli.is_night, the same

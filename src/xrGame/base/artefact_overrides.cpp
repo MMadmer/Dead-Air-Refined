@@ -3,6 +3,14 @@
 #include "StdAfx.h"
 #include "base/artefact_overrides.h"
 
+std::optional<ArtefactValue> artefact_value_named(const std::string_view name)
+{
+    const auto found = std::ranges::find(artefact_value_names, name);
+    if (found == artefact_value_names.end())
+        return std::nullopt;
+    return ArtefactValue(u32(found - artefact_value_names.begin()));
+}
+
 bool SArtefactOverrideSaveState::valid() const
 {
     if (objectId == u16(-1) || !(changedMask & known_mask))

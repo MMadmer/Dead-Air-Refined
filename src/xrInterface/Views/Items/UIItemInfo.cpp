@@ -10,6 +10,7 @@
 #include "xrInterface/Views/Items/UIWpnParams.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
+#include "xrCore/Tuning.h"
 #include "xrUICore/ScrollView/UIScrollView.h"
 #include "xrUICore/Static/UIShape.h"
 #include "xrUICore/Windows/UIFrameWindow.h"
@@ -123,6 +124,25 @@ private:
 
 namespace
 {
+// configs\engine\item_look.ltx
+struct CardLook
+{
+    int delay, weight_digits;
+    float bottom, least, screen_margin, gap, picture_cell;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(delay, "delay", 0);
+        in(weight_digits, "weight_digits", 0);
+        in(bottom, "bottom");
+        in(least, "least");
+        in(screen_margin, "screen_margin");
+        in(gap, "gap");
+        in(picture_cell, "picture_cell");
+    }
+};
+const Tuning::Table<CardLook> g_card_look{"engine_item_look"};
+
 // The part of a layout, or nothing where the layout has no node of it.
 template <class Block, class Init>
 std::unique_ptr<Block> part_of_card(std::unique_ptr<Block> block, Init&& init)
@@ -131,7 +151,7 @@ std::unique_ptr<Block> part_of_card(std::unique_ptr<Block> block, Init&& init)
 }
 } // namespace
 
-CUIItemInfo::CUIItemInfo() : CUIWindow("CUIItemInfo") {}
+CUIItemInfo::CUIItemInfo() : CUIWindow("CUIItemInfo"), delay(u32(g_card_look->delay)) {}
 CUIItemInfo::~CUIItemInfo() = default;
 
 bool CUIItemInfo::InitItemInfo(const pcstr xml_name)
@@ -144,12 +164,12 @@ bool CUIItemInfo::InitItemInfo(const pcstr xml_name)
     if (xml.NavigateToNode("main_frame", 0))
     {
         CUIXmlInit::InitWindow(xml, "main_frame", 0, this);
-        delay = u32(xml.ReadAttribInt("main_frame", 0, "delay", 500));
+        delay = u32(xml.ReadAttribInt("main_frame", 0, "delay", g_card_look->delay));
     }
     m_width = GetWidth();
-    m_bottom = xml.ReadAttribFlt("main_frame", 0, "bottom", 20.f);
-    m_least = xml.ReadAttribFlt("main_frame", 0, "least", 105.f);
-    m_height_most = UI_BASE_HEIGHT - 20.f;
+    m_bottom = xml.ReadAttribFlt("main_frame", 0, "bottom", g_card_look->bottom);
+    m_least = xml.ReadAttribFlt("main_frame", 0, "least", g_card_look->least);
+    m_height_most = UI_BASE_HEIGHT - g_card_look->screen_margin;
     m_background = UIHelper::CreateFrameWindow(xml, "background_frame", this, false);
 
     m_name = UIHelper::CreateStatic(xml, "static_name", this, false);
@@ -300,7 +320,7 @@ float CUIItemInfo::ShowHead(const ui::ItemCard& card, const float wider)
         below = m_name->GetWndPos().y + m_name->GetHeight();
     }
     if (m_weight)
-        m_weight->SetText((ui::decimal(card.weight, 2) + " " + StringTable().translate("st_kg").c_str()).c_str());
+        m_weight->SetText((ui::decimal(card.weight, g_card_look->weight_digits) + " " + StringTable().translate("st_kg").c_str()).c_str());
     const bool priced = m_cost && m_price != u32(-1);
     if (m_cost)
     {
@@ -347,7 +367,7 @@ float CUIItemInfo::ShowHead(const ui::ItemCard& card, const float wider)
             for (CUIStatic* const part : {m_weight, m_cost})
             {
                 if (part)
-                    part->SetWndPos({part->GetWndPos().x, below + 4.f});
+                    part->SetWndPos({part->GetWndPos().x, below + g_card_look->gap});
             }
         }
         if (m_weight)
@@ -363,11 +383,11 @@ float CUIItemInfo::ShowHead(const ui::ItemCard& card, const float wider)
             m_tip->SetWidth(m_name_width + wider);
             m_tip->SetText(StringTable().translate(m_trade_tip).c_str());
             m_tip->AdjustHeightToText();
-            m_tip->SetWndPos({m_tip->GetWndPos().x, below + 4.f});
+            m_tip->SetWndPos({m_tip->GetWndPos().x, below + g_card_look->gap});
             below = m_tip->GetWndPos().y + m_tip->GetHeight();
         }
     }
-    return below + 4.f;
+    return below + g_card_look->gap;
 }
 
 void CUIItemInfo::Fill(const ui::ItemCard& card)
@@ -443,7 +463,7 @@ void CUIItemInfo::Fill(const ui::ItemCard& card)
     if (m_picture)
     {
         // a cell of the sheet is so many units high
-        constexpr float cell = 40.f;
+        const float cell = g_card_look->picture_cell;
         m_picture->Show(card.item);
         m_picture->SetWndSize({float(card.item.size.x) * cell * UI().get_current_kx(), float(card.item.size.y) * cell});
     }

@@ -5,10 +5,6 @@ class CStateMonsterSteal : public CState
 {
     using inherited = CState;
 
-    static constexpr float STEAL_MIN_DISTANCE = 4.f;
-    static constexpr float STEAL_MAX_DISTANCE = 15.f;
-    static constexpr float STEAL_MAX_PATH_ANGLE = PI_DIV_6;
-
 public:
     using inherited::inherited;
 

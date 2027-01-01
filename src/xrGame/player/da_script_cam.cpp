@@ -5,11 +5,23 @@
 #include "object/da_script_cam.h"
 
 #include "Common/math/Damp.h"
+#include "xrCore/Tuning.h"
 
-// Direction is smoothed softer than position on purpose: an angular jerk reads far stronger than
-// the same jerk in place. Numbers from the Monolith original, tuned on this very task.
-static constexpr u32 da_cam_direction_smoothing = 12;
-static constexpr u32 da_cam_position_smoothing = 6;
+namespace
+{
+// configs\engine\script_camera.ltx
+struct ScriptCameraData
+{
+    u32 turn_over, way_over;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(turn_over, "turn_over", 1);
+        in(way_over, "way_over", 1);
+    }
+};
+const Tuning::Table<ScriptCameraData> g_script_camera{"engine_script_camera"};
+} // namespace
 
 CDaScriptCamEffector::CDaScriptCamEffector() : CEffectorCam(cefScriptOverride, 0.f)
 {
@@ -39,8 +51,8 @@ bool CDaScriptCamEffector::ProcessCam(CameraPose& view)
         m_view = target;
     else
     {
-        const float turn_left = way_left(m_smoothing ? m_smoothing : da_cam_direction_smoothing);
-        const float way = way_left(m_smoothing ? m_smoothing : da_cam_position_smoothing);
+        const float turn_left = way_left(m_smoothing ? m_smoothing : g_script_camera->turn_over);
+        const float way = way_left(m_smoothing ? m_smoothing : g_script_camera->way_over);
         const Fvector position = target.position + (m_view.position - target.position) * way;
         m_view.approach(target, 1.f - turn_left);
         m_view.position = position;

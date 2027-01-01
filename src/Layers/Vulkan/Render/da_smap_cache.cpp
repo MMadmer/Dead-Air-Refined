@@ -15,6 +15,7 @@
 #include "Layers/Vulkan/Render/blenders/blender_da_smap_cache.h"
 #include "Layers/Vulkan/Render/light.h"
 #include "xrCore/Threading/TaskManager.hpp"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
@@ -23,13 +24,26 @@ namespace
 constexpr u32 kPageSide = 2048;
 constexpr u32 kPages = 8; // 128 MB: a hall with a hundred faces takes 26 Mtexel of slots
 constexpr u32 kMinSlot = 32;
-// How long a slot and a page outlast the last face copied from them, milliseconds: a lamp behind the camera's back is
-// still there when the camera turns round.
-constexpr u32 kHeld = 20000;
 // After a page the card had no memory for, milliseconds.
 constexpr u32 kRefused = 30000;
 
 using SlotPages = SquarePages<kPageSide, kMinSlot, kPages>;
+
+// configs\engine\lamp_shadows.ltx
+struct KeptFaces
+{
+    std::array<u32, 12> sizes;
+    Ivector2 size_stays; // per cent
+    u32 kept; // milliseconds
+
+    void Read(const Tuning::Section& in)
+    {
+        in(sizes, "sizes", kMinSlot, kPageSide);
+        in(size_stays, "size_stays", 1, 1000);
+        in(kept, "kept");
+    }
+};
+const Tuning::Table<KeptFaces> g_kept{"engine_lamp_shadows_kept"};
 
 struct LampSlot
 {
@@ -161,7 +175,7 @@ s32 alloc_slot(light* L, u32 face)
     while (!g_cache->squares.take(side, square))
     {
         const s32 oldest = oldest_slot();
-        const bool idle = oldest >= 0 && Device.dwTimeContinual - g_cache->slots[oldest].used_at >= kHeld;
+        const bool idle = oldest >= 0 && Device.dwTimeContinual - g_cache->slots[oldest].used_at >= g_kept->kept;
         if (!idle && ask_page())
             return -1;
         if (oldest < 0)
@@ -281,18 +295,19 @@ void da_smap_cache_frame()
         job = {};
     }
     for (u32 i = 0; i < kPages; ++i)
-        if (g_cache->squares.is_open(i) && Device.dwTimeContinual - g_cache->pages[i].used_at >= kHeld)
+        if (g_cache->squares.is_open(i) && Device.dwTimeContinual - g_cache->pages[i].used_at >= g_kept->kept)
             close_page(i);
 }
 
 u32 da_smap_cache_size(u32 raw, u32 previous)
 {
-    static constexpr u32 ladder[] = { 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536 };
+    const std::array<u32, 12>& ladder = g_kept->sizes;
     if (!ps_r__light_shadow_cache)
         return raw;
-    // Kept while the wanted size stays within 30 % of it: the steps are 50 % apart, so the bands overlap.
+    // Kept while the wanted size stays near it: the steps are closer to each other than that, so the bands overlap.
+    const u32 from = u32(g_kept->size_stays.x), to = u32(g_kept->size_stays.y);
     for (const u32 step : ladder)
-        if (step == previous && raw * 10 >= step * 7 && raw * 10 <= step * 13)
+        if (step == previous && raw * 100 >= step * from && raw * 100 <= step * to)
             return step;
     u32 best = ladder[0];
     float best_d = flt_max;

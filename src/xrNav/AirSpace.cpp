@@ -4,6 +4,8 @@
 
 #include "AirSpace.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -13,12 +15,25 @@ namespace Nav
 {
 namespace
 {
-// A way may go round the level's edge and over the tallest thing in it, metres.
-constexpr float Margin = 32.f;
-// The smallest cube: half of it where the level is small and its passages are narrow.
-constexpr float FinestVoxel = 1.f;
-constexpr float SmallLevel = 300.f;
-constexpr float CoarsestVoxel = 4.f;
+// configs\engine\air_ways.ltx.
+struct AirMaking
+{
+    float margin, finest, small_level, coarsest;
+    s32 room_over, room_around, down_as_up;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(margin, "margin", 0.f);
+        in(finest, "finest", .25f);
+        in(small_level, "small_level");
+        in(coarsest, "coarsest");
+        in(room_over, "room_over", 0, 1024);
+        in(room_around, "room_around", 0, 64);
+        in(down_as_up, "down_as_up", 1, 64);
+    }
+};
+const Tuning::Table<AirMaking> g_air_making{"engine_air_space"};
+
 // A place in the grid has to fit in 11 bits along the ground and 10 up.
 constexpr s32 GridSize[3]{2048, AirCastGrid::HIGHEST, 2048};
 
@@ -27,12 +42,13 @@ s32 whole_columns(const float voxels) { return s32(std::ceil(voxels / float(AirC
 
 AirSpace::Grid::Grid(const Fbox& level, const AirBody& body)
 {
+    const AirMaking& making = *g_air_making;
     const Fvector extent = Fvector().sub(level.vMax, level.vMin);
-    voxel = std::max(extent.x, extent.z) < SmallLevel ? FinestVoxel / 2.f : FinestVoxel;
-    while (voxel < CoarsestVoxel && voxel * 2.f <= std::min(body.radius, body.half_height))
+    voxel = std::max(extent.x, extent.z) < making.small_level ? making.finest / 2.f : making.finest;
+    while (voxel < making.coarsest && voxel * 2.f <= std::min(body.radius, body.half_height))
         voxel *= 2.f;
 
-    const Fvector room{extent.x + 2.f * Margin, extent.y + Margin, extent.z + 2.f * Margin};
+    const Fvector room{extent.x + 2.f * making.margin, extent.y + making.margin, extent.z + 2.f * making.margin};
     const auto fits = [&] {
         for (u32 axis = 0; axis < 3; ++axis)
             size[axis] = whole_columns(room[axis] / voxel);
@@ -40,7 +56,7 @@ AirSpace::Grid::Grid(const Fbox& level, const AirBody& body)
     };
     while (!fits())
         voxel *= 2.f;
-    corner.set(level.vMin.x - Margin, level.vMin.y, level.vMin.z - Margin);
+    corner.set(level.vMin.x - making.margin, level.vMin.y, level.vMin.z - making.margin);
 }
 
 AirSpace::AirSpace(const Fbox& level, const AirBody& body, const size_t room)
@@ -159,8 +175,7 @@ AirSpace::Room AirSpace::room_at(const Fvector& grid_place) const
         return {Sight::Clear, place};
     }
 
-    constexpr s32 above = 32, around = 8;
-    constexpr s32 down = 4; // a step down is worth as many up
+    const s32 above = g_air_making->room_over, around = g_air_making->room_around, down = g_air_making->down_as_up;
     s32 best = int_max, found[3]{};
     bool known = true;
     const auto consider = [&](const s32 x, const s32 y, const s32 z) {

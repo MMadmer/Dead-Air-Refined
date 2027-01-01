@@ -4,11 +4,22 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Hud/UIMotionIcon.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/ProgressBar/UIProgressBar.h"
 #include "xrUICore/ProgressBar/UIProgressShape.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
+
+namespace
+{
+struct SeenGauge
+{
+    float pace;
+    void Read(const Tuning::Section& in) { in(pace, "seen_pace"); }
+};
+const Tuning::Table<SeenGauge> g_seen_gauge{"engine_hud_look_map"};
+} // namespace
 
 void CUIMotionIcon::SGauge::Init(CUIXml& xml, pcstr path, CUIWindow* parent)
 {
@@ -89,8 +100,8 @@ void CUIMotionIcon::Update()
     const float left = ui::hud().Seen() - m_seen_now;
     if (!m_seen || left == 0.f)
         return;
-    // A ring comes nearer the slower the less is left, a bar runs its whole length in half a second.
-    const float step = std::min(Device.fTimeDelta * 2.f, 1.f);
+    // A ring comes nearer the slower the less is left, a bar runs evenly.
+    const float step = std::min(Device.fTimeDelta * g_seen_gauge->pace, 1.f);
     m_seen_now += m_seen.shape ? left * step : clampr(left, -step, step);
     m_seen.Set(m_seen_now);
 }

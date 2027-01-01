@@ -6,6 +6,9 @@ local original_send_move
 local patched = false
 local actor_card_count = 0
 local enemy_card_count = 0
+local MOST = system_ini():r_float("engine_card_game", "most")
+local TWO_ACES = system_ini():r_float("engine_card_game", "two_aces")
+local FIRST_CARDS = system_ini():r_float("engine_card_game", "first_cards")
 
 local function finish_with_winner(winner)
 	card_game.card_game_21_winner = winner
@@ -31,19 +34,19 @@ local function play_game(self)
 	actor_card_count = 0
 	enemy_card_count = 0
 	original_play_game(self)
-	if actor_card_count == 2 and card_game.card_game_21_your_points == 22 then
+	if actor_card_count == FIRST_CARDS and card_game.card_game_21_your_points == TWO_ACES then
 		finish_with_winner("your")
 	end
 end
 
 local function winner_reward(self)
-	if enemy_card_count == 2 and card_game.card_game_21_enemy_points == 22 then
+	if enemy_card_count == FIRST_CARDS and card_game.card_game_21_enemy_points == TWO_ACES then
 		finish_with_winner("enemy")
 		return
 	end
-	if card_game.card_game_21_your_points > 21 then
+	if card_game.card_game_21_your_points > MOST then
 		finish_with_winner("enemy")
-	elseif card_game.card_game_21_enemy_points > 21 then
+	elseif card_game.card_game_21_enemy_points > MOST then
 		finish_with_winner("your")
 	elseif card_game.card_game_21_your_points > card_game.card_game_21_enemy_points then
 		finish_with_winner("your")
@@ -55,7 +58,7 @@ local function winner_reward(self)
 end
 
 local function actor_busted()
-	if card_game.card_game_21_your_points <= 21 then
+	if card_game.card_game_21_your_points <= MOST then
 		return false
 	end
 	finish_with_winner("enemy")

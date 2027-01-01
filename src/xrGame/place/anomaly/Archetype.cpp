@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "StdAfx.h"
 #include "place/anomaly/Archetype.h"
+#include "place/anomaly/Rules.h"
 #include "base/section_reader.h"
 #include "base/alife_space.h"
 
@@ -71,6 +72,8 @@ GlowEmitter read_glow(const SectionReader& read, pcstr prefix)
     string64 key;
     const auto named = [&](pcstr name) { return strconcat(sizeof(key), key, prefix, name); };
     GlowEmitter glow;
+    glow.range_spread = g_rules->glow_spread;
+    glow.fire_size = g_rules->fire_size;
     read(glow.track, named("_anim"));
     read(glow.color, named("_color"));
     read(glow.range, named("_range"));
@@ -121,8 +124,8 @@ std::optional<Emitter> read_emitter(const CInifile& ini, const shared_str& secti
     {
         WindEmitter wind;
         read(wind.power, "wind_power");
-        wind.rise = read_time(read, "wind_rise", 300);
-        wind.fall = read_time(read, "wind_fall", 300);
+        wind.rise = read_time(read, "wind_rise", g_rules->wind_rise);
+        wind.fall = read_time(read, "wind_fall", g_rules->wind_fall);
         emitter.what = wind;
     }
     else if (kind == "blast")
@@ -273,8 +276,7 @@ Archetype::Archetype(const CInifile& ini, const shared_str& section)
     answers_small_for = read_term(read, "disable_time_small");
     marks_for = read_term(read, "disable_idle_time");
 
-    if (read.has("hit_type"))
-        hit_type = ALife::g_tfString2HitType(read.text("hit_type"));
+    hit_type = ALife::g_tfString2HitType(read.has("hit_type") ? read.text("hit_type") : g_rules->hit_type.c_str());
     read(power, "max_start_power");
     read(attenuation, "attenuation");
     read(reach, "effective_radius");

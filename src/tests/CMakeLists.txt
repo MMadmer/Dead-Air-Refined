@@ -28,7 +28,7 @@ set_source_files_properties(sound_feed_tests.cpp PROPERTIES
     INCLUDE_DIRECTORIES "$<TARGET_PROPERTY:xrSound,INCLUDE_DIRECTORIES>"
     COMPILE_DEFINITIONS "$<TARGET_PROPERTY:xrSound,COMPILE_DEFINITIONS>"
 )
-add_executable(GrizzlyTests EXCLUDE_FROM_ALL check.h rule_cases.h main.cpp ${_tests})
+add_executable(GrizzlyTests EXCLUDE_FROM_ALL check.h rule_cases.h shader_text.h main.cpp ${_tests})
 target_include_directories(GrizzlyTests PRIVATE
     "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/src/xrGame")
 target_link_libraries(GrizzlyTests PRIVATE ${XRAY_PROGRAM_MODULES} ${_foreign_readers})

@@ -110,11 +110,11 @@ private:
     xr_vector<Seen> m_seen;
     xr_vector<float> m_heights; // of the rows
     float m_place{}, m_whole{};
-    float m_row_height{40.f}, m_gap{};
+    float m_row_height, m_gap{};
     int m_columns{1};
     bool m_by_bar{}; // the cursor holds the bar
 
     SUIShapeStyle m_track, m_thumb;
-    float m_bar_width{5.f};
+    float m_bar_width;
     float m_margin{}; // at the right of the rows, for the bar
 };

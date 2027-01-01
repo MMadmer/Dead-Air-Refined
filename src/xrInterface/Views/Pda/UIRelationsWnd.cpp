@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Pda/UIRelationsWnd.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Model/Person.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
@@ -17,8 +18,30 @@
 
 namespace
 {
+struct PdaRelationsData
+{
+    xr_vector<shared_str> squad_colours;
+    shared_str calm_colour;
+    float calm_size;
+    u32 calm_alpha;
+    int columns_least;
+    void Read(const Tuning::Section& in)
+    {
+        in(squad_colours, "squad_colours");
+        in(calm_colour, "calm_colour");
+        in(calm_size, "calm_size");
+        in(calm_alpha, "calm_alpha", 0, 255);
+        in(columns_least, "columns_least", 1);
+    }
+};
+const Tuning::Table<PdaRelationsData> g_pda_relations{"engine_pda_relations"};
+
 // The squads of the companions are told apart by the colour of their leaders' stars.
-constexpr pcstr squad_colors[] = {"$warn", "$pad_blue", "$pad_pink", "$pad_green", "$pad_red", "$pad_yellow"};
+u32 squad_color(const size_t squad)
+{
+    const xr_vector<shared_str>& colours = g_pda_relations->squad_colours;
+    return pda::color(colours.empty() ? "" : colours[squad % colours.size()].c_str());
+}
 
 // Moves a part to the middle of a place, by its own size.
 void put_middle(CUIWindow& part, const Fvector2& middle)
@@ -99,17 +122,19 @@ void CUIFactionRow::Show(const ui::FactionView& faction, const bool numbers)
         {
             pda::write(shown.number, cell.goodwill);
             const bool calm = cell.attitude == ui::Attitude::Neutral;
-            shown.number->SetTextColor(calm ? pda::color("$screen_dim") : pda::attitude_color(cell.attitude));
+            shown.number->SetTextColor(
+                calm ? pda::color(g_pda_relations->calm_colour.c_str()) : pda::attitude_color(cell.attitude));
             put_middle(*shown.number, middle);
         }
         else
         {
             // Nothing between the two is a dot.
             const bool calm = cell.attitude == ui::Attitude::Neutral;
-            const float scale = calm ? 0.35f : 1.f;
+            const float scale = calm ? g_pda_relations->calm_size : 1.f;
             shown.sign->SetWndSize({m_mark.x * scale, m_mark.y * scale});
             if (calm)
-                pda::set_sign(shown.sign, SUIShapeStyle::Kind::Box, subst_alpha(pda::color("$screen_dim"), 0x8C));
+                pda::set_sign(shown.sign, SUIShapeStyle::Kind::Box,
+                    subst_alpha(pda::color(g_pda_relations->calm_colour.c_str()), g_pda_relations->calm_alpha));
             else
                 pda::set_attitude(shown.sign, cell.attitude);
             put_middle(*shown.sign, middle);
@@ -374,8 +399,8 @@ void CUIRelationsWnd::ShowCompanions()
     for (size_t i = 0; i < companions.Size(); ++i)
         if (std::ranges::find(m_squads, companions[i].squad) == m_squads.end())
             m_squads.push_back(companions[i].squad);
-    // At least three beside each other, more while a card has the room it needs.
-    constexpr int least = 3;
+    // No fewer than these beside each other, more while a card has the room it needs.
+    const int least = g_pda_relations->columns_least;
     const int fits = int(m_companions->GetWidth() / m_card);
     m_companions->SetColumns(std::clamp(int(companions.Size()), least, std::max(fits, least)));
     m_companions->Fill(int(companions.Size()));
@@ -390,7 +415,7 @@ void CUIRelationsWnd::ShowCompanion(CUIWindow& window, const int number)
     const size_t squad = std::ranges::find(m_squads, companion.squad) - m_squads.begin();
     auto& card = static_cast<CUICompanionCard&>(window);
     card.Stretch(m_companions->RowWidth());
-    card.Show(companion, pda::color(squad_colors[squad % std::size(squad_colors)]));
+    card.Show(companion, squad_color(squad));
     card.act = [this, id = companion.id, &card] {
         if (m_orders)
             m_orders->Open(id, card);

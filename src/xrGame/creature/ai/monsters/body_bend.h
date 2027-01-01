@@ -18,6 +18,8 @@ class IKinematics;
 class BodyBend
 {
 public:
+    static constexpr u32 most_parts = 8;
+
     // What strikes is so far ahead of the feet and so high, and has to come down to another height.
     struct Stoop
     {
@@ -49,7 +51,7 @@ private:
     };
 
     IKinematics* m_bones{};
-    svector<Part, 8> m_parts;
+    svector<Part, most_parts> m_parts;
     poses::LayerId m_turn{}, m_shift{}; // of the root
     float m_height{}; // of the root over the ground
     Fvector m_head{};

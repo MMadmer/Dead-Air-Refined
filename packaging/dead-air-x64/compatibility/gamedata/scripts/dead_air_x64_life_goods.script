@@ -8,13 +8,18 @@
 local PLAYER = 65535
 local NOWHERE = 65535
 
--- Kinds of goods: life::Goods.
-local MEALS, DRESSINGS, ROUNDS, ARMS, ARTEFACTS = 0, 1, 2, 3, 5
+local KINDS = life_engine.goods_kinds() -- by name, as the configs have them
+
+local function number(key)
+	return system_ini():r_float("engine_life_trade", key)
+end
 
 -- ---- the list people trade by ---------------------------------------------------------------------------------------
 
 -- The file the base function reads: section = keeps, sells from, buys up to, his share when he sells, when he buys.
 local LIST = "misc\\trade\\gulag_job_trade_buy_sell.ltx"
+
+local UNKNOWN_COST = number("unknown_cost")
 
 local rows, row_of -- in the order he buys: food, dressings, rounds, then the rest
 
@@ -32,7 +37,7 @@ local function read_list()
 				goal = tonumber(numbers[3]) or 0,
 				sells = tonumber(numbers[4]) or 1,
 				buys = tonumber(numbers[5]) or 1,
-				cost = settings:r_float_ex(section, "cost") or 30,
+				cost = settings:r_float_ex(section, "cost") or UNKNOWN_COST,
 				kind = life_engine.goods_kind(section),
 				place = i,
 			}
@@ -52,8 +57,12 @@ end
 local traders = {} -- by the number of the object: the logic of these gave them a trade file
 local base_trade   -- axr_trade_manager.npc_trade_buy_sell; nil while a script holds the decision
 
-local SELLER_REACH = 15 -- metres
-local BETTER = 1.2      -- a weapon he buys for himself costs so many times what his own does
+local SELLER_REACH = number("seller_reach")
+-- As text: a number of the settings has the precision of a float.
+local BETTER = tonumber(system_ini():r_string("engine_life_trade", "better"))
+local PURSE_PARTS = number("purse_parts")
+local COMES_AGAIN = number("comes_again")
+local RANK_LEAST, RANK_MOST = string.match(system_ini():r_string("engine_life_stores", "sale_rank"), "(%d+)%s*,%s*(%d+)")
 
 local function object_of(id)
 	local storage = id and db.storage[id]
@@ -132,7 +141,7 @@ local function sell(npc, seller, se_obj)
 	-- The purse of a trader is without end: the files of the game give it so.
 	local money = math.floor(paid + 0.5)
 	if money > 0 then npc:give_money(money) end
-	npc:set_character_rank(npc:character_rank() + math.random(20, 30))
+	npc:set_character_rank(npc:character_rank() + math.random(tonumber(RANK_LEAST), tonumber(RANK_MOST)))
 	local state = alife_storage_manager.get_se_obj_state(se_obj)
 	if state then state.items_sold = (state.items_sold or 0) + sold end
 	return has, money
@@ -162,16 +171,16 @@ local function buy_weapon(npc, seller, shelf, money)
 	local own = npc:best_weapon()
 	local section = own and own:section()
 	local slot = section and settings:r_float_ex(section, "slot")
-	if not slot or life_engine.goods_kind(section) ~= ARMS then return end
+	if not slot or life_engine.goods_kind(section) ~= KINDS.arms then return end
 
 	local least = (settings:r_float_ex(section, "cost") or 0) * BETTER
 	local found, price, dearest
 	for other, things in pairs(shelf) do
 		local cost = settings:r_float_ex(other, "cost") or 0
-		if cost > least and settings:r_float_ex(other, "slot") == slot and life_engine.goods_kind(other) == ARMS then
+		if cost > least and settings:r_float_ex(other, "slot") == slot and life_engine.goods_kind(other) == KINDS.arms then
 			for _, item in ipairs(things) do
 				local asked = math.floor(worth_of(item, cost) + 0.5)
-				if asked <= money / 2 and asked > (dearest or least) then
+				if asked <= money / PURSE_PARTS and asked > (dearest or least) then
 					found, price, dearest = item, asked, asked
 				end
 			end
@@ -231,7 +240,7 @@ local function trade(npc, ...)
 	local terrain = xr_gulag.get_npc_smart(npc)
 	local info = terrain and terrain.npc_info and terrain.npc_info[id]
 	local job = info and info.job
-	if job then job.idle = time_global() + 6000 end
+	if job then job.idle = time_global() + COMES_AGAIN end
 
 	-- Not across a window the player has open: he comes again.
 	local seller = seller_for(npc, job)
@@ -251,7 +260,7 @@ function install(decision)
 	axr_trade_manager.npc_trade_buy_sell = trade
 end
 
--- By the engine: he has no food, no dressings or no rounds left, and the job of a customer is open to him.
+-- By the engine: he has no rounds left, and the job of a customer is open to him.
 function lacks(id)
 	local storage = base_trade and db.storage[id]
 	local npc = storage and storage.object
@@ -262,7 +271,7 @@ end
 
 -- ---- the shelves ----------------------------------------------------------------------------------------------------
 
-local RISE = 100 -- thousandths of the index: so much more there is when a caravan has come in
+local RISE = number("caravan_rise")
 local files = {}
 local last_trader
 
@@ -310,7 +319,7 @@ function shelf()
 		state.life_shelf = seen
 	end
 	local file, section
-	for kind = MEALS, ARTEFACTS do
+	for kind = KINDS.meals, KINDS.artefacts do
 		local now, before = life_engine.goods_supply(id, kind), seen.index[kind + 1]
 		if not before or now < before then
 			seen.index[kind + 1] = now
@@ -329,8 +338,8 @@ end
 
 -- ---- the fields -----------------------------------------------------------------------------------------------------
 
-local AWAY = 50    -- metres: nearer to the player nothing appears and nothing goes
-local TRIES = 60   -- the zone draws for each artefact whether it bears one
+local AWAY = system_ini():r_float("engine_life_fields_near", "away")
+local TRIES = system_ini():r_u32("engine_life_fields_near", "tries")
 
 local place_of_zone = {} -- by its name
 local taker              -- who picks an artefact up while the scheme of gathering runs
@@ -454,7 +463,7 @@ end
 
 -- ---- what a body holds ----------------------------------------------------------------------------------------------
 
--- The tables of the dead stay the ceiling: of what the life counts he leaves what he had, and no more.
+-- The tables of the dead stay the ceiling. Food and dressings are theirs alone; of rounds he leaves what he had, and no more.
 local function limit_loot()
 	local manager = death_manager
 	if not (manager and life_engine.day_base("death_manager.create_release_item")) then return end
@@ -471,13 +480,12 @@ local function limit_loot()
 	manager.create_items = function(npc, section, number, chance, ...)
 		-- A hundred is what a story gives, not a chance.
 		if rounds and chance ~= 100 then
-			local kind = life_engine.goods_kind(section)
-			if kind == MEALS or kind == DRESSINGS or kind == ARTEFACTS then return end
+			if life_engine.goods_kind(section) == KINDS.artefacts then return end
 		end
 		return items(npc, section, number, chance, ...)
 	end
 	manager.create_ammo = function(section, position, vertex, game_vertex, owner, number, ...)
-		if rounds and life_engine.goods_kind(section) == ROUNDS then
+		if rounds and life_engine.goods_kind(section) == KINDS.rounds then
 			number = math.min(number, rounds)
 			rounds = rounds - number
 			if number <= 0 then return {} end

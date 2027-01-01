@@ -1,0 +1,125 @@
+; The wind service (docs/dead-air/MODDING.md, "Wind service and cloud deck"): how the wind lives within what the weather
+; says, what rides on it, and what whoever walks, shoots and blows up does to it. A strength of 1 is a gale, 11 m/s.
+
+[engine_wind]
+steps = 60                    ; a second: the wind goes in equal steps whatever the frames are
+most_steps = 8                ; of one frame: what is left of a longer one is dropped
+usual_height = 1.5            ; metres above the ground the air is asked for where nobody says another
+; What stands for a line that a dead_air_x64_wind.ltx does not have.
+roughness = 0.03              ; metres, the roughness length of the ground
+cloud_altitude = 1500         ; metres, the base of the cloud deck above the ground
+cloud_thickness = 600         ; metres
+
+[engine_wind_strength]
+gale_velocity = 400           ; wind_velocity of the weather's keys that is a gale
+gale_curve = 0.8              ; the power of its share of that
+rain = 0.58                   ; the least strength in the heaviest rain
+profile_eases = 12            ; seconds, as one cycle's strength gives way to another's
+profile_in_calm = 0.70        ; of a cycle's strength is left where its keys have no wind
+profile_by_keys = 0.60        ; of it is added where they have a gale
+strongest = 1.25
+
+; The strength swings about the weather's: a trend of minutes, waves, a fast layer that matters where it spikes, and gusts
+; that come one by one.
+[engine_wind_swing]
+trend_every = 170             ; seconds
+wave_every = 14               ; seconds
+spike_every = 5.5             ; seconds
+spikes_from = 0.55            ; of the fast layer's height, at a gale; what is over it is felt
+spikes_from_calm = 0.25       ; as much higher in a calm
+least = 0.30                  ; of the weather's strength, with every layer at its lowest
+least_by_strength = 0.35      ; as much more at a gale
+trend = 0.35                  ; what the trend adds at its highest
+wave = 0.55                   ; what a wave does
+gust = 0.55                   ; what a spike or a gust does
+most = 1.35                   ; of the weather's strength
+most_by_strength = 0.15       ; as much more at a gale
+
+; The gusts that come one by one.
+[engine_wind_gusts]
+every = 150                   ; seconds between two in a calm
+every_by_strength = 25        ; at a gale there are as many more as come at this many seconds from each other
+lasts = 3, 10                 ; seconds
+height = 0.25                 ; of a gust, 0..1, the least
+height_spread = 0.35          ; as much more at the most
+height_in_calm = 0.5          ; of a gust's height is left in a calm, and all of it and half as much again at a gale
+rises_by = 0.7                ; the power of a gust's time: below 1 it is quicker to hit than to let go
+; The gustiness 0..1, what the plants and the sound follow.
+weather = 0.5                 ; what the weather's own gustiness is of it
+wave = 0.25                   ; what a wave is
+gust = 0.75                   ; what a spike or a gust is
+smooth = 1.5                  ; seconds
+; The weather's own gustiness is a noise of the session.
+noise_mean = 0.5
+noise_octaves = 2
+noise_amplitude = 0.66666
+noise_rate = 0.03             ; of wind_gust_factor of an ambient effect
+
+[engine_wind_heading]
+drift_every = 540             ; seconds
+drift = 70                    ; degrees either way, as fronts turn the wind
+wander_every = 30             ; seconds
+wander = 35                   ; degrees either way in a calm
+wander_steadier = 22          ; degrees less at a gale
+jitter_every = 8              ; seconds
+jitter = 8                    ; degrees either way
+storm_rules = 6               ; m/s: a storm with this wind blows wholly its own way
+storm_steadies = 0.8          ; of the drift is gone in it
+aloft = 25                    ; degrees clockwise at the clouds
+
+; What the wind carries.
+[engine_wind_carried]
+gusts = 5                     ; m/s, the field of gusts over the ground in a calm
+gusts_by_strength = 9         ; m/s more at a gale
+aloft_height = 1500           ; metres the speed of the clouds is taken at
+aloft_most = 25               ; m/s
+aloft_least = 0.4             ; m/s: the clouds never stand
+puddle_rain_full = 1.5        ; over the weather's rain: the puddles' ripple is the quickest before the heaviest of it
+puddle_rain = 2.2             ; how fast the heaviest rain drives the ripple downhill
+puddle_still = 0.05           ; how fast it goes downwind in a calm
+puddle_wind = 0.75            ; as much faster at a gale
+puddle_scale = 12             ; units of the ripple's noise for each of these, a second
+
+; Whoever stands or walks in the grass.
+[engine_wind_walkers]
+most = 6                      ; of the eight that stir the grass at once: the rest is always there for the shots
+widest = 1.5                  ; metres of radius: what is wider is the wash of something great, and pushes all the air about it
+wash_rises = 0.25             ; seconds such a wash comes and goes in
+nearer_by = 1.5               ; metres a walker is nearer to the camera than the one whose place he takes
+same_place = 1                ; metres: he is the one who was there
+speed_kept = 0.85             ; of the speed he was known to go at
+speed_new = 0.15              ; of the speed he has made since
+gone_after = 0.15             ; seconds since anyone said he is there
+width = 0.55                  ; of his radius, how wide he presses
+least_width = 0.05            ; metres
+springs = 13                  ; radians a second the grass swings at when he has left
+springs_fade = 3.2            ; a second
+springs_last = 1.1            ; seconds
+
+; The wake of a shot.
+[engine_wind_shots]
+flattest = 0.35               ; of a shot's way goes over the ground at least, else it stirs nothing
+slope = -0.45, 0.95           ; metres of height for each of the ground, the least and the most
+same_place = 2                ; metres: the next shot from so near renews the wake of the last
+same_way = 0.9                ; the cosine between the two
+fades = 6.5                   ; a second
+gone = 0.02                   ; of a strength of 1, where the wake ends
+shakes_under = 0.7            ; metres over a place the wake may go by and still shake it in full, for what is heard
+shakes_fade = 1.1             ; metres higher, and it shakes nothing
+
+[engine_wind_blast]
+reach = 3, 20                 ; metres the front of a blast runs, the least and the most
+
+; The trial of the wind by the console: wind_dbg 1 tells of it in the log, 2 blows up a charge before the eye again and
+; again as well, 3 adds shots from it all round.
+[engine_wind_trial]
+every = 5                     ; seconds between two blasts
+ahead = 10                    ; metres before the eye
+lower = 1.5                   ; metres under that
+radius = 8                    ; metres
+strength = 1.15
+shots = 24
+shot_falls = 0.1              ; metres for each of its way over the ground
+shot_length = 25              ; metres
+shot_strength = 0.5
+told_every = 2                ; seconds between two lines of the log

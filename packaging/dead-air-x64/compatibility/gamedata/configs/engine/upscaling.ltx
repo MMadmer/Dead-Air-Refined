@@ -1,0 +1,15 @@
+; The upscalers: how much smaller than the screen the picture is that they are given, and what they draw with.
+
+; How many times the picture that is drawn is smaller than the screen, along a side, where the upscaler does not say so
+; itself.
+[engine_upscaling]
+fsr = 1, 1, 1.5, 1.7, 2, 3             ; off, native, quality, balanced, performance, ultra performance
+dlss = 1, 1, 1.5, 1.72, 2, 3           ; the same, DLAA for native
+xess = 1, 1, 1.3, 1.5, 1.7, 2, 2.3, 3  ; off, native, ultra quality plus, ultra quality, quality, balanced, performance, ultra performance
+
+; The neural network DLSS draws with, where the player leaves it to the game (r__dlss_model at auto).
+[engine_upscaling_models]
+; On a GeForce RTX 20 or 30, by r__dlss: off, native, quality, balanced, performance, ultra performance. 1 is K, 2 is L,
+; 3 is M, and 0 is what NVIDIA chooses for the mode. Its choice for the last two costs these cards more than the lower
+; resolution gives back: at 2560x1440 an RTX 3070 takes 2.4 milliseconds for K, 5.1 for M and 6.5 for L.
+older_cards = 0, 0, 0, 0, 1, 3

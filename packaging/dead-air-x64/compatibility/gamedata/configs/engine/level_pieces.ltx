@@ -1,0 +1,13 @@
+; The pieces of a level a module adds to its picture: when one is read and when it goes again.
+
+[engine_level_pieces]
+margin = 50               ; metres beyond the end of the view and its own radius at which a piece is asked for
+leaves = 1.25             ; times that distance, beyond which a piece goes again
+stays = 5000              ; milliseconds a piece that has come stays at least
+looked_every = 8          ; frames between two looks at the distances
+far_plane = 1000          ; metres, the end of the view in a weather that names none
+load_time = 0.25, 5       ; seconds a load is taken to last at the least and at the most, for the camera's way ahead
+first_load_time = 1       ; and before the first one has come
+together = 8              ; pieces that have been read are put into the level at once when so many of them wait
+together_wait = 30        ; frames they wait for the others at most
+water = effects\water     ; the beginning of the names of the shaders that are water

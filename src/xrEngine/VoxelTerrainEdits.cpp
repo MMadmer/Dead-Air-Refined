@@ -3,6 +3,7 @@
 #include "stdafx.h"
 #include "VoxelTerrainEdits.h"
 
+#include "xrCore/Tuning.h"
 #include "xrXms/xms_level_edits.h"
 
 namespace
@@ -10,6 +11,20 @@ namespace
 using XMS::LuaValue;
 
 constexpr int kVersion = 1; // of overlay.voxels
+
+// What an edit or a material does not say of itself.
+struct VoxelEdits
+{
+    float noise_scale, tile, least_tile;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(noise_scale, "noise_scale");
+        in(tile, "tile");
+        in(least_tile, "least_tile", EPS);
+    }
+};
+const Tuning::Table<VoxelEdits> g_voxel_edits{"engine_voxel_edits"};
 
 constexpr struct
 {
@@ -98,7 +113,7 @@ bool CVoxelTerrainEdits::Add(const LuaValue& edit, const vox_field* field, xr_st
     const float radius = number("radius", -1.f), falloff = number("falloff", 0.f);
     op.value = number("amount", number("height", 0.f));
     op.strength = number("strength", 1.f);
-    op.wave = number("scale", 8.f);
+    op.wave = number("scale", g_voxel_edits->noise_scale);
     op.seed = u32(number("seed", 0.f));
     op.heading = deg2rad(number("heading", 0.f));
     if (!why.empty())
@@ -218,7 +233,7 @@ vox_field* with_materials(vox_field* field, const LuaValue& list, pcstr path)
             const u32 self = u32(all.size());
             all.push_back({name->s.c_str(), texture && texture->type == LuaValue::String ? texture->s.c_str() : "",
                 material && material->type == LuaValue::String ? material->s.c_str() : "",
-                std::max(float(m.number("tile", 4.0)), 0.05f), self, self,
+                std::max(float(m.number("tile", g_voxel_edits->tile)), g_voxel_edits->least_tile), self, self,
                 (m.flag("grass", false) ? VOX_MATERIAL_GRASS : 0u) | (m.flag("fixed", false) ? VOX_MATERIAL_FIXED : 0u)});
             added.push_back(&m);
         }

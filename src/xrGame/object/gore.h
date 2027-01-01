@@ -10,6 +10,7 @@
 #include "Common/world/HitType.h"
 #include "object/stabs.h"
 #include "xrCore/BoneSet.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/xrCore.h"
 #include "xrSound/Sound.h"
 
@@ -27,21 +28,52 @@ extern int g_gore;
 
 namespace gore
 {
-// What a blow throws: the momentum a unit of its force has, N s, as that of a bullet and of a charge of buckshot is, and the
-// speed no limb goes beyond, m/s.
-inline constexpr float MOMENTUM = 4.f, THROWN = 5.f;
+// configs\engine\gore.ltx
+struct Tearing
+{
+    float momentum, thrown;
+    float joint_least, least_area, gives_for;
+    float blast_caught_by, blast_share, blast_luck;
+    float finger_root;
+    float reach_part, reach_beside, reach_trunk;
+    float clear_of_walls;
+    Fvector2 leaves_at, spin;
+    float spin_speed, spin_arm;
 
-// [gore] of the game's configuration.
+    void Read(const Tuning::Section& in)
+    {
+        in(momentum, "momentum");
+        in(thrown, "thrown", EPS_L);
+        in(joint_least, "joint_least", 0.f, 1.f);
+        in(least_area, "least_area", EPS_L);
+        in(gives_for, "gives_for");
+        in(blast_caught_by, "blast_caught_by", EPS_L);
+        in(blast_share, "blast_share");
+        in(blast_luck, "blast_luck");
+        in(finger_root, "finger_root");
+        in(reach_part, "reach_part", EPS_L);
+        in(reach_beside, "reach_beside", EPS_L);
+        in(reach_trunk, "reach_trunk", EPS_L);
+        in(clear_of_walls, "clear_of_walls");
+        in(leaves_at, "leaves_at");
+        in(spin, "spin");
+        in(spin_speed, "spin_speed");
+        in(spin_arm, "spin_arm", EPS_L);
+    }
+};
+inline const Tuning::Table<Tearing> g_tearing{"engine_gore_tearing"};
+
+// [gore] of the game's configuration, and [engine_gore] for a line it does not have.
 struct Rules
 {
-    float strength{4.f}; // the force that tears off a limb of 100 cm2 across
-    float heaviest{0.35f}; // the share of a body beyond which a limb of it is a half
+    float strength{}; // the force that tears off a limb of 100 cm2 across
+    float heaviest{}; // the share of a body beyond which a limb of it is a half
     float halves{}; // the strength of what holds the halves against that of a limb as thick; at nought they stay together
-    float memory{0.4f}; // seconds in which the living forget half of what a limb has borne
+    float memory{}; // seconds in which the living forget half of what a limb has borne
     float volley{1.f}; // how much more tears what strikes a limb in the same instant as something else
-    float blast_reach{1.2f}; // metres from the place a blast struck to where half of it is left
-    float bleeds{6.f}; // seconds
-    u32 pieces{32}; // on a level
+    float blast_reach{}; // metres from the place a blast struck to where half of it is left
+    float bleeds{}; // seconds
+    u32 pieces{}; // on a level
     std::array<float, ALife::eHitTypeMax> share{}; // of the power of a hit that goes into tearing, by its type
     // By a part of the name of the bone: what comes off a limb without a joint of its own, and what of it may be several
     // fingers on one bone.
@@ -50,7 +82,7 @@ struct Rules
     // The wounds of a blade: the effect of the blood, how long it comes, how much of it out of anything but an artery, and
     // the parts of the names of the bones that have one.
     shared_str stab;
-    float stab_bleeds{6.f}; // seconds
+    float stab_bleeds{}; // seconds
 
     Rules() = default;
     explicit Rules(const CInifile& settings);
@@ -90,7 +122,7 @@ public:
         bool gives{}; // that was the death of the body or after it: it waits to be let go
 
         // The skeleton takes a dying body over some frames after the blow that kills it.
-        bool just_gave(const float now) const { return now < gave_at + 0.7f; }
+        bool just_gave(const float now) const { return now < gave_at + g_tearing->gives_for; }
     };
 
     // A piece of a body has no halves.

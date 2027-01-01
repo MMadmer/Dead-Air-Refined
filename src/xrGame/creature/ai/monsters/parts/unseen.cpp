@@ -25,6 +25,20 @@
 #include "object/PhysicsShellHolder.h"
 #include "level/vision_client.h"
 #include "alife/xrServer_Object_Base.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct UnseenRules
+{
+    float in_every_frame_within;
+    void Read(const Tuning::Section& in)
+    {
+        in(in_every_frame_within, "in_every_frame_within");
+    }
+};
+const Tuning::Table<UnseenRules> g_unseen{"engine_invisibility_unseen"};
+} // namespace
 
 void Unseen::load(pcstr section)
 {
@@ -86,8 +100,6 @@ void Unseen::update()
 
 void Unseen::update_frame()
 {
-    static constexpr float near_the_player = 85.f; // m
-
     for (CParticlesObject* const particles : {m_haze_now, m_sparks_now})
     {
         if (particles)
@@ -97,7 +109,7 @@ void Unseen::update_frame()
     // No picture of it keeps it in every frame, so facing it does.
     CActor* const actor = Actor();
     if (actor && actor->memory().visual().visible_now(&body) &&
-        actor->Position().distance_to(body.Position()) < near_the_player)
+        actor->Position().distance_to(body.Position()) < g_unseen->in_every_frame_within)
     {
         body.MakeMeCrow();
     }

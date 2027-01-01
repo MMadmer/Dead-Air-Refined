@@ -22,7 +22,6 @@ Inputs, all in `tools/seasons/data/` (copies of the 1.6.0 research, so the run n
 | `keyframes.json` | grass scalars and colours per profile, snow per class, on the 15th of each month (ChEZ, a snowy modern year) |
 | `stock_keys.json` | keep / height / burial keys of the stock detail classes |
 | `precip_keys.json` | precipitation phase, temperatures, thunder, glaze, frost, water ice |
-| `weather_keys.json` | the climate's weather: shares of the hours by sky, precipitation, wind, melt; its scalars (WEATHER.md) |
 | `detail_hash_map.json` | the 478 detail content keys (KSPR) and their classes, with the level objects behind each |
 | `detail_types_preview.ltx` | the research preview of `[detail_types]` (cross-check) |
 | `category_folders.json` | the per-category texture folder table and its painted-snow audit (cross-check) |
@@ -81,6 +80,9 @@ fails on any check of the "Checks" list below.
 | `default` | the `r__season` token of a fresh profile: `calendar` |
 
 ### `[season_categories]` and `[season_folders]`
+
+`[engine_season_categories]` and `[engine_season_folders]` of `configs\engine\seasons.ltx`. A section of the same name without
+`engine_` in a module's `dead_air_x64_seasons.ltx` stands in their place.
 
 `<texture name prefix> = <category>`: names relative to `textures\`, either slash, case-insensitive; the longest
 matching prefix wins, a name without one is `default`. Level textures are matched by their logical name
@@ -153,6 +155,8 @@ Reference result on l01_escape (followup_4, cover and depth reproduced to roundi
 | `snow_depth_on_ice` | m: 0.8 x open depth (wind scours open ice) |
 
 ### `[weather_keys]` and `[climate]` (WEATHER.md: `da_climate.cpp`)
+
+`[engine_climate_keys]` of `configs\engine\climate.ltx`; a module's line in either section goes before the key of its name.
 
 | Field | Meaning |
 |---|---|
@@ -265,6 +269,8 @@ to stock.
 
 ### `[ground_tint]`
 
+`[engine_grass_ground]` of `configs\engine\grass.ltx`; a module's line goes before the key of its name.
+
 | Field | Meaning |
 |---|---|
 | `near`, `far` | tint strength between the blades and where the blades have faded |
@@ -275,6 +281,9 @@ to stock.
 
 ### `[snow_bake]` (WORLD's 1 m level bake)
 
+What a module may write in its `dead_air_x64_seasons.ltx`. The amounts of the game stand in `configs\engine\snow_field.ltx` and,
+for the materials the renderer asks for too, in `[engine_snow_materials]` of `snow_ground.ltx`, each under a name of its own.
+
 Lengths in m, heights above the ground, angles in degrees, materials by GMLib name. Axes: +x east,
 +z north.
 
@@ -282,7 +291,7 @@ Lengths in m, heights above the ground, angles in degrees, materials by GMLib na
 |---|---|
 | `texel` | bake resolution |
 | `receiver_ny`, `ground_dy` | a ground receiver faces up (normal y > a) and its top is within `ground_dy` of the ground (no roofs, decks, wall tops) |
-| `slope` | `SlopeF = saturate((ny - a) / b)` |
+| `slope` | the share of the snow a slope keeps: (ny - a) / b, from 0 to 1 |
 | `crown_h`, `crown` | passable crown materials at least `crown_h` above ground are canopy |
 | `tree_disc` | tree visuals add a disc of weight b: whole to half the radius a x the bbox half-width, half of it at the radius, gone at one and a half |
 | `canopy_blur`, `canopy_class`, `canopy_lee`, `canopy_shield` | T = blur(canopy), two box passes; under_trees where T >= a, its weight rising smoothly from a - b to a + b; lee x (1 - smoothstep(lee, 1, T)) (a lone tree calms the drift a little, a wood all of it); A *= 1 - shield T |
@@ -296,8 +305,8 @@ Lengths in m, heights above the ground, angles in degrees, materials by GMLib na
 | `building`, `yard` | buildings (height, footprint m2); yard weight a x exp(-dist / b) within c m |
 | `fence`, `fence_materials` | fences (height, weight, reach m) of those materials |
 | `drift_class`, `class_blur` | drifts where N >= a; soft class weights blurred over b m |
-| `drift_factor` | `DriftF = clamp(1 + a lee, b, c)` |
-| `depression` | `clamp(1 + b (blur_a(H) - H), c, d)` |
+| `drift_factor` | a drift multiplies the snow by 1 + a lee, from b to c |
+| `depression` | low ground multiplies it by 1 + b (the mean height within a metres - H), from c to d |
 | `sun_elevation` | winter noon sun from the south, for the melt term |
 | `melt` | `M = 1 + a dot(N, sun) + b tree_well - c lee - d road` |
 | `noise`, `noise_amp` | value noise (wavelength, weight pairs, normalised to -1..1); A_open/trees/drift *= 1 + a n, A_road = 1 + b n |
@@ -382,7 +391,7 @@ and members included.
 - D3 max depth open / trees / road / drift (m): 0.220 / 0.140 / 0.120 / 0.536.
 - folders: trees winter days, min open cover: 63 days, 0.9998.
 - folders: decal winter days, min open cover: 63 days, 0.9998.
-- curves checked / samples: 1421 / 3047954.
+- curves checked / samples: 1409 / 3030290.
 - Overshoot, negative and range errors: none.
 
 ### Month summary

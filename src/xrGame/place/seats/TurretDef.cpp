@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "object/seats/TurretDef.h"
+#include "place/mounted_guns.h"
 
 #include "Include/xrRender/Kinematics.h"
 
@@ -31,8 +32,8 @@ std::optional<TurretDef> TurretDef::read(const CInifile& config, const pcstr sec
     def.gun = gun;
     def.bones = {bone("rotate_x_bone"), bone("rotate_y_bone"), bone("fire_bone")};
     def.slew = {
-        .slowest = config.read_if_exists<float>(section, "min_gun_speed", 0.5f),
-        .fastest = config.read_if_exists<float>(section, "max_gun_speed", 3.5f),
+        .slowest = config.read_if_exists<float>(section, "min_gun_speed", g_mounted_guns->slowest),
+        .fastest = config.read_if_exists<float>(section, "max_gun_speed", g_mounted_guns->fastest),
         .slack = PI,
     };
     return whole ? std::optional(def) : std::nullopt;

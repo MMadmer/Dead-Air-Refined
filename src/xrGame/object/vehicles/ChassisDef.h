@@ -30,7 +30,7 @@ struct ChassisDef
     float radius{};
     float friction{}; // N m, against a wheel nothing drives
     float steers_by{}; // rad/s
-    float brakes_after{1.f}; // s until the brakes hold with all their force
+    float brakes_after{g_vehicle_engine->brakes_after}; // s until the brakes hold with all their force
     float track_torque{}; // N m the tracks turn the vehicle with; none: the most the engine gives a wheel
     u16 steering_wheel{BI_NONE}; // the bone that turns with the wheels that steer
 

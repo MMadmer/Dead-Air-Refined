@@ -1,0 +1,27 @@
+; A helicopter: its body, its way and its fire. How fast it flies, how it turns and how it is armed stand in its section.
+
+[engine_helicopter]
+rotor_radius = 8.6            ; metres (rotor_radius)
+rockets = 4                   ; it has on its pods, always made up
+gun_turns = 180               ; degrees a second
+engine_size = 0.5             ; of its radius: how wide the sound of the engine comes from
+; The air under the rotor.
+wash_seen = 200               ; metres from the eyes
+wash_height = 8               ; radii of the rotor over the ground: higher than that the air has spread to a breeze
+wash_look = 0.25              ; seconds between two looks for the ground
+wash_strength = 1.6           ; of the wind it makes, 1 for a strong one
+wash_change = 0.5             ; seconds it comes up in and dies away in
+
+[engine_helicopter_body]
+wreck_at = 0.005              ; of its whole health: with less it is not hit any more
+bone_hit = 1000               ; times its whole health a hit of 1 takes through a bone with a share of its own (hit_section)
+smoke_speed = 5               ; the smoke goes with so many times the way it has made since its last place
+ground_within = 1000          ; metres under it the ground is looked for: the height a script is told
+
+[engine_helicopter_way]
+at_point = 0.1                ; metres from a point it is at it, when its section asks for it to be nearer still
+round_step = 30               ; metres between two points of the circle it flies
+
+[engine_helicopter_fire]
+trail_slowest = 15            ; m/s the strikes run over the enemy with at least, else as fast as it flies
+rocket_over_pod = 1           ; metres: a rocket must not touch the helicopter

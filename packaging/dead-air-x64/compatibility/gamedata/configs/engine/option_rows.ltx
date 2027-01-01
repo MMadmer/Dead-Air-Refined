@@ -1,0 +1,21 @@
+; The rows of the options (dead_air_x64_option_list.script and the pages made of it).
+
+[engine_option_rows]
+prefix_letters = 24           ; at most, of the head before a colon in a name that is left out under a header
+rule_gap = 1.4                ; times the indent of a header, from the edge to the line after its name besides the name
+two_lines_from = 0.8          ; of the height of a row: a higher name is one of two lines
+two_lines_more = 0.5          ; of the height of a row, added to the height of such a name
+step = 0.1                    ; of a track whose layout says none
+
+[engine_option_pages]
+glance = 18                   ; rows of a page seen at a glance: rare ones are folded on a longer one
+few = 5                       ; rare rows that are not worth a button
+counted_every = 200           ; milliseconds from one count of what has changed to the next
+season_width = 624            ; units of the interface, of the page of the season
+season_height = 411           ; units of the interface, of the same page
+
+[engine_option_choices]
+upscalers = fsr, dlss, xess   ; in the order of the list
+upscaler_quality = 2, 2, 4    ; the quality each begins with, by the place in its list
+captions = storyonly          ; whose words have subtitles by default: none, storyonly or all
+slow_windows = 0.5, 0.25, 0.1 ; of the usual pace, what the game may go at behind the backpack and the PDA

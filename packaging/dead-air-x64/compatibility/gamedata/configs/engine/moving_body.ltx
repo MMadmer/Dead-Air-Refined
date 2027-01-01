@@ -1,0 +1,16 @@
+; A body that goes by itself: the player, people, beasts.
+
+; What it is until its section says it.
+[engine_moving_body]
+half_box = 0.35, 0.8, 0.35    ; metres
+mass = 100                    ; kilograms
+falls = 12, 25                ; metres a second into the ground: from the first it hurts, the second kills
+
+; How it goes by the way that was found for it.
+[engine_moving_body_way]
+looks_round = 2               ; times what it has gone since, the part of the way it looks for its place on
+too_steep = 0.1               ; of a piece of the way over the ground, under which it goes by the next one
+
+; The player and somebody beside him.
+[engine_moving_body_beside]
+within = 2                    ; metres over the ground

@@ -5,6 +5,7 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrEngine/game_object_space.h"
 #include "object/GameObject.h"
+#include "object/human_bones.h"
 
 /////////////////////////////////////////////////////////////////////////////////////////
 // Startup
@@ -20,7 +21,7 @@ void CTraderAnimation::reinit()
     m_anim_global = nullptr;
     m_anim_head = nullptr;
 
-    m_head = smart_cast<IKinematics*>(m_trader->Visual())->LL_BoneID("bip01_head");
+    m_head = smart_cast<IKinematics*>(m_trader->Visual())->LL_BoneID(g_human_bones->head);
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////

@@ -2,11 +2,31 @@
 // Released under the MIT licence, see License.txt
 #include "StdAfx.h"
 #include "base/weapon_def.h"
+#include "base/ammo_def.h"
 #include "base/section_reader.h"
 #include "base/section_defs.h"
 
+void WeaponDef::NearWall::Read(const Tuning::Section& in)
+{
+    in(nearest, "nearest");
+    in(farthest, "farthest");
+    in(hud_fov, "hud_fov");
+    in(speed, "speed");
+}
+
+void WeaponDef::Faults::Read(const Tuning::Section& in)
+{
+    in(fouling, "fouling", EPS_S);
+    in(repeated_fouling, "repeated_fouling", EPS_S);
+    in(deformation, "deformation", EPS_S);
+    in(breakage, "breakage", EPS_S);
+}
+
 namespace
 {
+const Tuning::Table<WeaponDef::NearWall> g_near_wall{"engine_weapon_near_wall"};
+const Tuning::Table<WeaponDef::Faults> g_faults{"engine_weapon_faults"};
+
 template <typename T, typename Make>
 xr_vector<T> read_list(const pcstr list, Make&& make)
 {
@@ -132,7 +152,7 @@ SilencerDef::SilencerDef(const CInifile& ini, const shared_str& section)
     factor(hit_power, "bullet_hit_power_k", 1.f);
     factor(hit_impulse, "bullet_hit_impulse_k", 1.f);
     factor(bullet_speed, "bullet_speed_k", 1.f);
-    factor(dispersion, "fire_dispersion_base_k", 3.f);
+    factor(dispersion, "fire_dispersion_base_k", g_usual_weapon->silencer_spread_most);
     factor(recoil, "cam_dispersion_k", 1.f);
     factor(recoil_growth, "cam_dispersion_inc_k", 1.f);
 }
@@ -151,7 +171,6 @@ WeaponDef::WeaponDef(const CInifile& ini, const shared_str& section_) : GunDef(i
     fit.ammo = read_names(ini.r_string(from, "ammo_class"));
     fit.grenades = read_names(read.text("grenade_class"));
     fit.fire_modes = read_fire_modes(read.text("fire_modes"));
-    loaded = ini.r_s32(from, "ammo_elapsed");
     read(auto_spawn_ammo, "auto_spawn_ammo");
     read(tri_state_reload, "tri_state_reload");
     read(detachable_magazine, "magazined");
@@ -180,7 +199,7 @@ WeaponDef::WeaponDef(const CInifile& ini, const shared_str& section_) : GunDef(i
     silenced_flash = muzzle.flash;
     read_flash(silenced_flash, read, "silencer_");
 
-    ironsight_zoom = ini.read_if_exists<float>(from, "ironsight_zoom_factor", 50.f);
+    ironsight_zoom = ini.read_if_exists<float>(from, "ironsight_zoom_factor", g_usual_weapon->ironsight_zoom);
     bare_ironsight_zoom = ini.read_if_exists<float>(from, "scope_zoom_factor", ironsight_zoom);
 
     hands = ini.r_s32(from, "hand_dependence");
@@ -222,6 +241,7 @@ WeaponDef::WeaponDef(const CInifile& ini, const shared_str& section_) : GunDef(i
 
     // The item's look in the hands is of its section there.
     const pcstr in_hands = read.text("hud");
+    zoom_time = g_usual_weapon->zoom_time;
     if (const float seconds = ini.read_if_exists<float>(from, "zoom_rotate_time", zoom_time); _valid(seconds))
         zoom_time = std::max(seconds, EPS_S);
     ini.read_if_exists(crosshair_hidden_in_zoom, in_hands, "zoom_hide_crosshair");
@@ -230,6 +250,7 @@ WeaponDef::WeaponDef(const CInifile& ini, const shared_str& section_) : GunDef(i
         zoom_dof.reset();
     read(reload_dof, "reload_dof");
     read(empty_reload_dof, "reload_empty_dof");
+    crosshair_inertion = g_usual_weapon->crosshair_inertion;
     read(crosshair_inertion, "crosshair_inertion");
     bool first_bullet = false;
     read(first_bullet, "use_first_bullet");
@@ -241,6 +262,7 @@ WeaponDef::WeaponDef(const CInifile& ini, const shared_str& section_) : GunDef(i
     ini.read_if_exists(hud_fov_factor, framed_by, "hud_fov_factor");
     zoomed_hud_fov_factor = ini.read_if_exists<float>(framed_by, "hud_fov_zoom_factor", hud_fov_factor);
     ini.read_if_exists(hud_fov, framed_by, "hud_fov_absolute");
+    near_wall = *g_near_wall;
     read(near_wall.nearest, "nearwall_dist_min");
     read(near_wall.farthest, "nearwall_dist_max");
     read(near_wall.hud_fov, "nearwall_target_hud_fov");
@@ -261,6 +283,7 @@ WeaponDef::WeaponDef(const CInifile& ini, const shared_str& section_) : GunDef(i
         if (const float said = ini.read_if_exists<float>(from, key, common); _valid(said) && said > 0.f)
             value = said;
     };
+    faults = *g_faults;
     rounds(faults.fouling, "fault_fouling_rounds");
     rounds(faults.repeated_fouling, "fault_fouling_repeat");
     rounds(faults.deformation, "fault_deform_rounds");
@@ -388,6 +411,7 @@ KnifeDef::KnifeDef(const CInifile& ini, const shared_str& section)
     heavy.power = combat::read_hit_power(ini.r_string_wb(from, "hit_power_2").c_str())[combat::master];
     heavy.impulse = ini.r_float(from, "hit_impulse_2");
     mark_size = ini.r_float(from, "wm_size");
+    material = g_strike_materials->blade;
     read(material, "material");
 
     int found = 0;

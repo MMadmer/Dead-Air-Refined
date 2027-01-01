@@ -13,6 +13,27 @@
 #include "base/Hit.h"
 #include "object/Level.h"
 #include "alife/xrServer_Object_Base.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\panes.ltx
+struct Panes
+{
+    float weighs_more, pushed_within;
+    Fvector2 pushed;
+    float taken_along;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(weighs_more, "weighs_more", 0.001f);
+        in(pushed_within, "pushed_within");
+        in(pushed, "pushed", 0.f, 1e6f);
+        in(taken_along, "taken_along");
+    }
+};
+const Tuning::Table<Panes> g_panes{"engine_panes"};
+} // namespace
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -103,12 +124,11 @@ void CBreakableObject::Shatter(const SHit& hit)
     broken.model = cNameVisual();
     broken.place = XFORM();
     broken.lifetime = m_remove_time;
-    // A shard of the model weighs a few grams: too little to be heard as it falls.
-    broken.mass_scale = 10.f;
+    broken.mass_scale = g_panes->weighs_more;
     debris::fall_apart(broken, [&](debris::Body& body, u16 shard, u32 shards) {
         Fvector point, impulse;
-        point.random_point(0.5f * body.radius()).add(body.place.c);
-        impulse.random_dir().mul(Random.randF(0.5f, 3.f));
+        point.random_point(g_panes->pushed_within * body.radius()).add(body.place.c);
+        impulse.random_dir().mul(Random.randF(g_panes->pushed.x, g_panes->pushed.y));
         body.push(point, impulse);
         if (blast)
         {
@@ -120,7 +140,7 @@ void CBreakableObject::Shatter(const SHit& hit)
         else if (one && shard == hit.boneID)
             body.push(struck, Fvector().mul(hit.dir, hit.impulse));
         else if (!one && hit.hit_type == ALife::eHitTypeStrike)
-            body.velocity.mad(hit.dir, 2.f);
+            body.velocity.mad(hit.dir, g_panes->taken_along);
     });
 }
 

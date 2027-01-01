@@ -8,6 +8,7 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Include/xrRender/RenderVisual.h"
 #include "alife/ai_trace.h"
+#include "creature/ai/monsters/ai_monster_utils.h"
 #include "object/CharacterPhysicsSupport.h"
 #include "object/GameObject.h"
 #include "object/Level.h"
@@ -28,10 +29,63 @@ namespace strike
 {
 namespace
 {
+// configs\engine\beast_blows.ltx
+struct Signs
+{
+    Fvector2 thickness;
+    float least_speed;
+    float strong, together, leads;
+    float forward, across;
+    float low, low_worth;
+    float thrust, spare;
+    float near_reach;
+    float limb;
+    float spare_by_row, spare_by_clip;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(thickness, "thickness", 0.f, 1.f);
+        in(least_speed, "least_speed");
+        in(strong, "strong", 0.f, 1.f);
+        in(together, "together");
+        in(leads, "leads");
+        in(forward, "forward");
+        in(across, "across");
+        in(low, "low");
+        in(low_worth, "low_worth");
+        in(thrust, "thrust", 0.f);
+        in(spare, "spare", 0.f);
+        in(near_reach, "near_reach");
+        in(limb, "limb");
+        in(spare_by_row, "spare_by_row");
+        in(spare_by_clip, "spare_by_clip");
+    }
+};
+const Tuning::Table<Signs> g_signs{"engine_beast_blow_found"};
+
+struct Victim
+{
+    float height;
+    Fvector2 half_across;
+    float least_trunk, leg;
+    shared_str pelvis;
+    std::array<shared_str, 2> feet;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(height, "height");
+        in(half_across, "half_across", 0.f, 10.f);
+        in(least_trunk, "least_trunk");
+        in(leg, "leg");
+        in(pelvis, "pelvis");
+        in(feet, "feet");
+    }
+};
+const Tuning::Table<Victim> g_victim{"engine_beast_victim"};
+
 // The bones with a shape past which no other has one: the ends of the limbs, the head, the tail.
 xr_vector<End> ends_of(IKinematics& model)
 {
-    constexpr float least = .12f, most = .2f; // m of thickness
     const auto shaped = [&](const u16 bone) { return model.LL_GetData(bone).shape.type != SBoneShape::stNone; };
 
     const u16 bones = model.LL_BoneCount();
@@ -67,7 +121,7 @@ xr_vector<End> ends_of(IKinematics& model)
             end.thickness = shape.cylinder.m_radius;
             break;
         }
-        end.thickness = std::clamp(end.thickness, least, most);
+        end.thickness = std::clamp(end.thickness, g_signs->thickness.x, g_signs->thickness.y);
         ends.push_back(end);
     }
     return ends;
@@ -112,16 +166,7 @@ public:
 
 Strike read(IKinematicsAnimated& model, const Row& row, const std::span<const End> ends)
 {
-    // Whose fastest end goes slower than this for each metre the beast is long does not strike.
-    constexpr float least_speed = 1.5f;
-    constexpr float strong = .6f; // of the fastest of the clip: the first such one after the authored moment is the strike
-    constexpr float together = .5f; // of the leading end: what strikes with it
-    constexpr float leads = .15f; // of the leading end: so much moves the one that is the farthest ahead
-    constexpr float forward = .25f; // of the farthest reach: what is not so far ahead strikes nobody
-    constexpr float low = .35f; // of the height of the highest: a paw down there bears the body
-    constexpr float thrust = .35f; // s an end still goes forward after it was at its fastest
-    constexpr float limb = 2.f; // times as far as it reaches: a blow meant to land farther off is not one of a limb
-
+    const Signs& by = *g_signs;
     Strike strike{.row = row, .share = row.time};
     const u32 frames = model.LL_MotionFrames(row.motion);
     const float length = model.get_animation_length(row.motion);
@@ -130,7 +175,7 @@ Strike read(IKinematicsAnimated& model, const Row& row, const std::span<const En
 
     const float total = float(frames) * SAMPLE_SPF;
     const u32 past = std::clamp(u32(std::ceil(std::max(row.until, 0.f) * float(frames))), 3u, frames);
-    const u32 first = std::min(u32(std::max(row.time * total - spare, 0.f) * SAMPLE_FPS), past - 3);
+    const u32 first = std::min(u32(std::max(row.time * total - by.spare, 0.f) * SAMPLE_FPS), past - 3);
     const Clip clip(model, row.motion, first, past, ends);
     const Fvector ahead = Fvector().setHP(row.yaw, 0.f);
 
@@ -149,7 +194,7 @@ Strike read(IKinematicsAnimated& model, const Row& row, const std::span<const En
     const auto worth = [&](const u32 frame, const u32 end) {
         const Fvector& place = clip.place(frame, end);
         const float out = place.dotproduct(ahead) / outmost;
-        if (out < forward)
+        if (out < by.forward)
             return 0.f;
         const Fvector velocity = clip.velocity(frame, end);
         const float to = velocity.dotproduct(ahead);
@@ -157,18 +202,19 @@ Strike read(IKinematicsAnimated& model, const Row& row, const std::span<const En
         float highest = 0.f;
         for (u32 other = 0; other < clip.ends(); ++other)
             highest = std::max(highest, clip.place(frame, other).y);
-        return (std::max(to, 0.f) + .5f * across * out) * (place.y < low * highest ? .5f : 1.f);
+        return (std::max(to, 0.f) + by.across * across * out) *
+            (place.y < by.low * highest ? by.low_worth : 1.f);
     };
     xr_vector<float> best(clip.frames());
     for (u32 frame = 0; frame < clip.frames(); ++frame)
         for (u32 end = 0; end < clip.ends(); ++end)
             best[frame] = std::max(best[frame], worth(frame, end));
     const float strongest = *std::ranges::max_element(best);
-    if (strongest * total / length < least_speed * size)
+    if (strongest * total / length < by.least_speed * size)
         return strike;
 
     u32 fastest = 0;
-    while (best[fastest] < strong * strongest || (fastest && best[fastest] < best[fastest - 1]) ||
+    while (best[fastest] < by.strong * strongest || (fastest && best[fastest] < best[fastest - 1]) ||
         (fastest + 1 < clip.frames() && best[fastest] < best[fastest + 1]))
         ++fastest;
 
@@ -191,14 +237,14 @@ Strike read(IKinematicsAnimated& model, const Row& row, const std::span<const En
     const Share foremost = *std::ranges::max_element(shares, {}, &Share::out);
     std::ranges::sort(shares, std::ranges::greater{}, &Share::worth);
     const float leading = shares.front().worth;
-    if (foremost.worth >= leads * leading)
+    if (foremost.worth >= by.leads * leading)
         strike.ends[strike.count++] = ends[foremost.end];
     for (const Share& share : shares)
-        if (share.end != foremost.end && share.worth >= together * leading && strike.count < most_ends)
+        if (share.end != foremost.end && share.worth >= by.together * leading && strike.count < most_ends)
             strike.ends[strike.count++] = ends[share.end];
 
     u32 farthest = fastest;
-    for (u32 frame = fastest; frame < std::min(fastest + u32(thrust * SAMPLE_FPS) + 1, clip.frames()); ++frame)
+    for (u32 frame = fastest; frame < std::min(fastest + u32(by.thrust * SAMPLE_FPS) + 1, clip.frames()); ++frame)
         for (const Share& share : shares)
         {
             const bool strikes = std::ranges::contains(strike.what(), ends[share.end].bone, &End::bone);
@@ -212,19 +258,18 @@ Strike read(IKinematicsAnimated& model, const Row& row, const std::span<const En
     const float last = total - END_EPS - EPS; // a clip that ends stands there
     strike.moment = std::min(clip.moment(fastest), last);
     strike.window = {
-        .opens = std::max(strike.moment - spare, 0.f), .closes = std::min(clip.moment(farthest) + spare, last)};
+        .opens = std::max(strike.moment - by.spare, 0.f), .closes = std::min(clip.moment(farthest) + by.spare, last)};
     strike.low = flt_max;
     for (u32 frame = 0; frame < clip.frames(); ++frame)
         for (u32 end = 0; end < clip.ends(); ++end)
         {
-            constexpr float near_reach = .5f; // of the reach
             const Fvector& place = clip.place(frame, end);
             if (clip.moment(frame) >= strike.window.opens && clip.moment(frame) <= strike.window.closes &&
-                place.dotproduct(ahead) >= near_reach * strike.reach &&
+                place.dotproduct(ahead) >= by.near_reach * strike.reach &&
                 std::ranges::contains(strike.what(), ends[end].bone, &End::bone))
                 strike.low = std::min(strike.low, place.y);
         }
-    if (row.distance > limb * strike.touches())
+    if (row.distance > by.limb * strike.touches())
         strike.count = 0;
     else
         strike.share = strike.moment / total;
@@ -261,13 +306,13 @@ float Strike::touches() const
     float thickness = 0.f;
     for (const End& end : what())
         thickness = std::max(thickness, end.thickness);
-    return reach + thickness + trunk + tolerance;
+    return reach + thickness + measure->trunk + measure->tolerance;
 }
 
 float Strike::lands_within() const
 {
-    constexpr float by_row = .1f, by_clip = .15f; // m to spare: a victim shifts a little while he is struck at
-    return plain() ? std::min(row.distance - by_row, touches() - by_clip) : row.distance - by_row;
+    const float by_row = row.distance - g_signs->spare_by_row;
+    return plain() ? std::min(by_row, touches() - g_signs->spare_by_clip) : by_row;
 }
 
 Book::Book(IKinematics& model) : m_ends(ends_of(model)) {}
@@ -294,30 +339,31 @@ Body::Body(const CEntityAlive& creature)
     CEntityAlive& owner = const_cast<CEntityAlive&>(creature);
     const Fmatrix& stands = owner.XFORM();
 
-    float across = trunk, height = 1.7f;
+    const Victim& victim = *g_victim;
+    float across = measure->trunk, height = victim.height;
     if (CCharacterPhysicsSupport* const support = owner.character_physics_support())
     {
         const Fbox& box = support->movement()->Box();
-        across = std::clamp(std::min(box.vMax.x - box.vMin.x, box.vMax.z - box.vMin.z) / 2.f, .15f, .7f);
+        across = std::clamp(std::min(box.vMax.x - box.vMin.x, box.vMax.z - box.vMin.z) / 2.f,
+            victim.half_across.x, victim.half_across.y);
         height = std::max(box.vMax.y - box.vMin.y, across);
     }
 
     // The trunk and the legs where the skeleton shows them: who sits, crouches or lies is not where his box is.
     if (IKinematics* const model = smart_cast<IKinematics*>(owner.Visual()))
     {
-        constexpr float least_trunk = .1f, leg = .12f; // m
-        const u16 pelvis = model->LL_BoneID("bip01_pelvis"), head = model->LL_BoneID("bip01_head");
+        const u16 pelvis = model->LL_BoneID(victim.pelvis), head = model->LL_BoneID(usual_head_bone());
         const auto place = [&](const u16 bone) {
             Fvector at;
             stands.transform_dir(at, model->LL_GetTransform(bone).c);
             return at;
         };
-        if (pelvis != BI_NONE && head != BI_NONE && place(pelvis).distance_to(place(head)) > least_trunk)
+        if (pelvis != BI_NONE && head != BI_NONE && place(pelvis).distance_to(place(head)) > victim.least_trunk)
         {
-            m_limbs[m_count++] = {place(pelvis), place(head), owner.cast_base_monster() ? across : trunk};
-            for (const pcstr name : {"bip01_l_foot", "bip01_r_foot"})
+            m_limbs[m_count++] = {place(pelvis), place(head), owner.cast_base_monster() ? across : measure->trunk};
+            for (const shared_str& name : victim.feet)
                 if (const u16 foot = model->LL_BoneID(name); foot != BI_NONE)
-                    m_limbs[m_count++] = {place(pelvis), place(foot), leg};
+                    m_limbs[m_count++] = {place(pelvis), place(foot), victim.leg};
             return;
         }
     }

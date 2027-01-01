@@ -24,9 +24,9 @@ EngineSound::EngineSound(CGameObject& object, const CInifile& config, const pcst
         if (form.file.empty())
         {
             // An engine nobody has described is one recording that goes faster with the turns.
-            const float turns = 1.5f * torque_at * turns_a_minute;
+            const float turns = g_vehicle_sound->pitch_turns * torque_at * turns_a_minute;
             for (SoundEvent::Form::Layer& layer : form.layers)
-                layer.shape.pitches.push_back({"rpm", {{0.f, 0.5f}, {turns, 1.25f}}});
+                layer.shape.pitches.push_back({"rpm", {{0.f, g_vehicle_sound->pitch.x}, {turns, g_vehicle_sound->pitch.y}}});
             form.settles = 0.f;
         }
         const auto moment = [&](const pcstr when, const pcstr key, const pcstr usual) {
@@ -35,8 +35,8 @@ EngineSound::EngineSound(CGameObject& object, const CInifile& config, const pcst
             if (sound && !described)
                 form.moments.push_back({.when = when, .sounds = {sound}});
         };
-        moment("start", "engine_start", "car" DELIMITER "test_car_start");
-        moment("stop", "engine_stop", "car" DELIMITER "test_car_stop");
+        moment("start", "engine_start", g_vehicle_sound->start.c_str());
+        moment("stop", "engine_stop", g_vehicle_sound->stop.c_str());
         moment("gear", "transmission_switch", nullptr);
         m_start_share = READ_IF_EXISTS(&config, r_float, section, "engine_sound_start_dellay", m_start_share);
         m_place = READ_IF_EXISTS(&config, r_fvector3, section, "relative_pos", m_place);

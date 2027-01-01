@@ -66,7 +66,43 @@ void CWeaponMagazinedWGrenade::TakeFirstAmmoType()
         m_DefaultCartridge2.Load(m_ammoTypes2.front(), 0);
 }
 
-void CWeaponMagazinedWGrenade::net_Destroy() { inherited::net_Destroy(); }
+void MagazineAside::save_state(SaveComponents::Writer& record) const
+{
+    if (m_rounds.empty() && !m_type)
+        return;
+    record.write(m_rounds.empty() ? m_type : m_rounds.back().m_LocalAmmoType);
+    record.write(u16(m_rounds.size()));
+}
+
+void MagazineAside::load_state(SaveComponents::Reader& record, u16 /*version*/)
+{
+    const u8 type = record.read<u8>();
+    const u16 rounds = record.read<u16>();
+    if (!record.good())
+        return;
+    m_type = type;
+    m_rounds.resize(rounds);
+}
+
+void CWeaponMagazinedWGrenade::net_Destroy()
+{
+    SaveComponents::detach(m_kept_aside);
+    inherited::net_Destroy();
+}
+
+// What is loaded is of the list in use, so the launcher is in the hands before the magazines are read.
+void CWeaponMagazinedWGrenade::net_Spawn_install_upgrades(CSE_Abstract* DC)
+{
+    inherited::net_Spawn_install_upgrades(DC);
+
+    const auto* const weapon = smart_cast<CSE_ALifeItemWeaponMagazinedWGL*>(DC);
+    if (!weapon || !weapon->m_bGrenadeMode || m_bGrenadeMode)
+        return;
+    m_flagsAddOnState = weapon->m_addon_flags.get();
+    if (IsGrenadeLauncherAttached())
+        PerformSwitchGL();
+}
+
 bool CWeaponMagazinedWGrenade::net_Spawn(CSE_Abstract* DC)
 {
     CSE_ALifeItemWeapon* const weapon = smart_cast<CSE_ALifeItemWeapon*>(DC);
@@ -74,17 +110,26 @@ bool CWeaponMagazinedWGrenade::net_Spawn(CSE_Abstract* DC)
 
     BOOL l_res = inherited::net_Spawn(DC);
 
-    UpdateGrenadeVisibility(!!iAmmoElapsed);
+    UpdateGrenadeVisibility(!m_magazine.empty());
     SetPending(FALSE);
 
-    iAmmoElapsed2 = weapon->a_elapsed_grenades.grenades_count;
-    m_ammoType2 = weapon->a_elapsed_grenades.grenades_type;
+    m_ammoType2 = m_bGrenadeMode ? u8(0) : u8(weapon->a_elapsed_grenades.grenades_type);
+    SaveComponents::attach(SaveComponents::SecondMagazine, ID(), cNameSect().c_str(), m_kept_aside);
+
+    // an unbounded count from a save ran the filling below to OOM
+    if (const size_t limit = size_t(std::max(m_stats.magazine, 0)); m_magazine2.size() > limit)
+    {
+        Msg("! [%s] save carries %zu rounds in the magazine that is not in use with capacity %zu - excess dropped",
+            cNameSect().c_str(), m_magazine2.size(), limit);
+        m_magazine2.resize(limit);
+    }
 
     // the saved grenade type indexes m_ammoTypes2 unbounded - a config change between
     // saves walked past the vector
     if (m_ammoTypes2.empty())
     {
         Msg("! [%s] has no underbarrel ammo types - cartridge load skipped", cNameSect().c_str());
+        m_magazine2.clear();
     }
     else
     {
@@ -96,21 +141,12 @@ bool CWeaponMagazinedWGrenade::net_Spawn(CSE_Abstract* DC)
         }
 
         m_DefaultCartridge2.Load(m_ammoTypes2[m_ammoType2], m_ammoType2);
+        std::ranges::fill(m_magazine2, m_DefaultCartridge2);
     }
+    WeightChanged();
 
-    xr_vector<CCartridge>* pM = nullptr;
-    bool b_if_grenade_mode = (m_bGrenadeMode && iAmmoElapsed && !getRocketCount());
-    if (b_if_grenade_mode)
-        pM = &m_magazine;
-
-    bool b_if_simple_mode = (!m_bGrenadeMode && m_magazine2.size() && !getRocketCount());
-    if (b_if_simple_mode)
-        pM = &m_magazine2;
-
-    if (b_if_grenade_mode || b_if_simple_mode)
-    {
-        CRocketLauncher::SpawnRocket(def_of<AmmoDef>(pM->back().m_ammoSect).rocket, this);
-    }
+    if (const auto& launcher = LauncherMagazine(); !launcher.empty() && !getRocketCount())
+        CRocketLauncher::SpawnRocket(def_of<AmmoDef>(launcher.back().m_ammoSect).rocket, this);
     return l_res;
 }
 
@@ -178,7 +214,6 @@ void CWeaponMagazinedWGrenade::PerformSwitchGL()
     std::swap(m_DefaultCartridge, m_DefaultCartridge2);
 
     m_magazine.swap(m_magazine2);
-    iAmmoElapsed = (int)m_magazine.size();
     WeightChanged();
 }
 
@@ -188,7 +223,7 @@ bool CWeaponMagazinedWGrenade::Action(u16 cmd, u32 flags)
     {
         if (flags & CMD_START)
         {
-            if (iAmmoElapsed)
+            if (!m_magazine.empty())
                 LaunchGrenade();
 
             if (GetState() == eIdle)
@@ -265,9 +300,7 @@ void CWeaponMagazinedWGrenade::LaunchGrenade()
     VERIFY(m_magazine.size());
     const shared_str ammo = m_magazine.back().m_ammoSect;
     m_magazine.pop_back();
-    --iAmmoElapsed;
     WeightChanged();
-    VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
     LaunchRocket(*this, line, H_Parent()->ID());
     item_events::fired(*this, ammo, 1);
@@ -311,7 +344,7 @@ void CWeaponMagazinedWGrenade::ReloadMagazine()
     inherited::ReloadMagazine();
 
     //перезарядка подствольного гранатомета
-    if (iAmmoElapsed && !getRocketCount())
+    if (!m_magazine.empty() && !getRocketCount())
         CRocketLauncher::SpawnRocket(def_of<AmmoDef>(m_ammoTypes[m_ammoType]).rocket, this);
 
     SetConditionType((GetConditionType() & ~primary_magazine_conditions) | saved_primary_conditions);
@@ -346,7 +379,7 @@ void CWeaponMagazinedWGrenade::OnStateSwitch(u32 S, u32 oldState)
     }
 
     inherited::OnStateSwitch(S, oldState);
-    UpdateGrenadeVisibility(!!iAmmoElapsed || S == eReload);
+    UpdateGrenadeVisibility(!m_magazine.empty() || S == eReload);
     if (S == eSwitch)
         item_events::launcher_switched(*this, m_bGrenadeMode);
 }
@@ -474,7 +507,7 @@ void CWeaponMagazinedWGrenade::PlayAnimReload()
         }
         else
         {
-            if (iAmmoElapsed == 0 || HasConditionType(eWeaponConditionChamberCycle))
+            if (m_magazine.empty() || HasConditionType(eWeaponConditionChamberCycle))
             {
                 if (isHUDAnimationExist("anm_reload_empty_w_gl"))
                     PlayHUDMotion("anm_reload_empty_w_gl", true, this, state);
@@ -636,7 +669,7 @@ void CWeaponMagazinedWGrenade::UpdateGrenadeVisibility(bool visibility)
 {
     if (!GetHUDmode())
         return;
-    HudItemData()->set_bone_visible("grenade", visibility, TRUE);
+    HudItemData()->set_bone_visible(g_weapon_bones->grenade, visibility, TRUE);
 }
 
 void CWeaponMagazinedWGrenade::save(NET_Packet& output_packet)
@@ -649,34 +682,18 @@ void CWeaponMagazinedWGrenade::save(NET_Packet& output_packet)
 void CWeaponMagazinedWGrenade::load(IReader& input_packet)
 {
     inherited::load(input_packet);
-    bool b = false;
-    load_data(b, input_packet);
-    if (b != m_bGrenadeMode)
-        SwitchMode();
+    // The entity has said the same by now.
+    bool launcher = false;
+    load_data(launcher, input_packet);
 
-    u32 sz = 0;
-    load_data(sz, input_packet);
-
-    // an unbounded count from the packet ran the loop below to OOM
-    const u32 limit = u32(std::max(m_stats.magazine, 0));
-    if (sz > limit)
-    {
-        Msg("! [%s] save carries %u underbarrel rounds with capacity %u - excess dropped",
-            cNameSect().c_str(), sz, limit);
-        sz = limit;
-    }
-
+    // How many rounds are in the magazine that is not in use; net_Spawn says of what kind.
+    u32 rounds = 0;
+    load_data(rounds, input_packet);
     if (m_ammoTypes2.empty())
         return;
-    if (m_ammoType2 >= m_ammoTypes2.size())
-        m_ammoType2 = 0;
-
-    CCartridge l_cartridge;
-    l_cartridge.Load(m_ammoTypes2[m_ammoType2], m_ammoType2);
-
-    while (sz > m_magazine2.size())
-        m_magazine2.push_back(l_cartridge);
-    WeightChanged();
+    CCartridge round;
+    round.Load(m_ammoTypes2.front(), 0);
+    m_magazine2.resize(std::min(rounds, u32(u16(-1))), round);
 }
 
 void CWeaponMagazinedWGrenade::net_Export(NET_Packet& P)
@@ -684,6 +701,18 @@ void CWeaponMagazinedWGrenade::net_Export(NET_Packet& P)
     P.w_u8(m_bGrenadeMode ? 1 : 0);
 
     inherited::net_Export(P);
+}
+
+void CWeaponMagazinedWGrenade::TellEntity(CSE_Abstract& entity) const
+{
+    inherited::TellEntity(entity);
+
+    auto* const weapon = smart_cast<CSE_ALifeItemWeapon*>(&entity);
+    if (!weapon)
+        return;
+    const u8 type = m_bGrenadeMode ? LoadedAmmoType() : AsideAmmoType();
+    weapon->a_elapsed_grenades.grenades_count = u8(std::min<size_t>(LauncherMagazine().size(), 0x3f)) & 0x3f;
+    weapon->a_elapsed_grenades.grenades_type = type & 3;
 }
 
 float CWeaponMagazinedWGrenade::OwnWeight() const

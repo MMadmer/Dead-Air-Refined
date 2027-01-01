@@ -58,6 +58,8 @@ IC u32 time() { return Device.dwTimeGlobal; }
 //////////////////////////////////////////////////////////////////////////
 // bone routines
 //////////////////////////////////////////////////////////////////////////
+// The head of people, and of a mutant whose section names no other bone.
+extern pcstr usual_head_bone();
 extern Fvector get_bone_position(IGameObject* object, LPCSTR bone_name);
 
 Fvector get_head_position(IGameObject* object);

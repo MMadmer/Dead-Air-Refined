@@ -20,6 +20,14 @@ void t_get_box(const geom_type* shell, const Fmatrix& form, Fvector& sz, Fvector
     }
 }
 
+// What holds a character: the ground, the rungs of a ladder, or nothing, once it has been without them for a while.
+enum EEnvironment
+{
+    peOnGround,
+    peAtWall,
+    peInAir
+};
+
 enum ERestrictionType
 {
 

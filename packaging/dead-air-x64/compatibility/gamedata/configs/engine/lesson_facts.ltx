@@ -1,0 +1,29 @@
+; The facts the lessons of the game are shown by (ui_lessons.xml names them): what has to be so about the player.
+
+[engine_lesson_facts]
+quiet_after_fight = 20        ; seconds without a wound before a lesson may come
+wound_from = 0.01             ; of the health lost at once: that is a fight
+landing_lasts = 1             ; seconds after a landing what he loses is no fight
+held_long = 0.4               ; seconds the key of use is held
+too_dark = 0.06               ; the light on him, of 1, under which he is in the dark
+wounded_health = 0.6          ; the health he is wounded at, or under
+wounded_bleeding = 0.05       ; or the speed of the bleeding, from it on
+
+; He stands before a drop that hurts and does not kill, or has just come down one on his feet.
+[engine_lesson_drop]
+looks_along = 0.1             ; of the view has to go along the ground, else he looks up or down
+chest = 1.2                   ; metres over his feet: nothing solid stands before it
+over_the_edge = 1.2           ; metres before him the ground is looked for
+landed_within = 0.7, 10       ; seconds after a hard landing: later than the first, its shock has passed, and before the second
+
+; He stands with a weapon at a corner: a wall before him and room beside it.
+[engine_lesson_corner]
+looks_along = 0.5             ; as of the drop
+wall_within = 1.2             ; metres before the eyes
+aside = 0.8                   ; metres to the right and to the left of them
+room = 5                      ; metres free before that place
+
+; Things lie about him.
+[engine_lesson_things]
+within = 2.5                  ; metres to each side
+many = 3                      ; things he can take, from which the lesson is shown

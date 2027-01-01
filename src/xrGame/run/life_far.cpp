@@ -14,6 +14,7 @@
 #include "place/ZoneCampfire.h"
 
 #include "xrAICore/Navigation/level_graph.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/EffectStage.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/env/EnvironmentFrame.h"
@@ -29,6 +30,14 @@ struct
     const FarReader* reader; // the stage's, from begin to leave
     u16 last_object;
 } told{};
+
+struct Pace
+{
+    u32 objects;
+
+    void Read(const Tuning::Section& in) { in(objects, "objects", 1); }
+};
+const Tuning::Table<Pace> g_pace{"engine_life_pace_far"};
 
 FarStage* stage()
 {
@@ -59,7 +68,7 @@ bool is_lit(const CAI_Stalker& person)
     const auto& things = person.inventory().m_all;
     return std::any_of(things.begin(), things.end(), [](const PIItem item) {
         const CTorch* const torch = smart_cast<const CTorch*>(item);
-        return torch && torch->torch_active();
+        return torch && torch->Shines();
     });
 }
 } // namespace
@@ -96,9 +105,8 @@ void Tell()
 
     for (const CZoneCampfire* const fire : CZoneCampfire::all())
         far_ones->tell_fire(fire->ID(), fire->is_on());
-    constexpr u32 objects_a_frame = 16;
     if (far_ones->is_dark())
-        told.last_object = g_pGameLevel->Objects.o_follow(told.last_object, objects_a_frame, [&](IGameObject& object) {
+        told.last_object = g_pGameLevel->Objects.o_follow(told.last_object, g_pace->objects, [&](IGameObject& object) {
             if (const CAI_Stalker* const person = smart_cast<CAI_Stalker*>(&object))
                 far_ones->tell_torch(person->ID(), person->g_Alive() && is_lit(*person));
         });

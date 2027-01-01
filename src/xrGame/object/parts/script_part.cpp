@@ -8,6 +8,7 @@
 #include "object/GameObject.h"
 #include "object/script_game_object.h"
 #include "object/script_hit.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/device.h"
 
 #include <thread>
@@ -17,7 +18,15 @@ namespace Parts
 namespace
 {
 constexpr size_t most_tables = 16;
-constexpr u32 between_questions = 200; // milliseconds
+
+// configs\engine\objects.ltx
+struct ScriptedObjects
+{
+    u32 asks_again;
+
+    void Read(const Tuning::Section& in) { in(asks_again, "asks_again"); }
+};
+const Tuning::Table<ScriptedObjects> g_scripted_objects{"engine_objects_scripts"};
 
 lua_State* s_state = nullptr;
 int s_dispatcher = LUA_NOREF;
@@ -152,7 +161,7 @@ bool Script::can_be_taken() const
 {
     if (at_hand() && m_moments & MindsTaking && Device.dwTimeGlobal >= m_ask_again)
     {
-        m_ask_again = Device.dwTimeGlobal + between_questions;
+        m_ask_again = Device.dwTimeGlobal + g_scripted_objects->asks_again;
         const u32 answer = tell("can_be_taken", object());
         m_moments = answer & ~u32(Refuses);
         m_free = !(answer & Refuses);

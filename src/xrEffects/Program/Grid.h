@@ -25,7 +25,7 @@ struct Grid
     std::array<float, 3> size{};       // of a cell
     std::array<float, 3> middle{};     // metres from the effect
     Edge edge = Edge::Clamp;
-    float precision = 4096; // of what is poured, which is added up in whole numbers
+    float precision = 1;    // steps of 1 in what is poured, which is added up in whole numbers
     // The slots of a cell that have a second column behind all others: a pass that changes what it reads of other cells
     // leaves what was there alone.
     std::vector<u32> doubled;

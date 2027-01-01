@@ -210,9 +210,9 @@ TEST(combat_state, a_press_too_early_is_forgotten)
 {
     InputBuffer buffer;
     buffer.press(fire, begin);
-    buffer.wait(begin + InputBuffer::patience);
+    buffer.wait(begin + combat::g_early_press->patience);
     CHECK(!buffer.empty());
-    buffer.wait(begin + InputBuffer::patience + 1);
+    buffer.wait(begin + combat::g_early_press->patience + 1);
     CHECK(buffer.empty() && !buffer.take(everything));
 }
 

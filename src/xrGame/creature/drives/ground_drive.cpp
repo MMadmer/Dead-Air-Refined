@@ -9,6 +9,7 @@
 #include "level/level_path_manager.h"
 #include "creature/movement_manager.h"
 #include "object/PhysicsShellHolder.h"
+#include "creature/drives/drives_data.h"
 
 void GroundDrive::update()
 {
@@ -18,8 +19,7 @@ void GroundDrive::update()
 
 void GroundDrive::leads_nowhere_to(const u32 node)
 {
-    constexpr u32 looks_again = 5000; // ms
-    m_nowhere_until = Device.dwTimeGlobal + looks_again;
+    m_nowhere_until = Device.dwTimeGlobal + g_drives->looks_again;
     m_nowhere = node;
     body.movement().level_path().make_inactual();
 }

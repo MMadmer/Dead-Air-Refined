@@ -69,7 +69,7 @@ struct Drawn
                 .terrain = terrain,
                 .walk = walk,
                 .links = links},
-            {});
+            *snow::g_ground_numbers);
     }
     // Whether all that the sky sees is the ground.
     void check_open(const snow::Ground& found) const
@@ -229,14 +229,15 @@ struct Building
     template <typename Open>
     snow::Openings openings(const Open& open, bool other_walls = true) const
     {
+        const snow::OpeningNumbers& numbers = *snow::g_opening_numbers;
         xr_vector<snow::Front> fronts = snow::find_fronts(grid, base, roofed);
         for (snow::Front& front : fronts)
             for (u32 place = 0; place < snow::Front::places; ++place)
-                for (u32 height = 0; height < snow::Front::heights.size(); ++height)
+                for (u32 height = 0; height < snow::Front::heights; ++height)
                 {
-                    const Fvector from = front.from(grid, place, height), way = front.direction();
+                    const Fvector from = front.from(grid, place, numbers.heights[height]), way = front.direction();
                     float& free = front.free[place][height];
-                    free = snow::Front::reach;
+                    free = numbers.reach;
                     const auto meet = [&free](bool wall, float at) {
                         if (wall && at > 0.f)
                             free = std::min(free, at);
@@ -252,7 +253,7 @@ struct Building
                         meet(other_walls, (33.7f - from.x) / way.x);
                     }
                 }
-        return snow::find_openings(grid, fronts, roofed, links, {});
+        return snow::find_openings(grid, fronts, roofed, links, numbers);
     }
 };
 } // namespace
@@ -284,7 +285,7 @@ TEST(snow_ground, wall_and_colonnade_have_no_openings)
 TEST(snow_ground, snow_rises_from_a_door)
 {
     const Building building;
-    const snow::OpeningNumbers numbers;
+    const snow::OpeningNumbers& numbers = *snow::g_opening_numbers;
     const snow::Openings found = building.openings([](float x, float) { return within(x, 25.f, 26.f); });
     const xr_vector<u8> clear = snow::clear_before(grid, found.samples, numbers);
     CHECK(clear[grid.at(25, 19)] == 8);

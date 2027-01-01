@@ -5,6 +5,7 @@
 #include "xrCore/xrCore.h"
 
 #include "xrGame/item/da_hud_sway.h"
+#include "xrGame/item/hands_data.h"
 
 #include "check.h"
 
@@ -14,7 +15,11 @@
 
 namespace
 {
-constexpr hud_follow follow{}; // what a section has at the hip when it says nothing
+// What a section has at the hip when it says nothing.
+hud_follow follow()
+{
+    return {g_hands_follow_usual->inertion_tendto_speed, g_hands_follow_usual->inertion_origin_offset};
+}
 
 Fmatrix looking(float heading, bool mirrored = false)
 {
@@ -32,7 +37,7 @@ struct Hands
     hud_sources sources;
     hud_sway sway;
     hud_offset rest;
-    hud_follow manner = follow;
+    hud_follow manner = follow();
     float step;
 
     explicit Hands(int rate) : step(1.f / float(rate)) { go(looking(0.f)); }
@@ -90,17 +95,17 @@ TEST(hands, a_steady_turn_leaves_them_behind_by_what_the_section_says)
 {
     // Two radians a second and five shares: two fifths of the whole way, on the side they come from.
     const Fvector right = turned(100, 2.f, 3.f, 0.f);
-    CHECK_NEAR(right.x, 0.4f * follow.reach, 2e-4f);
+    CHECK_NEAR(right.x, 0.4f * follow().reach, 2e-4f);
     CHECK_NEAR(turned(100, -2.f, 3.f, 0.f).x, -right.x, 1e-5f);
     // However fast the view goes round, they stay within their reach.
-    CHECK(turned(100, 30.f, 1.f, 0.f).magnitude() <= std::fabs(follow.reach) + 1e-5f);
+    CHECK(turned(100, 30.f, 1.f, 0.f).magnitude() <= std::fabs(follow().reach) + 1e-5f);
     // A section may keep them from ever coming back.
     Hands slow(60);
     slow.manner.speed = 0.f;
     for (int i = 0; i < 60; ++i)
     {
         slow.go(looking(0.1f * float(i)));
-        CHECK(slow.place().magnitude() <= std::fabs(follow.reach) + 1e-5f);
+        CHECK(slow.place().magnitude() <= std::fabs(follow().reach) + 1e-5f);
     }
 }
 

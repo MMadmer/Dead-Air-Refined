@@ -6,6 +6,7 @@
 #pragma once
 
 #include "xrCore/xrCore.h"
+#include "xrCore/Tuning.h"
 #include "base/combat/CameraRecoil.h"
 
 #include <array>
@@ -32,6 +33,21 @@ struct Unsteadiness
     float crouching_still{1.f};
 };
 
+// configs\engine\weapons.ltx: of the misfires of every weapon and round.
+struct MisfireRules
+{
+    float ceiling, cubic_ceiling, cubic_shown, chance_most;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(ceiling, "ceiling", 0.f, 1.f);
+        in(cubic_ceiling, "cubic_ceiling", 0.f, 1.f);
+        in(cubic_shown, "cubic_shown");
+        in(chance_most, "chance_most", 0.f, 1.f);
+    }
+};
+inline const Tuning::Table<MisfireRules> g_misfire{"engine_weapon_misfire"};
+
 // The chance of a misfire by the condition of the weapon.
 struct Misfire
 {
@@ -56,7 +72,7 @@ struct WeaponStats
     HitPower hit_power{};
     float hit_impulse{};
     float distance{};
-    float bullet_speed{1000.f};
+    float bullet_speed{};
     float air_resistance{1.f};
     float dispersion{};
 
@@ -136,6 +152,7 @@ struct StatKey
     enum class Unit
     {
         Number,
+        Rate, // rounds a minute
         Degrees,
         Flag,
         Power
@@ -154,14 +171,13 @@ struct StatKey
     // Gives an upgrade's value to a weapon; false when the weapon would not work with it and stays as it was.
     bool (*apply)(WeaponStats&, const StatChanges::Value&);
     Change change;
-    // Where a change for a while ends, in the units of a section.
-    float least;
-    float most;
     float (*read)(const WeaponStats&);
     void (*write)(WeaponStats&, float);
 
     // In the units of a section. Of the power it is the master's.
     float of(const WeaponStats& stats) const { return unit == Unit::Degrees ? rad2deg(read(stats)) : read(stats); }
+    // Where a change for a while ends, in the same units. Of a number that is changed by an amount.
+    Fvector2 limits() const;
     void give(WeaponStats& stats, float value) const { write(stats, unit == Unit::Degrees ? deg2rad(value) : value); }
 };
 

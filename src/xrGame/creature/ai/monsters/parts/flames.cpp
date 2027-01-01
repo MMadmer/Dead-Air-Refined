@@ -21,6 +21,21 @@
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/IGame_Level.h"
+#include "xrCore/Tuning.h"
+#include "creature/ai/monsters/states/monster_ways.h"
+
+namespace
+{
+struct FlameRules
+{
+    u32 attempts;
+    void Read(const Tuning::Section& in)
+    {
+        in(attempts, "attempts");
+    }
+};
+const Tuning::Table<FlameRules> g_flames{"engine_flames"};
+} // namespace
 
 void Flames::load(pcstr section)
 {
@@ -147,8 +162,6 @@ void Flames::light()
 
 bool Flames::find_place(Fvector& place) const
 {
-    static constexpr u32 attempts = 5;
-
     const CActor& player = *Actor();
     const CLevelGraph& graph = ai().level_graph();
     const u32 vertex = player.ai_location().level_vertex_id();
@@ -167,11 +180,12 @@ bool Flames::find_place(Fvector& place) const
         return true;
     };
 
-    for (u32 attempt = 0; attempt < attempts; ++attempt)
+    for (u32 attempt = 0; attempt < g_flames->attempts; ++attempt)
     {
         const float pitch = player.Direction().getP();
         if (along(::Random.randF(0.f, PI_MUL_2), pitch))
             return true;
     }
-    return along(graph.vertex_high_cover_angle(vertex, PI_DIV_6, std::less<float>()) + PI, 0.f);
+    const float cover_step = deg2rad(g_monster_ways->cover_step);
+    return along(graph.vertex_high_cover_angle(vertex, cover_step, std::less<float>()) + PI, 0.f);
 }

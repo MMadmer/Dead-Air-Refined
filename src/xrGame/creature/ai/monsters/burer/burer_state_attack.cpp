@@ -24,12 +24,26 @@
 #include "object/EntityCondition.h"
 #include "object/GameObject.h"
 #include "xrEngine/ObjectRef.h"
+#include "xrCore/Tuning.h"
 
-namespace burer
+namespace
 {
-float const health_delta = 0.01f;
-
-} // namespace detail
+struct BurerRules
+{
+    float runaway_distance, normal_distance;
+    u32 runaway_again;
+    float hurt_by, turns_from;
+    void Read(const Tuning::Section& in)
+    {
+        in(runaway_distance, "runaway_distance");
+        in(normal_distance, "normal_distance");
+        in(runaway_again, "runaway_again");
+        in(hurt_by, "hurt_by");
+        in(turns_from, "turns_from");
+    }
+};
+const Tuning::Table<BurerRules> g_burer{"engine_burer"};
+} // namespace
 
 std::span<const StateNode> CStateBurerAttack::tree()
 {
@@ -50,8 +64,8 @@ std::span<const StateNode> CStateBurerAttack::tree()
 CStateBurerAttack::CStateBurerAttack(CBaseMonster* monster) : inherited(monster)
 {
     const shared_str section = monster->cNameSect();
-    m_runaway_distance = pSettings->read_if_exists<float>(section, "runaway_distance", 6.f);
-    m_normal_distance = pSettings->read_if_exists<float>(section, "normal_distance", 12.f);
+    m_runaway_distance = pSettings->read_if_exists<float>(section, "runaway_distance", g_burer->runaway_distance);
+    m_normal_distance = pSettings->read_if_exists<float>(section, "normal_distance", g_burer->normal_distance);
 }
 
 void CBurerState::face_enemy()
@@ -60,7 +74,7 @@ void CBurerState::face_enemy()
         return;
 
     const Fvector enemy = object->EnemyMan.known_position();
-    if (angle_between_vectors(enemy - object->Position(), object->Direction()) >= deg2rad(20.f))
+    if (angle_between_vectors(enemy - object->Position(), object->Direction()) >= deg2rad(g_burer->turns_from))
         object->dir().face_target(enemy);
     object->set_action(ACT_STAND_IDLE);
 }
@@ -95,7 +109,7 @@ void CStateBurerAttack::execute()
         object->anim().clear_override_animation();
     }
 
-    if (object->conditions().GetHealth() <= m_last_health - burer::health_delta)
+    if (object->conditions().GetHealth() <= m_last_health - g_burer->hurt_by)
     {
         m_last_health = object->conditions().GetHealth();
         m_lost_delta_health = true;
@@ -196,7 +210,7 @@ void CStateBurerAttack::execute()
         {
             if (in_runaway_range)
             {
-                m_next_runaway_allowed_tick = xr_current_time() + 5000;
+                m_next_runaway_allowed_tick = xr_current_time() + g_burer->runaway_again;
             }
         }
         else
@@ -219,7 +233,7 @@ void CStateBurerAttack::execute()
     else
     {
         Fvector const self2enemy = enemy_pos - self_pos;
-        bool const good_aiming = angle_between_vectors(self2enemy, object->Direction()) < deg2rad(20.f);
+        bool const good_aiming = angle_between_vectors(self2enemy, object->Direction()) < deg2rad(g_burer->turns_from);
 
         select_state(eStateBurerAttack_FaceEnemy);
 

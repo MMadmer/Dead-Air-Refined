@@ -1,0 +1,23 @@
+; The grids things lie in: the bag, the slots, a container, the trade. Sizes are units of the interface, 768 to its height.
+
+[engine_item_grid]
+arrival_patience = 3000       ; milliseconds a thing put somewhere is waited for: the game moves it a few frames later
+; What is dragged and held at the upper or the lower edge scrolls the list.
+edge_scroll_every = 80        ; milliseconds from one step to the next
+edge_scroll_zone = 0.25       ; of the height of the list, and no more than a cell: how wide such an edge is
+wheel_steps = 4               ; steps of the scroll bar for one of the wheel
+scroll_part = 3               ; a step of the scroll bar is this part of a cell: 3 is a third
+pad_places = 600              ; the most places a gamepad may put a carried thing in: in a larger grid the rest are passed by
+cell = 50                     ; the side of a cell until the layout says it
+cells = ui\ui_grid            ; the four pictures of a cell in a row: empty, selected, marked, blocked
+wear_steps = 15               ; strokes of the bar that shows the condition of what lies in a slot
+sign_share = 0.62             ; of an empty place: how large is the sign of what goes there
+; The tick on a thing that is picked out.
+tick = 15.6                   ; its side
+tick_margin = 2.8             ; from the corner of the cell
+tick_inset = 2.1              ; from the edge of the box to the sign in it
+
+; The slots of quick use, when a module adds to them: the row keeps its width, the cells get smaller.
+[engine_item_grid_quick]
+least_gap = 2                 ; units between two cells
+key_letters = 3               ; of the name of the key under a slot

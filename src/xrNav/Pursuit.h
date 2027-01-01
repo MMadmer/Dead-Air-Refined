@@ -7,11 +7,26 @@
 
 #include "Service.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 #include <optional>
 
 namespace Nav
 {
+// configs\engine\way_goals.ltx.
+struct WayGoals
+{
+    float moved, same_place;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(moved, "moved");
+        in(same_place, "same_place");
+    }
+};
+inline const Tuning::Table<WayGoals> g_way_goals{"engine_way_goals"};
+
 class Pursuit
 {
 public:
@@ -33,7 +48,7 @@ public:
         const float moved = m_goal.distance_to(goal);
         // A goal that goes on, as one that is followed does, is still reached by the way to where it was: a search for it is
         // let finish, or none ever would.
-        if (!m_asked_at || moved > std::max(same, place.distance_to(goal) / 4.f))
+        if (!m_asked_at || moved > std::max(same, place.distance_to(goal) * g_way_goals->moved))
         {
             agent.forget_failures();
             return Look::Anew;

@@ -2,6 +2,7 @@
 #include "xrInterface/Views/Inventory/UIActorMenu.h"
 
 #include "xrInterface/Stage/UIHintStrip.h"
+#include "xrInterface/Views/Inventory/BagWindowLook.h"
 #include "xrInterface/Views/Inventory/UIActorMenuBag.h"
 #include "xrInterface/Views/Inventory/UIActorMenuBargain.h"
 #include "xrInterface/Views/Inventory/UIActorMenuOutfit.h"
@@ -59,7 +60,7 @@ CUIActorMenu::~CUIActorMenu()
 void CUIActorMenu::Construct()
 {
     m_UIPropertiesBox = xr_new<CUIPropertiesBox>();
-    m_UIPropertiesBox->InitPropertiesBox({0.f, 0.f}, {300.f, 300.f});
+    m_UIPropertiesBox->InitPropertiesBox({0.f, 0.f}, g_bag_window_look->menu);
     m_UIPropertiesBox->SetWindowName("property_box");
 
     m_message_box_ok = make_message_box("message_box_ok");
@@ -143,9 +144,9 @@ void CUIActorMenu::InitTrashSign(CUIXml& xml)
         CUIXmlInit::InitStatic(xml, "trash_sign", 0, m_trash_sign.get());
         return;
     }
-    m_trash_sign->SetWndSize({29.0f * UI().get_current_kx(), 36.0f});
+    m_trash_sign->SetWndSize({g_bag_window_look->trash_sign.x * UI().get_current_kx(), g_bag_window_look->trash_sign.y});
     m_trash_sign->SetStretchTexture(true);
-    m_trash_sign->InitTexture("ui_inGame2_inv_trash");
+    m_trash_sign->InitTexture(g_bag_window_look->trash_picture.c_str());
 }
 
 void CUIActorMenu::InitInfoPlaces(CUIXml& xml)

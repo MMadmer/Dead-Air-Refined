@@ -1,0 +1,95 @@
+; Two companies of the life of the world meet: help, robbery, fights, hunting.
+
+; Who does what to whom where two companies meet. The other measures are in [life_meetings] of dead_air_x64_life.ltx;
+; a trait is from -100 to 100.
+[engine_life_meetings]
+; Friends.
+gives_from = 3                ; dressings or meals: whoever has so many gives one to who has none
+together = 400                ; thousandths of chance that two with one goal go on together
+together_by_company = 2       ; more for each of the liking for company of either leader
+
+; Robbers, thousandths of chance.
+demands_by_greed = 3          ; more for each of his greed, over `demand` of [life]
+demands_part = 5              ; of how much stronger he is than clearly: one part in so many is added
+pays = 350                    ; the other pays
+pays_part = 3                 ; of how much stronger the robber is: one part in so many is added
+pays_by_courage = 4           ; less for each of his courage
+pays_least = 50               ; however brave
+shoots = 400                  ; the robber shoots when nobody pays
+shoots_part = 4               ; of how much stronger he is than clearly: one part in so many is added
+shoots_by_courage = 3         ; more for each of his courage
+
+; Enemies, thousandths of chance.
+ordered_odds = 900            ; thousandths of the strength of the others: who was sent to fight needs no more
+tension_part = 4              ; of the tension between the two: one part in so many is added
+odds_part = 5                 ; of how much stronger he is: one part in so many is added
+odds_most = 250               ; so much of it at most
+by_courage = 3                ; halves more for each of his courage
+ordered = 600                 ; more when he was sent to fight
+personal = 400                ; more against a foe of his own
+warned = 500                  ; more at the gate of a base when the other was warned before
+in_care = -300                ; when others are in his care: a caravan, newcomers
+turns = 300                   ; the weaker turns round on the road
+turns_by_courage = 2          ; less for each of his courage
+
+; Two packs.
+prey_odds = 800               ; thousandths of the strength of what it eats, for a pack to fall upon it
+prey_chance = 500             ; thousandths
+
+; A pack and people, thousandths of chance.
+pack_at_home = 450            ; in its lair, or where its family holds the ground
+pack_outside = 80             ; anywhere else
+alone_in_its_hours = 350      ; more against one alone, at the hours it goes out at
+alone = 150                   ; the same at any other hour
+hungry = 200                  ; more when it is hungry
+crowd = 4                     ; people: a pack outside its lair keeps away from so many
+crowd_part = 3                ; then the chance is one part in so many
+courage_part = 10             ; of the courage of its family: one part in so many is added
+band_large = 500              ; thousandths of strength a large beast has to be over people before it comes near
+band = 150                    ; the same for any other
+hunters_odds = 700            ; thousandths of the strength of the game: hunters who came for it need no more
+bands_to_shoot = 2            ; times that band: people who are so much stronger may shoot first
+people_shoot = 150            ; when they do not fear it
+people_shoot_part = 10        ; of how much stronger they are: one part in so many is added
+people_shoot_by_courage = 2   ; more for each of their leader's courage
+people_shoot_most = 600       ; however strong
+
+; Somebody else's fight.
+joins = 500                   ; thousandths of chance to come to the side of his own
+joins_by_courage = 4          ; more for each of his courage
+joins_least = 100             ; however little courage
+
+; Fights nobody sees. Strength, losses and rounds are in [life_fights] of dead_air_x64_life.ltx.
+[engine_life_fights]
+; The losses at which a side leaves, thousandths of those it began with; over 1000 it never does.
+in_its_lair = 2000            ; a pack at home, of a family that holds its ground
+without_people = 333          ; a company of nobody's community
+courage_part = 4              ; of the courage of a family: one part in so many is added
+by_courage = 2                ; more or less for each of the courage of a leader
+least = 100                   ; however little courage
+
+; After a fight.
+too_few = 2                   ; people who can fight: a company with fewer, and fewer than its outing needs, goes home
+shot_away = -100              ; thousandths of the need of supplies met by a fight that took the last round
+fear_for_each = 100           ; thousandths of fear at the place for each who fell
+fear_most = 800               ; thousandths, whoever fell
+pursued = 2                   ; times the chance of a loss of one round, for those who run
+
+; A fight before the eyes of the player.
+same_within = 1               ; hours in which the same two are not told of again
+tension_part = 2              ; of the tension a death makes: one part in so many
+fear_near = 150               ; thousandths of fear at the place
+
+; A pack that is hit and loses nobody is weaker by it, thousandths of health.
+dies_at = 400                 ; the last one of a pack dies with the next hit from here on
+wound = 500                   ; less for a pack of one; the more there are, the less
+weakest = 300                 ; a pack never has less
+
+; Who comes to help, thousandths of chance.
+helps = 500                   ; anybody
+helps_by_courage = 3          ; more for each of his courage
+helps_by_loyalty = 2          ; more for each of his loyalty
+helps_within = 50, 950        ; the chance at least and at most
+
+[engine_life_wounds]
+lame_below = 500              ; thousandths of health: a pack with less walks as slowly as wounded people

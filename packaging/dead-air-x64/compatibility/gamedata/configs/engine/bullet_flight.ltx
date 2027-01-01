@@ -1,0 +1,33 @@
+; A bullet or a fragment in the air and at what it strikes. Its speed and its reach are of the ammunition; gravity, the
+; resistance of the air and the speed kept by a bounce are of [bullet_manager].
+
+[engine_bullets]
+slowest = 1                   ; metres a second: a slower one is a bullet no more
+contacts_most = 32            ; things one bullet may meet within a frame
+own_way = 3                   ; metres a bullet leaves its shooter alone for, unless it has bounced
+; When [bullet_manager] has no list of its own.
+ricochet_sounds = dead_air_x64\ricochet\ricochet_1, dead_air_x64\ricochet\ricochet_2, dead_air_x64\ricochet\ricochet_3, dead_air_x64\ricochet\ricochet_4, dead_air_x64\ricochet\ricochet_5, dead_air_x64\ricochet\ricochet_6
+
+[engine_bullet_flight]
+fall_margin = 0.1             ; seconds before the air would have eaten all its speed a bullet goes over to a free fall
+chord_error = 0.1             ; metres a straight piece of its way may lie from the arc it stands for
+; The angle of a shot is normally distributed: its deviation is the dispersion divided by these two, 0.418 of it.
+spread_deviations = 3
+spread_narrowing = 0.7975
+
+[engine_bullet_strikes]
+bounce_spread = 10            ; degrees around the mirrored way a bullet bounces off within
+bounce_along = 0.5, 0.8       ; the roll of how nearly along its old way a bullet has to go on to bounce, the cosine of the angle
+bend_most = 4                 ; degrees a bullet that has lost all its speed in a thing bends by, one that has lost less by less
+sheet_thickness = 0.02        ; metres of its material a sheet without a back holds a bullet for
+
+; Two faces of a level one behind the other.
+[engine_bullet_faces]
+one_place = 0.002             ; metres: nearer to one another they stand in one place, as the two sides of a sheet do
+overlap_reach = 1             ; metres: a front no farther behind another is of the same thing, a farther one stands behind a sheet and air
+
+; The bullets of one shot and the fragments of one blast that strike the same stuff.
+[engine_volley]
+side_by_side = 0.5            ; metres from the first one: nearer they are one impact to the ear
+loudest = 2                   ; times as loud as one of them, whatever their number is: 6 dB
+dust_of_group = 3             ; so many of them raise dust

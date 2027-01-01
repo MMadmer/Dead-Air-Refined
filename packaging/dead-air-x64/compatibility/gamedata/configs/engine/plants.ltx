@@ -1,0 +1,68 @@
+; The bushes, the trees and the reeds that stand in for a level's stock vegetation: the amounts all of them share. What one
+; species is stands in its own section of dead_air_x64_shrubs.ltx and dead_air_x64_trees.ltx.
+
+[engine_plants]
+fade_band = 0.15              ; of a distance: the last part of it, over which one level of detail passes into the next
+lamp_reach = 40               ; metres from the camera: a lamp nearer than that takes the plants' shadows
+not_ground = tree, bush       ; words in the name of a material a plant does not stand on, where the trees are left out
+
+; The texture arrays of every species, by layers.
+[engine_plants_textures]
+leaf = da\shrub_leaf_d        ; the colour and the coverage of the leaves
+leaf_relief = da\shrub_leaf_n ; the relief of the leaves
+bark = da\shrub_bark_d        ; the colour of the bark
+bark_relief = da\shrub_bark_n ; the relief of the bark
+
+; What a species is where its section says nothing. The keys are those of the section.
+[engine_plants_species]
+height = 1, 3                 ; metres, the least and the most of a grown plant
+spread_days = 6               ; days between the first and the last plant of a stand
+autumn_order = 0.4, 0         ; how much the height and the shade decide which leaf turns first
+autumn_spread = 0.25          ; of the season: how long the leaves of one plant take to turn
+autumn_mix = 0, 0.5, 0.5, 0.3 ; the shares of the autumn colours over the leaves
+translucency = 0.6            ; of the light that comes through a leaf
+gloss = 0.15                  ; of a leaf
+flutter = 0.1                 ; of a leaf in the wind
+underside = 1.2, 0            ; the brightness of a leaf's underside and its shift to blue
+jitter = 0.08, 0.03           ; from leaf to leaf, of the brightness and of the hue
+petals = 5                    ; of a flower
+twig_gloss = 0.1              ; of the skin of a young twig
+young_relief = 0.25           ; of the bark's relief a young twig has
+bark_zone = 4, 7              ; metres over the ground, where the upper bark begins and where it has taken over
+
+; The colours, linear, of a species whose section has no curve of them. The keys are those of the section.
+[engine_plants_colours]
+c_young = 0.16, 0.3, 0.06     ; the leaves of the spring
+c_summer = 0.07, 0.16, 0.04   ; the leaves of the summer
+c_autumn_a = 0.45, 0.36, 0.06 ; the leaves of the autumn, the first colour
+c_autumn_b = 0.35, 0.08, 0.04 ; the second one
+c_dead = 0.2, 0.12, 0.06      ; withered leaves
+c_under = 0.12, 0.2, 0.08     ; the underside of a leaf
+c_bark = 0.12, 0.1, 0.08      ; the old wood
+c_twig = 0.16, 0.12, 0.08     ; the young wood
+c_petal = 0.8, 0.8, 0.75      ; the petals of a flower
+c_centre = 0.6, 0.5, 0.15     ; the middle of a flower
+c_fruit_unripe = 0.15, 0.3, 0.08 ; a fruit before it is ripe
+c_fruit_ripe = 0.4, 0.03, 0.03 ; a ripe one
+c_catkin = 0.35, 0.32, 0.18   ; a catkin
+
+[engine_plants_shadows]
+lowest_sun = 0.17             ; the sine of the sun's height a shadow is measured by at the least
+tree_length = 250             ; metres, the longest shadow of a tree that is asked for
+bush_length = 60              ; metres, the same of a bush
+sun_edge = 0.75               ; of the side of the last map of the sun: the plants' shadows end there
+downhill = 1.5                ; of a shadow's length, for ground that falls away from the plant
+downhill_spare = 5            ; metres more of it
+around = 2                    ; metres round a plant for the reach of the shadows' filter
+lamp_size_hold = 1.25         ; times a lamp's map has to grow or shrink before its plants change their detail
+lamp_forgotten = 300          ; frames a lamp that is not seen keeps that size
+
+[engine_plants_snow]
+settled = 0.75                ; of what fresh snow covers the branches with
+old = 0.45                    ; the same
+
+; How a plant somebody brushed past swings back.
+[engine_plants_swing]
+frequency = 9                 ; radians a second
+damping = 3.5                 ; 1/second: the swing falls e times in the time of one over it
+rest = 2                      ; seconds after the last push until it stands still

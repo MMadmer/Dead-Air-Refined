@@ -151,8 +151,8 @@ CSMotion::CSMotion() : CCustomMotion()
     mtype = mtSkeleton;
     m_BoneOrPart = BI_NONE;
     fSpeed = 1.0f;
-    fAccrue = AnimationBlend::RateFromTime(AnimationBlend::g_default_motion_accrue_time);
-    fFalloff = AnimationBlend::RateFromTime(AnimationBlend::g_default_motion_falloff_time);
+    fAccrue = AnimationBlend::RateFromTime(AnimationBlend::g_times->default_motion_accrue_time);
+    fFalloff = AnimationBlend::RateFromTime(AnimationBlend::g_times->default_motion_falloff_time);
     fPower = 1.f;
     m_Flags.zero();
 }

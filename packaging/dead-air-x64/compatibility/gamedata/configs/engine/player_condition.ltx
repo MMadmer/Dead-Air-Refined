@@ -1,0 +1,46 @@
+; The condition of the player beside what its own sections say, and what of it is seen and heard.
+
+[engine_player_condition]
+exposure_over = 2             ; seconds the harm of a place is averaged over, for the forecast of a sleep
+overweight_sprint_rate = 0.0015 ; of his power a second, of a sprint under too much weight (the key of his condition section)
+overweight_sprint_power = 4   ; the exponent of the load in it (the same)
+overweight = 10               ; kilograms over what he carries with ease cost as much of the highest power as all of that
+worn_every = 0.1              ; seconds between two turns of what he wears
+around_every = 0.1            ; seconds between two of what stands and lies about him
+around_owed = 3               ; of them at most are made up for after a pause
+danger_most = 1.5             ; of all the dangers of the zones together
+felt = 0.02                   ; of health a blow would have taken without an outfit: it is felt with one as well
+burn_heard = 1                ; of a hit by fire, electricity or acid: over it he cries out
+blow_heard = 0.1              ; of a blow, a wound, a bullet or an explosion
+
+; The sections of what he sees of it.
+[engine_player_condition_effects]
+drunk = effector_alcohol      ; the section of the effect of alcohol
+drunk_from = 0.0001           ; of alcohol
+psy = effector_psy_health     ; _<level> after it, where a level has one of its own
+psy_from = 0.05               ; of psy health lost
+dying = actor_death_effector  ; the section of the effect before death
+dying_from = 0.05             ; of health left
+
+; How strongly an effect may be asked for.
+[engine_player_effects]
+strength = 0.001, 1.5         ; the least and the most of the strength of an effect
+
+; The ears after an explosion.
+[engine_player_deafness]
+effect = snd_shock_effector   ; the section of the effect
+quietest = 0.1                ; of the volume of the sounds, where the mix has nothing of its own for it
+power = 0.1, 1.5              ; of a blow: the weakest and the hardest
+seconds = 4                   ; of the effect for each 1 of it
+fades_from = 8                ; seconds before its end
+
+; The picture of an anomaly, for who comes near.
+[engine_player_zone_effect]
+at_first = 0.1                ; of its strength
+least = 0.01                  ; within its radius, whatever he wears
+
+[engine_player_adrenaline]
+wider_view = 0.01             ; of the view for each second that is left
+
+[engine_player_helmet]
+filters_hold_from = 0.25      ; of its condition: under it filters keep no acid and no radiation off

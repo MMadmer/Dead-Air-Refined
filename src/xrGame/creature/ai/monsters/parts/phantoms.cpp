@@ -25,11 +25,35 @@
 #include "base/alife_space.h"
 #include "alife/xrServer_Object_Base.h"
 #include "base/xrServer_Space.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct PhantomsRules
+{
+    shared_str section;
+    u32 fewest;
+    Fvector2 sent_within;
+    u32 attempts;
+    float aura_fade, aura_within;
+    u32 aura_after_seen, aura_after_saw;
+    void Read(const Tuning::Section& in)
+    {
+        in(section, "section");
+        in(fewest, "fewest", 0, 255);
+        in(sent_within, "sent_within", 0.f, 1000.f);
+        in(attempts, "attempts");
+        in(aura_fade, "aura_fade", 1.f);
+        in(aura_within, "aura_within");
+        in(aura_after_seen, "aura_after_seen");
+        in(aura_after_saw, "aura_after_saw");
+    }
+};
+const Tuning::Table<PhantomsRules> g_phantoms{"engine_phantoms"};
+} // namespace
 
 class PhantomAura final : public CPPEffectorCustom
 {
-    static constexpr float fade = 5000.f; // ms
-
     u32 m_turned{Device.dwTimeGlobal};
     bool m_leaves{};
 
@@ -45,7 +69,7 @@ public:
 protected:
     bool update() override
     {
-        const float share = float(Device.dwTimeGlobal - m_turned) / fade;
+        const float share = float(Device.dwTimeGlobal - m_turned) / g_phantoms->aura_fade;
         m_factor = m_leaves ? 1.f - share : std::min(share, 1.f);
         return m_factor >= 0.f;
     }
@@ -53,8 +77,8 @@ protected:
 
 void Phantoms::load(pcstr section)
 {
-    m_copy = pSettings->read_if_exists<pcstr>(section, "phantom_section", "psy_dog_phantom");
-    m_fewest = pSettings->read_if_exists<u8>(section, "Min_Phantoms_Count", 1);
+    m_copy = pSettings->read_if_exists<pcstr>(section, "phantom_section", g_phantoms->section.c_str());
+    m_fewest = pSettings->read_if_exists<u8>(section, "Min_Phantoms_Count", u8(g_phantoms->fewest));
     u8 most = 0;
     pSettings->read_if_exists(most, section, "Phantoms_Count", "Max_Phantoms_Count", true);
     m_slots.assign(most, 0);
@@ -82,7 +106,9 @@ void Phantoms::leave(Phantom& copy)
 bool Phantoms::send()
 {
     u32 node;
-    if (!body.control().path_builder().get_node_in_radius(body.ai_location().level_vertex_id(), 4, 8, 5, node))
+    const Fvector2& within = g_phantoms->sent_within;
+    if (!body.control().path_builder().get_node_in_radius(
+            body.ai_location().level_vertex_id(), within.x, within.y, g_phantoms->attempts, node))
         return false;
 
     CSE_Abstract* copy =
@@ -159,8 +185,9 @@ bool Phantoms::troubles(const CActor& actor)
             m_saw_actor = std::max(m_saw_actor, belief->e.t_observed);
     }
 
-    return (m_seen_by_actor + 2000 > time() || m_saw_actor + 10000 > time()) &&
-        body.Position().distance_to(actor.Position()) < 30.f;
+    return (m_seen_by_actor + g_phantoms->aura_after_seen > time() ||
+               m_saw_actor + g_phantoms->aura_after_saw > time()) &&
+        body.Position().distance_to(actor.Position()) < g_phantoms->aura_within;
 }
 
 void Phantoms::show_aura()

@@ -11,6 +11,7 @@
 #include "level/restricted_object.h"
 #include "base/detail_path_manager_space.h"
 #include "creature/movement_manager.h"
+#include "creature/movement_tuning.h"
 #include "object/PHMovementControl.h"
 
 class CGameObject;

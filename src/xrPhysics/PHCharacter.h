@@ -4,9 +4,11 @@
 // The body of a walking creature: the actor's and everybody else's (docs/dead-air/ENGINE_ARCHITECTURE.md, section 5).
 #pragma once
 
+#include "Bearers.h"
 #include "ContactEvents.h"
 #include "ElevatorState.h"
 #include "IPhysicsShell.h"
+#include "OnFeet.h"
 #include "PHCharacterDamage.h"
 #include "PhysicsExternalCommon.h"
 #include "Common/world/BodyFrame.h"
@@ -25,8 +27,6 @@ class World;
 struct Part;
 struct Touch;
 } // namespace Solver
-
-enum EEnvironment { peOnGround, peAtWall, peInAir };
 
 // It goes by the forces of its owner's will, of its weight and of what it stands on, in a frame of its own: "up" is the
 // frame's, and no component y is read here. Its forms are swept over what stands (Solver::Walker), and among what moves
@@ -81,7 +81,8 @@ public:
     std::optional<WayOver> FindWayOver(const Fvector& from, const Fvector& ahead, float least) const;
     void SetMas(float mass);
     float Mass() const { return m_mass; }
-    void SetApplyGravity(bool flag) { m_falls = flag; }
+    // It has its weight while nobody bears it and it holds on to no ladder.
+    void SetApplyGravity(bool flag, const void* by) { m_bearers.set(by, !flag); }
 
     // Place and motion.
     const BodyFrame& Frame() const { return m_frame; }
@@ -96,12 +97,17 @@ public:
     // its own ideas of the level, and the level is not asked. One that has been struck, that touches a free body or that
     // the actor holds off goes by the steps of the world, until its owner has asked about the blow and it stands free.
     bool TryPosition(const Fvector& pos);
+    // Whoever leads it has it there, in no step of the world: what the last one found under it bears it no more.
+    void LeadTo(const Fvector& pos);
     // Where it would get by a way; it stays where it is.
     Fvector FreeWay(const Fvector& way);
     void SetVelocity(Fvector vel);
+    // The same, and nothing it did before counts any more.
+    void StartAnew(const Fvector& vel);
     void GetVelocity(Fvector& vvel) const { vvel = m_frame.velocity; }
-    void GetSavedVelocity(Fvector& vvel) const { vvel = m_active ? m_safe_velocity : m_frame.velocity; }
-    void GetSmothedVelocity(Fvector& vvel) const { vvel = m_last_move; }
+    // Of what it does by itself, against what bears it. A creature that goes by the steps of the world is as fast as it
+    // has got on in the last of them, whatever it was given.
+    Fvector OwnVelocity() const;
     void ApplyImpulse(const Fvector& dir, float P);
     void ApplyForce(const Fvector& force);
     void ApplyForce(const Fvector& dir, float force) { ApplyForce(Fvector().mul(dir, force)); }
@@ -117,9 +123,8 @@ public:
     // A creature takes the velocity it is given, the actor jumps the way it goes.
     void Jump(const Fvector& jump_velocity);
     bool JumpState() const { return m_jumping || m_jump; }
-    // Its owner leads it by forces alone and not from place to place.
-    void SetForcedPhysicsControl(bool v) { m_forced_control = v; }
-    bool ForcedPhysicsControl() const { return m_forced_control; }
+    // Somebody bears it: its owner leads it by forces alone and not from place to place.
+    bool ForcedPhysicsControl() const { return m_bearers.any(); }
     // Holds on to what it goes over, whatever way that looks: over an edge, up a wall, along a ceiling. Its up is that of
     // the surface then, and it falls once it has had nothing to hold on to for a while.
     void SetClinging(bool v);
@@ -128,6 +133,8 @@ public:
 
     // What it stands on.
     EEnvironment CheckInvironment() const;
+    // The same as the frame knows it. One who has just lost the ground is still on it.
+    SupportKind Bearing() const;
     bool ContactWas() { return std::exchange(m_met_control, false); }
     // What bears it and moves by itself: a lift, a platform, the deck of a vehicle.
     const Fvector& SupportVelocity() const { return m_support.velocity; }
@@ -143,7 +150,8 @@ public:
     // Contacts.
     void collision_enable() { SetGhost(false); }
     void collision_disable() { SetGhost(true); }
-    void SetNonInteractive(bool v) { m_non_interactive = v; }
+    // Its owner does not act by himself: it stays where he is.
+    bool IsLed() const;
     // The bodies of one object at most.
     void PassThrough(const IPhysicsShellHolder* holder);
     // Whether it shares a place with a body, those it passes through too.
@@ -238,6 +246,7 @@ private:
     void Center() { m_center.mad(m_frame.position, m_frame.up, m_radius); }
     void Carry(const Fvector& fall); // the body the solver knows it by
     void Show(); // the place it is at, without a way there
+    void Rest(); // where it has been led to
     Fvector Borne(const Fvector& velocity) const { return Fvector().sub(velocity, m_support.velocity); }
 
     // PHCharacterContacts.cpp
@@ -265,7 +274,6 @@ private:
     Fvector Will() const; // its acceleration along what it stands on
     Fvector Weight() const;
     Fvector Limited(const Fvector& velocity) const;
-    static constexpr float steepest_way = 0.56f; // the cosine of the steepest slope it climbs
     float StepHeight() const;
     bool GroundRises(const Fvector& way) const;
     bool Slips() const;
@@ -293,7 +301,7 @@ private:
     float m_radius{}, m_trunk{}; // between the middles of the two balls
     float m_height{}; // it was created with
     std::array<float, 2> m_low_heights{};
-    float m_mass{70.f};
+    float m_mass{g_on_feet->mass};
     u16 m_material{GAMEMTL_NONE_IDX};
 
     std::unique_ptr<Solver::Walker> m_walker;
@@ -316,19 +324,17 @@ private:
     Fvector m_shown[2]{};
     float m_lag{}; // how far under itself it is shown after a climb
     bool m_active{};
-    bool m_falls{true};
+    Bearers m_bearers;
     bool m_look{}; // it does not know what it stands at
     bool m_may_sleep{}; // with the free bodies it stands at, once the solver finds them all at rest
 
     // Control.
     Fvector m_acceleration{};
     Fvector m_cam_dir{0.f, 0.f, 1.f};
-    float m_max_velocity{5.f};
-    float m_jump_up_velocity{6.f};
+    float m_max_velocity{g_on_feet->speed};
+    float m_jump_up_velocity{g_on_feet->jump};
     float m_air_control{};
     Fvector m_jump_velocity{};
-    bool m_forced_control{};
-    bool m_non_interactive{};
     Fvector m_impulse{};
     u64 m_impulse_end{u64(-1)};
     bool m_external_impulse{};
@@ -361,7 +367,7 @@ private:
     Fvector m_slow_normal{}; // none of what lets it through
 
     // Restrictors.
-    float m_restrictors[3]{0.1f, 0.1f, 0.1f};
+    float m_restrictors[3]{g_on_feet->keeps_apart, g_on_feet->keeps_apart, g_on_feet->keeps_apart};
     ERestrictionType m_restriction{rtNone}, m_new_restriction{rtNone};
     float m_object_radius{-1.f};
     bool m_actor_movable{true};

@@ -4,6 +4,7 @@
 
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
+#include "xrInterface/Views/Inventory/BagWindowLook.h"
 #include "xrInterface/Views/Inventory/UIActorMenuBargain.h"
 #include "xrInterface/Views/Inventory/UIActorMenuSearch.h"
 #include "xrInterface/Views/Items/UICellItem.h"
@@ -285,9 +286,8 @@ bool CUIActorMenu::OnMouseAction(float x, float y, EUIMessages mouse_action)
 // A long card of a thing goes before the grid under it, and a push that began in the card ends there.
 bool CUIActorMenu::ScrollAt(const Fvector2& at, const float by)
 {
-    constexpr u32 same_push = 200;
     const bool card = m_ItemInfo && m_ItemInfo->shown() != ui::ItemView::NoObject;
-    if (card && (m_ItemInfo->Scroll(by) || Device.dwTimeContinual - m_card_read_at < same_push))
+    if (card && (m_ItemInfo->Scroll(by) || Device.dwTimeContinual - m_card_read_at < g_bag_window_look->card_push))
     {
         m_card_read_at = Device.dwTimeContinual;
         return true;

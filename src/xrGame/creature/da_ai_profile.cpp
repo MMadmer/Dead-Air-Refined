@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "creature/da_ai_profile.h"
+#include "creature/da_ai_defaults.h"
 #include "creature/da_ai_social_rules.h"
 #include "creature/da_ai_npc.h"
 
@@ -10,6 +11,7 @@
 #include "base/ai_space.h"
 #include "alife/alife_simulator.h"
 #include "alife/alife_object_registry.h"
+#include "alife/life_view.h"
 #include "base/factions.h"
 #include "item/CustomOutfit.h"
 #include "object/EntityCondition.h"
@@ -20,7 +22,9 @@
 #include "item/Weapon.h"
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 
+#include <array>
 #include <cmath>
+#include <tuple>
 #include "alife/alife_simulator_base.h"
 #include "level/da_ai.h"
 #include "object/entity_alive.h"
@@ -48,18 +52,22 @@ static_assert(std::size(weapon_class_names) == size_t(WeaponClass::count));
 static_assert(std::size(armour_class_names) == size_t(ArmourClass::count));
 static_assert(std::size(role_names) == size_t(Role::count));
 
-// Compiled-in bands (the plan's values); [ai_weapon_classes] overrides them.
-constexpr WeaponBand compiled_weapon_bands[size_t(WeaponClass::count)]{
-    {0.f, 0.f, 0.f}, // none
-    {25.f, 40.f, 0.f}, // pistol
-    {60.f, 100.f, 0.f}, // smg
-    {20.f, 35.f, 0.f}, // shotgun
-    {200.f, 300.f, 10.f}, // rifle_old
-    {200.f, 300.f, 0.f}, // rifle
-    {400.f, 500.f, 10.f}, // mg
-    {600.f, 800.f, 30.f}, // dmr
-    {200.f, 300.f, 30.f}, // launcher
+// What [ai_weapon_classes] says overrides these.
+struct WeaponBands
+{
+    WeaponBand of[size_t(WeaponClass::count)];
+
+    void Read(const Tuning::Section& in)
+    {
+        for (size_t index = 1; index < size_t(WeaponClass::count); ++index)
+        {
+            std::array<float, 3> band{};
+            in(band, weapon_class_names[index]);
+            of[index] = {band[0], band[1], band[2]};
+        }
+    }
 };
+const Tuning::Table<WeaponBands> g_default_bands{"engine_npc_weapon_bands"};
 
 // [ai_weapon_class_rules]. Without the section every firearm is a rifle: the names of slots and ammo families are
 // data, never code.
@@ -70,12 +78,42 @@ struct ClassRules
     xr_vector<shared_str> launcher_ammo;
     xr_vector<shared_str> shotgun_ammo;
     xr_vector<shared_str> smg_ammo;
-    u32 mg_mag{45};
-    float dmr_zoom{4.f};
-    u32 dmr_max_mag{20}; // 0 = any magazine
-    float scoped_range_mult{1.33f};
-    float slug_engage_max{60.f};
+    u32 mg_mag{};
+    float dmr_zoom{};
+    u32 dmr_max_mag{}; // 0 = any magazine
+    float scoped_range_mult{};
+    float slug_engage_max{};
+
+    void Read(const Tuning::Section& in)
+    {
+        in(mg_mag, "mg_mag");
+        in(dmr_zoom, "dmr_zoom");
+        in(dmr_max_mag, "dmr_max_mag");
+        in(scoped_range_mult, "scoped_range_mult");
+        in(slug_engage_max, "slug_engage_max");
+    }
 };
+const Tuning::Table<ClassRules> g_default_rules{"engine_npc_weapon_rules"};
+
+// The fire-wound protection an armour class begins at: light, heavy, exo.
+struct ArmourThresholds
+{
+    float from[size_t(ArmourClass::count) - 1];
+
+    void Read(const Tuning::Section& in)
+    {
+        for (size_t index = 0; index < std::size(from); ++index)
+            in(from[index], armour_class_names[index + 1]);
+    }
+};
+const Tuning::Table<ArmourThresholds> g_default_armour{"engine_npc_armour"};
+
+struct UnknownRank
+{
+    u32 band;
+    void Read(const Tuning::Section& in) { in(band, "band", 1, 4); }
+};
+const Tuning::Table<UnknownRank> g_unknown_rank{"engine_npc_unknown_rank"};
 
 // What the rules decide for a weapon section; the scope rule still depends on the carried item.
 struct SectionClass
@@ -114,7 +152,7 @@ struct Chain
 
 WeaponBand g_weapon_bands[size_t(WeaponClass::count)];
 ClassRules g_rules;
-float g_armour_thresholds[3]{.15f, .35f, .55f}; // light, heavy, exo
+ArmourThresholds g_armour;
 bool g_config_loaded{};
 
 // Level caches: NpcState keeps pointers into g_profiles (node map, stable addresses).
@@ -127,15 +165,6 @@ xr_flat_hash_map<shared_str, u8> g_outfit_armour; // override, or count when non
 xr_flat_hash_map<shared_str, u8> g_visual_armour; // ArmourClass, or count when no override matches
 // Session: one log line per community without a profile section.
 xr_flat_hash_map<shared_str, bool> g_logged_communities;
-
-Profile make_default_profile()
-{
-    Profile result;
-    result.section = default_section;
-    result.chain[0] = default_section;
-    result.chain_size = 1;
-    return result;
-}
 
 void ensure_config()
 {
@@ -360,9 +389,31 @@ u32 parse_roles(pcstr text, pcstr section)
     return result ? result : 1u << u32(Role::opportunist);
 }
 
+// What a profile is where no section of its chain says it.
+struct DefaultProfile : Profile
+{
+    void Read(const Tuning::Section& in)
+    {
+        section = chain[0] = default_section;
+        chain_size = 1;
+
+        xr_string text;
+        for_each_key(*this, [&](pcstr key, auto& value) {
+            in(text, key);
+            if (!parse_value(text.c_str(), value))
+                Msg("! [ai] [%s]: bad value '%s' of %s", in.name().c_str(), text.c_str(), key);
+        });
+        peek = cover;
+        aggr_winning = aggr;
+        in(text, "roles");
+        roles = parse_roles(text.c_str(), in.name().c_str());
+    }
+};
+const Tuning::Table<DefaultProfile> g_default_profile{"engine_npc_profile"};
+
 Profile build_profile(const Chain& chain, float rank_scale)
 {
-    Profile result;
+    Profile result = *g_default_profile;
     result.section = chain.size ? chain.names[0] : shared_str(default_section);
     result.chain_size = chain.size;
     std::copy(std::begin(chain.names), std::begin(chain.names) + chain.size, std::begin(result.chain));
@@ -631,7 +682,7 @@ bool armour_by_name(pcstr name, ArmourClass& result) { return name && parse_enum
 ArmourClass armour_by_protection(float protection)
 {
     u8 result = 0;
-    while (result < 3 && protection >= g_armour_thresholds[result])
+    while (result < std::size(g_armour.from) && protection >= g_armour.from[result])
         ++result;
     return ArmourClass(result);
 }
@@ -645,11 +696,7 @@ u8 armour_override(pcstr text)
 }
 } // namespace
 
-const Profile& default_profile()
-{
-    static const Profile profile = make_default_profile();
-    return profile;
-}
+const Profile& default_profile() { return *g_default_profile; }
 
 const Profile& profile(const CAI_Stalker& npc)
 {
@@ -732,14 +779,40 @@ void invalidate_profile(CAI_Stalker& npc)
         state->community = -1;
 }
 
+u8 unknown_band() { return u8(g_unknown_rank->band); }
+
 u8 band_of_rank(int rank)
 {
-    constexpr u8 unknown_band = 2;
     const shared_str name = rank_name(rank);
     if (!name.size() || !pSettings->line_exist("ai_rank_bands", name))
-        return unknown_band;
+        return unknown_band();
     const int band = pSettings->r_s32("ai_rank_bands", name.c_str());
-    return band >= 1 && band <= 4 ? u8(band) : unknown_band;
+    return band >= 1 && band <= 4 ? u8(band) : unknown_band();
+}
+
+LeaderChoice::LeaderChoice(const u16 squad) : m_named(LifeView::Leader(squad)) {}
+
+void LeaderChoice::Consider(const u16 id, const int rank)
+{
+    const u8 band = band_of_rank(rank);
+    if (m_id != u16(-1) &&
+        std::tuple(m_id == m_named, m_band, m_rank, id) >= std::tuple(id == m_named, band, rank, m_id))
+        return;
+    m_id = id;
+    m_band = band;
+    m_rank = rank;
+}
+
+u16 leader_of(const CSE_ALifeOnlineOfflineGroup& squad)
+{
+    LeaderChoice best(squad.ID);
+    for (const auto& [id, member] : squad.squad_members())
+    {
+        const auto* trader = smart_cast<const CSE_ALifeTraderAbstract*>(member);
+        if (trader && member->g_Alive())
+            best.Consider(id, trader->m_rank);
+    }
+    return best.Id();
 }
 
 u32 section_crc(const CAI_Stalker& npc)
@@ -844,7 +917,7 @@ ArmourClass armour_class(const CEntityAlive& who)
 
 void load_profile_config()
 {
-    std::copy(std::begin(compiled_weapon_bands), std::end(compiled_weapon_bands), std::begin(g_weapon_bands));
+    std::copy(std::begin(g_default_bands->of), std::end(g_default_bands->of), std::begin(g_weapon_bands));
     constexpr pcstr classes = "ai_weapon_classes";
     for (size_t index = 1; index < size_t(WeaponClass::count); ++index)
     {
@@ -864,7 +937,7 @@ void load_profile_config()
     }
 
     constexpr pcstr rules = "ai_weapon_class_rules";
-    g_rules = {};
+    g_rules = *g_default_rules;
     for (const shared_str& slot : read_list(rules, "pistol_slots"))
         g_rules.pistol_slots.push_back(atoi(slot.c_str()));
     g_rules.none_ammo = read_list(rules, "none_ammo");
@@ -879,10 +952,11 @@ void load_profile_config()
     g_rules.slug_engage_max = READ_IF_EXISTS(pSettings, r_float, rules, "slug_engage_max", g_rules.slug_engage_max);
 
     constexpr pcstr armour = "ai_armour_classes";
-    for (size_t index = 1; index < size_t(ArmourClass::count); ++index)
+    g_armour = *g_default_armour;
+    for (size_t index = 0; index < std::size(g_armour.from); ++index)
     {
-        g_armour_thresholds[index - 1] =
-            READ_IF_EXISTS(pSettings, r_float, armour, armour_class_names[index], g_armour_thresholds[index - 1]);
+        g_armour.from[index] =
+            READ_IF_EXISTS(pSettings, r_float, armour, armour_class_names[index + 1], g_armour.from[index]);
     }
 
     g_section_classes.clear();
@@ -924,8 +998,8 @@ struct Record
 // Session registry (2.11): every NPC rolled this session or restored from AIT1, online or offline.
 xr_flat_hash_map<u16, Record> g_table;
 
-// Whether the NPC is the AI leader of its sim squad at this moment (C22): the highest band alive over every member,
-// online or offline, so the answer does not depend on the order in which members come online.
+// Whether the NPC is the leader of its whole sim squad at this moment, so that the answer does not depend on the order in
+// which members come online.
 bool leads_squad(const CAI_Stalker& npc)
 {
     const auto* monster = smart_cast<const CSE_ALifeMonsterAbstract*>(server_object(npc.ID()));
@@ -935,24 +1009,8 @@ bool leads_squad(const CAI_Stalker& npc)
     if (!group)
         return true;
 
-    u16 best = u16(-1);
-    u8 best_band = 0;
-    int best_rank = 0;
-    for (const auto& [id, member] : group->squad_members())
-    {
-        const auto* trader = smart_cast<const CSE_ALifeTraderAbstract*>(member);
-        if (!trader || !member->g_Alive())
-            continue;
-        const u8 band = band_of_rank(trader->m_rank);
-        if (best == u16(-1) || band > best_band || (band == best_band && trader->m_rank > best_rank) ||
-            (band == best_band && trader->m_rank == best_rank && id < best))
-        {
-            best = id;
-            best_band = band;
-            best_rank = trader->m_rank;
-        }
-    }
-    return best == u16(-1) || best == npc.ID();
+    const u16 leader = leader_of(*group);
+    return leader == u16(-1) || leader == npc.ID();
 }
 
 bool object_matches(u16 id, u32 crc)

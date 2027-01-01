@@ -231,6 +231,7 @@ constexpr const char* scripts_part = R"lua(
         if lives[id] ~= false then return lives[id] or {class = "free"} end
     end}}
     function get_object_squad(npc) return squads[npc:id()] end
+    game_relations = {ENEMIES = -1000}
     xr_conditions = {bar_arena_actor_fight = function() return arena end}
     local tasks = {task_info = {}}
     task_manager = {get_task_manager = function() return tasks end}
@@ -425,9 +426,11 @@ struct World
         lua_setglobal(state, "check");
 
         const std::string gamedata = GRIZZLY_TESTS_FOLDER "/../../packaging/dead-air-x64/compatibility/gamedata/";
-        const std::string settings = run(
-            "local file = assert(io.open((...), 'rb')) local text = file:read('*a') file:close() return text",
-            {gamedata + "configs/dead_air_x64_ai.ltx"});
+        std::string settings;
+        for (const char* const shipped : {"configs/dead_air_x64_ai.ltx", "configs/engine/drawn_weapon.ltx"})
+            settings += run(
+                "local file = assert(io.open((...), 'rb')) local text = file:read('*a') file:close() return text .. '\\n'",
+                {gamedata + shipped});
         const std::vector<std::string> given{settings, gamedata + "scripts/dead_air_x64_ai_social.script"};
         run(engine_part, given);
         run(scripts_part, given);

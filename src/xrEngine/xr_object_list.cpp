@@ -2,6 +2,7 @@
 #include "IGame_Level.h"
 #include "IGame_Persistent.h"
 
+#include "ObjectTurns.h"
 #include "xrSheduler.h"
 #include "xr_object_list.h"
 
@@ -21,11 +22,11 @@ void CObjectList::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("- crow:       %d", stats.Crows);
     font.OutNext("- active:     %d", stats.Active);
     font.OutNext("- total:      %d", stats.Total);
-    if (alert && stats.Update.result > 3.0f)
-        alert->Print(font, "UpdateCL  > 3ms:  %3.1f", stats.Update.result);
+    if (alert && stats.Update.result > g_statistics->alert_over)
+        alert->Print(font, "UpdateCL  > %gms:  %3.1f", g_statistics->alert_over, stats.Update.result);
 }
 
-CObjectList::CObjectList()
+CObjectList::CObjectList() : m_destroy_share(g_object_turns->destroying)
 {
     statsFrame = u32(-1);
 }

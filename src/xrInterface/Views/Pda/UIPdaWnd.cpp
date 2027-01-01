@@ -1,6 +1,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Pda/UIPdaWnd.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Model/Pda.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
@@ -27,12 +28,18 @@
 #include "xrUICore/XML/xrUIXmlParser.h"
 
 #include <algorithm>
-#include <array>
 
 namespace
 {
 constexpr pcstr pda_layout_file = "pda.xml";
 constexpr pcstr module_section = "eptModule";
+
+struct PdaGlassData
+{
+    float width;
+    void Read(const Tuning::Section& in) { in(width, "width", EPS); }
+};
+const Tuning::Table<PdaGlassData> g_pda_glass{"engine_pda_glass"};
 
 // The tabs of Shadow of Chernobyl have numbers for names.
 constexpr std::pair<pcstr, pcstr> sections_by_number[]{
@@ -100,20 +107,10 @@ void CUIPdaWnd::LayFor(const bool on_device)
         return;
     }
     m_opened = true;
-    // The filters of the map are the player's and stay as he left them.
-    const CUITaskWnd* const old = pUITaskWnd;
-    const std::array filters{!old || old->IsTreasuresEnabled(), !old || old->IsQuestNpcsEnabled(),
-        !old || old->IsSecondaryTasksEnabled(), !old || old->IsPrimaryObjectsEnabled()};
     Clear();
     m_narrow = on_device;
     ui::pda().canvas_changed();
     Build();
-    if (!pUITaskWnd)
-        return;
-    pUITaskWnd->TreasuresEnabled(filters[0]);
-    pUITaskWnd->QuestNpcsEnabled(filters[1]);
-    pUITaskWnd->SecondaryTasksEnabled(filters[2]);
-    pUITaskWnd->PrimaryObjectsEnabled(filters[3]);
 }
 
 void CUIPdaWnd::Build()
@@ -285,8 +282,7 @@ void CUIPdaWnd::InitModulePage(CUIXml& xml)
     if (m_noise && !m_layout->KeepNoise())
         m_noise->Show(false);
     // Its canvas is laid over the glass per axis, and those of the glass were always these.
-    constexpr float glass_width = 1.52f;
-    if (const float wide = screen.height() * glass_width * UICore::get_current_kx(); screen.width() > wide)
+    if (const float wide = screen.height() * g_pda_glass->width * UICore::get_current_kx(); screen.width() > wide)
         screen.grow((wide - screen.width()) * 0.5f, 0.f);
     m_layout->Build(*m_glass, screen);
 }

@@ -8,6 +8,36 @@ namespace life::journal
 {
 namespace
 {
+// configs\engine\life_world.ltx
+struct Offers
+{
+    u32 full, lair_half, lair_near, lair_heard, escort_way;
+    s32 goods_met;
+    Ivector2 goods_loads;
+    Time goods_waits, lair_waits, missing_known, missing_waits, murderer_known, murderer_waits, escort_waits;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(full, "full", 0, 1000);
+        in(goods_met, "goods_met", 0);
+        in(goods_loads, "goods_loads", 1, 65535);
+        read_time(in, goods_waits, "goods_waits", day);
+        in(lair_half, "lair_half", 1);
+        in(lair_near, "lair_near");
+        in(lair_heard, "lair_heard");
+        read_time(in, lair_waits, "lair_waits", day);
+        read_time(in, missing_known, "missing_known", day);
+        read_time(in, missing_waits, "missing_waits", day);
+        read_time(in, murderer_known, "murderer_known", day);
+        read_time(in, murderer_waits, "murderer_waits", day);
+        in(escort_way, "escort_way");
+        read_time(in, escort_waits, "escort_waits", day);
+    }
+};
+const Tuning::Table<Offers> g_offers{"engine_life_offers"};
+
+[[nodiscard]] size_t kept_when_full() { return size_t(part(Limits::entries, g_offers->full)); }
+
 [[nodiscard]] const JournalMeasures& measures(const Life& life) { return life.r.measures.journal; }
 
 // ---- who was there --------------------------------------------------------------------------------------------------
@@ -127,7 +157,7 @@ void forget_the_lightest(Life& life)
 {
     xr_vector<Entry>& all = life.s.journal;
     const size_t old = old_ones(life);
-    const size_t too_many = std::min(old, all.size() - std::min<size_t>(all.size(), Limits::entries * 7 / 8));
+    const size_t too_many = std::min(old, all.size() - std::min<size_t>(all.size(), kept_when_full()));
     if (!too_many)
         return;
     xr_vector<std::pair<u8, u32>> order;
@@ -266,7 +296,7 @@ bool holds(const Life& life, const Offer& offer, const u32 store)
     {
     case OfferKind::Goods:
         return offer.place == base.place && offer.good < life.r.goods.size() &&
-            base.days[offer.good] < part(intended(life, offer.good), 750);
+            base.days[offer.good] < part(intended(life, offer.good), g_offers->goods_met);
     case OfferKind::Nest:
         // (They may be out hunting: it is theirs all the same.)
         return std::ranges::any_of(s.companies, [&](const Company& pack) {
@@ -353,8 +383,10 @@ bool lacks_goods(Life& life, const Asked& asked)
     // One man brings as many loads as a man can carry; the rest comes with a caravan.
     const s64 a_day = std::max<s64>(s64(residents) * life.r.goods[scarcest].a_day, whole);
     const s64 lacking = s64(life.r.goods[scarcest].meant_days) * (whole - least) / whole * a_day / whole / whole;
+    const Ivector2& loads = g_offers->goods_loads;
     add(life, {.kind = OfferKind::Goods, .good = u8(scarcest), .giver = s.people[asked.keeper].serial,
-        .place = asked.base, .amount = u16(std::clamp<s64>(lacking, 1, 10)), .until = s.now + 5 * day});
+        .place = asked.base, .amount = u16(std::clamp<s64>(lacking, loads.x, loads.y)),
+        .until = s.now + g_offers->goods_waits});
     return true;
 }
 
@@ -376,8 +408,9 @@ bool fears_a_nest(Life& life, const Asked& asked)
             const Entry* const entry = number ? s.entry(number) : nullptr;
             return entry && entry->place == i;
         });
-        const u64 danger = u64(s.places[i].beasts) * 1000000 / (500 + way);
-        if (way > (heard ? 3000u : 1500u) || danger <= most || place.vertex >= s.first_at.size())
+        const u64 danger = u64(s.places[i].beasts) * 1000000 / (g_offers->lair_half + way);
+        if (way > (heard ? g_offers->lair_heard : g_offers->lair_near) || danger <= most ||
+            place.vertex >= s.first_at.size())
             continue;
         u8 there = none8;
         for (Index c = s.first_at[place.vertex]; c < s.companies.size() && there == none8; c = s.companies[c].beside)
@@ -389,7 +422,7 @@ bool fears_a_nest(Life& life, const Asked& asked)
     if (worst == none)
         return false;
     add(life, {.kind = OfferKind::Nest, .giver = s.people[asked.keeper].serial, .place = worst,
-        .amount = s.places[worst].beasts, .about = family, .until = s.now + 7 * day});
+        .amount = s.places[worst].beasts, .about = family, .until = s.now + g_offers->lair_waits});
     return true;
 }
 
@@ -418,10 +451,10 @@ bool misses_people(Life& life, const Asked& asked)
     {
         const Entry* const entry = number ? s.entry(number) : nullptr;
         if (!entry || entry->kind != EntryKind::Missing || !(entry->flags & EntryFlags::Company) ||
-            since(s.now, entry->time) > 4 * day)
+            since(s.now, entry->time) > g_offers->missing_known)
             continue;
         Offer offer{.kind = OfferKind::Missing, .place = entry->place, .about = entry->about};
-        offer.until = entry->time + 6 * day;
+        offer.until = entry->time + g_offers->missing_waits;
         if (!holds(life, offer, asked.store))
             continue;
         xr_vector<Serial> members;
@@ -477,7 +510,7 @@ bool knows_a_killer(Life& life, const Asked& asked)
     {
         const Entry* const entry = number ? s.entry(number) : nullptr;
         if (!entry || entry->kind != EntryKind::Killed || entry->cause != Cause::Person ||
-            since(s.now, entry->time) > 6 * day)
+            since(s.now, entry->time) > g_offers->murderer_known)
             continue;
         const Index killer = s.person(entry->whom);
         if (killer == none || s.people[killer].freedom > Freedom::Household || s.people[killer].marks & Marks::OnDuty ||
@@ -487,7 +520,7 @@ bool knows_a_killer(Life& life, const Asked& asked)
         if (giver == none || giver == killer)
             continue;
         add(life, {.kind = OfferKind::Killer, .giver = s.people[giver].serial, .place = entry->place,
-            .about = entry->whom, .until = entry->time + 10 * day});
+            .about = entry->whom, .until = entry->time + g_offers->murderer_waits});
         return true;
     }
     return false;
@@ -505,10 +538,11 @@ bool awaits_a_caravan(Life& life, const Asked& asked)
             company.came_from >= life.m.places.size())
             continue;
         const u32 way = life.m.metres(company.came_from, asked.base);
-        if (way == ~0u || way < 800)
+        if (way == ~0u || way < g_offers->escort_way)
             continue;
         add(life, {.kind = OfferKind::Escort, .good = u8(company.loads >> 24), .giver = s.people[asked.keeper].serial,
-            .place = company.came_from, .amount = company.count, .about = company.key, .until = s.now + 2 * day});
+            .place = company.came_from, .amount = company.count, .about = company.key,
+            .until = s.now + g_offers->escort_waits});
         return true;
     }
     return false;
@@ -525,7 +559,7 @@ u32 write(Life& life, const Line& line)
     if (s.journal.size() >= Limits::entries)
     {
         clear(life);
-        if (s.journal.size() >= Limits::entries * 7 / 8)
+        if (s.journal.size() >= kept_when_full())
             forget_the_lightest(life);
     }
 
@@ -676,9 +710,10 @@ void offered(Life& life, const fact::Offered& fact)
         return;
     const bool dear = offer.kind == OfferKind::Missing || offer.kind == OfferKind::Killer ||
         offer.kind == OfferKind::Captive;
-    people::tie(life, giver, the_player, TieKind::Friend, dear ? 30 : 15);
+    people::tie(life, giver, the_player, TieKind::Friend, dear ? g_ties->task_done_dear : g_ties->task_done);
     const Index company = s.people[giver].company;
-    write(life, {.kind = EntryKind::Helped, .cause = Cause::Player, .weight = u8(dear ? 60 : 40),
+    write(life, {.kind = EntryKind::Helped, .cause = Cause::Player,
+        .weight = dear ? g_weights->task_done_dear : g_weights->task_done,
         .place = company == none ? s.people[giver].home : s.companies[company].place,
         .vertex = company == none ? none : s.companies[company].vertex, .who = the_player, .whom = offer.giver});
 }
@@ -708,8 +743,8 @@ void pursue(Life& life, const Index company, const Serial whom)
     s.pursuits.push_back({key, whom, s.now + measures(life).pursued});
     life.at(s.now + measures(life).pursued, EventKind::Threat, key);
     const Index leader = companies::leader(s, s.companies[company]);
-    write(life, {.kind = EntryKind::Threat, .cause = whom == the_player ? Cause::Player : Cause::Person, .weight = 40,
-        .place = s.companies[company].place, .vertex = s.companies[company].vertex,
+    write(life, {.kind = EntryKind::Threat, .cause = whom == the_player ? Cause::Player : Cause::Person,
+        .weight = g_weights->threat, .place = s.companies[company].place, .vertex = s.companies[company].vertex,
         .who = leader == none ? nobody : s.people[leader].serial, .whom = whom, .about = key,
         .flags = EntryFlags::Company});
 }

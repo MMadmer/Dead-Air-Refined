@@ -1,6 +1,22 @@
 #include "pch.hpp"
 #include "ui_arrow.h"
 #include "XML/UIXmlInitBase.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct GaugeNeedle
+{
+    float over, pace;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(over, "over");
+        in(pace, "pace");
+    }
+};
+const Tuning::Table<GaugeNeedle> g_needle{"engine_gauge_needle"};
+} // namespace
 
 UI_Arrow::UI_Arrow() : CUIStatic("UI_Arrow")
 {
@@ -37,14 +53,13 @@ void UI_Arrow::SetNewValue(float new_value)
     clamp(new_value, 0.0f, 1.0f);
     if (fsimilar(m_pos, m_temp_pos))
     {
-        m_temp_pos = m_pos + 1.05f * (new_value - m_pos);
+        m_temp_pos = m_pos + g_needle->over * (new_value - m_pos);
         clamp(m_temp_pos, 0.0f, 1.0f);
     }
     else
     {
         float dif = m_temp_pos - m_pos;
-        constexpr float pace = 2.f; // the original game moved it twice a frame
-        float val = m_ang_velocity * pace * Device.fTimeDelta;
+        float val = m_ang_velocity * g_needle->pace * Device.fTimeDelta;
 
         val = _min(_abs(val), _abs(dif));
         val *= (dif > 0.0f) ? +1.0f : -1.0f;

@@ -28,8 +28,9 @@ HS_CONSTANT_DATA_OUTPUT PatchConstantsHS(
 	
 //Discard back facing patches
 #	ifndef TESS_HM
-	bool doDiscard = (N[0].z>0.1) && (N[1].z>0.1) && (N[2].z>0.1) 
-			&& (Output.patch.f3N110.z>0.1) && (Output.patch.f3N011.z>0.1) && (Output.patch.f3N101.z>0.1)
+	bool doDiscard = TurnedAway(P[0], N[0]) && TurnedAway(P[1], N[1]) && TurnedAway(P[2], N[2])
+			&& TurnedAway(P[0] + P[1], Output.patch.f3N110) && TurnedAway(P[1] + P[2], Output.patch.f3N011)
+			&& TurnedAway(P[2] + P[0], Output.patch.f3N101)
 			&& (P[0].z>5) && (P[1].z>5) && (P[2].z>5);
 			
 	if (doDiscard)

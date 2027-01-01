@@ -35,6 +35,7 @@
 #include "base/sight_manager_space.h"
 #include "creature/stalker_base_action.h"
 #include "creature/stalker_movement_manager_base.h"
+#include "creature/stalker_data.h"
 
 using namespace StalkerDecisionSpace;
 
@@ -105,7 +106,7 @@ void CStalkerActionDangerGrenadeTakeCover::execute()
     if (!object().movement().path_completed())
     {
         object().movement().set_body_state(eBodyStateStand);
-        if (object().movement().distance_to_destination_greater(2.f))
+        if (object().movement().distance_to_destination_greater(g_stalker_danger->sprints_over))
         {
             object().movement().set_mental_state(temp);
             object().sight().setup(CSightAction(SightManager::eSightTypePathDirection, true, true));
@@ -204,7 +205,7 @@ void CStalkerActionDangerGrenadeTakeCoverAfterExplosion::execute()
     {
         object().movement().set_body_state(eBodyStateStand);
         object().movement().set_movement_type(eMovementTypeRun);
-        if (!m_direction_sight || !object().movement().distance_to_destination_greater(2.f))
+        if (!m_direction_sight || !object().movement().distance_to_destination_greater(g_stalker_danger->sprints_over))
             object().sight().setup(CSightAction(SightManager::eSightTypeCover, true, true));
         else
             object().sight().setup(CSightAction(SightManager::eSightTypePathDirection, true, true));
@@ -226,7 +227,7 @@ CStalkerActionDangerGrenadeLookAround::CStalkerActionDangerGrenadeLookAround(CAI
 
 void CStalkerActionDangerGrenadeLookAround::initialize()
 {
-    set_inertia_time(15000);
+    set_inertia_time(g_stalker_danger->stays_after);
 
     inherited::initialize();
 

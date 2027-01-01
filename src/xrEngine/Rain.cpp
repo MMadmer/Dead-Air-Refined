@@ -84,8 +84,8 @@ bool CEffect_Rain::RayPickThrough(const Fvector& s, const Fvector& d, float& ran
     IGameObject* E = ignore;
     Fvector from = s;
     float left = range, gone = 0.f;
-    // A crown is one hull and a copse is several; past this many the column counts as open.
-    for (int pass = 0; pass < 4; ++pass)
+    // A crown is one hull and a copse is several; past so many the column counts as open.
+    for (u32 pass = 0; pass < da_rain::g_rain->crowns; ++pass)
     {
         collide::rq_result RQ;
         if (!g_pWorld->ObjectSpace.RayPick(from, d, left, tgt, RQ, E))
@@ -107,7 +107,7 @@ bool CEffect_Rain::RayPickThrough(const Fvector& s, const Fvector& d, float& ran
             if (da_rain_passes(material))
             {
                 // Carry on from just past the face the water does not land on.
-                const float step = RQ.range + 0.05f;
+                const float step = RQ.range + da_rain::g_rain->crown_step;
                 gone += step;
                 left -= step;
                 if (left <= 0.f)
@@ -137,17 +137,18 @@ void CEffect_Rain::CoverTick(float dt)
     if (!g_pWorld)
         return;
 
+    const da_rain::Rain& law = *da_rain::g_rain;
     const env::WindFrame& air = env::frame().wind;
-    const float wind_ms = air.SpeedMs() * (0.55f + 0.45f * air.gust);
-    float slant = atanf(wind_ms / da_rain::fall_ms);
-    clamp(slant, 0.f, da_rain::cover_slant);
+    const float wind_ms = air.SpeedMs() * (law.cover_wind.x + law.cover_wind.y * air.gust);
+    float slant = atanf(wind_ms / law.fall_ms);
+    clamp(slant, 0.f, deg2rad(law.cover_slant));
     const float sl = _sin(slant), cl = _cos(slant);
     // The fall axis reversed: where the drops come FROM, leaned less than the drops are.
     Fvector sky;
     sky.set(-_sin(air.dir) * sl, cl, -_cos(air.dir) * sl);
 
     Fvector start = Device.vCameraPosition;
-    start.y += 0.2f;
+    start.y += law.cover_above;
 
     const u32 idx = cover_ray % da_rain::cover_rays;
     Fvector dir = sky;
@@ -162,12 +163,12 @@ void CEffect_Rain::CoverTick(float dt)
         off.set(0.f, 0.f, 0.f);
         off.mad(a, _cos(ang));
         off.mad(b, _sin(ang));
-        dir.mad(sky, off, da_rain::cover_spread);
+        dir.mad(sky, off, law.cover_spread);
         dir.normalize_safe(sky);
     }
 
     // Foliage is no roof: the ray goes on through it.
-    float reach = da_rain::cover_range;
+    float reach = law.cover_range;
     Fvector n;
     s32 mtl = -1;
     const bool blocked = RayPickThrough(start, dir, reach, collide::rqtStatic, n, mtl, g_pWorld->CurrentViewEntity());
@@ -178,11 +179,11 @@ void CEffect_Rain::CoverTick(float dt)
     cover_heading = air.dir;
     cover_ray++;
 
-    // The axis itself counts double - that is the direction the water actually arrives from.
-    float open = cover_open[0] ? 2.f : 0.f;
+    // The axis itself counts for more: that is the direction the water actually arrives from.
+    float open = cover_open[0] ? law.cover_axis : 0.f;
     for (int i = 1; i < da_rain::cover_rays; ++i)
         open += cover_open[i] ? 1.f : 0.f;
-    const float target = open / float(da_rain::cover_rays + 1);
+    const float target = open / (float(da_rain::cover_rays - 1) + law.cover_axis);
 
     float t = dt;
     clamp(t, 0.001f, 1.0f);
@@ -237,7 +238,7 @@ void CEffect_Rain::OnFrame()
 
     // The rain at the head, for what the rain physically wets. Not gated on the sound: a rain
     // that is not heard must not leave the visor dry.
-    rain_exposure = clampr(factor * cover_factor * (liquid + da_rain::flake_visor_share * (1.f - liquid)), 0.f, 1.f);
+    rain_exposure = clampr(factor * cover_factor * (liquid + da_rain::g_rain->flake_visor_share * (1.f - liquid)), 0.f, 1.f);
 
     if (m_sound.plays())
         m_sound.update(clampr(factor * liquid, 0.f, 1.f));
@@ -254,5 +255,5 @@ float da_rain_drift()
 {
     if (!g_pGamePersistent || !da_climate_outdoors() || env::services().weather.EffectRules())
         return 0.f;
-    return da_rain::drift_density * clampr(da_climate_state().drift, 0.f, 1.f);
+    return da_rain::g_rain->drift_density * clampr(da_climate_state().drift, 0.f, 1.f);
 }

@@ -12,10 +12,21 @@
 //     }
 #pragma once
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 
 namespace combat
 {
+// configs\engine\weapons.ltx.
+struct LateShots
+{
+    float most; // seconds
+
+    void Read(const Tuning::Section& in) { in(most, "most"); }
+};
+inline const Tuning::Table<LateShots> g_late_shots{"engine_weapon_late_shots"};
+
 class FireClock
 {
     // Seconds until the next shot may leave, below zero once it is late.
@@ -23,14 +34,12 @@ class FireClock
     bool m_firing{};
 
 public:
-    // Of a long frame no more than this is made up for: a hitch does not empty the magazine.
-    static constexpr float max_backlog = 0.1f;
-
     // A frame of `dt` seconds has passed. The time is owed to a weapon that was firing at both ends of the frame; one
-    // whose trigger went down within it fires now at the earliest.
+    // whose trigger went down within it fires now at the earliest. Of a long frame only so much is made up for: a hitch
+    // does not empty the magazine.
     void advance(float dt, bool firing)
     {
-        m_left = std::max(m_left - dt, firing && m_firing ? -max_backlog : 0.f);
+        m_left = std::max(m_left - dt, firing && m_firing ? -g_late_shots->most : 0.f);
         m_firing = firing;
     }
 

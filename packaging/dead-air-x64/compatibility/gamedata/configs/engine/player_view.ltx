@@ -1,0 +1,92 @@
+; The view of the player: how wide it is, where the eye is and what sways it.
+
+[engine_player_view]
+without_health = 0.7          ; of its width, for the last of his health; the whole of it in full health
+fov_limits = 5, 179           ; degrees
+scope_fov = 75                ; degrees: what a scope with a picture of its own magnifies, in place of the setting
+around = 0.25                 ; metres more than the eye itself needs are looked at around it
+
+; The sections of his cameras.
+[engine_player_cameras]
+first_eye = actor_firsteye_cam ; from his eyes
+look_at = actor_look_cam      ; from behind him
+look_at_near = actor_look_cam_psp ; in place of it with -psp
+free_look = actor_free_cam    ; round him
+fixed_look = actor_look_cam   ; at him from one place
+
+; The eye over the body.
+[engine_player_eye]
+lowest_middle = 0.5           ; metres over the ground at least: from there the eye looks for the way to its place
+lean_steps = 4                ; in so many parts of a lean the room for it is looked for
+upright_short = 0.05          ; radians from straight up and down a script turns the view at most
+height_follows = 4            ; sixtieths of the difference in height that go in a frame, at 60 frames a second
+step_speed = 1.5              ; m/s the eye goes up on a step
+step_behind = 0.2             ; metres it is behind the body at most
+ladder_look = 1               ; radians he may look away from a ladder, either way
+ladder_turn_left = 0.833333333 ; of the turn to a ladder is left after a frame, at 60 frames a second
+ladder_turned = 0.05          ; radians from it he has turned to it
+
+; The view turns to a point a script shows him (actor_look_at_point).
+[engine_player_pointed_view]
+turn_speed = 1, 3.14159265    ; radians a second: as it gets there, and from half a turn away
+
+; Who leans, and how his body is turned by his way.
+[engine_player_lean]
+angle = 45                    ; degrees
+speed = 360                   ; degrees a second for each metre of the height of his eye
+slows_from = 90               ; degrees from the end
+way_speed = 720               ; degrees a second the body turns to a way aside
+steep_ladder = 0.707106781    ; a ladder that faces up more than this, of 1, does not turn him
+
+; The start the view gives with a step.
+[engine_player_step_shake]
+sprint = camera_effects\actor_move\sprint.anm ; the sway of the view in a sprint
+left = camera_effects\actor_move\strafe_left.anm ; of a step to the left
+right = camera_effects\actor_move\strafe_right.anm ; of a step to the right
+forward = camera_effects\actor_move\move_fwd.anm ; of a step forward
+back = camera_effects\actor_move\move_back.anm ; of a step back
+whole_at = 70                 ; the push of a walk with which it is whole
+
+[engine_player_bobbing]
+crouched = 0.75               ; of its sway and its pace
+comes_in = 5                  ; of it a second, from the first step and after the last
+smooth_time = 0.15            ; seconds from one sway to another (amplitude_smooth_time of [bobbing_effector])
+
+; The dip of a landing.
+[engine_player_landing_dip]
+speed = 3.5                   ; dips a second
+depth = 0.15                  ; metres of the hardest
+
+; The kick of a shot, as the view takes it.
+[engine_player_recoil]
+heavy_fault = 0.6             ; more of it with a weapon whose state makes it kick hard
+light_fault = 0.4             ; the same of a lesser one
+at_the_top = 0.96, 1.04       ; of the highest throw: between them it jumps about there
+
+; A camera outside of him.
+[engine_player_camera_outside]
+room = 0.12                   ; metres of half of the room it needs
+aims_over = 0.2               ; metres over the middle of whom it keeps to
+comes_round_in = 0.6931       ; seconds for half of the way, of one that keeps to a place
+
+; The eye goes through nothing.
+[engine_player_clearance]
+skin = 0.04                   ; metres around the near plane of the picture
+lower = 0.5                   ; of half of the plane's height: so much lower than it
+longer = 2                    ; times as far back as to the plane
+person_distance = 0.4         ; metres a person is kept off, from a point before the eye
+person_ahead = 0.3            ; metres that point is before it
+person_below = 0.8            ; metres under the eye: the middle of what is seen of him
+person_reach = 0.9            ; metres from there, up and down
+widest_person = 0.5           ; metres of half of his breadth
+bears_from = 60               ; kilograms: a lighter thing gives way under who leans on it
+stands_below = 0.15           ; m/s: a faster one moves
+
+; The mouse and the keys that are held.
+[engine_mouse_view]
+mouse_turn = 0.02             ; radians for a step of the mouse at a sensitivity of 1
+mouse_up_down = 0.75          ; of the turn aside for the same way of the mouse
+
+[engine_player_keys]
+drags_after = 0.45            ; seconds of the key of use: he takes the body he points at
+puts_away_after = 0.4         ; seconds of the key of reloading: he puts away what he holds

@@ -44,7 +44,7 @@ Nav::Outcome CGroundSearch::look(u32& visits, xr_vector<u32>& way)
     m_record.saw(seen);
     if (!found && seen >= visits)
     {
-        if (visits >= Slice)
+        if (visits >= Nav::g_ground_ways->slice)
             m_stage = Stage::Plan;
         return Nav::Outcome::More;
     }
@@ -54,9 +54,9 @@ Nav::Outcome CGroundSearch::look(u32& visits, xr_vector<u32>& way)
 
 Nav::Outcome CGroundSearch::plan(const u32 visits)
 {
-    if (visits < Slice)
+    if (visits < Nav::g_ground_ways->slice)
         return Nav::Outcome::More;
-    if (m_plans++ == Plans)
+    if (m_plans++ >= Nav::g_ground_ways->plans)
         return end(Answer::GivenUp);
 
     const CLevelGraph& graph = m_space.graph();
@@ -73,7 +73,7 @@ Nav::Outcome CGroundSearch::find_legs(u32& visits, xr_vector<u32>& way)
     while (m_left)
     {
         const LevelGraph::SLongWay::SLeg& leg = m_plan.legs[m_left - 1];
-        if (leg.nodes > visits && visits < Slice)
+        if (leg.nodes > visits && visits < Nav::g_ground_ways->slice)
             return Nav::Outcome::More;
         const u32 from = m_left == 1 ? m_query.from : leg.from;
         const auto [found, seen] = m_space.look_along(m_plan, m_left - 1, from, m_query.links, m_clusters, m_leg);

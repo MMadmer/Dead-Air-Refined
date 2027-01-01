@@ -4,6 +4,20 @@
 #include "PHImpact.h"
 #include "Solver/SolverBody.h"
 
+// How what holds a body together gives way (configs\engine\breaking.ltx); what it bears is its own.
+struct Breaking
+{
+    float felt, hits, turn_strength;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(felt, "felt", 1.0e-6f);
+        in(hits, "hits", 0.f);
+        in(turn_strength, "turn_strength", 0.f);
+    }
+};
+inline const Tuning::Table<Breaking> g_breaking{"engine_breaking"};
+
 class CPHFracture;
 class CPHElement;
 

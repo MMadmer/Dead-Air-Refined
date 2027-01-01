@@ -1,0 +1,15 @@
+; A body a motion leads against the walls: a death that is played, a monster in a leap. It goes along the motion in small steps
+; and looks at each what it runs into; where it can not go on it is let go.
+
+[engine_motion_collision]
+step = 0.02                   ; seconds of the motion between two looks
+last_step = 0.5               ; of that, the step it is let go with
+looks_ahead = 2               ; steps further, to see whether it comes out of what it is in
+deepest = 0.01                ; metres in a wall, from where that is asked
+stops_from = 0.05             ; metres in a wall, in which a motion that is only watched stops
+stops_power = 0.5             ; of the power such a motion goes out with
+let_go_speed = 10             ; times the usual limits of a body of the physics, with which it goes on once it is let go
+let_go_spin = 10              ; the same
+led_speed = 2                 ; times those limits of one that is led by the speed of its parts
+led_spin = 10                 ; the same
+people_root = bip01           ; the root of a skeleton that has another one over it

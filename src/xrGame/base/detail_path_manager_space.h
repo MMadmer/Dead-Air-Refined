@@ -53,7 +53,7 @@ struct SDetailPathWish
     Fvector m_dest_direction{};
     u32 m_desirable_mask{u32(-1)};
     u32 m_velocity_mask{};
-    float m_extrapolate_length{8.f};
+    float m_extrapolate_length{};
     bool m_try_min_time{};
     bool m_use_dest_orientation{};
     bool m_state_patrol_path{}; // goes on past the end, so that the next line begins on the move

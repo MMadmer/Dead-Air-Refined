@@ -1,0 +1,12 @@
+; What goes into what: containers and the kinds of items.
+
+; Items that hold items.
+[engine_containers]
+depth = 4                     ; containers in one another, the outermost counted
+
+; What makes an eatable a medicine, whatever food value it has on top.
+[engine_medicine]
+health = 0.02                 ; eat_health from here on
+boost_radiation = 0.0002      ; boost_radiation_restore from here on
+radiation = -0.05             ; eat_radiation down from here
+satiety = -0.03               ; eat_satiety down from here

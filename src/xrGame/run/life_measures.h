@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The sections of dead_air_x64_life.ltx that hold the numbers of the systems (xrLife/Measures.h): which section, which
-// key, and how far its value may go. Row is the reader of a section, or whoever wants to walk over the keys. Shares are
-// thousandths here and decimals in the file.
+// The sections of configs\engine\life_measures.ltx that hold the numbers of the systems (xrLife/Measures.h), by the names a
+// module writes them under: which section, which key, and how far its value may go. Row is the reader of a section, or
+// whoever wants to walk over the keys. Shares are thousandths here and decimals in the file.
 #pragma once
 
 #include "xrLife/Measures.h"
@@ -12,6 +12,13 @@
 
 namespace LifeRules
 {
+// Where the engine keeps what a module writes into [life_fights].
+inline xr_string engine_section(const std::string_view section)
+{
+    xr_string name("engine_life_measures_");
+    return name.append(section.substr(std::string_view("life_").size()));
+}
+
 template <typename Run>
 void each_measures(life::Measures& all, const Run& run)
 {

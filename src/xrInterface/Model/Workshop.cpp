@@ -24,3 +24,5 @@ shared_str ui::sum_words(u32 sum)
     }
     return words.append(" ").append(StringTable().GetCurrency().c_str()).c_str();
 }
+
+shared_str ui::change_words(int sum) { return xr_string(sum < 0 ? "-" : "+").append(sum_words(u32(std::abs(sum))).c_str()).c_str(); }

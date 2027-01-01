@@ -52,8 +52,19 @@ static const struct TextsKnowActions
 
 u32 BindingsStamp() { return g_bindings_stamp; }
 
+static u32 g_layout_stamp; // how many times the layout of the keyboard or the gamepad in use was another
+static BOOL g_remapped = false; // the layout is watched: a key was bound
+
+// What a name that is shown was made of: it is made again when one of these is another.
+struct NameSources
+{
+    u32 texts{}, layout{}, bindings{};
+    bool operator==(const NameSources&) const = default;
+};
+
 struct action_binding_desc
 {
+    NameSources made_of;
     string128 keyboard_mouse;
     string128 controller;
 };
@@ -621,7 +632,54 @@ void initialize_bindings()
         g_key_bindings[kLASTACTION + added].m_action = &AddedActions::At(added);
 }
 
-static void TranslateBinding(key_binding& keyBinding, action_binding_desc& actionBinding)
+static xr_string NameOfKey(const keyboard_key& key)
+{
+    string128 buff;
+    buff[0] = 0;
+    if (pInput->GetKeyName(key.dik, buff, sizeof(buff)))
+        return buff;
+
+    // What no keyboard layout names (mouse and gamepad buttons): the short name the text
+    // files give (st_key_mouse1 is "LMB" in English), the table's English one otherwise.
+    // A gamepad's button goes by what is printed on the gamepad in use: st_key_ps_gpA, st_key_nx_gpA.
+    const auto named = [&key](pcstr maker) -> xr_string
+    {
+        string64 id;
+        xr_sprintf(id, "st_key_%s%s", maker, key.key_name);
+        const shared_str local = StringTable().translate(id);
+        return local.size() && xr_strcmp(local.c_str(), id) != 0 ? xr_string(local.c_str()) : xr_string();
+    };
+    pcstr maker = "";
+    if (key.dik > XR_CONTROLLER_BUTTON_INVALID)
+    {
+        const auto family = pInput->GetGamepadFamily();
+        maker = family == GamepadFamily::PlayStation ? "ps_" : family == GamepadFamily::Nintendo ? "nx_" : "";
+    }
+    xr_string name = maker[0] ? named(maker) : xr_string();
+    if (name.empty())
+        name = named("");
+    return name.empty() ? xr_string(key.english_name) : name;
+}
+
+pcstr KeyLocalName(const keyboard_key& key)
+{
+    if (!g_remapped || !pInput)
+        return key.english_name;
+
+    struct Name
+    {
+        NameSources made_of;
+        xr_string text;
+    };
+    static Name names[std::size(keyboards)];
+    Name& name = names[&key - keyboards];
+    const NameSources now{ .texts = CStringTable::Revision(), .layout = g_layout_stamp };
+    if (std::exchange(name.made_of, now) != now)
+        name.text = NameOfKey(key);
+    return name.text.c_str();
+}
+
+static void TranslateBinding(const key_binding& keyBinding, action_binding_desc& actionBinding)
 {
     // Keyboard & mouse
     if (keyBinding.m_keyboard[0] || keyBinding.m_keyboard[1])
@@ -630,9 +688,9 @@ static void TranslateBinding(key_binding& keyBinding, action_binding_desc& actio
         const auto& sec  = keyBinding.m_keyboard[1];
 
         strconcat(actionBinding.keyboard_mouse,
-                  prim        ? prim->key_local_name.c_str() : "",
-                  sec && prim ? ", "                         : "",
-                  sec         ? sec->key_local_name.c_str()  : "");
+                  prim        ? KeyLocalName(*prim) : "",
+                  sec && prim ? ", "                : "",
+                  sec         ? KeyLocalName(*sec)  : "");
     }
     else
     {
@@ -642,53 +700,11 @@ static void TranslateBinding(key_binding& keyBinding, action_binding_desc& actio
     // Gamepad
     if (keyBinding.m_keyboard[2])
     {
-        xr_strcpy(actionBinding.controller, keyBinding.m_keyboard[2]->key_local_name.c_str());
+        xr_strcpy(actionBinding.controller, KeyLocalName(*keyBinding.m_keyboard[2]));
     }
     else
     {
         xr_strcpy(actionBinding.controller, StringTable().translate("st_key_notbinded").c_str());
-    }
-}
-
-static void RemapKeys()
-{
-    string128 buff;
-    for (int idx = 0; keyboards[idx].key_name; ++idx)
-    {
-        buff[0] = 0;
-        keyboard_key& kb = keyboards[idx];
-        if (pInput->GetKeyName(kb.dik, buff, sizeof(buff)))
-            kb.key_local_name = buff;
-        else
-        {
-            // What no keyboard layout names (mouse and gamepad buttons): the short name the text
-            // files give (st_key_mouse1 is "LMB" in English), the table's English one otherwise.
-            // A gamepad's button goes by what is printed on the gamepad in use: st_key_ps_gpA, st_key_nx_gpA.
-            const auto named = [&kb](pcstr maker)
-            {
-                string64 id;
-                xr_sprintf(id, "st_key_%s%s", maker, kb.key_name);
-                const shared_str local = StringTable().translate(id);
-                if (!local.size() || xr_strcmp(local.c_str(), id) == 0)
-                    return false;
-                kb.key_local_name = local.c_str();
-                return true;
-            };
-            pcstr maker = "";
-            if (kb.dik > XR_CONTROLLER_BUTTON_INVALID)
-            {
-                const auto family = pInput->GetGamepadFamily();
-                maker = family == GamepadFamily::PlayStation ? "ps_" : family == GamepadFamily::Nintendo ? "nx_" : "";
-            }
-            if (!(maker[0] && named(maker)) && !named("") && kb.key_local_name.empty())
-                kb.key_local_name = kb.key_name;
-        }
-
-    }
-
-    for (size_t i = 0; i < BindingsInUse(); ++i)
-    {
-        TranslateBinding(g_key_bindings[i], g_action_bindings[i]);
     }
 }
 
@@ -812,10 +828,14 @@ EGameActions GetBindedAction(int dik, EKeyContext context /*= EKeyContext::Undef
 pcstr GetActionBinding(EGameActions action)
 {
     const size_t index = IndexOf(action);
-    if (index == bindings_count)
+    // Before the first key is bound there is nothing to say of any.
+    if (index == bindings_count || !g_bindings_stamp)
         return "";
 
     auto& binding = g_action_bindings[index];
+    const NameSources now{ .texts = CStringTable::Revision(), .layout = g_layout_stamp, .bindings = g_bindings_stamp };
+    if (std::exchange(binding.made_of, now) != now)
+        TranslateBinding(g_key_bindings[index], binding);
 
     switch (pInput->GetCurrentInputType())
     {
@@ -865,12 +885,11 @@ public:
 
     void OnKeyMapChanged() override
     {
-        RemapKeys();
+        ++g_layout_stamp;
     }
 } s_keymap_watcher;
 
 ConsoleBindCmds g_consoleBindCmds;
-BOOL g_remapped = false;
 
 // What default_controls left bound, its file included.
 static keyboard_key* g_default_keys[bindings_count][bindtypes_count];
@@ -969,8 +988,8 @@ public:
 
         if (!g_remapped)
         {
-            RemapKeys();
             s_keymap_watcher.Initialize();
+            ++g_layout_stamp;
             g_remapped = true;
         }
 
@@ -990,7 +1009,6 @@ public:
         if (YieldsInFile(actionId, keyboard))
         {
             currBinding->m_keyboard[m_workIdx] = nullptr;
-            TranslateBinding(*currBinding, g_action_bindings[actionId]);
             BindingsChanged();
             return;
         }
@@ -1008,19 +1026,13 @@ public:
             if (CanShareKey(*binding->m_action, *currBinding->m_action))
                 continue;
 
-            bool cleared = false;
             for (auto& bound : binding->m_keyboard)
             {
-                if (bound != keyboard)
-                    continue;
-                bound = nullptr;
-                cleared = true;
+                if (bound == keyboard)
+                    bound = nullptr;
             }
-            if (cleared)
-                TranslateBinding(*binding, g_action_bindings[idx]);
         }
 
-        TranslateBinding(g_key_bindings[actionId], g_action_bindings[actionId]);
         BindingsChanged();
     }
 
@@ -1056,7 +1068,6 @@ public:
         if (action == bindings_count)
             return;
         g_key_bindings[action].m_keyboard[m_workIdx] = nullptr;
-        TranslateBinding(g_key_bindings[action], g_action_bindings[action]);
         BindingsChanged();
     }
 
@@ -1102,8 +1113,6 @@ public:
             key_binding* binding = &g_key_bindings[idx];
             for (u8 i = 0; i < bindtypes_count; ++i)
                 binding->m_keyboard[i] = nullptr;
-
-            TranslateBinding(g_key_bindings[idx], g_action_bindings[idx]);
         }
         BindingsChanged();
         g_kept_bindings.Clear();
@@ -1256,7 +1265,6 @@ class CCC_DefControls : public CCC_UnBindAll
                     Msg("* the action [%s] has no default key: %s is [%s]'s", binding.m_action->action_name, keys[i]->key_name,
                         holder->m_action->action_name);
             }
-            TranslateBinding(binding, g_action_bindings[kLASTACTION + added]);
         }
         BindingsChanged();
     }
@@ -1279,8 +1287,6 @@ public:
                 if (!binding.m_keyboard[i])
                     binding.m_keyboard[i] = DikToPtr(keys[i], true);
             }
-
-            TranslateBinding(binding, g_action_bindings[action]);
         }
         BindingsChanged();
 
@@ -1311,9 +1317,9 @@ public:
         {
             key_binding* binding = &g_key_bindings[idx];
             xr_sprintf(buff, "[%s] primary is[%s] secondary is[%s] pad button is[%s]", binding->m_action->action_name,
-                (binding->m_keyboard[0]) ? binding->m_keyboard[0]->key_local_name.c_str() : "NULL",
-                (binding->m_keyboard[1]) ? binding->m_keyboard[1]->key_local_name.c_str() : "NULL",
-                (binding->m_keyboard[2]) ? binding->m_keyboard[2]->key_local_name.c_str() : "NULL");
+                (binding->m_keyboard[0]) ? KeyLocalName(*binding->m_keyboard[0]) : "NULL",
+                (binding->m_keyboard[1]) ? KeyLocalName(*binding->m_keyboard[1]) : "NULL",
+                (binding->m_keyboard[2]) ? KeyLocalName(*binding->m_keyboard[2]) : "NULL");
             Log(buff);
         }
         Log("- --- Bind list end   ---");

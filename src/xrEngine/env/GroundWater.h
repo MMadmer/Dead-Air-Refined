@@ -3,7 +3,8 @@
 //
 // The water on the ground (docs/dead-air/WEATHER.md, "The ground"): a grid over the level, wetted by the rain of each
 // place and dried by the air, the wind and the sun that reach it. It is worked in the background from the time that has
-// passed, however much of it has: after a sleep or a load the ground is as those hours have left it.
+// passed, however much of it has: after a sleep or a load the ground is as those hours have left it. Its numbers are
+// configs\engine\wet_ground.ltx.
 #pragma once
 
 #include "RainField.h"
@@ -39,7 +40,7 @@ struct GroundPlan
     float cell{1.f};
     int width{1}, depth{1}; // cells, z by rows
 
-    // Over the map of a level's openness, in cells of 8 to 16 m, 256 a side at most; one cell for everything without a map.
+    // Over the map of a level's openness; one cell for everything without a map.
     static GroundPlan Over(const OpennessMap* map);
     size_t Count() const { return size_t(width) * size_t(depth); }
     bool operator==(const GroundPlan& other) const
@@ -86,7 +87,7 @@ struct GroundStep
     float seconds{}; // of the player's clock
     RainFrame rain;
     float liquid{1.f}; // the share of what falls that is water
-    float temperature{15.f}; // C
+    float temperature{}; // C
     float wind_ms{}, wind_heading{}; // at 10 m, radians
     Fvector to_sun{0.f, -1.f, 0.f}; // a unit long, below the horizon at night
     float clear{}; // how much of the sun the clouds let through

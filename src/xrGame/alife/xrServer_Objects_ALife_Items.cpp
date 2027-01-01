@@ -11,7 +11,39 @@
 #include "base/clsid_game.h"
 #include "Common/object_broker.h"
 #include "xrCore/Animation/Bone.hpp"
+#include "xrCore/Tuning.h"
 #include "alife/xrServer_Objects_Abstract.h"
+
+namespace
+{
+// configs\engine\new_objects.ltx
+struct NewItem
+{
+    u16 rounds;
+    float artefact_value;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(rounds, "rounds");
+        in(artefact_value, "artefact_value");
+    }
+};
+const Tuning::Table<NewItem> g_new_item{"engine_new_item"};
+
+// configs\engine\resting_things.ltx
+struct RestingItem
+{
+    u32 told_for;
+    s32 told_one_in;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(told_for, "told_for");
+        in(told_one_in, "told_one_in", 1);
+    }
+};
+const Tuning::Table<RestingItem> g_resting_item{"engine_resting_items"};
+} // namespace
 
 constexpr u32 weaponSidecarConditionSaveMask = (1u << 25) | (1u << 26);
 static_assert((weaponSidecarConditionSaveMask & 0x78000000u) == 0);
@@ -86,9 +118,6 @@ void CSE_ALifeInventoryItem::STATE_Read(NET_Packet& tNetPacket, u16 size)
     State.position = base()->o_Position;
 }
 
-const u32 CSE_ALifeInventoryItem::m_freeze_delta_time = 1000;
-const u32 CSE_ALifeInventoryItem::random_limit = 120;
-
 // if TRUE, then object sends update packet
 BOOL CSE_ALifeInventoryItem::Net_Relevant()
 {
@@ -98,7 +127,7 @@ BOOL CSE_ALifeInventoryItem::Net_Relevant()
     if (!freezed)
         return TRUE;
 
-    if (Device.dwTimeGlobal >= (m_freeze_time + m_freeze_delta_time))
+    if (Device.dwTimeGlobal >= (m_freeze_time + g_resting_item->told_for))
         return FALSE;
 
     if (!prev_freezed)
@@ -107,7 +136,7 @@ BOOL CSE_ALifeInventoryItem::Net_Relevant()
         return TRUE;
     }
 
-    if (Random.randI(random_limit))
+    if (Random.randI(g_resting_item->told_one_in))
         return FALSE;
 
     return TRUE;
@@ -267,7 +296,6 @@ void CSE_ALifeInventoryItem::UPDATE_Read(NET_Packet& tNetPacket)
 };
 
 bool CSE_ALifeInventoryItem::bfUseful() { return (true); }
-u32 CSE_ALifeInventoryItem::update_rate() const { return (1000); }
 bool CSE_ALifeInventoryItem::has_upgrade(const shared_str& upgrade_id)
 {
     return (std::find(m_upgrades.begin(), m_upgrades.end(), upgrade_id) != m_upgrades.end());
@@ -402,7 +430,7 @@ void CSE_ALifeItemTorch::UPDATE_Write(NET_Packet& tNetPacket)
 ////////////////////////////////////////////////////////////////////////////
 CSE_ALifeItemWeapon::CSE_ALifeItemWeapon(LPCSTR caSection) : CSE_ALifeItem(caSection)
 {
-    a_current = 90;
+    a_current = g_new_item->rounds;
     a_elapsed = 0;
     m_condition_type = 0;
     a_elapsed_grenades.grenades_count = 0;
@@ -569,6 +597,13 @@ CSE_ALifeItemWeaponShotGun::CSE_ALifeItemWeaponShotGun(LPCSTR caSection) : CSE_A
 }
 
 CSE_ALifeItemWeaponShotGun::~CSE_ALifeItemWeaponShotGun() {}
+void CSE_ALifeItemWeaponShotGun::set_ammo_elapsed(const u16 count)
+{
+    inherited::set_ammo_elapsed(count);
+    if (m_AmmoIDs.size() > count)
+        m_AmmoIDs.resize(count);
+}
+
 void CSE_ALifeItemWeaponShotGun::UPDATE_Read(NET_Packet& P)
 {
     inherited::UPDATE_Read(P);
@@ -586,6 +621,8 @@ void CSE_ALifeItemWeaponShotGun::UPDATE_Read(NET_Packet& P)
 
     if (AmmoCount > magazineSize)
         Msg("! Shotgun server entity '%s' rejected %u excess cartridge ids", s_name.c_str(), AmmoCount - magazineSize);
+    // A save in which a script had changed the count alone.
+    set_ammo_elapsed(a_elapsed);
 }
 void CSE_ALifeItemWeaponShotGun::UPDATE_Write(NET_Packet& P)
 {
@@ -725,16 +762,18 @@ void CSE_ALifeItemDetector::UPDATE_Write(NET_Packet& tNetPacket) { inherited::UP
 
 void keep_condition(CSE_Abstract& entity, const float condition)
 {
-    if (auto* const torch = smart_cast<CSE_ALifeItemTorch*>(&entity))
-        torch->m_fCondition = condition;
-    else if (auto* const detector = smart_cast<CSE_ALifeItemDetector*>(&entity))
-        detector->m_fCondition = condition;
+    if (auto* const item = smart_cast<CSE_ALifeInventoryItem*>(&entity))
+        item->m_fCondition = condition;
 }
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeItemDetector
 ////////////////////////////////////////////////////////////////////////////
-CSE_ALifeItemArtefact::CSE_ALifeItemArtefact(LPCSTR caSection) : CSE_ALifeItem(caSection) { m_fAnomalyValue = 100.f; }
+CSE_ALifeItemArtefact::CSE_ALifeItemArtefact(LPCSTR caSection) : CSE_ALifeItem(caSection)
+{
+    m_fAnomalyValue = g_new_item->artefact_value;
+}
+
 CSE_ALifeItemArtefact::~CSE_ALifeItemArtefact() {}
 void CSE_ALifeItemArtefact::STATE_Read(NET_Packet& tNetPacket, u16 size) { inherited::STATE_Read(tNetPacket, size); }
 void CSE_ALifeItemArtefact::STATE_Write(NET_Packet& tNetPacket) { inherited::STATE_Write(tNetPacket); }

@@ -17,7 +17,8 @@ shrubs'); this script
 - writes out/leaf_layers.json (the leaf arrays' layers in their order, each species' layers: the shrubs' manifest
   with the trees' photographed layers after it) and out/tree_layers.json: each tree species' layers, its leaves'
   coverage and the element they are drawn at (the keys tools/trees/make_trees.py writes into its species, as
-  make_shrubs.py does for the shrubs), the trees' layers' coverage and bark means.
+  make_shrubs.py does for the shrubs), the trees' layers' coverage and bark means,
+- writes texture_stats.json and, by leaf_cards.py, the cards the leaves are drawn on (configs/engine/leaf_cards.ltx).
 
 A species' leaves are its layers a..b (one by each leaf's hash, r3/da_shrub_common.h shrub_leaf_layer): a photographed
 species' are its single leaves (a compound or palmate species' leaflets one by one, or its whole leaves where
@@ -33,6 +34,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -55,6 +57,8 @@ TOOLS = str(find('asset_tools', 'dxtex-build', 'bin'))
 SRC = HERE
 sys.path.insert(0, os.path.join(REPO, 'tools', 'trees', 'textures'))
 import bark_table as BT  # noqa: E402
+sys.path.insert(0, HERE)
+import leaf_cards  # noqa: E402
 
 # The trees' photographed leaf layers (tools/trees/textures/leaf_layers.py's work folder).
 LEAF_WORK = os.path.normpath(os.environ.get('DAR_TREE_LEAF_WORK') or os.path.join(BT.WORK, '..', 'leaf'))
@@ -225,6 +229,13 @@ def write_text(path, text):
     os.replace(tmp, path)
 
 
+def write_stats(stats):
+    """texture_stats.json, a layer's reach on one line."""
+    text = json.dumps(stats, indent=1, sort_keys=True)
+    write_text(os.path.join(SRC, 'texture_stats.json'),
+               re.sub(r'\[\s*([^\[\]{}]*?)\s*\]', lambda m: '[%s]' % ', '.join(re.split(r',\s*', m[1])), text))
+
+
 def mean(v):
     return 0.5 * (v[0] + v[1])
 
@@ -392,8 +403,8 @@ def bark_means(bark, bt):
 
 def bark_only(args, bark, bt):
     """The bark arrays alone, their types the ones already bound: the leaf arrays and their layers stay as they are."""
-    stats_path, layers_path = os.path.join(SRC, 'texture_stats.json'), os.path.join(SRC, 'out', 'tree_layers.json')
-    stats, tl = load_json(stats_path), load_json(layers_path)
+    layers_path = os.path.join(SRC, 'out', 'tree_layers.json')
+    stats, tl = load_json(os.path.join(SRC, 'texture_stats.json')), load_json(layers_path)
     names = [t['name'] for t in bark['types']]
     bound = {n: (t['index'], t['scale']) for n, t in tl['bark_types'].items()}
     if len(names) != tl['bark_layers'] or bound != {n: (names.index(n), bark['types'][names.index(n)].get('scale', 1.0))
@@ -405,7 +416,7 @@ def bark_only(args, bark, bt):
     for suffix, name in (('_d.png', 'shrub_bark_d'), ('_n.png', 'shrub_bark_n')):
         _, enc = array(args.tools, tid, [f + suffix for f in bt], name, pins, tl['tree_bark_first'], wrap=True)
         print('%s: %d slices, %d encoded' % (name, len(bt), enc))
-    write_text(stats_path, json.dumps(stats, indent=1, sort_keys=True))
+    write_stats(stats)
     write_text(layers_path, json.dumps(tl, indent=1))
 
 
@@ -423,11 +434,13 @@ def main():
     leaf = with_photo_leaves(load('leaf_manifest.json'))
     bark, bt = with_tree_barks(load('bark_manifest.json'))
     # Each leaf layer's coverage of its square (the clusters' cells: a leaf's area in its box).
-    cover = dict(zip([l['name'] for l in leaf['layers']], each(
-        lambda l: round(float(np.asarray(Image.open(l['file'] + '_d.png'))[..., 3].mean()) / 255.0, 4), leaf['layers'])))
+    alphas = each(lambda l: np.asarray(Image.open(l['file'] + '_d.png'))[..., 3] / 255.0, leaf['layers'])
+    names = [l['name'] for l in leaf['layers']]
+    cover = {n: round(float(a.mean()), 4) for n, a in zip(names, alphas)}
     bark_mean = bark_means(bark, bt)
-    write_text(os.path.join(SRC, 'texture_stats.json'), json.dumps({'leaf_cover': cover, 'bark_mean': bark_mean}, indent=1,
-        sort_keys=True))
+    stats = {'leaf_cover': cover, 'leaf_reach': {n: leaf_cards.reach(a) for n, a in zip(names, alphas)}, 'bark_mean': bark_mean}
+    write_stats(stats)
+    leaf_cards.write(stats, names)
     os.makedirs(os.path.join(SRC, 'out'), exist_ok=True)
     write_text(os.path.join(SRC, 'out', 'leaf_layers.json'), json.dumps(dict(
         note='tools/shrubs/textures/build_arrays.py: the leaf arrays\' layers in their order (shrub_leaf_d|n)',

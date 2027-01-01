@@ -63,7 +63,7 @@ end
 
 function use_item(name)
 
-	if (axr_main.config:r_value("mm_options","enable_extra_animations",1,false) == false) then return end
+	if (axr_main.config:r_value("mm_options","enable_extra_animations",1) ~= true) then return end
 
 	--printf("-- use item")
 	if item_fx[name] and (time_global() > time_disabled) then
@@ -133,28 +133,6 @@ function outfit_update()
 	end
 end
 
--- An item's scene mutes the game for its blackout and gives back the louder of the volume it found and the one stored
--- by the scene before, so a slider pulled down since then sprang back. While no blackout holds the volume, what is
--- stored is what the player has set.
-local scene_muted = false
-
-local function volume_held()
-	return scene_muted or has_alife_info("anabiotic_in_process") or has_alife_info("actor_is_sleeping")
-end
-
-local function run_scene_action(action)
-	if not volume_held() then
-		_G.mus_vol = get_console():get_float("snd_volume_music")
-		_G.amb_vol = get_console():get_float("snd_volume_eff")
-	end
-	assert(loadstring(action))()
-	if string.find(action, "snd_volume_eff 0", 1, true) then
-		scene_muted = true
-	elseif string.find(action, "snd_volume_eff", 1, true) then
-		scene_muted = false
-	end
-end
-
 function use_item_update()
 	--printf("use_item_update")
 	if item_not_in_use then
@@ -169,7 +147,7 @@ function use_item_update()
 		for milli, action in pairs(t) do
 			remove = false
 			if tg > milli then
-				run_scene_action(action)
+				dead_air_x64_scene_volume.run(action)
 				--db.actor:give_game_news(tostring(tg), action, "ui_iconsTotal_grouping", 0, 5000, 0)
 				item_in_use[k][milli] = nil
 			end
@@ -180,10 +158,6 @@ function use_item_update()
 		end
 	end
 	item_not_in_use = (in_use==0)
-	-- nothing is owed back: the next load would take what is left here for a volume to restore
-	if item_not_in_use and not volume_held() then
-		_G.mus_vol, _G.amb_vol = 0, 0
-	end
 end
 
 local no_drop_items = opt.health.no_drop_wnp
@@ -445,9 +419,8 @@ function actor_condition()
 	actor_speed_time = math.min(32, actor_speed_time + db.actor.bleeding*opt.speed.k_bleed)
 
 	--printf("mask: "..tostring(dinamic_hud.ismask()))
-	--printf("cfg: "..tostring(axr_main.config:r_value("mm_options","enable_mask_hud",1,false)))
 
-	if (dinamic_hud.ismask()) and (axr_main.config:r_value("mm_options","enable_mask_hud",1,false) == true) then
+	if (dinamic_hud.ismask()) and (axr_main.config:r_value("mm_options","enable_mask_hud",1) == true) then
 		--printf("mask")
 		breath_mask()
 	else

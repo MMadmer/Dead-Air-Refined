@@ -1,0 +1,17 @@
+; A motion that carries its body: its way is bent so that it ends where it was told to.
+
+; Piece by piece, over the whole of the motion (animation_movement_controller.cpp).
+[engine_motion_way]
+longest_bend = 4              ; seconds of the motion the way is bent over at most
+shortest_bend = 0.2           ; seconds; over less than this it is not bent but pulled
+looked_at_every = 0.1         ; seconds of the motion from one look at its speed to the next
+pelvis_share = 0.25           ; of the movement of the pelvis counted beside that of the feet: a body leans over feet that stand
+turn_arm = 0.3                ; metres before the root of a model without legs: the point a turn of the body moves
+unseen = 0.001                ; metres between two places nobody sees the difference of
+
+; A little on the way, so that it ends exactly at its mark (WayBend.cpp).
+[engine_bent_way]
+most_apart = 0.75             ; metres from where it ends by itself to the mark
+least_cosine = 0.5            ; the same of the turn: its cosine, 60 degrees
+stands = 0.08                 ; m/s: only while the body goes faster is its way bent
+least_moved = 0.1             ; metres it has to go in all for that

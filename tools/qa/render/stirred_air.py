@@ -20,7 +20,7 @@ import numpy as np
 from gpu_compute import Gpu
 from wind_volume import AIR, PUSH, SHAPES, VORTEX, Pass, places, row
 
-WALK = 2.5  # r4_rendertarget_phase_froxels.cpp kStirWalk
+WALK = 2.5  # configs/engine/air_light.ltx stir_walk
 STREAKS, FLAKES, CROWNS = range(3)  # the sections of the sheet
 
 

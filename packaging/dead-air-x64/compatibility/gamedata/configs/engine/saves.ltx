@@ -1,0 +1,18 @@
+; The saves: the name one is offered, its picture, and the list of them.
+
+; The name: the place, and the part of the day (the texts st_dax64_save_...). The hours of the clock from which each part
+; lasts until the next; before the morning it is night.
+[engine_save_names]
+morning = 5                   ; hour
+day = 11                      ; hour
+evening = 18                  ; hour
+night = 22                    ; hour
+
+; The picture, where there is none to show.
+[engine_save_picture]
+noise = ui\ui_noise           ; the texture in its place
+cross = 0.5                   ; of the height of the picture: the cross over a damaged one
+
+; The list, as a window of them asks for it.
+[engine_saves_list]
+read_ahead = 24               ; of the newest ones: what is told of a save is read before it is looked at

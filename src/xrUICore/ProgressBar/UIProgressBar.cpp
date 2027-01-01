@@ -2,7 +2,23 @@
 #include "UIProgressBar.h"
 #include "Static/UIShapeStyle.h"
 
+#include "xrCore/Tuning.h"
 #include "xrEngine/editor_helper.h"
+
+namespace
+{
+struct BarMotion
+{
+    float pace, back_over;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(pace, "pace");
+        in(back_over, "back_over");
+    }
+};
+const Tuning::Table<BarMotion> g_bar{"engine_progress_bar"};
+} // namespace
 
 CUIProgressBar::CUIProgressBar()
     : CUIWindow("CUIProgressBar"), m_UIProgressItem("Progress"), m_UIBackgroundItem("Background")
@@ -110,10 +126,8 @@ void CUIProgressBar::Update()
             m_MaxPos += EPS; // hack ^(
         float _diff = m_ProgressPos.y - m_ProgressPos.x;
 
-        // The original game moved its bars twice a frame, and the layouts give the inertia for that pace.
-        constexpr float pace = 2.f;
         float _length = (m_MaxPos - m_MinPos);
-        float _val = _length * (1.0f - m_inertion) * pace * Device.fTimeDelta / Device.time_factor();
+        float _val = _length * (1.0f - m_inertion) * g_bar->pace * Device.fTimeDelta / Device.time_factor();
 
         _val = _min(_abs(_val), _abs(_diff));
         _val *= _sign(_diff);
@@ -145,7 +159,7 @@ void CUIProgressBar::Draw()
     {
     case om_horz: progress_rect.set(0, 0, m_CurrentLength, GetHeight()); break;
     case om_vert: progress_rect.set(0, GetHeight() - m_CurrentLength, GetWidth(), GetHeight()); break;
-    case om_back: progress_rect.set(GetWidth() - m_CurrentLength * 1.01f, 0, GetWidth(), GetHeight()); break;
+    case om_back: progress_rect.set(GetWidth() - m_CurrentLength * g_bar->back_over, 0, GetWidth(), GetHeight()); break;
     case om_down: progress_rect.set(0, 0, GetWidth(), m_CurrentLength); break;
     case om_fromcenter:
     {

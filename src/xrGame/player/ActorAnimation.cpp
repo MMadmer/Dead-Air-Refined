@@ -19,6 +19,7 @@
 #include "item/inventory_item.h"
 #include "item/InventoryOwner.h"
 #include "player/PdaInHands.h"
+#include "player/PlayerData.h"
 #include "player/PlayerMovement.h"
 #include "player/step_manager.h"
 #include "xrCore/MotionFlags.h"
@@ -29,25 +30,124 @@
 
 namespace
 {
-// The share of the look that a bone takes.
+// configs\engine\player_motions.ltx
+struct PlayerMotionsData
+{
+    shared_str stands, crouches, climbs;
+    shared_str walk, run;
+    std::array<shared_str, 4> ways;
+    shared_str idle, idle_on_ladder, turn, death, torso_idle, jump, flight;
+    std::array<shared_str, 2> landings;
+    shared_str hit, head_idle, kick, low_crouch, dead_stop;
+    std::array<shared_str, 3> sprint, sprint_jump;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(stands, "stands");
+        in(crouches, "crouches");
+        in(climbs, "climbs");
+        in(walk, "walk");
+        in(run, "run");
+        in(ways, "ways");
+        in(idle, "idle");
+        in(idle_on_ladder, "idle_on_ladder");
+        in(turn, "turn");
+        in(death, "death");
+        in(torso_idle, "torso_idle");
+        in(jump, "jump");
+        in(flight, "flight");
+        in(landings, "landings");
+        in(hit, "hit");
+        in(head_idle, "head_idle");
+        in(kick, "kick");
+        in(low_crouch, "low_crouch");
+        in(dead_stop, "dead_stop");
+        in(sprint, "sprint");
+        in(sprint_jump, "sprint_jump");
+    }
+};
+const Tuning::Table<PlayerMotionsData> g_player_motions{"engine_player_motions"};
+
+struct PlayerTorsoMotionsData
+{
+    shared_str torso;
+    std::array<shared_str, _total_anim_slots_> kinds;
+    std::array<shared_str, STorsoWpn::eTotal> moves;
+    shared_str aims, puts_away, draws;
+    std::array<shared_str, 3> reloads;
+    shared_str drops;
+    std::array<shared_str, 3> attacks;
+    int bare_hands, pda;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(torso, "torso");
+        in(kinds, "kinds");
+        in(moves, "moves");
+        in(aims, "aims");
+        in(puts_away, "puts_away");
+        in(draws, "draws");
+        in(reloads, "reloads");
+        in(drops, "drops");
+        in(attacks, "attacks");
+        in(bare_hands, "bare_hands", 1, _total_anim_slots_);
+        in(pda, "pda", 1, _total_anim_slots_);
+    }
+};
+const Tuning::Table<PlayerTorsoMotionsData> g_player_torso_motions{"engine_player_torso_motions"};
+
+// The shares of the look that the bones take: the turn aside, the look up and down, the lean.
+struct PlayerLookData
+{
+    Fvector spine, spine1, spine2, head, driving_head;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(spine, "spine");
+        in(spine1, "spine1");
+        in(spine2, "spine2");
+        in(head, "head");
+        in(driving_head, "driving_head");
+    }
+};
+const Tuning::Table<PlayerLookData> g_player_look{"engine_player_look"};
+
 struct LookTurn
 {
-    pcstr bone;
-    float yaw, pitch, roll;
+    shared_str PlayerBonesData::* bone;
+    Fvector PlayerLookData::* share;
 };
 constexpr LookTurn look_turns[] = {
-    {"bip01_spine", 0.f, 0.f, 0.3f},
-    {"bip01_spine1", 0.4f, 0.2f, 0.3f},
-    {"bip01_spine2", 0.4f, 0.7f, 0.2f},
-    {"bip01_head", 0.2f, 0.1f, 0.2f},
+    {&PlayerBonesData::spine, &PlayerLookData::spine},
+    {&PlayerBonesData::spine1, &PlayerLookData::spine1},
+    {&PlayerBonesData::spine2, &PlayerLookData::spine2},
+    {&PlayerBonesData::head, &PlayerLookData::head},
 };
-constexpr LookTurn driver_head_turn{"bip01_head", 0.75f, 0.75f, 0.2f};
 constexpr size_t head_turn = std::size(look_turns) - 1;
 
-// Seconds in which the legs pass from one gait to another.
-constexpr float gait_fade = 0.25f;
-// A stop waits for a foot to come down, and the clip of another direction for the body to go there, no longer than this.
-constexpr float longest_last_step = 0.25f, longest_turn_aside = 0.15f;
+struct PlayerLegsData
+{
+    float fade, longest_last_step, longest_turn_aside, other_way, resync_time, starts_at;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fade, "fade");
+        in(longest_last_step, "longest_last_step");
+        in(longest_turn_aside, "longest_turn_aside");
+        in(other_way, "other_way");
+        in(resync_time, "resync_time");
+        in(starts_at, "starts_at");
+    }
+};
+const Tuning::Table<PlayerLegsData> g_player_legs{"engine_player_legs"};
+
+template <typename... Parts>
+xr_string joined(const Parts&... parts)
+{
+    xr_string name;
+    (name.append(parts.c_str()), ...);
+    return name;
+}
 
 // Null for all but the clips by which a body goes.
 const gait::Gait* stride_of(IKinematicsAnimated& model, const MotionID motion)
@@ -84,7 +184,7 @@ CycleStart stride_start(IKinematicsAnimated& model, const MotionID motion, const
     {
         const float phase = before->phase_at(shown->timeCurrent);
         if (phase >= 0.f && stride.phase_at(0.f) >= 0.f)
-            return {.seconds = stride.moment_of(phase), .within = gait_fade};
+            return {.seconds = stride.moment_of(phase), .within = g_player_legs->fade};
     }
 
     BoneSet counted;
@@ -96,7 +196,7 @@ CycleStart stride_start(IKinematicsAnimated& model, const MotionID motion, const
                 counted.set(bone);
         }
     }
-    return {.seconds = model.LL_NearestMoment(motion, part, counted, 0.f, stride.seconds), .within = gait_fade};
+    return {.seconds = model.LL_NearestMoment(motion, part, counted, 0.f, stride.seconds), .within = g_player_legs->fade};
 }
 } // namespace
 
@@ -117,15 +217,15 @@ void CActor::DeclareLookTurns(const LookTurns turns)
         model->RemoveLayer(m_look_turns[i]);
         if (turns == LookTurns::Head && i != head_turn)
             continue;
-        m_look_turns[i] =
-            model->AddLayer({.bone = model->LL_BoneID(look_turns[i].bone), .kind = poses::LayerKind::ModelTurn});
+        const shared_str& bone = (*g_player_bones).*look_turns[i].bone;
+        m_look_turns[i] = model->AddLayer({.bone = model->LL_BoneID(bone), .kind = poses::LayerKind::ModelTurn});
         if (m_look_turns[i])
             continue;
 
         static u32 hits = 0;
         ++hits;
         if (hits <= 10 || (hits % 500) == 0)
-            Msg("! Actor model: no bone '%s', it does not turn with the look (case %u)", look_turns[i].bone, hits);
+            Msg("! Actor model: no bone '%s', it does not turn with the look (case %u)", bone.c_str(), hits);
     }
     RenewLookTurns();
 }
@@ -139,9 +239,9 @@ void CActor::RenewLookTurns()
     Fmatrix turn;
     if (m_look_turns_kind == LookTurns::Head)
     {
-        turn.setHPB(angle_normalize_signed(r_torso.yaw - r_model_yaw) * driver_head_turn.yaw,
-            -angle_normalize_signed(r_torso.pitch) * driver_head_turn.pitch,
-            -angle_normalize_signed(r_torso.roll) * driver_head_turn.roll);
+        const Fvector& share = g_player_look->driving_head;
+        turn.setHPB(angle_normalize_signed(r_torso.yaw - r_model_yaw) * share.x,
+            -angle_normalize_signed(r_torso.pitch) * share.y, -angle_normalize_signed(r_torso.roll) * share.z);
         model->SetLayer(m_look_turns[head_turn], turn);
         return;
     }
@@ -153,138 +253,124 @@ void CActor::RenewLookTurns()
     const float roll = angle_normalize_signed(r_torso.roll);
     for (size_t i = 0; i < std::size(look_turns); ++i)
     {
-        turn.setXYZ(-pitch * look_turns[i].pitch, yaw * look_turns[i].yaw, roll * look_turns[i].roll);
+        const Fvector& share = (*g_player_look).*look_turns[i].share;
+        turn.setXYZ(-pitch * share.y, yaw * share.x, roll * share.z);
         model->SetLayer(m_look_turns[i], turn);
     }
 }
 
 void STorsoWpn::Create(IKinematicsAnimated* K, LPCSTR base0, LPCSTR base1)
 {
-    char buf[128];
-    moving[eIdle] = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_aim_1"));
-    moving[eWalk] = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_aim_2"));
-    moving[eRun] = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_aim_3"));
-    moving[eSprint] = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_escape_0"));
-    zoom = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_aim_0"));
-    holster = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_holster_0"));
-    draw = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_draw_0"));
-    reload = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_reload_0"));
-    reload_1 = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_reload_1"));
-    reload_2 = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_reload_2"));
-    drop = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_drop_0"));
-    attack = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_attack_1"));
-    attack_zoom = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_attack_0"));
-    fire_idle = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_attack_1"));
-    fire_end = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_attack_2"));
+    const PlayerTorsoMotionsData& names = *g_player_torso_motions;
+    const auto motion = [&](const shared_str& what) {
+        return K->ID_Cycle_Safe(xr_string(base0).append(names.torso.c_str()).append(base1).append(what.c_str()).c_str());
+    };
+    for (const eMovingState state : {eIdle, eWalk, eRun, eSprint})
+        moving[state] = motion(names.moves[state]);
+    zoom = motion(names.aims);
+    holster = motion(names.puts_away);
+    draw = motion(names.draws);
+    reload = motion(names.reloads[0]);
+    reload_1 = motion(names.reloads[1]);
+    reload_2 = motion(names.reloads[2]);
+    drop = motion(names.drops);
+    attack = motion(names.attacks[1]);
+    attack_zoom = motion(names.attacks[0]);
+    fire_idle = motion(names.attacks[1]);
+    fire_end = motion(names.attacks[2]);
     // Dead Air 1.0 keeps stationary attacks off the legs so crouched meshes stay outside the first-person camera.
-    all_attack_0 = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_attack_0"));
-    all_attack_1 = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_attack_1"));
-    all_attack_2 = K->ID_Cycle_Safe(strconcat(sizeof(buf), buf, base0, "_torso", base1, "_attack_2"));
+    all_attack_0 = motion(names.attacks[0]);
+    all_attack_1 = motion(names.attacks[1]);
+    all_attack_2 = motion(names.attacks[2]);
 }
 void SAnimState::Create(IKinematicsAnimated* K, LPCSTR base0, LPCSTR base1)
 {
-    char buf[128];
-    legs_fwd = K->ID_Cycle(strconcat(sizeof(buf), buf, base0, base1, "_fwd_0"));
-    legs_back = K->ID_Cycle(strconcat(sizeof(buf), buf, base0, base1, "_back_0"));
-    legs_ls = K->ID_Cycle(strconcat(sizeof(buf), buf, base0, base1, "_ls_0"));
-    legs_rs = K->ID_Cycle(strconcat(sizeof(buf), buf, base0, base1, "_rs_0"));
+    const auto motion = [&](const shared_str& way) {
+        return K->ID_Cycle(xr_string(base0).append(base1).append(way.c_str()).c_str());
+    };
+    const auto& ways = g_player_motions->ways;
+    legs_fwd = motion(ways[0]);
+    legs_back = motion(ways[1]);
+    legs_ls = motion(ways[2]);
+    legs_rs = motion(ways[3]);
 }
 
 void SActorState::CreateClimb(IKinematicsAnimated* K)
 {
-    string128 buf, buf1;
-    string16 base;
+    const PlayerMotionsData& names = *g_player_motions;
 
     // climb anims
-    xr_strcpy(base, "cl");
-    legs_idle = K->ID_Cycle(strconcat(sizeof(buf), buf, base, "_idle_1"));
-    m_torso_idle = K->ID_Cycle(strconcat(sizeof(buf), buf, base, "_torso_0_aim_0"));
-    m_walk.Create(K, base, "_run");
-    m_run.Create(K, base, "_run");
+    const shared_str& climbs = names.climbs;
+    legs_idle = K->ID_Cycle(joined(climbs, names.idle_on_ladder).c_str());
+    m_torso_idle = K->ID_Cycle(joined(climbs, names.torso_idle).c_str());
+    m_walk.Create(K, climbs.c_str(), names.run.c_str());
+    m_run.Create(K, climbs.c_str(), names.run.c_str());
 
     // norm anims
-    xr_strcpy(base, "norm");
-    legs_turn = K->ID_Cycle(strconcat(sizeof(buf), buf, base, "_turn"));
-    death = K->ID_Cycle(strconcat(sizeof(buf), buf, base, "_death_0"));
-    m_torso[0].Create(K, base, "_1");
-    m_torso[1].Create(K, base, "_2");
-    m_torso[2].Create(K, base, "_3");
-    m_torso[3].Create(K, base, "_4");
-    m_torso[4].Create(K, base, "_5");
-    m_torso[5].Create(K, base, "_6");
-    m_torso[6].Create(K, base, "_7");
-    m_torso[7].Create(K, base, "_8");
-    m_torso[8].Create(K, base, "_9");
-    m_torso[9].Create(K, base, "_10");
-    m_torso[10].Create(K, base, "_11");
-    m_torso[11].Create(K, base, "_12");
-    m_torso[12].Create(K, base, "_13");
+    const shared_str& base = names.stands;
+    legs_turn = K->ID_Cycle(joined(base, names.turn).c_str());
+    death = K->ID_Cycle(joined(base, names.death).c_str());
+    for (u32 kind = 0; kind < _total_anim_slots_; ++kind)
+        m_torso[kind].Create(K, base.c_str(), g_player_torso_motions->kinds[kind].c_str());
 
-    m_head_idle.invalidate(); /// K->ID_Cycle("head_idle_0");
-    jump_begin = K->ID_Cycle(strconcat(sizeof(buf), buf, base, "_jump_begin"));
-    jump_idle = K->ID_Cycle(strconcat(sizeof(buf), buf, base, "_jump_idle"));
-    landing[0] = K->ID_Cycle(strconcat(sizeof(buf), buf, base, "_jump_end"));
-    landing[1] = K->ID_Cycle(strconcat(sizeof(buf), buf, base, "_jump_end_1"));
+    m_head_idle.invalidate();
+    jump_begin = K->ID_Cycle(joined(base, names.jump).c_str());
+    jump_idle = K->ID_Cycle(joined(base, names.flight).c_str());
+    landing[0] = K->ID_Cycle(joined(base, names.landings[0]).c_str());
+    landing[1] = K->ID_Cycle(joined(base, names.landings[1]).c_str());
 
-    for (int k = 0; k < 12; ++k)
-        m_damage[k] = K->ID_FX(strconcat(sizeof(buf), buf, base, "_damage_", xr_itoa(k, buf1, 10)));
+    string16 place;
+    for (int k = 0; k < DAMAGE_FX_COUNT; ++k)
+        m_damage[k] = K->ID_FX(joined(base, names.hit).append(xr_itoa(k, place, 10)).c_str());
 }
 
-void SActorState::Create(IKinematicsAnimated* K, LPCSTR base)
+void SActorState::Create(IKinematicsAnimated* K, LPCSTR base0)
 {
-    string128 buf, buf1;
-    legs_turn = K->ID_Cycle(strconcat(sizeof(buf), buf, base, "_turn"));
-    legs_idle = K->ID_Cycle(strconcat(sizeof(buf), buf, base, "_idle_0"));
-    death = K->ID_Cycle(strconcat(sizeof(buf), buf, base, "_death_0"));
+    const PlayerMotionsData& names = *g_player_motions;
+    const shared_str base = base0;
+    legs_turn = K->ID_Cycle(joined(base, names.turn).c_str());
+    legs_idle = K->ID_Cycle(joined(base, names.idle).c_str());
+    death = K->ID_Cycle(joined(base, names.death).c_str());
 
-    m_walk.Create(K, base, "_walk");
-    m_run.Create(K, base, "_run");
+    m_walk.Create(K, base0, names.walk.c_str());
+    m_run.Create(K, base0, names.run.c_str());
 
-    m_torso[0].Create(K, base, "_1");
-    m_torso[1].Create(K, base, "_2");
-    m_torso[2].Create(K, base, "_3");
-    m_torso[3].Create(K, base, "_4");
-    m_torso[4].Create(K, base, "_5");
-    m_torso[5].Create(K, base, "_6");
-    m_torso[6].Create(K, base, "_7");
-    m_torso[7].Create(K, base, "_8");
-    m_torso[8].Create(K, base, "_9");
-    m_torso[9].Create(K, base, "_10");
-    m_torso[10].Create(K, base, "_11");
-    m_torso[11].Create(K, base, "_12");
-    m_torso[12].Create(K, base, "_13");
+    for (u32 kind = 0; kind < _total_anim_slots_; ++kind)
+        m_torso[kind].Create(K, base0, g_player_torso_motions->kinds[kind].c_str());
 
-    m_torso_idle = K->ID_Cycle(strconcat(sizeof(buf), buf, base, "_torso_0_aim_0"));
-    m_head_idle = K->ID_Cycle("head_idle_0");
-    jump_begin = K->ID_Cycle(strconcat(sizeof(buf), buf, base, "_jump_begin"));
-    jump_idle = K->ID_Cycle(strconcat(sizeof(buf), buf, base, "_jump_idle"));
-    landing[0] = K->ID_Cycle(strconcat(sizeof(buf), buf, base, "_jump_end"));
-    landing[1] = K->ID_Cycle(strconcat(sizeof(buf), buf, base, "_jump_end_1"));
-    kick = K->ID_Cycle_Safe("norm_kick");
+    m_torso_idle = K->ID_Cycle(joined(base, names.torso_idle).c_str());
+    m_head_idle = K->ID_Cycle(names.head_idle);
+    jump_begin = K->ID_Cycle(joined(base, names.jump).c_str());
+    jump_idle = K->ID_Cycle(joined(base, names.flight).c_str());
+    landing[0] = K->ID_Cycle(joined(base, names.landings[0]).c_str());
+    landing[1] = K->ID_Cycle(joined(base, names.landings[1]).c_str());
+    kick = K->ID_Cycle_Safe(names.kick);
 
-    for (int k = 0; k < 12; ++k)
-        m_damage[k] = K->ID_FX(strconcat(sizeof(buf), buf, base, "_damage_", xr_itoa(k, buf1, 10)));
+    string16 place;
+    for (int k = 0; k < DAMAGE_FX_COUNT; ++k)
+        m_damage[k] = K->ID_FX(joined(base, names.hit).append(xr_itoa(k, place, 10)).c_str());
 }
 
 void SActorSprintState::Create(IKinematicsAnimated* K)
 {
     // leg anims
-    legs_fwd = K->ID_Cycle("norm_escape_00");
-    legs_ls = K->ID_Cycle("norm_escape_ls_00");
-    legs_rs = K->ID_Cycle("norm_escape_rs_00");
+    const auto& sprint = g_player_motions->sprint;
+    legs_fwd = K->ID_Cycle(sprint[0]);
+    legs_ls = K->ID_Cycle(sprint[1]);
+    legs_rs = K->ID_Cycle(sprint[2]);
 
-    legs_jump_fwd = K->ID_Cycle_Safe("norm_escape_jump_00");
-    legs_jump_ls = K->ID_Cycle_Safe("norm_escape_ls_jump_00");
-    legs_jump_rs = K->ID_Cycle_Safe("norm_escape_rs_jump_00");
+    const auto& jump = g_player_motions->sprint_jump;
+    legs_jump_fwd = K->ID_Cycle_Safe(jump[0]);
+    legs_jump_ls = K->ID_Cycle_Safe(jump[1]);
+    legs_jump_rs = K->ID_Cycle_Safe(jump[2]);
 }
 
 void SActorMotions::Create(IKinematicsAnimated* V)
 {
-    m_dead_stop = V->ID_Cycle("norm_dead_stop_0");
+    m_dead_stop = V->ID_Cycle(g_player_motions->dead_stop);
 
-    m_normal.Create(V, "norm");
-    m_crouch.Create(V, "cr");
-    // m_climb.Create	(V,"cr");
+    m_normal.Create(V, g_player_motions->stands.c_str());
+    m_crouch.Create(V, g_player_motions->crouches.c_str());
     m_climb.CreateClimb(V);
     m_sprint.Create(V);
 }
@@ -330,7 +416,7 @@ void CActor::AskGaits(IKinematicsAnimated& model)
         for (const SAnimState* const gaits : {&state->m_walk, &state->m_run})
             ask({gaits->legs_fwd, gaits->legs_back, gaits->legs_ls, gaits->legs_rs});
     }
-    ask({model.ID_Cycle_Safe("cr_idle_1"), m_anims->m_sprint.legs_fwd, m_anims->m_sprint.legs_ls,
+    ask({model.ID_Cycle_Safe(g_player_motions->low_crouch), m_anims->m_sprint.legs_fwd, m_anims->m_sprint.legs_ls,
         m_anims->m_sprint.legs_rs});
 }
 
@@ -358,11 +444,11 @@ MotionID CActor::LegsInStep(IKinematicsAnimated& model, const MotionID wish, con
         {
             const float rate = m_current_legs_blend->speed;
             const auto lands = next_step(*goes, m_current_legs_blend->timeCurrent);
-            if (lands && rate > EPS_L && *lands <= longest_last_step * rate)
+            if (lands && rate > EPS_L && *lands <= g_player_legs->longest_last_step * rate)
                 wait = *lands / rate;
         }
-        else if (turned && way_of(*goes).dotproduct(way_of(*turned)) < 0.7f)
-            wait = longest_turn_aside;
+        else if (turned && way_of(*goes).dotproduct(way_of(*turned)) < g_player_legs->other_way)
+            wait = g_player_legs->longest_turn_aside;
         m_legs_wait = {wish, Device.fTimeGlobal + wait};
     }
     if (Device.fTimeGlobal >= m_legs_wait.until)
@@ -619,7 +705,7 @@ void CActor::g_SetAnimation(u32 mstate_rl)
         }
         else if (m_pda.IsShown())
         {
-            const STorsoWpn& with_pda = ST->m_torso[12];
+            const STorsoWpn& with_pda = ST->m_torso[g_player_torso_motions->pda - 1];
             switch (m_pda.stage())
             {
             case PdaInHands::Stage::Rises: M_torso = with_pda.draw; break;
@@ -630,7 +716,7 @@ void CActor::g_SetAnimation(u32 mstate_rl)
         else
         {
             // Keep movement-specific torso animation when the actor has no active HUD item.
-            M_torso = ST->m_torso[4].moving[moving_idx];
+            M_torso = ST->m_torso[g_player_torso_motions->bare_hands - 1].moving[moving_idx];
         }
     }
 
@@ -641,7 +727,7 @@ void CActor::g_SetAnimation(u32 mstate_rl)
     {
         if ((mstate_rl & mcCrouch) && !isActorAccelerated(mstate_rl, IsZoomAimingMode())) //!(mstate_rl&mcAccel))
         {
-            M_legs = smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle("cr_idle_1");
+            M_legs = smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle(g_player_motions->low_crouch);
         }
         else
             M_legs = ST->legs_idle;
@@ -746,10 +832,10 @@ void CActor::g_SetAnimation(u32 mstate_rl)
             // Half a cycle is the stock guess for a standing start. A stride that was interrupted
             // moments ago is not a standing start, so it picks up where it left off instead.
             static float resync_time =
-                READ_IF_EXISTS(pSettings, r_float, "actor_animation", "legs_cycle_resync_time", 0.25f);
+                READ_IF_EXISTS(pSettings, r_float, "actor_animation", "legs_cycle_resync_time", g_player_legs->resync_time);
             const u32 gap = Device.dwTimeGlobal - m_legs_cycle_phase_time;
             const bool stride_still_warm = m_legs_cycle_phase_time && gap <= u32(resync_time * 1000.f);
-            pos = stride_still_warm ? m_legs_cycle_phase : 0.5f; // 0.5f*Random.randI(2);
+            pos = stride_still_warm ? m_legs_cycle_phase : g_player_legs->starts_at;
         }
         if (m_current_legs_blend && !legs_start)
             m_current_legs_blend->timeCurrent = m_current_legs_blend->timeTotal * pos;

@@ -4,6 +4,7 @@
 #include "xrEngine/Environment.h"
 #include "R_light.h"
 #include "Light_DB.h"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
@@ -29,9 +30,6 @@ void CLight_DB::Load(IReader* fs)
             Flight Ldata;
             F->advance(sizeof(u32)); // u32 controller = F->r_u32();
             F->r(&Ldata, sizeof(Flight));
-
-            Ldata.specular.set(Ldata.diffuse);
-            Ldata.specular.mul_rgb(0.2f);
 
             if (Ldata.type == Flight::Type::Directional)
             {
@@ -150,6 +148,19 @@ void CLight_DB::add_light(light* L)
     L->Export(package);
 }
 
+struct SunLight
+{
+    float behind, range, lowered;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(behind, "behind");
+        in(range, "range", 0.1f);
+        in(lowered, "lowered");
+    }
+};
+static const Tuning::Table<SunLight> g_sun_light{"engine_sun_light"};
+
 void CLight_DB::Update()
 {
     // set sun params
@@ -170,7 +181,7 @@ void CLight_DB::Update()
         else
         {
             // for some reason weather.sun_dir can point-up
-            dir.set(0.0f, -0.75f, 0.0f).add(weather.sun_dir);
+            dir.set(0.0f, -g_sun_light->lowered, 0.0f).add(weather.sun_dir);
             u32 counter = 0;
             while (dir.magnitude() < 0.001f && counter < 10)
             {
@@ -179,12 +190,12 @@ void CLight_DB::Update()
             }
             dir.normalize();
         }
-        pos.mad(Device.vCameraPosition, dir, -500.f);
+        pos.mad(Device.vCameraPosition, dir, -g_sun_light->behind);
 
         sun->set_rotation(dir, _sun->right);
         sun->set_position(pos);
         sun->set_color(weather.sun_color.x * ps_r2_sun_lumscale, weather.sun_color.y * ps_r2_sun_lumscale, weather.sun_color.z * ps_r2_sun_lumscale);
-        sun->set_range(600.f);
+        sun->set_range(g_sun_light->range);
     }
     // Clear selection
     package.clear();

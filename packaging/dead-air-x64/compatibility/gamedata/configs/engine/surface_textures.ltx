@@ -1,0 +1,30 @@
+; Textures the picture is made with that no material of a level or of a model names.
+
+; What stands in for a texture that is not there.
+[engine_surface_textures_missing]
+any = ed\ed_not_existing_texture
+bump = ed\ed_dummy_bump
+bump_height = ed\ed_dummy_bump#
+
+; Before the eyes.
+[engine_surface_textures_eyes]
+dirt = shaders\s_dirt         ; on the glass, seen against the light
+drops = shaders\s_raindrops   ; of rain
+drops_run = shaders\s_rainscroll ; how they run down
+streaks = shaders\s_rainstreak ; the tracks they leave behind
+under_water = water\water_normal ; the ripples that gather the light on the bottom
+
+; Rain on the ground and on the walls.
+[engine_surface_textures_rain]
+ripples = water\water_SBumpVolume ; of drops on what lies flat, a volume: its depth is the time
+runs = water\water_flowing_nmap ; water down what stands
+
+; The details of a terrain whose own record names none, by the channels of its mask.
+[engine_surface_textures_terrain]
+red = detail\detail_grnd_grass
+green = detail\detail_grnd_asphalt
+blue = detail\detail_grnd_earth
+alpha = detail\detail_grnd_yantar
+
+[engine_surface_textures_detail]
+kept_side = 512               ; texels of the longer side that the setting texture_lod leaves a texture at least

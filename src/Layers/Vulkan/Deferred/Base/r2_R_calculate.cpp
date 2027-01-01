@@ -1,5 +1,6 @@
 #include "stdafx.h"
 
+#include "xrCore/Tuning.h"
 #include "xrEngine/CustomHUD.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "Layers/Vulkan/Render/da_clusters.h"
@@ -10,10 +11,27 @@
 #include "Layers/Vulkan/Render/da_reeds.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Deferred/da_particle_light.h"
+#include "LampShadows.h"
 
 namespace xray::render
 {
 float g_fSCREEN;
+
+// configs\engine\size_on_screen.ltx
+struct SizeOnScreen
+{
+    float view_angle, widest_angle, relief_range;
+    std::array<float, 2> relief_screen;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(view_angle, "view_angle", 1.f);
+        in(widest_angle, "widest_angle", 1.f);
+        in(relief_range, "relief_range", EPS);
+        in(relief_screen, "relief_screen", 1.f, 16384.f);
+    }
+};
+static const Tuning::Table<SizeOnScreen> g_size_on_screen{"engine_size_on_screen"};
 
 extern float r_dtex_range;
 extern float r_ssaDISCARD;
@@ -86,12 +104,12 @@ void CRender::Calculate()
     //
     // The fov term keeps pixel coverage constant: a wider view makes everything smaller on
     // screen, so lods and discards move closer. The reference tuned its art and thresholds at
-    // fov 75 (its default; the slider stopped at 90), and above that point the same formula
+    // fov 75 (its default, widest_angle; the slider stopped at 90), and above that point the same formula
     // starts deleting bushes and props the player still plainly sees - the "objects vanish at
     // a small distance" reports, all from fov 85-90 configs. The factor is therefore pinned at
     // the reference tuning point: up to 75 both engines agree bit for bit, beyond it the
     // thresholds stay at the reference experience instead of shrinking further.
-    float fov_factor = _sqr(90.f / _min(Device.fFOV, 75.f));
+    float fov_factor = _sqr(g_size_on_screen->view_angle / _min(Device.fFOV, g_size_on_screen->widest_angle));
     g_fSCREEN = float(frame_target()->get_width(RCache) * frame_target()->get_height(RCache)) * fov_factor * (EPS_S + ps_r__LOD);
     r_ssaDISCARD = _sqr(ps_r__ssaDISCARD) / g_fSCREEN;
     r_ssaVEG_DISCARD = _sqr(ps_r__vegDISCARD) / g_fSCREEN;
@@ -101,7 +119,8 @@ void CRender::Calculate()
     r_ssaGLOD_start = _sqr(ps_r__GLOD_ssa_start / 3) / g_fSCREEN;
     r_ssaGLOD_end = _sqr(ps_r__GLOD_ssa_end / 3) / g_fSCREEN;
     r_ssaHZBvsTEX = _sqr(ps_r__ssaHZBvsTEX / 3) / g_fSCREEN;
-    r_dtex_range = ps_r2_df_parallax_range * g_fSCREEN / (1024.f * 768.f);
+    const std::array<float, 2>& relief_screen = g_size_on_screen->relief_screen;
+    r_dtex_range = g_size_on_screen->relief_range * g_fSCREEN / (relief_screen[0] * relief_screen[1]);
 
     // Configure
     o.distortion    = o.distortion_enabled;
@@ -154,9 +173,8 @@ void CRender::Calculate()
         add_spatial_light(spatial);
 
     // Keep nearby local shadows alive while their source crosses the viewport edge.
-    constexpr float localLightFrustumGuard = 5.f;
     g_pGamePersistent->SpatialSpace.q_sphere(
-        spatial_lights, STYPE_LIGHTSOURCE, Device.vCameraPosition, localLightFrustumGuard);
+        spatial_lights, STYPE_LIGHTSOURCE, Device.vCameraPosition, g_lamp_shadows->behind);
     for (auto spatial : spatial_lights)
     {
         light* L = (light*)spatial->dcast_Light();

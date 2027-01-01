@@ -43,7 +43,10 @@ public:
     float open_time() const;
     // The distance at which who goes at this speed begins to think of it.
     float notice_distance(float speed) const { return speed * open_time() + reach(); }
-    bool is_common() const { return reach() <= g_door_common_length && open_time() <= g_door_common_open_time; }
+    bool is_common() const
+    {
+        return reach() <= g_habits->common_reach && open_time() <= g_habits->common_open_time;
+    }
     bool is_locked(door_state state) const;
     bool is_blocked(door_state state) const;
 

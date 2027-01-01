@@ -18,6 +18,19 @@
 #include "creature/stalker_animation_pair.h"
 #include "creature/stalker_movement_manager_base.h"
 #include "creature/stalker_movement_params.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\stalker_gait.ltx
+struct BonesData
+{
+    float recoil; // of the recoil of the camera
+
+    void Read(const Tuning::Section& in) { in(recoil, "recoil"); }
+};
+const Tuning::Table<BonesData> g_bones{"engine_stalker_bones"};
+} // namespace
 
 void CStalkerAnimationManager::declare_bone_turns()
 {
@@ -73,7 +86,7 @@ void CStalkerAnimationManager::renew_bone_turns()
             angles.x = angle_normalize_signed(angles.x);
             angles.y = angle_normalize_signed(angles.y);
             angles.z = angle_normalize_signed(angles.z);
-            angles.mul(object().movement().current_params().cover() ? 0.f : .1f);
+            angles.mul(object().movement().current_params().cover() ? 0.f : g_bones->recoil);
 
             Fmatrix recoil;
             recoil.setXYZ(angles);

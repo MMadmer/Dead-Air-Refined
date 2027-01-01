@@ -16,6 +16,21 @@
 #include "base/combat/Behind.h"
 #include "base/combat/Volley.h"
 #include "level/script_bullets.h"
+#include "xrCore/Tuning.h"
+
+// configs\engine\bullet_traces.ltx
+struct BulletWake
+{
+    float shivers, shiver_within, shiver_strength;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(shivers, "shivers");
+        in(shiver_within, "shiver_within");
+        in(shiver_strength, "shiver_strength");
+    }
+};
+inline const Tuning::Table<BulletWake> g_bullet_wake{"engine_bullet_wake"};
 
 class CCartridge;
 
@@ -97,7 +112,7 @@ struct SVolley
     u32 aimed{}; // how many of the first ones the aim was held for
     int number{}; // of the shot in the magazine
     float late{}; // by how many seconds the shot left before the end of the frame it is fired in (combat::FireClock::age)
-    float shiver{ 25.f }; // how far along its way the plants shiver, at most
+    float shiver{ g_bullet_wake->shivers }; // how far along its way the plants shiver, at most
     bool dust{ true }; // the particles of the material they hit
     u32 script{}; // the number of the shot a script asked for
 };

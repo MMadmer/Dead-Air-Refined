@@ -12,8 +12,25 @@
 #include "creature/flight.h"
 #include "object/GameObject.h"
 #include "xrCDB/xr_area.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrNav/FlightBody.h"
+
+namespace
+{
+// configs\engine\helicopter.ltx
+struct HelicopterWay
+{
+    float at_point, round_step;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(at_point, "at_point");
+        in(round_step, "round_step", EPS);
+    }
+};
+const Tuning::Table<HelicopterWay> g_helicopter_way{"engine_helicopter_way"};
+} // namespace
 
 void SHeliMovementState::Load(LPCSTR section)
 {
@@ -77,7 +94,7 @@ bool SHeliMovementState::AlreadyOnPoint() const
 {
     const float dist = GetDistanceToDestPosition();
     if (dist >= onPointRangeDist)
-        return dist <= 0.1f;
+        return dist <= g_helicopter_way->at_point;
     // As near as it comes on the level.
     const Nav::FlightState& now = m_flight.body.now();
     const Fvector next =
@@ -153,8 +170,7 @@ bool SHeliMovementState::BuildRound(const Fvector& center, float radius, bool cl
     m_round_radius = radius;
     m_round_reverse = !clockwise;
 
-    constexpr float between_points = 30.0f;
-    const float step = between_points / radius;
+    const float step = g_helicopter_way->round_step / radius;
     m_round.clear();
     for (float heading = 0.0f; m_round.empty() || heading + step < PI_MUL_2 - EPS; heading += step)
         m_round.push_back(Fvector().mad(center, Fvector().setHP(heading, 0.0f), radius));

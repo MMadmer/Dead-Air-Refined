@@ -1,0 +1,15 @@
+; The turns of the objects of a level: an object thinks once in a period of its own, between its shortest and its longest
+; one by how much it matters now, and moves with every frame while it is near.
+
+[engine_object_turns]
+shortest = 20                 ; milliseconds, what a thing asks for that says nothing of its own (schedule_min)
+longest = 1000                ; milliseconds, the same (schedule_max)
+least_shortest = 30           ; milliseconds: nothing but the player thinks more often, whatever it asks for
+mean_with = 1000              ; milliseconds: the longest period is the mean of this and of what the thing asks for
+told_most = 1000              ; milliseconds a thing is told have passed when its turn came late, if it asks for no more
+allowance_least = 1500000     ; nanoseconds of a frame the turns have whatever they need
+allowance_most = 10000000     ; nanoseconds of a frame they never have more than
+allowance_share = 125         ; per cent of what they need on the average, between those two
+followed_near = 30            ; metres from the camera within which a thing moves with every frame
+followed_seen = 60            ; metres, the same for what is in the picture
+destroying = 0.002            ; seconds of a frame for taking away what has left the level

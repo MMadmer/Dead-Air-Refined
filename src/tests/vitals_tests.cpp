@@ -49,15 +49,13 @@ void wound(vitals::State& body, const u16 bone, const float size)
     body.wounds.emplace_back(bone).AddHit(size, eHitTypeWound);
 }
 
-void give(vitals::State& body, vitals::Needs& needs, const EBoostParams type, const float value, const float time)
+void give(vitals::Needs& needs, const EBoostParams type, const float value, const float time)
 {
     SBooster medicine;
     medicine.m_type = type;
     medicine.fBoostValue = value;
     medicine.fBoostTime = time;
     needs.medicines[type] = medicine;
-    if (float* const number = vitals::boosted(body, needs, type))
-        *number += value;
 }
 
 // The step of the release at the usual pace of the day, without what is worn.
@@ -159,7 +157,7 @@ TEST(vitals, a_night_of_sleep_is_the_released_one)
         constexpr int steps = 8 * 3600 / 5;
         for (int step = 0; step < steps; ++step)
         {
-            CHECK(vitals::pass(body, needs, nature, hunger, around, 5.f) == 0.f);
+            vitals::pass(body, needs, nature, hunger, around, 5.f);
             old.step(5.f, 100.f);
         }
         same(body, needs, old, "sleep", steps);
@@ -197,7 +195,7 @@ TEST(vitals, a_day_of_hits_is_the_released_one)
                 old.wounds.push_back(body.wounds.back());
             }
             const bool was_spared = old.invulnerable_until > now;
-            CHECK(vitals::pass(body, needs, nature, hunger, {.now = now, .time_factor = 10.f}, dt) == 0.f);
+            vitals::pass(body, needs, nature, hunger, {.now = now, .time_factor = 10.f}, dt);
             old.step(dt, now);
             spared += !was_spared && old.invulnerable_until > now;
         }
@@ -218,14 +216,16 @@ TEST(vitals, a_forecast_tells_what_the_night_does_and_leaves_no_trace)
         body.radiation = dose;
         body.health = 0.6f;
         wound(body, 3, 0.3f);
-        give(body, needs, eBoostRadiationRestore, 0.0002f, 60.f);
-        give(body, needs, eBoostMaxWeight, 20.f, 60.f);
+        give(needs, eBoostRadiationRestore, 0.0002f, 60.f);
+        give(needs, eBoostMaxWeight, 20.f, 60.f);
 
         const vitals::Forecast told = vitals::forecast(body, needs, nature, hunger, around, {}, 8 * 3600.f);
         CHECK(body.radiation == dose && needs.medicines.size() == 2 && body.wounds[0].BloodSize() == 0.3f);
 
-        const float weight = vitals::pass_long(body, needs, nature, hunger, around, 8 * 3600.f);
-        CHECK(weight == (told.death_at < 0.f || told.death_at >= 600.f ? -20.f : 0.f), "weight %g", weight);
+        CHECK(vitals::boosted(needs, eBoostMaxWeight, 30.f) == 50.f);
+        vitals::pass_long(body, needs, nature, hunger, around, 8 * 3600.f);
+        const float weight = vitals::boosted(needs, eBoostMaxWeight, 30.f);
+        CHECK(weight == (told.death_at < 0.f || told.death_at >= 600.f ? 30.f : 50.f), "weight %g", weight);
         CHECK((body.health <= 0.f) == (told.least_health <= 0.f), "dose %g: told %g, came to %g", dose, told.least_health,
             body.health);
         CHECK(told.least_health <= body.health);
@@ -260,16 +260,34 @@ TEST(vitals, a_medicine_gives_the_same_at_any_pace)
         vitals::State body;
         vitals::Needs needs;
         body.radiation = 0.9f;
-        give(body, needs, eBoostRadiationRestore, 0.001f, 30.f);
+        give(needs, eBoostRadiationRestore, 0.001f, 30.f);
         for (int frame = 0; frame < 4000; ++frame)
-            CHECK(vitals::pass(body, needs, nature, hunger, around, time_factor / 100.f) == 0.f);
-        CHECK(needs.medicines.empty());
-        CHECK_NEAR(body.rates.radiation, 0.f, 1e-9f);
+            vitals::pass(body, needs, nature, hunger, around, time_factor / 100.f);
+        CHECK(needs.medicines.empty() && vitals::boosted(needs, body.rates).radiation == 0.f);
         return body.radiation;
     };
     CHECK_NEAR(left(10.f), 0.6f, 1e-3f);
     CHECK_NEAR(left(5.f), left(10.f), 1e-3f);
     CHECK_NEAR(left(20.f), left(10.f), 1e-3f);
+}
+
+// Medicines, boosters of modules and scripts: whoever asks for a type hears of all three.
+TEST(vitals, what_is_given_of_a_type_is_one_number_for_everybody)
+{
+    vitals::Needs needs;
+    give(needs, eBoostRadiationProtection, 0.25f, 30.f);
+    needs.named.push_back({"calm", 2.f, 2.f, {{eBoostRadiationProtection, 0.5f}, {eBoostHpRestore, 0.5f}}});
+    needs.by_scripts[eBoostRadiationProtection] = 0.125f;
+    needs.by_scripts[eBoostHpRestore] = 0.25f;
+    CHECK(vitals::boosted(needs, eBoostRadiationProtection) == 0.875f);
+    const combat::Boosters shield = vitals::boosted_against(needs, eHitTypeRadiation);
+    CHECK(shield.dampening == 0.875f && shield.immunity == 0.f);
+    CHECK(vitals::boosted(needs, vitals::Rates{.health = 1.f}).health == 1.75f);
+
+    // The time of the booster of a module is over; what a script gave stays until it takes it back.
+    vitals::wear_off(needs, {.time_factor = 10.f}, 30.f);
+    CHECK(vitals::boosted(needs, eBoostRadiationProtection) == 0.375f);
+    CHECK(vitals::boosted(needs, vitals::Rates{.health = 1.f}).health == 1.25f);
 }
 
 TEST(vitals, what_acts_over_time_gives_all_of_it)
@@ -284,12 +302,12 @@ TEST(vitals, what_acts_over_time_gives_all_of_it)
     vitals::take_slowly(needs, salve);
 
     for (int frame = 0; frame < 1000; ++frame)
-        std::ignore = vitals::pass(body, needs, nature, {.critical = 0.5f}, around, 0.1f);
+        vitals::pass(body, needs, nature, {.critical = 0.5f}, around, 0.1f);
     CHECK_NEAR(body.health, 0.35f, 2e-3f);
     // The second one takes the rest of the first along.
     vitals::take_slowly(needs, salve);
     for (int frame = 0; frame < 2100; ++frame)
-        std::ignore = vitals::pass(body, needs, nature, {.critical = 0.5f}, around, 0.1f);
+        vitals::pass(body, needs, nature, {.critical = 0.5f}, around, 0.1f);
     CHECK_NEAR(body.health, 0.8f, 4e-3f);
     CHECK(!needs.taken.InProcess());
 }
@@ -311,7 +329,7 @@ TEST(vitals, what_a_save_holds_of_a_medicine_that_is_over_is_nothing)
     vitals::take_slowly(needs, salve);
     CHECK(needs.taken.fHealth == 0.3f && needs.taken.fPower == 0.f && needs.taken.fAlcohol == 0.f);
     for (int frame = 0; frame < 2100; ++frame)
-        std::ignore = vitals::pass(body, needs, nature, {.critical = 0.5f}, around, 0.1f);
+        vitals::pass(body, needs, nature, {.critical = 0.5f}, around, 0.1f);
     CHECK_NEAR(body.health, 0.5f, 4e-3f);
     CHECK(std::isfinite(body.power) && std::isfinite(body.radiation) && std::isfinite(needs.satiety) &&
         std::isfinite(needs.alcohol));

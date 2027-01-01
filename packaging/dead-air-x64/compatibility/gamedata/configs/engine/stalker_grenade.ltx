@@ -1,0 +1,20 @@
+; A stalker throws a grenade.
+
+[engine_stalker_throw]
+enemy_from = 10               ; metres: nothing is thrown at an enemy who is nearer
+farthest_by_difficulty = 30, 40, 50, 60 ; metres, from the easiest difficulty of the game to the hardest
+nearest = 0.5                 ; metres from his hand to the target as the grenade leaves it: a nearer one is no target any more
+farthest = 60                 ; metres: no farther than that, wherever the target has gone since
+no_target_over = 10           ; times that: what is farther yet is no target either
+no_target_ahead = 10          ; metres before him, where it goes then
+dead_hand_down = 1            ; m/s, as it falls out of the hand of a dead man
+dead_hand_ahead = 0.5         ; m/s, the same to where he was turned
+misses_by = 2, 5              ; metres from the target to where a bad throw goes, the least and the most of a roll
+miss_tries = 6                ; places round the target that are tried for one on the ground
+target_moved = 0.1            ; metres: a target that has gone so far needs another throw
+hand_height = 2               ; metres over his feet, for a grenade that does not say where it is held
+spread = 0.99, 1.01           ; of the speed it needs, the least and the most of a roll
+
+[engine_stalker_throw_aim]
+looks_within = 22.5           ; degrees from his eyes to the target
+faces_within = 30             ; degrees from his body to it

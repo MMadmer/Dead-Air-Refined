@@ -1,0 +1,57 @@
+; How a blow of a mutant is found in the motion that shows it, and when it has struck.
+
+[engine_beast_blow]
+tolerance = 0.25              ; metres between what strikes and the body it has struck all the same
+trunk = 0.22                  ; metres: half of a person across
+run_up = 1.5                  ; metres farther than its blow reaches a mutant stoops to one it would pass over
+into_victim = 0.2             ; metres below the highest of him: so low it is to strike
+breast = 0.2                  ; metres across: what of a leaping mutant strikes besides its limbs
+asked_before = 0.25           ; seconds of the clip before a blow its poses are asked for
+
+; What strikes in a clip: the ends of the limbs, the head, the tail.
+[engine_beast_blow_found]
+thickness = 0.12, 0.2         ; metres: the least and the most an end is taken for
+least_speed = 1.5             ; metres a second of the fastest end for each metre the mutant is long: slower strikes nobody
+strong = 0.6                  ; of the fastest of the clip: the first such moment after the authored one is the blow
+together = 0.5                ; of the end that leads: what goes so well strikes with it
+leads = 0.15                  ; of the end that leads: so much moves the one the farthest ahead to strike as well
+forward = 0.25                ; of the farthest reach: what is not so far ahead strikes nobody
+across = 0.5                  ; of its worth has what goes across in front of the mutant and not at the victim
+low = 0.35                    ; of the height of the highest end: a paw down there bears the body
+low_worth = 0.5               ; of its worth has such a paw
+thrust = 0.35                 ; seconds an end still goes forward after it was at its fastest
+spare = 0.12                  ; seconds of the clip a blow lasts before its moment and after it
+near_reach = 0.5              ; of the reach: nearer to the mutant the height of a blow is not measured
+limb = 2                      ; times as far as it reaches: a blow meant to land farther off is not one of a limb
+spare_by_row = 0.1            ; metres less than the distance of its row a blow is begun from: a victim shifts a little
+spare_by_clip = 0.15          ; the same of what the clip reaches
+
+; The body a blow is to meet.
+[engine_beast_victim]
+height = 1.7                  ; metres, of one without a body of the physics
+half_across = 0.15, 0.7       ; metres: the least and the most
+least_trunk = 0.1             ; metres between the two bones: nearer together they show no pose
+leg = 0.12                    ; metres: half of a leg across
+pelvis = bip01_pelvis         ; the bones that show how he stands, with the one of the head ([engine_monsters])
+feet = bip01_l_foot, bip01_r_foot ; the bones his legs end with
+
+; From how far off it strikes.
+[engine_beast_melee]
+face_to_face = 1              ; metres: two bodies stand no nearer, and need not
+person = 0.35                 ; metres: half of a person across
+spare = 0.1                   ; metres between the two bodies
+in_reserve = 0.15             ; metres between where a blow is sure to land and where it still does
+nearer = 0.05                 ; metres: it has come nearer
+away = 0.3                    ; metres: the enemy has got away, and it begins to come nearer anew
+patience = 700                ; ms it tries to come nearer before it strikes from where the parameters let it
+
+; A blow struck at a run (CControlRunAttack).
+[engine_beast_run_blow]
+faces_within = 30             ; degrees to either side of its face
+speed_within = 2              ; metres a second off the speed of its run
+turn_speed = 3                ; radians a second it turns after him by
+
+; It threatens its enemy (CControlThreaten).
+[engine_beast_threat]
+faces_within = 30             ; degrees to either side of its face
+turn_speed = 1                ; radians a second

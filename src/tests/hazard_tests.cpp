@@ -2,6 +2,8 @@
 // Released under the MIT licence, see License.txt
 //
 // The detectors' clicks and what an indicator shows, against release 1.6.8.
+#include "xrCore/xrCore.h"
+
 #include "xrGame/base/hazard_math.h"
 
 #include "check.h"

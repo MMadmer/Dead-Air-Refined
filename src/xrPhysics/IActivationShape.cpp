@@ -62,10 +62,9 @@ void ActivateShapePhysShellHolder(
 bool ActivateShapeCharacterPhysicsSupport(IPhysicsShellHolder& holder, const Fvector& size, const Fvector& in_pos,
     const Fmatrix& in_xform, bool not_collide_characters, bool set_rotation, Fvector& out_pos)
 {
-    constexpr float resolved = 0.01f; // m
     Fmatrix place = turned_at(set_rotation ? in_xform : Fidentity, in_pos);
     const float depth =
         MakeRoom(holder, size, place, not_collide_characters ? beside_characters() : SPHCollideClasses{});
     out_pos = place.c;
-    return depth < resolved;
+    return depth < g_free_bodies->has_room;
 }

@@ -39,9 +39,27 @@
 #include "base/stalker_decision_space.h"
 #include "creature/stalker_movement_manager_base.h"
 #include "xrEngine/ObjectRef.h"
+#include "creature/stalker_data.h"
 
 using namespace StalkerSpace;
 using namespace StalkerDecisionSpace;
+
+namespace
+{
+// configs\engine\stalker_combat.ltx
+struct SearchData
+{
+    float looks_at;
+    u32 forgets_after; // ms
+
+    void Read(const Tuning::Section& in)
+    {
+        in(looks_at, "looks_at");
+        in(forgets_after, "forgets_after");
+    }
+};
+const Tuning::Table<SearchData> g_search{"engine_stalker_search"};
+} // namespace
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionReachEnemyLocation
@@ -129,7 +147,7 @@ void CStalkerActionReachEnemyLocation::execute()
                 m_storage->set_property(eWorldPropertyEnemyLocationReached, true);
         }
         object().sight().setup(CSightAction(SightManager::eSightTypePosition,
-            Fvector(mem_object.m_object_params.m_position).add(Fvector().set(0.f, .5f, 0.f)), true));
+            Fvector(mem_object.m_object_params.m_position).add(Fvector().set(0.f, g_search->looks_at, 0.f)), true));
         return;
     }
     object().movement().set_movement_type(eMovementTypeWalk);
@@ -147,7 +165,7 @@ void CStalkerActionReachEnemyLocation::execute()
         }
 
         object().sight().setup(CSightAction(SightManager::eSightTypePosition,
-            Fvector(mem_object.m_object_params.m_position).add(Fvector().set(0.f, .5f, 0.f)),
+            Fvector(mem_object.m_object_params.m_position).add(Fvector().set(0.f, g_search->looks_at, 0.f)),
             //				mem_object.m_object_params.m_position,
             true));
 
@@ -157,13 +175,14 @@ void CStalkerActionReachEnemyLocation::execute()
 
             // A quiet search makes no search barks.
             if (!DaAi::Search::quiet(object()))
-                play_start_search_sound(0, 0, 10000, 10000);
+                play_start_search_sound(
+                    0, 0, g_stalker_pauses->after_search.most, g_stalker_pauses->after_search.least);
         }
     }
     else
     {
         object().sight().setup(CSightAction(SightManager::eSightTypePosition,
-            Fvector(mem_object.m_object_params.m_position).add(Fvector().set(0.f, .5f, 0.f)),
+            Fvector(mem_object.m_object_params.m_position).add(Fvector().set(0.f, g_search->looks_at, 0.f)),
             //				mem_object.m_object_params.m_position,
             true));
     }
@@ -205,14 +224,16 @@ void CStalkerActionReachAmbushLocation::execute()
         return;
     }
 
-    object().m_ce_ambush->setup(mem_object.m_object_params.m_position, mem_object.m_self_params.m_position, 10.f);
-    const CCoverPoint* point = ai().cover_manager().best_cover(
-        mem_object.m_object_params.m_position, 10.f, *object().m_ce_ambush, CStalkerMovementRestrictor(m_object, true));
+    object().m_ce_ambush->setup(mem_object.m_object_params.m_position, mem_object.m_self_params.m_position,
+        g_stalker_cover->enemy_nearest);
+    const CCoverPoint* point = ai().cover_manager().best_cover(mem_object.m_object_params.m_position,
+        g_stalker_cover->around, *object().m_ce_ambush, CStalkerMovementRestrictor(m_object, true));
     if (!point)
     {
-        object().m_ce_ambush->setup(mem_object.m_object_params.m_position, mem_object.m_self_params.m_position, 10.f);
-        point = ai().cover_manager().best_cover(mem_object.m_object_params.m_position, 30.f, *object().m_ce_ambush,
-            CStalkerMovementRestrictor(m_object, true));
+        object().m_ce_ambush->setup(mem_object.m_object_params.m_position, mem_object.m_self_params.m_position,
+            g_stalker_cover->enemy_nearest);
+        point = ai().cover_manager().best_cover(mem_object.m_object_params.m_position,
+            g_stalker_cover->farther_around, *object().m_ce_ambush, CStalkerMovementRestrictor(m_object, true));
     }
 
     // A short gun reaches the ambush cover by covered bounds, or holds and watches from where it is.
@@ -249,7 +270,8 @@ void CStalkerActionReachAmbushLocation::execute()
         // Once per walk: a destination never reached (one in an anomaly) repeated it every 10 s.
         if (!m_lost_said && !DaAi::Search::quiet(object()))
         {
-            play_enemy_lost_sound(0, 0, 10000, 10000);
+            play_enemy_lost_sound(
+                0, 0, g_stalker_pauses->after_enemy_lost.most, g_stalker_pauses->after_enemy_lost.least);
             m_lost_said = true;
         }
         return;
@@ -306,8 +328,8 @@ void CStalkerActionHoldAmbushLocation::execute()
     if (DaAi::Search::on_hold_complete(object()))
         return;
 
-    // Only an enemy nobody has seen for a minute is given up.
-    if (Device.dwTimeGlobal < mem_object.m_last_level_time + 60000)
+    // Only an enemy nobody has seen for long is given up.
+    if (Device.dwTimeGlobal < mem_object.m_last_level_time + g_search->forgets_after)
         return;
 
     object().memory().enable(object().memory().enemy().selected(), false);

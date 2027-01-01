@@ -4,7 +4,7 @@
 // How fast the player goes: what the section of an actor says of every gait, and what weighs on him.
 #pragma once
 
-#include "xrCore/xrCore.h"
+#include "xrCore/Tuning.h"
 
 #include <optional>
 
@@ -34,28 +34,31 @@ struct GaitSpeeds
     float walk{};
     float walk_back{};
     float walk_strafe{1.f};
-    float run{2.f};
+    float run{};
     float run_back{};
-    float crouch{0.2f};
-    float climb{1.f};
+    float crouch{};
+    float climb{};
     // With the gear's own factors a share of the walk, without them, as old actors have it, of the run.
-    float sprint{4.f};
+    float sprint{};
     std::optional<SprintGear> sprint_gear;
     float jump{}; // metres a second
     // How far he gets his feet off the ground from a stand and on the run, metres, with the `jump_speed` of Dead Air; another
     // one makes it more or less. Without them the jump is the speed alone.
-    float jump_from_stand{1.f};
-    float jump_on_run{1.1f};
-    float jump_load{0.25f}; // the share of it who carries half his own weight, 40 kg, has lost
+    float jump_from_stand{};
+    float jump_on_run{};
+    float jump_load{}; // the share of it who carries half his own weight has lost
 
-    float sprint_weight_divisor{10.f};
-    float sprint_weight_penalty_max{0.5f};
-    float sprint_gear_penalty_max{1.5f};
-    float sprint_min{0.3f};
-    float overweight_rate{0.0015f};
-    float overweight_max{1.f};
-    float overweight_pace_min{0.3f};
+    float sprint_weight_divisor{};
+    float sprint_weight_penalty_max{};
+    float sprint_gear_penalty_max{};
+    float sprint_min{};
+    float overweight_rate{};
+    float overweight_max{};
+    float overweight_pace_min{};
 
+    // What a section does not say: configs\engine\player_gait.ltx.
+    static const GaitSpeeds& Usual();
+    void Read(const Tuning::Section& in);
     void Load(pcstr section);
 
     // Of `walk`. `state` is bits of EMoveCommand.

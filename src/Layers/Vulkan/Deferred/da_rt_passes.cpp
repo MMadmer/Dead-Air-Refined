@@ -19,15 +19,16 @@
 
 #include "Layers/Vulkan/Render/light.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
+#include "Layers/Vulkan/Render/da_scene_light.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
+#include "da_lamp_light.h"
+#include "da_reflection_look.h"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
-// The combine's haze bounds and an overcast's share off the sky (Blender_Recorder_StandartBinding.cpp).
-void da_rt_fog_bounds(float& near_m, float& far_m);
-float da_sky_overcast();
 void da_rt_cloud_constants(Fvector4& params, Fvector4& params2, Fvector4& map);
 
 namespace
@@ -64,8 +65,6 @@ DaRtPasses g_rt_passes;
 // ---- constants shared with rt/rt_common.hlsli and rt/rt_material.hlsli ---------------------------
 
 constexpr u32 kViewHistoryValid = 0x1, kViewVelocity = 0x2;
-constexpr float kSunDiscTan = 0.0046542f; // tan(0.27 degrees): the sun's disc
-constexpr float kTrunkHeight = 1.2f;
 
 struct DaRtView
 {
@@ -202,38 +201,169 @@ struct DaRtLampFrame
     bool unshadowed[kRtLampSlots]{};
     bool traced{};
 } g_rt_lamps;
-// The reach of a lamp's own fixture its shadow rays stop short of, metres; for a lamp the stock lit unshadowed (placed
-// knowing nothing would shadow it, often sunk into its ceiling or wall) a share of its range, to a ceiling.
-constexpr float kLampFixture = 0.15f, kLampFixtureUnshadowed = 0.06f, kLampFixtureMax = 0.6f;
-// The world cache of the traced light (raytracing.md 3.15): the most of a settled cell a frame replaces, the frames an
-// unwritten one lives.
-constexpr float kCacheBlend = 0.15f, kCacheLife = 300.f;
 
-// The global illumination (raytracing.md 3.11): the glow of an emissive hit, the history clip in sigmas, the least alpha, the least share of a pixel's own fresh sample,
-// the filter's plane tolerance per metre, normal power and luminance sigma.
-constexpr float kGiGlow = 1.f, kGiClip = 2.5f, kGiAlpha = 0.02f, kGiOwn = 0.35f;
-// The light a crown lets through to what lies under it, and the reach of the crowns' test.
-constexpr float kGiCanopy = 0.3f, kGiCanopyReach = 40.f;
-constexpr float kGiPlane = 0.02f, kGiNormal = 32.f, kGiLuma = 4.f;
+// The sun's shadow (raytracing.md 3.5).
+struct RtSunLook
+{
+    float disc{}; // the tangent of the disc's radius: the penumbra per metre of occluder distance
+    float reach{};
+    float offset{}, offset_per_metre{}; // along the normal, by the view depth
+    float history_frames{}, least_fresh{}, clip_widening{};
+    float moving_fresh{}; // where a moving object casts: its shadow follows it
+    float filter_plane{}, filter_normal{};
 
-// The glossy reflections (raytracing.md 3.9): the lowest gloss traced, the gloss of the full weight, the spread of a
-// rough surface's rays (tangent per roughness squared), the history clip in sigmas, the least fresh share.
-constexpr float kGlossMin = 0.03f, kGlossFull = 0.12f, kGlossSpread = 0.35f, kGlossClip = 1.5f, kGlossFresh = 0.1f;
-// The glossy rays' reach in metres and the looks of their screen-space march at most.
-constexpr float kGlossReach = 250.f;
-constexpr u32 kGlossLooks = 48u;
+    void Read(const Tuning::Section& in)
+    {
+        in(disc, "disc");
+        in(reach, "reach");
+        in(offset, "offset");
+        in(offset_per_metre, "offset_per_metre");
+        in(history_frames, "history_frames", 1.f);
+        in(least_fresh, "least_fresh");
+        in(clip_widening, "clip_widening");
+        in(moving_fresh, "moving_fresh");
+        in(filter_plane, "filter_plane");
+        in(filter_normal, "filter_normal");
+    }
+};
+const Tuning::Table<RtSunLook> g_rt_sun_look{"engine_ray_tracing_sun"};
+
+struct RtOcclusionLook
+{
+    float trunk_height{}; // above its root: what of a trunk the rays see
+    float clip_widening{};
+
+    void Read(const Tuning::Section& in)
+    {
+        in(trunk_height, "trunk_height");
+        in(clip_widening, "clip_widening");
+    }
+};
+const Tuning::Table<RtOcclusionLook> g_rt_occlusion_look{"engine_ray_tracing_occlusion"};
+
+// The global illumination (raytracing.md 3.11) and the world cache of the traced light (3.15).
+struct RtIndirectLook
+{
+    float glow{}, clip{}, least_fresh{}, own_sample{};
+    float canopy{}, canopy_reach{};
+    float filter_plane{}, filter_normal{}, filter_light{};
+    float cache_fresh{}, cache_life{};
+
+    void Read(const Tuning::Section& in)
+    {
+        in(glow, "glow");
+        in(clip, "clip");
+        in(least_fresh, "least_fresh");
+        in(own_sample, "own_sample");
+        in(canopy, "canopy");
+        in(canopy_reach, "canopy_reach");
+        in(filter_plane, "filter_plane");
+        in(filter_normal, "filter_normal");
+        in(filter_light, "filter_light");
+        in(cache_fresh, "cache_fresh");
+        in(cache_life, "cache_life");
+    }
+};
+const Tuning::Table<RtIndirectLook> g_rt_indirect_look{"engine_ray_tracing_indirect"};
+
+// The reach of a lamp's own fixture its shadow rays stop short of; for a lamp the stock lit unshadowed (placed knowing
+// nothing would shadow it, often sunk into its ceiling or wall) a share of its range, to a ceiling.
+struct RtLampLook
+{
+    float fixture{}, fixture_unshadowed{}, fixture_most{};
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fixture, "fixture", 0.f);
+        in(fixture_unshadowed, "fixture_unshadowed");
+        in(fixture_most, "fixture_most", fixture);
+    }
+};
+const Tuning::Table<RtLampLook> g_rt_lamp_look{"engine_ray_tracing_lamps"};
+
+struct RtReflectionLook
+{
+    float least_reach{};
+    float screen_edge{}; // where a march over the screen gives way to the traced hit
+
+    void Read(const Tuning::Section& in)
+    {
+        in(least_reach, "least_reach");
+        in(screen_edge, "screen_edge");
+    }
+};
+const Tuning::Table<RtReflectionLook> g_rt_reflection_look{"engine_ray_tracing_reflections"};
+
+// The glossy reflections (raytracing.md 3.9), beside what they share with the screen's own (da_reflection_look.h).
+struct RtGlossLook
+{
+    float clip{}, least_fresh{}, reach{};
+    u32 steps{};
+
+    void Read(const Tuning::Section& in)
+    {
+        in(clip, "clip");
+        in(least_fresh, "least_fresh");
+        in(reach, "reach");
+        in(steps, "steps", 1u);
+    }
+};
+const Tuning::Table<RtGlossLook> g_rt_gloss_look{"engine_ray_tracing_gloss"};
+
 // The input the marching passes read the depth's pyramid from (r3\rt\rt_reflect.hlsli rf_range).
 constexpr u32 kMarchRange = 9u;
 
-// The tiers of r__rt_quality (raytracing.md 10): Low, Medium, High, Ultra. The sun disc is the real one; a bulb's radius.
-constexpr float kSunDisc = kSunDiscTan;
-constexpr float kLampBulb = 0.05f;
-constexpr DaRtTier kTiers[4] = {
-    {false, false, true, 1.0f, 16.f, 250.f, false, false, 40.f, 20.f, 6u, 4u, 48u, false, 1u, 0.f, false, 1u, 25.f, 24.f, 2u, false, 0u, 1u, 0.f, false},
-    {true, true, true, 1.5f, 32.f, 400.f, true, true, 60.f, 30.f, 12u, 8u, 56u, true, 1u, kSunDisc, false, 1u, 35.f, 32.f, 2u, true, 8u, 1u, kLampBulb, true},
-    {true, true, false, 2.0f, 32.f, 1000.f, true, true, 80.f, 40.f, 16u, 12u, 64u, true, 1u, kSunDisc, false, 1u, 50.f, 32.f, 3u, true, 16u, 1u, kLampBulb, true},
-    {true, true, false, 2.5f, 48.f, 1500.f, true, true, 120.f, 60.f, 24u, 16u, 96u, true, 2u, kSunDisc, true, 2u, 60.f, 48.f, 3u, true, 32u, 2u, kLampBulb, true},
+// The tiers of r__rt_quality (raytracing.md 3.14): Low, Medium, High, Ultra, in this order in every key.
+struct RtTiers
+{
+    std::array<DaRtTier, 4> tiers{};
+
+    void Each(const Tuning::Section& in, bool DaRtTier::*member, pcstr key)
+    {
+        std::array<u32, 4> values{};
+        in(values, key, 0u, 1u);
+        for (size_t i = 0; i < tiers.size(); ++i)
+            tiers[i].*member = values[i] != 0u;
+    }
+    template <typename T>
+    void Each(const Tuning::Section& in, T DaRtTier::*member, pcstr key, std::type_identity_t<T> least,
+        std::type_identity_t<T> most = std::numeric_limits<T>::max())
+    {
+        std::array<T, 4> values{};
+        in(values, key, least, most);
+        for (size_t i = 0; i < tiers.size(); ++i)
+            tiers[i].*member = values[i];
+    }
+    void Read(const Tuning::Section& in)
+    {
+        Each(in, &DaRtTier::sun_jitter, "sun_jitter");
+        Each(in, &DaRtTier::sun_filter, "sun_filter");
+        Each(in, &DaRtTier::ao_half, "ao_half");
+        Each(in, &DaRtTier::ao_reach, "ao_reach", 0.f);
+        Each(in, &DaRtTier::ao_frames, "ao_frames", 1.f);
+        Each(in, &DaRtTier::refl_reach, "refl_reach", 0.f);
+        Each(in, &DaRtTier::refl_foliage, "refl_foliage");
+        Each(in, &DaRtTier::refl_sun_rays, "refl_sun_rays");
+        Each(in, &DaRtTier::objects_radius, "objects_radius", 0.f);
+        Each(in, &DaRtTier::characters_radius, "characters_radius", 0.f);
+        Each(in, &DaRtTier::characters_most, "characters_most", 0u);
+        Each(in, &DaRtTier::new_objects, "new_objects", 1u);
+        Each(in, &DaRtTier::refl_steps, "refl_steps", 1u);
+        Each(in, &DaRtTier::gloss, "gloss");
+        Each(in, &DaRtTier::sun_rays, "sun_rays", 1u);
+        Each(in, &DaRtTier::gloss_foliage, "gloss_foliage");
+        Each(in, &DaRtTier::gi_rays, "gi_rays", 1u);
+        Each(in, &DaRtTier::gi_reach, "gi_reach", 0.f);
+        Each(in, &DaRtTier::gi_frames, "gi_frames", 1.f);
+        Each(in, &DaRtTier::gi_filter, "gi_filter", 1u, 8u);
+        Each(in, &DaRtTier::gi_foliage, "gi_foliage");
+        Each(in, &DaRtTier::lamps_max, "lamps_max", 0u, kRtLampSlots);
+        Each(in, &DaRtTier::lamp_rays, "lamp_rays", 1u);
+        Each(in, &DaRtTier::lamp_bulb, "lamp_bulb", 0.f);
+        Each(in, &DaRtTier::gi_cache, "gi_cache");
+    }
 };
+const Tuning::Table<RtTiers> g_rt_tiers{"engine_ray_tracing"};
 
 gvk::ShaderResourceView* da_rt_srv(const ref_rt& rt) { return rt && rt->pTexture ? rt->pTexture->get_SRView() : nullptr; }
 
@@ -266,7 +396,7 @@ DaRtView da_rt_view(u32 flags)
     Fvector to_sun{0.f, 1.f, 0.f};
     if (const light* sun = static_cast<light*>(RImplementation.Lights.sun._get()))
         to_sun.invert(sun->direction).normalize_safe();
-    v.sun.set(to_sun.x, to_sun.y, to_sun.z, kSunDiscTan);
+    v.sun.set(to_sun.x, to_sun.y, to_sun.z, g_rt_sun_look->disc);
     const DaRtSceneBinding& scene = da_rt_scene_binding();
     const CRenderTarget& t = *frame_target();
     v.scene[0] = scene.static_instances;
@@ -291,29 +421,21 @@ DaRtView da_rt_view(u32 flags)
     return v;
 }
 
-// combine_1's lighting and haze constants (phase_combine, the binders of r2.cpp and
-// Blender_Recorder_StandartBinding.cpp), for the reflections' off-screen hits.
+// combine_1's lighting and haze constants (da_scene_light.h), for the reflections' off-screen hits. The fog's colour is the
+// weather's own, without the flash of a discharge.
 DaRtShade da_rt_shade()
 {
     DaRtShade s{};
-    const env::WeatherFrame& weather = env::frame().weather;
     if (const light* sun = static_cast<light*>(RImplementation.Lights.sun._get()))
         s.sun_color.set(sun->color.r, sun->color.g, sun->color.b, 0.f);
-    s.env_color.set(weather.env_color.x * 2.f * ps_r2_sun_lumscale_hemi, weather.env_color.y * 2.f * ps_r2_sun_lumscale_hemi,
-        weather.env_color.z * 2.f * ps_r2_sun_lumscale_hemi, weather.env_color.w);
-    s.ambient.set(std::max(weather.ambient.x * 2.f, 0.001f) * ps_r2_sun_lumscale_amb,
-        std::max(weather.ambient.y * 2.f, 0.001f) * ps_r2_sun_lumscale_amb, std::max(weather.ambient.z * 2.f, 0.001f) * ps_r2_sun_lumscale_amb,
-        0.f);
-    float n = 0.f, f = 1.f;
-    da_rt_fog_bounds(n, f);
-    const float r = 1.f / std::max(f - n, 0.001f);
-    s.fog_params.set(-n * r, n, f, r);
-    s.fog_color.set(weather.fog_color.x, weather.fog_color.y, weather.fog_color.z, 0.f);
-    s.fog.set(ps_r__fog_sky * ps_r__fog, ps_r__fog_sky_mip, ps_r__fog_height * ps_r__fog, ps_r__fog_height_falloff);
-    s.fog2.set(ps_r__fog_max, ps_r__fog_height_base, ps_r__fog_sky_flat, 0.f);
-    // (The raster haze's tint, r2.cpp: an overcast's darkened sky the far hits converge to as the frame's do.)
-    const float overcast = da_sky_overcast(), sky_k = 1.f - overcast;
-    s.sky_tint.set(weather.sky_color.x * sky_k, weather.sky_color.y * sky_k, weather.sky_color.z * sky_k, overcast);
+    s.env_color = da_scene_env();
+    s.ambient = da_scene_ambient();
+    s.fog_params = da_scene_fog_params();
+    const Fvector& fog_color = env::frame().weather.fog_color;
+    s.fog_color.set(fog_color.x, fog_color.y, fog_color.z, 0.f);
+    s.fog = da_scene_fog();
+    s.fog2 = da_scene_fog2();
+    s.sky_tint = da_scene_sky_tint();
     const SPrecipState& precipitation = env::frame().precipitation;
     s.rain2.set(precipitation.rain_mmh, precipitation.extinction, 0.f, 0.f);
     return s;
@@ -399,7 +521,7 @@ void da_rt_debug_pass()
         da_rt_debug_trace(*frame_target(), *rt);
 }
 
-const DaRtTier& da_rt_tier_of(u32 quality) { return kTiers[std::min(quality, 3u)]; }
+const DaRtTier& da_rt_tier_of(u32 quality) { return g_rt_tiers->tiers[std::min(quality, 3u)]; }
 
 bool da_rt_gloss_ran()
 {
@@ -539,11 +661,12 @@ static bool da_rt_trace_sun()
         return section.dispatch(d);
     };
 
+    const RtSunLook& look = *g_rt_sun_look;
     DaRtSunConstants sun{};
     sun.view = da_rt_view(history ? kViewHistoryValid : 0u);
     // TMax, rays a pixel inside the disc (0: one, unjittered), normal offset base and per metre of depth.
-    sun.params.set(1000.f, tier.sun_jitter ? float(tier.sun_rays) : 0.f, 0.01f, 0.0015f);
-    sun.view.sun.w = tier.sun_jitter ? tier.sun_disc : 0.f;
+    sun.params.set(look.reach, tier.sun_jitter ? float(tier.sun_rays) : 0.f, look.offset, look.offset_per_metre);
+    sun.view.sun.w = tier.sun_jitter ? look.disc : 0.f;
     gvk::ShaderResourceView* trace_in[3] = {depth, position, da_rt_srv(rt->sun_hist[prev])};
     if (!tier.sun_filter)
     {
@@ -556,9 +679,8 @@ static bool da_rt_trace_sun()
 
     DaRtTemporalConstants temporal{};
     temporal.view = sun.view;
-    temporal.temporal.set(float(Device.dwRenderWidth), float(Device.dwRenderHeight), 1.f, 32.f);
-    // Where a moving object casts, half of each frame is new: its shadow follows it.
-    temporal.temporal2.set(0.1f, 0.f, 0.25f, 0.5f);
+    temporal.temporal.set(float(Device.dwRenderWidth), float(Device.dwRenderHeight), 1.f, look.history_frames);
+    temporal.temporal2.set(look.least_fresh, 0.f, look.clip_widening, look.moving_fresh);
     gvk::ShaderResourceView* temporal_in[4] = {da_rt_srv(rt->sun_raw), da_rt_srv(rt->sun_hist[prev]), da_rt_srv(t.rt_Velocity), depth};
     if (!run(CGpuTimers::RtSunTemporal, g_rt_passes.temporal, &temporal, sizeof(temporal), temporal_in, 4, rt->sun_hist[cur]->pUAView, false))
         return false;
@@ -569,7 +691,7 @@ static bool da_rt_trace_sun()
     DaRtAtrousConstants atrous{};
     atrous.view = sun.view;
     // Step, the disc's tangent (the penumbra per metre of occluder distance), plane tolerance, normals.
-    atrous.atrous.set(1.f, tier.sun_disc, 0.01f, 16.f);
+    atrous.atrous.set(1.f, look.disc, look.filter_plane, look.filter_normal);
     gvk::ShaderResourceView* first_in[2] = {da_rt_srv(rt->sun_hist[cur]), guide};
     if (!run(CGpuTimers::RtSunFilter1, g_rt_passes.atrous_first, &atrous, sizeof(atrous), first_in, 2, rt->sun_raw->pUAView, false))
         return false;
@@ -644,22 +766,22 @@ bool da_rt_ao_pass(CBackend& cmd_list)
         };
         DaRtAoConstants ao{};
         ao.view = da_rt_view(history ? kViewHistoryValid : 0u);
-        ao.params.set(tier.ao_tmax, kTrunkHeight, float(tw), float(th));
+        ao.params.set(tier.ao_reach, g_rt_occlusion_look->trunk_height, float(tw), float(th));
         gvk::ShaderResourceView* trace_in[2] = {depth, da_rt_srv(t.rt_Position)};
         DaRtTemporalConstants temporal{};
         temporal.view = ao.view;
         temporal.temporal.set(float(tw), float(th), scale, tier.ao_frames);
-        temporal.temporal2.set(1.f / tier.ao_frames, 1.f, 0.25f, 0.f);
+        temporal.temporal2.set(1.f / tier.ao_frames, 1.f, g_rt_occlusion_look->clip_widening, 0.f);
         gvk::ShaderResourceView* temporal_in[4] = {da_rt_srv(rt->ao_raw), da_rt_srv(rt->ao_hist[prev]), da_rt_srv(t.rt_Velocity), depth};
         // High and Ultra: one pixel of each 2x2 block a frame, rebuilt at full resolution straight into the GTAO target.
         if (!rt->ao_half)
         {
             const u32 hw = (tw + 1) / 2, hh = (th + 1) / 2;
-            ao.params.set(tier.ao_tmax, kTrunkHeight, float(hw), float(hh));
+            ao.params.set(tier.ao_reach, g_rt_occlusion_look->trunk_height, float(hw), float(hh));
             DaRtTemporalConstants at{};
             at.view = ao.view;
             at.temporal.set(float(hw), float(hh), 0.f, tier.ao_frames);
-            at.temporal2.set(1.f / tier.ao_frames, 0.25f, 0.f, 0.f);
+            at.temporal2.set(1.f / tier.ao_frames, g_rt_occlusion_look->clip_widening, 0.f, 0.f);
             gvk::ShaderResourceView* at_in[4] = {da_rt_srv(rt->ao_raw), da_rt_srv(rt->ao_hist[prev]), da_rt_srv(t.rt_Velocity),
                 da_rt_guide(section, *rt)};
             traced = at_in[3] && run(CGpuTimers::RtAoTrace, g_rt_passes.ao_interleaved, &ao, sizeof(ao), trace_in, 2, rt->ao_raw->pUAView, hw, hh, true);
@@ -751,14 +873,14 @@ void da_rt_gloss_pass(CBackend& cmd_list)
     const float pixel_angle = 2.f * c.view.proj.z * c.view.size.w;
     // A glossy surface's image is blurred by its roughness: a shorter reach, no alpha-tested crowns in the rays (the
     // screen-space march still finds those on screen) and a shorter march than the water's mirror needs.
-    c.refl.set(std::min({tier.refl_tmax, kGlossReach, std::max(c.shade.fog_params.z, 50.f)}), pixel_angle, 8.f,
-        tier.refl_sun_rays ? 1.f : 0.f);
+    c.refl.set(std::min({tier.refl_reach, g_rt_gloss_look->reach, std::max(c.shade.fog_params.z, g_rt_reflection_look->least_reach)}),
+        pixel_angle, g_rt_reflection_look->screen_edge, tier.refl_sun_rays ? 1.f : 0.f);
     // Ultra's rays see the crowns too.
     c.mask[0] = tier.gloss_foliage ? 0xFFu : 0xFBu;
-    c.mask[1] = std::min(tier.refl_looks, kGlossLooks);
+    c.mask[1] = std::min(tier.refl_steps, g_rt_gloss_look->steps);
     c.mask[2] = rt->gloss_width;
     c.mask[3] = rt->gloss_height;
-    c.gloss.set(kGlossMin, kGlossFull, kGlossSpread, 1.f);
+    c.gloss.set(g_gloss_look->least, g_gloss_look->full, g_gloss_look->spread, 1.f);
     da_rt_cloud_constants(c.clouds, c.clouds2, c.cloud_map);
     DaRtLitInputs trace_in = {da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_Position), da_rt_srv(t.rt_Color),
         da_rt_srv(rt->gloss_scene), da_rt_srv(rt->t_env0), da_rt_srv(rt->t_env1), da_rt_srv(rt->t_sky0), da_rt_srv(rt->t_sky1),
@@ -768,8 +890,8 @@ void da_rt_gloss_pass(CBackend& cmd_list)
 
     DaRtGlossTemporalConstants tc{};
     tc.view = da_rt_view(history ? kViewHistoryValid : 0u);
-    tc.temporal.set(float(rt->gloss_width), float(rt->gloss_height), kGlossMin, kGlossClip);
-    tc.temporal2.set(kGlossFresh, 0.f, 0.f, 0.f);
+    tc.temporal.set(float(rt->gloss_width), float(rt->gloss_height), g_gloss_look->least, g_rt_gloss_look->clip);
+    tc.temporal2.set(g_rt_gloss_look->least_fresh, 0.f, 0.f, 0.f);
     gvk::ShaderResourceView* temporal_in[6] = {da_rt_srv(rt->gloss_raw), da_rt_srv(rt->gloss_dist), da_rt_srv(rt->gloss_hist[prev]),
         da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_Position), da_rt_srv(t.rt_Color)};
     gvk::UnorderedAccessView* temporal_out[2] = {rt->gloss_hist[cur]->pUAView, rt->gloss->pUAView};
@@ -832,6 +954,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
     CRenderTarget& t = *frame_target();
     const DaRtTier& tier = da_rt_tier();
     const DaRtSceneBinding& scene = da_rt_scene_binding();
+    const RtIndirectLook& look = *g_rt_indirect_look;
     const bool history = rt->gi_frame + 1 == frame && !da_history_reset();
     const u32 cur = rt->gi_current, prev = cur ^ 1u;
     // The lights this frame gathered (the sun's and the lamps' diffuse, before the combine) and the albedo: what leaves a
@@ -843,15 +966,15 @@ void da_rt_gi_pass(CBackend& cmd_list)
     c.shade = da_rt_shade();
     const float pixel_angle = 2.f * c.view.proj.z * c.view.size.w;
     // Reach, cone spread per metre, the screen's edge band, the hits' own sun rays.
-    c.refl.set(tier.gi_tmax, pixel_angle, 8.f, 1.f);
+    c.refl.set(tier.gi_reach, pixel_angle, g_rt_reflection_look->screen_edge, 1.f);
     // The world but the crowns and the player's own shadow model (the rays leave the ground around him); the tier's
     // canopy test lets the crowns' cards dim what passes them.
     c.mask[0] = 0x7Bu;
     c.mask[1] = tier.gi_rays;
     c.mask[2] = rt->gi_width;
     c.mask[3] = rt->gi_height;
-    c.gi.set(1.f, accumulated ? 1.f : 0.f, 0.f, kGiGlow);
-    c.gi2.set(tier.gi_foliage ? kGiCanopy : 1.f, kGiCanopyReach, 0.f, 0.f);
+    c.gi.set(1.f, accumulated ? 1.f : 0.f, 0.f, look.glow);
+    c.gi2.set(tier.gi_foliage ? look.canopy : 1.f, look.canopy_reach, 0.f, 0.f);
     da_rt_cloud_constants(c.clouds, c.clouds2, c.cloud_map);
     // The world cache of the traced light (raytracing.md 3.15): cleared when made and for every new scene, else written by
     // this pass's rays and pixels and resolved after it.
@@ -877,7 +1000,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
     tc.view = da_rt_view(history ? kViewHistoryValid : 0u);
     tc.temporal.set(float(rt->gi_width), float(rt->gi_height), 1.f, tier.gi_frames);
     // w: the filtered light of the pixels goes to the world cache of the traced light.
-    tc.temporal2.set(kGiAlpha, kGiClip, kGiOwn, cache && !cache_clear ? 1.f : 0.f);
+    tc.temporal2.set(look.least_fresh, look.clip, look.own_sample, cache && !cache_clear ? 1.f : 0.f);
     gvk::ShaderResourceView* temporal_in[8] = {da_rt_srv(rt->gi_raw), da_rt_srv(rt->gi_z), da_rt_srv(rt->gi_hist[prev]),
         da_rt_srv(rt->gi_aux[prev]), depth, position, da_rt_srv(t.rt_Velocity), nullptr};
     gvk::UnorderedAccessView* temporal_out[3] = {rt->gi_hist[cur]->pUAView, rt->gi_aux[cur]->pUAView, cache ? rt->gi_cache_uav : nullptr};
@@ -895,7 +1018,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
         temporal_in[7] = guide;
         DaRtCacheConstants cc{};
         cc.cache[0] = kRtGiCacheCells;
-        cc.blend.set(kCacheBlend, kCacheLife, 0.f, 0.f);
+        cc.blend.set(look.cache_fresh, look.cache_life, 0.f, 0.f);
         const auto cache_pass = [&](bool clear) {
             CGpuTimerScope part(CGpuTimers::RtGiCache);
             cc.cache[1] = clear ? 1u : 0u;
@@ -965,7 +1088,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
             const ref_rt& target = last ? rt->gi : ((passes - i) % 2 ? rt->gi : rt->gi_tmp);
             DaRtGiFilterConstants fc{};
             fc.view = tc.view;
-            fc.filter.set(float(1u << i), kGiPlane, kGiNormal, kGiLuma);
+            fc.filter.set(float(1u << i), look.filter_plane, look.filter_normal, look.filter_light);
             gvk::ShaderResourceView* filter_in[3] = {source, da_rt_srv(rt->gi_aux[cur]), guide};
             gvk::UnorderedAccessView* filter_out = target->pUAView;
             DaRtDispatch f;
@@ -1013,7 +1136,7 @@ void da_rt_lamps_select(xr_vector<light*>& shadowed, const xr_vector<light*>& un
     static xr_vector<Owner> owners;
     owners.clear();
     const Fvector& eye = Device.vCameraPosition;
-    const float reach = da_rt_tier().skinned_radius;
+    const float reach = da_rt_tier().characters_radius;
     const auto owner_of = [](light* f) { return f->omnipart_owner ? f->omnipart_owner : f; };
     const auto entry = [&](light* L, bool shadowed_lamp) -> Owner& {
         auto it = std::find_if(owners.begin(), owners.end(), [L](const Owner& o) { return o.L == L; });
@@ -1074,7 +1197,8 @@ int da_rt_lamp_slot(const light* L)
 
 float da_rt_lamp_fixture(const light& L, bool unshadowed)
 {
-    return unshadowed ? std::clamp(kLampFixtureUnshadowed * L.range, kLampFixture, kLampFixtureMax) : kLampFixture;
+    const RtLampLook& look = *g_rt_lamp_look;
+    return unshadowed ? std::clamp(look.fixture_unshadowed * L.range, look.fixture, look.fixture_most) : look.fixture;
 }
 
 u32 da_rt_lamp_rays() { return std::clamp(da_rt_tier().lamp_rays, 1u, 3u); }
@@ -1106,7 +1230,7 @@ void da_rt_lamps_pass(CBackend& cmd_list)
     for (u32 i = 0; i < g_rt_lamps.count; ++i)
     {
         const light* L = g_rt_lamps.owners[i];
-        const float R = std::max(L->range * .95f, 0.01f);
+        const float R = std::max(L->range * g_lamp_light->reach, 0.01f);
         c.lamps[i].set(L->position.x, L->position.y, L->position.z, 1.f / (R * R));
         c.info[i].set(tier.lamp_bulb, da_rt_lamp_fixture(*L, g_rt_lamps.unshadowed[i]), L->flags.bNeverDemote ? 1.f : 0.f, 0.f);
     }
@@ -1206,10 +1330,10 @@ void da_rt_reflections_pass(CBackend& cmd_list)
             c.view = da_rt_view(0);
             c.shade = da_rt_shade();
             const float pixel_angle = 2.f * c.view.proj.z * c.view.size.w;
-            c.refl.set(std::min(tier.refl_tmax, std::max(c.shade.fog_params.z, 50.f)), pixel_angle, 8.f,
-                tier.refl_sun_rays ? 1.f : 0.f);
+            c.refl.set(std::min(tier.refl_reach, std::max(c.shade.fog_params.z, g_rt_reflection_look->least_reach)), pixel_angle,
+                g_rt_reflection_look->screen_edge, tier.refl_sun_rays ? 1.f : 0.f);
             c.mask[0] = tier.refl_foliage ? 0xFFu : 0xFBu;
-            c.mask[1] = tier.refl_looks;
+            c.mask[1] = tier.refl_steps;
             da_rt_cloud_constants(c.clouds, c.clouds2, c.cloud_map);
             DaRtLitInputs inputs = {da_rt_srv(rt->refl_req), da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_SSR),
                 da_rt_srv(t.rt_LUM_pool[1]), da_rt_srv(rt->t_env0), da_rt_srv(rt->t_env1), da_rt_srv(rt->t_sky0),

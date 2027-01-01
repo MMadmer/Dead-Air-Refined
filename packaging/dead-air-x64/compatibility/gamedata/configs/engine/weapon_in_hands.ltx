@@ -1,0 +1,15 @@
+; A weapon that is carried: the parts of its model and what it does besides its shots.
+
+; The bones of the models of weapons, in the world and in the hands.
+[engine_weapon_bones]
+scope = wpn_scope                             ; shown while a scope is on it
+silencer = wpn_silencer                       ; shown while a silencer is on it
+launcher = wpn_launcher, wpn_grenade_launcher ; shown while a grenade launcher is on it; the second where the first is not there
+grenade = grenade                             ; shown while there is a grenade or a rocket in the launcher
+
+[engine_weapon_in_hands]
+bored_after = 20000     ; milliseconds he stands and does nothing until he plays with it
+scope_blur = 1          ; the blur of the world around the picture of a scope
+open_scope_blur = 2     ; the same while the world around a scope is not black
+springs_luck = 0.5, 2.5 ; times the longer pause after a shot that worn springs make, a roll from and to
+drawn_cases_within = 2  ; metres from the eye: farther off the particles of a spent case are not made

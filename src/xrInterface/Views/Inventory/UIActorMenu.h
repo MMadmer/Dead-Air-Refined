@@ -169,6 +169,9 @@ protected:
     SGate m_gates[eListCount + 1]; // the last one: of the quick slots
 
 public:
+    // The last of the keys of a button is the gamepad's: a layout gives the first ones.
+    static constexpr size_t PadKey = 3;
+
     CUIDragDropReferenceList* m_pQuickSlot{};
 
 protected:

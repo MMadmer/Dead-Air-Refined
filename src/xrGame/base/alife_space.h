@@ -22,8 +22,6 @@
 #define SAVE_EXTENSION ".scop"
 #define SAVE_EXTENSION_LEGACY ".sav"
 #define SPAWN_NAME "game.spawn"
-// inventory rukzak size
-#define MAX_ITEM_VOLUME 100
 #define INVALID_STORY_ID ALife::_STORY_ID(-1)
 #define INVALID_SPAWN_STORY_ID ALife::_SPAWN_STORY_ID(-1)
 

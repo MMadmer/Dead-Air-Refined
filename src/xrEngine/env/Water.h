@@ -18,21 +18,24 @@ namespace env
 // sigma_t and of what the column scatters back.
 struct WaterProfile
 {
-    Fvector3 sigma_t{0.30f, 0.24f, 0.87f}; // extinction, 1/m
-    Fvector3 body_r{0.018f, 0.029f, 0.012f}; // irradiance reflectance of the column
+    Fvector3 sigma_t{}; // extinction, 1/m
+    Fvector3 body_r{}; // irradiance reflectance of the column
     float scum{}; // cover of the floating film, 0..1
     // How much open water the wind really has to work over, metres: a marsh is half a kilometre by its box and tens of
     // metres by the water between its reeds.
-    float fetch_max{500.f};
+    float fetch_max{};
     // Share of the slope the wind raises that is left by the vegetation and the backwaters: waves, detail and roughness.
     float wave_damp{1.f};
 };
+
+// The depth of a sheet whose bed nothing has met, metres.
+float UnmeasuredDepth();
 
 // One connected sheet of water: a level carries several, and each has its own fetch and depth.
 struct WaterBody
 {
     Fbox extent;
-    float depth{1.5f};
+    float depth{UnmeasuredDepth()};
 };
 
 // The answer of WaterMap::ColumnAt at one place, kept by whoever asks every frame from about the same spot: the level
@@ -96,6 +99,31 @@ struct WaterMap
 };
 inline const WaterMap no_water{};
 
+// The laws of the water that the shaders draw by too. A shader states its own numbers: a change here is a change of the text
+// named, and src/tests/shader_twins_tests.cpp holds the two together.
+namespace water_law
+{
+// How far a full dip raises the puddles' noise, and how far under a sheet of water the ground holds no puddle
+// (DA_PUDDLE_FILL_GAIN and DA_PUDDLE_SUBMERGED of r3\da_puddles.h).
+inline constexpr float puddle_fill_gain = .8f;
+inline constexpr float puddle_submerged = .02f;
+
+// da_w_mss of r3\da_water_common.h, of clean water: Cox and Munk's mean square slope of the sea by the 10 m wind.
+float mean_square_slope(float wind);
+
+// da_puddles of r3\da_puddles.h: da_vnoise, the noise of the ground's relief by the place, what the ground's own slope
+// leaves, and the share of a puddle by the relief, by what has pooled and by the size of the puddles.
+float puddle_noise(float x, float z);
+float puddle_relief(float x, float z);
+float puddle_slope(float ground_ny);
+float puddle_share(float relief, float standing, float size);
+
+// da_ice_cover_whole and da_ice_noise of r3\da_snow_ice.h. keys: x of standing water, y of running (da_snow_frame().ice);
+// on_map: the water is one the map carries, shore metres from its bank.
+float ice_noise(float x, float z);
+float ice_cover(const Fvector4& keys, float noise, bool on_map, bool runs, float shore);
+} // namespace water_law
+
 // The water as one frame has it (EnvironmentFrame::water).
 struct WaterFrame
 {
@@ -125,14 +153,14 @@ struct WaterFrame
     Fmatrix wake_par[2]{};
     u32 wakes{};
 
-    // The square of water round the eye whose ripples are simulated, metres, and the absorbing band inside its rim: a wave
-    // dies out over it and every reader lets go of the field over it.
-    static constexpr float ripple_size = 32.f;
-    static constexpr float ripple_edge = 4.f;
-    // Its centre (x, z), its size (0 without the simulation), 1 / texels.
+    // The square of water round the eye whose ripples are simulated: its centre (x, z), its size (0 without the
+    // simulation), 1 / texels.
     Fvector4 ripple_window{};
+    // The absorbing band inside its rim, metres: a wave dies out over it and every reader lets go of the field over it
+    // (DA_WF_RIM_M of r3\da_water_field.h).
+    static constexpr float ripple_edge = 4.f;
     // How fast the ring of an impact runs past the window's edge: the group speed of the half-metre waves that lead it.
-    float ripple_speed{0.6f};
+    float ripple_speed{};
 
     // The eye under water: how deep, 0 above it, and the surface over it.
     float eye_depth{};
@@ -143,6 +171,8 @@ struct WaterFrame
     // How much of a puddle the open ground holds at a point (EnvironmentFrame::PuddleAt). standing: GroundWet::pool there.
     float PuddleAt(const Fvector& pos, float ground_ny, float standing) const;
 };
+// What stands before the first level: its two materials and no water.
+WaterFrame StillWater();
 
 class Water
 {
@@ -201,9 +231,9 @@ private:
     Wader m_wakes[WaterFrame::max_wakes];
     WaterProbe m_eye;
 
-    float m_wind{-1.f}; // the wind over three seconds; negative before the first
+    float m_wind{-1.f}; // the wind over some seconds; negative before the first
     float m_wind_time{}; // the wind's clock last frame: it jumps back as the wind starts anew
-    float m_depth{1.5f};
+    float m_depth{};
     // The state the waves are drawn from, and their angular frequencies.
     float m_seed_wind{-1.f};
     float m_seed_heading{};

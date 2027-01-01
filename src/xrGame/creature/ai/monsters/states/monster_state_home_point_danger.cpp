@@ -18,6 +18,22 @@
 #include "creature/ai/monsters/states/state_data.h"
 #include "base/ai_space.h"
 #include "object/GameObject.h"
+#include "creature/ai/monsters/states/monster_ways.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct HomeHiding
+{
+    u32 looks_out, looks_around;
+    void Read(const Tuning::Section& in)
+    {
+        in(looks_out, "looks_out");
+        in(looks_around, "looks_around");
+    }
+};
+const Tuning::Table<HomeHiding> g_home_hiding{"engine_monster_home_hiding"};
+} // namespace
 
 // Construct Substates
 
@@ -118,7 +134,7 @@ void CStateMonsterDangerMoveToHomePoint::setup_substates()
         data.point = ai().level_graph().vertex_position(data.vertex);
         data.action.action = ACT_RUN;
         data.action.time_out = 0; // do not use time out
-        data.completion_dist = 1.f; // get exactly to the point
+        data.completion_dist = g_monster_ways->comes_within;
         data.time_to_rebuild = 0; // do not rebuild
         data.accelerated = true;
         data.braking = false;
@@ -137,9 +153,9 @@ void CStateMonsterDangerMoveToHomePoint::setup_substates()
         Fvector dir;
         object->CoverMan->less_cover_direction(dir);
 
-        data.point.mad(object->Position(), dir, 10.f);
+        data.point.mad(object->Position(), dir, g_monster_ways->looks_ahead);
         data.action.action = ACT_STAND_IDLE;
-        data.action.time_out = 2000;
+        data.action.time_out = g_home_hiding->looks_out;
         data.action.sound_type = MonsterSound::eMonsterSoundAggressive;
         data.action.sound_delay = object->db().m_dwIdleSndDelay;
         data.face_delay = 0;
@@ -153,7 +169,7 @@ void CStateMonsterDangerMoveToHomePoint::setup_substates()
         SStateDataAction data;
 
         data.action = ACT_LOOK_AROUND;
-        data.time_out = 7000; // do not use time out
+        data.time_out = g_home_hiding->looks_around;
         data.sound_type = MonsterSound::eMonsterSoundAggressive;
         data.sound_delay = object->db().m_dwIdleSndDelay;
 

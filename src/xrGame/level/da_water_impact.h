@@ -4,11 +4,12 @@
 #pragma once
 
 // Water response of the procedural puddles to bullets and explosions. Data lives in
-// dead_air_x64_water.ltx (the mechanism-in-code / bindings-in-data rule): the material
+// dead_air_x64_water.ltx, over configs\engine\water_response.ltx: the material
 // name routes a puddle hit into the game's own bullet-x-water pair, the particle names
 // are the game's own hit_fx set. Header-only: both the bullet manager and the explosive
 // share one lazily loaded copy.
 
+#include "xrCore/Tuning.h"
 #include "xrCore/xr_ini.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
@@ -22,30 +23,56 @@
 
 struct SDaWaterImpactCfg
 {
-    shared_str material{"materials\\water"};
-    float mask_threshold{0.22f};
-    float ring_radius_bullet{1.4f};
-    float ring_radius_scale{0.9f};
-    float drain_radius_scale{0.55f};
-    float drain_radius_min{1.5f};
-    float drain_radius_max{4.0f};
-    float deep_threshold{0.45f};
-    float mid_threshold{0.20f};
+    shared_str material;
+    float mask_threshold;
+    float ring_radius_bullet;
+    float ring_radius_scale;
+    float drain_radius_scale;
+    float drain_radius_min;
+    float drain_radius_max;
+    float deep_threshold;
+    float mid_threshold;
     // Rings from feet and bodies (surface_fx.cpp).
-    float ring_radius_step{1.6f};
-    float ring_radius_object_min{0.7f};
-    float ring_radius_object_max{2.4f};
-    float ring_object_threshold{1.5f};
-    float ring_object_velocity{12.f};
-    float ring_distance{45.f};
-    // Escaped: "\h" is not an escape sequence, and the unescaped spelling collapsed to
-    // "amikhit_fxhit_water_splash_00" - a name that is in no particle set.
-    shared_str ps_fountain{"amik\\hit_fx\\hit_water_splash_00"};
-    shared_str ps_hit_big{"hit_fx\\effects\\hit_water_hit_big"};
-    shared_str ps_distort_big{"hit_fx\\effects\\hit_water_hit_distort_big"};
-    shared_str ps_hit{"hit_fx\\effects\\hit_water_hit"};
-    bool enabled{false};
+    float ring_radius_step;
+    float ring_radius_object_min;
+    float ring_radius_object_max;
+    float ring_object_threshold;
+    float ring_object_velocity;
+    float ring_distance;
+    shared_str ps_fountain;
+    shared_str ps_hit_big;
+    shared_str ps_distort_big;
+    shared_str ps_hit;
+    float ice, sunk, at_surface;
+    bool enabled;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(material, "material");
+        in(mask_threshold, "mask_threshold");
+        in(ring_radius_bullet, "ring_radius_bullet");
+        in(ring_radius_scale, "ring_radius_scale");
+        in(drain_radius_scale, "drain_radius_scale");
+        in(drain_radius_min, "drain_radius_min");
+        in(drain_radius_max, "drain_radius_max");
+        in(deep_threshold, "deep_threshold");
+        in(mid_threshold, "mid_threshold");
+        in(ring_radius_step, "ring_radius_step");
+        in(ring_radius_object_min, "ring_radius_object_min");
+        in(ring_radius_object_max, "ring_radius_object_max");
+        in(ring_object_threshold, "ring_object_threshold");
+        in(ring_object_velocity, "ring_object_velocity");
+        in(ring_distance, "ring_distance");
+        in(ps_fountain, "ps_fountain");
+        in(ps_hit_big, "ps_hit_big");
+        in(ps_distort_big, "ps_distort_big");
+        in(ps_hit, "ps_hit");
+        in(ice, "ice");
+        in(sunk, "sunk", 0.f);
+        in(at_surface, "at_surface", 0.f);
+    }
 };
+inline const Tuning::Table<SDaWaterImpactCfg> g_water_response{"engine_water_response"};
 
 inline const SDaWaterImpactCfg& da_water_impact_cfg()
 {
@@ -54,6 +81,7 @@ inline const SDaWaterImpactCfg& da_water_impact_cfg()
     if (!loaded)
     {
         loaded = true;
+        cfg = *g_water_response;
         string_path path;
         FS.update_path(path, "$game_config$", "dead_air_x64_water.ltx");
         if (FS.exist(path))
@@ -105,7 +133,7 @@ inline const SDaWaterImpactCfg& da_water_impact_cfg()
 // splash (env::WaterMap::IceAt, the season's ice keys - the same rule water.ps draws the ice by).
 inline bool da_water_open_at(const Fvector& surface)
 {
-    return env::frame().water.map->IceAt(surface) <= 0.5f;
+    return env::frame().water.map->IceAt(surface) <= g_water_response->ice;
 }
 
 inline bool da_water_surface(const Fvector& pos, int mtl_idx, float ground_ny, Fvector& surface)
@@ -118,7 +146,7 @@ inline bool da_water_surface(const Fvector& pos, int mtl_idx, float ground_ny, F
         return true;
     if (!g_pGameLevel)
         return false;
-    // The surface above the spot, looked for both ways: down from three metres above (the
+    // The surface above the spot, looked for both ways: down from well above (the
     // face of a surface that faces up) and up from the spot (a surface wound the other way;
     // the static query culls back faces, so only one of the two can see a given mesh).
     auto& space = Level().ObjectSpace;
@@ -127,17 +155,18 @@ inline bool da_water_surface(const Fvector& pos, int mtl_idx, float ground_ny, F
         const SGameMtl* m = GMLib.GetMaterialByIdx(u16(tri.face.material));
         return m && m->Flags.test(SGameMtl::flLiquid);
     };
+    const float sunk = g_water_response->sunk, at_surface = g_water_response->at_surface;
     collide::rq_result rq;
     Fvector from = pos;
-    from.y += 3.f;
-    if (space.RayPick(from, Fvector{0.f, -1.f, 0.f}, 2.95f, collide::rqtStatic, rq, nullptr) && liquid_hit(rq))
+    from.y += sunk;
+    if (space.RayPick(from, Fvector{0.f, -1.f, 0.f}, sunk - at_surface, collide::rqtStatic, rq, nullptr) && liquid_hit(rq))
     {
         surface.y = from.y - rq.range;
         return da_water_open_at(surface);
     }
     from = pos;
-    from.y += 0.05f;
-    if (space.RayPick(from, Fvector{0.f, 1.f, 0.f}, 3.f, collide::rqtStatic, rq, nullptr) && liquid_hit(rq))
+    from.y += at_surface;
+    if (space.RayPick(from, Fvector{0.f, 1.f, 0.f}, sunk, collide::rqtStatic, rq, nullptr) && liquid_hit(rq))
     {
         surface.y = from.y + rq.range;
         return da_water_open_at(surface);

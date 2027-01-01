@@ -2,10 +2,24 @@
 #include "light.h"
 #include "da_smap_cache.h"
 #include "da_texload.h"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
 static constexpr float RSQRTDIV2 = 0.70710678118654752440084436210485f;
+
+struct SilentLamp
+{
+    float range, cone, range_step;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(range, "range", 0.01f);
+        in(cone, "cone", 0.1f, 120.f);
+        in(range_step, "range_step", 0.f);
+    }
+};
+static const Tuning::Table<SilentLamp> g_silent_lamp{"engine_lamps"};
 
 light::light() : SpatialBase(g_pGamePersistent->SpatialSpace)
 {
@@ -20,9 +34,9 @@ light::light() : SpatialBase(g_pGamePersistent->SpatialSpace)
     position.set(0, -1000, 0);
     direction.set(0, -1, 0);
     right.set(0, 0, 0);
-    range = 8.f;
+    range = g_silent_lamp->range;
     virtual_size = 0.1f;
-    cone = deg2rad(60.f);
+    cone = deg2rad(g_silent_lamp->cone);
     color.set(1, 1, 1, 1);
 
     m_volumetric_quality = 1;
@@ -128,7 +142,7 @@ void light::set_position(const Fvector& P)
 
 void light::set_range(float R)
 {
-    const float eps = std::max(range * 0.1f, EPS_L);
+    const float eps = std::max(range * g_silent_lamp->range_step, EPS_L);
     if (fsimilar(range, R, eps))
         return;
     range = R;

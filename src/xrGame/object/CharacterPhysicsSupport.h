@@ -66,18 +66,6 @@ private:
         fl_use_hit_anims = 1 << 4
     };
 
-    struct animation_movement_state
-    {
-        bool active;
-        bool character_exist;
-        void init()
-        {
-            active = false;
-            character_exist = false;
-        }
-        animation_movement_state() { init(); }
-    } anim_mov_state;
-
     CEntityAlive& m_EntityAlife;
     Fmatrix& mXFORM;
     CPhysicsShell*& m_pPhysicsShell;
@@ -155,8 +143,6 @@ public:
     void in_NetSave(NET_Packet& P);
     void in_ChangeVisual();
     void in_Die();
-    void on_create_anim_mov_ctrl();
-    void on_destroy_anim_mov_ctrl();
     void PHGetLinearVell(Fvector& velocity);
     ICollisionHitCallback* get_collision_hit_callback();
     void set_collision_hit_callback(ICollisionHitCallback* cc);

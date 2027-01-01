@@ -70,6 +70,8 @@ public:
     bool time_fire_elapsed();
 
     void enable();
+    // Whose will it is bears the object, and gives it back to its weight.
+    void set_weight(bool weighs);
 
     bool operator==(const CPhysicsShellHolder* obj) { return (object == obj); }
     void rotate();

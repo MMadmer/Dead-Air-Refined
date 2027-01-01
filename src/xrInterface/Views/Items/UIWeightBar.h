@@ -1,5 +1,6 @@
 #pragma once
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Model/Inventory.h"
 #include "xrUICore/Windows/UIWindow.h"
 
@@ -7,6 +8,25 @@ class CUIStatic;
 class CUIXml;
 class CUIWeightLoad;
 class UIHint;
+
+// configs\engine\carried_weight.ltx: of the weight of a bag and of a deal.
+struct CarriedWeight
+{
+    int digits, hint_delay;
+    float gap, over_tint;
+    float mark, mark_over;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(digits, "digits", 0);
+        in(hint_delay, "hint_delay", 0);
+        in(gap, "gap");
+        in(over_tint, "over_tint", 0.f, 1.f);
+        in(mark, "mark");
+        in(mark_over, "mark_over");
+    }
+};
+inline const Tuning::Table<CarriedWeight> g_carried_weight{"engine_carried_weight"};
 
 // What somebody or something carries: its weight, and of the player its scale too.
 class CUIWeightBar final : public CUIWindow

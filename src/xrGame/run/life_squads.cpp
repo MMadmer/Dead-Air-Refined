@@ -19,8 +19,8 @@
 #include "alife/xrServer_Objects_ALife.h"
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 #include "base/ai_space.h"
+#include "base/character_definitions.h"
 #include "base/factions.h"
-#include "item/InventoryOwner.h"
 #include "object/GameObject.h"
 #include "object/Level.h"
 #include "object/visual_memory_manager.h"
@@ -30,6 +30,8 @@
 #include "run/life_decisions.h"
 #include "run/life_lua.h"
 #include "xrAICore/Navigation/game_graph.h"
+
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -45,7 +47,24 @@ using LifeDecisions::Decision;
 using LifeDecisions::HeldByScript;
 
 constexpr u16 no_object = 0xffff;
-constexpr float near_the_player = 40.f; // metres: whoever changes there is noticed, looked at or not
+
+// configs\engine\life_squads.ltx
+struct Habits
+{
+    float noticed_within;
+    int lair_mark, half_as_gladly;
+    u32 looked_at, thoughts;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(noticed_within, "noticed_within");
+        in(lair_mark, "lair_mark", 0, 10'000);
+        in(half_as_gladly, "half_as_gladly", 1, 100'000);
+        in(looked_at, "looked_at");
+        in(thoughts, "thoughts");
+    }
+};
+const Tuning::Table<Habits> g_squads{"engine_life_squads"};
 
 // What the functions of the Lua half answer; a failed one counts as Refused, and the life chooses again.
 enum class Answer
@@ -91,7 +110,7 @@ bool is_seen(const CSE_ALifeMonsterAbstract& member)
         return false;
     IGameObject* const found = Level().Objects.net_Find(member.ID);
     const CGameObject* const object = found ? smart_cast<CGameObject*>(found) : nullptr;
-    return object && (object->Position().distance_to(actor->Position()) < near_the_player ||
+    return object && (object->Position().distance_to(actor->Position()) < g_squads->noticed_within ||
                          actor->memory().visual().visible_right_now(object));
 }
 
@@ -128,6 +147,12 @@ void tell_who_leads(const u16 squad, const bool by_script, const life::Index goa
     LifeFacts::Tell(life::fact::Held{squad, by_script, goal, goals_are_foreign()});
 }
 
+// The terrain a script sends it to; none when it is no terrain.
+life::Index goal_of_script(const u16 squad)
+{
+    return LifeView::Place(u16(LifeLua::Number("dead_air_x64_life.goal_of_script", no_object, squad)));
+}
+
 // One a script leads walks by the old mechanism, step by step in the schedule.
 void set_leader(CSE_ALifeOnlineOfflineGroup& squad, const bool by_script)
 {
@@ -150,11 +175,7 @@ bool set_community(CSE_ALifeMonsterAbstract& person, const pcstr name)
     joined.set(name, true);
     if (!trader || joined.index() == NO_COMMUNITY_INDEX)
         return false;
-    IGameObject* const found =
-        person.m_bOnline && g_pGameLevel ? Level().Objects.net_Find(person.ID) : nullptr;
-    if (auto* const owner = found ? smart_cast<CInventoryOwner*>(found) : nullptr)
-        owner->SetCommunity(joined.index());
-    trader->m_community_index = joined.index();
+    trader->SetCommunity(joined.index());
     person.s_team = joined.team();
     return true;
 }
@@ -259,6 +280,26 @@ void tell_community(const u16 squad, const pcstr name)
         LifeFacts::Tell(life::fact::Community{id, joined});
 }
 
+// The community its people have gone over to, as the first of them alive has it; empty while he is of the one he was made
+// for.
+pcstr faction_of(const u16 squad)
+{
+    const auto* const group = squad_of(object_of(squad));
+    if (!group)
+        return "";
+    for (const auto& [id, member] : group->squad_members())
+    {
+        if (!CSE_Abstract::is_live_object(member) || !member->g_Alive())
+            continue;
+        auto* const person = smart_cast<CSE_ALifeTraderAbstract*>(member);
+        if (!person)
+            continue;
+        const bool is_his_own = person->Community() == character_of(person->specific_character()).community;
+        return is_his_own ? "" : person->CommunityName();
+    }
+    return "";
+}
+
 // The terrain it stays at or goes to; 65535 when there is none, -1 when the life does not know the squad.
 int target_of(const u16 squad)
 {
@@ -274,12 +315,8 @@ bool is_staying(const u16 squad)
     return company && company->place != life::none;
 }
 
-// The life thinks that a script leads it. What was ordered through xms.life is held by the life itself.
-bool is_held(const u16 squad)
-{
-    const life::Company* const company = LifeView::Squad(squad);
-    return company && company->flags & life::Flags::Held && company->urgency != life::Urgency::Order;
-}
+// A script leads it. What was ordered through xms.life is led by the life.
+bool is_held(const u16 squad) { return IsLedByScript(squad); }
 
 bool is_led_by_life(const u16 squad)
 {
@@ -306,17 +343,16 @@ int mark_of(const u16 terrain, const u16 squad)
     if (place == life::none)
         return -1;
     const life::Map& map = *LifeView::Now().map;
-    constexpr int lair = 100;      // of beasts, who have no marks
-    constexpr int a_level = 1000;  // metres: what lies as far away counts half
     int gladly = 0;
     if (company->family == life::none8)
         gladly = map.mark(place, company->community);
     else if (map.places[place].kinds & life::Kinds::Lair)
-        gladly = lair;
+        gladly = g_squads->lair_mark;
     if (!gladly || company->place == life::none || company->place == place)
         return gladly;
     const u32 way = map.metres(company->place, place);
-    return way == ~0u ? 0 : std::max(1, gladly * a_level / (a_level + int(way)));
+    const int half = g_squads->half_as_gladly;
+    return way == ~0u ? 0 : std::max(1, gladly * half / (half + int(way)));
 }
 
 int place_count()
@@ -461,7 +497,6 @@ Carried Carry(const Order& order, const life::intent::Join& what)
     }
     if (!set_community(*person, community.c_str()))
         return Carried::Void;
-    LifeFacts::Tell(life::fact::Community{person->ID, what.community});
     return go_over(person->ID, what.squad, section.size() ? section.c_str() : nullptr);
 }
 } // namespace LifeCarry
@@ -471,12 +506,9 @@ Carried Carry(const Order& order, const life::intent::Join& what)
 void LifeTurns::Squads(const LifeView::World& world, const Spent spent)
 {
     using namespace LifeSquads;
-    constexpr u32 looks = 8;     // squads a frame, whose fields are compared
-    constexpr u32 thoughts = 16; // steps of a goal that functions of scripts choose
-
     const bool foreign_turn = HeldByScript(LifeDecisions::Decision::SquadTurn);
     const bool foreign_goals = goals_are_foreign();
-    for (u32 i = 0; i < looks && (!i || !spent()); ++i)
+    for (u32 i = 0; i < g_squads->looked_at && (!i || !spent()); ++i)
     {
         const double looked_at = LifeLua::Number("dead_air_x64_life.look_at_next", -1, foreign_turn);
         if (looked_at < 0)
@@ -490,10 +522,13 @@ void LifeTurns::Squads(const LifeView::World& world, const Spent spent)
             continue;
         const life::Company& known = world.state->companies[company];
         note_section(world, known, *squad);
-        if (foreign_goals != bool(known.flags & life::Flags::Foreign))
-            tell_who_leads(id, squad->brain().led_by_script(), known.goal);
+        // What the life was told of who leads it and who chooses its goals is made good, if anything of it was lost.
+        const bool by_script = squad->brain().led_by_script();
+        if (by_script != bool(known.flags & life::Flags::Held) ||
+            foreign_goals != bool(known.flags & life::Flags::Foreign))
+            tell_who_leads(id, by_script, by_script ? goal_of_script(id) : known.goal);
     }
-    for (u32 i = 0; i < thoughts && !spent(); ++i)
+    for (u32 i = 0; i < g_squads->thoughts && !spent(); ++i)
         if (!LifeLua::Truth("dead_air_x64_life.think", false))
             break;
 }
@@ -514,6 +549,7 @@ void LifeSquadsScriptExport::script_register(lua_State* luaState)
         def("squads_chose", &LifeSquads::tell_chose),
         def("squads_again", &LifeSquads::tell_again),
         def("squads_community", &LifeSquads::tell_community),
+        def("squads_faction", &LifeSquads::faction_of),
         def("squads_target", &LifeSquads::target_of),
         def("squads_stays", &LifeSquads::is_staying),
         def("squads_is_held", &LifeSquads::is_held),

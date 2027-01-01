@@ -11,6 +11,7 @@
 #include "xrCore/os_clipboard.h"
 #include "xrCore/Memory/Scratch.h"
 #include "xrCore/Text/CodePage.h"
+#include "xrCore/Tuning.h"
 #include "xr_input.h"
 
 #include "edit_actions.h"
@@ -20,6 +21,25 @@
 #include <span>
 
 float g_console_sensitive = 0.15f;
+
+namespace
+{
+struct Typing
+{
+    float held_from, repeats_faster;
+    float longest_step, cursor_shown, cursor_period;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(held_from, "held_from");
+        in(repeats_faster, "repeats_faster");
+        in(longest_step, "longest_step");
+        in(cursor_shown, "cursor_shown");
+        in(cursor_period, "cursor_period");
+    }
+};
+const Tuning::Table<Typing> g_typing{"engine_typing"};
+} // namespace
 
 namespace text_editor
 {
@@ -388,7 +408,7 @@ void line_edit_control::on_key_hold(int dik)
     case SDL_SCANCODE_RALT: return; break;
     }
 
-    if (m_repeat_mode && m_last_key_time > 5.0f * g_console_sensitive)
+    if (m_repeat_mode && m_last_key_time > g_typing->held_from * g_console_sensitive)
     {
         float buf_time = m_rep_time;
         m_hold_mode = true;
@@ -416,19 +436,19 @@ void line_edit_control::on_frame()
 
     const auto fr_time = Device.dwTimeContinual;
     float dt = (fr_time - m_last_frame_time) * 0.001f;
-    if (dt > 0.06666f)
+    if (dt > g_typing->longest_step)
     {
-        dt = 0.06666f;
+        dt = g_typing->longest_step;
     }
     m_last_frame_time = fr_time;
     m_cur_time += dt;
 
     m_cursor_view = true;
-    if (m_cur_time > 0.3f)
+    if (m_cur_time > g_typing->cursor_shown)
     {
         m_cursor_view = false;
     }
-    if (m_cur_time > 0.4f)
+    if (m_cur_time > g_typing->cursor_period)
     {
         m_cur_time = 0.0f;
     }
@@ -438,7 +458,7 @@ void line_edit_control::on_frame()
     {
         m_rep_time = 0.0f;
         m_repeat_mode = true;
-        m_accel += 0.2f;
+        m_accel += g_typing->repeats_faster;
     }
     m_last_key_time += dt;
 

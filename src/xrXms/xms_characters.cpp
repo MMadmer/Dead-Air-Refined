@@ -10,6 +10,7 @@
 #include "xrCore/DiskFiles.h"
 #include "xrCore/Platform/System.h"
 #include "xrCore/Text/CodePage.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/xr_ini.h"
 
 #include <cstdarg>
@@ -26,6 +27,30 @@ using Value = LuaValue;
 // No step yet: version 1 is the only one, and a character without the header is version 1.
 constexpr int kCharacterVersion = 1;
 const LuaDataStep* const kCharacterSteps = nullptr;
+
+// What a character is where its file is silent.
+struct UsualCharacter
+{
+    xr_string section, squad, community, rank;
+    float pays, condition_factor, friend_pays;
+    int restock;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(section, "section");
+        in(squad, "squad");
+        in(community, "community");
+        in(rank, "rank");
+        in(pays, "pays");
+        in(restock, "restock", 0);
+        in(condition_factor, "condition_factor");
+        in(friend_pays, "friend_pays", 0.0001f);
+    }
+};
+constexpr pcstr kUsualCharacter = "engine_module_characters";
+// The characters are made while the settings are composed, before the tables are read: the section is read then, out of
+// those settings, and the table only holds it to being whole.
+const Tuning::Table<UsualCharacter> g_usual_character{kUsualCharacter};
 
 // ---- text --------------------------------------------------------------------
 
@@ -131,8 +156,8 @@ struct TradeDecl
     xr_vector<xr_string> sells, buys;
     xr_vector<StockRow> stock;
     float markup{1.f};
-    float pays{0.3f};
-    int restock{24};
+    float pays{};
+    int restock{}; // hours
     bool trader() const { return declared && !off; }
 };
 
@@ -191,7 +216,7 @@ xr_string config_value(const Value& v)
     return list;
 }
 
-void parse_character(const Value& v, Character& c)
+void parse_character(const Value& v, const UsualCharacter& usual, Character& c)
 {
     for (size_t i = 0; i < std::size(life_keys); ++i)
         if (const Value* const said = v.get(life_keys[i]))
@@ -257,8 +282,8 @@ void parse_character(const Value& v, Character& c)
             names_of(t->get("sells"), c.trade.sells);
             names_of(t->get("buys"), c.trade.buys);
             c.trade.markup = float(t->number("markup", 1.0));
-            c.trade.pays = float(t->number("pays", 0.3));
-            c.trade.restock = int(t->number("restock", 24.0));
+            c.trade.pays = float(t->number("pays", usual.pays));
+            c.trade.restock = int(t->number("restock", usual.restock));
             if (const Value* stock = t->get("stock"))
                 for (const Value& row : stock->arr)
                 {
@@ -335,7 +360,7 @@ const Character* by_id(const xr_vector<Character>& all, const xr_string& id)
     return nullptr;
 }
 
-void resolve(pcstr module_id, xr_vector<Character>& all)
+void resolve(pcstr module_id, const UsualCharacter& usual, xr_vector<Character>& all)
 {
     const xr_vector<Character> raw = all;
     for (Character& c : all)
@@ -373,9 +398,9 @@ void resolve(pcstr module_id, xr_vector<Character>& all)
         c.supplies.erase(std::remove_if(c.supplies.begin(), c.supplies.end(), [](const Supply& s) { return s.count < 1; }),
             c.supplies.end());
         if (c.community.empty())
-            c.community = "stalker";
+            c.community = usual.community;
         if (c.spec_rank.empty())
-            c.spec_rank = "novice";
+            c.spec_rank = usual.rank;
     }
 }
 
@@ -518,14 +543,14 @@ bool has_name(const xr_vector<xr_string>& list, const xr_string& name)
 
 // One trader's config in the game's own format: what it buys, what it sells, the stock, and the
 // prices through `discounts`, the scale the game's traders use over the presets' item factors.
-xr_string trade_config(const xr_string& gid, const TradeDecl& t, float default_buy_factor)
+xr_string trade_config(const xr_string& gid, const TradeDecl& t, float condition_factor, float default_buy_factor)
 {
     xr_string s;
     s += "[trader]\r\n";
     s += "buy_condition             = " + gid + "_buy\r\n";
     s += "sell_condition            = " + gid + "_sell\r\n";
     s += "buy_supplies              = " + gid + "_stock\r\n";
-    s += "buy_item_condition_factor = 0.5\r\n";
+    s += format("buy_item_condition_factor = %g\r\n", condition_factor);
     s += format("resupply_timeout          = %d\r\n", t.restock * 3600);
     s += "discounts                 = " + gid + "_prices\r\n\r\n";
 
@@ -601,6 +626,9 @@ bool BuildCharacters(const Module& m, const CInifile& settings, CharacterConfigs
     if (files.empty())
         return false;
 
+    UsualCharacter usual{};
+    Tuning::Read(settings, kUsualCharacter, [&usual](const Tuning::Section& in) { usual.Read(in); });
+
     xr_vector<Character> all;
     for (const xr_string& file : files)
     {
@@ -624,7 +652,7 @@ bool BuildCharacters(const Module& m, const CInifile& settings, CharacterConfigs
             continue;
         }
         Character c;
-        parse_character(value, c);
+        parse_character(value, usual, c);
         c.file = file;
         // the file name is the id when the file does not name one, so a renamed file renames the character
         if (c.id.empty())
@@ -649,7 +677,7 @@ bool BuildCharacters(const Module& m, const CInifile& settings, CharacterConfigs
     }
     std::sort(all.begin(), all.end(), [](const Character& a, const Character& b) { return a.id < b.id; });
 
-    resolve(m.id.c_str(), all);
+    resolve(m.id.c_str(), usual, all);
     // templates exist for the others to inherit from: never a character in the game
     all.erase(std::remove_if(all.begin(), all.end(),
                   [&m](const Character& c) { return c.abstract_ || !usable(m.id.c_str(), c); }),
@@ -660,7 +688,7 @@ bool BuildCharacters(const Module& m, const CInifile& settings, CharacterConfigs
     const xr_string& mod = m.id;
     const float buy_factor = settings.section_exist("trade") && settings.line_exist("trade", "buy_price_factor_friendly") ?
         _max(settings.r_float("trade", "buy_price_factor_friendly"), 0.0001f) :
-        0.05f;
+        usual.friend_pays;
 
     xr_string desc = "<?xml version=\"1.0\" encoding=\"windows-1251\"?>\r\n\r\n<xml>\r\n";
     xr_string prof = desc;
@@ -704,7 +732,7 @@ bool BuildCharacters(const Module& m, const CInifile& settings, CharacterConfigs
         prof += "\t\t<specific_character>" + xml(gid) + "</specific_character>\r\n";
         prof += "\t</character>\r\n";
 
-        ltx += "[" + gid + "]:stalker\r\n";
+        ltx += "[" + gid + "]:" + usual.section + "\r\n";
         ltx += "$spawn                = \"npc\\" + mod + "\\" + c.id + "\"\r\n";
         ltx += "character_profile     = " + gid + "\r\n";
         ltx += "community             = " + c.community + "\r\n";
@@ -717,12 +745,12 @@ bool BuildCharacters(const Module& m, const CInifile& settings, CharacterConfigs
         {
             const xr_string config = "misc\\trade\\" + mod + "\\" + c.id + ".ltx";
             ltx += "xms_trade             = " + config + "\r\n";
-            publish("configs\\" + config, trade_config(gid, c.trade, buy_factor), m.layer);
+            publish("configs\\" + config, trade_config(gid, c.trade, usual.condition_factor, buy_factor), m.layer);
         }
         ltx += "\r\n";
         if (c.squad)
         {
-            ltx += "[" + gid + "_squad]:online_offline_group\r\n";
+            ltx += "[" + gid + "_squad]:" + usual.squad + "\r\n";
             ltx += "faction               = " + c.community + "\r\n";
             ltx += "npc                   = " + gid + "\r\n\r\n";
         }

@@ -1,0 +1,8 @@
+; How much thinking the people of the Zone are given. [ai_config] of dead_air_x64_ai.ltx is asked first; this is the answer of a
+; key it does not have.
+
+[engine_npc_minds]
+rays_per_frame = 48     ; new looks and gestures of all of them together in one frame; the rest wait
+squad_tick_ms = 250     ; ms between two thoughts of a squad
+squad_refresh_ms = 1000 ; ms until a person looks again which squad and which people he belongs to
+lod_near_m = 60         ; metres from the camera; who is farther thinks over his targets less often

@@ -2,6 +2,9 @@
 // Released under the MIT licence, see License.txt
 #include "stdafx.h"
 #include "Troupe.h"
+#include "Pace.h"
+
+#include "xrEffects/Effect/Silent.h"
 
 #include <algorithm>
 #include <bit>
@@ -240,19 +243,19 @@ void Troupe::set_quality(const u32 quality)
     for (Part& part : parts)
         part.active = quality >= u32(part.emitter->settings.number("quality", 0));
     limits.distance = number("distance", 0);
-    limits.fade = number("fade", limits.distance * 0.75f);
+    limits.fade = number("fade", limits.distance * g_silent_effect->fade);
     limits.tick = number("tick", 0);
     limits.margin = number("margin", 0);
     limits.weight = number("budget", 1);
     limits.most = u32(std::max(number("most", 0), 0.f));
-    limits.unseen = number("unseen", 1);
+    limits.unseen = number("unseen", g_silent_effect->unseen);
     limits.lod = number("lod", 1) != 0;
     limits.oldest_yields = text("yields") == "oldest";
     limits.lasts = 0;
     for (const Emitter& emitter : effect->emitters)
         limits.lasts = std::max(limits.lasts, emitter.settings.number("lasts", 0));
     limits.warm = number("warm", 0);
-    limits.warm_tick = std::max(number("warm_tick", 1 / 15.f), 1 / 240.f);
+    limits.warm_tick = std::max(number("warm_tick", 1 / g_silent_effect->warm_rate), 1 / g_effect_pace->warm_rate_most);
     limits.culled = reaction_of(text("culled"), Reaction::Stop);
     limits.sleeps_unseen = !text("hidden").empty() && text("hidden") != "play";
     limits.hidden = reaction_of(text("hidden"), Reaction::Rest);

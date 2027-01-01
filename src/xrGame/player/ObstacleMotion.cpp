@@ -6,18 +6,6 @@
 
 using motion::rises;
 
-namespace
-{
-constexpr float ankle = 0.1f; // over the sole
-constexpr float on_ground = 0.03f; // metres over it a foot still stands
-constexpr float goes_along = 0.1f; // seconds after it left the ground a foot goes with the body
-constexpr float lands_behind = 0.3f; // metres behind the far edge the nearest a foot comes down
-constexpr float hand_lets_go = 0.35f; // metres off the top a hand goes with the body again
-constexpr float under_ceiling = 0.16f; // metres the eye stays under what is over the obstacle
-constexpr float stays_low = 0.55f; // from this share on the way he gets up is shortened
-constexpr float latest = 0.12f; // of the motion may be left out at its beginning
-} // namespace
-
 bool ObstacleMotion::Load(const CInifile& settings, pcstr section)
 {
     m_motion = {};
@@ -56,7 +44,7 @@ ObstacleMotion::Step ObstacleMotion::StepOf(BodyPose::Side side) const
     {
         const float share = float(i) / float(parts);
         const Fvector foot = Written(share).feet[side].place;
-        const bool stands = foot.y < ankle + on_ground;
+        const bool stands = foot.y < g_obstacle_fit->ankle + g_obstacle_fit->on_ground;
         if (step.arrives == 1.f)
         {
             if (foot.z >= 0.f)
@@ -81,7 +69,7 @@ float ObstacleMotion::Enters(float distance) const
     float share = 0.f;
     for (u32 i = 1; i <= parts; ++i)
     {
-        const float next = latest * float(i) / float(parts);
+        const float next = g_obstacle_fit->left_out * float(i) / float(parts);
         if (m_motion.Value(BodyMotion::Travel, m_motion.At(next)) > -distance)
             break;
         share = next;
@@ -95,14 +83,14 @@ float ObstacleMotion::Seconds(const Place& place) const
     const float up = _sqrt(place.top / m_top);
     const float down = m_goes_over ? _sqrt(_max(place.top - place.beyond, 0.f) / m_top) : up;
     const float farther = _max(place.distance / Distance() - 1.f, 0.f);
-    constexpr float least = 0.9f;
-    return m_motion.Seconds() * _max((up + down) * 0.5f, least) * (1.f + 0.5f * farther);
+    return m_motion.Seconds() * _max((up + down) * 0.5f, g_obstacle_fit->shortest) *
+        (1.f + g_obstacle_fit->farther * farther);
 }
 
 float ObstacleMotion::OnTop(const Place& place) const
 {
     const float end = m_motion.Last(BodyMotion::Travel);
-    return end > 0.f ? clampr((place.depth - from_far_edge) / end, 0.f, 1.f) : 1.f;
+    return end > 0.f ? clampr((place.depth - g_obstacle_fit->from_far_edge) / end, 0.f, 1.f) : 1.f;
 }
 
 float ObstacleMotion::WayOf(float way, const Place& place) const
@@ -113,7 +101,8 @@ float ObstacleMotion::WayOf(float way, const Place& place) const
     if (!m_goes_over)
         return place.distance + way * OnTop(place);
     // Over what is deeper he goes farther, from the near edge until behind the far one.
-    return place.distance + way + (place.depth - m_depth) * clampr(way / (m_depth + lands_behind), 0.f, 1.f);
+    return place.distance + way +
+        (place.depth - m_depth) * clampr(way / (m_depth + g_obstacle_fit->lands_behind), 0.f, 1.f);
 }
 
 float ObstacleMotion::Risen(const BodyMotion::Span& at, const Place& place) const
@@ -134,12 +123,12 @@ Fvector ObstacleMotion::Moved(const BodyMotion::Span& at, const Place& place) co
 Fvector ObstacleMotion::FootAt(const Fvector& foot, const Step& step, float share, float risen, const Place& place) const
 {
     const float leaves = _max(step.leaves, place.entered);
-    const float off = rises(share, leaves, _min(leaves + goes_along / Seconds(), step.arrives));
+    const float off = rises(share, leaves, _min(leaves + g_obstacle_fit->goes_along / Seconds(), step.arrives));
     const float up = _max(risen, rises(share, leaves, step.arrives));
     const float down = m_goes_over ? rises(share, step.passes, step.lands) : 0.f;
     const float height = foot.y + off * (up * (1.f - down) * (place.top - m_top) + down * place.beyond);
     const float ground = foot.z > m_depth && m_goes_over ? place.beyond : 0.f;
-    return {foot.x, _max(height, ground + ankle), WayOf(foot.z, place)};
+    return {foot.x, _max(height, ground + g_obstacle_fit->ankle), WayOf(foot.z, place)};
 }
 
 Fvector ObstacleMotion::Feet(float share, const Place& place) const
@@ -150,6 +139,7 @@ Fvector ObstacleMotion::Feet(float share, const Place& place) const
 
 BodyPose ObstacleMotion::At(float share, const Place& place) const
 {
+    const ObstacleFitData& fit = *g_obstacle_fit;
     const BodyMotion::Span at = m_motion.At(share);
     BodyPose pose = m_motion.Pose(at);
     const float stage = m_motion.Value(BodyMotion::Stage, at);
@@ -163,7 +153,7 @@ BodyPose ObstacleMotion::At(float share, const Place& place) const
         const float held_at = hand.z < 0.f ? WayOf(hand.z, place) : place.distance + _min(hand.z, place.depth);
         const Fvector held{hand.x, hand.y - m_top + place.top, held_at};
         const float off = _max(_abs(hand.y - m_top), -hand.z);
-        const float holds = 1.f - rises(off, 0.06f, hand_lets_go);
+        const float holds = 1.f - rises(off, fit.hand_holds.x, fit.hand_holds.y);
         hand.add(moved);
         hand.lerp(hand, held, holds);
     }
@@ -173,9 +163,9 @@ BodyPose ObstacleMotion::At(float share, const Place& place) const
     // Under a beam, and where he may not stand up.
     float lower = 0.f;
     if (stage > 0.5f && stage < 1.9f)
-        lower = _max(pose.eye.place.y - (place.top + place.headroom - under_ceiling), 0.f);
+        lower = _max(pose.eye.place.y - (place.top + place.headroom - fit.under_ceiling), 0.f);
     if (const float eye = m_motion.Last(BodyMotion::EyeHeight) - m_motion.Last(BodyMotion::Rise); eye > place.ends_at)
-        lower = _max(lower, (eye - place.ends_at) * rises(share, stays_low, 1.f));
+        lower = _max(lower, (eye - place.ends_at) * rises(share, fit.stays_low, 1.f));
     pose.eye.place.y -= lower;
     pose.hips.place.y -= lower;
     return pose;

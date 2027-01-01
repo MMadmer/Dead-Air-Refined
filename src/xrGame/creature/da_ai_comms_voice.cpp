@@ -43,9 +43,6 @@ xr_vector<ref_sound> g_radio_sources;
 xr_vector<ref_sound> g_pda_sources;
 AnyButLast g_radio_takes, g_pda_takes;
 
-constexpr size_t spoken_cap = 4;
-constexpr size_t decoded_cap = 8;
-
 template <typename T>
 void push_capped(xr_vector<T>& vector, const T& value, size_t cap)
 {
@@ -72,7 +69,7 @@ Fvector device_position(const CAI_Stalker& owner)
 // carriers talk far from both (P10: the sound starts were most of comms' worst update).
 bool device_audible(const CAI_Stalker& owner)
 {
-    const float reach_sqr = _sqr(config().radio_squelch_range * 1.25f);
+    const float reach_sqr = _sqr(config().radio_squelch_range * config().squelch_margin);
     const Fvector& position = owner.Position();
     if (Device.vCameraPosition.distance_to_sqr(position) <= reach_sqr)
         return true;
@@ -108,14 +105,14 @@ void start_device(CAI_Stalker& owner, const ref_sound* clone_of, pcstr file)
     device.sound.play_at_pos(&owner, device_position(owner));
     carry_sound(device.sound, owner, {0.f, config().device_height, 0.f});
 
-    // Audible to the player and to the AI only within the squelch range of the carrier, at full volume within half of
-    // it: the squelch files keep their loudness only to 0.1 m (about -26 dB at 2 m otherwise).
+    // Audible to the player and to the AI only within the squelch range of the carrier, at full volume within a share
+    // of it: the squelch files keep their loudness only to 0.1 m (about -26 dB at 2 m otherwise).
     if (const CSound_params* params = device.sound.get_params())
     {
         const float range = config().radio_squelch_range;
         if (params->max_ai_distance > range)
             device.sound.set_volume(range / params->max_ai_distance);
-        device.sound.set_range(range * .5f, range);
+        device.sound.set_range(range * config().squelch_full, range);
     }
 }
 
@@ -171,7 +168,7 @@ Utterance* stock_utterance(const CAI_Stalker& speaker, CommsState& state, u32 ta
     else if (!involuntary && kind == Kind::help)
         message.target = speaker.ID();
 
-    push_capped(state.spoken, utterance, spoken_cap);
+    push_capped(state.spoken, utterance, g_kept->spoken);
     if (const NpcState* self = DaAi::npc(speaker))
         stat_add(message.channel == Channel::voice ? Stat::c_sent_voice : Stat::c_sent_hushed, 1.f, self->community);
     return &state.spoken.back();
@@ -264,7 +261,7 @@ void on_heard_voice(
     {
         return;
     }
-    push_capped(state->decoded, decoded, decoded_cap);
+    push_capped(state->decoded, decoded, g_kept->decoded);
 
     auto& spoken = speaker_state->spoken;
     Utterance* utterance = nullptr;
@@ -349,7 +346,7 @@ bool speak(CAI_Stalker& npc, CommsState& state, const Message& message, u32 line
     if (!utterance.length)
         utterance.length = u32(roll(config().voice_length_ms));
     utterance.radioed = radioed;
-    push_capped(state.spoken, utterance, spoken_cap);
+    push_capped(state.spoken, utterance, g_kept->spoken);
     return true;
 }
 

@@ -10,6 +10,7 @@
 #include "base/factions.h"
 #include "object/relation_registry.h"
 #include "player/Actor.h"
+#include "xrCore/Tuning.h"
 #include "xrLocalization/StringTable.h"
 #include "xrInterface/Model/PdaPages.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -17,14 +18,28 @@
 
 namespace
 {
+struct PeoplePages
+{
+    u32 relations_every, companions_every, contacts_every, articles_every;
+    void Read(const Tuning::Section& in)
+    {
+        in(relations_every, "relations_every");
+        in(companions_every, "companions_every");
+        in(contacts_every, "contacts_every");
+        in(articles_every, "articles_every");
+    }
+};
+const Tuning::Table<PeoplePages> g_pages{"engine_pda_pages"};
+
 // When a source last wrote; 0: it has to write now.
 struct PeoplePace
 {
-    u32 pause, when{};
+    const u32 PeoplePages::*pause;
+    u32 when{};
 
     bool Due()
     {
-        if (when && Device.dwTimeContinual - when < pause)
+        if (when && Device.dwTimeContinual - when < (*g_pages).*pause)
             return false;
         when = _max(Device.dwTimeContinual, 1u);
         return true;
@@ -47,18 +62,16 @@ void tell_page(const pcstr name, Args... args)
 }
 
 // ---- the relations
-// As game_relations.script has it.
-constexpr int friend_from = 1000, enemy_from = -1000;
-
 ui::FactionView::Cell cell_of(const int goodwill)
 {
+    const ALife::ERelationType relation = RELATION_REGISTRY::TypeOf(goodwill);
     return {goodwill,
-        goodwill >= friend_from    ? ui::Attitude::Friend :
-            goodwill <= enemy_from ? ui::Attitude::Enemy :
-                                     ui::Attitude::Neutral};
+        relation == ALife::eRelationTypeFriend    ? ui::Attitude::Friend :
+            relation == ALife::eRelationTypeEnemy ? ui::Attitude::Enemy :
+                                                    ui::Attitude::Neutral};
 }
 
-PeoplePace relations_pace{2000}, companions_pace{2000};
+PeoplePace relations_pace{&PeoplePages::relations_every}, companions_pace{&PeoplePages::companions_every};
 
 void write_relations_of_factions()
 {
@@ -143,7 +156,7 @@ void write_relations()
 }
 
 // ---- the contacts
-PeoplePace contacts_pace{5000};
+PeoplePace contacts_pace{&PeoplePages::contacts_every};
 
 void write_contacts()
 {
@@ -175,7 +188,7 @@ void write_contacts()
 }
 
 // ---- the encyclopaedia
-PeoplePace articles_pace{250};
+PeoplePace articles_pace{&PeoplePages::articles_every};
 int articles_seen{-1};
 
 // Which pictures stand beside an article and which thing it is about.

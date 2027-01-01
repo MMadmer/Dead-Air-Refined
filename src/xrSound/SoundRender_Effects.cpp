@@ -6,14 +6,28 @@
 #include "SoundDevice.h"
 #include "SoundRender_Effects.h"
 
+#include "xrCore/Tuning.h"
+
 namespace
 {
 // The mixer fades from one reverb to another when its shape changes, and must not be asked for the next before it is
-// through: a room that changes all the time does it in steps.
-constexpr double RESHAPED = .5; // seconds between two steps
-constexpr float SHAPE_STEP = .06f;
+// through: a room that changes all the time does it in steps (configs\engine\sound_mixing.ltx).
+struct SoundReverbData
+{
+    double reshaped;
+    float shape_step, level_step, side_step;
 
-bool differs(float a, float b) { return std::abs(a - b) > SHAPE_STEP * std::max(a, b); }
+    void Read(const Tuning::Section& in)
+    {
+        read_seconds(in, reshaped, "reshaped");
+        in(shape_step, "shape_step");
+        in(level_step, "level_step");
+        in(side_step, "side_step");
+    }
+};
+const Tuning::Table<SoundReverbData> g_sound_reverb{"engine_sound_reverb"};
+
+bool differs(float a, float b) { return std::abs(a - b) > g_sound_reverb->shape_step * std::max(a, b); }
 
 template <typename Function>
 bool load(Function& function, pcstr name)
@@ -77,6 +91,7 @@ void SoundEffects::set_rooms(std::span<const SoundRoom> rooms, const Fvector& ah
             pan.div(length);
         return pan;
     };
+    const float most = SoundRoom::share_most();
     for (size_t i = 0; i < rooms.size() && i < m_slots.size(); ++i)
     {
         const SoundRoom& room = rooms[i];
@@ -88,10 +103,10 @@ void SoundEffects::set_rooms(std::span<const SoundRoom> rooms, const Fvector& ah
             .diffusion = std::clamp(room.diffusion, 0.f, 1.f),
             .gain = std::clamp(room.gain, 0.f, 1.f),
             .gain_hf = std::clamp(room.highs, 0.f, 1.f),
-            .reflections_gain = std::clamp(room.early * SoundRoom::SHARE_MOST, 0.f, AL_EAXREVERB_MAX_REFLECTIONS_GAIN),
+            .reflections_gain = std::clamp(room.early * most, 0.f, AL_EAXREVERB_MAX_REFLECTIONS_GAIN),
             .reflections_delay = std::clamp(room.early_delay, 0.f, AL_EAXREVERB_MAX_REFLECTIONS_DELAY),
             .reflections_pan = seen(room.early_from),
-            .late_gain = std::clamp(room.late * SoundRoom::SHARE_MOST, 0.f, AL_EAXREVERB_MAX_LATE_REVERB_GAIN),
+            .late_gain = std::clamp(room.late * most, 0.f, AL_EAXREVERB_MAX_LATE_REVERB_GAIN),
             .late_delay = std::clamp(room.late_delay, 0.f, AL_EAXREVERB_MAX_LATE_REVERB_DELAY),
             .late_pan = seen(room.late_from),
         }, now);
@@ -103,7 +118,7 @@ void SoundEffects::apply(Slot& slot, Reverb reverb, double now)
     const Reverb& was = slot.reverb;
     const bool reshaped = !slot.set || differs(reverb.decay_time, was.decay_time) ||
         differs(reverb.decay_hf_ratio, was.decay_hf_ratio) || differs(reverb.diffusion, was.diffusion);
-    if (!reshaped || (slot.set && now - slot.reshaped < RESHAPED))
+    if (!reshaped || (slot.set && now - slot.reshaped < g_sound_reverb->reshaped))
     {
         reverb.decay_time = was.decay_time;
         reverb.decay_hf_ratio = was.decay_hf_ratio;
@@ -111,12 +126,16 @@ void SoundEffects::apply(Slot& slot, Reverb reverb, double now)
     }
     else
         slot.reshaped = now;
-    const auto same = [](float a, float b) { return std::abs(a - b) <= .005f * std::max(std::abs(a), std::abs(b)); };
+    const float side_step = g_sound_reverb->side_step;
+    const auto same = [step = g_sound_reverb->level_step](float a, float b) {
+        return std::abs(a - b) <= step * std::max(std::abs(a), std::abs(b));
+    };
     if (slot.set && reverb.decay_time == was.decay_time && reverb.decay_hf_ratio == was.decay_hf_ratio &&
         reverb.diffusion == was.diffusion && same(reverb.gain, was.gain) && same(reverb.gain_hf, was.gain_hf) &&
         same(reverb.reflections_gain, was.reflections_gain) && same(reverb.reflections_delay, was.reflections_delay) &&
         same(reverb.late_gain, was.late_gain) && same(reverb.late_delay, was.late_delay) &&
-        reverb.reflections_pan.similar(was.reflections_pan, .01f) && reverb.late_pan.similar(was.late_pan, .01f))
+        reverb.reflections_pan.similar(was.reflections_pan, side_step) &&
+        reverb.late_pan.similar(was.late_pan, side_step))
         return;
     slot.reverb = reverb;
     slot.set = true;

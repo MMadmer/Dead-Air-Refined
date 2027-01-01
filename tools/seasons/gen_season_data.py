@@ -57,26 +57,26 @@ EXPECTED_CLASS_KEYS = {'KS_LITTER': 168, 'PG_BUNCH': 60, 'KS_SHRUB': 57, 'KS_FER
                        'PG_PLUME': 22, 'PG_LEAFY': 18, 'PG_TUFT': 12, 'PG_DRY': 11, 'KS_HORSETAIL': 9, 'PG_RUSH': 6,
                        'PG_FINE': 4, 'KS_DECAL': 2}
 
-# Texture overlay folders per category (brief 4.6): day (0-based, from that day on) : folder, '-' = base (autumn is
-# the base set). The level_lods atlases have no looks: the engine composes them (da_trees_bake.cpp).
-CATEGORIES = [('terrain\\', 'default'), ('build_details', 'default'), ('trees\\', 'trees'),
-              ('map\\', 'trees'), ('ui\\', 'trees'), ('grnd\\', 'ground'), ('detail\\', 'ground'), ('roof\\', 'ground'),
-              ('decal\\', 'decal'), ('vine\\', 'vine')]
-FOLDERS = OrderedDict([
-    ('default', [(99, 'spring_mid'), (120, 'spring_late'), (151, 'summer'), (262, '-'), (304, 'spring_early')]),
-    ('trees', [(46, 'spring_early'), (99, 'spring_mid'), (120, 'spring_late'), (151, 'summer'), (262, '-'),
-               (304, 'spring_early'), (348, 'winter')]),
-    ('ground', [(0, '-')]),
-    ('decal', [(46, '-'), (348, 'winter')]),
-    ('vine', [(99, '-'), (304, 'winter')]),
-])
+ENGINE_SEASONS = os.path.join(os.path.dirname(LTX), 'engine', 'seasons.ltx')
+
+
+def engine_folders():
+    """[engine_season_folders]: day (0-based, from that day on) : folder, '-' = base (autumn is the base set). The
+    level_lods atlases have no looks: the engine composes them (da_trees_bake.cpp)."""
+    with open(ENGINE_SEASONS, encoding='ascii') as f:
+        lines = parse_ini(f.read())['engine_season_folders']
+    table = OrderedDict()
+    for category, value in lines.items():
+        bands = [item.rpartition(':') for item in value.split(',')]
+        table[category] = [(int(day or 0), folder) for day, _, folder in bands]
+    return table
+
+
+FOLDERS = OrderedDict()
 # research category -> our category (category_folders.json cross-check)
 RESEARCH_CATEGORY = {'terrain': 'default', 'build_details': 'default', 'trees': 'trees',
                      'map': 'trees', 'ui': 'trees', 'grnd': 'ground', 'detail': 'ground', 'roof': 'ground',
                      'decal': 'decal', 'vine': 'vine'}
-# Reference day of each latched terrain folder for the ground tint ratio (followup_1 5.4)
-TINT_REF = [('autumn', 287.5), ('spring_early', 73.5), ('spring_mid', 109.5), ('spring_late', 134.5),
-            ('summer', 195.5)]
 # Canopy-mix weights: the stock content each profile replaces (content.md 0)
 TINT_MIX = {'P1_TALL_CALAMAGROSTIS': 35.8 + 5.3, 'P2_MEADOW_MIX': 8.3 + 3.9, 'P3_WET_MEADOW': 0.3,
             'P4_SEDGE_MARSH': 0.5, 'P7_RUDERAL_VERGE': 3.3}
@@ -362,26 +362,6 @@ def snow_sections(ltx, kf, precip):
     return still
 
 
-def weather_sections(ltx, wk):
-    """[weather_keys] and [climate]: the climate's shares of hours, precipitation, wind and melt per month, and its
-    scalars (src/xrEngine/da_climate.cpp, docs/dead-air/WEATHER.md)."""
-    s = ltx.section('weather_keys', [
-        "The climate (docs/dead-air/WEATHER.md): shares of the hours of a month under a clear sky (0-2/10), overcast",
-        "(8-10/10, the wet hours included), with precipitation falling, with fog; the month's precipitation (mm), mean",
-        "wind (m/s at 10 m); shares of the snow hours that blow a blizzard, of the rain hours of a rainstorm and of a",
-        "thunderstorm; the cloud's correlation with the temperature anomaly; the dawn weight of fog; the degree-day melt",
-        "factor (mm w.e. per C per day on the day's mean). The engine calibrates its thresholds to these shares at load."])
-    for name, values in wk['months'].items():
-        assert len(values) == 12, name
-        s.append((name, keylist(months(values), 4)))
-    c = ltx.section("climate", [
-        "Scales of the climate's processes (game days), the wind's spread, the snowpack's settling and loose top, the",
-        "precipitation hour's phase, the ice (Stefan's law in m per sqrt(C day), the thaw in m per C day, the water's",
-        "cooling in days, the thickness that closes the water over, the thaw that halves a rotten ice's strength)."])
-    for name, value in wk['climate'].items():
-        c.append((name, num(value)))
-
-
 def shifted(values, shift):
     """A template's 12 month values read `shift` days later over the growing season (1 Mar - 31 Oct), the dormant
     months as the template has them: an early species reaches the template's state of D at D + shift."""
@@ -629,16 +609,6 @@ def detail_types(ltx, hm, preview_path):
     return counts, sum(1 for r in rows if r[4] == 'FIX_EMPTY')
 
 
-def tint_section(ltx):
-    s = ltx.section('ground_tint', [
-        'Season tint of the ground beyond the blades: strength near and far, fade from start * r__detail_radius to',
-        'end * r__detail_radius + end_margin (m), reference day of each latched terrain folder (the brightness ratio).',
-        'The canopy colour of each community is mixed by the engine from its species\' season colours.'])
-    s += [('near', '0.45'), ('far', '0.75'), ('start', '0.7'), ('end', '1'), ('end_margin', '20')]
-    for folder, day in TINT_REF:
-        s.append(('ref_' + folder, num(day)))
-
-
 def folder_sections(ltx, cf):
     # Cross-check against the research table (category_folders.json): same folder on every day
     def research_folder(cat, d):
@@ -654,17 +624,11 @@ def folder_sections(ltx, cf):
             if cat == 'decal' and b == '-':
                 continue          # decal overlays exist in the winter folder only: the research's other folders resolve to base
             assert a == b, (cat, d, a, b)
-    s = ltx.section('season', ['Season choice (r__season): glide = seconds a menu change takes to reach the new day.'])
-    s += [('glide', '2.0'), ('default', 'calendar')]
-    s = ltx.section('season_categories', [
-        'Texture overlay category by texture name prefix (names relative to textures\\, either slash, case-insensitive);',
-        'the longest prefix wins, a name without a match is "default".'])
-    s += CATEGORIES
-    s = ltx.section('season_folders', [
-        'Overlay folder per category: day:folder from that day (0-based, 00:00) to the next entry, wrapping; "-" = base.',
-        'Latched at safe points. Ground sets are never winter; trees/decals wear winter only under full snow cover.'])
-    for cat, table in FOLDERS.items():
-        s.append((cat, ', '.join('%d:%s' % (d, f) for d, f in table)))
+    s = ltx.section('season', [
+        'Season choice (r__season). Of the textures, the ground\'s tint and the climate configs\\engine tells: seasons.ltx,',
+        'grass.ltx [engine_grass_ground], climate.ltx. A module may bring the sections [season_categories],',
+        '[season_folders], [ground_tint], [weather_keys] and [climate] here; they go first.'])
+    s += [('default', 'calendar')]
 
 
 def date_to_day(s):
@@ -681,71 +645,8 @@ def folder_at(cat, d):
     return cur
 
 
-def bake_section(ltx):
-    s = ltx.section('snow_bake', [
-        'Thresholds of the 1 m level bake (brief 3.3, followup_4 2): lengths in metres, heights above the',
-        'ground, angles in degrees, materials by GMLib name. Axes: +x east, +z north.'])
-    s += [
-        ('texel', '1'),
-        ('receiver_ny', '0.5'),           # ground receiver: up-facing normal y above this
-        ('ground_dy', '1'),               # |Htop - Hground| below this = ground (not a roof, deck or wall top)
-        ('slope', '0.35, 0.4'),           # SlopeF = saturate((ny - a) / b)
-        ('crown_h', '2'),                 # passable crown at least this far above ground = canopy
-        ('tree_disc', '0.8, 0.7'),        # tree visuals: disc of a x bbox half-width at weight b
-        ('canopy_blur', '3'),
-        ('canopy_class', '0.5, 0.2'),     # under_trees where T >= a, its weight rising from a - b to a + b
-        ('canopy_lee', '0.3'),            # lee fades out from T = this to T = 1 (a wood)
-        ('canopy_shield', '0.45'),        # A *= 1 - a T
-        ('tree_well', '0.2, 0.6'),        # M += melt b x a smooth bump over a < T < b
-        ('forest_area', '300'),           # connected crowns at least this (m2) make a drift obstacle
-        ('obstacle_h', '0.8'),
-        ('obstacle_cap', '2.5'),
-        ('obstacle_area', '4'),           # thinner obstacle blobs (m2) and trunks make no drift
-        ('wall_ny', '0.3'),               # |ny| below this = wall, fence or post
-        ('wind_from', '270, 247.5, 292.5'),
-        ('wind_weight', '1, 0.7, 0.7'),
-        ('lee_reach', '15'),
-        ('lee_flat', '6'),                # lee weight 1 up to a x obstacle height downwind
-        ('lee_end', '12'),                # ... and 0 at b x obstacle height
-        ('toe_reach', '1.5'),             # windward toe within a x obstacle height
-        ('toe_weight', '0.45'),
-        ('hollow', '9, 0.2, 0.4'),        # ground under its a-metre mean by more than b, full at b + c
-        ('building', '2.5, 25'),          # height, footprint m2
-        ('yard', '0.7, 10, 20'),          # weight, falloff, reach from buildings
-        ('fence', '0.6, 0.5, 5'),         # fence height, weight, reach
-        ('drift_class', '0.5'),           # drifts where N >= this
-        ('class_blur', '3'),              # soft class weights
-        ('drift_factor', '0.6, 0.3, 1.6'),       # DriftF = clamp(1 + a lee, b, c)
-        ('depression', '7, 2.5, 0.7, 1.4'),      # clamp(1 + b (blur_a(H) - H), c, d)
-        ('sun_elevation', '15'),          # winter noon sun from the south (-z)
-        ('melt', '0.35, 0.4, 0.3, 0.4'),  # M = 1 + a dot(N, sun) + b tree_well - c lee - d road
-        ('noise', '3, 0.6, 12, 0.4'),     # value noise: wavelength, weight pairs, normalised to -1..1
-        ('noise_amp', '0.35, 0.15'),      # A_open/trees/drift *= 1 + a n, A_road = 1 + b n
-        ('drift_shape', '0.5, 0.3'),      # A_drift *= a + N, M_drift = 1 - b N
-        ('floor', '0.001, 0.2'),          # minimum A, M
-        ('cover_eps', '0.01'),            # a texel counts as covered above this depth
-        ('lut_bins', '256'),
-        ('rail_dilation', '8'),
-        ('wide_paved', '25'),             # paved area a disc of this diameter fits in: open-class depth, road melt (D5)
-        ('ground_step', '1.2, 0.25, 0.45'),  # a step of a m a metre the slopes of both sides foretell within b m, any of c m
-        ('ground_object', '60, 1'),       # a part standing over what is round it: an object under a m2, a roof over b m
-        ('ground_room', '1.8'),           # a floor deeper than this under a surface: it may be a roof or a deck
-        ('opening', '0.6, 5, 1, 0.4'),    # gaps of a..b m along a wall with c m of room behind, d m where the AI walks in
-        ('clear', '0.08, 0.35, 1.2'),     # snow at a doorway, its rise a metre outward, the metres before it begins
-        ('clear_sill', '0.1'),            # before a low window the snow ends this far under the sill
-        ('road', 'materials\\asphalt, materials\\gravel, materials\\concrete'),
-        ('rail', 'materials\\metal, materials\\metal_pipe'),
-        ('skip', 'materials\\bush, materials\\bush_sux, materials\\death, materials\\fake, materials\\occ, '
-                 'materials\\water, materials\\water_radiation'),
-        ('crown', 'materials\\bush, materials\\bush_sux'),
-        ('trunk', 'materials\\tree_trunk'),
-        ('soil', 'default, materials\\earth, materials\\grass, materials\\earth_slide, materials\\dirt, materials\\sand, '
-                 'materials\\earth_death'),
-        ('fence_materials', 'materials\\setka_rabica, materials\\wooden_board, materials\\wood, materials\\concrete'),
-    ]
-
-
 def build():
+    FOLDERS.update(engine_folders())
     kf = load('keyframes.json')
     precip = load('precip_keys.json')
     stock = load('stock_keys.json')
@@ -757,12 +658,9 @@ def build():
     ltx = Ltx()
     folder_sections(ltx, cf)
     still = snow_sections(ltx, kf, precip)
-    weather_sections(ltx, load('weather_keys.json'))
     species_sections(ltx, kf, spd, comm, still)
     stock_sections(ltx, stock)
     counts, fix_empty = detail_types(ltx, hm, os.path.join(DATA, 'detail_types_preview.ltx'))
-    tint_section(ltx)
-    bake_section(ltx)
     header = [
         '; Dead Air: Refined 1.6.0 season data (docs/dead-air/SEASON_DATA.md has every field).',
         '; Generated by tools/seasons/gen_season_data.py from tools/seasons/data; edit those and regenerate.',
@@ -812,7 +710,7 @@ def curves_of(ini):
     """Every key list of the file: (section, field) -> (Curve or [r, g, b] Curves, is_colour)."""
     out = OrderedDict()
     for sec, lines in ini.items():
-        if sec in ('season_folders', 'season_categories', 'detail_types', 'grass_class_community', 'season') or \
+        if sec in ('detail_types', 'grass_class_community', 'season') or \
                 sec.startswith('grass_species_') or sec.startswith('grass_community_'):
             continue
         for k, v in lines.items():
@@ -845,8 +743,7 @@ def grass_visible(cover_open, D):
 def check(ini):
     curves = curves_of(ini)
     errors = []
-    unbounded = {('weather_keys', 'precip_mm'), ('weather_keys', 'wind_ms'), ('weather_keys', 'ddf'),
-                 ('weather_keys', 'cloud_t_corr'), ('precip_keys', 't_mean'), ('precip_keys', 't_min'), ('precip_keys', 't_max'),
+    unbounded = {('precip_keys', 't_mean'), ('precip_keys', 't_min'), ('precip_keys', 't_max'),
                  ('precip_keys', 't_range'), ('precip_keys', 't_sigma'), ('snow_keys', 'rho_open'), ('snow_keys', 'rho_road')}
     days = samples()
     stats = dict(curves=0, samples=0)

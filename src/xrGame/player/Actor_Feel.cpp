@@ -3,6 +3,7 @@
 #include "xrEngine/xr_level_controller.h"
 #include "item/inventory_item.h"
 #include "player/InteractionFocus.h"
+#include "player/PlayerData.h"
 #include "xrEngine/GameFont.h"
 #include "xrUICore/ui_base.h"
 #include "item/Grenade.h"
@@ -25,6 +26,26 @@
 #include "xrEngine/xr_object_list.h"
 #include "base/xrMessages.h"
 #include "xrUICore/FontManager/FontManager.h"
+
+namespace
+{
+// configs\engine\player.ltx
+struct PlayerItemNameData
+{
+    shared_str font;
+    float size;
+    std::array<u32, 3> color;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(font, "font");
+        in(size, "size");
+        in(color, "color", 0, 255);
+    }
+    u32 color_of_text() const { return color_rgba(color[0], color[1], color[2], 255); }
+};
+const Tuning::Table<PlayerItemNameData> g_player_item_name{"engine_player_item_name"};
+} // namespace
 
 void CActor::feel_touch_new(IGameObject* O)
 {
@@ -64,7 +85,7 @@ bool CActor::feel_touch_on_contact(IGameObject* O)
 
     Fsphere sphere;
     Center(sphere.P);
-    sphere.R = 0.1f;
+    sphere.R = g_player->in_zone;
     if (custom_zone->inside(sphere))
         return (true);
 
@@ -74,7 +95,7 @@ bool CActor::feel_touch_on_contact(IGameObject* O)
 void CActor::PickUp(u16 id)
 {
     // the same object is not taken twice while the event is under way
-    Level().m_feel_deny.feel_touch_deny(Level().Objects.net_Find(id), 1000);
+    Level().m_feel_deny.feel_touch_deny(Level().Objects.net_Find(id), g_player->touch_rest_taken);
 
     Level().Post({ GE_OWNERSHIP_TAKE, ID(), GameEvent::Object{ id } });
 }
@@ -108,15 +129,14 @@ void CActor::TakeFocusedItem()
 
 void CActor::DrawItemName(CInventoryItem& item)
 {
-    constexpr u32 name_color = 0xFFDDDDDD;
     Fvector4 on_screen;
     Device.mFullTransform.transform(on_screen, item.object().Position());
     if (on_screen.z < 0.f || on_screen.w < 0.f || _abs(on_screen.x) > 1.f || _abs(on_screen.y) > 1.f)
         return;
 
-    CGameFont* const font = UI().Font().Find("letterica18", 13.51f);
+    CGameFont* const font = UI().Font().Find(g_player_item_name->font.c_str(), g_player_item_name->size);
     font->SetAligment(CGameFont::alCenter);
-    font->SetColor(name_color);
+    font->SetColor(g_player_item_name->color_of_text());
     font->Out((1.f + on_screen.x) * 0.5f * Device.dwWidth, (1.f - on_screen.y) * 0.5f * Device.dwHeight,
         item.NameShort());
 }

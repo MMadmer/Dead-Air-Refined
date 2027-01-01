@@ -1,7 +1,26 @@
 #pragma once
 
+#include "xrCore/Tuning.h"
+
 class CUIWindow;
 class CUIStatic;
+
+struct MouseCursor
+{
+    xr_string picture;
+    float size, height, stands_from_corner;
+    u32 double_click;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(picture, "picture");
+        in(size, "size");
+        in(height, "height");
+        in(stands_from_corner, "stands_from_corner", 1.f);
+        in(double_click, "double_click");
+    }
+};
+inline const Tuning::Table<MouseCursor> g_mouse_cursor{"engine_mouse_cursor"};
 
 namespace XMS { struct CursorDecl; }
 

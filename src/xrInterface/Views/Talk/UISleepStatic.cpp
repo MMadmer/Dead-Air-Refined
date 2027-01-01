@@ -4,14 +4,25 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Talk/UISleepStatic.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Model/Talk.h"
 #include "xrUICore/XML/UITextureMaster.h"
 #include "xrUICore/ui_base.h"
 
 namespace
 {
-constexpr float sleep_picture_width = 2048.f, sleep_picture_height = 128.f;
-constexpr float sleep_hour_width = 85.f, sleep_hours_shown = 7.f;
+struct SleepPictureData
+{
+    float width, height, hour_width, hours_shown;
+    void Read(const Tuning::Section& in)
+    {
+        in(width, "width");
+        in(height, "height");
+        in(hour_width, "hour_width");
+        in(hours_shown, "hours_shown");
+    }
+};
+const Tuning::Table<SleepPictureData> g_sleep_picture{"engine_sleep_picture"};
 } // namespace
 
 CUISleepStatic::CUISleepStatic() : CUIStatic("CUISleepStatic") { StayAwake(true); }
@@ -38,15 +49,16 @@ void CUISleepStatic::Update()
     m_hour = hour;
     Stale();
 
-    const float from = float(hour) * sleep_hour_width;
-    const float to = from + sleep_hours_shown * sleep_hour_width;
-    const float end = _min(to, sleep_picture_width);
+    const SleepPictureData& picture = *g_sleep_picture;
+    const float from = float(hour) * picture.hour_width;
+    const float to = from + picture.hours_shown * picture.hour_width;
+    const float end = _min(to, picture.width);
     m_rest = to - end;
 
-    const auto place = [](CUIStaticItem& item, const float left, const float right)
+    const auto place = [&picture](CUIStaticItem& item, const float left, const float right)
     {
-        item.SetTextureRect({{left, 0.f}, {right, sleep_picture_height}});
-        item.SetSize({float(iFloor((right - left) * UI().get_current_kx())), sleep_picture_height});
+        item.SetTextureRect({{left, 0.f}, {right, picture.height}});
+        item.SetSize({float(iFloor((right - left) * UI().get_current_kx())), picture.height});
     };
     place(m_UIStaticItem, from, end);
     place(m_UIStaticItem2, 0.f, m_rest);

@@ -8,9 +8,6 @@ namespace Solver
 {
 namespace
 {
-// What swings through one place a window apart does not rest there, however little it has moved in the end.
-constexpr float quiet_speed = 0.3f, quiet_turning = 0.3f; // m/s and rad/s
-
 Fvector turn_marks(const Fmatrix& place) { return Fvector().set(place.j.z, place.k.x, place.i.y); }
 } // namespace
 
@@ -22,7 +19,7 @@ RestTest::RestTest(const SAllDDOParams& limits)
 void RestTest::Verdict::judge(const Track& track, float value, float rate)
 {
     const SOneDDOParams& limits = track.limits;
-    const float factor = worldDisablingParams.reanable_factor;
+    const float factor = g_free_bodies_rest->wakes;
     rests = rests && value < limits.velocity && rate < limits.acceleration;
     moves = moves || value > limits.velocity * factor || rate > limits.acceleration * factor;
 }
@@ -62,7 +59,9 @@ bool RestTest::update(const Fmatrix& place, const Fvector& velocity, const Fvect
         window.judge(*track, track->value_way.magnitude() / m_window, track->rate_way.magnitude() / m_window);
         track->value_way = track->rate_way = {};
     }
-    window.rests = window.rests && velocity.magnitude() < quiet_speed && turning.magnitude() < quiet_turning;
+    // What swings through one place a window apart does not rest there, however little it has moved in the end.
+    const Fvector2 still = g_free_bodies_rest->still;
+    window.rests = window.rests && velocity.magnitude() < still.x && turning.magnitude() < still.y;
     take(window);
     m_left = m_window;
     return m_resting;

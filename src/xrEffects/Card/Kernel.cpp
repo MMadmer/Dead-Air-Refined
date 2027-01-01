@@ -8,6 +8,8 @@
 #include "xrEffects/Play/Troupe.h"
 #include "xrEffects/Program/Functions.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 #include <bit>
 #include <functional>
@@ -19,6 +21,26 @@ namespace effects::card
 {
 namespace
 {
+// configs\engine\effects.ltx
+struct KernelRules
+{
+    float ray_pixels, ray_steps, ray_thickness, ray_slack, ray_slack_depth;
+    u32 most_met, most_met_of_row, most_of_number;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(ray_pixels, "ray_pixels", 1.f);
+        in(ray_steps, "ray_steps", 1.f);
+        in(ray_thickness, "ray_thickness");
+        in(ray_slack, "ray_slack");
+        in(ray_slack_depth, "ray_slack_depth", 1.f);
+        in(most_met, "most_met", 1);
+        in(most_met_of_row, "most_met_of_row", 1);
+        in(most_of_number, "most_of_number", 1);
+    }
+};
+const Tuning::Table<KernelRules> g_kernels{"engine_effects_card_kernels"};
+
 // Of the renderer's registers (gvk_shader.h): t0 and u0.
 constexpr u32 read_binding = 16, sampler_binding = 48, write_binding = 64;
 constexpr u32 decoration_block = 2, decoration_array_stride = 6, decoration_non_writable = 24, decoration_binding = 33, decoration_set = 34,
@@ -462,11 +484,11 @@ class Writer
                     point[axis] = on_the_way(from[axis], to[axis], part_of_way);
                 return point;
             };
-            constexpr float pixels_a_step = 12, most_steps = 8;
+            const KernelRules& rules = *g_kernels;
             const std::array<Id, 2> first = pixel_of(from), last = pixel_of(to);
             const Id length = greater(size_of(difference(first[0], last[0])), size_of(difference(first[1], last[1])));
-            const Id steps = m.math(Math::Floor, m.number, {between(sum(product(length, m.real(1 / pixels_a_step)), m.real(1)), 1, most_steps)});
-            const Id thickness = sum(m.real(0.4f), quotient(size_of(difference(to[2], from[2])), steps));
+            const Id steps = m.math(Math::Floor, m.number, {between(sum(product(length, m.real(1 / rules.ray_pixels)), m.real(1)), 1, rules.ray_steps)});
+            const Id thickness = sum(m.real(rules.ray_thickness), quotient(size_of(difference(to[2], from[2])), steps));
             m.store(before, behind_scene(from));
             m.repeat(m.op(Do::ConvertFToU, m.word, {steps}), [&](const Id i) {
                 m.when(m.op(Do::LogicalNot, m.truth, {m.load(m.truth, found)}), [&] {
@@ -474,7 +496,7 @@ class Writer
                     const Point point = at(quotient(sum(done, m.real(1)), steps));
                     const Id last_behind = m.load(m.number, before), behind = behind_scene(point);
                     // What lies on a surface is now a little before it, now a little behind: as fine as the picture's depth is.
-                    const Id slack = sum(m.real(0.01f), product(size_of(point[2]), m.real(1 / 512.f)));
+                    const Id slack = sum(m.real(rules.ray_slack), product(size_of(point[2]), m.real(1 / rules.ray_slack_depth)));
                     const Id passes = both(both(m.op(Do::FOrdLessThanEqual, m.truth, {last_behind, slack}), is_less(m.real(0), behind)), is_less(behind, thickness));
                     m.when(passes, [&] {
                         m.store(found, m.yes_or_no(true));
@@ -1256,11 +1278,9 @@ class Writer
         const Id count_all = get(Told, add(table, mask));
         if (!is_by_place(m_effect, stage))
         {
-            constexpr u32 most = 4096;
-            m.repeat(least(count_all, m.bits(most)), [&](const Id i) { act_with(add(rows, times(i, width))); });
+            m.repeat(least(count_all, m.bits(g_kernels->most_met)), [&](const Id i) { act_with(add(rows, times(i, width))); });
             return;
         }
-        constexpr u32 most_of_row = 256; // the card is not to stand still when all are in one place
         const std::array<Id, 3> first_place{own_place(0), own_place(1), own_place(2)};
         const std::array<Id, 3> cells = cells_at(first_place, stage.within);
         m.repeat(m.bits(9), [&](const Id i) {
@@ -1272,7 +1292,7 @@ class Writer
             const Id start = choose(m.word, is(first, 0), m.bits(0), get(Told, add(table, m.op(Do::BitwiseAnd, m.word, {subtract(first, m.bits(1)), mask}))));
             const Id end = get(Told, add(table, last));
             const Id count = add(subtract(end, start), choose(m.word, below(last, first), count_all, m.bits(0)));
-            m.repeat(least(count, m.bits(most_of_row)), [&](const Id k) {
+            m.repeat(least(count, m.bits(g_kernels->most_met_of_row)), [&](const Id k) {
                 const Id straight = add(start, k);
                 const Id at = choose(m.word, below(straight, count_all), straight, subtract(straight, count_all));
                 const Id row = add(rows, times(at, width));
@@ -1302,8 +1322,7 @@ class Writer
         const Id start = choose(m.word, is(cell, 0), m.bits(0), get(Told, add(table, m.op(Do::BitwiseAnd, m.word, {subtract(cell, m.bits(1)), mask}))));
         const Id found = m.variable(m.word);
         m.store(found, m.bits(~0u));
-        constexpr u32 most = 64;
-        m.repeat(least(subtract(get(Told, add(table, cell)), start), m.bits(most)), [&](const Id k) {
+        m.repeat(least(subtract(get(Told, add(table, cell)), start), m.bits(g_kernels->most_of_number)), [&](const Id k) {
             const Id row = add(rows, times(add(start, k), width));
             m.when(m.op(Do::IEqual, m.truth, {get(Told, row), number}), [&] { m.store(found, row); });
         });

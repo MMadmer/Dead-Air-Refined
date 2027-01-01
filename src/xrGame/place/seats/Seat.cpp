@@ -30,12 +30,23 @@
 #include "base/save_bytes.h"
 #include "object/seats/TurretDef.h"
 #include "xrNav/Vehicle.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-constexpr pcstr plain_view = "actor_firsteye_cam";
-// Who is awaited here and is further away by now has gone somewhere else since.
-constexpr float restored_reach = 4.f;
+// configs\engine\seats.ltx
+struct PlainSeat
+{
+    shared_str view;
+    float awaited_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(view, "view");
+        in(awaited_within, "awaited_within");
+    }
+};
+const Tuning::Table<PlainSeat> g_plain_seat{"engine_seats"};
 
 u16 bone_of(const CGameObject& object, const shared_str& name)
 {
@@ -441,7 +452,7 @@ void Seats::spawned()
     {
         const u16 index = u16(m_seats.size());
         SeatDef def;
-        def.cameras[SeatDef::First] = plain_view;
+        def.cameras[SeatDef::First] = g_plain_seat->view;
         m_host->describe_seat(def, index);
         def.read(*pSettings, section.c_str());
         if (def.role == SeatRole::Driver && !m_host->drives())
@@ -533,7 +544,7 @@ void Seats::sit_down(IGameObject* const who)
 
     CEntityAlive* const body = who->cast_entity_alive();
     Seat* const place = seat(said.seat);
-    if (body && place && body->Position().distance_to(place->eyes()) < restored_reach)
+    if (body && place && body->Position().distance_to(place->eyes()) < g_plain_seat->awaited_within)
         body->sitting().take(*place, SeatManner::Forced);
 }
 

@@ -45,8 +45,8 @@ renderers before 1.7.0 removed them.
 ## 3. Shadow faces in parallel (`r2_R_lights.cpp`)
 
 - The casters draw with the slope-scaled bias (`r__smap_slope_bias`) clamped at 0.0005 of depth (1.6.2,
-  `kLampSlopeBiasClamp`): unclamped, a wall a lamp saw edge-on (a flashlight lying beside it) went back a metre and
-  more in the map, and the ground behind took the light through the wall.
+  `bias_most` of `engine_lamp_shadows`): unclamped, a wall a lamp saw edge-on (a flashlight lying beside it) went
+  back a metre and more in the map, and the ground behind took the light through the wall.
 - A lamp the actor carries (never-demote) takes his shadow model's body but not its weapon and gear
   (`CActor::update_shadow_caster`): those sit centimetres off the lamp. 1.6.1 kept the whole model out of them and the
   player lost his shadow on the walls around.

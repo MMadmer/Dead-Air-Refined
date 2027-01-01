@@ -11,6 +11,8 @@
 #include "base/ai_space.h"
 #include "object/GameObject.h"
 #include "xrAICore/Navigation/ai_object_location.h"
+#include "creature/ai/monsters/states/monster_ways.h"
+#include "creature/ai/monsters/states/monster_search.h"
 
 void CStateMonsterFindEnemyRun::initialize()
 {
@@ -26,7 +28,7 @@ void CStateMonsterFindEnemyRun::initialize()
     dir.normalize();
 
     Fvector test_position;
-    test_position.mad(target_point, dir, 10.f);
+    test_position.mad(target_point, dir, g_monster_search->runs_past);
 
     if (ai().level_graph().valid_vertex_position(test_position))
     {
@@ -47,7 +49,9 @@ void CStateMonsterFindEnemyRun::execute()
     object->path().set_target_point(target_point, target_vertex);
     object->path().set_rebuild_time(0);
     object->path().set_use_covers();
-    object->path().set_cover_params(5.f, 30.f, 1.f, 30.f);
+    const WayCovers& covers = *g_way_covers;
+    object->path().set_cover_params(
+        covers.cover_away.x, covers.cover_away.y, covers.cover_deviation, covers.cover_radius);
     object->path().set_try_min_time(false);
     object->set_state_sound(MonsterSound::eMonsterSoundAggressive);
 }

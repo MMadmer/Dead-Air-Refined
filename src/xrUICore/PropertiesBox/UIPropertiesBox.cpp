@@ -3,15 +3,29 @@
 #include "ListBox/UIListBoxItem.h"
 #include "XML/UIXmlInitBase.h"
 #include "Static/UIShape.h"
+#include "xrCore/Tuning.h"
 
-#define OFFSET_X (5.0f)
-#define OFFSET_Y (5.0f)
-#define ITEM_HEIGHT (GetFont()->CurrentHeight() + 2.0f)
+namespace
+{
+struct ContextMenu
+{
+    shared_str font;
+    float edge, wider;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(font, "font");
+        in(edge, "edge");
+        in(wider, "wider");
+    }
+};
+const Tuning::Table<ContextMenu> g_context_menu{"engine_context_menu"};
+} // namespace
 
 CUIPropertiesBox::CUIPropertiesBox(CUIPropertiesBox* sub_property_box)
     : CUIFrameWindow(CUIPropertiesBox::GetDebugType())
 {
-    m_UIListWnd.SetFont(UI().Font().pFontArial14);
+    m_UIListWnd.SetFont(UI().Font().Get(g_context_menu->font));
     m_UIListWnd.SetImmediateSelection(true);
 
     m_sub_property_box = sub_property_box;
@@ -55,8 +69,8 @@ void CUIPropertiesBox::InitPropertiesBox(Fvector2 pos, Fvector2 size)
 
     CUIXmlInitBase::InitListBox(xml_doc, "properties_box:list", 0, &m_UIListWnd);
 
-    m_UIListWnd.SetWndPos(Fvector2().set(OFFSET_X, OFFSET_Y));
-    m_UIListWnd.SetWndSize(Fvector2().set(size.x - OFFSET_X * 2, size.y - OFFSET_Y * 2));
+    m_UIListWnd.SetWndPos(Fvector2().set(g_context_menu->edge, g_context_menu->edge));
+    m_UIListWnd.SetWndSize(Fvector2().set(size.x - g_context_menu->edge * 2, size.y - g_context_menu->edge * 2));
 }
 
 void CUIPropertiesBox::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
@@ -183,7 +197,7 @@ void CUIPropertiesBox::AutoUpdateSize()
     Fvector2 sz = GetWndSize();
     // a list higher than the screen turns
     sz.y = std::min(m_UIListWnd.GetItemHeight() * m_UIListWnd.GetSize() + m_UIListWnd.GetVertIndent(), UI_BASE_HEIGHT);
-    sz.x = float(m_UIListWnd.GetLongestLength() + m_UIListWnd.GetHorizIndent()) + 2;
+    sz.x = float(m_UIListWnd.GetLongestLength() + m_UIListWnd.GetHorizIndent()) + g_context_menu->wider;
     SetWndSize(sz);
     m_UIListWnd.SetWndSize(GetWndSize());
     m_UIListWnd.UpdateChildrenLenght();

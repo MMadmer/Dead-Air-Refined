@@ -31,6 +31,19 @@ namespace DaAi::Tactics
 {
 namespace
 {
+struct CoverWays
+{
+    float careless;
+    xr_vector<float> away_turns, away_shares; // degrees; shares of the distance
+    void Read(const Tuning::Section& in)
+    {
+        in(careless, "careless");
+        in(away_turns, "away_turns");
+        in(away_shares, "away_shares");
+    }
+};
+const Tuning::Table<CoverWays> g_cover_ways{"engine_npc_cover"};
+
 // Weapon band, aggression and cover discipline of the NPC, once per frame for all covers of a search; whether it stands
 // exposed toward the threat, once per frame and threat.
 void score_context(const CAI_Stalker& npc, TacticsState& state, const Fvector& threat)
@@ -98,7 +111,7 @@ public:
             path_exposure(*m_npc, cover_point->position(), m_threat, m_limited ? m_limit : c.approach_radius_m);
         if (m_limited && exposure > m_limit)
             return;
-        value += exposure * c.score_exposure * (.5f + m_cover);
+        value += exposure * c.score_exposure * (g_cover_ways->careless + m_cover);
         value /= weight;
         if (value >= m_best_value)
             return;
@@ -165,7 +178,8 @@ public:
         float value = cover_value + travel * c.score_travel;
         if (value / weight >= m_best_value)
             return;
-        value += path_exposure(*m_npc, position, m_threat, c.fallback_radius_m) * c.score_exposure * (.5f + m_cover);
+        value += path_exposure(*m_npc, position, m_threat, c.fallback_radius_m) * c.score_exposure *
+            (g_cover_ways->careless + m_cover);
         value /= weight;
         if (value >= m_best_value)
             return;
@@ -395,9 +409,9 @@ bool gather_route(TacticsState::FlankSearch::Leg& leg, float radius, Evaluator& 
     {
         for (const CCoverPoint* cover : covers)
         {
-            // The stock best_cover's height window of 3 m.
+            // The height window of the stock best_cover.
             const Fvector& at = cover->position();
-            if (leg.origin.distance_to_sqr(at) > radius_sqr || _abs(leg.origin.y - at.y) > 3.f)
+            if (leg.origin.distance_to_sqr(at) > radius_sqr || _abs(leg.origin.y - at.y) > g_cover_search->height)
                 continue;
             evaluator.evaluate_cover(cover, 1.f);
         }
@@ -504,11 +518,12 @@ bool point_away(CAI_Stalker& npc, const Fvector& threat, float radius, Fvector& 
 
     float yaw, pitch;
     away.getHP(yaw, pitch);
-    for (const float turn : {0.f, PI_DIV_4, -PI_DIV_4, PI_DIV_2, -PI_DIV_2})
+    for (const float turn : g_cover_ways->away_turns)
     {
-        for (const float share : {1.f, .5f})
+        for (const float share : g_cover_ways->away_shares)
         {
-            const Fvector target = Fvector().mad(npc.Position(), Fvector().setHP(yaw + turn, 0.f), radius * share);
+            const Fvector target =
+                Fvector().mad(npc.Position(), Fvector().setHP(yaw + deg2rad(turn), 0.f), radius * share);
             const u32 found = graph.check_position_in_direction(start_vertex, npc.Position(), target);
             if (!graph.valid_vertex_id(found) || !npc.movement().accessible(found))
                 continue;
@@ -677,7 +692,7 @@ bool cover_terms(const CAI_Stalker& npc, const CCoverPoint& cover, const Fvector
     const float exposure = path_exposure(npc, cover.position(), threat, limited ? limit : c.approach_radius_m);
     if (limited && exposure > limit)
         return false;
-    value += exposure * c.score_exposure * (.5f + state->score_cover);
+    value += exposure * c.score_exposure * (g_cover_ways->careless + state->score_cover);
     return true;
 }
 
@@ -768,7 +783,7 @@ bool judge_flank_leg(CAI_Stalker& npc, const Fvector& threat, float limit, const
             path_exposure(npc, point.position(), threat, limit);
         if (exposure > limit)
             continue;
-        const float total = value + exposure * c.score_exposure * (.5f + cover) * scale;
+        const float total = value + exposure * c.score_exposure * (g_cover_ways->careless + cover) * scale;
         if (total >= leg.best_value)
             continue;
         leg.best_value = total;

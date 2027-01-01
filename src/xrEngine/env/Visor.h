@@ -5,12 +5,28 @@
 // target the renderer steps (phase_visor_drops); the game's mask driver, the actor's dive and the console write here.
 #pragma once
 
+#include "xrCore/Tuning.h"
 #include "xrPhoto/Look.h"
 
 #include <algorithm>
 
 namespace env
 {
+// The hand that goes across the glass.
+struct VisorHand
+{
+    int direction;
+    Fvector2 takes; // seconds
+    float waits; // seconds
+    void Read(const Tuning::Section& in)
+    {
+        in(direction, "direction", -1, 1);
+        in(takes, "takes", 0.001f, 60.f);
+        in(waits, "waits", 0.f);
+    }
+};
+inline const Tuning::Table<VisorHand> g_visor_hand{"engine_visor_hand"};
+
 struct Visor
 {
     // What wets it, 0..1, the wetter of the two: the rain as the mask's driver says it (visor_rate; negative until it has
@@ -27,9 +43,7 @@ struct Visor
     // The hand: when it reaches the glass by Device.fTimeGlobal, negative while there has been none, and the seconds it
     // takes to cross.
     float wipe_start{-1.f};
-    float wipe_length{0.55f};
-    // Which way it goes. It follows an animation that goes one way every time.
-    static constexpr int wipe_direction = 1;
+    float wipe_length{1.f};
 
     // Whether the water on the glass exists at all, to be stepped and drawn.
     bool Glass() const { return !photo::g_look.on && (worn != 0 || held_rate >= 0.f || held_drop > 0.f); }
@@ -47,8 +61,8 @@ struct Visor
     {
         if (wipe_start >= 0.f && now < wipe_start + wipe_length)
             return;
-        wipe_length = std::clamp(length, 0.05f, 4.f);
-        wipe_start = now + std::clamp(delay, 0.f, 4.f);
+        wipe_length = std::clamp(length, g_visor_hand->takes.x, g_visor_hand->takes.y);
+        wipe_start = now + std::clamp(delay, 0.f, g_visor_hand->waits);
     }
 };
 } // namespace env

@@ -1,0 +1,95 @@
+; The trees that stand where a level's stock ones stood (docs/dead-air/TREES.md). Their species, and which stock model is
+; what, stand in dead_air_x64_trees.ltx. A pair is the least and the most, where nothing else is said.
+
+; Which tree takes a stock one's place. A line of a module in [tree_policy] of that file goes before the key of its name here.
+[engine_trees]
+min_scale = 0.05              ; a stock tree smaller than that stays as it is
+young_h0 = 4                  ; metres: up to there a tree is a sapling
+young_h1 = 10                 ; metres: from there on it is grown
+young_lead = 8                ; days a sapling's spring comes before the old trees'
+keeps_species = 0.66          ; of the trees whose stock model is plainly of a species the level has keep it
+group = 31                    ; metres, the spot whose trees are of a kind
+grouped = 0.4                 ; of the trees go with their spot
+conifer_other = 0.25          ; of its share, what a leaved tree keeps where a conifer stood
+reach = 0.9, 2                ; times the lowest and the highest of a species, the stock trees it may stand for
+tallest = 1.15                ; times its tallest model, the highest a species grows
+fit = 0.6, 1.4                ; times its own height, what a model is stretched to
+own_height = 0.84, 1.1        ; of the stock tree's
+own_width = 0.92, 1.1         ; of what its height gives its model
+young_spring = 0.6, 0.4       ; of young_lead: what every young tree has of it, and what the roll adds
+
+; The model of a species nearest the stock tree is taken: by the logarithm of their heights, and these.
+[engine_trees_model]
+crown_base = 0.6              ; times the difference of where the crown begins, of the height
+breadth = 0.3                 ; times the logarithm of how much broader or narrower it is for its height; of a bush too
+other_growth = 0.6            ; for a model grown in a stand where the tree stands in the open, and the other way round
+alike = 0.22                  ; of the nearest: those within it are as good, and the tree takes any of them
+
+; A tree grew in a stand where others stand round it.
+[engine_trees_stand]
+height = 0.55                 ; of its height, the least a neighbour has
+reach = 0.75                  ; of its height, how far a neighbour stands
+reach_between = 4, 17         ; metres
+one_root = 0.3                ; metres: two trunks nearer than that are one tree
+sides = 3                     ; of the six round it, how many have a neighbour
+
+; How a tree is lowered into the ground that falls away under its foot, and where the ground round its trunk lies.
+[engine_trees_ground]
+deepest = 1.5                 ; metres; a bush by a part of its height
+bush_deepest = 3              ; the height of a bush over the deepest it goes
+under = 0.08, 0.03            ; metres under the ground the foot of a tree and of a bush ends
+search = 3, 0.6               ; metres over and under the root of a tree and of a bush the ground is looked for
+around = 0.3                  ; metres past the trunk its ground is taken at
+around_search = 3             ; metres over and under the root
+around_between = -2, 3        ; metres from the root
+
+; How much of it is drawn. The first four are by the quality of the plants, from the minimum to the extreme.
+[engine_trees_detail]
+billboard_px = 130, 105, 90, 80, 72 ; pixels: a tree of billboard_tree metres so tall on the picture is its billboard
+finest_px = 1200, 900, 700, 600, 520 ; pixels: a tree so tall wears the finest level of its model
+leaves = 0.4, 0.55, 0.7, 0.85, 1 ; of the model's, each grown to keep the foliage as large
+sun_maps = 2, 3, 3, 3, 3      ; of the sun's shadow maps the plants are drawn into, the nearest first
+billboard_tree = 20           ; metres
+next_level = 0.45             ; of a level's height on the picture, where the next one begins
+morphs_over = 0.25            ; of a level's distances, the last part, over which its wood passes into the next one
+leaf_px = 11                  ; pixels: with shorter leaves on the picture a tree wears fewer and larger ones
+leaf_grows = 1                ; the power of how much shorter they are that they grow by
+flower_px = 2.5               ; the same of a flower or a fruit
+triangle_px = 16              ; pixels: a shorter leaf is drawn as one triangle
+
+[engine_trees_shadows]
+leaf_texels = 2.5             ; of a lamp's shadow map: a smaller leaf is drawn there without its texture
+leaf_hold = 0.9, 1.1          ; times that a leaf has to pass to change it
+lamp_hold = 600               ; frames a lamp that casts no plant keeps what its plants chose
+lamp_leaf_texels = 1.5        ; of a lamp's map, what leaf_px is to the picture
+card_texels = 1.5             ; of the sun's map: a plant whose picture is no coarser casts its shadow as a card
+card_zenith = 0.94            ; the sine of the sun's height from which on no cards are cast
+card_turn = 0.0175            ; radians the sun climbs or sinks until the pictures are taken again
+card_day = 0.5                ; days the season moves until they are
+cards = 128                   ; models that may have pictures
+
+; The wood: what is walked into, and the bark.
+[engine_trees_wood]
+trunk_radius = 0.03           ; metres, where the collision of a trunk ends
+limb_radius = 0.05            ; metres, where that of a limb ends
+limbs = 16                    ; of a tree that collide, the largest first
+solid = 0.08                  ; metres, the trunk's radius: a thinner one stays open where its stock tree did
+round_from = 0.15             ; metres, the radius from which a trunk or a limb has the sides of a thick one
+sides = 8, 6                  ; round a thick one and a thin one
+stock_margin = 0.5            ; metres round a stock tree within which the triangles of its collision are looked for
+stock_trunk = 0.1             ; metres from its trunk: what is nearer is its own
+ground_from = 1.5             ; metres over the foot of a trunk the ground whose sector it takes is looked for from
+ground_reach = 20             ; metres, how far down
+material = tree               ; the word in the names of the materials of trees
+trunk_material = trunk        ; the word in those of their trunks
+foot = 0.05                   ; metres over its lowest point, the wood that stands in the ground
+bark_girth = 0.75             ; of its skin is slimmer than where the bark of a trunk or a limb has its true size
+
+; What grows on the wood. It is a part of the meshes the game keeps made: another value makes them anew.
+[engine_trees_foliage]
+open_last = 1.5               ; a far tree loses a leaf the sooner the higher its roll times this less how open it grows
+spring = 0.9, 0.1             ; in the order the leaves come: of the leaf's own roll, and of its height in the crown
+flowers = 6000                ; of a model at most; so many catkins too
+flowers_at_tips = 0.4, 1.2    ; times as many on a leaf in the shade, and what the light adds, where they sit on the shoots
+flowers_most = 4              ; times an even share, what one leaf may bear where a species has so many a square metre
+flower_size = 0.8, 0.4        ; of its species': the smallest, and what the roll adds

@@ -6,6 +6,7 @@
 
 #include "LoopSeam.h"
 #include "Motion.hpp"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <array>
@@ -19,20 +20,58 @@ namespace
 using V3 = std::array<double, 3>;
 using Series = xr_vector<V3>;
 
-// A seam kink below this many times the clip's own is left as it is.
-constexpr double kink_limit = 2.0;
-// The rebuilt window may curve this much harder than the clip's 90th percentile.
-constexpr double window_curve_limit = 1.5;
-// A clip whose end is farther from its start than this share of its swing is no loop.
-constexpr double open_gap_share = 0.5;
-// More of the moving channels than this open at the seam: a one-shot marked as a cycle.
-constexpr double open_channels_share = 0.3;
-// Curvature floors, below the 16-bit key step: radians of a rotation vector, metres.
-constexpr double floor_rot = 2e-4, floor_pos = 2e-5;
-constexpr u32 min_frames = 8;
-// Two bones may end up this much (metres) farther from where the clip has them to each other than
-// they move to each other in the clip itself.
-constexpr float part_limit = 0.003f;
+// configs\engine\motion_loops.ltx
+struct SeamRules
+{
+    u32 least_frames;
+    double least_kink, kink_share;
+    double gap_most, open_most, rests_under;
+    double floor_turn, floor_place;
+    double curve_most, curve_of_seam;
+    float parts_most;
+
+    float window_share;
+    s32 window_least, window_most;
+    xr_vector<double> smoothings;
+
+    u32 foretold_from, order_share, order_least, order_most;
+    double foretold_within, strays_most;
+
+    void Read(const Tuning::Section& in)
+    {
+        const auto read = [&in](double& value, const pcstr key, const double least = 0., const double most = dbl_max) {
+            std::array<double, 1> one{};
+            in(one, key, least, most);
+            value = one[0];
+        };
+        in(least_frames, "least_frames", 4);
+        read(least_kink, "least_kink");
+        read(kink_share, "kink_share", 0., 1.);
+        read(gap_most, "gap_most");
+        read(open_most, "open_most");
+        read(rests_under, "rests_under");
+        read(floor_turn, "floor_turn", 1e-9);
+        read(floor_place, "floor_place", 1e-9);
+        read(curve_most, "curve_most");
+        read(curve_of_seam, "curve_of_seam");
+        in(parts_most, "parts_most");
+
+        in(window_share, "window_share", 0.f, 1.f);
+        in(window_least, "window_least", 3);
+        in(window_most, "window_most", window_least);
+        in(smoothings, "smoothings");
+        for (double& by : smoothings)
+            by = std::max(by, 0.);
+
+        in(order_share, "order_share", 2);
+        in(order_least, "order_least", 1);
+        in(order_most, "order_most", order_least);
+        in(foretold_from, "foretold_from", 2 * order_least);
+        read(foretold_within, "foretold_within");
+        read(strays_most, "strays_most");
+    }
+};
+const Tuning::Table<SeamRules> g_seam{"engine_motion_loops"};
 
 double norm(const V3& v) { return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
 
@@ -103,7 +142,7 @@ Kink kink(const Series& y, double floor)
     double own = floor;
     if (!inner.empty())
     {
-        const size_t at = size_t(double(inner.size() - 1) * 0.9);
+        const size_t at = size_t(double(inner.size() - 1) * g_seam->kink_share);
         std::nth_element(inner.begin(), inner.begin() + at, inner.end());
         own = std::max(own, inner[at]);
     }
@@ -275,12 +314,14 @@ void continuations(const xr_vector<double>& y, u32 W, double* fwd, double* bwd)
         mean += v, lo = std::min(lo, v), hi = std::max(hi, v);
     mean /= double(P);
     const double range = hi - lo;
+    const SeamRules& rules = *g_seam;
+    const double strays_most = rules.strays_most;
     xr_vector<double> rev(y.rbegin(), y.rend());
 
     bool lpc = false;
-    if (P >= 12 && range > 1e-9)
+    if (P >= rules.foretold_from && range > 1e-9)
     {
-        const u32 order = u32(clampr<size_t>(P / 3, 2, 12));
+        const u32 order = u32(clampr<size_t>(P / rules.order_share, rules.order_least, rules.order_most));
         xr_vector<double> x(P);
         for (size_t i = 0; i < P; ++i)
             x[i] = y[i] - mean;
@@ -299,7 +340,7 @@ void continuations(const xr_vector<double>& y, u32 W, double* fwd, double* bwd)
                 e_lpc += a * a;
                 e_par += b * b;
             }
-            if (e_lpc <= 1.5 * e_par)
+            if (e_lpc <= rules.foretold_within * e_par)
             {
                 xr_vector<double> h, hr;
                 h.reserve(P + W);
@@ -315,7 +356,7 @@ void continuations(const xr_vector<double>& y, u32 W, double* fwd, double* bwd)
                     hr.push_back(b);
                     fwd[k] = f + mean;
                     bwd[W - 1 - k] = b + mean;
-                    lpc = std::abs(f) < 1.5 * range && std::abs(b) < 1.5 * range;
+                    lpc = std::abs(f) < strays_most * range && std::abs(b) < strays_most * range;
                 }
             }
         }
@@ -323,7 +364,7 @@ void continuations(const xr_vector<double>& y, u32 W, double* fwd, double* bwd)
     if (!lpc)
     {
         // a parabola carried a window on can run far off: then a line, and the clip's band at most
-        const double lo_band = mean - 1.5 * range, hi_band = mean + 1.5 * range;
+        const double lo_band = mean - strays_most * range, hi_band = mean + strays_most * range;
         const auto within = [&](const double* v) {
             for (u32 k = 0; k < W; ++k)
                 if (v[k] < lo_band || v[k] > hi_band)
@@ -363,7 +404,7 @@ bool rests_on_one_side(const Series& y, double floor)
     while (fwd < P / 2 && step(fwd) <= floor)
         ++fwd;
     const double v_in = step(back), v_out = step(fwd);
-    return std::min(v_in, v_out) < 0.25 * std::max(v_in, v_out) || std::max(v_in, v_out) <= floor;
+    return std::min(v_in, v_out) < g_seam->rests_under * std::max(v_in, v_out) || std::max(v_in, v_out) <= floor;
 }
 
 double smootherstep(double u)
@@ -474,11 +515,15 @@ double window_peak(const Series& y, u32 W, bool inner = false)
 }
 
 // Frames rebuilt on either side of the seam.
-u32 window_of(u32 period) { return u32(clampr(iFloor(float(period) * 0.2f + 0.5f), 3, 15)); }
+u32 window_of(u32 period)
+{
+    return u32(clampr(iFloor(float(period) * g_seam->window_share + 0.5f), g_seam->window_least, g_seam->window_most));
+}
 
 // The seam of one channel rebuilt; returns false when the result is no better than the original.
 bool rebuild(Series& y, double floor, Kink& before, Kink& after)
 {
+    const SeamRules& rules = *g_seam;
     const u32 P = u32(y.size());
     const u32 W = window_of(P);
     if (2 * W + 4 > P)
@@ -506,16 +551,16 @@ bool rebuild(Series& y, double floor, Kink& before, Kink& after)
         }
     }
     Series best = z;
-    for (double lambda : {1.0, 4.0, 16.0, 64.0})
+    for (const double lambda : rules.smoothings)
     {
-        if (window_peak(best, W) <= window_curve_limit * before.own)
+        if (window_peak(best, W) <= rules.curve_most * before.own)
             break;
         best = smooth_window(z, W, lambda);
     }
     // Better at the seam, and no new hump inside the window: its worst curvature no more than the
-    // clip's own allowance, what the window already had away from the seam, or half the seam kink.
+    // clip's own allowance, what the window already had away from the seam, or a share of the seam kink.
     after = kink(best, floor);
-    const double allowed = std::max({window_curve_limit * before.own, window_peak(y, W, true), 0.5 * before.seam});
+    const double allowed = std::max({rules.curve_most * before.own, window_peak(y, W, true), rules.curve_of_seam * before.seam});
     if (after.seam >= before.seam || window_peak(best, W) > allowed)
         return false;
     y.swap(best);
@@ -623,6 +668,7 @@ bool parts_bones(const xr_vector<RawTrack>& tracks, const xr_vector<BuiltTrack>&
         };
         return Seen{{along(a.i), along(a.j), along(a.k)}};
     };
+    const float parts_most = g_seam->parts_most;
     for (u32 a = 0; a < n; ++a)
         for (u32 four = 0; four < n; four += 4)
         {
@@ -650,7 +696,7 @@ bool parts_bones(const xr_vector<RawTrack>& tracks, const xr_vector<BuiltTrack>&
             }
             const __m128 swings = _mm_max_ps(_mm_max_ps(_mm_sub_ps(hi.v[0], lo.v[0]), _mm_sub_ps(hi.v[1], lo.v[1])),
                 _mm_sub_ps(hi.v[2], lo.v[2]));
-            const __m128 parted = _mm_cmpgt_ps(_mm_sqrt_ps(moved), _mm_add_ps(swings, _mm_set1_ps(part_limit)));
+            const __m128 parted = _mm_cmpgt_ps(_mm_sqrt_ps(moved), _mm_add_ps(swings, _mm_set1_ps(parts_most)));
             if (u32(_mm_movemask_ps(parted)) & looked_at)
                 return true;
         }
@@ -671,7 +717,7 @@ Result Close(const xr_vector<RawTrack>& tracks, const xr_vector<u16>& parents, u
     built.assign(tracks.size(), {});
     // A root mover carries the body forward on purpose and comes back by moving the object: its
     // seam is the design, not a defect.
-    if ((def_flags & (esmStopAtEnd | esmFX | esmRootMover)) || count < min_frames + 1)
+    if ((def_flags & (esmStopAtEnd | esmFX | esmRootMover)) || count < g_seam->least_frames + 1)
         return res;
 
     // Every key of the moving tracks, decoded: rotations as rotation vectors from the first key,
@@ -743,8 +789,9 @@ Result Close(const xr_vector<RawTrack>& tracks, const xr_vector<u16>& parents, u
 
     // A loop comes back near where it began at all - a one-shot marked as a cycle does not, and
     // is left alone.
-    const auto floor_of = [](const Chan& c, const Series* s) { return s == &c.rot ? floor_rot : floor_pos; };
-    const auto closes = [](const Series& y) { return gap(y) <= open_gap_share * swing(y); };
+    const SeamRules& rules = *g_seam;
+    const auto floor_of = [&](const Chan& c, const Series* s) { return s == &c.rot ? rules.floor_turn : rules.floor_place; };
+    const auto closes = [&](const Series& y) { return gap(y) <= rules.gap_most * swing(y); };
     u32 swinging = 0, open = 0;
     for (const Chan& c : chans)
         for (const Series* s : {&c.rot, &c.pos})
@@ -754,7 +801,7 @@ Result Close(const xr_vector<RawTrack>& tracks, const xr_vector<u16>& parents, u
             ++swinging;
             open += closes(*s) ? 0 : 1;
         }
-    if (!swinging || double(open) > open_channels_share * double(swinging))
+    if (!swinging || double(open) > rules.open_most * double(swinging))
         return res;
 
     // The engine's cycle runs over count-1 frames and shows the last key at the instant time
@@ -771,7 +818,7 @@ Result Close(const xr_vector<RawTrack>& tracks, const xr_vector<u16>& parents, u
             if (swing(y) < floor || !closes(full))
                 return false;
             Kink before = kink(y, floor), after;
-            if (before.ratio() <= kink_limit)
+            if (before.ratio() <= rules.least_kink)
                 return false;
             if (rests_on_one_side(y, floor))
             {
@@ -790,7 +837,7 @@ Result Close(const xr_vector<RawTrack>& tracks, const xr_vector<u16>& parents, u
         {
             Series y(c.rot.begin(), c.rot.begin() + period);
             const Series original = y;
-            if (seam(c.rot, y, floor_rot))
+            if (seam(c.rot, y, rules.floor_turn))
             {
                 // the frames the window left alone keep their keys bit for bit
                 out.rot = true;
@@ -804,7 +851,7 @@ Result Close(const xr_vector<RawTrack>& tracks, const xr_vector<u16>& parents, u
         if (!c.pos.empty())
         {
             Series y(c.pos.begin(), c.pos.begin() + period);
-            if (seam(c.pos, y, floor_pos))
+            if (seam(c.pos, y, rules.floor_place))
             {
                 out.pos = true;
                 y.push_back(y[0]);

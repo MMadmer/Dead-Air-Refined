@@ -10,6 +10,7 @@
 #include "item/Weapon.h"
 #include "player/hazard_sense.h"
 #include "player/named_boosters.h"
+#include "xrCore/Tuning.h"
 
 #include "item/PDA.h"
 #include "xrUICore/Static/UIStatic.h"
@@ -38,9 +39,48 @@
 
 namespace
 {
-// Real seconds the zone exposure is averaged over.
-constexpr float exposure_window = 2.f;
-}
+// configs\engine\player_condition.ltx
+struct PlayerConditionData
+{
+    float exposure_over;
+    float overweight_sprint_rate, overweight_sprint_power, overweight;
+    float worn_every, around_every, around_owed;
+    float danger_most, felt, burn_heard, blow_heard;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(exposure_over, "exposure_over", EPS);
+        in(overweight_sprint_rate, "overweight_sprint_rate", 0.f, 1.f);
+        in(overweight_sprint_power, "overweight_sprint_power", 0.f, 100.f);
+        in(overweight, "overweight", EPS);
+        in(worn_every, "worn_every");
+        in(around_every, "around_every");
+        in(around_owed, "around_owed");
+        in(danger_most, "danger_most");
+        in(felt, "felt");
+        in(burn_heard, "burn_heard");
+        in(blow_heard, "blow_heard");
+    }
+};
+const Tuning::Table<PlayerConditionData> g_player_condition{"engine_player_condition"};
+
+struct PlayerConditionEffectsData
+{
+    shared_str drunk, psy, dying;
+    float drunk_from, psy_from, dying_from;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(drunk, "drunk");
+        in(drunk_from, "drunk_from");
+        in(psy, "psy");
+        in(psy_from, "psy_from");
+        in(dying, "dying");
+        in(dying_from, "dying_from");
+    }
+};
+const Tuning::Table<PlayerConditionEffectsData> g_player_condition_effects{"engine_player_condition_effects"};
+} // namespace
 
 BOOL GodMode()
 {
@@ -87,8 +127,10 @@ void CActorCondition::LoadCondition(LPCSTR entity_section)
     m_fOverweightWalkK = pSettings->r_float(section, "overweight_walk_k");
     m_fOverweightJumpK = pSettings->r_float(section, "overweight_jump_k");
     m_fSprintK = pSettings->r_float(section, "sprint_k");
-    m_overweight_sprint_rate = tuned_number(*pSettings, section, "overweight_sprint_rate", 0.0015f, 0.f, 1.f);
-    m_overweight_sprint_power = tuned_number(*pSettings, section, "overweight_sprint_power", 4.f, 0.f, 100.f);
+    m_overweight_sprint_rate = tuned_number(
+        *pSettings, section, "overweight_sprint_rate", g_player_condition->overweight_sprint_rate, 0.f, 1.f);
+    m_overweight_sprint_power = tuned_number(
+        *pSettings, section, "overweight_sprint_power", g_player_condition->overweight_sprint_power, 0.f, 100.f);
 
     //порог силы и здоровья меньше которого актер начинает хромать
     m_fLimpingHealthBegin = pSettings->r_float(section, "limping_health_begin");
@@ -116,7 +158,7 @@ void CActorCondition::LoadCondition(LPCSTR entity_section)
     m_hunger.health = pSettings->r_float(section, "satiety_health_v");
     m_needs.satiety_power = pSettings->r_float(section, "satiety_power_v");
 
-    m_MaxWalkWeight = pSettings->r_float(section, "max_walk_weight");
+    m_max_walk_weight = pSettings->r_float(section, "max_walk_weight");
 
     m_zone_max_power[ALife::infl_rad] = pSettings->read_if_exists<float>(section, "radio_zone_max_power", 1.0f);
     m_zone_max_power[ALife::infl_fire] = pSettings->read_if_exists<float>(section, "fire_zone_max_power", 1.0f);
@@ -135,7 +177,7 @@ void CActorCondition::LoadCondition(LPCSTR entity_section)
     VERIFY(!fis_zero(m_zone_max_power[ALife::infl_electra]));
     VERIFY(!fis_zero(m_max_power_restore_speed));
 
-    m_has_death_effect = pSettings->section_exist("actor_death_effector");
+    m_has_death_effect = pSettings->section_exist(g_player_condition_effects->dying);
 }
 
 float CActorCondition::GetZoneMaxPower(ALife::EInfluenceType type) const
@@ -178,18 +220,19 @@ void CActorCondition::SoberUp()
 
 void CActorCondition::ShowEffects()
 {
-    const bool drunk = m_needs.alcohol > 0.0001f && !GodMode();
+    const bool drunk = m_needs.alcohol > g_player_condition_effects->drunk_from && !GodMode();
     if (drunk != !!object().Cameras().GetCamEffector(ECamEffectorType(effAlcohol)))
     {
         if (drunk)
-            AddEffector(m_object->Cameras(), effAlcohol, "effector_alcohol", MakeDelegate<&CActorCondition::GetAlcohol>(this));
+            AddEffector(m_object->Cameras(), effAlcohol, g_player_condition_effects->drunk,
+                MakeDelegate<&CActorCondition::GetAlcohol>(this));
         else
             RemoveEffector(m_object->Cameras(), effAlcohol);
     }
 
     if (GodMode() || !m_psy_effect)
         return;
-    const bool troubled = !fsimilar(GetPsyHealth(), 1.0f, 0.05f);
+    const bool troubled = !fsimilar(GetPsyHealth(), 1.0f, g_player_condition_effects->psy_from);
     if (troubled != !!object().Cameras().GetPPEffector(EEffectorPPType(effPsyHealth)))
     {
         if (troubled)
@@ -205,7 +248,8 @@ void CActorCondition::UpdateCondition()
     {
         const vitals::Around around = surroundings(false);
         vitals::digest(m_body, m_needs, m_hunger, around, m_fDeltaTime);
-        WoreOff(vitals::wear_off(m_body, m_needs, around, m_fDeltaTime));
+        vitals::wear_off(m_needs, around, m_fDeltaTime);
+        TellEnded();
         SoberUp();
         ShowEffects();
     }
@@ -223,27 +267,28 @@ void CActorCondition::UpdateCondition()
     else
         ConditionStand(cur_weight / base_weight);
 
-    const float k_max_power =
-        1.0f + std::min(cur_weight, base_weight) / base_weight + std::max(0.0f, (cur_weight - base_weight) / 10.0f);
+    const float k_max_power = 1.0f + std::min(cur_weight, base_weight) / base_weight +
+        std::max(0.0f, (cur_weight - base_weight) / g_player_condition->overweight);
     SetMaxPower(GetMaxPower() - m_fPowerLeakSpeed * m_fDeltaTime * k_max_power);
 
     SoberUp();
     ShowEffects();
 
     // A frame is a fraction of a step: only time that passed at once - a sleep, a skip by a script - is longer than two.
-    if (m_fDeltaTime > vitals::step * 2.f)
+    if (m_fDeltaTime > g_living_body->long_step * 2.f)
     {
-        WoreOff(vitals::pass_long(m_body, m_needs, m_nature, m_hunger, surroundings(true), m_fDeltaTime));
+        vitals::pass_long(m_body, m_needs, m_nature, m_hunger, surroundings(true), m_fDeltaTime);
         // Consumed: neither what he wears nor a hit that steps the condition again may take it a second time.
         m_fDeltaTime = 0.f;
     }
     else
-        WoreOff(vitals::pass(m_body, m_needs, m_nature, m_hunger, surroundings(false), m_fDeltaTime));
+        vitals::pass(m_body, m_needs, m_nature, m_hunger, surroundings(false), m_fDeltaTime);
+    TellEnded();
 
     UpdateTutorialThresholds();
 
-    if (GetHealth() < 0.05f && !m_death_effector && m_has_death_effect)
-        m_death_effector = xr_new<CActorDeathEffector>(this, "actor_death_effector");
+    if (GetHealth() < g_player_condition_effects->dying_from && !m_death_effector && m_has_death_effect)
+        m_death_effector = xr_new<CActorDeathEffector>(this, g_player_condition_effects->dying.c_str());
     if (m_death_effector && m_death_effector->IsActual())
     {
         m_death_effector->UpdateCL();
@@ -257,8 +302,7 @@ void CActorCondition::UpdateCondition()
 
 bool CActorCondition::Wear()
 {
-    constexpr float often_enough = 0.1f;
-    if (m_worn_time < often_enough)
+    if (m_worn_time < g_player_condition->worn_every)
     {
         m_worn_time += m_fDeltaTime;
         return false;
@@ -271,7 +315,7 @@ bool CActorCondition::Wear()
 void CActorCondition::DecayExposure()
 {
     const float now = Device.fTimeGlobal;
-    const float k = expf(-std::max(now - m_exposure_at, 0.f) / exposure_window);
+    const float k = expf(-std::max(now - m_exposure_at, 0.f) / g_player_condition->exposure_over);
     m_exposure.radiation *= k;
     m_exposure.psy_health *= k;
     m_exposure.health *= k;
@@ -294,7 +338,8 @@ vitals::Forecast CActorCondition::ForecastTimeJump(
 
     // It is told by a real second, and a game second is a part of one.
     DecayExposure();
-    const float by_game_second = 1.f / exposure_window / std::max(Level().GetGameTimeFactor(), 1e-3f);
+    const float by_game_second =
+        1.f / g_player_condition->exposure_over / std::max(Level().GetGameTimeFactor(), 1e-3f);
     const vitals::Exposure exposure{m_exposure.radiation * by_game_second, m_exposure.psy_health * by_game_second,
         m_exposure.health * by_game_second};
 
@@ -305,14 +350,14 @@ vitals::Forecast CActorCondition::ForecastTimeJump(
 
 void CActorCondition::AffectDamage_InjuriousMaterialAndMonstersInfluence()
 {
-    float one = 0.1f;
+    const float one = g_player_condition->around_every;
     float tg = Device.fTimeGlobal;
     if (m_f_time_affected + one > tg)
     {
         return;
     }
 
-    clamp(m_f_time_affected, tg - (one * 3), tg);
+    clamp(m_f_time_affected, tg - (one * g_player_condition->around_owed), tg);
 
     float psy_influence = 0;
     float fire_influence = 0;
@@ -427,14 +472,8 @@ float CActorCondition::GetZoneDanger() const
         sum += m_zone_danger[i];
     }
 
-    clamp(sum, 0.0f, 1.5f);
+    clamp(sum, 0.0f, g_player_condition->danger_most);
     return sum;
-}
-
-float CActorCondition::GetActiveBoosterValue(EBoostParams type) const
-{
-    const auto it = m_needs.medicines.find(type);
-    return it != m_needs.medicines.end() ? it->second.fBoostValue : 0.0f;
 }
 
 CWound* CActorCondition::ConditionHit(SHit* pHDS)
@@ -445,10 +484,9 @@ CWound* CActorCondition::ConditionHit(SHit* pHDS)
     CWound* wound = inherited::ConditionHit(pHDS);
 
     // A blow the outfit has stopped is felt as well when it would have hurt without one.
-    constexpr float felt = 0.02f;
     const combat::Load bare{pHDS->damage(), pHDS->armor_piercing, pHDS->hit_type, pHDS->boneID};
     const bool of_the_body = combat::hit_kind(pHDS->hit_type).harm == combat::HitKind::Health;
-    if (m_body.pending.health < before.health || (of_the_body && HarmOf(bare).health > felt))
+    if (m_body.pending.health < before.health || (of_the_body && HarmOf(bare).health > g_player_condition->felt))
         ++m_hurts;
 
     // What the surroundings are doing to the actor: a field keeps doing it for as long as he stays,
@@ -517,20 +555,9 @@ bool CActorCondition::IsCantWalk() const
     return m_bCantWalk;
 }
 
-bool CActorCondition::IsCantWalkWeight()
+bool CActorCondition::IsCantWalkWeight() const
 {
-    if (!GodMode())
-    {
-        float max_w = m_object->MaxWalkWeight();
-
-        if (object().inventory().TotalWeight() > max_w)
-        {
-            m_condition_flags.set(eCantWalkWeight, TRUE);
-            return true;
-        }
-    }
-    m_condition_flags.set(eCantWalkWeight, FALSE);
-    return false;
+    return !GodMode() && object().inventory().TotalWeight() > object().MaxWalkWeight();
 }
 
 bool CActorCondition::IsCantSprint() const
@@ -556,7 +583,9 @@ void CActorCondition::save(NET_Packet& output_packet)
 {
     inherited::save(output_packet);
     save_data(m_needs.alcohol, output_packet);
-    save_data(m_condition_flags, output_packet);
+    Flags16 flags = m_condition_flags;
+    flags.set(eCantWalkWeight, IsCantWalkWeight());
+    save_data(flags, output_packet);
     save_data(m_needs.satiety, output_packet);
 
     save_data(m_needs.taken.fHealth, output_packet);
@@ -608,7 +637,6 @@ void CActorCondition::load(IReader& input_packet)
             continue;
         }
         m_needs.medicines[B.m_type] = B;
-        Boost(B.m_type, B.fBoostValue);
     }
 }
 
@@ -622,26 +650,17 @@ void CActorCondition::reinit()
     if (const shared_str level = Level().name(); level.size())
     {
         string512 of_level;
-        strconcat(sizeof(of_level), of_level, "effector_psy_health", "_", level.c_str());
-        m_psy_effect = pSettings->section_exist(of_level) ? of_level : "effector_psy_health";
+        const shared_str& usual = g_player_condition_effects->psy;
+        strconcat(sizeof(of_level), of_level, usual.c_str(), "_", level.c_str());
+        m_psy_effect = pSettings->section_exist(of_level) ? shared_str(of_level) : usual;
     }
 }
 
 void CActorCondition::ChangeAlcohol(float value) { m_needs.alcohol += value; }
 void CActorCondition::ChangeSatiety(float value) { m_needs.satiety = clampr(m_needs.satiety + value, 0.0f, 1.0f); }
 
-void CActorCondition::Carry(const float change)
+void CActorCondition::TellEnded()
 {
-    if (fis_zero(change))
-        return;
-    CInventory& inventory = object().inventory();
-    inventory.SetMaxWeight(inventory.GetMaxWeight() + change);
-    m_MaxWalkWeight += change;
-}
-
-void CActorCondition::WoreOff(const float change)
-{
-    Carry(change);
     for (const shared_str& name : m_needs.ended)
         named_boosters::tell_end(name);
     m_needs.ended.clear();
@@ -654,13 +673,7 @@ bool CActorCondition::StartNamed(const vitals::NamedMedicine& medicine)
     if (begins)
         m_needs.named.push_back(medicine);
     else
-    {
-        for (const auto& [type, value] : works->gives)
-            Boost(type, -value);
         *works = medicine;
-    }
-    for (const auto& [type, value] : medicine.gives)
-        Boost(type, value);
     return begins;
 }
 
@@ -669,19 +682,9 @@ bool CActorCondition::StopNamed(const shared_str& name)
     const auto works = std::ranges::find(m_needs.named, name, &vitals::NamedMedicine::name);
     if (works == m_needs.named.end())
         return false;
-    for (const auto& [type, value] : works->gives)
-        Boost(type, -value);
     m_needs.named.erase(works);
     named_boosters::tell_end(name);
     return true;
-}
-
-void CActorCondition::Boost(const EBoostParams type, const float value)
-{
-    if (float* const number = vitals::boosted(m_body, m_needs, type))
-        *number += value;
-    else
-        Carry(value);
 }
 
 void CActorCondition::WoundForEach(const luabind::functor<bool>& funct)
@@ -715,8 +718,6 @@ bool CActorCondition::ApplyBooster_script(const SBooster& B, LPCSTR sect)
 
 void CActorCondition::ClearAllBoosters()
 {
-    for (const auto& [type, medicine] : m_needs.medicines)
-        Boost(type, -medicine.fBoostValue);
     m_needs.medicines.clear();
     while (!m_needs.named.empty())
         StopNamed(shared_str(m_needs.named.back().name));
@@ -776,7 +777,7 @@ void CActorCondition::UpdateTutorialThresholds()
         xr_strcpy(cb_name, "_G.on_actor_psy");
     }
 
-    if (b && m_condition_flags.test(eCantWalkWeight) && !m_condition_flags.test(eCantWalkWeightReached))
+    if (b && !m_condition_flags.test(eCantWalkWeightReached) && IsCantWalkWeight())
     {
         m_condition_flags.set(eCantWalkWeightReached, TRUE);
         b = false;
@@ -815,12 +816,12 @@ bool CActorCondition::PlayHitSound(SHit* pHDS)
     case ALife::eHitTypeShock:
     case ALife::eHitTypeBurn:
     case ALife::eHitTypeLightBurn:
-    case ALife::eHitTypeChemicalBurn: return pHDS->damage() > 1.0f;
+    case ALife::eHitTypeChemicalBurn: return pHDS->damage() > g_player_condition->burn_heard;
     case ALife::eHitTypeStrike:
     case ALife::eHitTypeWound:
     case ALife::eHitTypeExplosion:
     case ALife::eHitTypeFireWound:
-    case ALife::eHitTypeWound_2: return pHDS->damage() > 0.1f;
+    case ALife::eHitTypeWound_2: return pHDS->damage() > g_player_condition->blow_heard;
     default: return true;
     }
 }
@@ -866,11 +867,8 @@ bool CActorCondition::ApplyBooster(const SBooster& B, const shared_str& sect)
     PlayUseSound(sect);
 
     // One of a kind at a time.
-    if (const auto it = m_needs.medicines.find(B.m_type); it != m_needs.medicines.end())
-        Boost(B.m_type, -it->second.fBoostValue);
     SBooster& taken = m_needs.medicines[B.m_type] = B;
     taken.fBoostWhole = B.fBoostTime;
-    Boost(B.m_type, B.fBoostValue);
     return true;
 }
 

@@ -26,9 +26,27 @@
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/IGame_Level.h"
+#include "creature/ai/monsters/monster_voice.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
+struct GraviWaveRules
+{
+    float nearest, farthest_of_radius, rest_for_impulse, height, sound_over;
+    shared_str motion_in_three;
+    void Read(const Tuning::Section& in)
+    {
+        in(nearest, "nearest");
+        in(farthest_of_radius, "farthest_of_radius");
+        in(rest_for_impulse, "rest_for_impulse");
+        in(height, "height");
+        in(sound_over, "sound_over");
+        in(motion_in_three, "motion_in_three");
+    }
+};
+const Tuning::Table<GraviWaveRules> g_gravi_wave{"engine_gravi_wave"};
+
 constexpr u32 sound_of_wave = MonsterSound::eMonsterSoundCustom | 8;
 }
 
@@ -45,19 +63,21 @@ void GraviWave::load(pcstr section)
     m_numbers.impulse_to_objects = pSettings->r_float(section, "Gravi_Impulse_To_Objects");
     m_numbers.impulse_to_enemy = pSettings->r_float(section, "Gravi_Impulse_To_Enemy");
     m_numbers.power = pSettings->r_float(section, "Gravi_Hit_Power");
-    m_numbers.nearest = pSettings->read_if_exists<float>(section, "Gravi_MinDist", 1.f);
-    m_numbers.farthest = pSettings->read_if_exists<float>(section, "Gravi_MaxDist", m_numbers.radius * 3.f);
-    const u32 usual_rest = u32(std::round(m_numbers.impulse_to_enemy / m_numbers.power * 5.f));
+    m_numbers.nearest = pSettings->read_if_exists<float>(section, "Gravi_MinDist", g_gravi_wave->nearest);
+    m_numbers.farthest = pSettings->read_if_exists<float>(
+        section, "Gravi_MaxDist", m_numbers.radius * g_gravi_wave->farthest_of_radius);
+    const u32 usual_rest =
+        u32(std::round(m_numbers.impulse_to_enemy / m_numbers.power * g_gravi_wave->rest_for_impulse));
     m_numbers.rest = pSettings->read_if_exists<u32>(section, "Gravi_Cooldown", usual_rest);
 
     // Who has no motion for the wave itself sends it with the three of getting ready for it.
-    m_in_three = !xr_strcmp(body.anim().prefix(eAnimGraviFire), "stand_gravi_");
+    m_in_three = !xr_strcmp(body.anim().prefix(eAnimGraviFire), g_gravi_wave->motion_in_three);
     m_ordered = false;
 }
 
 void GraviWave::reload()
 {
-    add_sound("sound_gravi_attack", MonsterSound::eHighPriority + 2, MonsterSound::eBaseChannel, sound_of_wave);
+    add_sound("sound_gravi_attack", g_monster_voice->gravi_wave, MonsterSound::eBaseChannel, sound_of_wave);
 }
 
 void GraviWave::prepare()
@@ -78,8 +98,7 @@ void GraviWave::stop_preparing()
 
 void GraviWave::send()
 {
-    static constexpr float height = 0.5f; // m over what each of them stands on
-
+    const float height = g_gravi_wave->height;
     m_enemy = body.EnemyMan.get_enemy();
     m_from.mad(body.Position(), body.drive().frame().up, height);
     m_to = body.EnemyMan.known_position();
@@ -142,7 +161,7 @@ void GraviWave::show(const Fvector& direction)
     particles->UpdateParent(place, zero_vel);
     particles->Play(false);
 
-    const Fvector over = Fvector().set(m_at.x, m_at.y + 0.5f, m_at.z);
+    const Fvector over = Fvector().set(m_at.x, m_at.y + g_gravi_wave->sound_over, m_at.z);
     if (m_sound._feedback())
         m_sound.set_position(over);
     else

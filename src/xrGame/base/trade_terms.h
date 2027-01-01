@@ -86,12 +86,11 @@ public:
     static constexpr u32 kinds = 6;
     static constexpr u8 no_kind = 0xff;
     static constexpr s32 usual = 1000; // the index at which a shelf is what the trade files say
-    static constexpr s32 scarcest = 500, fullest = 1200;
     using Supply = std::array<s32, kinds>; // the index of each kind
     static constexpr Supply usual_supply{usual, usual, usual, usual, usual, usual};
 
-    // Sections of the settings in the order of the kinds.
-    explicit TradeGoods(std::span<const shared_str> rows);
+    // Sections of the settings in the order of the kinds, and the least and the greatest index the life counts to.
+    TradeGoods(std::span<const shared_str> rows, s32 scarcest, s32 fullest);
 
     [[nodiscard]] u8 kind_of(const shared_str& section) const;
     [[nodiscard]] u32 kept_sold(u8 kind) const { return kind < m_rows.size() ? m_rows[kind].kept_sold : 0; }
@@ -108,13 +107,14 @@ private:
     {
         xr_vector<xr_string> classes;
         xr_vector<Condition> any, none;
-        s32 price_most{1150}, price_least{950};
+        s32 price_most{}, price_least{};
         u32 kept_sold{};
     };
 
     static xr_vector<Condition> conditions(const shared_str& row, pcstr line);
     static bool fits(const Row& row, const shared_str& section, const xr_string& of_class, bool whole_name);
 
+    s32 m_scarcest, m_fullest;
     xr_vector<Row> m_rows;
     mutable xr_flat_hash_map<shared_str, u8> m_kinds;
 };

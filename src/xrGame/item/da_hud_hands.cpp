@@ -5,6 +5,7 @@
 #include "item/da_hud_hands.h"
 
 #include "xrCore/Animation/Motion.hpp"
+#include "xrCore/Tuning.h"
 
 #include <optional>
 #include <string_view>
@@ -13,11 +14,30 @@ namespace
 {
 bool same_place(const Fmatrix& a, const Fmatrix& b) { return !memcmp(&a, &b, sizeof(Fmatrix)); }
 
-// A shoulder by the names the rigs give it.
-u16 shoulder(IKinematics& model, pcstr name, pcstr long_name)
+using TwoNames = std::array<shared_str, 2>; // the rigs differ
+using ArmNames = std::array<shared_str, 3>; // the shoulder, the elbow, the wrist
+
+struct HandsBones
 {
-    const u16 bone = model.LL_BoneID(name);
-    return bone != BI_NONE ? bone : model.LL_BoneID(long_name);
+    TwoNames right_clavicle, left_clavicle;
+    ArmNames right_arm, left_arm;
+    shared_str arm_beginning;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(right_clavicle, "right_clavicle");
+        in(left_clavicle, "left_clavicle");
+        in(right_arm, "right_arm");
+        in(left_arm, "left_arm");
+        in(arm_beginning, "arm_beginning");
+    }
+};
+const Tuning::Table<HandsBones> g_hands_bones{"engine_hands_bones"};
+
+u16 shoulder(IKinematics& model, const TwoNames& names)
+{
+    const u16 bone = model.LL_BoneID(names[0].c_str());
+    return bone != BI_NONE ? bone : model.LL_BoneID(names[1].c_str());
 }
 
 BoneSet arm_below(const IKinematics& model, u16 top)
@@ -200,14 +220,15 @@ void hud_hands::take(pcstr name, IKinematicsAnimated* hands, IKinematicsAnimated
 
     IKinematics& model = *m_model->dcast_PKinematics();
     const CPartition& parts = m_model->partitions();
-    const u16 right_shoulder = shoulder(model, "r_clavicle", "bip01_r_clavicle");
+    const u16 right_shoulder = shoulder(model, g_hands_bones->right_clavicle);
     if (const u16 part = part_with(parts, right_shoulder); part != BI_NONE)
         m_right_part = part;
 
-    const u16 left_shoulder = shoulder(model, "l_clavicle", "bip01_l_clavicle");
+    const u16 left_shoulder = shoulder(model, g_hands_bones->left_clavicle);
     if (left_shoulder == BI_NONE)
     {
-        Msg("! [hud] hands [%s]: no left clavicle (l_clavicle, bip01_l_clavicle), the left arm goes with the right hand", name);
+        Msg("! [hud] hands [%s]: no left clavicle (%s, %s), the left arm goes with the right hand", name,
+            g_hands_bones->left_clavicle[0].c_str(), g_hands_bones->left_clavicle[1].c_str());
         return;
     }
     m_left_arm = arm_below(model, left_shoulder);
@@ -301,18 +322,20 @@ void hud_hands::advance()
 
 void hud_hands::find_arms()
 {
-    static constexpr pcstr names[][reaching_arm::joints] = {
-        {"r_upperarm", "r_forearm", "r_hand"}, {"l_upperarm", "l_forearm", "l_hand"}};
+    static_assert(std::tuple_size_v<ArmNames> == reaching_arm::joints);
     IKinematics& model = *m_model->dcast_PKinematics();
     xr_vector<Fmatrix> bind;
     model.LL_GetBindTransform(bind);
-    for (const auto& arm : names)
+    for (const ArmNames* const arm : {&g_hands_bones->right_arm, &g_hands_bones->left_arm})
     {
         reaching_arm found{};
         for (size_t i = 0; i < reaching_arm::joints; ++i)
         {
-            const u16 bone = model.LL_BoneID(arm[i]);
-            found.bones[i] = bone != BI_NONE ? bone : model.LL_BoneID(xr_string("bip01_").append(arm[i]).c_str());
+            const pcstr name = (*arm)[i].c_str();
+            const u16 bone = model.LL_BoneID(name);
+            found.bones[i] = bone != BI_NONE ?
+                bone :
+                model.LL_BoneID(xr_string(g_hands_bones->arm_beginning.c_str()).append(name).c_str());
             if (found.bones[i] == BI_NONE)
             {
                 m_arms.clear();

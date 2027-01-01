@@ -2,26 +2,16 @@
 --
 -- Dead Air tells the player his dose only when he uses the dosimeter (itms_manager shows it as
 -- st_rad_level with the battery the UPD has left); nothing reads it passively. So the sign of the
--- inventory shows that measurement, not the live value, and the save keeps it: the dose and the game
--- time it was taken. The measurement is caught where it is shown, so whatever decides that it worked
--- (the battery option, a mod's own rules) decides it for the sign too.
+-- inventory shows that measurement, not the live value: the dose and the game time it was taken. The
+-- engine keeps it, the save takes it from there. The measurement is caught where it is shown, so
+-- whatever decides that it worked (the battery option, a mod's own rules) decides it for the sign too.
 --
 -- A mod with a way of its own to measure the dose reports it the same way:
 -- ActorMenu.set_measured_radiation(<the actor's radiation then, 0..1>, <when, as text>).
 
-local measured, when
-
-local function publish()
-	ActorMenu.set_measured_radiation(measured or -1, when or "")
-end
-
 local function on_measure()
-	measured = db.actor.radiation
 	local _, month, day, hour, minute = game.get_game_time():get(0, 0, 0, 0, 0, 0, 0)
-	when = string.format("%02d.%02d %02d:%02d", day, month, hour, minute)
-	utils.save_var(db.actor, "dar_measured_dose", measured)
-	utils.save_var(db.actor, "dar_measured_dose_time", when)
-	publish()
+	ActorMenu.set_measured_radiation(db.actor.radiation, string.format("%02d.%02d %02d:%02d", day, month, hour, minute))
 end
 
 -- the dosimeter's message is the measurement
@@ -36,10 +26,21 @@ local function hud_msg(text, ...)
 	return set_hud_msg(text, ...)
 end
 
+-- Until the first update the engine still has the measurement of the game before this one.
+local handed_over = false
+
 local function actor_on_first_update()
-	measured = utils.load_var(db.actor, "dar_measured_dose", nil)
-	when = utils.load_var(db.actor, "dar_measured_dose_time", nil)
-	publish()
+	ActorMenu.set_measured_radiation(utils.load_var(db.actor, "dar_measured_dose", nil) or -1,
+		utils.load_var(db.actor, "dar_measured_dose_time", nil) or "")
+	handed_over = true
+end
+
+local function save_state()
+	if not (handed_over and db.actor) then return end
+	local dose = ActorMenu.get_measured_radiation()
+	local taken = dose >= 0
+	utils.save_var(db.actor, "dar_measured_dose", taken and dose or nil)
+	utils.save_var(db.actor, "dar_measured_dose_time", taken and ActorMenu.get_measured_radiation_time() or nil)
 end
 
 function on_game_start()
@@ -48,4 +49,5 @@ function on_game_start()
 		_G.SetHudMsg = hud_msg
 	end
 	RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+	RegisterScriptCallback("save_state", save_state)
 end

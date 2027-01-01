@@ -3,6 +3,7 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "object/GameObject.h"
 #include "object/PhysicsShellHolder.h"
+#include "object/things_air.h"
 #include "Include/xrRender/Kinematics.h"
 
 void CPHShellSimpleCreator::CreatePhysicsShell()
@@ -25,5 +26,5 @@ void CPHShellSimpleCreator::CreatePhysicsShell()
 
     owner->PPhysicsShell()->set_PhysicsRefObject(owner);
     owner->PPhysicsShell()->mXFORM.set(owner->XFORM());
-    owner->PPhysicsShell()->SetAirResistance(0.001f, 0.02f);
+    owner->PPhysicsShell()->SetAirResistance(g_things_air->air.x, g_things_air->air.y);
 }

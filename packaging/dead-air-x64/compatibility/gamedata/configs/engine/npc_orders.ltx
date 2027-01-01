@@ -1,0 +1,23 @@
+; What people do by the word of a quest: the steps of a behaviour graph and the standing orders ([xms_order] of a placed one
+; too). A step is a section of logic for the schemes of the game; its distances and radii, when the author leaves them out,
+; stand in nq\catalog.ltx.
+
+[engine_npc_orders]
+look_every = 500              ; milliseconds from one look at the standing orders to the next
+destination_moved = 2         ; metres a destination has moved, before the path is led after it; the radius of arrival where that is more
+destination_every = 2000      ; milliseconds from one such change of a path to the next at least
+drive_destination_moved = 10  ; metres, the same for who drives a vehicle
+hostile_goodwill = -3000      ; the goodwill of who is told to attack, to whom he attacks
+run = rush                    ; the state of the animations while one runs on the way
+walk = patrol                 ; while one walks
+stand = guard                 ; where the way ends
+follow_closer = 1             ; metres: how much closer than the distance that is asked for a follower may come
+follow_closest = 1            ; metres, and never closer than that
+follow_sound = state          ; the theme of sounds he says on the way
+
+; A patrol of an area without a way: one walks to a place of it, rests there and picks the next.
+[engine_npc_wandering]
+rest = 4000, 15000            ; milliseconds at a place, the least and the most
+give_up = 60000               ; milliseconds on the way to one before another is picked
+reach = 3                     ; metres to a place that count as being there
+tries = 8                     ; places looked at for one that can be walked to, before all waits for the next look

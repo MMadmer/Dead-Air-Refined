@@ -414,7 +414,7 @@ void rat_state_eat_corpse::execute()
             return;
         }
     }
-    object().set_goal_time(10.f);
+    object().set_goal_time();
     if (object().switch_to_free_recoil())
     {
         object().m_state_manager->push_state(CAI_Rat::aiRatFreeRecoil);

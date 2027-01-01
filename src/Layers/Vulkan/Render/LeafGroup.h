@@ -10,6 +10,7 @@
 #include "xrCDB/Frustum.h"
 #include "xrCore/_fbox.h"
 #include "xrCore/_sphere.h"
+#include "xrCore/Tuning.h"
 
 #include <bit>
 
@@ -48,12 +49,17 @@ struct LeafDistance
     float least; // the radius over the squared distance a leaf has to pass
 };
 
+struct LevelLeaves
+{
+    // Without it weapon sway and head bob alone push the leaves standing at their distance back and forth across it.
+    float dead_band;
+
+    void Read(const Tuning::Section& in) { in(dead_band, "dead_band", 1.f); }
+};
+inline const Tuning::Table<LevelLeaves> g_level_leaves{"engine_level_leaves"};
+
 struct LeafGroup : LeafLanes
 {
-    // A leaf that is drawn goes this much further out before it is dropped. Without the dead band, weapon sway and head bob
-    // alone push the leaves standing at their distance back and forth across it, which reads as flicker.
-    static constexpr float Sticky = 1.15f;
-
     Fvector centre{}, half{}; // the box of them all
     u64 held{}; // the places that hold a leaf
     u64 drawn{}; // within its draw distance this frame
@@ -124,7 +130,7 @@ struct LeafGroup : LeafLanes
     u64 measure(const LeafDistance& distance) const
     {
         const Fvector& from = distance.camera;
-        const LeafMeasure by{{from.x, from.y, from.z}, EPS, distance.zoom, distance.least, Sticky * Sticky};
+        const LeafMeasure by{{from.x, from.y, from.z}, EPS, distance.zoom, distance.least, _sqr(g_level_leaves->dead_band)};
         return simd::leaves->measure(*this, by, drawn) & held;
     }
 

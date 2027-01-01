@@ -25,8 +25,21 @@
 #include "base/property_storage.h"
 #include "creature/stalker_base_action.h"
 #include "xrAICore/Components/problem_solver.h"
+#include "xrCore/Tuning.h"
 
 using namespace StalkerDecisionSpace;
+
+namespace
+{
+// configs\engine\stalker_combat.ltx
+struct AmbushData
+{
+    u32 waits; // ms
+
+    void Read(const Tuning::Section& in) { in(waits, "waits_in_ambush"); }
+};
+const Tuning::Table<AmbushData> g_ambush{"engine_stalker_search"};
+} // namespace
 
 CStalkerSearchPlanner::CStalkerSearchPlanner(CAI_Stalker* object, LPCSTR action_name) : inherited(object, action_name)
 {
@@ -104,7 +117,7 @@ void CStalkerSearchPlanner::add_actions()
     add_condition(action, DaAi::Ids::prop_search_cover, false);
     add_effect(action, eWorldPropertyPureEnemy, false);
     add_operator(eWorldOperatorHoldAmbushLocation, action);
-    action->set_inertia_time(15000);
+    action->set_inertia_time(g_ambush->waits);
 
     // Plain operators of the search lane: sweep an assigned spot, or cover the partner who sweeps it.
     CActionBase<CScriptGameObject>* operation = DaAi::Search::make_search_sweep_action(

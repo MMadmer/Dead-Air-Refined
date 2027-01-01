@@ -1,4 +1,5 @@
-# Presses a key in a program's window on a hidden desktop.
+# Presses a key in a program's window on a hidden desktop. With -HoldMilliseconds the window alone is told that the key is
+# down for so long: not for Shift, which SDL lets go of by itself when the keyboard of the system does not hold it.
 param(
     [Parameter(Mandatory)]
     [string]$DesktopName,
@@ -8,7 +9,10 @@ param(
 
     [Parameter(Mandatory)]
     [ValidateRange(1, 255)]
-    [int]$VirtualKey
+    [int]$VirtualKey,
+
+    [ValidateRange(0, 60000)]
+    [int]$HoldMilliseconds = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -68,7 +72,7 @@ public static class HiddenDesktopKeyboard
     [DllImport("user32.dll")]
     private static extern uint MapVirtualKey(uint code, uint mapType);
 
-    public static void Send(string desktopName, int processId, int virtualKey)
+    public static void Send(string desktopName, int processId, int virtualKey, int holdMilliseconds)
     {
         const int desktopReadObjects = 0x0001;
         const int desktopWriteObjects = 0x0080;
@@ -117,13 +121,17 @@ public static class HiddenDesktopKeyboard
                     SetForegroundWindow(target);
                     SetFocus(target);
                     int scanCode = (int)MapVirtualKey((uint)virtualKey, 0);
-                    keybd_event((byte)virtualKey, (byte)scanCode, 0, IntPtr.Zero);
-                    Thread.Sleep(30);
-                    keybd_event((byte)virtualKey, (byte)scanCode, 2, IntPtr.Zero);
+                    if (holdMilliseconds == 0)
+                    {
+                        keybd_event((byte)virtualKey, (byte)scanCode, 0, IntPtr.Zero);
+                        Thread.Sleep(30);
+                        keybd_event((byte)virtualKey, (byte)scanCode, 2, IntPtr.Zero);
+                    }
 
                     IntPtr downData = new IntPtr(1 | (scanCode << 16));
                     IntPtr upData = new IntPtr(1 | (scanCode << 16) | unchecked((int)0xC0000000));
                     PostMessage(target, wmKeyDown, new IntPtr(virtualKey), downData);
+                    Thread.Sleep(holdMilliseconds);
                     PostMessage(target, wmKeyUp, new IntPtr(virtualKey), upData);
                 }
                 catch (Exception exception)
@@ -147,4 +155,4 @@ public static class HiddenDesktopKeyboard
 '@
 
 Add-Type -TypeDefinition $nativeSource -Language CSharp
-[HiddenDesktopKeyboard]::Send($DesktopName, $ProcessId, $VirtualKey)
+[HiddenDesktopKeyboard]::Send($DesktopName, $ProcessId, $VirtualKey, $HoldMilliseconds)

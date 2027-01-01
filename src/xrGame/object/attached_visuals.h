@@ -5,6 +5,7 @@
 // go with the object.
 #pragma once
 
+#include "xrCore/Tuning.h"
 #include "xrCore/_matrix.h"
 #include "xrCore/xrstring.h"
 
@@ -12,11 +13,25 @@ class CGameObject;
 class IRenderVisual;
 class SceneParts;
 
+// What a script may ask for (configs\engine\hung_models.ltx).
+struct HungModels
+{
+    u32 most; // on one object
+    float farthest, smallest, largest;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(most, "most");
+        in(farthest, "farthest", 0.f);
+        in(smallest, "smallest", EPS_L);
+        in(largest, "largest", smallest);
+    }
+};
+inline const Tuning::Table<HungModels> g_hung_models{"engine_hung_models"};
+
 class AttachedVisuals
 {
 public:
-    static constexpr size_t most = 8;
-
     struct Look
     {
         shared_str visual; // of $game_meshes$, which has it

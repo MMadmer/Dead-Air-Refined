@@ -173,7 +173,7 @@ match = *_protection, *_restore_speed, additional_inventory_weight*, power_loss,
 
 [group.weapon]
 title = Firing
-match = rpm*, hit_power*, hit_impulse*, hit_type, hit_type_2, fire_distance, bullet_speed*, fire_modes, ammo_class, ammo_mag_size, ammo_elapsed, fire_dispersion_base*, use_aim_bullet, time_to_aim, air_resistance_factor, base_dispersioned_*, bullet_hit_*, magazined, bolt_action, always_load, tri_state_reload, tracers*, first_bullet_*, use_first_bullet, launch_speed, grenade_class, rocket_class, max_zoom_factor, material, splash*, spash*, auto_spawn_ammo, use_ammo_belt, cycle_down
+match = rpm*, hit_power*, hit_impulse*, hit_type, hit_type_2, fire_distance, bullet_speed*, fire_modes, ammo_class, ammo_mag_size, fire_dispersion_base*, use_aim_bullet, time_to_aim, air_resistance_factor, base_dispersioned_*, bullet_hit_*, magazined, bolt_action, always_load, tri_state_reload, tracers*, first_bullet_*, use_first_bullet, launch_speed, grenade_class, rocket_class, max_zoom_factor, material, splash*, spash*, auto_spawn_ammo, use_ammo_belt, cycle_down
 
 [group.recoil]
 title = Recoil and Spread
@@ -881,10 +881,6 @@ help = The ammo sections the weapon takes, the first is the one it is loaded wit
 title = Magazine Size
 common = true
 help = Rounds in a full magazine.
-
-[item.ammo_elapsed]
-title = Loaded Rounds
-help = Rounds loaded when the weapon spawns.
 
 [item.fire_dispersion_base]
 title = Spread

@@ -1,0 +1,82 @@
+; The foot of a creature between its motion and the ground: it goes with the motion through the air and stands where it came
+; down; one that is dragged too far takes a quick step of its own. How a creature is asked for its legs stands in legs.ltx.
+
+; The bones of a leg.
+[engine_feet_on_ground_leg]
+eased_from = 0.97             ; of the whole length of the leg: from there on it is given out ever slower
+held_within = 0.98            ; of it: a foot farther away makes the body come down
+knee_least = 60               ; degrees a knee may bend at least, whatever the model says
+knee_most = 165               ; and at most
+plane_lost = 0.035            ; the sine of the bend under which a leg no longer tells the plane it bends in
+plane_clear = 0.14            ; the same, from which it alone does
+
+; The sole on the ground.
+[engine_feet_on_ground_sole]
+one_step = 0.97               ; the cosine of the lean a foot takes across an edge between two flat pieces of ground
+one_ground = 0.66             ; the same, across any
+most_tilt = 30                ; degrees the foot turns with the ground
+most_lift = 0.5               ; metres a foot, or the body, is put up or down
+least_climb = 0.9             ; how much of the way up leads away from the ground at least
+most_toe_bend = 45            ; degrees
+
+; The way of the feet is turned and stretched to the way the body really goes.
+[engine_feet_on_ground_stride]
+least_speed = 0.3             ; m/s of the motion: a slower one has no way to speak of
+body_begins = 0.05            ; m/s of the body, from which its way is followed
+body_goes = 0.3               ; m/s, from which it is followed wholly
+lost_from = 95                ; degrees between the two ways, from which it is followed less
+lost_at = 130                 ; degrees: a body that goes against its motion is not followed
+turns = 10                    ; of what is left, a second
+stretches = 14                ; the same
+
+; When a foot stands and when it goes. Lengths are those of a leg as long as leg_of in legs.ltx.
+[engine_feet_on_ground_foot]
+lands_under = 0.05            ; metres of the sole over the floor of its motion
+leaves_over = 0.09            ; the same
+most_strays = 0.3             ; metres of the motion from the foot that stands
+most_twist = 35               ; degrees of the body over it, when it can step
+most_pivot = 40               ; degrees, when it cannot: then it turns on its ball
+settles_from = 0.4            ; of most_strays: a foot so far aside of a motion that stands comes to it at once
+settles_later = 0.13          ; the same when its time is over
+settles_twist = 20            ; degrees, as settles_from
+settles_twist_later = 8       ; degrees, as settles_later
+strays_too = 0.3              ; of most_strays: with a leg that does not reach the foot, a step helps
+stands_for = 0.5, 1.2         ; seconds: that time, the least and the most
+still = 0.15                  ; m/s of a motion that rests
+caught = 1                    ; m/s of one a step can meet
+caught_on_the_spot = 4        ; the same of a body that turns where it stands
+waits_to = 2.5                ; of most_strays: so far a foot that has begun to wait still waits for a body that goes
+waits = 0.25                  ; seconds after it was dragged away
+motion_felt = 60              ; of what is left, a second: how fast the way of the motion is told
+same_height = 0.004           ; metres between two answers of the ground that are one
+same_lean = 0.9995            ; the cosine, the same
+shrink_speed = 25             ; of the way between two places of the foot, a second; a height changes as fast at most
+shrink_least = 2              ; the least a height changes by, the same
+most_aside = 1                ; metres: what is farther was put elsewhere
+most_speed = 15               ; m/s: what is faster too
+
+; A step of its own: as long and as high as its way and its turn make it.
+[engine_feet_on_ground_step]
+seconds = 0.18, 0.34          ; the least and the most
+seconds_from = 0.15           ; of a step to the same place
+seconds_by_way = 0.3          ; for a metre
+seconds_by_turn = 0.1         ; for a radian
+raise = 0.03, 0.09            ; metres, the least and the most
+raise_from = 0.02             ; metres, of a step to the same place
+raise_by_way = 0.2            ; for a metre
+raise_by_turn = 0.03          ; for a radian
+most_ahead = 0.4              ; metres the motion is looked ahead for
+most_turn = 60                ; degrees, the same
+turned_least = 0.5            ; of the least time: what a step has left at least when its way is turned for the first time
+
+; The body over the feet, and the way it goes.
+[engine_feet_on_ground_body]
+heel_share = 0.5              ; of the foot: what the heel answers for before the body comes down
+course_felt = 14              ; of what is left, a second: how fast the speed of the body is told
+course_bend_felt = 8          ; the same of the bend of its way
+course_most_speed = 50        ; m/s: what is faster was put elsewhere
+course_most_pull = 8          ; m/s in a second a speed changes by at most
+course_bends_for = 0.5        ; seconds a bend goes on as a bend
+leap_least = 0.02             ; metres: what goes up or down at one go as onto a stair
+leap_most = 0.6               ; metres: more is no stair
+leap_speed = 2                ; m/s, as leap_least

@@ -4,14 +4,21 @@
 #include "xrEngine/defines.h"
 #include "xrEngine/EffectStage.h"
 #include "xrEngine/IGame_Persistent.h"
+#include "xrCore/Tuning.h"
 
 const Fvector zero_vel = {0.f, 0.f, 0.f};
 
 namespace
 {
 // An endless effect that is stopped and left alone is over when its last particle is. Those that would stay for good are
-// taken away after this many milliseconds.
-constexpr int lives_out = 15000;
+// taken away.
+struct StoppedEffects
+{
+    s32 lives_out; // ms
+
+    void Read(const Tuning::Section& in) { in(lives_out, "lives_out", 0); }
+};
+const Tuning::Table<StoppedEffects> g_stopped_effects{"engine_stopped_effects"};
 
 EffectStage& stage() { return g_pGamePersistent->Effects(); }
 } // namespace
@@ -38,7 +45,7 @@ void CParticlesObject::Judge(const bool endless)
     m_bLooped = endless;
     if (!endless)
         return;
-    m_iLifeTime = m_bStopping ? lives_out : 0;
+    m_iLifeTime = m_bStopping ? g_stopped_effects->lives_out : 0;
     if (m_bAutoRemove && !m_bStopping)
         Msg("! The effect [%s] never ends, nobody would stop it: it is not played", m_name.c_str());
 }
@@ -92,7 +99,7 @@ void CParticlesObject::Stop(BOOL bDefferedStop)
     }
     m_bStopping = true;
     if (m_bLooped)
-        m_iLifeTime = lives_out;
+        m_iLifeTime = g_stopped_effects->lives_out;
 }
 
 // False while it is still being made.

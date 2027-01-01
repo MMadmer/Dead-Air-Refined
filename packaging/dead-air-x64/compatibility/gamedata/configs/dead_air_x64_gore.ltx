@@ -8,16 +8,12 @@
 ; moves by one bone come off one by one where the mesh has them apart.
 
 [gore]
-strength      = 2.0   ; the force that tears off a limb of 100 cm2 across
-heaviest      = 0.35  ; what is heavier than this share of the body is not a limb but a half of it
+; The amounts stand in [engine_gore] of configs\engine\gore.ltx. A line of a module with the same key goes
+; before them.
 halves        = 0.35  ; the strength of the waist against that of a limb as thick; at 0 a body never comes in two
 ends          = foot, hand, finger ; limbs without a joint of their own, by a part of the name of the bone
 fingers       = finger             ; those of them whose bone may move several at once
-memory        = 0.15  ; seconds in which the living forget half of what a limb has borne
 volley        = 1.8   ; times more tears what strikes a limb in the same instant as something else: the pellets of a shot
-blast_reach   = 1.2   ; metres from the place a blast struck to where half of it is left
-bleeds        = 6.0   ; seconds
-pieces        = 48    ; on a level; the farthest one goes when there are more
 
 ; The share of the power of a hit that tears, by the type of the hit; one that is not here tears nothing.
 fire_wound    = 1.0
@@ -32,7 +28,6 @@ sounds        = anomaly\anomaly_gravy_hit1
 
 ; The wounds of a blade (docs/dead-air/MODDING.md, "The blood of a stab").
 stab          = blood\stab         ; the effect of the blood, when the blade has left
-stab_bleeds   = 5.0                ; seconds
 
 ; What a cut shows, by a part of the name of the bone that came off: the slice of textures\gore\gore_cut, three in a row
 ; from 0; what is at the top of it, the front of the body or the side of the palm; and every bone that stands out of the

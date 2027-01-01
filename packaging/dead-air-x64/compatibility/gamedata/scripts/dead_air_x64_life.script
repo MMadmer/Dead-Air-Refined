@@ -10,12 +10,16 @@
 -- looks on.
 
 local ACTOR, NOWHERE = 0, 65535
-local ANOTHER_LEVEL = 10000		-- metres: a distance across levels says nothing
-local TURN = 1000				-- milliseconds between two turns of a squad, and what its distance adds
-local TOLD_AGAIN = 10000		-- an arrival nobody has answered
-local ASK_AGAIN = 60000			-- somebody's function had no goal for it
-local PLACES_A_STEP = 4			-- asked of the functions of scripts
-local MODE_KEPT = 1000
+local TURNS = "engine_squad_turns"
+local ANOTHER_LEVEL = system_ini():r_float(TURNS, "another_level")
+local TURN = system_ini():r_float(TURNS, "turn")
+local DISTANCE_ADDS = system_ini():r_float(TURNS, "distance_adds")
+local DISTANCE_ADDS_LEAST = system_ini():r_float(TURNS, "distance_adds_least")
+local TOLD_AGAIN = system_ini():r_float(TURNS, "told_again")
+local ASK_AGAIN = system_ini():r_float(TURNS, "asks_again")
+local PLACES_A_STEP = system_ini():r_float(TURNS, "places_a_step")
+local MODE_KEPT = system_ini():r_float(TURNS, "modes_kept")
+local PRIOR = system_ini():r_float(TURNS, "goal_prior")
 
 local DONE, REFUSED, GONE = 0, 1, 2
 
@@ -105,7 +109,7 @@ local function goes(mode)
 	return ok and answer == true
 end
 
--- What the modes that go now ask for together; kept for a second.
+-- What the modes that go now ask for together; kept for a moment.
 local function rule_now()
 	local now = time_global()
 	if (rule and now < rule_until) then return rule end
@@ -272,7 +276,7 @@ local function script_target(squad, row)
 	end
 
 	-- somebody or something that is no terrain, written by a script: it goes after it, and stays there for a while
-	local written = not row.held and assigned ~= row.assigned_target_id
+	local written = not life_engine.squads_is_held(squad.id) and assigned ~= row.assigned_target_id
 	local follows = row.follows == assigned and not has_stayed_at(squad, assigned)
 	if ((follows or written) and alife():object(assigned)) then
 		row.follows = assigned
@@ -287,17 +291,18 @@ end
 local function observe(squad, by_intent)
 	local row = row_of(squad)
 	local target = script_target(squad, row)
+	local held = life_engine.squads_is_held(squad.id)
 	if (target ~= nil) then
-		if not (row.held and row.target == target) then
-			row.held, row.target, row.adopted = true, target, true
+		if not (held and row.target == target) then
+			row.target, row.adopted = target, true
 			-- how long it stays is its section's to say again
 			if (row.own_idle_time) then squad.idle_time, row.own_idle_time = row.own_idle_time, nil end
 			life_engine.squads_held(squad.id, true, target)
 		end
 		return target
 	end
-	if (row.held) then
-		row.held, row.target = false, nil
+	if (held) then
+		row.target = nil
 		squad.__lock = nil
 		remember(squad, row)
 		life_engine.squads_held(squad.id, false, NOWHERE)
@@ -375,7 +380,7 @@ end
 
 -- Somebody's own idea of the fights of squads that are no objects: asked once, when it comes to where others are.
 local function fight_by_script(squad, terrain)
-	if (axr_main.config:r_value("mm_options", "enable_offline_battles", 1, false) ~= true) then return end
+	if (axr_main.config:r_value("mm_options", "enable_offline_battles", 1) ~= true) then return end
 	local opponent
 	for _, other in pairs(SIMBOARD.smarts[terrain.id].squads) do
 		if (other.id ~= squad.id and sim_squad_fighting.CheckFight(squad, other)) then
@@ -589,30 +594,40 @@ local function is_due(squad)
 	local now = time_global()
 	if (squad.__check_time and now < squad.__check_time) then return false end
 	squad.dist_to_actor = distance_to_player(squad)
-	squad.__check_time = now + TURN + math.max(500, 0.025 * squad.dist_to_actor)
+	squad.__check_time = now + TURN + math.max(DISTANCE_ADDS_LEAST, DISTANCE_ADDS * squad.dist_to_actor)
 	return true
 end
 
--- The life and this file agree on who leads it, whatever was lost on the way.
-local function agree(squad, row)
+-- Where the script that leads it sends it. The engine asks when the life has not heard who leads the squad.
+function goal_of_script(id)
+	local row = known[id]
+	return row and row.target or NOWHERE
+end
+
+-- What was put off until it is known whether the life still leads it.
+local function ask_again(squad, row)
 	local id = squad.id
-	if (life_engine.squads_target(id) < 0) then return end
-	if (row.ask_again and time_global() >= row.ask_again) then
-		row.ask_again = nil
-		if not (row.held) then life_engine.squads_again(id) end
-	end
-	local held = life_engine.squads_is_held(id)
-	if (row.held and not held) then
-		life_engine.squads_held(id, true, row.target)
-	elseif (row.adopted and not row.held and held) then
-		life_engine.squads_held(id, false, NOWHERE)
-	end
+	if not (row.ask_again and time_global() >= row.ask_again) or life_engine.squads_target(id) < 0 then return end
+	row.ask_again = nil
+	if not (life_engine.squads_is_held(id)) then life_engine.squads_again(id) end
+end
+
+-- The people of a squad may go over to another faction, as the companions of a player who changes his own do: then the
+-- squad is of that faction, and of its own again once they are back.
+local function follow_people(squad, row)
+	local faction = life_engine.squads_faction(squad.id)
+	if (faction == (row.faction or "")) then return end
+	row.faction, row.own_faction = faction, row.own_faction or squad.player_id
+	if (faction == "") then faction = row.own_faction end
+	if (squad_community_by_behaviour[faction]) then squad.player_id, row.player_id = faction, faction end
 end
 
 local function look(squad, foreign_turn)
 	local id = squad.id
 	if (squad:npc_count() == 0) then return end
-	agree(squad, row_of(squad))
+	local row = row_of(squad)
+	follow_people(squad, row)
+	ask_again(squad, row)
 	-- an object has its turn by its binder, whom a script leads by the schedule
 	if (squad.online == true or not life_engine.squads_is_led_by_life(id)) then
 		if (foreign_turn) then observe(squad) end
@@ -697,8 +712,6 @@ local function target_precondition(self, squad, ignore_population, skip_props)
 	return (self.props.surge or 0) > 0
 		or life_engine.zone_spares_community(squad:get_squad_community() or squad.player_id)
 end
-
-local PRIOR = 5		-- of a place nobody cares for, as in the base script
 
 local function evaluate_prior(target, squad)
 	local mark = target:clsid() == clsid.smart_terrain and life_engine.squads_mark(target.id, squad.id) or -1

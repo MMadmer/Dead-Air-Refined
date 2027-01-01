@@ -4,6 +4,7 @@
 #include "creature/ai/monsters/basemonster/base_monster.h"
 #include "creature/ai/monsters/control_animation_base.h"
 #include "creature/ai/monsters/monster_sound_defs.h"
+#include "creature/ai/monsters/states/monster_search.h"
 
 void CStateMonsterFindEnemyAngry::execute()
 {
@@ -14,7 +15,7 @@ void CStateMonsterFindEnemyAngry::execute()
 
 bool CStateMonsterFindEnemyAngry::check_completion()
 {
-    if (time_state_started + 4000 > Device.dwTimeGlobal)
+    if (time_state_started + g_monster_search->threatens_for > Device.dwTimeGlobal)
         return false;
     return true;
 }

@@ -16,6 +16,7 @@
 #include "object/GameObject.h"
 #include "base/property_storage.h"
 #include "creature/stalker_animation_pair.h"
+#include "creature/smart_cover_data.h"
 
 float g_smart_cover_animation_speed_factor = 1.f;
 
@@ -144,7 +145,7 @@ MotionID animation_selector::select_animation(bool& animation_movement_controlle
     }
 
     float previous_time = m_previous_time;
-    float time_current = blend->timeCurrent + .1f;
+    float time_current = blend->timeCurrent + g_smart_cover->marks_ahead;
     m_previous_time = time_current;
     // Slipch told me, that timeCurrent can decrease (setup to 0.f) during animation playing
     // therefore we need here to clamp previous value

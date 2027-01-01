@@ -25,7 +25,7 @@ public:
 private:
     void Fill(const ui::LessonCard& card);
     void FillPicture(const shared_str& name);
-    bool FillKeys(); // false: nothing has changed
+    bool FillKeys(const ui::LessonCard& card); // false: nothing has changed
     void Place();
 
     ui::Lessons& m_model;
@@ -40,7 +40,6 @@ private:
     CUIStatic* m_words{};
     CUIShape* m_sign{};
 
-    xr_vector<int> m_actions;
     float m_height{}; // of the card without a picture
     float m_line{};   // of the words, in one line
     float m_words_left{}, m_words_width{};

@@ -8,6 +8,7 @@
 
 #include "da_rt.h"
 #include "da_rt_device.h"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
@@ -19,6 +20,20 @@ struct DaRtLatch
     u32 quality{1};
 };
 DaRtLatch g_rt_latch;
+
+// The global illumination over the stock ambient (combine_1).
+struct RtAmbient
+{
+    float occlusion{}, floor{}, gain{};
+
+    void Read(const Tuning::Section& in)
+    {
+        in(occlusion, "occlusion");
+        in(floor, "floor");
+        in(gain, "gain");
+    }
+};
+const Tuning::Table<RtAmbient> g_rt_ambient{"engine_ray_tracing_ambient"};
 
 bool da_rt_setting(RtEffect effect)
 {
@@ -74,7 +89,7 @@ Fvector4 da_rt_gi_constants()
 {
     if (!da_rt_live(RtEffect::GI) || !da_rt_gi_ran())
         return {0.f, 0.f, 0.f, 0.f};
-    return {1.f, kRtGiOcclusion, kRtGiFloor, kRtGiGain};
+    return {1.f, g_rt_ambient->occlusion, g_rt_ambient->floor, g_rt_ambient->gain};
 }
 
 bool da_rt_skip_static_casters() { return da_rt_live(RtEffect::Shadows); }

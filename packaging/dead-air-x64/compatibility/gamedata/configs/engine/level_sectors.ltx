@@ -1,0 +1,8 @@
+; The sectors of a level and its portals: in which one a thing stands.
+
+[engine_level_sectors]
+look = 500                    ; metres down, then up, to what tells the sector
+still = 0.25                  ; metres; a thing that moved less and met no portal stands where it did
+step = 4                      ; metres in a frame; a thing that moved more did not walk there
+portal_frame = 0.05           ; metres of the wall round a portal that count as the portal
+things_within = 2             ; of the draw distance; the things farther than this are not looked for

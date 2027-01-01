@@ -1,0 +1,43 @@
+; The way of whoever crawls over walls and ceilings, and his leaps from one to another. What he crawls on is made of the
+; level by climb_surfaces.ltx, and how he moves on it is creature_drives.ltx.
+
+; What a metre is worth to him against one on the ground. The section of a creature is asked first: climb_wall,
+; climb_ceiling, climb_edge, climb_drop.
+[engine_climb_taste]
+wall = 1.2
+ceiling = 1.5
+edge = 0.5                ; metres a turn round a right angle is worth
+drop = 4                  ; metres, the deepest he lets himself fall on his way
+
+; The search.
+[engine_climb_way]
+looked_in_frame = 15000   ; nodes of the ground, surfaces and their links a search sees in a frame
+nodes = 40000             ; of both a way is worth; then it is given up
+tiles = 64                ; pieces of the level a way may go through, 32 cells each way
+towards_goal = 1.5        ; how much what leads to the goal is preferred: the way is longer than the shortest by no more
+about_height = 0.5        ; metres between the ground and the node of it, either way
+steepest = 0.7            ; the cosine of a slope that is still the ground; turned over, that of a ceiling
+in_the_air = 2            ; metres over the ground, where one who jumps is still looked for on it
+lets_go = 1               ; metres the letting go is worth when he falls
+fall = 0.5                ; and every metre of the fall
+
+; The line he goes by.
+[engine_climb_line]
+longest_piece = 48        ; nodes or surfaces in a row that are gone past in one straight piece
+at_edge = 0.1             ; of his radius: a surface that begins so near to an edge begins at it
+even = 0.98               ; the cosine between two surfaces that are one even one
+aside = 0.55              ; cells off the straight line, along the surface
+deep = 0.15               ; and into it
+
+; Where a body finds a hold.
+[engine_climb_foothold]
+; Of its radius what has to be free. A hair less than the surfaces are made with (firm, climb_surfaces.ltx): where they meet
+; at an angle it rides nearer to them.
+clear = 0.79
+on_surface = 0.2          ; metres behind a surface where a place still is on its front
+bears_within = 1.2        ; of its radius from its middle to the surface that bears it
+lands_within = 1.5        ; of its radius from where it comes down to the surface it stands on then; else it is on an edge
+
+[engine_climb_leaps]
+shortest = 0.05           ; seconds
+wall = 0.7                ; the cosine of its lean under which it leaps from a wall, its feet down half-way to the one across

@@ -1,3 +1,6 @@
+local KEPT_FOR = system_ini():r_float("engine_dropped_items", "kept_for")
+local LOOKED_EVERY = system_ini():r_float("engine_dropped_items", "looked_every")
+
 local items_marked_for_removal = {}
 
 local function make_handle(item)
@@ -55,25 +58,25 @@ end
 
 local function on_game_load()
 	RemoveTimeEvent(0, "release_item")
-	CreateTimeEvent(0, "release_item", 5, clear)
+	CreateTimeEvent(0, "release_item", LOOKED_EVERY, clear)
 end
 
 function clear()
-	if axr_main.config:r_value("mm_options", "enable_release_dropped_items", 1, false) then
+	if axr_main.config:r_value("mm_options", "enable_release_dropped_items", 1) then
 		local sim = alife()
 		for id, handle in pairs(items_marked_for_removal) do
 			local se_obj = sim:object(id)
 			local valid = se_obj and se_obj.parent_id == 65535 and se_obj:name() == handle.name
 			if not valid or is_protected_item(se_obj, handle.section) then
 				items_marked_for_removal[id] = nil
-			elseif game.get_game_time():diffSec(handle.dropped_at) >= 86400 and not se_obj.online then
+			elseif game.get_game_time():diffSec(handle.dropped_at) >= KEPT_FOR and not se_obj.online then
 				safe_release_manager.release(se_obj)
 				items_marked_for_removal[id] = nil
 			end
 		end
 	end
 
-	ResetTimeEvent(0, "release_item", 5)
+	ResetTimeEvent(0, "release_item", LOOKED_EVERY)
 	return false
 end
 

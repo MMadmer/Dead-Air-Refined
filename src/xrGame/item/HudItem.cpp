@@ -464,9 +464,9 @@ u32 CHudItem::PlayHUDMotion(const shared_str& M, BOOL bMixIn, CHudItem* W, u32 s
     m_transition_running = transition.size() && anim_time;
     // A cycle the section names but the hands do not carry plays nothing (a mod's hud section, a rig
     // swapped under the item). A draw, a holster or a reload left without its end kept the item pending
-    // for good; such a state ends after the 100 ms an item out of sight gets for a missing motion.
+    // for good; such a state ends after the time an item out of sight gets for a missing motion.
     if (!anim_time && !StateOutlivesMotion(state) && HudCycleMissing(motion))
-        anim_time = 100;
+        anim_time = g_hands_data->missing_motion;
 
     if (!anim_time)
     {
@@ -641,7 +641,7 @@ bool CHudItem::isHUDAnimationExist(pcstr anim_name, bool silent) const
     else if (HudSection().c_str()) // Third person
     {
         const CMotionDef* temp_motion_def;
-        if (g_player_hud->motion_length(anim_name, HudSection(), temp_motion_def) > 100)
+        if (g_player_hud->motion_length(anim_name, HudSection(), temp_motion_def) > g_hands_data->missing_motion)
             return true;
     }
     else

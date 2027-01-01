@@ -1,0 +1,12 @@
+; Where a mutant takes cover, and which way the place it stands in is open.
+
+[engine_beast_cover]
+searched_within = 30          ; metres round it
+cut_off = 10                  ; added to the worth of a place its enemy can walk straight up to: the least worth is the best
+
+; The side it looks out at: from the direction with the least cover to the first wall on either hand.
+[engine_beast_open_side]
+directions_every = 10         ; degrees the cover is asked for
+to_side = 90                  ; degrees to either hand
+traced_every = 10             ; degrees
+wall_within = 3               ; metres: a wall farther off closes nothing

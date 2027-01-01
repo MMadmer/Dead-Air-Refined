@@ -6,6 +6,24 @@
 #include "item/Artefact.h"
 #include "object/GameObject.h"
 #include "item/HudItem.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\detectors.ltx
+struct DetectorNeedle
+{
+    shared_str bone;
+    u32 steps;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(bone, "bone");
+        in(steps, "steps", 1);
+    }
+};
+const Tuning::Table<DetectorNeedle> g_detector_needle{"engine_detector_needle"};
+} // namespace
 
 void CAdvancedDetector::CreateUI()
 {
@@ -72,12 +90,12 @@ void CUIArtefactDetectorAdv::DeclareNeedle()
 {
     attachable_hud_item* itm = m_parent->HudItemData();
     R_ASSERT(itm);
-    m_bid = itm->m_model->LL_BoneID("screen_bone");
+    m_bid = itm->m_model->LL_BoneID(g_detector_needle->bone);
     m_needle = itm->m_model->AddLayer({.bone = m_bid, .kind = poses::LayerKind::BoneTurn});
     if (!m_needle)
     {
         m_bid = BI_NONE;
-        Msg("! Detector: no 'screen_bone' in the model, the needle will not work");
+        Msg("! Detector: no '%s' in the model, the needle will not work", g_detector_needle->bone.c_str());
         return;
     }
 
@@ -100,7 +118,7 @@ void CUIArtefactDetectorAdv::ReleaseNeedle()
 
 float CUIArtefactDetectorAdv::CurrentYRotation() const
 {
-    float one = PI_MUL_2 / 24.0f;
+    float one = PI_MUL_2 / float(g_detector_needle->steps);
     float ret = fmod(m_cur_y_rot, one);
     return (m_cur_y_rot - ret);
 }

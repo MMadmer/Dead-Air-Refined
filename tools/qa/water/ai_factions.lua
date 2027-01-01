@@ -750,8 +750,8 @@ local open_value
 local function cover_open_value()
 	if not open_value then
 		local ini = system_ini()
-		open_value = ini:section_exist("ai_tactics") and ini:line_exist("ai_tactics", "cover_open_value")
-			and ini:r_float_ex("ai_tactics", "cover_open_value") or 0.6
+		local own = ini:section_exist("ai_tactics") and ini:line_exist("ai_tactics", "cover_open_value")
+		open_value = ini:r_float_ex(own and "ai_tactics" or "engine_npc_tactics", "cover_open_value")
 	end
 	return open_value
 end

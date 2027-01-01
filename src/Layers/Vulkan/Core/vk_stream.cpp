@@ -218,11 +218,17 @@ void CommandStream::FrameHandedOver()
         Flush();
         WaitUntil([&] { return m_framesHanded - m_framesDone.load(std::memory_order_seq_cst) <= 1; });
     }
-    if (m_framesHanded > 1)
-    {
-        const u64 done = (m_framesHanded - 2) % kFrameStamps;
-        m_frameTail = (std::max)(m_frameSubmittedAt[done] - m_frameHandedAt[done], Clock::duration::zero());
-    }
+}
+
+std::chrono::nanoseconds CommandStream::FrameTail(const std::chrono::nanoseconds drawn) const
+{
+    if (m_framesHanded < 2)
+        return {};
+    constexpr Clock::duration none{};
+    const u64 frame = (m_framesHanded - 2) % kFrameStamps, before = (frame + kFrameStamps - 1) % kFrameStamps;
+    const Clock::time_point handed = m_frameHandedAt[frame];
+    const auto kept = (std::max)(m_frameDoneAt[before] - (handed - std::chrono::duration_cast<Clock::duration>(drawn)), none);
+    return (std::max)(m_frameSubmittedAt[frame] - kept - handed, none);
 }
 
 void CommandStream::NoteSubmit()

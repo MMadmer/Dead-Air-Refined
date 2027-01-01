@@ -15,6 +15,24 @@
 #include "object/GameObject.h"
 #include "creature/movement_manager.h"
 #include "level/restricted_object.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct RestControlled
+{
+    Fvector2 stays_within;
+    Ivector2 lies;
+    float place_within;
+    void Read(const Tuning::Section& in)
+    {
+        in(stays_within, "stays_within", 0.f, 10000.f);
+        in(lies, "lies", 0, 10000000);
+        in(place_within, "place_within");
+    }
+};
+const Tuning::Table<RestControlled> g_rest_controlled{"engine_monster_rest_controlled"};
+} // namespace
 
 std::span<const StateNode> CStateMonsterControlled::tree()
 {
@@ -28,8 +46,9 @@ std::span<const StateNode> CStateMonsterControlled::tree()
 void CStateMonsterControlled::reselect_state()
 {
     const float dist = object->Position().distance_to(object->m_controlled->master().Position());
-    select_state(dist < Random.randF(STOP_DISTANCE, STAY_DISTANCE) ? eStateControlled_Follow_Wait :
-                                                                     eStateControlled_Follow_WalkToObject);
+    const Fvector2& stays_within = g_rest_controlled->stays_within;
+    select_state(dist < Random.randF(stays_within.x, stays_within.y) ? eStateControlled_Follow_Wait :
+                                                                       eStateControlled_Follow_WalkToObject);
 }
 
 void CStateMonsterControlled::setup_substates()
@@ -42,7 +61,7 @@ void CStateMonsterControlled::setup_substates()
         data.action = ACT_REST;
         data.sound_type = MonsterSound::eMonsterSoundIdle;
         data.sound_delay = object->db().m_dwIdleSndDelay;
-        data.time_out = Random.randI(MIN_TIME_OUT, MAX_TIME_OUT);
+        data.time_out = Random.randI(g_rest_controlled->lies.x, g_rest_controlled->lies.y);
 
         state->configure(data);
 
@@ -53,7 +72,7 @@ void CStateMonsterControlled::setup_substates()
     {
         SStateDataMoveToPointEx data;
 
-        Fvector dest_pos = random_position(object->m_controlled->master().Position(), 10.f);
+        Fvector dest_pos = random_position(object->m_controlled->master().Position(), g_rest_controlled->place_within);
         if (!object->control().path_builder().restrictions().accessible(dest_pos))
         {
             data.vertex = object->control().path_builder().restrictions().accessible_nearest(dest_pos, data.point);
@@ -68,7 +87,7 @@ void CStateMonsterControlled::setup_substates()
         data.accelerated = true;
         data.braking = false;
         data.accel_type = eAT_Calm;
-        data.completion_dist = STOP_DISTANCE;
+        data.completion_dist = g_rest_controlled->stays_within.x;
         data.action.sound_type = MonsterSound::eMonsterSoundIdle;
         data.action.sound_delay = object->db().m_dwIdleSndDelay;
         data.time_to_rebuild = u32(-1);

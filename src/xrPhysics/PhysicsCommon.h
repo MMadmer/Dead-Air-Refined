@@ -3,14 +3,36 @@
 #include "DisablingParams.h"
 #include "PhysicsExternalCommon.h"
 
-// What the air takes from a body that is told nothing else (Solver::Air).
-extern const float default_l_limit; // m/s
-extern const float default_w_limit; // radians a second
-extern const float default_k_l; // N by the square of the speed
-extern const float default_k_w;
-extern const float default_l_scale;
-extern const float default_w_scale;
+#include "xrCore/Tuning.h"
 
-extern const float default_world_gravity; // m/s2
+// What a body is that is told nothing else.
+struct FreeBodies
+{
+    float gravity;
+    float fastest, fastest_turn, slowed, turn_slowed, air, turn_air; // Solver::Air
+    float mire;
+    shared_str material;
+    float thinnest, lost_under, has_room, wakes_beside, blast_aside;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(gravity, "gravity");
+        in(fastest, "fastest", 0.f);
+        in(fastest_turn, "fastest_turn", 0.f);
+        in(slowed, "slowed", 1.f);
+        in(turn_slowed, "turn_slowed", 1.f);
+        in(air, "air", 0.f);
+        in(turn_air, "turn_air", 0.f);
+        in(mire, "mire", 0.f);
+        in(material, "material");
+        in(thinnest, "thinnest", 0.001f);
+        in(lost_under, "lost_under", 0.f);
+        in(has_room, "has_room", 0.f);
+        in(wakes_beside, "wakes_beside", 0.f);
+        in(blast_aside, "blast_aside", 0.f);
+    }
+};
+inline const Tuning::Table<FreeBodies> g_free_bodies{"engine_free_bodies"};
+
 extern float fixed_step; // s
 extern float phTimefactor; // how much faster the time of the physics goes than that of the game

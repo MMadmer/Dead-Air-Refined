@@ -125,7 +125,7 @@ protected:
 private:
     EPathState m_path_state;
     EPathType m_path_type;
-    bool m_enabled;
+    bool m_enabled; // as it has been told
     Fvector m_on_disable_object_position;
     float m_old_desirable_speed;
     bool m_extrapolate_path;
@@ -179,10 +179,13 @@ public:
     virtual void set_level_dest_vertex(u32 const& level_vertex_id);
     IC void set_build_path_at_once();
     void enable_movement(bool enabled);
+    // Whoever changes what enabled() is made of tells it afterwards what it was before.
+    void enabled_changed(bool could);
     EPathType path_type() const;
     GameGraph::_GRAPH_ID game_dest_vertex_id() const;
     u32 level_dest_vertex_id() const;
-    IC bool enabled() const;
+    // It goes by itself: it has not been told to stop, and no animation has the body.
+    bool enabled() const;
     IC bool path_completed() const;
     IC const float& old_desirable_speed() const;
     IC void set_desirable_speed(float speed);
@@ -254,6 +257,8 @@ public:
     virtual void on_restrictions_change();
 
 protected:
+    // A way begins where the body stood as it stopped: of one that has been moved since it holds no more.
+    void look_where_it_stands();
     bool has_to_stand(const GroundDrive& drive, float time_delta);
     Fvector stand_on_path(GroundDrive& drive, float time_delta);
 

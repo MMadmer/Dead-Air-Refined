@@ -1,0 +1,17 @@
+; The window of the talk: what is taken where its layout does not say, and how it is scrolled. Lengths are units of the
+; screen, 1024 by 768.
+
+; The history of the talk, units a second.
+[engine_talk_scroll]
+stick_speed = 900             ; under the stick leaned as far as it goes
+key_speed = 600               ; while a key is held
+
+[engine_talk_pane]
+key_size = 0.5                ; of the height of a button: the sign of its key
+key_gap = 0.6                 ; of that sign, between it and the words
+edge = 8                      ; units from the edge of the screen (dar_dialog_position), where the layout (edge) does not say
+
+; What was said and what may be answered.
+[engine_talk_lines]
+height_least = 15             ; units: no line is lower, where the layout (min_height) does not say
+thing_colour = text           ; a colour of the theme: the name of a thing, under the words of what happened to it

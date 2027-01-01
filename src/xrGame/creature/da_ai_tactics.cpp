@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "creature/da_ai_tactics.h"
+#include "creature/da_ai_defaults.h"
 #include "creature/da_ai_npc.h"
 #include "creature/da_ai_knowledge.h"
 #include "creature/da_ai_senses.h"
@@ -65,6 +66,24 @@ namespace
 {
 constexpr pcstr config_section = "ai_tactics";
 
+struct FightHabits
+{
+    u32 speed_every;
+    float speed_share, keeps_suppressor, stands_on, looks_within;
+    Fvector2 hold_spread;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(speed_every, "speed_every", 1);
+        in(speed_share, "speed_share");
+        in(keeps_suppressor, "keeps_suppressor");
+        in(stands_on, "stands_on");
+        in(looks_within, "looks_within");
+        in(hold_spread, "hold_spread");
+    }
+};
+const Tuning::Table<FightHabits> g_fight_habits{"engine_npc_tactics"};
+
 Config g_config;
 
 float read(pcstr key, float fallback) { return READ_IF_EXISTS(pSettings, r_float, config_section, key, fallback); }
@@ -85,16 +104,14 @@ Range read(pcstr key, const Range& fallback)
     return result;
 }
 
-u32 read_classes(pcstr key, u32 fallback)
+// The weapon classes of a list, a bit for each.
+u32 classes_of(pcstr list)
 {
-    if (!pSettings->line_exist(config_section, key))
-        return fallback;
-    const pcstr value = pSettings->r_string(config_section, key);
     u32 result = 0;
     string64 item;
-    for (int index = 0, count = value ? _GetItemCount(value) : 0; index < count; ++index)
+    for (int index = 0, count = list ? _GetItemCount(list) : 0; index < count; ++index)
     {
-        _GetItem(value, index, item);
+        _GetItem(list, index, item);
         for (u32 which = 0; which < u32(WeaponClass::count); ++which)
         {
             if (!xr_strcmp(item, weapon_class_name(WeaponClass(which))))
@@ -104,141 +121,172 @@ u32 read_classes(pcstr key, u32 fallback)
     return result;
 }
 
+u32 read_classes(pcstr key, u32 fallback)
+{
+    return pSettings->line_exist(config_section, key) ? classes_of(pSettings->r_string(config_section, key)) : fallback;
+}
+
+// The keys of [ai_tactics] that hold an amount of their own.
+template <typename F>
+void each_key(Config& c, F&& f)
+{
+    f("approach_min_gain_m", c.approach_min_gain_m);
+    f("approach_aggr_min", c.approach_aggr_min);
+    f("approach_radius_m", c.approach_radius_m);
+    f("approach_search_ms", c.approach_search_ms);
+    f("approach_moved_m", c.approach_moved_m);
+    f("approach_threat_moved_m", c.approach_threat_moved_m);
+    f("approach_cover_max", c.approach_cover_max);
+    f("approach_max_ms", c.approach_max_ms);
+    f("fire_on_order_max_s", c.fire_on_order_max_s);
+    f("reload_window_s", c.reload_window_s);
+
+    f("react_blink_ms", c.react_blink_ms);
+    f("react_reacquire_s", c.react_reacquire_s);
+    f("react_reacquire_mult", c.react_reacquire_mult);
+    f("react_dist_ms", c.react_dist_ms);
+    f("react_peripheral_deg", c.react_peripheral_deg);
+    f("react_peripheral_ms", c.react_peripheral_ms);
+    f("react_fear_mult", c.react_fear_mult);
+    f("react_fatigue_mult", c.react_fatigue_mult);
+    f("alert_memory_s", c.alert_memory_s);
+    f("settle_start_mult", c.settle_start_mult);
+    f("settle_fear_mult", c.settle_fear_mult);
+    f("settle_fatigue_mult", c.settle_fatigue_mult);
+    f("acc_suppression_mult", c.acc_suppression_mult);
+    f("acc_wound_mult", c.acc_wound_mult);
+    f("acc_fatigue_mult", c.acc_fatigue_mult);
+    f("acc_lateral_mult", c.acc_lateral_mult);
+    f("acc_lateral_ref", c.acc_lateral_ref);
+
+    f("supp_floor_m", c.supp_floor_m);
+    f("supp_slope", c.supp_slope);
+    f("supp_order_window_s", c.supp_order_window_s);
+    f("supp_precise_m", c.supp_precise_m);
+    f("supp_near_m", c.supp_near_m);
+
+    f("cover_open_value", c.cover_open_value);
+    f("cover_min_enemy_m", c.cover_min_enemy_m);
+    f("lof_low_max", c.lof_low_max);
+    f("short_range_engage_max", c.short_range_engage_max);
+    f("exposure_open_limit_m", c.exposure_open_limit_m);
+    f("exposure_gap_m", c.exposure_gap_m);
+    f("open_fight_budget_m", c.open_fight_budget_m);
+    f("step_hold_ms", c.step_hold_ms);
+    f("exposure_unknown_share", c.exposure_unknown_share);
+    f("score_line_of_fire", c.score_line_of_fire);
+    f("score_band", c.score_band);
+    f("score_aggr", c.score_aggr);
+    f("score_aggr_range_m", c.score_aggr_range_m);
+    f("score_travel", c.score_travel);
+    f("score_exposure", c.score_exposure);
+    f("at_cover_m", c.at_cover_m);
+    f("no_cover_memory_ms", c.no_cover_memory_ms);
+    f("hit_in_cover_ms", c.hit_in_cover_ms);
+    f("pressure_ms", c.pressure_ms);
+    f("worried_supp_min", c.worried_supp_min);
+    f("reload_near_m", c.reload_near_m);
+    f("fallback_cooldown_ms", c.fallback_cooldown_ms);
+    f("fallback_max_ms", c.fallback_max_ms);
+    f("return_fire_ms", c.return_fire_ms);
+    f("return_fire_cooldown_ms", c.return_fire_cooldown_ms);
+    f("fallback_radius_m", c.fallback_radius_m);
+    f("fallback_min_gain_m", c.fallback_min_gain_m);
+    f("fallback_min_move_m", c.fallback_min_move_m);
+    f("peek_hold_ms", c.peek_hold_ms);
+    f("peek_avoid_min", c.peek_avoid_min);
+    f("peek_reuse_m", c.peek_reuse_m);
+    f("danger_cover_ms", c.danger_cover_ms);
+    f("danger_cover_m", c.danger_cover_m);
+
+    f("role_think_ms", c.role_think_ms);
+    f("role_hold_s", c.role_hold_s);
+    f("role_renew_s", c.role_renew_s);
+    f("flank_role_min", c.flank_role_min);
+    f("flank_short_bonus", c.flank_short_bonus);
+    f("flank_exo_mult", c.flank_exo_mult);
+    f("flank_repeat_s", c.flank_repeat_s);
+    f("flank_belief_s", c.flank_belief_s);
+    f("flank_min_enemy_m", c.flank_min_enemy_m);
+    f("flank_radius_m", c.flank_radius_m);
+    f("flank_open_limit_m", c.flank_open_limit_m);
+    f("flank_via_radius_m", c.flank_via_radius_m);
+    f("flank_checks", c.flank_checks);
+    f("flank_vias", c.flank_vias);
+    f("flank_agent_checks", c.flank_agent_checks);
+    f("flank_agent_per_update", c.flank_agent_per_update);
+    f("flank_walks_per_update", c.flank_walks_per_update);
+    f("flank_step_budget_us", c.flank_step_budget_us);
+    f("flank_tile_m", c.flank_tile_m);
+    f("flank_candidates", c.flank_candidates);
+    f("flank_retry_s", c.flank_retry_s);
+    f("flank_route_s", c.flank_route_s);
+    f("flank_grace_ms", c.flank_grace_ms);
+    f("flank_max_ms", c.flank_max_ms);
+    f("flank_angle_deg", c.flank_angle_deg);
+    f("supp_role_min", c.supp_role_min);
+    f("supp_mg_bonus", c.supp_mg_bonus);
+    f("supp_order_s", c.supp_order_s);
+    f("cover_fire_msg_s", c.cover_fire_msg_s);
+    f("mate_scan_ms", c.mate_scan_ms);
+    f("mate_moving_speed", c.mate_moving_speed);
+    f("suppress_burst_ms", c.suppress_burst_ms);
+    f("suppress_pause_ms", c.suppress_pause_ms);
+    f("suppress_spread_m", c.suppress_spread_m);
+    f("order_range_mult", c.order_range_mult);
+    f("order_supp_min", c.order_supp_min);
+    f("bound_min_m", c.bound_min_m);
+    f("reload_push_aggr", c.reload_push_aggr);
+
+    f("gren_think_ms", c.gren_think_ms);
+    f("grenadier_mult", c.grenadier_mult);
+    f("flush_static_s", c.flush_static_s);
+    f("flush_move_m", c.flush_move_m);
+    f("flush_belief_extra_s", c.flush_belief_extra_s);
+    f("flush_cover_max", c.flush_cover_max);
+    f("indoor_cover_max", c.indoor_cover_max);
+    f("grenade_min_m", c.grenade_min_m);
+    f("grenade_max_m", c.grenade_max_m);
+    f("grenade_warn_m", c.grenade_warn_m);
+    f("grenade_danger_m", c.grenade_danger_m);
+    f("grenade_danger_ms", c.grenade_danger_ms);
+
+    f("stat_max_dt_ms", c.stat_max_dt_ms);
+    f("stat_teleport_m", c.stat_teleport_m);
+}
+
+struct Defaults : Config
+{
+    void Read(const Tuning::Section& in)
+    {
+        each_key(*this, [&](pcstr key, auto& value) { read_default(in, key, value); });
+        xr_string classes;
+        in(classes, "supp_classes");
+        supp_classes = classes_of(classes.c_str());
+        in(classes, "flank_classes");
+        flank_classes = classes_of(classes.c_str());
+    }
+};
+const Tuning::Table<Defaults> g_defaults{"engine_npc_tactics"};
+
 void load_config()
 {
     Config& c = g_config;
-    c = {};
-    c.supp_classes = (1u << u32(WeaponClass::smg)) | (1u << u32(WeaponClass::rifle)) | (1u << u32(WeaponClass::mg));
-    c.flank_classes = (1u << u32(WeaponClass::pistol)) | (1u << u32(WeaponClass::smg)) |
-        (1u << u32(WeaponClass::shotgun)) | (1u << u32(WeaponClass::rifle_old)) | (1u << u32(WeaponClass::rifle));
-
-    c.approach_min_gain_m = read("approach_min_gain_m", c.approach_min_gain_m);
-    c.approach_aggr_min = read("approach_aggr_min", c.approach_aggr_min);
-    c.approach_radius_m = read("approach_radius_m", c.approach_radius_m);
-    c.approach_search_ms = read("approach_search_ms", c.approach_search_ms);
-    c.approach_moved_m = read("approach_moved_m", c.approach_moved_m);
-    c.approach_threat_moved_m = read("approach_threat_moved_m", c.approach_threat_moved_m);
-    c.approach_cover_max = read("approach_cover_max", c.approach_cover_max);
-    c.approach_max_ms = read("approach_max_ms", c.approach_max_ms);
-    c.fire_on_order_max_s = read("fire_on_order_max_s", c.fire_on_order_max_s);
-    c.reload_window_s = read("reload_window_s", c.reload_window_s);
-
-    c.react_blink_ms = read("react_blink_ms", c.react_blink_ms);
-    c.react_reacquire_s = read("react_reacquire_s", c.react_reacquire_s);
-    c.react_reacquire_mult = read("react_reacquire_mult", c.react_reacquire_mult);
-    c.react_dist_ms = read("react_dist_ms", c.react_dist_ms);
-    c.react_peripheral_deg = read("react_peripheral_deg", c.react_peripheral_deg);
-    c.react_peripheral_ms = read("react_peripheral_ms", c.react_peripheral_ms);
-    c.react_fear_mult = read("react_fear_mult", c.react_fear_mult);
-    c.react_fatigue_mult = read("react_fatigue_mult", c.react_fatigue_mult);
-    c.alert_memory_s = read("alert_memory_s", c.alert_memory_s);
-    c.settle_start_mult = read("settle_start_mult", c.settle_start_mult);
-    c.settle_fear_mult = read("settle_fear_mult", c.settle_fear_mult);
-    c.settle_fatigue_mult = read("settle_fatigue_mult", c.settle_fatigue_mult);
-    c.acc_suppression_mult = read("acc_suppression_mult", c.acc_suppression_mult);
-    c.acc_wound_mult = read("acc_wound_mult", c.acc_wound_mult);
-    c.acc_fatigue_mult = read("acc_fatigue_mult", c.acc_fatigue_mult);
-    c.acc_lateral_mult = read("acc_lateral_mult", c.acc_lateral_mult);
-    c.acc_lateral_ref = _max(read("acc_lateral_ref", c.acc_lateral_ref), EPS_L);
-
+    c = *g_defaults;
+    each_key(c, [](pcstr key, auto& value) { value = read(key, value); });
     c.supp_classes = read_classes("supp_classes", c.supp_classes);
-    c.supp_floor_m = read("supp_floor_m", c.supp_floor_m);
-    c.supp_slope = read("supp_slope", c.supp_slope);
-    c.supp_order_window_s = read("supp_order_window_s", c.supp_order_window_s);
-    c.supp_precise_m = read("supp_precise_m", c.supp_precise_m);
-    c.supp_near_m = read("supp_near_m", c.supp_near_m);
-
-    c.cover_open_value = read("cover_open_value", c.cover_open_value);
-    c.cover_min_enemy_m = read("cover_min_enemy_m", c.cover_min_enemy_m);
-    c.lof_low_max = read("lof_low_max", c.lof_low_max);
-    c.short_range_engage_max = read("short_range_engage_max", c.short_range_engage_max);
-    c.exposure_open_limit_m = read("exposure_open_limit_m", c.exposure_open_limit_m);
-    c.exposure_gap_m = read("exposure_gap_m", c.exposure_gap_m);
-    c.open_fight_budget_m = read("open_fight_budget_m", c.open_fight_budget_m);
-    c.step_hold_ms = read("step_hold_ms", c.step_hold_ms);
-    c.exposure_unknown_share = read("exposure_unknown_share", c.exposure_unknown_share);
-    c.score_line_of_fire = read("score_line_of_fire", c.score_line_of_fire);
-    c.score_band = read("score_band", c.score_band);
-    c.score_aggr = read("score_aggr", c.score_aggr);
-    c.score_aggr_range_m = _max(read("score_aggr_range_m", c.score_aggr_range_m), 1.f);
-    c.score_travel = read("score_travel", c.score_travel);
-    c.score_exposure = read("score_exposure", c.score_exposure);
-    c.at_cover_m = read("at_cover_m", c.at_cover_m);
-    c.no_cover_memory_ms = read("no_cover_memory_ms", c.no_cover_memory_ms);
-    c.hit_in_cover_ms = read("hit_in_cover_ms", c.hit_in_cover_ms);
-    c.pressure_ms = read("pressure_ms", c.pressure_ms);
-    c.worried_supp_min = read("worried_supp_min", c.worried_supp_min);
-    c.reload_near_m = read("reload_near_m", c.reload_near_m);
-    c.fallback_cooldown_ms = read("fallback_cooldown_ms", c.fallback_cooldown_ms);
-    c.fallback_max_ms = read("fallback_max_ms", c.fallback_max_ms);
-    c.return_fire_ms = read("return_fire_ms", c.return_fire_ms);
-    c.return_fire_cooldown_ms = read("return_fire_cooldown_ms", c.return_fire_cooldown_ms);
-    c.fallback_radius_m = read("fallback_radius_m", c.fallback_radius_m);
-    c.fallback_min_gain_m = read("fallback_min_gain_m", c.fallback_min_gain_m);
-    c.fallback_min_move_m = read("fallback_min_move_m", c.fallback_min_move_m);
-    c.peek_hold_ms = read("peek_hold_ms", c.peek_hold_ms);
-    c.peek_avoid_min = read("peek_avoid_min", c.peek_avoid_min);
-    c.peek_reuse_m = read("peek_reuse_m", c.peek_reuse_m);
-    c.danger_cover_ms = read("danger_cover_ms", c.danger_cover_ms);
-    c.danger_cover_m = read("danger_cover_m", c.danger_cover_m);
-
-    c.role_think_ms = read("role_think_ms", c.role_think_ms);
-    c.role_hold_s = read("role_hold_s", c.role_hold_s);
-    c.role_renew_s = read("role_renew_s", c.role_renew_s);
-    c.flank_role_min = read("flank_role_min", c.flank_role_min);
-    c.flank_short_bonus = read("flank_short_bonus", c.flank_short_bonus);
-    c.flank_exo_mult = read("flank_exo_mult", c.flank_exo_mult);
-    c.flank_repeat_s = read("flank_repeat_s", c.flank_repeat_s);
-    c.flank_belief_s = read("flank_belief_s", c.flank_belief_s);
-    c.flank_min_enemy_m = read("flank_min_enemy_m", c.flank_min_enemy_m);
-    c.flank_radius_m = read("flank_radius_m", c.flank_radius_m);
-    c.flank_open_limit_m = read("flank_open_limit_m", c.flank_open_limit_m);
-    c.flank_via_radius_m = read("flank_via_radius_m", c.flank_via_radius_m);
-    constexpr u32 candidates_max = TacticsState::FlankSearch::candidates_max;
-    c.flank_checks = _min(read("flank_checks", c.flank_checks), candidates_max);
-    c.flank_vias = _min(read("flank_vias", c.flank_vias), u32(TacticsState::FlankSearch::via_max));
-    c.flank_agent_checks = std::clamp(read("flank_agent_checks", c.flank_agent_checks), 1u, candidates_max);
-    c.flank_agent_per_update = _max(read("flank_agent_per_update", c.flank_agent_per_update), 1u);
-    c.flank_walks_per_update = _max(read("flank_walks_per_update", c.flank_walks_per_update), 1u);
-    c.flank_step_budget_us = _max(read("flank_step_budget_us", c.flank_step_budget_us), 1.f);
-    c.flank_tile_m = _max(read("flank_tile_m", c.flank_tile_m), 1.f);
-    c.flank_candidates =
-        std::clamp(read("flank_candidates", c.flank_candidates), 1u, u32(TacticsState::flank_tried_max));
-    c.flank_retry_s = read("flank_retry_s", c.flank_retry_s);
-    c.flank_route_s = read("flank_route_s", c.flank_route_s);
-    c.flank_grace_ms = read("flank_grace_ms", c.flank_grace_ms);
-    c.flank_max_ms = read("flank_max_ms", c.flank_max_ms);
     c.flank_classes = read_classes("flank_classes", c.flank_classes);
-    c.flank_angle_deg = read("flank_angle_deg", c.flank_angle_deg);
-    c.supp_role_min = read("supp_role_min", c.supp_role_min);
-    c.supp_mg_bonus = read("supp_mg_bonus", c.supp_mg_bonus);
-    c.supp_order_s = read("supp_order_s", c.supp_order_s);
-    c.cover_fire_msg_s = read("cover_fire_msg_s", c.cover_fire_msg_s);
-    c.mate_scan_ms = read("mate_scan_ms", c.mate_scan_ms);
-    c.mate_moving_speed = read("mate_moving_speed", c.mate_moving_speed);
-    c.suppress_burst_ms = read("suppress_burst_ms", c.suppress_burst_ms);
-    c.suppress_pause_ms = read("suppress_pause_ms", c.suppress_pause_ms);
-    c.suppress_spread_m = read("suppress_spread_m", c.suppress_spread_m);
-    c.order_range_mult = read("order_range_mult", c.order_range_mult);
-    c.order_supp_min = read("order_supp_min", c.order_supp_min);
-    c.bound_min_m = read("bound_min_m", c.bound_min_m);
-    c.reload_push_aggr = read("reload_push_aggr", c.reload_push_aggr);
-
-    c.gren_think_ms = read("gren_think_ms", c.gren_think_ms);
-    c.grenadier_mult = read("grenadier_mult", c.grenadier_mult);
-    c.flush_static_s = read("flush_static_s", c.flush_static_s);
-    c.flush_move_m = read("flush_move_m", c.flush_move_m);
-    c.flush_belief_extra_s = read("flush_belief_extra_s", c.flush_belief_extra_s);
-    c.flush_cover_max = read("flush_cover_max", c.flush_cover_max);
-    c.indoor_cover_max = read("indoor_cover_max", c.indoor_cover_max);
-    c.grenade_min_m = read("grenade_min_m", c.grenade_min_m);
-    c.grenade_max_m = read("grenade_max_m", c.grenade_max_m);
-    c.grenade_warn_m = read("grenade_warn_m", c.grenade_warn_m);
-    c.grenade_danger_m = read("grenade_danger_m", c.grenade_danger_m);
-    c.grenade_danger_ms = read("grenade_danger_ms", c.grenade_danger_ms);
-
-    c.stat_max_dt_ms = read("stat_max_dt_ms", c.stat_max_dt_ms);
-    c.stat_teleport_m = read("stat_teleport_m", c.stat_teleport_m);
+    c.acc_lateral_ref = _max(c.acc_lateral_ref, EPS_L);
+    c.score_aggr_range_m = _max(c.score_aggr_range_m, 1.f);
+    constexpr u32 candidates_max = TacticsState::FlankSearch::candidates_max;
+    c.flank_checks = _min(c.flank_checks, candidates_max);
+    c.flank_vias = _min(c.flank_vias, u32(TacticsState::FlankSearch::via_max));
+    c.flank_agent_checks = std::clamp(c.flank_agent_checks, 1u, candidates_max);
+    c.flank_agent_per_update = _max(c.flank_agent_per_update, 1u);
+    c.flank_walks_per_update = _max(c.flank_walks_per_update, 1u);
+    c.flank_step_budget_us = _max(c.flank_step_budget_us, 1.f);
+    c.flank_tile_m = _max(c.flank_tile_m, 1.f);
+    c.flank_candidates = std::clamp(c.flank_candidates, 1u, u32(TacticsState::flank_tried_max));
     c.loaded = true;
 }
 
@@ -446,11 +494,11 @@ void track_sight(CAI_Stalker& npc, TacticsState& state, const CEntityAlive& enem
         state.last_seen_pos = position;
         state.last_seen_vel.set(0.f, 0.f, 0.f);
     }
-    else if (now >= state.t_sample + 100)
+    else if (now >= state.t_sample + g_fight_habits->speed_every)
     {
         const float dt = float(now - state.t_sample) / 1000.f;
         Fvector velocity = Fvector().sub(position, state.last_seen_pos).div(dt);
-        state.last_seen_vel.lerp(state.last_seen_vel, velocity, .5f);
+        state.last_seen_vel.lerp(state.last_seen_vel, velocity, g_fight_habits->speed_share);
         state.last_seen_pos = position;
         state.t_sample = now;
     }
@@ -813,7 +861,8 @@ void lead(CAI_Stalker& npc, TacticsState& state, const CEntityAlive& enemy)
         const u32 shot = mate.tactics->t_shot;
         const bool engaged = (current && now < plan.suppress_time + ms(c.role_renew_s)) ||
             (shot && now < shot + ms(c.supp_order_window_s));
-        const float score = p.supp + (mate_class == WeaponClass::mg ? c.supp_mg_bonus : 0.f) + (current ? 1.f : 0.f);
+        const float score = p.supp + (mate_class == WeaponClass::mg ? c.supp_mg_bonus : 0.f) +
+            (current ? g_fight_habits->keeps_suppressor : 0.f);
         if (score < c.supp_role_min || (suppressor_engaged && !engaged))
             return;
         if (!suppressor || (engaged && !suppressor_engaged) || score >= best_supp)
@@ -1876,11 +1925,12 @@ bool looks_to_fire(const CAI_Stalker& npc, const CEntityAlive& enemy, const bool
     if (sees || !suppress_point(npc, point))
         point = Know::known_position(npc, enemy);
 
-    constexpr float nearest = 1.f; // metres: he stands on it, any way leads to it
+    const float nearest = g_fight_habits->stands_on;
     const Fvector way = Fvector().sub(point, npc.Position());
     if (way.x * way.x + way.z * way.z < nearest * nearest)
         return true;
-    return angle_difference(-way.getH(), npc.movement().head_orientation().current.yaw) <= PI_DIV_6;
+    return angle_difference(-way.getH(), npc.movement().head_orientation().current.yaw) <=
+        deg2rad(g_fight_habits->looks_within);
 }
 
 bool suppress_point(const CAI_Stalker& npc, Fvector& point)
@@ -1949,7 +1999,7 @@ u32 hold_time_ms(const CAI_Stalker& npc, u32 stock)
     // Trained profiles stay exposed for a shorter time.
     const Range& hold = config().peek_hold_ms;
     const float base = hold.hi + (hold.lo - hold.hi) * clampr(profile(npc).peek, 0.f, 1.f);
-    return u32(iFloor(base * ::Random.randF(.75f, 1.25f)));
+    return u32(iFloor(base * ::Random.randF(g_fight_habits->hold_spread.x, g_fight_habits->hold_spread.y)));
 }
 
 bool peek_stance(CAI_Stalker& npc, bool& crouch)

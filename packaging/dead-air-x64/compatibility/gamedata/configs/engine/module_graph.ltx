@@ -1,0 +1,9 @@
+; Levels of modules in the graph of the game.
+
+; The graph of the simulation over a level of a module. A save names its points: another number makes another graph.
+[engine_module_graph]
+cell = 32                     ; m between points of the graph
+points_most = 240             ; points of a level
+links = 4                     ; ways from a point, to the nearest others
+away = 10000                  ; m the first level of a module lies from the map of the game, on both axes
+away_step = 2000              ; m farther for each level after it

@@ -19,6 +19,7 @@
 #include "xrPhysics/PhysicsCommon.h"
 #include "object/GameObject.h"
 #include "xrCDB/xr_area.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/env/Water.h"
 #include "xrEngine/env/Wind.h"
 #include "xrEngine/Environment.h"
@@ -34,6 +35,7 @@ namespace
 {
 using Kind = SurfaceContact::Kind;
 
+// configs\engine\surface_contacts.ltx
 struct Rules
 {
     float reach; // farther from the eye there is neither sound nor dust, metres
@@ -41,31 +43,53 @@ struct Rules
     float sound;
     float dust;
     float splash;
-    float mark;
+    float mark{flt_max}; // a kind that has none of its own leaves no marks
     // How many a frame may begin.
     u32 sounds;
     u32 dusts;
     u32 marks;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(reach, "reach");
+        in(sound, "sound");
+        in(dust, "dust");
+        in(splash, "splash");
+        in.maybe(mark, "mark");
+        in(sounds, "sounds");
+        in(dusts, "dusts");
+        in(marks, "marks");
+    }
 };
 
-constexpr Rules rules[] = {
-    {200.f, 0.f, 0.f, 0.f, flt_max, 24, 16, 0}, // steps, as far as in Dead Air: creatures hear them too
-    {70.f, 20.f, 60.f, 60.f, 100.f, 12, 12, 4}, // bodies
-    {70.f, 10.f, 15.f, 15.f / 4.f, 30.f, 24, 24, 16}, // things
+struct Contacts
+{
+    float least_power, mark_size, splash_apart, splash_time, big_splash;
+    float step_sound_over, step_dust_over;
+    float loudest, heaviest, quietest_voice;
+    Rules kinds[size_t(Kind::Count)];
+
+    void Read(const Tuning::Section& in)
+    {
+        in(least_power, "least_power");
+        in(mark_size, "mark_size");
+        in(splash_apart, "splash_apart");
+        in(splash_time, "splash_time");
+        in(big_splash, "big_splash");
+        in(step_sound_over, "step_sound_over");
+        in(step_dust_over, "step_dust_over");
+        in(loudest, "loudest");
+        in(heaviest, "heaviest");
+        in(quietest_voice, "quietest_voice", 0.f, 1.f);
+        constexpr pcstr sections[]{"engine_contacts_steps", "engine_contacts_bodies", "engine_contacts_things"};
+        static_assert(std::size(sections) == size_t(Kind::Count));
+        for (size_t kind = 0; kind < std::size(sections); ++kind)
+            kinds[kind].Read(in.beside(sections[kind]));
+    }
 };
-static_assert(std::size(rules) == size_t(Kind::Count));
+const Tuning::Table<Contacts> g_contacts{"engine_contacts"};
 
-constexpr const Rules& rules_of(Kind kind) { return rules[size_t(kind)]; }
-
-// Weaker contacts of a body ask for nothing: it lies there.
-constexpr float least_power = 0.1f;
-
-constexpr float mark_size = 0.09f;
-// Splashes of one place are one splash.
-constexpr float splash_apart = 0.2f;
-constexpr float splash_time = 3.f;
-constexpr float sound_above_step = 0.5f;
-constexpr float dust_above_step = 0.05f;
+const Rules& rules_of(Kind kind) { return g_contacts->kinds[size_t(kind)]; }
 
 Gathering gathering;
 SurfaceContact contacts[Gathering::contacts_max];
@@ -93,13 +117,14 @@ u32 flags_of(u16 material)
 
 bool first_splash(const Fvector& point)
 {
-    const float now = Device.fTimeGlobal;
+    // Splashes of one place are one splash.
+    const float now = Device.fTimeGlobal, apart = g_contacts->splash_apart;
     for (const Splash& splash : splashes)
     {
-        if (now < splash.until && _sqr(splash.point.x - point.x) + _sqr(splash.point.z - point.z) < _sqr(splash_apart))
+        if (now < splash.until && _sqr(splash.point.x - point.x) + _sqr(splash.point.z - point.z) < _sqr(apart))
             return false;
     }
-    splashes[next_splash++ % std::size(splashes)] = {point, now + splash_time};
+    splashes[next_splash++ % std::size(splashes)] = {point, now + g_contacts->splash_time};
     return true;
 }
 
@@ -125,7 +150,7 @@ void play_step(const SurfaceContact& contact, SGameMtlPair& pair)
     last = u8(count > 1 ? (last + 1 + ::Random.randI(int(count) - 1)) % count : 0);
 
     Fvector place = contact.point;
-    place.y += sound_above_step;
+    place.y += g_contacts->step_sound_over;
     float volume = contact.power;
     if (contact.own)
     {
@@ -140,7 +165,7 @@ void play_step(const SurfaceContact& contact, SGameMtlPair& pair)
 SGameMtlPair& underfoot(const SurfaceContact& contact, SGameMtlPair& ground)
 {
     static const u16 snow =
-        GMLib.GetMaterial(GAMEMTL_SNOW) ? GMLib.GetMaterialIdx(GAMEMTL_SNOW) : u16(GAMEMTL_NONE_IDX);
+        GMLib.GetMaterial(GMLib.SnowMaterialName()) ? GMLib.GetMaterialIdx(GMLib.SnowMaterialName()) : u16(GAMEMTL_NONE_IDX);
     if (snow == GAMEMTL_NONE_IDX || flags_of(contact.surface) & SGameMtl::flLiquid ||
         da_snow_depth_over(contact.point) <= 0.f)
     {
@@ -155,9 +180,8 @@ void play_knock(const SurfaceContact& contact, SGameMtlPair& pair)
     PairSounds& sounds = material_sounds.of(pair);
     if (sounds.collisions.empty())
         return;
-    // The power of ten tons at the greatest speed is the loudest.
-    constexpr float loudest = 200.f, heaviest = 10000.f;
-    float volume = contact.power * loudest / (_sqrt(heaviest) * default_l_limit - rules_of(contact.kind).sound);
+    float volume = contact.power * g_contacts->loudest /
+        (_sqrt(g_contacts->heaviest) * g_free_bodies->fastest - rules_of(contact.kind).sound);
     Fvector place = contact.point;
     sounds.next_collision().play_no_feedback(nullptr, 0, 0, &place, &volume);
 }
@@ -167,9 +191,9 @@ void play_own_voice(const SurfaceContact& contact, SGameMtlPair& pair)
     auto* holder = smart_cast<CPhysicsShellHolder*>(Level().Objects.net_Find(contact.object));
     if (!holder || holder->getDestroy() || (!holder->m_pPhysicsShell && !holder->character_physics_support()))
         return;
-    // What throws up dust is heard in full, what is dragged through grass a third of it.
     if (CPHSoundPlayer* voice = holder->ph_sound_player(); voice && !material_sounds.of(pair).collisions.empty())
-        voice->Play(pair, contact.point, clampr(_sqrt(contact.power / rules_of(contact.kind).dust), 0.33f, 1.f));
+        voice->Play(pair, contact.point,
+            clampr(_sqrt(contact.power / rules_of(contact.kind).dust), g_contacts->quietest_voice, 1.f));
 }
 
 // A ring where something meets water, a puddle of the rain or the bottom under a surface, and the splash the pair of
@@ -204,7 +228,10 @@ void make_ring(const SurfaceContact& contact, float distance2)
     pools.Ring(surface,
         water.ring_radius_object_min + (water.ring_radius_object_max - water.ring_radius_object_min) * share);
     if (first_splash(surface))
-        throw_dust((share > 0.5f ? actor.ps_entry_big : actor.ps_entry).c_str(), surface, Fvector{0.f, 1.f, 0.f});
+    {
+        const shared_str& splash = share > g_contacts->big_splash ? actor.ps_entry_big : actor.ps_entry;
+        throw_dust(splash.c_str(), surface, Fvector{0.f, 1.f, 0.f});
+    }
 }
 
 void carry_out(const SurfaceContact& contact, const Answer& wanted, float distance2)
@@ -217,7 +244,7 @@ void carry_out(const SurfaceContact& contact, const Answer& wanted, float distan
     if (wanted.mark && !pair->CollideMarks->empty())
     {
         CObjectSpace& space = Level().ObjectSpace;
-        GEnv.Render->add_StaticWallmark(&*pair->CollideMarks, contact.point, mark_size,
+        GEnv.Render->add_StaticWallmark(&*pair->CollideMarks, contact.point, g_contacts->mark_size,
             space.GetStaticTris() + contact.triangle, space.GetStaticVerts());
     }
     if (wanted.sound)
@@ -228,7 +255,7 @@ void carry_out(const SurfaceContact& contact, const Answer& wanted, float distan
     {
         Fvector point = contact.point;
         if (contact.kind == Kind::Step)
-            point.mad(contact.normal, dust_above_step);
+            point.mad(contact.normal, g_contacts->step_dust_over);
         throw_dust(::Random.pick(pair->CollideParticles).c_str(), point, contact.normal);
     }
 }
@@ -267,6 +294,7 @@ u32 plan(const SurfaceContact* list, u32 count, const Fvector& eye, u32 (*flags)
         return a.distance2 != b.distance2 ? a.distance2 < b.distance2 : a.contact < b.contact;
     });
 
+    const auto& rules = g_contacts->kinds;
     u32 sounds[size_t(Kind::Count)]{}, dusts[size_t(Kind::Count)]{}, marks[size_t(Kind::Count)]{};
     for (u32 i = 0; i < total; ++i)
     {
@@ -326,7 +354,7 @@ Gathering::Taken Gathering::take(SurfaceContact* to)
 void submit(const SurfaceContact& contact)
 {
     const float distance2 = Device.vCameraPosition.distance_to_sqr(contact.point);
-    if ((contact.kind != Kind::Step && contact.power < least_power) ||
+    if ((contact.kind != Kind::Step && contact.power < g_contacts->least_power) ||
         !answer(contact, flags_of(contact.surface), distance2, rings).any())
     {
         return;

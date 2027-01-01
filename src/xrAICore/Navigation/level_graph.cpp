@@ -110,19 +110,18 @@ bool CLevelGraph::xms_level_name(pcstr level_ai_path, string_path& out)
     return out[0] != 0;
 }
 
-// overlay.aiedit: the node whose cell holds (x, z) and whose height is nearest `old y`, within 2 m,
+// overlay.aiedit: the node whose cell holds (x, z) and whose height is nearest `old y`, within edit_height,
 // takes the new height and plane; a closed one loses its links both ways. No node is added,
 // removed or moved in the array: the vertex ids saves keep stay what they were.
 void CLevelGraph::xms_apply_ai_edits(pcstr level_name, const xr_vector<XMS::AiEdit>& edits)
 {
-    constexpr float max_height_gap = 2.f;
     constexpr u32 no_link = NodeCompressed::LINK_MASK;
     CLevelVertex* const nodes = m_nodes->begin();
     u32 moved = 0, closed = 0, skipped = 0;
     for (const XMS::AiEdit& edit : edits)
     {
         u32 best = u32(-1);
-        float best_gap = max_height_gap;
+        float best_gap = LevelGraph::g_node_rules->edit_height;
         for (const u32 id : cell_vertices({edit.x, edit.old_y, edit.z}))
         {
             const float gap = _abs(vertex_position(nodes[id].position()).y - edit.old_y);
@@ -318,6 +317,7 @@ u32 CLevelGraph::VertexInternal(u32 current_node_id, const Fvector& position) co
 
                 float y0 = vertex_plane_y(current_node_id, position.x, position.z);
                 float y1 = vertex_plane_y(_vertex_id, position.x, position.z);
+                const float floor_apart = LevelGraph::g_node_rules->floor_apart;
                 bool over0 = position.y > y0;
                 bool over1 = position.y > y1;
                 float y_dist0 = position.y - y0;
@@ -326,14 +326,14 @@ u32 CLevelGraph::VertexInternal(u32 current_node_id, const Fvector& position) co
                 {
                     if (over1)
                     {
-                        if (y_dist1 - y_dist0 > 1.f)
+                        if (y_dist1 - y_dist0 > floor_apart)
                             ok = false;
                         else
                             ok = true;
                     }
                     else
                     {
-                        if (y_dist0 - y_dist1 > 1.f)
+                        if (y_dist0 - y_dist1 > floor_apart)
                             ok = false;
                         else
                             ok = true;
@@ -426,8 +426,6 @@ u32 CLevelGraph::vertex_id(const Fvector& position) const
     return (best_vertex_id);
 }
 
-static const int max_guess_vertex_count = 4;
-
 u32 CLevelGraph::guess_vertex_id(u32 const& current_vertex_id, Fvector const& position) const
 {
     VERIFY(valid_vertex_id(current_vertex_id));
@@ -447,9 +445,10 @@ u32 CLevelGraph::guess_vertex_id(u32 const& current_vertex_id, Fvector const& po
     float result_distance = nearest(best_point, position, vertex_contour);
     u32 result_vertex_id = current_vertex_id;
 
-    const int start_z = std::max(0, int(z) - max_guess_vertex_count);
-    const int stop_z = std::min(int(max_z()), int(z) + max_guess_vertex_count);
-    for (int i = std::max(0, int(x) - max_guess_vertex_count), n = std::min(int(max_x()), int(x) + max_guess_vertex_count); i <= n; ++i)
+    const int around = LevelGraph::g_node_rules->guess_around;
+    const int start_z = std::max(0, int(z) - around);
+    const int stop_z = std::min(int(max_z()), int(z) + around);
+    for (int i = std::max(0, int(x) - around), n = std::min(int(max_x()), int(x) + around); i <= n; ++i)
     {
         const u32 row = u32(i) * m_row_length, last = row + u32(stop_z);
         for (u32 cell = m_cells.next(row + u32(start_z), last); cell != m_cells.None; cell = m_cells.next(cell + 1, last))
@@ -474,7 +473,7 @@ u32 CLevelGraph::guess_vertex_id(u32 const& current_vertex_id, Fvector const& po
             if (!valid_vertex_id(best_vertex_id))
                 continue;
 
-            if (_abs(best_point.y - position.y) >= 3.f)
+            if (_abs(best_point.y - position.y) >= LevelGraph::g_node_rules->guess_height)
                 continue;
 
             if (result_distance <= best_distance)

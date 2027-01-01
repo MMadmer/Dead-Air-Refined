@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "xrPhysics/PhysicsExternalCommon.h"
 #include "xrPhysics/MathUtils.h"
 #include "Common/world/BodyFrame.h"
@@ -37,8 +39,6 @@ class CPHMovementControl
 {
     collide::rq_results storage;
 
-    static const int path_few_point = 10;
-
 public:
     IGameObject* ParentObject() { return pObject; }
     IElevatorState* ElevatorState();
@@ -56,7 +56,6 @@ public:
     void SetActorRestrictorRadius(ERestrictionType rt, float r);
     void SetRestrictionType(ERestrictionType rt);
     void SetActorMovable(bool v);
-    void SetForcedPhysicsControl(bool v);
     // Where the character is, which way is up for it, what bears it. Upright without a character.
     const BodyFrame& Frame() const;
     // By which means it goes and which way its path says is up there: over a surface it holds on to that.
@@ -76,26 +75,23 @@ public:
     bool PhysicsOnlyMode();
     // input: end_point and time; return velocity and type of jump
     bool b_exect_position;
-    int in_dead_area_count;
+    // How many of the level's borders lie between the level and the player, and from where he goes on: nowhere, until he
+    // has been seen to stand somewhere.
+    int m_borders_crossed{};
+    std::optional<Fvector> m_border_from;
 
 public:
-    enum EEnvironment
-    {
-        peOnGround,
-        peAtWall,
-        peInAir
-    };
     enum CharacterType
     {
         actor,
         ai
     };
-    bool isOutBorder() { return in_dead_area_count > 0; }
-    void setOutBorder() { in_dead_area_count = 1; }
+    bool isOutBorder() const { return m_borders_crossed > 0; }
+    int BordersCrossed() const { return m_borders_crossed; }
+    void SetBordersCrossed(int borders);
 private:
     void CapturedGone(IGameObject* object);
-    void TraceBorder(const Fvector& previous_position);
-    void CheckEnvironment(const Fvector& V);
+    void TraceBorder();
     void UpdateWaterState();
 
     CharacterType eCharacterType;
@@ -104,11 +100,8 @@ private:
     ObjectWatch m_captured; // what goes is let go of first
 
     float m_fGroundDelayFactor;
-    BOOL bIsAffectedByGravity;
     //------------------------------
     IGameObject* pObject;
-    EEnvironment eOldEnvironment;
-    EEnvironment eEnvironment;
     Fbox aabb;
     Fbox boxes[4];
 
@@ -123,7 +116,6 @@ private:
     float fCollisionDamageFactor;
     float fAirControlParam;
 
-    Fvector vVelocity;
     Fvector vPosition;
 
     Fvector vPathPoint;
@@ -136,7 +128,6 @@ private:
 
     float fLastMotionMag;
 
-    float fActualVelocity;
     float fContactSpeed;
     float fLastUpdateTime;
 
@@ -149,12 +140,13 @@ private:
     // downward speed the surface was broken at, held while the feet stay under it.
     float m_fall_water_depth{};
     float m_fall_water_entry{};
+    // How fast the body went up by itself in the last frame: as it broke the surface.
+    float m_last_rise{};
 
 public:
     Fvector vExternalImpulse; // what steers the body this frame
     Fvector vExternalForce;   // what pushes it, over the frame's length
     bool bExernalImpulse;
-    bool bNonInteractiveMode;
     BOOL gcontact_Was; // Приземление
     float gcontact_Power; // Насколько сильно ударились
     float gcontact_HealthLost; // Скоко здоровья потеряли
@@ -168,7 +160,7 @@ public:
 
     void SetPLastMaterialIDX(u16* p);
     // Of what the character does by itself: against the lift, the platform or the vehicle that bears it.
-    const Fvector& GetVelocity() const { return vVelocity; }
+    Fvector GetVelocity() const;
     float SupportTurn() const; // of the same, radians a second, as the heading grows
     const Fvector& GetPathDir() { return _vPathDir; }
     void SetPathDir(const Fvector& v);
@@ -176,18 +168,11 @@ public:
     void GetCharacterVelocity(Fvector& velocity);
     // Of what bears the body: a lift, a platform.
     Fvector SupportVelocity() const;
-    float GetVelocityMagnitude() { return vVelocity.magnitude(); }
-    float GetVelocityActual() { return fActualVelocity; }
-    float GetFlatVelocityActual() const { return Frame().flat(vVelocity).magnitude(); }
-    float GetActVelProj(const Fvector& dir) { return vVelocity.dotproduct(dir); }
-    float GetActVelInGoingDir()
-    {
-        float r = GetActVelProj(GetPathDir());
-        return r > 0.f ? r : 0.f;
-    }
+    float GetVelocityActual() const { return GetVelocity().magnitude(); }
+    float GetFlatVelocityActual() const { return Frame().flat(GetVelocity()).magnitude(); }
     float GetFlatActVelInGoingDir()
     {
-        const float r = Frame().flat(vVelocity).dotproduct(GetPathDir());
+        const float r = Frame().flat(GetVelocity()).dotproduct(GetPathDir());
         return r > EPS_L ? r : 0.f;
     }
     float GetContactSpeed() { return fContactSpeed; }
@@ -196,21 +181,18 @@ public:
     void GroundNormal(Fvector& norm);
     CPHSynchronize* GetSyncItem();
     void SetVelocity(float x, float y, float z) { SetVelocity(Fvector().set(x, y, z)); }
-    void SetVelocity(const Fvector& v)
-    {
-        vVelocity.set(v);
-        SetCharacterVelocity(v);
-    }
+    void SetVelocity(const Fvector& v);
+    // What it is to go with: it is as fast as it gets.
     void SetCharacterVelocity(const Fvector& v);
     void SetPhysicsRefObject(CPhysicsShellHolder* ref_object);
-    void SetNonInteractive(bool v);
     void ActivateBox(u32 id, BOOL Check = false);
     // Where there is room for it, a small way aside included; it stays as it is when there is none.
     bool ActivateBoxDynamic(u32 id);
     // Whether there is.
     bool HasRoomForBox(u32 id) const;
-    EEnvironment Environment() const { return eEnvironment; }
-    EEnvironment OldEnvironment() { return eOldEnvironment; }
+    // What bears it, for those who ask for the ground under its feet: in the air is who has lost it for a while.
+    EEnvironment Environment() const;
+    SupportKind Bearing() const;
     // Metres of water over the feet, 0 when dry or when the level carries no baked field.
     float WaterDepth() const { return m_water_depth; }
     // Of the column of water the body stands in, for whoever asks about the same one: a question where the last one was
@@ -238,6 +220,8 @@ public:
     }
 
     void SetPosition(const Fvector& P);
+    // Puts it there in no step of the physics, which rests until it is asked for again.
+    void LeadTo(const Fvector& P);
     void GetPosition(Fvector& P);
     void InterpolatePosition(Fvector& P);
     bool TryPosition(Fvector& pos);
@@ -285,7 +269,8 @@ public:
     void CorrectPathDir(const Fvector& real_path_dir, const xr_vector<DetailPathManager::STravelPathPoint>& path,
         int index, Fvector& corrected_path_dir);
 
-    void SetApplyGravity(BOOL flag);
+    // `by` is who takes its weight or gives it back.
+    void SetApplyGravity(bool flag, const void* by);
     void GetDeathPosition(Fvector& pos);
     void ApplyImpulse(const Fvector& dir, const float P);
     // Continuous environmental force in NEWTONS (wind on the body), safe to call every frame:

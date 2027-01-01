@@ -10,15 +10,27 @@
 #include "xrEngine/Accessibility.h"
 #include "xrEngine/xr_object_list.h"
 
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\seen_marks.ltx
+struct Looks
+{
+    u32 look_every;
+    void Read(const Tuning::Section& in) { in(look_every, "look_every"); }
+};
+const Tuning::Table<Looks> g_looks{"engine_seen_marks"};
+} // namespace
+
 void SceneMarks::Update()
 {
-    constexpr u32 pause = 200; // milliseconds
     const bool wanted = g_accessibility.marks != 0;
     if (!wanted && !m_marked)
         return;
     if (wanted && m_marked && Device.dwTimeContinual < m_next)
         return;
-    m_next = Device.dwTimeContinual + pause;
+    m_next = Device.dwTimeContinual + g_looks->look_every;
     m_marked = wanted;
 
     const CActor* const player = Actor();

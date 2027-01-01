@@ -4,6 +4,8 @@
 
 #include "Leap.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -11,7 +13,18 @@ namespace Nav
 {
 namespace
 {
-constexpr float shortest_leap = .05f; // s
+// configs\engine\climbing.ltx.
+struct LeapRules
+{
+    float shortest, wall;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(shortest, "shortest", .001f);
+        in(wall, "wall");
+    }
+};
+const Tuning::Table<LeapRules> g_leap_rules{"engine_climb_leaps"};
 } // namespace
 
 Leap::Leap(const SurfacePlace& from, const SurfacePlace& to, const float gravity, const float duration)
@@ -24,7 +37,7 @@ Leap::Leap(const SurfacePlace& from, const SurfacePlace& to, const float gravity
 std::optional<Leap> Leap::least(const SurfacePlace& from, const SurfacePlace& to, const float gravity)
 {
     const Fvector way = Fvector().sub(to.position, from.position);
-    float low = shortest_leap, high = flt_max;
+    float low = g_leap_rules->shortest, high = flt_max;
 
     // Along a normal the body has gone so far in the time, and falls as much of its weight as lies there. `leaves` is 1
     // where the speed at the beginning has to be away from the surface, -1 where the one at the end has to be into it.
@@ -58,7 +71,7 @@ std::optional<Leap> Leap::least(const SurfacePlace& from, const SurfacePlace& to
 Leap Leap::fall(const SurfacePlace& from, const SurfacePlace& to, const float gravity)
 {
     const float deep = std::max(from.position.y - to.position.y, 0.f);
-    return {from, to, gravity, std::max(std::sqrt(2.f * deep / gravity), shortest_leap)};
+    return {from, to, gravity, std::max(std::sqrt(2.f * deep / gravity), g_leap_rules->shortest)};
 }
 
 Fvector Leap::at(const float time) const
@@ -81,7 +94,7 @@ Fvector Leap::up(const float time) const
         if (cosine > 0.f)
             return end;
         // From a wall to the one across it has its feet down half-way; over onto its back it rolls about the way it goes.
-        if (std::abs(begin.y) < .7f)
+        if (std::abs(begin.y) < g_leap_rules->wall)
             across = Fvector().mad(Fvector{0.f, 1.f, 0.f}, begin, -begin.y);
         else
         {

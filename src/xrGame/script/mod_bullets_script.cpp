@@ -138,7 +138,7 @@ luabind::object fire(lua_State* const L, const luabind::object& shot, const pcst
     take_number(shot, by, "spread", asked.spread);
     float count = 0.f;
     take_number(shot, by, "count", count);
-    asked.count = u32(clampr(count, 0.f, float(ScriptShot::most_bullets)));
+    asked.count = u32(clampr(count, 0.f, float(g_script_bullets->bullets_most)));
     if (const luabind::object tracer = shot["tracer"]; luabind::type(tracer) == LUA_TBOOLEAN)
         asked.tracer = luabind::object_cast<bool>(tracer);
 

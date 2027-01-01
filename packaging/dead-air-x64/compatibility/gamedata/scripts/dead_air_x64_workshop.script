@@ -372,10 +372,13 @@ local function repair(cls)
 		self:ShowGain()
 	end
 
-	-- As OnButton_repair counts it: a kit that takes a fault away mends less besides.
+	-- As OnButton_repair counts it: a kit that takes a fault away mends less besides. Its share is read as text: a number of
+	-- the settings has the precision of a float.
 	function cls:ShowGain()
 		local gain = self.add_condition
-		if self.list_box_condition:GetSelectedIndex() ~= -1 then gain = gain * 0.3 end
+		if self.list_box_condition:GetSelectedIndex() ~= -1 then
+			gain = gain * tonumber(system_ini():r_string("engine_repair_scripts", "fault_kit"))
+		end
 		local part = self.list_box_parts and self.list_box_parts:GetSelectedItem()
 		if part then gain = gain + (system_ini():r_float_ex(part.section, "repair_part_bonus") or self.part_bonus) end
 		local ready = self.list_box:GetSelectedItem() ~= nil
@@ -523,7 +526,7 @@ local function stash(cls)
 	function cls:InitControls()
 		open(self, "stash")
 		self:Enable(true)
-		thing(self, "thing"):ShowSection("itm_backpack")
+		thing(self, "thing"):ShowSection(system_ini():r_string("engine_repair_scripts", "stash"))
 		self.back = self.form
 		self.input = part_of(self.xml, "InitEditBox", "form:input", self.form) or nobody
 		-- The keyboard on the screen gives the words back when it closes, and that is not yet the end: not under the name

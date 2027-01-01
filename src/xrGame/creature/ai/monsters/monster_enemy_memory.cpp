@@ -17,6 +17,7 @@
 #include "object/GameObject.h"
 #include "base/object_manager.h"
 #include "level/vision_client.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/ObjectRef.h"
 
 using Perception::Belief;
@@ -26,9 +27,20 @@ extern CActor* g_actor;
 
 namespace
 {
-constexpr float feel_height = 10.f; // what is this much above or below is not felt
-constexpr u32 fresh_hit_ms = 1000;
-constexpr u32 fresh_sound_ms = 2000;
+// configs\engine\beast_senses.ltx
+struct Feeling
+{
+    u32 fresh_hit, fresh_sound; // ms
+    float feel_height;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fresh_hit, "fresh_hit");
+        in(fresh_sound, "fresh_sound");
+        in(feel_height, "feel_height");
+    }
+};
+const Tuning::Table<Feeling> g_feeling{"engine_beast_belief"};
 } // namespace
 
 void CMonsterEnemyMemory::init_external(CBaseMonster* M, u32 lifetime_ms)
@@ -47,7 +59,7 @@ void CMonsterEnemyMemory::update()
     const CVisualMemoryManager& sight = monster->memory().visual();
 
     CMonsterHitMemory& hits = monster->HitMemory;
-    if (hits.is_hit() && now < hits.get_last_hit_time() + fresh_hit_ms)
+    if (hits.is_hit() && now < hits.get_last_hit_time() + g_feeling->fresh_hit)
     {
         const CEntityAlive* enemy = smart_cast<const CEntityAlive*>(hits.get_last_hit_object());
         if (enemy && monster->CCustomMonster::useful(&enemies, enemy) &&
@@ -65,10 +77,12 @@ void CMonsterEnemyMemory::update()
         bool dangerous;
         monster->SoundMemory.GetSound(sound, dangerous);
         const CEntityAlive* enemy =
-            dangerous && now < sound.time + fresh_sound_ms ? smart_cast<const CEntityAlive*>(sound.who.get()) : nullptr;
+            dangerous && now < sound.time + g_feeling->fresh_sound ?
+            smart_cast<const CEntityAlive*>(sound.who.get()) :
+            nullptr;
         const CVisualMemoryManager* const enemy_sight = enemy ? enemy->visual_memory() : nullptr;
         if (enemy_sight && monster->CCustomMonster::useful(&enemies, enemy) &&
-            _abs(own.y - enemy->Position().y) < feel_height &&
+            _abs(own.y - enemy->Position().y) < g_feeling->feel_height &&
             own.distance_to_xz(enemy->Position()) < monster->get_feel_enemy_who_made_sound_max_distance() &&
             enemy_sight->visible_now(monster))
         {
@@ -88,7 +102,7 @@ void CMonsterEnemyMemory::update()
 
     // The player is felt when he looks at the monster from near by.
     if (const CActor* actor = g_actor; actor && own.distance_to_xz(actor->Position()) < feel_distance &&
-        _abs(own.y - actor->Position().y) < feel_height && enemies.is_useful(actor) &&
+        _abs(own.y - actor->Position().y) < g_feeling->feel_height && enemies.is_useful(actor) &&
         actor->memory().visual().visible_now(monster))
     {
         learn(*actor, Source::scent);
@@ -145,5 +159,5 @@ const Belief* CMonsterEnemyMemory::best() const
 Fvector CMonsterEnemyMemory::place(const CEntityAlive& enemy) const
 {
     const Belief* held = monster->knows_place_of(enemy) ? nullptr : belief(enemy.ID());
-    return held ? Perception::place_at(*held, Device.dwTimeGlobal, MonsterBeliefs::foresight_ms) : enemy.Position();
+    return held ? Perception::place_at(*held, Device.dwTimeGlobal, MonsterBeliefs::usual->foresight) : enemy.Position();
 }

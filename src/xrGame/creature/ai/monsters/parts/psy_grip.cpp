@@ -30,14 +30,49 @@
 #include "base/hit_immunity.h"
 #include "item/HandsDirector.h"
 #include "object/Screen.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+constexpr u32 grip_motions = 4;
+
+struct PsyGripRules
+{
+    float nearest;
+    u32 see_duration, rest;
+    std::array<shared_str, grip_motions> motions;
+    float turn_speed, nearer, face, stops_before, narrowest, throws_back, throws_up, beam_under_head, strike_over_feet;
+    shared_str sound_prepare, sound_start, sound_pull, sound_hit_left, sound_hit_right;
+    void Read(const Tuning::Section& in)
+    {
+        in(nearest, "nearest");
+        in(see_duration, "see_duration");
+        in(rest, "rest");
+        in(motions, "motions");
+        in(turn_speed, "turn_speed");
+        in(nearer, "nearer");
+        in(face, "face");
+        in(stops_before, "stops_before");
+        in(narrowest, "narrowest", 1.f, 179.f);
+        in(throws_back, "throws_back");
+        in(throws_up, "throws_up");
+        in(beam_under_head, "beam_under_head");
+        in(strike_over_feet, "strike_over_feet");
+        in(sound_prepare, "sound_prepare");
+        in(sound_start, "sound_start");
+        in(sound_pull, "sound_pull");
+        in(sound_hit_left, "sound_hit_left");
+        in(sound_hit_right, "sound_hit_right");
+    }
+};
+const Tuning::Table<PsyGripRules> g_psy_grip{"engine_psy_grip"};
+} // namespace
 
 class PsyGrip::Control final : public CControl_ComCustom<>
 {
     using inherited = CControl_ComCustom<>;
 
-    static constexpr u32 motion_count = 4;
-
-    MotionID m_motions[motion_count];
+    MotionID m_motions[grip_motions];
     u32 m_motion{};
     bool m_has_motions{};
 
@@ -83,11 +118,9 @@ private:
 
 namespace
 {
-constexpr float turn_speed = 3.f; // rad/s
-
-void create(ref_sound& sound, pcstr section, pcstr line, pcstr otherwise)
+void create(ref_sound& sound, pcstr section, pcstr line, const shared_str& otherwise)
 {
-    sound.create(pSettings->read_if_exists<pcstr>(section, line, otherwise), st_Effect, sg_SourceType);
+    sound.create(pSettings->read_if_exists<pcstr>(section, line, otherwise.c_str()), st_Effect, sg_SourceType);
 }
 
 void play_in_head(ref_sound& sound, float side = 0.f)
@@ -107,19 +140,17 @@ void PsyGrip::Control::load(pcstr section)
     inherited::load(section);
 
     m_damage = pSettings->r_float(section, "tube_damage");
-    m_nearest = pSettings->read_if_exists<float>(section, "tube_condition_min_distance", 10.f);
-    m_sight = pSettings->read_if_exists<u32>(section, "tube_condition_see_duration", 50);
-    m_rest = pSettings->read_if_exists<u32>(section, "tube_condition_min_delay", 10000);
+    m_nearest = pSettings->read_if_exists<float>(section, "tube_condition_min_distance", g_psy_grip->nearest);
+    m_sight = pSettings->read_if_exists<u32>(section, "tube_condition_see_duration", g_psy_grip->see_duration);
+    m_rest = pSettings->read_if_exists<u32>(section, "tube_condition_min_delay", g_psy_grip->rest);
     m_particles = pSettings->r_string(section, "Control_Hit");
     m_strike.create(pSettings->r_string(section, "sound_control_hit"), st_Effect, SOUND_TYPE_WORLD);
 
-#define SOUND_OF_CONTROLLER(name) "monsters" DELIMITER "controller" DELIMITER name
-    create(m_prepare, section, "sound_tube_prepare", SOUND_OF_CONTROLLER("controller_tube_prepare"));
-    create(m_start, section, "sound_tube_start", SOUND_OF_CONTROLLER("controller_first_hit"));
-    create(m_pull, section, "sound_tube_pull", SOUND_OF_CONTROLLER("controller_whoosh"));
-    create(m_hit_left, section, "sound_tube_hit_left", SOUND_OF_CONTROLLER("controller_final_hit_l"));
-    create(m_hit_right, section, "sound_tube_hit_right", SOUND_OF_CONTROLLER("controller_final_hit_r"));
-#undef SOUND_OF_CONTROLLER
+    create(m_prepare, section, "sound_tube_prepare", g_psy_grip->sound_prepare);
+    create(m_start, section, "sound_tube_start", g_psy_grip->sound_start);
+    create(m_pull, section, "sound_tube_pull", g_psy_grip->sound_pull);
+    create(m_hit_left, section, "sound_tube_hit_left", g_psy_grip->sound_hit_left);
+    create(m_hit_right, section, "sound_tube_hit_right", g_psy_grip->sound_hit_right);
 }
 
 void PsyGrip::Control::reinit()
@@ -132,11 +163,9 @@ void PsyGrip::Control::reinit()
 
     IKinematicsAnimated* const model = smart_cast<IKinematicsAnimated*>(m_object->Visual());
     m_has_motions = model;
-    for (u32 i = 0; i < motion_count && m_has_motions; ++i)
+    for (u32 i = 0; i < grip_motions && m_has_motions; ++i)
     {
-        string32 name;
-        xr_sprintf(name, "psy_attack_%u", i);
-        m_motions[i] = model->ID_Cycle_Safe(name);
+        m_motions[i] = model->ID_Cycle_Safe(g_psy_grip->motions[i].c_str());
         m_has_motions = m_motions[i].valid();
     }
 }
@@ -184,7 +213,7 @@ void PsyGrip::Control::on_event(ControlCom::EEventType type, ControlCom::IEventD
     if (type != ControlCom::eventAnimationEnd)
         return;
 
-    if (++m_motion == motion_count)
+    if (++m_motion == grip_motions)
     {
         m_man->deactivate(this);
         return;
@@ -212,27 +241,20 @@ void PsyGrip::Control::turn_to(const CActor& actor)
     SControlDirectionData* const turn = (SControlDirectionData*)m_man->data(this, ControlCom::eControlDir);
     if (!turn)
         return;
-    turn->heading.target_speed = turn_speed;
+    turn->heading.target_speed = g_psy_grip->turn_speed;
     turn->heading.target_angle = m_man->direction().angle_to_target(actor.Position());
 }
 
 bool PsyGrip::Control::may_seize() const
 {
-    static constexpr float nearer = 2.f; // m, he may have come by so much meanwhile
-
     const CActor* const actor = Actor();
     return actor && actor->g_Alive() && m_object->g_Alive() && m_object->EnemyMan.is_enemy(actor) &&
-        m_object->Position().distance_to_xz(actor->Position()) >= m_nearest - nearer &&
+        m_object->Position().distance_to_xz(actor->Position()) >= m_nearest - g_psy_grip->nearer &&
         m_object->EnemyMan.see_enemy_now(actor);
 }
 
 void PsyGrip::Control::seize()
 {
-    static constexpr float face = 1.2f; // m over the feet of the creature
-    static constexpr float stops_before = 4.8f; // m
-    static constexpr float narrowest = 10.f; // degrees of the view
-    static constexpr float throws_back = 530.f; // m/s, of the impulse
-
     if (!may_seize())
     {
         m_man->deactivate(this);
@@ -247,20 +269,21 @@ void PsyGrip::Control::seize()
     CActor& actor = *Actor();
     const float share = actor.conditions().GetHitImmunity(ALife::eHitTypeTelepatic);
     const Fvector from = actor.cam_Active()->pose.position;
-    Fvector to = Fvector().mad(m_object->Position(), m_object->drive().frame().up, face);
+    Fvector to = Fvector().mad(m_object->Position(), m_object->drive().frame().up, g_psy_grip->face);
     Fvector way = Fvector().sub(to, from);
     const float length = way.magnitude();
     way.normalize();
-    to.mad(from, way, 0.01f + share * (length - stops_before));
+    to.mad(from, way, 0.01f + share * (length - g_psy_grip->stops_before));
     actor.Cameras().AddCamEffector(xr_new<CControllerPsyHitCamEffector>(eCEControllerPsyHit, from, to,
-        m_man->animation().motion_time(m_motions[1], m_object->Visual()), g_fov, g_fov - (g_fov - narrowest) * share));
+        m_man->animation().motion_time(m_motions[1], m_object->Visual()), g_fov,
+        g_fov - (g_fov - g_psy_grip->narrowest) * share));
 
     flash();
 
     float heading, pitch;
     way.sub(from, to).normalize().getHP(heading, pitch);
-    way.setHP(heading, pitch + PI_DIV_3);
-    actor.character_physics_support()->movement()->ApplyImpulse(way, actor.GetMass() * throws_back);
+    way.setHP(heading, pitch + deg2rad(g_psy_grip->throws_up));
+    actor.character_physics_support()->movement()->ApplyImpulse(way, actor.GetMass() * g_psy_grip->throws_back);
 
     silence(m_prepare);
     play_in_head(m_start);
@@ -306,11 +329,11 @@ void PsyGrip::Control::flash()
 
     const Fvector from = get_head_position(m_object);
     Fvector to = get_head_position(enemy);
-    to.y -= 0.5f;
+    to.y -= g_psy_grip->beam_under_head;
     m_object->PlayParticles(m_particles, from, Fvector().sub(to, from).normalize());
 
     silence(m_strike);
-    const Fvector over = Fvector().set(enemy->Position()).add(Fvector().set(0.f, 1.5f, 0.f));
+    const Fvector over = Fvector().set(enemy->Position()).add(Fvector().set(0.f, g_psy_grip->strike_over_feet, 0.f));
     m_strike.play_at_pos(enemy, over);
 }
 

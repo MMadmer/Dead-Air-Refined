@@ -18,6 +18,10 @@ namespace Platform
 // What the instance has to be made with for a window to be drawn into. Asked once the window is there.
 [[nodiscard]] std::span<const pcstr> surface_extensions();
 
+// Asked once, before Vulkan's library is loaded. The capture layer of OBS, once installed, loads itself into every program that
+// draws with Vulkan: it is left out while OBS itself is not running, of the instances NVIDIA's libraries make too.
+void leave_idle_capture_out();
+
 // Vulkan's own library, by the name the system has it under.
 [[nodiscard]] pcstr vulkan_library();
 

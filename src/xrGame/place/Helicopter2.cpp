@@ -9,6 +9,7 @@
 
 #include "xrScriptEngine/script_callback_ex.h"
 #include "creature/ai/stalker/ai_stalker.h"
+#include "place/broken_things.h"
 #include "place/CustomZone.h"
 #include "xrPhysics/MathUtils.h"
 
@@ -29,10 +30,29 @@
 #include "base/weapon_def.h"
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
 #include "xrNav/FlightBody.h"
 #include "xrSound/SoundEvent.h"
+
+namespace
+{
+// configs\engine\helicopter.ltx
+struct HelicopterBody
+{
+    float wreck_at, bone_hit, smoke_speed, ground_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(wreck_at, "wreck_at");
+        in(bone_hit, "bone_hit");
+        in(smoke_speed, "smoke_speed");
+        in(ground_within, "ground_within");
+    }
+};
+const Tuning::Table<HelicopterBody> g_helicopter_body{"engine_helicopter_body"};
+} // namespace
 
 bool CHelicopter::isObjectVisible(IGameObject* O)
 {
@@ -83,7 +103,7 @@ void CHelicopter::UpdateHeliParticles()
 
         Fvector last_pos = PositionStack.back().vPosition;
         vel.sub(Position(), last_pos);
-        vel.mul(5.0f);
+        vel.mul(g_helicopter_body->smoke_speed);
 
         m_pParticle->UpdateParent(m_particleXFORM, vel);
     }
@@ -98,7 +118,7 @@ void CHelicopter::ExplodeHelicopter()
         CParticlesObject::Destroy(m_pParticle);
     }
     if (CPHDestroyable::CanDestroy())
-        CPHDestroyable::Destroy(ID(), "physic_destroyable_object");
+        CPHDestroyable::Destroy(ID(), g_broken_things->piece.c_str());
 
     CExplosive::SetInitiator(ID());
     CExplosive::GenExplodeEvent(Position(), Fvector().set(0.f, 1.f, 0.f));
@@ -160,7 +180,7 @@ float CHelicopter::GetRealAltitude()
 
     down_dir.set(0.0f, -1.0f, 0.0f);
 
-    Level().ObjectSpace.RayPick(XFORM().c, down_dir, 1000.0f, collide::rqtStatic, cR, nullptr);
+    Level().ObjectSpace.RayPick(XFORM().c, down_dir, g_helicopter_body->ground_within, collide::rqtStatic, cR, nullptr);
 
     return cR.range;
 }
@@ -168,7 +188,7 @@ float CHelicopter::GetRealAltitude()
 void CHelicopter::Hit(SHit* pHDS)
 {
 
-    if (GetfHealth() < 0.005f)
+    if (GetfHealth() < g_helicopter_body->wreck_at)
         return;
 
     if (state() == CHelicopter::eDead)
@@ -181,7 +201,7 @@ void CHelicopter::Hit(SHit* pHDS)
     if (It != m_hitBones.end() && pHDS->hit_type == ALife::eHitTypeFireWound)
     {
         float curHealth = GetfHealth();
-        curHealth -= pHDS->damage() * It->second * 1000.0f;
+        curHealth -= pHDS->damage() * It->second * g_helicopter_body->bone_hit;
         SetfHealth(curHealth);
     }
     else

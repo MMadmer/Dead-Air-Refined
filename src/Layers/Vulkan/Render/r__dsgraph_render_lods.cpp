@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "FarCards.h"
 #include "FLOD.h"
 #include "xrCommon/xr_array.h"
 
@@ -66,9 +67,9 @@ void R_dsgraph_structure::render_lods(bool _setup_zb, bool _clear)
             float scale = ssaDiff / ssaRange;
             float lodAlpha = clampr(1.f - scale, 0.f, 1.f);
             // The impostor used to hold full alpha down to the discard threshold and vanish
-            // there in one frame. It thins out over the last 4x span of the size measure
+            // there in one frame. It thins out over the last span of the size measure
             // instead, so a far tree leaves the way it arrived - through its alpha test.
-            const float fadeSpan = r_ssaVEG_DISCARD * 3.f;
+            const float fadeSpan = r_ssaVEG_DISCARD * g_far_cards->thins_over;
             if (fadeSpan > EPS_S)
                 lodAlpha *= clampr((P.ssa - r_ssaVEG_DISCARD) / fadeSpan, 0.f, 1.f);
 
@@ -78,14 +79,17 @@ void R_dsgraph_structure::render_lods(bool _setup_zb, bool _clear)
             Ldir.sub(lodV->vis.sphere.P, Device.vCameraPosition);
             const float dist = Ldir.magnitude();
             Ldir.div(_max(dist, EPS_S));
-            shift.mul(Ldir, -.5f * lodV->vis.sphere.R);
+            shift.mul(Ldir, -g_far_cards->nearer * lodV->vis.sphere.R);
 
             // The far plane clips whole trees in one frame, and the weather sets keep the fog
             // saturating only for what stands below the horizon; a crown against the sky went
-            // out like a light. The last 12 % before the plane dissolve the impostor instead.
+            // out like a light. The last way before the plane dissolves the impostor instead.
             const float farPlane = env::frame().weather.far_plane;
             if (farPlane > 1.f)
-                lodAlpha *= clampr((farPlane * 0.97f - dist) / (farPlane * 0.12f), 0.f, 1.f);
+            {
+                lodAlpha *= clampr(
+                    (farPlane * g_far_cards->gone_at - dist) / (farPlane * g_far_cards->dissolves_over), 0.f, 1.f);
+            }
             int iA = iFloor(lodAlpha * 255.f);
             u32 uA = u32(clampr(iA, 0, 255));
 

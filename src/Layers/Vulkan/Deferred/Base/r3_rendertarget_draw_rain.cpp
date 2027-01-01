@@ -1,10 +1,23 @@
 #include "stdafx.h"
 
+#include "xrCore/Tuning.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 
 namespace xray::render
 {
 extern int da_wet_detail();
+
+namespace
+{
+// configs\engine\rain_shelter.ltx
+struct RainShelterGround
+{
+    float lies_on;
+
+    void Read(const Tuning::Section& in) { in(lies_on, "lies_on"); }
+};
+const Tuning::Table<RainShelterGround> g_shelter_ground{"engine_rain_shelter_ground"};
+} // namespace
 
 void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 {
@@ -44,8 +57,8 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         // texture adjustment matrix
         // float			fRange				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_scale:ps_r2_sun_depth_far_scale;
         float fRange = 1;
-        // 0.3 m of the map's kilometre: what lies on the ground does not keep it dry.
-        float fBias = -0.0003f;
+        // What lies on the ground does not keep it dry.
+        float fBias = -g_shelter_ground->lies_on;
         float smapsize = float(RImplementation.o.rain_smapsize);
         float fTexelOffs = (.5f / smapsize);
         float view_dimX = float(RainSetup.X.D[0].maxX - RainSetup.X.D[0].minX) / smapsize;

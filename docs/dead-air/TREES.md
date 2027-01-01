@@ -18,6 +18,9 @@ A species exists in the game only when it has SpeedTree models: thirty species o
 orchards and streets, 105 models (87 grown in the open, 18 in a closed stand), each species with its dead look (`<species>_dead`) and the burnt ones of the stock's
 burnt trees (`_brn`, `_char`). A kind whose species has no model that reads stays stock.
 
+The amounts this document names in lower case stand in `configs\engine\trees.ltx`, in the section of their subject,
+those all plants share in `plants.ltx` beside it, and the bushes' of `SHRUBS.md` in `bushes.ltx`.
+
 The Vulkan renderer draws these trees.
 
 Data: `configs/dead_air_x64_trees.ltx` (written by `tools/trees/make_trees.py`, the generated tables in
@@ -44,7 +47,7 @@ the Red Forest's red needles -, the phenology offset, a young tree's spring lead
 the root now and a frame back, then a tree's trunk push now and a frame back, its height and climbable top, and its
 youth), one table of 128 species rows (the bushes' 0..47, the trees' 48..127: 20 profile and 16 season rows each), one
 latch, one grid walk with the frustum and the occlusion test, and the same passes: the view, the sun cascades, the rain
-map and the shadowed local lights within 40 m of the camera (`kLightReach`). The records are capped at 16384 a frame; a
+map and the shadowed local lights within 40 m of the camera (`lamp_reach` of `configs\engine\plants.ltx`). The records are capped at 16384 a frame; a
 plant past its billboard distance needs none. What sets a bush apart is its data and four rules: its limbs bend by the
 axes of its model's bones (`SHRUBS.md`, "Bends"), it has no collision of its own, its billboard comes at half a
 tree's height on the render, and it is gone under five pixels.
@@ -71,16 +74,16 @@ oversize ones), the trees the rest that `[tree_kinds]` names `TREE` or `YOUNG`:
   a tall clean bole, a narrow crown high up, a trunk a sixtieth to an eightieth of the height, where the solitary tree
   is broad and low and its trunk a twentieth to a thirtieth. A species has models of both (`st_models`, `st_stand`),
   and a tree takes a model of its own growth: the other growth's counts 0.6 farther in height's logarithm
-  (`kOtherGrowth`), so a species without one wears what it has. A tree stands in a grove when trees of 0.55 of its
+  (`other_growth`), so a species without one wears what it has. A tree stands in a grove when trees of 0.55 of its
   height or more stand within 0.75 of its height (4 .. 17 m) in three of the six sides round it or more; a grove's edge
   is in the open. Of the stock trees of 11 m and more that is two thirds in the Red Forest, a quarter to a third at the
   Radar, the Agroprom and the Garbage, one in twenty at the Cordon. The level's log says how many:
   `* [trees] <n> of <m> trees stand in groves`.
 - **Placement**: no two trees of a model look alike. Each stands on its stock tree's root and along its trunk's axis,
-  turned about it any way, one in two mirrored, 0.84 .. 1.1 of the stock tree's height (`kOwnHeight`) but no taller
+  turned about it any way, one in two mirrored, 0.84 .. 1.1 of the stock tree's height (`own_height`) but no taller
   than its species grows (its tallest model and a sixth more), and its crown 0.92 .. 1.1 as wide as that height asks
-  (`kOwnWidth`), all by its place's hash - the same tree in every game. The height is held within 0.6 .. 1.4 of the
-  model's (`kFitScale`).
+  (`own_width`), all by its place's hash - the same tree in every game. The height is held within 0.6 .. 1.4 of the
+  model's (`fit`).
 - **Out of every pass at no cost per frame.** While the trees stand (`r__trees 1`) a replaced tree's FLOD leaves its
   parent hierarchy whole at level load: the views, the cascades, the lights, the rain map and the LOD billboards never
   meet it. Its parts stay loaded: they are the placements, the trees' wind roots (each tree sways on its stock root's
@@ -157,7 +160,8 @@ level's trees may draw are read side by side on the task pool before the draw (`
 for a look, with its measures and its collision, comes out of the store of cooked data (`ASSETS.md`, "Cooked data"), and
 its file is not opened then. What the store lacks is made by the task that read the file (`pack`, `shape`), kept, and
 the model is let go at once: as the file has it it is several times its mesh, and all of them together took five
-gigabytes. A change of the reader, of `make_hull`, `shape` or `pack` raises `kPlantVersion`. A file that cannot be read,
+gigabytes. A change of the reader, of `make_hull`, `shape` or `pack` raises `kPlantVersion`; what of
+`trees.ltx` and `bushes.ltx` they make a mesh by is a part of its recipe (`add_rules`). A file that cannot be read,
 or a model under twenty centimetres tall, is refused with its reason (`! [trees] st9 <name> refused: <reason>`) and is
 no model of its species. Up to eight levels of a file are kept (`kStLevels`).
 
@@ -206,15 +210,15 @@ and then the meshes' sum (`* [trees] st9: M meshes, ... KB of vertices, ... KB o
 ## Drawing
 
 **Levels.** A tree's level is chosen on the CPU every frame by its height on the render (render pixels at the render
-height, the upscaler's input; `mesh_level`): the finest from the preset's `kStPx` on (Minimum 1200, Low 900, Default
-700, High 600, Extreme 520, over `r__trees_lod_scale`), each next from `kStStep` (0.45) of the one before, the last on
+height, the upscaler's input; `mesh_level`): the finest from the preset's `finest_px` on (Minimum 1200, Low 900, Default
+700, High 600, Extreme 520, over `r__trees_lod_scale`), each next from `next_level` (0.45) of the one before, the last on
 to the trees' far distance. Over the last quarter of a level's distances its wood morphs into the next level's (the
 Modeler's own smooth change of detail: the wood's vertices run to their next level's places, a branch's ring closes).
 
 **The foliage, tree by tree.** A tree carries `z` in its item's word (12 bits, `item_word`): the logarithm of its
-height on the render, 0 where it stands two steps of `kStStep` taller than the preset's `kStPx` (`kStZTop`) and rising
+height on the render, 0 where it stands two steps of `next_level` taller than the preset's `finest_px` (`kStZTop`) and rising
 by a tenth at every further step. From it the vertex shader (`da_tree_mesh_leaf_vs.h`) works out how long the model's
-mean leaf is on the render and thins the tree's leaves by that length (`Mesh::leaf_levels`, `kStLeafPx` 11 px):
+mean leaf is on the render and thins the tree's leaves by that length (`Mesh::leaf_levels`, `leaf_px` 11 px):
 
 - while a leaf is 11 px long or longer the tree wears every leaf as the file has it;
 - past that the first leaves by rank stay, each grown about its own middle by `s` (11 px over the leaf's length),
@@ -223,15 +227,32 @@ mean leaf is on the render and thins the tree's leaves by that length (`Mesh::le
   middles instead of popping; a leaf past them is no triangle, told before anything else of it is read.
 
 So at every distance a drawn leaf is a real leaf of the tree on its own place: no cards, no sprays, nothing hanging in
-the air. The preset's column `st_leaves` (Minimum 0.4, Low 0.55, Default 0.7, High 0.85, Extreme 1) is the share of the
+the air. The preset's column `leaves` (Minimum 0.4, Low 0.55, Default 0.7, High 0.85, Extreme 1) is the share of the
 leaves a preset draws at most, each grown by its inverse square root, and the only ones the card holds
 (`keep_leaves`: a mesh lists its leaves by their rank, so the share is its beginning). A change of the preset reads the
 models again and makes their buffers anew between two frames (`refit`); a change of `r__trees_lod_scale` counts the
 levels' leaves again (`mesh_thinning`) and builds nothing.
 
+**The card of a leaf** (1.7.1). Most leaves are the whole square of their texture, and a leaf fills half of it: the rest was
+launched and thrown away. `configs\engine\leaf_cards.ltx` holds for each layer of the leaves' textures the four-cornered
+outline its leaf fits into (0.72 of the square on the mean) and a three-cornered one for a leaf drawn as one triangle,
+written from the textures themselves (`tools/shrubs/textures/leaf_cards.py`, run by `build_arrays.py`). The vertex shader
+puts a flat leaf's corners there (`da_tree_mesh_leaf_vs.h` `tree_mesh_leaf_card`, the flags' 4); a layer without a line, and
+a leaf that the Modeler has bent, keep their own corners.
+
+**The leaves that are seen** (1.7.1; `r3\da_tree_mesh_pick.cs`, `da_veg.cpp` `mesh_pick`, `da_trees.cpp` `plan_picks`, with
+`r__trees_cut`). Beside a tree most of its crown is behind the eye or outside the picture, and a culled leaf costs its four
+vertices all the same. Once a frame, before the view's cut, one dispatch asks each leaf and each flower of the view's runs
+once: worn by its plant at all, inside the view's planes, not behind the vegetation stage's depth pyramid. A group is a
+job of up to 2 048 pieces of one plant. What is seen goes into the run's place in one list as a word - the plant's number
+in the run, 12 bits, and the piece, 20 -, and the run's indirect draws, 16 384 squares each, take their count; the vertex
+shaders read the word instead of the instance (`tree_mesh_picked`). A tree's leaf is tested with the sway its bounding
+sphere allows for, a bush's where its axis has bent it. Runs drawn as single triangles are far and small, and keep the
+plain draw.
+
 **Parts.** A level is drawn in `kStParts` (4) parts by `z`; a part's index count is what its nearest tree wears, so the
 far trees of a level do not run the vertex shader for leaves they drop. A part whose nearest tree's leaf is under
-`kStTriPx` (16 px) long draws each leaf as its one triangle (three vertices instead of four: the foliage's cost is its
+`triangle_px` (16 px) long draws each leaf as its one triangle (three vertices instead of four: a far foliage's cost is its
 vertices), the pixel shader cutting what reaches past the texture's square. The look of a leaf (season, layer, tint)
 is worked out once a triangle, at its lead vertex, because the pixel shader's inputs are `nointerpolation`.
 
@@ -251,33 +272,34 @@ one indirect multi-draw (`RenderIndirect` over its arguments). Inside a group th
 the items of a list near to far in the view (in a sun cascade from the sun's side): the depth test turns away what a
 nearer crown hides before its pixel shader runs.
 
-**Foliage depth-only in a shadow map.** Where a leaf spans fewer than `kDepthTexels` (2.5) of a map's texels
-(`leaf_depth`: a sun cascade's texel, a shadowed light's texel at the plant), its foliage is drawn without a pixel
-shader (`kListDepth`; `da_tree_mesh_leaf_depth.vs`, `da_tree_mesh_leaf_far_depth.vs`): each leaf's card shrunk about
-its middle to the leaf texture's coverage of it, so its area and the light the crown lets through are kept. The
-choice is held per plant and map - a cascade, or one shadowed light, its holds dropped once it has cast no plant for
-`kLampHoldFrames` (600) frames -, the threshold a tenth either side of the last one, so a plant at the edge does not
-switch every frame.
+**Foliage depth-only in a shadow map.** The foliage of a shadow map is drawn without a pixel shader (`kListDepth`;
+`da_tree_mesh_leaf_depth.vs`, `da_tree_mesh_leaf_far_depth.vs`): each leaf's card shrunk about its middle to the leaf
+texture's coverage of it, so its area and the light the crown lets through are kept. In the sun's cascades always (1.7.1):
+the sun's own breadth blurs what the edge of a leaf would add, and with the texture a crown over the player launched 46
+million pixels into the near cascade where it launches 9 now. In a lamp's map, whose shadows are sharp, where a leaf spans
+fewer than `leaf_texels` (2.5) of its texels at the plant (`leaf_depth`); the choice is held per plant and lamp, its hold dropped
+once the lamp has cast no plant for `lamp_hold` (600) frames, the threshold a tenth either side of the last one, so a
+plant at the edge does not switch every frame.
 
 **Passes.** The view draws its level, morphing. Every other pass is unmorphed and draws the first part of the next
 level's foliage after its own (`Mesh::pass_level`: a shadow needs no leaf of its own size). A shadow map draws every
 tree from one level, the map's own and never the distance's (`mesh_caster_level`): sun cascade c level 1 + c, the
 farthest cascade the last, a shadowed local light level 1 at the finest - a caster that changed its level as the eye
 walked flashed its whole shadow. A shadowed local light coarsens that level by the map's texel at the plant: the level
-the view would pick for the plant as tall in the map's texels, its leaves held to `kLampLeafTexels` (1.5) texels where
-the view holds them to `kStLeafPx` pixels, and no finer than the view would pick from the light's place; the map size
-it reads is held until it changes by `kLightSizeHold` (1.25) either way (`da_veg.cpp`). The rain map draws the last
+the view would pick for the plant as tall in the map's texels, its leaves held to `lamp_leaf_texels` (1.5) texels where
+the view holds them to `leaf_px` pixels, and no finer than the view would pick from the light's place; the map size
+it reads is held until it changes by `lamp_size_hold` (1.25) either way (`da_veg.cpp`). The rain map draws the last
 level's foliage alone, for a leafy tree.
 
 ### Where a plant's shadow ends
 
 The shadows of the plants end at one distance in every sun cascade, by the farthest cascade the plants cast into: the way
 of the shadow over the ground passes within three quarters of that cascade's size of the camera, and the plant's own
-radius (270 m and the radius on Extreme). Over the last `kBand` (15 %) of it the shadow fades: whole at the near side of
+radius (270 m and the radius on Extreme). Over the last `fade_band` (15 %) of it the shadow fades: whole at the near side of
 the band, none at the distance itself, so nothing appears farther out than it did and nothing appears at once. The share
 is the plant's (`Population::Caster`), the same in every map: a card keeps that share of its texels, a mesh that share
 of its leaves while its wood grows thin (`da_tree_stamp.ps`, `da_tree_mesh_leaf_vs.h`, `da_tree_mesh_wood_vs.h`). A
-shadowed local light's plants fade the same way before `kLightReach`.
+shadowed local light's plants fade the same way before `lamp_reach`.
 
 Which map takes a plant is asked of the map (`render_sun::reaches`): a shadow falls along the light, so it lies on the
 map's square exactly when the plant does, seen from the sun. The maps are therefore placed first (`render_sun::place`),
@@ -293,13 +315,12 @@ the farthest cascade of the presets from Low up: the texel is 0.16 m on Default 
 
 *The picture.* A template has `DA_STAMP_VIEWS` (16) pictures, 22.5 degrees apart round its trunk, 64 by 128 texels
 each in one 16-bit depth atlas 2048 texels wide (two templates in 128 lines: 96 templates are 25 MB). A picture is
-the mesh the farthest cascade would draw - its last level's wood and foliage, depth-only or cut out by its texture as
-`leaf_depth` has it for the tile's texel, in the look its billboard has -, carried along the sun onto the upright plane
+the mesh the farthest cascade would draw - its last level's wood and foliage, in the look its billboard has -, carried along the sun onto the upright plane
 through the trunk that faces the sun's side. It holds how far before or behind that plane the plant stands, so the card
 gives the map the plant's own depth: a crown shades itself, and nothing behind it is lit through it.
 
 *The bake.* All the pictures stand for one height of the sun. They are baked again as a whole once the sun has climbed
-or sunk by one degree (`kStampTurn`: a shadow's edge moves under a texel), once the season's day has moved by half a day,
+or sunk by one degree (`card_turn`: a shadow's edge moves under a texel), once the season's day has moved by half a day,
 when the preset's share of the leaves moves, and on `r__trees_bb_rebake`. The bake is two draws a template, sixteen
 instances each, about what the farthest cascade spent on the plants every frame before; it runs on the immediate context
 before the cascades' lists do (`da_trees_bake_frame`), so a card never waits for its picture and no mesh stands in for
@@ -316,7 +337,7 @@ nothing at the ground, where the shadow meets the trunk.
 the far cascade 0.267 ms with every mesh and 0.215 with the cards at the eye's height, 0.262 and 0.220 from forty-five
 metres above; all of the sun 2.76 and 2.65 ms. By eye the shadows are the same.
 
-*Who takes it* (`stamp_fits`). A plant whose picture's texel is at most `kStampTexels` (1.5) of the cascade's, which
+*Who takes it* (`stamp_fits`). A plant whose picture's texel is at most `card_texels` (1.5) of the cascade's, which
 leaves out the near and the middle cascades everywhere and the tallest trees on Default; one that wears its template's
 look (a dead bush among live ones keeps its mesh). With the sun over 70 degrees every plant keeps its mesh. The rain map and
 the shadowed local lights draw meshes.
@@ -396,7 +417,7 @@ No billboard atlas ships: the engine draws every far picture of the vegetation i
 - **The stock path's `level_lods`**: a copy of the level's atlas whose vegetation cells are drawn again (below).
 
 **The distance.** `R`, where the billboards begin, is where a 20 m tree stands the preset's `bb_px` render pixels tall
-(Minimum 130, Low 105, Default 90, High 80, Extreme 72; over `r__trees_lod_scale`). Over its last 15 % (`kBand`) the
+(Minimum 130, Low 105, Default 90, High 80, Extreme 72; over `r__trees_lod_scale`). Over its last 15 % (`fade_band`) the
 billboard's alpha rises while the mesh leaves: each leaf by its own hash against the tree's fade, shrinking into its
 anchor (its motion vector exact), the wood under the far bark's dither. Past `R` a tree is the two of its eight views
 nearest the camera's, blended as the stock billboards are, through its own transform - its heading, its size, its
@@ -433,8 +454,8 @@ frame's snow (`SHRUBS.md`, "Snow on the plants") in its place by its share, so n
 **When.** Every cell set at the level's first frame (the level log's `[trees] billboards baked` line), after a device
 reset, and on `r__trees_bb_rebake`. A jump of the season past two days (a save of another day, a time skip,
 `r__season`, the QA pins) takes every stale set once the day stands, within about 6 ms of the GPU a frame
-(`kJumpBudgetMs`), the last bake drawn meanwhile. Otherwise a few views a frame within about 0.3 ms of the GPU
-(`kBudgetMs`, against the cost of a view measured by `r__gpu_log`'s `trees_bake`), whenever its species' season rows
+(`hurry_gpu_time` of `configs\engine\tree_billboards.ltx`), the last bake drawn meanwhile. Otherwise a few views a
+frame within about 0.3 ms of the GPU (`gpu_time` there, against the cost of a view measured by `r__gpu_log`'s `trees_bake`), whenever its species' season rows
 changed and the season's day moved two days since its bake, or the look of all of them moved: the snow, the alpha
 reference, the lod tuning, the billboards' pixels a metre at `R`, the cell's size - each a step once it moved three
 quarters of one past where it stands. Camera cuts, the menu and the other temporal resets keep the bake.
@@ -535,6 +556,11 @@ about 480 MB of GPU buffers (vertices 378 MB, leaf records 43 MB, indices 62 MB)
 level's load. The 105 models are 2.2 GB on disk and 0.74 GB in the
 content bundles, which compress them (`CONTENT_BUNDLES.md`, *Compressed kinds*).
 
+Beside a plant (1.7.1; Jupiter, a July noon, the eye in a bush at 1.2 m and between trees at 3 m, the same settings): the
+foliage's share of the frame went from 6.0 to about 4.3 ms, the frame in the bush from 24.2 to 21.8 ms. Of it, in
+milliseconds: the leaves' G-buffer 1.5 to 1.0 and the flowers' 0.4 to 0.3 by the pick, which costs 0.1 itself, and the
+sun's near cascade 1.5 to 0.9 by the depth-only leaves; the trimmed cards took a tenth of both before that.
+
 A thicker trunk costs nothing to draw: the same wood and leaf budgets stand behind it. Against the set before it (thin
 trunks, 89 models) the same four views of the Cordon take 18.4, 18.1, 17.7 and 16.4 ms where they took 18.5, 18.2, 17.4
 and 16.1, the trees 1.2 .. 1.7 ms of it where they took 1.2 .. 1.5; the level wears 52 meshes instead of 46 and reads them
@@ -577,7 +603,9 @@ sapling][, habitat][, species=<id>|community=<name>][, h=<m>][, cb=<m>][, w=<m>]
 community; `h` the stock model's height, `cb` its crown's base and `w` its span, which pick its
 model), `[tree_trunks]` (`key = x y z r, ...`: the stock trunk's centre line and radius from the root up
 in model space, metres - the line the collision finds the stock trunk's triangles along), `[tree_families]`
-(`signature = key:x0:y0:z0:x1:y1:z1:area, ...`, the box in mm). Edit `tools/trees/make_trees.py`, not the ltx.
+(`signature = key:x0:y0:z0:x1:y1:z1:area, ...`, the box in mm). Edit `tools/trees/make_trees.py`, not the ltx. `min_scale`,
+`young_h0`, `young_h1` and `young_lead` stand in `[engine_trees]` of `configs\engine\trees.ltx`; a module's line in
+`[tree_policy]` goes before them.
 
 <!-- tree data: tools/trees/make_trees.py -->
 ## Data

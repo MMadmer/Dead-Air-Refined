@@ -17,6 +17,7 @@
 #include "xrCore/Platform/System.h"
 #include "xrCore/ProductVersion.h"
 #include "xrCore/Threading/OwnThread.h"
+#include "xrCore/Tuning.h"
 #include "xrXms/xms_catalog.h"
 #include "xrXms/xms_core.h"
 #include "xrNet/Hash.h"
@@ -58,8 +59,14 @@ using ModUpdateService::ModuleStatus;
 using ModUpdateService::State;
 
 constexpr std::string_view ModReleaseHost = "https://github.com";
-// what is fetched of an update that never came to its end is kept this long for another try
-constexpr auto ModFetchedKept = std::chrono::days(14);
+// configs\engine\module_updates.ltx
+struct ModuleUpdates
+{
+    u32 fetched_kept;
+
+    void Read(const Tuning::Section& in) { in(fetched_kept, "fetched_kept", 1, 36500); }
+};
+const Tuning::Table<ModuleUpdates> g_module_updates{"engine_module_updates"};
 // a module whose files were never held against a catalog in this process
 constexpr u64 ModNotHeld = ~0ull;
 
@@ -364,7 +371,7 @@ void mod_sweep_fetched()
 {
     if (XMS::StagedRoot().empty())
         return;
-    const auto oldest = std::filesystem::file_time_type::clock::now() - ModFetchedKept;
+    const auto oldest = std::filesystem::file_time_type::clock::now() - std::chrono::days(g_module_updates->fetched_kept);
     mod_remove_entries(mod_fetched_root(), [&](const std::filesystem::path& path)
     { return mod_last_written(path) < oldest; });
 }

@@ -8,6 +8,7 @@
 #include "xrInterface/Views/Hud/UIHudLook.h"
 #include "xrInterface/Views/Items/UIItemPicture.h"
 #include "xrInterface/Views/Kit/Icons.h"
+#include "xrInterface/Views/Kit/TunedLook.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/Static/UIPadGlyph.h"
@@ -17,29 +18,43 @@ namespace
 {
 using Kind = SUIShapeStyle::Kind;
 
-struct SActSign
+struct TipLook
 {
-    Kind kind;
-    bool crossed; // it is the thing that is missing
+    struct Act
+    {
+        Kind sign{};
+        bool crossed{}; // it is the thing that is missing
+    };
+    std::array<Act, size_t(ui::HudAct::Switch) + 1> acts;
+    Kind crossing{}, drag{}, kill{};
+    float gap, apart, hold_ring, hold_opacity;
+    u32 thing_opacity;
+    shared_str color, refused_color;
+    void Read(const Tuning::Section& in)
+    {
+        constexpr pcstr names[] = {"words", "take", "search", "talk", "door", "locked", "skin", "no_knife", "drive", "sleep",
+            "fire", "switch"};
+        static_assert(std::size(names) == size_t(ui::HudAct::Switch) + 1);
+        xr_vector<shared_str> crossed;
+        in(crossed, "crossed");
+        for (size_t i = 0; i < std::size(names); ++i)
+        {
+            ui::tuned::Sign(in, acts[i].sign, names[i]);
+            acts[i].crossed = std::ranges::any_of(crossed, [name = names[i]](const shared_str& act) { return !xr_strcmp(act, name); });
+        }
+        ui::tuned::Sign(in, crossing, "crossing");
+        ui::tuned::Sign(in, drag, "drag");
+        ui::tuned::Sign(in, kill, "kill");
+        in(gap, "gap");
+        in(apart, "apart");
+        in(hold_ring, "hold_ring");
+        in(hold_opacity, "hold_opacity");
+        in(thing_opacity, "thing_opacity", 0, 255);
+        in(color, "color");
+        in(refused_color, "refused_color");
+    }
 };
-constexpr SActSign act_signs[] = {
-    {Kind::Hand, false},   // None: words tell it
-    {Kind::Hand, false},   // Take
-    {Kind::Search, false}, // Search
-    {Kind::Talk, false},   // Talk
-    {Kind::Door, false},   // Door
-    {Kind::Lock, false},   // Locked
-    {Kind::Paw, false},    // Skin
-    {Kind::Knife, true},   // NoKnife
-    {Kind::Steer, false},  // Drive
-    {Kind::Bed, false},    // Sleep
-    {Kind::Flame, false},  // Fire
-    {Kind::Lamp, false},   // Switch
-};
-static_assert(std::size(act_signs) == size_t(ui::HudAct::Switch) + 1);
-
-// CActor::ActorUse asks the keyboard for it: with the key of use it carries a thing away instead.
-constexpr int tip_carry_key = SDL_SCANCODE_LSHIFT;
+const Tuning::Table<TipLook> g_tip_look{"engine_hud_look_tip"};
 } // namespace
 
 // The keys and the signs, round the middle of the window. As high as the sign.
@@ -50,8 +65,8 @@ public:
     {
         CUIXmlInit::InitWindow(xml, path, 0, this);
         m_key = xml.ReadAttribFlt(path, 0, "key", GetHeight());
-        m_gap = xml.ReadAttribFlt(path, 0, "gap", 10.f);
-        m_apart = xml.ReadAttribFlt(path, 0, "apart", 24.f);
+        m_gap = xml.ReadAttribFlt(path, 0, "gap", g_tip_look->gap);
+        m_apart = xml.ReadAttribFlt(path, 0, "apart", g_tip_look->apart);
         Show(false);
     }
 
@@ -72,10 +87,10 @@ public:
         const bool any = m_tip.text.size() != 0, words = any && m_tip.act == ui::HudAct::None;
         // What is carried away needs the other key as well, or the same one held on a gamepad.
         const bool pad = UIPadGlyph::InUse();
-        const int use = Key(), with = m_tip.drag && !pad ? tip_carry_key : 0;
+        const int use = Key(), with = pad ? 0 : m_tip.drag_key;
 
         float width = Wide(use) + (words ? m_words : any ? sign * kx : 0.f) + KillRoom();
-        if (m_tip.drag)
+        if (m_tip.drag_key)
             width += m_apart + Wide(with) + Wide(use) + sign * kx;
 
         Fvector2 at = GetAbsoluteCenterPos();
@@ -98,25 +113,26 @@ public:
         };
 
         draw_key(use, false);
-        const SActSign& act = act_signs[size_t(m_tip.act)];
-        const u32 plain = ui::hud_look::Color("text"), bad = ui::hud_look::Color("bad");
+        const TipLook& look = *g_tip_look;
+        const TipLook::Act& act = look.acts[size_t(m_tip.act)];
+        const u32 plain = ui::hud_look::Color(look.color.c_str()), bad = ui::hud_look::Color(look.refused_color.c_str());
         if (words)
             at.x += m_words;
         else if (any && act.crossed)
         {
-            draw_sign(act.kind, plain);
+            draw_sign(act.sign, plain);
             at.x -= sign * kx;
-            draw_sign(Kind::Cross, bad);
+            draw_sign(look.crossing, bad);
         }
         else if (any)
-            draw_sign(act.kind, m_tip.refused ? bad : plain);
+            draw_sign(act.sign, m_tip.refused ? bad : plain);
 
-        if (m_tip.drag)
+        if (m_tip.drag_key)
         {
             at.x += m_apart;
             draw_key(with, false);
             draw_key(use, pad);
-            draw_sign(Kind::Drag, plain);
+            draw_sign(look.drag, plain);
         }
 
         if (const int strike = KillKey())
@@ -124,7 +140,7 @@ public:
             if (any)
                 at.x += m_apart;
             draw_key(strike, false);
-            draw_sign(Kind::Kill, plain);
+            draw_sign(look.kill, plain);
         }
     }
 
@@ -161,12 +177,12 @@ private:
         const SUIShapeSkin* const skin = UITheme::Skin("hud_hold");
         if (!skin)
             return;
-        const Frect place = ui::hud_look::Square(centre, m_key * 1.55f);
+        const Frect place = ui::hud_look::Square(centre, m_key * g_tip_look->hold_ring);
         SUIShapeStyle ring = skin->looks[SUIShapeSkin::Normal];
         ring.fraction = 0.f;
         ring.gap = PI_MUL_2;
         const u32 color = ring.fill;
-        ring.fill = ui::hud_look::Faded(color, 0.35f);
+        ring.fill = ui::hud_look::Faded(color, g_tip_look->hold_opacity);
         UIShape::Draw(place, ring);
         if (m_held > 0.f)
         {
@@ -192,7 +208,7 @@ CUIHudTip::CUIHudTip(CUIXml& xml) : CUIWindow("CUIHudTip")
     m_thing = xr_new<CUIItemIcon>("pick_up_item");
     m_thing->SetAutoDelete(true);
     CUIXmlInit::InitStatic(xml, "pick_up_item", 0, m_thing);
-    m_thing->SetTextureColor(color_rgba(255, 255, 255, 192));
+    m_thing->SetTextureColor(color_rgba(255, 255, 255, g_tip_look->thing_opacity));
     AttachChild(m_thing);
 
     if (xml.NavigateToNode("quick_action", 0))
@@ -252,7 +268,7 @@ void CUIHudTip::ShowThing()
     m_thing->Show(thing && ui::hud().told);
     // As large as its place allows, never larger than its own pixels.
     if (thing)
-        m_thing->Show(*thing, false, INV_GRID_HEIGHT);
+        m_thing->Show(*thing, false, ui::icons::g_sheets->cell.y);
 }
 
 void CUIHudTip::Update()

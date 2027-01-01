@@ -9,6 +9,7 @@
 #include "Vehicle.h"
 
 #include "xrCore/FixedVector.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <array>
@@ -27,8 +28,14 @@ RoadPose follow(const RoadPose& from, const Turn& turn);
 
 struct TurnsTaste
 {
-    float backwards{1.6f}; // what a metre of it is worth
-    float change{4.f}; // from forwards to backwards or the other way, in metres
+    float backwards{}; // what a metre of it is worth
+    float change{}; // from forwards to backwards or the other way, in metres
+
+    void Read(const Tuning::Section& in)
+    {
+        in(backwards, "backwards");
+        in(change, "change");
+    }
 };
 float cost_of(const Turns& turns, const TurnsTaste& taste);
 

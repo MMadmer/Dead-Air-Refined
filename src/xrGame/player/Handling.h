@@ -5,7 +5,7 @@
 // (docs/dead-air/MODDING.md, "How the player handles").
 #pragma once
 
-#include "player/FocusScore.h"
+#include "xrCore/Tuning.h"
 
 class CInifile;
 
@@ -16,12 +16,14 @@ struct Handling
     // the vertical and lateral tremor of aiming and shoots measurably tighter (Kelleran, ODU 2018), shooters report
     // groups about half the size - and the loose wrist lets the gun rotate further and come back slower after each shot
     // (high-speed footage: much more rotation, most of it after the bullet is out).
-    float one_hand_dispersion{1.6f};
-    float one_hand_recoil{1.5f};
-    float one_hand_relax{0.75f};
+    float one_hand_dispersion{};
+    float one_hand_recoil{};
+    float one_hand_relax{};
     // Metres to an item he does not point at: from his feet and from the line of his look.
-    float pickup_reach{focus::reach};
-    float pickup_miss{focus::widest_miss};
+    float pickup_reach{};
+    float pickup_miss{};
 
+    // What his section does not say: configs\engine\player_hands.ltx.
+    void Read(const Tuning::Section& in);
     void Load(const CInifile& ini, pcstr section);
 };

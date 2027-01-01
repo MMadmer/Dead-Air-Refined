@@ -9,9 +9,46 @@
 #include "Common/math/BoxSweep.h"
 #include "Common/world/BodyFrame.h"
 #include "player/PlayerMovement.h"
+#include "xrCore/Tuning.h"
 
 #include <array>
 #include <optional>
+
+// configs\engine\parkour.ltx
+struct ObstacleSearchData
+{
+    float half_width;
+    std::array<float, 3> heights; // by Stance
+    float opening, opens_by, head;
+    float level_top, steep_front, across_most, aslant;
+    float same_top, walks_up, deepest;
+    float pale, pale_falls;
+    float stands_on, stands_in, foot, foot_steepest;
+
+    // The level is gathered around the man as far as the boxes of these sizes go (CActor::LookForObstacle).
+    void Read(const Tuning::Section& in)
+    {
+        in(half_width, "half_width", 0.05f, 0.25f);
+        in(heights, "heights", 0.5f, 2.f);
+        in(opening, "opening", 0.2f, 2.f);
+        in(opens_by, "opens_by", 0.f, 1.f);
+        in(head, "head", 0.5f, 2.f);
+        in(level_top, "level_top");
+        in(steep_front, "steep_front");
+        in(across_most, "across_most");
+        in(aslant, "aslant", 0.f);
+        in(same_top, "same_top", 0.f, 0.4f);
+        in(walks_up, "walks_up");
+        in(deepest, "deepest", 0.f);
+        in(pale, "pale");
+        in(pale_falls, "pale_falls");
+        in(stands_on, "stands_on");
+        in(stands_in, "stands_in");
+        in(foot, "foot");
+        in(foot_steepest, "foot_steepest");
+    }
+};
+inline const Tuning::Table<ObstacleSearchData> g_obstacle_search{"engine_parkour_search"};
 
 struct ObstacleFace
 {
@@ -62,14 +99,14 @@ struct Obstacle
 class ObstacleSearch
 {
 public:
-    float reach{1.f}; // metres before the feet
-    float lowest{0.3f};
-    float highest{2.55f};
-    float drop{2.5f}; // the deepest ground behind it, under the feet
-    float deepest{1.2f}; // how far its top is looked at
+    float reach{}; // metres before the feet
+    float lowest{};
+    float highest{};
+    float drop{}; // the deepest ground behind it, under the feet
+    float deepest{g_obstacle_search->deepest}; // how far its top is looked at
     float behind{Obstacle::last_spot}; // and the ground behind it
     // How far from straight on he may go over it, radians.
-    float aslant{deg2rad(35.f)};
+    float aslant{deg2rad(g_obstacle_search->aslant)};
 
     std::optional<Obstacle> Find(const BodyFrame& feet, const ObstacleRoom& room);
     // Something of a height he may step onto is right before him. Far cheaper than to look for it.

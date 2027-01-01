@@ -1,5 +1,7 @@
 #pragma once
 
+#include "xrCore/Tuning.h"
+
 namespace xray::render
 {
 // Base targets
@@ -94,7 +96,7 @@ static constexpr float r2_hud_depth_limit = 0.02f;
 // through s_lmap, the visible deck through s_cloud_map.
 // The baked, level-wide water map (R = surface world Y, G = coverage, B = bed world Y,
 // A = metres to the nearest bank) and the ripple simulation's ping-pong pair (R = height now,
-// G = height one step back), a window of env::WaterFrame::ripple_size metres around the
+// G = height one step back), a window of env::WaterFrame::ripple_window.z metres around the
 // camera. Mapped by da_water_map / da_water_map2 and da_water_rip.
 // Only the ripple is a render target. The field is a CPU bake uploaded once per level as
 // a plain immutable texture (r4_water_field.cpp), so it lives under the same $user$ namespace
@@ -171,11 +173,21 @@ static constexpr auto c_sclouds1 = "s_clouds1";
 
 #define JITTER(a) r2_jitter #a
 
-const float SMAP_near_plane = .1f;
+// configs\engine\lamp_shadows.ltx: the square of a lamp, in texels of its side, and where its shadows begin.
+struct LampShadowMap
+{
+    float near_plane;
+    u32 least, usual, most;
 
-const u32 SMAP_adapt_min = 32;
-const u32 SMAP_adapt_optimal = 768;
-const u32 SMAP_adapt_max = 1536;
+    void Read(const Tuning::Section& in)
+    {
+        in(near_plane, "near", EPS_L);
+        in(least, "least", 16, 2048);
+        in(usual, "usual", 1, 2048);
+        in(most, "most", least, 2048);
+    }
+};
+inline const Tuning::Table<LampShadowMap> g_lamp_shadow_map{"engine_lamp_shadow_map"};
 
 const u32 TEX_material_LdotN = 128; // diffuse, X, almost linear = small res
 const u32 TEX_material_LdotH = 256; // specular, Y
@@ -200,11 +212,25 @@ const u32 TEX_jitter_count = 4;
 #define SE_SUN_MIDDLE       1
 #define SE_SUN_FAR          2
 
+// configs\engine\surface_light.ltx.
+struct SurfaceLight
+{
+    float thing_hemi, thing_sun, gloss_curve;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(thing_hemi, "thing_hemi");
+        in(thing_sun, "thing_sun");
+        in(gloss_curve, "gloss_curve", 0.f);
+    }
+};
+inline const Tuning::Table<SurfaceLight> g_surface_light{"engine_surface_light"};
+
 extern float ps_r2_gloss_factor;
 IC float u_diffuse2s(float x, float y, float z)
 {
     float v = (x + y + z) / 3.f;
-    return ps_r2_gloss_factor * ((v < 1) ? powf(v, 2.f / 3.f) : v);
+    return ps_r2_gloss_factor * ((v < 1) ? powf(v, g_surface_light->gloss_curve) : v);
 }
 
 IC float u_diffuse2s(Fvector3& c)

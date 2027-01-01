@@ -136,7 +136,7 @@ struct CarBody
         }
         body.build(at, false, yaw_degrees);
         body.shell->set_DynamicScales(1.f, 1.f);
-        body.shell->set_DynamicLimits(default_l_limit, default_w_limit * 100.f);
+        body.shell->set_DynamicLimits(g_free_bodies->fastest, g_free_bodies->fastest_turn * 100.f);
     }
 
     Fmatrix place()
@@ -373,7 +373,7 @@ TEST(physics, fast_body_meets_a_thin_wall)
         one_box(bolt, vec(0.02f, 0.02f, 0.05f), 0.2f, mIronBall);
         bolt.build(vec(0.f, 1.5f, 0.f));
         stage.watch(*bolt.shell);
-        bolt.shell->set_DynamicLimits(200.f, default_w_limit);
+        bolt.shell->set_DynamicLimits(200.f, g_free_bodies->fastest_turn);
         bolt.shell->SetAirResistance(0.f, 0.f);
         bolt.shell->SetThrown();
         bolt.throw_at(vec(0.f, 0.f, speed));
@@ -1923,6 +1923,65 @@ TEST(physics, actor_is_put_off_a_ladder)
     CHECK(!walker.character->ElevatorState()->ClimbingState());
     walker.character->SetPosition(vec(0.f, 0.f, 1.5f));
     CHECK(climbs());
+}
+
+// Two hold a box and a man up, and one of them lets go: they fall only after the other has done so as well.
+TEST(physics, weight_is_back_once_nobody_bears_it)
+{
+    Stage stage("borne_by_two", plain());
+    const int first{}, second{};
+    Body box;
+    one_box(box, vec(0.25f, 0.25f, 0.25f), 20.f);
+    box.build(vec(0.f, 3.f, 0.f));
+    Walker man(Walker::ai, vec(4.f, 3.f, 0.f));
+    const auto weigh = [&](bool weighs, const void* by) {
+        box.shell->set_ApplyByGravity(weighs, by);
+        man.character->SetApplyGravity(weighs, by);
+    };
+    const auto half_a_second = [&] {
+        for (int i = 0; i < 30; ++i)
+        {
+            man.ask({});
+            stage.frame();
+        }
+    };
+    weigh(false, &first);
+    weigh(false, &second);
+    weigh(true, &first);
+    half_a_second();
+    CHECK_NEAR(box.position().y, 3.f, 1e-3f);
+    CHECK_NEAR(man.position().y, 3.f, 1e-3f);
+    CHECK(man.character->ForcedPhysicsControl() && !box.shell->get_ApplyByGravity());
+    weigh(true, &second);
+    half_a_second();
+    CHECK(box.position().y < 2.5f && man.position().y < 2.5f, "%.2f, %.2f", box.position().y, man.position().y);
+    CHECK(!man.character->ForcedPhysicsControl() && box.shell->get_ApplyByGravity());
+}
+
+// It is the owner who says whether something leads him: the body goes by itself as soon as nothing does.
+TEST(physics, who_is_led_goes_nowhere)
+{
+    struct Owner final : Body
+    {
+        bool led{true};
+        bool ObjectIsLed() const override { return led; }
+    };
+    Stage stage("led_by_its_owner", plain());
+    Owner owner;
+    Walker man(Walker::ai, vec(0.f, 0.f, 0.f));
+    man.character->SetPhysicsRefObject(&owner);
+    const auto half_a_second = [&] {
+        for (int i = 0; i < 30; ++i)
+        {
+            man.ask(vec(0.f, 0.f, 1.5f));
+            stage.frame();
+        }
+    };
+    half_a_second();
+    CHECK_NEAR(man.position().z, 0.f, 1e-3f);
+    owner.led = false;
+    half_a_second();
+    CHECK(man.position().z > 0.3f, "%.2f", man.position().z);
 }
 
 // The end of a ladder under the sill of an opening he does not fit into upright: he is asked to get lower and gets in.

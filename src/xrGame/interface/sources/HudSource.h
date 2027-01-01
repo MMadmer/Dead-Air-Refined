@@ -24,4 +24,5 @@ namespace measured_dose
 {
 void set(float radiation, pcstr when);
 float value();
+pcstr when();
 } // namespace measured_dose

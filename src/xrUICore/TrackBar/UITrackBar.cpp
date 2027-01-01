@@ -4,22 +4,44 @@
 #include "Cursor/UICursor.h"
 #include "XML/UITextureMaster.h"
 #include "Static/UIShape.h"
+#include "StickStep.h"
 #include "xrEngine/xr_input.h"
 
-constexpr pcstr UI_SLIDER_BAR = "ui_inGame2_opt_slider_bar";
+namespace
+{
+struct SliderLook
+{
+    float step, runner;
+    shared_str scale_picture, runner_picture, old_scale_picture, old_scale_off_picture, old_runner_picture;
 
-constexpr pcstr UI_SLIDER_ENABLED = "ui_slider_e";
-constexpr pcstr UI_SLIDER_DISABLED = "ui_slider_d";
+    void Read(const Tuning::Section& in)
+    {
+        in(step, "step");
+        in(runner, "runner");
+        in(scale_picture, "scale_picture");
+        in(runner_picture, "runner_picture");
+        in(old_scale_picture, "old_scale_picture");
+        in(old_scale_off_picture, "old_scale_off_picture");
+        in(old_runner_picture, "old_runner_picture");
+    }
+};
+const Tuning::Table<SliderLook> g_slider{"engine_slider"};
 
-constexpr pcstr SLIDER_BOX_TEXTURE = "ui_inGame2_opt_slider_box";
-constexpr pcstr SLIDER_BOX_TEXTURE_E = "ui_inGame2_opt_slider_box_e";
-
-constexpr pcstr SLIDER_BUTTON_TEXTURE = "ui_slider_button";
-constexpr pcstr SLIDER_BUTTON_TEXTURE_E = "ui_slider_button_e";
+// The size of a runner is that of its picture as it stands untouched.
+bool runner_size(const shared_str& picture, float& width, float& height)
+{
+    string256 name;
+    strconcat(name, picture.c_str(), "_e");
+    if (!CUITextureMaster::GetTextureWidth(name, width))
+        return false;
+    CUITextureMaster::GetTextureHeight(name, height);
+    return true;
+}
+} // namespace
 
 CUITrackBar::CUITrackBar()
     : m_b_invert(false), m_b_is_float(true), m_b_bound_already_set(false),
-      m_f{.val = 0.f, .max = 1.f, .min = 0.f, .step = 0.01f, .opt_backup_value = 0.f}
+      m_f{.val = 0.f, .max = 1.f, .min = 0.f, .step = g_slider->step, .opt_backup_value = 0.f}
 {
     m_pSlider = xr_new<CUI3tButton>();
     AttachChild(m_pSlider);
@@ -118,7 +140,7 @@ bool CUITrackBar::OnControllerAction(int axis, const ControllerAxisState& state,
 
     if (controller_action == WINDOW_KEY_PRESSED && CursorOverWindow() && IsBinded(kUI_MOVE, axis, EKeyContext::UI))
     {
-        if (std::abs(state.x) > 0.5f && std::abs(state.y) < 0.2f)
+        if (std::abs(state.x) > ui::g_stick_step->along && std::abs(state.y) < ui::g_stick_step->across)
         {
             state.x < 0 ? StepLeft() : StepRight();
             return true;
@@ -132,42 +154,34 @@ void CUITrackBar::InitTrackBar(Fvector2 pos, Fvector2 size)
 {
     InitIB(pos, size);
 
-    // Try to init enabled state with UI_SLIDER_BAR texture
+    // Try to init enabled state with the texture of the scale
     // If it was successful then init disabled state too
-    if (InitState(S_Enabled, UI_SLIDER_BAR, false))
+    if (InitState(S_Enabled, g_slider->scale_picture.c_str(), false))
     {
-        InitState(S_Disabled, UI_SLIDER_BAR);
+        InitState(S_Disabled, g_slider->scale_picture.c_str());
     }
     else // Try to initialize with SOC/CS texture names
     {
-        InitState(S_Enabled, UI_SLIDER_ENABLED, false);
-        InitState(S_Disabled, UI_SLIDER_DISABLED, false);
+        InitState(S_Enabled, g_slider->old_scale_picture.c_str(), false);
+        InitState(S_Disabled, g_slider->old_scale_off_picture.c_str(), false);
     }
 
     float item_width = 0.f;
     float item_height = 0.f;
 
-    // Try to get width, if successful then get height too
-    if (CUITextureMaster::GetTextureWidth(SLIDER_BOX_TEXTURE_E, item_width))
-    {
-        CUITextureMaster::GetTextureHeight(SLIDER_BOX_TEXTURE_E, item_height);
-    }
-    else // Try to get width and height with SOC/CS texture names
-    {
-        CUITextureMaster::GetTextureWidth(SLIDER_BUTTON_TEXTURE_E, item_width);
-        CUITextureMaster::GetTextureHeight(SLIDER_BUTTON_TEXTURE_E, item_height);
-    }
+    if (!runner_size(g_slider->runner_picture, item_width, item_height))
+        runner_size(g_slider->old_runner_picture, item_width, item_height); // SOC/CS texture names
 
     item_width *= UI().get_current_kx();
     m_pSlider->InitButton({ 0.f, 0.f }, { item_width, item_height });
 
-    if (!m_pSlider->InitTexture(SLIDER_BOX_TEXTURE, false))
-       m_pSlider->InitTexture(SLIDER_BUTTON_TEXTURE, false);
+    if (!m_pSlider->InitTexture(g_slider->runner_picture.c_str(), false))
+       m_pSlider->InitTexture(g_slider->old_runner_picture.c_str(), false);
 
-    // A runner drawn by the shader is as high as the scale and half as wide; a picture has a size of its own.
+    // A runner drawn by the shader is as high as the scale; a picture has a size of its own.
     if (m_pSlider->GetShapeSkin())
     {
-        m_pSlider->SetWidth(size.y * 0.5f * UI().get_current_kx());
+        m_pSlider->SetWidth(size.y * g_slider->runner * UI().get_current_kx());
         m_pSlider->SetHeight(size.y);
     }
 

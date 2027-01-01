@@ -19,14 +19,13 @@ using XMS::BoosterRow;
 
 const ModEvents::Event s_begin{"booster_begin"}, s_end{"booster_end"};
 
-static_assert(std::size(ef_boosters_section_names) == eBoostMaxCount);
-
 // Kilograms; all the others are shares, and rates by a game second.
 constexpr float most_weight = 1000.f;
 
 float checked_seconds(const float seconds, const float otherwise)
 {
-    return std::isfinite(seconds) ? std::clamp(seconds, BoosterRow::LeastSeconds, BoosterRow::MostSeconds) : otherwise;
+    const Fvector2& limits = XMS::g_usual_booster->lasts_limits;
+    return std::isfinite(seconds) ? std::clamp(seconds, limits.x, limits.y) : otherwise;
 }
 
 CActorCondition* player() { return g_actor && g_actor->g_Alive() ? &g_actor->conditions() : nullptr; }

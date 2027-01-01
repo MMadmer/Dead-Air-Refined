@@ -1,0 +1,66 @@
+; The beasts of the life of the world: where packs go, where they live and what drives them away.
+
+; A pack of beasts by its own will. What a family is like is said with its name; fear and rare beasts are in
+; [life_beasts] of dead_air_x64_life.ltx.
+[engine_life_packs]
+; Strength and hunger.
+grade_adds = 250              ; thousandths of the strength of a pack for each grade of its sections over the lowest
+starves_after = 3             ; times hungry_after of its family without food
+hungry_reach = 2              ; times as far from its lair as on a full stomach
+starving_reach = 3            ; the same when it starves
+least_reach = 300             ; m: whoever lives closer to his lair flees and moves as if it were this
+farther = 4                   ; times its reach: how far it flees, and how far it moves to another lair
+graze_chance = 250            ; thousandths: a starving hunter finds something no account holds
+roam_chance = 600             ; thousandths: one that is not hungry goes out at its hours
+wider_hungry = 1              ; hours by which hunger widens its hours of the day at either end
+wider_most = 12               ; hours by which its hours of the day grow at either end
+wave_certain = 2000           ; thousandths of the curve of waves at which one surely leads over the ground of people
+
+; Where it goes: each place has a weight, and one is drawn.
+way_thins = 2                 ; a place loses by its distance: reach / (reach + this * distance)
+lair_weight = 1000            ; of a lair
+flight_weight = 400           ; of another place, for one that flees
+roam_weight = 600             ; of another place, for one that walks about
+body_weight = 900             ; of a dead body
+prey_weight = 700             ; of a pack it eats
+people_weight = 500           ; of one man, for a family without a courage of its own
+smells = 2                    ; times its reach: how far it scents a body
+smells_least = 600            ; m
+crowd = 2                     ; people at a place: where there are more no pack goes
+bodies_looked = 256           ; entries of the journal, the newest first, that are looked through for a body
+calmer = 2                    ; times less fear than at home: where one that flees goes
+
+; Its home.
+walls_count = 2               ; times: the strength of people behind the walls of a base
+company_near = 2              ; people at a place: with more of them no pack moves in
+named_lair = 2                ; times the weight of a lair whose file names the family
+lair_near = 1000              ; m: a lair at this distance counts for half of one next door
+overfull_from = 2             ; packs of a family in a region: one of fewer never goes abroad
+abroad_chance = 100           ; thousandths: one of too many looks at all whether it goes
+
+; How long.
+away_hunting = 1, 3           ; hours
+away_roaming = 60, 150        ; minutes
+at_home = 1, 2                ; hours
+settles = 1                   ; hours in the lair it moved to, before it looks about
+hours_begin = 1, 41           ; minutes after the beginning of the next hour it goes out at
+no_hours = 12                 ; hours at home for one that has none
+flees_for = 2, 8              ; hours: as long as its fear lasts, from the least to the most
+flees_more = 60               ; minutes over that at most, this many not reached
+cut_off = 4                   ; hours at home for one that can reach nothing
+lies_down = 4, 6              ; hours, when it cannot even go home
+
+; How packs come to be and what the death of one does.
+[engine_life_births]
+first_hunger = 3              ; halves of hungry_after: the packs of a new world are hungry since any time up to this
+breeds_from = 2               ; an empty region counts as if this part of its room bred: the first come from next door
+at_once = 2                   ; packs of one family born in a day in a region
+asked_again = 12              ; hours from one question about what the terrains admit to the next
+fear_many = 3                 ; beasts: a pack that was larger is frightened by a death for a shorter time
+fear_part = 4                 ; of the usual: one part in so many
+
+; Packs an emission drives from their lairs.
+[engine_life_driven]
+away = 3, 6                   ; hours driven from the lair
+there_part = 2                ; one part in so many of them is spent where it was driven to
+near = 200                    ; m: a place at this distance is chosen half as often as one next door, when no wave goes

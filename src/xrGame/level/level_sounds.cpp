@@ -6,6 +6,25 @@
 #include "object/carried_sounds.h"
 #include "xrXms/xms_level_things.h"
 #include "object/SoundLayers.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\level_music.ltx
+struct LevelMusic
+{
+    u32 asked_again; // ms
+    Fvector left, right; // from the ears
+
+    void Read(const Tuning::Section& in)
+    {
+        in(asked_again, "asked_again");
+        in(left, "left");
+        in(right, "right");
+    }
+};
+const Tuning::Table<LevelMusic> g_level_music{"engine_level_music"};
+} // namespace
 
 //-----------------------------------------------------------------------------
 // static level sounds
@@ -144,8 +163,8 @@ bool SMusicTrack::admitted() const
 void SMusicTrack::Play()
 {
     m_SourceStereo.play_at_pos(nullptr, Fvector().set(0.0f, 0.0f, 0.0f), sm_2D | sm_IgnoreTimeFactor);
-    m_SourceLeft.play_at_pos(nullptr, Fvector().set(-0.5f, 0.f, 0.3f), sm_2D | sm_IgnoreTimeFactor);
-    m_SourceRight.play_at_pos(nullptr, Fvector().set(+0.5f, 0.f, 0.3f), sm_2D | sm_IgnoreTimeFactor);
+    m_SourceLeft.play_at_pos(nullptr, g_level_music->left, sm_2D | sm_IgnoreTimeFactor);
+    m_SourceRight.play_at_pos(nullptr, g_level_music->right, sm_2D | sm_IgnoreTimeFactor);
 
     SetVolume(1.0f);
 }
@@ -293,7 +312,7 @@ void CLevelSoundManager::Update()
             }
             else
             {
-                m_NextTrackTime = engine_time + 10000; // next check after 10 sec
+                m_NextTrackTime = engine_time + g_level_music->asked_again;
             }
         }
 

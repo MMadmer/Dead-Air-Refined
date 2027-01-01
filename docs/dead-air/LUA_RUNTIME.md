@@ -242,9 +242,27 @@ thread's saving is the Lua line.
   player (`rel_<faction>_to_<faction>`) and put back every half a minute is taken over once at the load of an older save and
   erased; `save_actor_relations` and `load_actor_relations` stay callable. `relation_registry.reset()` returns to the relations
   of the config with nothing that has happened since, `first_community_relation(from, to)` is the config's number for two
-  communities, and `forget_people(community)` drops what its people think of others and others of them.
-  `dead_air_x64_relations.reset()` and `reset_faction(name)` return to what a new game begins with
-  (`dead_air_x64_relations.ltx`); the tab "Relations" of the debug menu is made of them.
+  communities, `relation_type(attitude)` is what the engine makes of an attitude (`game_object.friend`, `neutral` or
+  `enemy`), `rank_name(rank)` and `reputation_name(reputation)` are the names of the steps they stand on, and
+  `forget_people(community)` drops what its people think of others and others of them.
+  `dead_air_x64_relations.reset()` and `reset_faction(name)` return to what the game began with, which its save remembers
+  from the end of the first update of the player (a save without it: `dead_air_x64_relations.ltx`); the tab "Relations" of
+  the debug menu is made of them.
+- `game_relations.FRIENDS`, `NEUTRALS` and `ENEMIES` are `goodwill_friend`, `goodwill_neutal` and `goodwill_enemy` of
+  `[game_relations]`, and the words `"friend"`, `"neutral"`, `"enemy"` given to `set_npcs_relation` or
+  `squad:set_squad_relation` mean the same numbers.
+- What a squad is to the player (`get_squad_goodwill_to_actor`, `is_squad_enemy_to_actor`) is what the first of its people
+  alive takes him for; `squad.relationship` is what its people begin with. Its sympathy is `squad.sympathy`, and whoever of
+  it comes online takes it from there; a number a script puts into `db.goodwill.sympathy[id]` goes before it until that
+  person is removed.
+- The simulation board lists a squad at the terrain of its `smart_id` and nowhere else, as soon as the squad sets out
+  (`dead_air_x64_squad_lists`). `SIMBOARD.smarts[id].population` is counted from the list when it is asked: a number written
+  there is not kept.
+- `squad.player_id` follows the people of the squad when a script gives them another faction (`set_character_community`), and
+  is that of its section again when they are back.
+- A squad of `axr_companions.companion_squads` is one of companions with all of its people, online or not:
+  `add_task_companion` and `remove_task_companion` mark those who are away as well, and people of a task take none of the
+  places of `max_actor_squad_size`.
 - `relation_registry.community_relation`, `community_goodwill`, `set_community_relation`, `set_community_goodwill`
   and `change_community_goodwill` asked about a community the game has not (a name a script made from somebody
   else's data, an empty one, `nil`) no longer stop the game: the name is said once in the log, a question is

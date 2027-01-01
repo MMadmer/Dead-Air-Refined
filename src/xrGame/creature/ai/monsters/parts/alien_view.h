@@ -21,7 +21,6 @@ class AlienView final : public CreaturePart
     ECamEffectorType m_camera_id{};
 
     bool m_open{};
-    bool m_crosshair{}; // it was shown
 
 public:
     using CreaturePart::CreaturePart;

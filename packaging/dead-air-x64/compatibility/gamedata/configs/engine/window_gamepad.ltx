@@ -1,0 +1,45 @@
+; The gamepad in the windows.
+
+; The stick and the directional pad step from one thing to the next.
+[engine_window_steps]
+taken = 0.6                   ; of the way of the stick: pushed so far it steps
+let_go = 0.4                  ; of the way of the stick: let back so far it steps no more
+lead = 1.5                    ; times the other way must lead for a held stick to turn there
+repeat_first = 0.45           ; seconds from the first step to the next while it is held
+repeat = 0.13                 ; seconds between the steps after that
+repeat_fast = 0.07            ; seconds between them once there were many
+fast_after = 8                ; steps
+
+; The cursor where a window points freely.
+[engine_window_cursor]
+speed = 720                   ; units of the interface a second, of a stick pushed all the way
+curve = 1.8                   ; power of the push: fine near the middle
+edge = 0.95                   ; of the way of the stick: from here on it gathers speed
+gathers = 1.6                 ; times the speed more with each second at the edge
+gathers_most = 1.2            ; times the speed more at the most
+over_choice = 0.55            ; of the speed, over what can be chosen
+buttons_push = 0.8            ; of the way of the stick, what the directional pad counts for
+touch = 900                   ; units of the interface for the whole width of a touchpad
+
+; The stick that scrolls.
+[engine_window_scrolling]
+idle = 0.06                   ; of the way of the stick, where it does nothing
+across = 2                    ; times farther aside than along, and it is not for scrolling
+speed = 950                   ; units of the interface a second, of a stick pushed all the way
+curve = 1.8                   ; power of the push
+inertia = 0.06                ; seconds it takes to gather speed and to come to rest
+still = 6                     ; units of the interface a second, slower than which it has come to rest
+wheel_turn = 64               ; units of the interface for a turn of the wheel, for a window that knows the wheel alone
+frame_most = 0.05             ; seconds: a longer frame counts for so much
+
+; The keyboard on the screen.
+[engine_window_keyboard]
+repeat_first = 0.4            ; seconds from the press of a button to its first repeat
+repeat = 0.07                 ; seconds between the repeats
+push = 0.5                    ; of the way of the stick that moves to another key
+letters_most = 160            ; at the end of a line are measured for the field that shows it
+
+; A push of the stick to the side changes the value under the focus by one step.
+[engine_stick_steps]
+along = 0.5                   ; of the whole way of the stick: a shorter push is none
+across = 0.2                  ; of the whole way: one that goes further up or down goes to another row

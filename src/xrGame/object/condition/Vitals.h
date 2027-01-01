@@ -7,31 +7,36 @@
 
 #include "xrCommon/xr_map.h"
 #include "base/Wound.h"
+#include "base/boosters.h"
 #include "base/combat/Damage.h"
+#include "xrCore/Tuning.h"
 
+#include <array>
 #include <span>
 
-enum EBoostParams
+// configs\engine\living.ltx
+struct LivingBody
 {
-    eBoostHpRestore = 0,
-    eBoostPowerRestore,
-    eBoostRadiationRestore,
-    eBoostBleedingRestore,
-    eBoostMaxWeight,
-    eBoostRadiationProtection,
-    eBoostTelepaticProtection,
-    eBoostChemicalBurnProtection,
-    eBoostBurnImmunity,
-    eBoostShockImmunity,
-    eBoostRadiationImmunity,
-    eBoostTelepaticImmunity,
-    eBoostChemicalBurnImmunity,
-    eBoostExplImmunity,
-    eBoostStrikeImmunity,
-    eBoostFireWoundImmunity,
-    eBoostWoundImmunity,
-    eBoostMaxCount,
+    float health_least, health_floor, power_max_least;
+    float fed, worn_pace, long_step, limps_below;
+    float morale, accuracy, intelligence, food;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(health_least, "health_least", -flt_max, 0.f);
+        in(health_floor, "health_floor", -flt_max, 0.f);
+        in(power_max_least, "power_max_least", 0.f, 1.f);
+        in(fed, "fed");
+        in(worn_pace, "worn_pace");
+        in(long_step, "long_step", EPS_L);
+        in(limps_below, "limps_below");
+        in(morale, "morale");
+        in(accuracy, "accuracy");
+        in(intelligence, "intelligence");
+        in(food, "food");
+    }
 };
+inline const Tuning::Table<LivingBody> g_living_body{"engine_living"};
 
 // Real seconds left, and what is given meanwhile.
 struct SBooster
@@ -63,7 +68,7 @@ struct SMedicineInfluenceValues
 
 namespace vitals
 {
-// All of them by a game second.
+// All of them by a game second. A body keeps its own; what boosters add is counted from Needs when it is asked for.
 struct Rates
 {
     // Health: restored by itself, lost to an open wound of size 1 and to a full dose of radiation.
@@ -100,7 +105,6 @@ struct State
 
     Pending pending;
     Rates rates;
-    combat::Boosters boosters;
     // One for a bone.
     xr_vector<CWound> wounds;
     // The real time until which nothing takes his health: he has just outlived what had to kill him.
@@ -117,7 +121,7 @@ struct State
 struct Nature
 {
     // A wound smaller than this is closed.
-    float least_wound{0.00001f};
+    float least_wound{};
     // More health than this outlives a blow that had to kill, with the last chance left and spared for these real seconds.
     float outlives_from{};
     float last_chance{};
@@ -139,10 +143,11 @@ struct Needs
 {
     float satiety{1.f};
     float alcohol{};
-    // Power by a game second for one who has eaten; medicines add to it.
+    // Power by a game second for one who has eaten, without what boosters add.
     float satiety_power{};
     Medicines medicines;
     xr_vector<NamedMedicine> named;
+    std::array<float, eBoostMaxCount> by_scripts{}; // of each type, for as long as they please
     xr_vector<shared_str> ended; // those of them whose time is over, until somebody takes note
     SMedicineInfluenceValues taken;
 };
@@ -180,8 +185,11 @@ struct Around
     std::span<const Worn> worn;
 };
 
-// The number a medicine of this type adds to; none: it is the weight he can carry, which is no part of the body.
-[[nodiscard]] float* boosted(State& body, Needs& needs, EBoostParams type);
+// `own` with all that is given of this type now: by medicines, by boosters of modules and by scripts.
+[[nodiscard]] float boosted(const Needs& needs, EBoostParams type, float own = 0.f);
+[[nodiscard]] Rates boosted(const Needs& needs, Rates own);
+// What all of them take off a hit, by HitKind::boosters.
+[[nodiscard]] combat::Boosters boosted_against(const Needs& needs, ALife::EHitType hit);
 
 void take(State& body, const SMedicineInfluenceValues& what, float share, float least_wound, bool harmed);
 void take(State& body, Needs& needs, const SMedicineInfluenceValues& what, float share, float least_wound, bool harmed);
@@ -189,21 +197,17 @@ void take(State& body, Needs& needs, const SMedicineInfluenceValues& what, float
 void take_slowly(Needs& needs, const SMedicineInfluenceValues& what);
 void wear(State& body, Needs& needs, const Nature& nature, const Around& around, float dt);
 void digest(State& body, Needs& needs, const Hunger& hunger, const Around& around, float dt);
-// Returns what the weight he can carry changes by as medicines wear off.
-[[nodiscard]] float wear_off(State& body, Needs& needs, const Around& around, float dt);
+// Boosters whose time is over are gone.
+void wear_off(Needs& needs, const Around& around, float dt);
 
 // A short stretch of time, `dt` game seconds, for any creature.
 void pass(State& body, const Rates& rates, const Nature& nature, const Around& around, float dt);
-// And for the player. Returns what the weight he can carry changes by.
-[[nodiscard]] float pass(
-    State& body, Needs& needs, const Nature& nature, const Hunger& hunger, const Around& around, float dt);
-
-// Game seconds of one step of a long stretch: half a real second of a medicine's clock at the usual pace.
-inline constexpr float step = 5.f;
+// And for the player.
+void pass(State& body, Needs& needs, const Nature& nature, const Hunger& hunger, const Around& around, float dt);
 
 // Time that passed at once - a sleep, a skip by a script - in short steps, until its end or his: each medicine works for as
 // long as it lasts, wounds close as they bleed, and what is worn acts all the way.
-[[nodiscard]] float pass_long(
+void pass_long(
     State& body, Needs& needs, const Nature& nature, const Hunger& hunger, const Around& around, float seconds);
 
 enum class Threat : u8

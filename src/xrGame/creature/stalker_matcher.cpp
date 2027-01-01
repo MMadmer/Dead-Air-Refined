@@ -6,6 +6,7 @@
 #include "creature/stalker_matcher.h"
 
 #include "creature/ai/stalker/ai_stalker.h"
+#include "object/human_bones.h"
 #include "creature/stalker_animation_manager.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
@@ -30,41 +31,59 @@ using pose_search::Table;
 using Set = StalkerMatcher::Set;
 constexpr size_t sets = size_t(Set::Count);
 
-// The clips of a set by their names. A model may have another list: a key <set>_loops, <set>_stands or <set>_scenes of the
-// section [motion_matching].
+// The clips of a set by their names.
 struct Names
 {
-    pcstr set{};
-    pcstr loops{}; // what the body goes by when nothing better is found, the way ahead first
-    pcstr stands{};
-    // How the names of the scenes begin in which people go on both feet, carrying neither a load nor anybody. Which moments of
-    // them are of the set, and whether any are, their feet tell and not their names.
-    pcstr scenes{};
+    xr_vector<shared_str> loops, stands;
+    // Which moments of the scenes are of the set, and whether any are, their feet tell and not their names.
+    xr_vector<shared_str> scenes;
 };
-constexpr std::array<Names, sets> all_names{{
-    {},
-    {"calm_walk", "norm_walk_fwd_1, norm_walk_back_0, norm_walk_ls_0, norm_walk_rs_0", "norm_idle_1",
-        "pri_a15_cokolov_cam3, pri_a15_igrok_cam3, pri_a15_vano_cam3"},
-    {"crouched_run", "cr_run_fwd_0, cr_run_back_0, cr_run_ls_0, cr_run_rs_0", "cr_idle_0", "stn_run, stn_coverture_2"},
-}};
+constexpr std::array<pcstr, sets> set_names{"", "calm_walk", "crouched_run"};
 
-// Seconds of travelling a set is worth a search from.
-constexpr float least_material = 2.f;
+// configs\engine\motion_matching.ltx
+struct MatchingData
+{
+    std::array<Names, sets> names;
+    float least_material;                                                 // seconds
+    u32 search_each, search_soon, not_again, lost_after, feet_lost_after; // ms
+    float leapt_over;                                                     // metres
+    float speed_known_from, speed_known_to;
+    Fvector2 speed_brought; // times
+    float looks_along, looks_along_within; // metres, radians
+
+    void Read(const Tuning::Section& in)
+    {
+        for (size_t set = 1; set < sets; ++set)
+        {
+            const xr_string name = set_names[set];
+            in(names[set].loops, (name + "_loops").c_str());
+            in(names[set].stands, (name + "_stands").c_str());
+            in(names[set].scenes, (name + "_scenes").c_str());
+        }
+        in(least_material, "least_material", EPS);
+        in(search_each, "search_each");
+        in(search_soon, "search_soon");
+        in(not_again, "not_again");
+        in(lost_after, "lost_after");
+        in(feet_lost_after, "feet_lost_after");
+        in(leapt_over, "leapt_over");
+        in(speed_known_from, "speed_known_from", 0.f);
+        in(speed_known_to, "speed_known_to");
+        in(speed_brought, "speed_brought", EPS, type_max<float>);
+        in(looks_along, "looks_along");
+        in(looks_along_within, "looks_along_within");
+        looks_along_within = deg2rad(looks_along_within);
+    }
+};
+const Tuning::Table<MatchingData> g_matching{"engine_motion_matching"};
+
 // Keys of a clip that are read at a time.
 constexpr u32 piece_keys = 32;
-
-// Milliseconds. A search every so often, and sooner when nothing that plays can be gone on with.
-constexpr u32 search_each = 100, search_soon = 50;
-// So long there is no way back to a moment that was shown.
-constexpr u32 not_again = 300;
-// Older whereabouts and feet tell nothing of how the body goes now.
-constexpr u32 lost_after = 300, feet_lost_after = 100;
-constexpr float leapt_over = 1.f; // metres in a frame: the body was put to another place
 
 // Seconds of all threads together a frame may take.
 constexpr float searches_a_frame = 0.001f, readings_a_frame = 0.0005f;
 
-// Seconds: the way ahead is gone over in such steps, as far as pose_search::way_times look.
+// Seconds: the way ahead is gone over in such steps, as far as pose_search::g_way_ahead looks.
 constexpr float step = 0.1f;
 constexpr u32 steps = 10;
 
@@ -189,17 +208,19 @@ Database::Database(IKinematicsAnimated& skeleton)
     for (u16 slot = 0; slot < skeleton.LL_MotionsSlotCount(); ++slot)
         m_motions.push_back(skeleton.LL_MotionsSlot(slot));
 
-    const auto listed = [](const Names& names, const pcstr kind, const pcstr usual)
+    const auto listed = [](const size_t set, const pcstr kind, const xr_vector<shared_str>& usual)
     {
-        const xr_string key = xr_string(names.set) + kind;
+        const xr_string key = xr_string(set_names[set]) + kind;
+        if (!pSettings->line_exist("motion_matching", key.c_str()))
+            return usual;
         xr_vector<shared_str> list;
-        _SequenceToList(list, READ_IF_EXISTS(pSettings, r_string, "motion_matching", key.c_str(), usual));
+        _SequenceToList(list, pSettings->r_string("motion_matching", key.c_str()));
         return list;
     };
 
     for (size_t set = 1; set < sets; ++set)
     {
-        const Names& names = all_names[set];
+        const Names& names = g_matching->names[set];
         Material& material = m_materials->of[set];
         u16 part = BI_NONE;
         const auto take = [&](const MotionID& motion, const Use use)
@@ -225,14 +246,14 @@ Database::Database(IKinematicsAnimated& skeleton)
                     take(motion, i ? other : first);
         };
 
-        take_named(listed(names, "_loops", names.loops), Use::Main, Use::Loop);
+        take_named(listed(set, "_loops", names.loops), Use::Main, Use::Loop);
         if (material.taken.empty() || material.taken.front().use != Use::Main)
         {
             material.taken.clear();
             continue;
         }
-        take_named(listed(names, "_stands", names.stands), Use::Stand, Use::Stand);
-        for (const shared_str& begins : listed(names, "_scenes", names.scenes))
+        take_named(listed(set, "_stands", names.stands), Use::Stand, Use::Stand);
+        for (const shared_str& begins : listed(set, "_scenes", names.scenes))
         {
             for (u16 slot = 0; slot < u16(m_motions.size()); ++slot)
             {
@@ -287,7 +308,7 @@ void Database::lay_out(IKinematicsAnimated& skeleton)
         m_bones.thighs[side] = legs.legs[side].thigh;
         m_bones.feet[side] = legs.legs[side].foot;
     }
-    m_bones.hands = {bones.LL_BoneID("bip01_l_hand"), bones.LL_BoneID("bip01_r_hand")};
+    m_bones.hands = {bones.LL_BoneID(g_human_bones->left_hand), bones.LL_BoneID(g_human_bones->right_hand)};
     if (std::max({m_bones.pelvis, m_bones.thighs[0], m_bones.thighs[1], m_bones.feet[0], m_bones.feet[1]}) >= m_bone_count)
         return;
 
@@ -372,7 +393,7 @@ const Material* Database::clips_of(const Set set) const
     if (!m_materials->made.load(std::memory_order_acquire))
         return nullptr;
     const Material& material = m_materials->of[size_t(set)];
-    return material.seconds >= least_material ? &material : nullptr;
+    return material.seconds >= g_matching->least_material ? &material : nullptr;
 }
 
 // The last third of a second and a little more, no two moments nearer than the tables tell apart.
@@ -556,7 +577,8 @@ void Matches::prepare(Person& person, const u32 now)
         person.begin_anew(request.set);
 
     if (const Been* const last = person.been.newest();
-        last && (now - last->time > lost_after || last->place.distance_to_xz(request.place) > leapt_over))
+        last && (now - last->time > g_matching->lost_after ||
+                    last->place.distance_to_xz(request.place) > g_matching->leapt_over))
     {
         person.been.clear();
     }
@@ -564,7 +586,7 @@ void Matches::prepare(Person& person, const u32 now)
     float most_speed = 0.f;
     for (u32 i = 0; i + 1 < request.ahead.count; ++i)
         most_speed = std::max(most_speed, request.ahead.points[i].most_speed);
-    if (most_speed > 0.1f && most_speed < 10.f)
+    if (most_speed > g_matching->speed_known_from && most_speed < g_matching->speed_known_to)
         person.most_speed = most_speed;
 
     Search search{.person = &person, .skeleton = person.skeleton, .material = material, .going = Table::nobody};
@@ -577,7 +599,7 @@ void Matches::prepare(Person& person, const u32 now)
     const IKinematics& shown = *person.skeleton->dcast_PKinematics();
     const pose_search::Bones& bones = person.database->bones();
     const u32 passed = now - person.feet_seen_at;
-    const float by = passed && passed <= feet_lost_after ? 1000.f / float(passed) : 0.f;
+    const float by = passed && passed <= g_matching->feet_lost_after ? 1000.f / float(passed) : 0.f;
     for (u32 side = 0; side < 2; ++side)
     {
         search.feet[side] = shown.LL_GetTransform(bones.feet[side]).c;
@@ -593,7 +615,7 @@ void Matches::prepare(Person& person, const u32 now)
 
     search.changed = !person.searched || request.serial != person.serial;
     const bool ends = search.going == Table::nobody || material->table.runs_out(search.going);
-    if (!search.changed && now - person.searched_at < (ends ? search_soon : search_each))
+    if (!search.changed && now - person.searched_at < (ends ? g_matching->search_soon : g_matching->search_each))
         return;
     if (!std::exchange(person.waits, true))
         person.waits_since = now;
@@ -622,8 +644,9 @@ void Matches::ask_way(const Person& person, const u32 now, const float scale, Mo
     const bool led = ahead.count > 1;
     const Fvector from = led ? way::place_at(ahead, state.along) : request.place;
     // One that looks where he goes turns with the way; the wanted heading is of this moment only.
-    const bool faces_way = led && std::min(angle_difference(request.wanted_heading, goes_to(state.along)),
-        angle_difference(request.wanted_heading, goes_to(state.along + 1.f))) < PI_DIV_4;
+    const auto off_way = [&](const float along) { return angle_difference(request.wanted_heading, goes_to(along)); };
+    const bool faces_way = led &&
+        std::min(off_way(state.along), off_way(state.along + g_matching->looks_along)) < g_matching->looks_along_within;
     std::array<Ground, steps + 1> places{};
     float turned = 0.f, beyond = 0.f;
     for (u32 i = 1; i <= steps; ++i)
@@ -645,9 +668,9 @@ void Matches::ask_way(const Person& person, const u32 now, const float scale, Mo
         places[i] = seen(gone, turned);
     }
 
-    for (size_t i = 0; i < pose_search::way_times.size(); ++i)
+    for (size_t i = 0; i < pose_search::way_count; ++i)
     {
-        const float when = pose_search::way_times[i];
+        const float when = pose_search::g_way_ahead->times[i];
         if (when > 0.f)
         {
             wanted.way[i] = places[u32(when / step + 0.5f)];
@@ -679,7 +702,9 @@ void Matches::answer(Search& search, const u32 now)
     const Table& table = search.material->table;
 
     // The clips go at a speed of their own and are brought to that of the body when they play: here it is the other way round.
-    const float scale = person.most_speed > 0.f ? clampr(search.material->speed / person.most_speed, 0.6f, 1.6f) : 1.f;
+    const Fvector2& bounds = g_matching->speed_brought;
+    const float scale =
+        person.most_speed > 0.f ? clampr(search.material->speed / person.most_speed, bounds.x, bounds.y) : 1.f;
     Table::Question question{.going = search.going, .changed = search.changed};
     ask_way(person, now, scale, question.wanted);
     const Ground goes = pose_search::step_between(
@@ -699,7 +724,7 @@ void Matches::answer(Search& search, const u32 now)
     std::array<u32, Recent<Played>::most> rows;
     u32 count = 0;
     for (const Played& played : person.played.all())
-        if (now - played.time <= not_again)
+        if (now - played.time <= g_matching->not_again)
             rows[count++] = played.row;
     question.played = {rows.data(), count};
 

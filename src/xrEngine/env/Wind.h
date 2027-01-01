@@ -6,7 +6,8 @@
 // comes from; the service makes it live inside that - lulls, waves, gusts, a wandering heading -, carries the field of
 // gusts that travels over the ground and keeps the local sources: whoever walks through the grass, a blast, a shot's wake,
 // an anomaly's surge.
-// Everything that depends on time runs in steps of 1/60 s from a seed, so a pinned seed gives the same wind everywhere.
+// Everything that depends on time runs in equal steps from a seed, so a pinned seed gives the same wind everywhere. Its
+// numbers are configs\engine\wind.ltx.
 #pragma once
 
 #include "xrCore/xrstring.h"
@@ -24,6 +25,12 @@ class CPerlinNoise1D;
 
 namespace env
 {
+struct WindFrame;
+// What stands before the first wind: the weather's ground and clouds under still air.
+WindFrame StillAir();
+// How high above the ground the air is asked for where nobody says another height, metres.
+float UsualHeight();
+
 // The wind as one frame has it (EnvironmentFrame::wind).
 struct WindFrame
 {
@@ -39,7 +46,7 @@ struct WindFrame
     float gust_event{}; // the discrete gusts under way, 0..1
     float time{}; // the service's clock, seconds
     float seed{-1.f};
-    float roughness{0.03f}; // the ground's roughness length, metres
+    float roughness{1.f}; // the ground's roughness length, metres
     float aloft_ms{}; // speed at the clouds
     bool frozen{};
 
@@ -49,8 +56,8 @@ struct WindFrame
     float tree_phase{};
     // The cloud deck, metres: how far it has drifted, step by step along dir_aloft, its base above the ground, its thickness.
     Fvector2 cloud_ofs{};
-    float cloud_altitude{1500.f};
-    float cloud_thickness{600.f};
+    float cloud_altitude{};
+    float cloud_thickness{};
     // How far the puddles' ripple has travelled downhill (the rain drives it) and downwind, in its noise's units.
     float puddle_run_rain{};
     float puddle_run_wind{};
@@ -91,12 +98,12 @@ struct WindFrame
     Fvector SteadyBreeze(float height_above_ground) const;
     // Velocity of the air at a point, m/s, whatever stands about it: the weather's wind and what the local sources, the
     // walkers and the shots' wakes add to it. What reaches a place under a roof or behind a wall is EnvironmentFrame::AirAt.
-    Fvector At(const Fvector& pos, float height_above_ground = 1.5f) const;
+    Fvector At(const Fvector& pos, float height_above_ground = UsualHeight()) const;
     // The weather's part of it: the heading with the local eddy, the gust over the place, the profile over the height above
     // the ground, the surges. For whoever asks once for a wide space.
-    Fvector BreezeAt(const Fvector& pos, float height_above_ground = 1.5f) const;
+    Fvector BreezeAt(const Fvector& pos, float height_above_ground = UsualHeight()) const;
     // No breeze of this frame is faster at this height, m/s, wherever it is asked for.
-    float StrongestBreeze(float height_above_ground = 1.5f) const;
+    float StrongestBreeze(float height_above_ground = UsualHeight()) const;
     // The local sources' part; sky as WindField::PushAt takes it.
     Fvector StirAt(const Fvector& pos, float sky = -1.f) const;
     Fvector TouchPushAt(const Fvector& pos) const;
@@ -213,7 +220,7 @@ private:
 
     WindFrame m_now;
     WindDrive m_drive;
-    float m_gust{0.5f}; // the weather's gustiness of this frame
+    float m_gust{}; // the weather's gustiness of this frame
     float m_gust_rate{};
     xr_unique_ptr<CPerlinNoise1D> m_gust_noise;
     float m_tick{}; // time the ticks have not taken yet

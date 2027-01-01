@@ -1,0 +1,48 @@
+; The anomalies: what holds for all of them, what each kind of force does, and how they are seen, heard and felt in the air.
+
+[engine_anomalies]
+small_body = 0.6              ; metres, the radius under which a body is a small one (ignore_small and its like)
+most_steps = 6                ; sixtieths of a second made up for in one update: what a longer frame has more is lost
+; What stands here is for the section that is silent: of the anomaly, or of its emitter.
+hit_type = wound              ; hit_type
+glow_spread = 0.25            ; metres the range of a steady light goes up and down by (idle_light_range_delta)
+fire_size = 0.6               ; metres, the bed of an open fire: how fast the flame puffs (idle_light_fire_size)
+wind_rise = 300               ; milliseconds (wind_rise)
+wind_fall = 300               ; the same (wind_fall)
+
+[engine_anomaly_forces]
+strike_aside = 0.5            ; how far aside a body is struck at most, either way, for a way up of 1 at most
+mire_speed = 1                ; m/s, the highest one has in a mire (max_velocity_in_zone)
+dose_every = 100              ; milliseconds, the portions a dose is given in
+dose_most = 3                 ; portions at once: an anomaly that seldom bursts still gives no more
+weightless_lift = 0.1         ; kg * m/s for a sixtieth of a second: a thing without weight is borne up
+
+; The one that draws in, lifts and tears.
+[engine_anomaly_whirl]
+player_core = 0.5             ; of its radius, inside which the blowout strikes the player (actor_blowout_radius_percent)
+lets_go_after = 100000        ; milliseconds it holds a body it has seized in a blowout, unless it bursts earlier
+tears_player_at = 0.1         ; of his health: with more left he is drawn in without harm
+rest_lift = 0.1               ; the strength it lifts things with between the blowouts
+air_seen = 120                ; metres from the eyes within which it turns the air
+air_radius = 1.5              ; of its radius
+air_strength = 2              ; of the wind its blowout has (blowout_wind_power)
+air_strength_bounds = 0.4, 1  ; the least and the most of it
+air_rise = 0.3                ; seconds
+air_fall = 0.2                ; seconds
+
+[engine_anomaly_looks]
+particles_begin = 1.05        ; of the distance particles are drawn to: what lasts is there from here on
+particles_end = 1.15          ; and as far as here
+fire_burns_out = 34           ; seconds the effect of a fire has for the flame to burn out and the wood to steam
+hum_size = 0.5                ; of its radius: a small zone hums whole
+hum_size_most = 5             ; metres, a wide field hums in its middle
+own_light = 0.7               ; of the colour of its light, while the round light beside it burns (use_extra_light)
+flash_fades = 0.15            ; the power of the time left a flash is as bright and as wide as
+surge_radius = 4              ; of its radius, where the wind of the place rises with a blowout
+blast_seen = 80               ; metres from the eyes within which the plants answer a blowout
+blast_radius = 3              ; of its radius
+blast_radius_bounds = 3, 12   ; metres, the least and the most of it
+blast_strength = 2            ; of the wind its blowout has
+blast_strength_bounds = 0.4, 1.15 ; the least and the most of it
+seen_from = 50                ; metres from the eyes within which what it shows is kept up every frame
+fire_seen_from = 150          ; the same of one with a light that flickers as a fire

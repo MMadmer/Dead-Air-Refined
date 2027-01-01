@@ -14,25 +14,27 @@
 --   kinds       register_kind(name, impl), kind_impl(name)
 --   state       mark_dirty(), on_save(), save_now(), get_state(), set_debug(on), debug_enabled()
 --   ordering    everything that moves a token goes through the deferred queue drained each frame;
---               polls run every 250 ms; every kind/action/cond boundary is pcall-protected.
+--               polls run every poll_every ms; every kind/action/cond boundary is pcall-protected.
 --
 -- Extension modules are picked up by name when their script exists (EXTENSIONS, in order):
 --   xms_nq_kinds (core kinds), xms_nq_dialog (§7), xms_nq_task (§9), xms_nq_world (kill/spawn/
 --   squad/npc/relation kinds + held-squad restore). Hooks: register() (before the scan),
 --   on_init() (after state load/activation, every Lua state), on_reload_begin(),
---   on_quest_activate(uid), on_quest_finish(uid, status), on_quest_reset(uid).
+--   on_quest_activate(uid), on_quest_finish(uid, status), on_quest_reset(uid), on_save().
 
 local util = xms_nq_util
 local loader = xms_nq_load
 
 local BLOB_ID = "xms.nq"
 local STATE_VERSION = 1
-local POLL_MS = 250
+local POLL_MS = system_ini():r_u32("engine_quests", "poll_every")
 -- The tick used to be a hidden constant. A trigger may ask to be checked more
 -- often (check_every, down to 0 = every frame), so the pass runs at the fastest
 -- rate anyone actually asked for and each entry still honours its own interval.
 local poll_ms = POLL_MS
-local ERROR_RETRY_MS = 5000
+local ERROR_RETRY_MS = system_ini():r_u32("engine_quests", "retry_after")
+local LONGEST_GAP = system_ini():r_float("engine_quests", "longest_gap")
+local DEBUG_TIP_MS = system_ini():r_u32("engine_quests", "debug_tip")
 local QUEUE_CAP = 20000
 -- The .scov container refuses a chunk above 16 MiB and that failure takes the WHOLE save group
 -- with it, so the runtime keeps its own margin and reports instead of letting the save die.
@@ -99,7 +101,7 @@ local function log_debug(fmt, ...)
 	util.info("%s", msg)
 	pcall(function()
 		if (db and db.actor and news_manager and news_manager.send_tip) then
-			news_manager.send_tip(db.actor, "[nq] " .. msg, nil, nil, 4000)
+			news_manager.send_tip(db.actor, "[nq] " .. msg, nil, nil, DEBUG_TIP_MS)
 		end
 	end)
 end
@@ -190,7 +192,7 @@ end
 local function new_quest_state(q)
 	return {
 		status = "active", hash = q.hash, tokens = {}, vars = util.copy(q.vars), refs = {}, done = {},
-		fired = {}, joins = {}, tasks = {}, objectives = {}, ovis = {}, retg = {}, errors = {}, timers = {},
+		fired = {}, joins = {}, tasks = {}, objectives = {}, ovis = {}, retg = {}, texts = {}, errors = {}, timers = {},
 		trig = {}, jobs = {}, t0 = now_g, r = 0, mod = q.module,
 	}
 end
@@ -246,7 +248,7 @@ local function run_online_jobs()
 end
 
 local function ensure_qs_shape(qs, q)
-	for _, k in ipairs({ "tokens", "vars", "refs", "done", "fired", "joins", "tasks", "objectives", "ovis", "retg", "errors", "timers", "trig", "jobs" }) do
+	for _, k in ipairs({ "tokens", "vars", "refs", "done", "fired", "joins", "tasks", "objectives", "ovis", "retg", "texts", "errors", "timers", "trig", "jobs" }) do
 		if (type(qs[k]) ~= "table") then qs[k] = {} end
 	end
 	if (type(qs.r) ~= "number") then qs.r = 0 end
@@ -331,6 +333,7 @@ end
 
 -- The engine calls it in every save it takes (NQ_RUNTIME.md 11.2): nothing is encoded in between.
 function on_save()
+	if (ready) then ext_call("on_save") end
 	if not (dirty) then return end
 	local ok, e = pcall(save_now)
 	if not (ok) then util.err("the state could not be encoded, the save keeps the last one: %s", tostring(e)) end
@@ -1131,7 +1134,7 @@ end
 local function poll_all()
 	local dt = 0
 	if (last_poll_r > 0) then dt = (now_r - last_poll_r) / 1000 end
-	if (dt < 0 or dt > 60) then dt = 0 end
+	if (dt < 0 or dt > LONGEST_GAP) then dt = 0 end
 	last_poll_r = now_r
 	-- real-time accumulators of active quests and their tokens
 	for uid, qs in pairs(state.quests) do

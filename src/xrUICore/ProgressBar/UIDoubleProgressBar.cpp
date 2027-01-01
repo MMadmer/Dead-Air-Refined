@@ -2,6 +2,22 @@
 #include "UIDoubleProgressBar.h"
 #include "Static/UIShapeStyle.h"
 #include "XML/UIXmlInitBase.h"
+#include "TunedColor.h"
+
+namespace
+{
+struct ComparedBar
+{
+    u32 less, more;
+
+    void Read(const Tuning::Section& in)
+    {
+        ui::tuned::Color(in, less, "less");
+        ui::tuned::Color(in, more, "more");
+    }
+};
+const Tuning::Table<ComparedBar> g_compared{"engine_progress_bar"};
+} // namespace
 
 CUIDoubleProgressBar::CUIDoubleProgressBar() : CUIWindow("CUIDoubleProgressBar")
 {
@@ -14,8 +30,8 @@ void CUIDoubleProgressBar::InitFromXml(CUIXml& xml_doc, LPCSTR path)
     CUIXmlInitBase::InitProgressBar(xml_doc, path, 0, &m_progress_one);
     CUIXmlInitBase::InitProgressBar(xml_doc, path, 0, &m_progress_two);
 
-    u32 less_color = color_rgba(255, 0, 0, 255);
-    u32 more_color = color_rgba(0, 255, 0, 255);
+    u32 less_color = g_compared->less;
+    u32 more_color = g_compared->more;
 
     if (m_progress_one.m_bUseColor)
     {

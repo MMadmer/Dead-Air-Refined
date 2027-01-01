@@ -1,0 +1,13 @@
+; What the HUD keeps of what the game tells it.
+
+[engine_hud_memory]
+news = 32                     ; of the last lines of news
+hits = 8                      ; of the last hits taken
+sounds = 12                   ; of the last sounds that threaten
+same_sound_within = 3         ; metres: a sound of the same kind this near to one that is kept is the same sound
+same_sound_pause = 350        ; milliseconds before the same sound is told of again
+
+; The pictures of the states that scripts show through the pictures of the game: family, name of the state, degree.
+[engine_hud_script_signs]
+family = ui_ingame2_circle_   ; what the name of such a picture begins with
+degrees = _empty, _green, _yellow, _orange, _red ; what it ends with: nothing wrong, then from the lightest to the worst

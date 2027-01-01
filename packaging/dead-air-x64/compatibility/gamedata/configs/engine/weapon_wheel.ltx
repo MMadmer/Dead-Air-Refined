@@ -1,0 +1,47 @@
+; The wheel of weapons and devices. Lengths are units of the interface, 768 to the height of the screen.
+
+; The first six are asked of ui_weapon_wheel.xml first, by the names of its attributes.
+[engine_weapon_wheel]
+outer = 290                   ; the radius of the ring
+inner = 152                   ; the same of its inner edge
+cell = 41                     ; the side of a cell of the bag past which no picture is enlarged
+dead = 0.45                   ; of the way of the stick, before it points
+hold = 0.18                   ; seconds the button is held before the wheel opens
+slowest = 0.25                ; of its own pace the game keeps meanwhile
+
+fade = 0.12                   ; seconds it takes to come and to go
+mouse = 90                    ; units of the way of the mouse that are the whole way of the stick
+rumble = 0.18                 ; of the whole strength of the gamepad when another place is pointed at
+rumble_time = 0.03            ; seconds of that
+held_inside = 8               ; from the steel of the ring to the mark of what is in hand
+hand = 17                     ; the size of the hand beside that mark
+frame_apart = 4               ; from the steel to the frame of what is pointed at
+room_across = 0.85            ; of the width of the ring, the room for the length of a picture
+room_down = 0.575             ; the same for its height
+empty_side = 38.4             ; the size of the sign of an empty place
+sign_color = text             ; a colour of ui_theme.xml: of the sign of a thing that is always drawn by its sign
+absent_color = text_muted     ; of that sign while the thing is not there
+absent = 0.55                 ; the opacity of that sign then
+
+; What is loaded and how many are left.
+rounds_most = 100             ; cartridges of the row at most
+round_pitch = 15.6            ; from one cartridge to the next at most
+round_gap = 0.28              ; of that way, what is between two
+stock_most = 28               ; signs of what is left at most
+stock_side = 20               ; the size of one
+stock_pitch = 1.07            ; of that size, from one to the next
+
+; A place has the text of its name and the sign that stands in it while it is empty, called as in the "kind" of a shape.
+main = st_wheel_main, rifle
+second = st_wheel_second, rifle
+sidearm = st_wheel_sidearm, pistol
+grenade = st_wheel_grenade, grenade
+bolt = st_wheel_bolt, gear
+detector = st_wheel_detector, gauge
+pda = st_wheel_pda, radio
+night_vision = st_wheel_night_vision, goggles
+torch = st_wheel_torch, lamp
+binoculars = st_wheel_binoculars, binocular
+knife = st_wheel_knife, knife
+always = pda, torch           ; the places called by their own name whatever lies there
+drawn = torch                 ; the places that show their sign for the thing itself

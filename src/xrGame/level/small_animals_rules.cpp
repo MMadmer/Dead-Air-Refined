@@ -211,7 +211,7 @@ bool Kind::lives_on(const std::string_view level) const
 
 std::string Kind::effect_text() const
 {
-    constexpr std::string_view voices = "animals.effect"; // where the modules of the voices are
+    const std::string_view voices = g_usual->voices.c_str();
     const std::string_view file = std::string_view(behaviour).substr(0, behaviour.rfind('/'));
     std::string text = std::format("use \"{}\"\n", voices);
     if (file != voices)

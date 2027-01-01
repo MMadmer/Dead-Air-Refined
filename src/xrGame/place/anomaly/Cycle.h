@@ -6,6 +6,7 @@
 // long at any frame rate, and no moment of it is missed by a long frame.
 #pragma once
 
+#include "place/anomaly/Rules.h"
 #include "xrCore/xr_types.h"
 
 #include <algorithm>
@@ -121,12 +122,11 @@ class Steps
 {
 public:
     static constexpr float length = 1000.f / 60.f; // ms
-    static constexpr u32 most = 6; // in one update
 
     void run(u32 dt)
     {
         m_left += float(dt);
-        const u32 made = u32(m_left / length);
+        const u32 made = u32(m_left / length), most = g_rules->most_steps;
         m_left -= float(made) * length;
         m_whole = std::min(made, most);
         m_share = std::min(float(dt) / length, float(most));

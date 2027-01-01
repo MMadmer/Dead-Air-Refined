@@ -1,0 +1,20 @@
+; Subject: the simulated fog of a level's boxes, which the games it was made for kept in profiles of their own
+; (docs/dead-air/EFFECTS.md). What a profile says stands in it; here stands what makes an effect of it. Read by
+; src/xrEffects/Classic/Fog.cpp.
+
+[engine_fog_boxes]
+cells = 200000            ; in a box near the camera, whatever its size
+least_cell = 0.02         ; metres, a cell at least
+cells_of_side = 8, 192    ; the least and the most along one side of a box
+tick = 0.0333             ; seconds of a step
+margin = 0.5              ; of the diagonal of the box, as far out of it the fog is thought to reach
+swirl = 40                ; times ConfinementScale: how strongly the whirls are kept
+absorbs = 0.2             ; the light the fog swallows over the width of a profile's cell
+
+; What a line a profile does not have stands for.
+[engine_fog_boxes_unsaid]
+Decay = 0.994             ; of the fog left after a step of the profile, a sixtieth of a second
+ConfinementScale = 0.06   ; how strongly the whirls are kept
+Hemi = 0.2                ; how light the fog is, -1 to 1
+Radius = 0.15             ; of a source: the larger, the narrower it is
+DraughtPeriod = 1         ; seconds of a draught that sways

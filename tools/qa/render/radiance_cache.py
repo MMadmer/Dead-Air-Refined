@@ -19,7 +19,7 @@ import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 HEADER = (ROOT / "packaging/dead-air-x64/compatibility/gamedata/shaders/r3/rt/rt_cache.hlsli").read_text(encoding="utf-8")
-PASSES = (ROOT / "src/Layers/Vulkan/Deferred/da_rt_passes.cpp").read_text(encoding="utf-8")
+TUNING = (ROOT / "packaging/dead-air-x64/compatibility/gamedata/configs/engine/ray_tracing.ltx").read_text(encoding="ascii")
 
 
 def constant(name):
@@ -32,7 +32,7 @@ SETTLED = constant("RT_CACHE_SETTLED")
 SAMPLES = constant("RT_CACHE_SAMPLES")
 UNIT = constant("RT_CACHE_UNIT")
 LIGHT_MAX = constant("RT_CACHE_LIGHT_MAX")
-BLEND, LIFE = (float(v) for v in re.search(r"kCacheBlend = ([\d.]+)f, kCacheLife = ([\d.]+)f", PASSES).groups())
+BLEND, LIFE = (float(re.search(rf"^{key} = ([\d.]+)", TUNING, re.MULTILINE).group(1)) for key in ("cache_fresh", "cache_life"))
 
 
 class Cell:

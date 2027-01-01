@@ -1,0 +1,49 @@
+; How a stalker goes: how he turns on his way, how he gathers his speed and loses it, when he looks for another way.
+
+; Two values for each kind of movement, degrees a second: what his way is laid by, and what he turns by on it.
+[engine_stalker_turns]
+stands_free = 67.5, 360
+stands = 360, 360
+walks_free = 100, 200
+runs_free = 11.25, 22.5
+runs_in_panic = 11.25, 22.5
+walks_in_danger = 18000, 360
+walks_crouched_in_danger = 18000, 180
+runs_in_danger = 18000, 360
+runs_crouched_in_danger = 18000, 360
+
+; The speeds his body and his head turn to what he looks at with, degrees a second.
+[engine_stalker_turns_to_look]
+body = 360                    ; in danger, and before anything else is said
+body_standing = 90            ; while he stands without danger
+body_in_panic = 180           ; while he turns to the way he flees by
+head = 90                     ; without danger
+head_in_danger = 270
+
+[engine_stalker_way]
+rises_in_calm = 6             ; m/s a second, as he gains speed
+falls_in_calm = 8             ; the same as he loses it
+pull_of_panic = 30            ; the same of both, a jerk
+pull_in_danger = 2            ; times his speed, where that is more than in calm: half a second makes the whole of it
+looks_for = 1.5               ; seconds of his way ahead that are gone over
+looks_beyond = 0.5            ; metres after them
+slowest_step = 0.2            ; m/s of who goes
+last_steps_for = 1.2          ; seconds before a stop, where his last steps are chosen
+left_alone_for = 0.5          ; seconds without a step after which the next one is made from a stand
+carried_off_by = 1            ; metres between two steps: something else has moved the body
+bends = 30                    ; degrees: a point of the way where it bends so is kept, however near the last one is
+turns_from = 2.86478898       ; degrees of a bend where he turns before he goes on
+flees_off_way = 11.25         ; degrees from his way: who panics turns to it first
+walks_bend = 67.5             ; degrees: a bend ahead that is sharper is walked and not run round
+walks_bend_within = 2         ; metres to it
+on_way_within = 1             ; metres to either side of his way: the player is on it
+
+; What stands on his way.
+[engine_stalker_obstacles]
+tries = 10                    ; ways that fail alike before he rests
+rests_for = 500               ; milliseconds
+looks_again_after = 1000      ; milliseconds after there was no way past it
+points_tried = 4096           ; points of the level at most in a search for a way past it
+left_behind = 5               ; metres: what stands farther from him is forgotten as he goes elsewhere
+known_within = 10000          ; metres round him, where what he knows of obstacles is brought up to date
+checks_each = 1               ; metres of his way between two places of it that are looked at for obstacles

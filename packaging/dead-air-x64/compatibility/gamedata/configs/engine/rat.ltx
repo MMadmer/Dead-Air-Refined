@@ -1,0 +1,73 @@
+; The rat. Its speeds, its bite and its fears stand in its own section.
+
+[engine_rat]
+goes_on_for = 2000             ; milliseconds after it turned back, in which it does not look for its aim anew
+turns_back_every = 500         ; milliseconds between two turns back where there is no way
+turn_speed = 360               ; degrees a second it turns with on the spot
+faces_within = 30              ; degrees between its body and its aim, where it is turned to it
+stays_at_point = 60000, 120000 ; milliseconds it stays about one point of the graph, rolled
+voice_every = 15000, 45000     ; milliseconds between two voices, rolled
+nearest_bite = 0.7             ; metres, the two stand no nearer as it bites
+food_bitten = 10               ; of its hit power, for which a bite takes one unit of food from the dead
+pack_within = 30               ; metres, where the others count as it weighs whether to attack
+pack_apart = 0.5               ; metres from the enemy, about him, where each of a pack runs
+attacks_on_for = 5000          ; milliseconds it attacks on though it has no room where it stands
+no_way_for = 2000              ; milliseconds it stands where there is no way, before it thinks anew
+flees_for = 2000               ; milliseconds after it began to flee, after which it thinks anew
+goal_step = 0.1                ; seconds at most, by which the time of its aim runs in one frame
+
+; What it is as a body.
+[engine_rat_body]
+centre = 0, 0.1, -0.15        ; metres from its origin
+half_size = 0.1, 0.085, 0.25  ; metres
+first_aim = 10                ; metres about the middle of the level, along each axis, where its first aim lies, rolled
+
+; Its sounds: the one with the smaller number is played over the others.
+[engine_rat_voice]
+variants = 100                ; sounds of a kind at most
+die = 0                       ; it dies
+hurt = 1                      ; it is hit
+attack = 2                    ; it attacks
+eat = 3                       ; it eats
+idle = 4                      ; it squeaks
+
+; How fast it turns its body up and down.
+[engine_rat_pitch]
+standing = 30                 ; degrees a second where it stands
+slow = 45                     ; degrees a second at its slow speed
+fast = 60                     ; degrees a second at its fast one
+attack = 90                   ; degrees a second at the speed of an attack
+
+; How it picks its speed by how far it has to turn.
+[engine_rat_running]
+turns_on_spot_from = 120      ; degrees to its aim, from where it stops to turn
+slows_from = 90               ; degrees, from where it goes slowly
+attacks_until = 45            ; degrees, as far as which it runs at the speed of an attack
+turns_back_to = 100           ; metres behind it, where its aim is then
+room = 0.2                    ; metres about it, where others may be in its way
+way_point_within = 1.5        ; metres to a point of its way, where it goes on to the next
+
+; How it turns as it runs.
+[engine_rat_steering]
+level_within = 1              ; metres its aim may be higher or lower, before it runs up or down to it
+steepest = 0.8                ; radians up or down
+levels = 0.95                 ; of its slope is left after each frame on the level
+turn = 10                     ; times the angle of its turning speed, for an aim behind it
+turn_kept = 9                 ; parts of the last turn to one of the new
+turn_share = 0.1              ; of their sum it turns
+straight_from = 0.95          ; cosine of the angle to its aim, from where it runs straight
+nearly_from = 0.75            ; cosine of that angle, from where it turns the least
+least_turn = 0.1              ; radians then, in place of the last turn
+
+; Its motions, by their names in the model.
+[engine_rat_motions]
+death = norm_death, norm_death_2      ; it dies lying, and standing
+attack = attack_1, attack_2, attack_3 ; it bites: the last one is played
+idle = norm_idle_1, norm_idle_2       ; it sits, and it stands
+turn_left = norm_turn_ls              ; on the spot
+turn_right = norm_turn_rs             ; on the spot
+walk = norm_walk                      ; the beginning of the names of its walk
+run = norm_run                        ; the beginning of the names of its run
+run_attack = norm_run_fwd_1           ; it runs at its enemy
+turns_from = 15                       ; degrees between its body and its aim, from where it plays a turn
+stands_below = 0.2                    ; metres a second, below which it sits or stands

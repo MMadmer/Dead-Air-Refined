@@ -25,7 +25,7 @@ void CWeaponPistol::PlayAnimShow()
 {
     VERIFY(GetState() == eShowing);
 
-    if (iAmmoElapsed == 0)
+    if (GetAmmoElapsed() == 0)
         PlayHUDMotion("anm_show_empty", "anim_draw_empty", FALSE, this, GetState());
     else
         inherited::PlayAnimShow();
@@ -33,7 +33,7 @@ void CWeaponPistol::PlayAnimShow()
 
 void CWeaponPistol::PlayAnimBore()
 {
-    if (iAmmoElapsed == 0)
+    if (GetAmmoElapsed() == 0)
         PlayHUDMotion("anm_bore_empty", "anim_empty", TRUE, this, GetState());
     else
         inherited::PlayAnimBore();
@@ -41,7 +41,7 @@ void CWeaponPistol::PlayAnimBore()
 
 void CWeaponPistol::PlayAnimIdleSprint()
 {
-    if (iAmmoElapsed == 0)
+    if (GetAmmoElapsed() == 0)
     {
         PlayHUDMotion("anm_idle_sprint_empty", "anim_empty", TRUE, nullptr, GetState());
     }
@@ -53,7 +53,7 @@ void CWeaponPistol::PlayAnimIdleSprint()
 
 shared_str CWeaponPistol::MovingClip(bool crouched) const
 {
-    if (iAmmoElapsed)
+    if (GetAmmoElapsed())
         return inherited::MovingClip(crouched);
     return crouched ? "anm_idle_moving_crouch_empty" : "anm_idle_moving_empty";
 }
@@ -63,7 +63,7 @@ void CWeaponPistol::PlayAnimIdle()
     if (TryPlayAnimIdle())
         return;
 
-    if (iAmmoElapsed == 0)
+    if (GetAmmoElapsed() == 0)
     {
         PlayHUDMotion("anm_idle_empty", "anim_empty", TRUE, nullptr, GetState());
     }
@@ -75,7 +75,7 @@ void CWeaponPistol::PlayAnimIdle()
 
 void CWeaponPistol::PlayAnimAim()
 {
-    if (iAmmoElapsed == 0)
+    if (GetAmmoElapsed() == 0)
         PlayHUDMotion("anm_idle_aim_empty", "anim_empty", TRUE, nullptr, GetState());
     else
         inherited::PlayAnimAim();
@@ -84,7 +84,7 @@ void CWeaponPistol::PlayAnimAim()
 void CWeaponPistol::PlayAnimHide()
 {
     VERIFY(GetState() == eHiding);
-    if (iAmmoElapsed == 0)
+    if (GetAmmoElapsed() == 0)
     {
         PlayHUDMotion("anm_hide_empty", "anim_close", TRUE, this, GetState());
     }
@@ -95,7 +95,7 @@ void CWeaponPistol::PlayAnimHide()
 void CWeaponPistol::PlayAnimShoot()
 {
     VERIFY(GetState() == eFire);
-    if (iAmmoElapsed > 1)
+    if (GetAmmoElapsed() > 1)
     {
         PlayHUDMotion("anm_shots", "anim_shoot", TRUE, this, GetState());
     }

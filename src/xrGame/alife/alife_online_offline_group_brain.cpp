@@ -24,6 +24,7 @@
 #include "alife/xrServer_Object_Base.h"
 #include "base/ai_space.h"
 #include "xrAICore/Navigation/game_graph.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <utility>
@@ -91,10 +92,32 @@ void CALifeOnlineOfflineGroupBrain::led_by_script(const bool led)
     m_movement_manager = xr_new<CALifeMonsterMovementManager>(m_object);
 }
 
+bool IsLedByScript(const u16 squad)
+{
+    const CALifeSimulator* const alife = squad != u16(-1) ? ai().get_alife() : nullptr;
+    const auto* const group =
+        alife ? smart_cast<const CSE_ALifeOnlineOfflineGroup*>(alife->objects().object(squad, true)) : nullptr;
+    return group && group->brain().led_by_script();
+}
+
+namespace
+{
+// configs\engine\squad_places.ltx
+struct SquadBorders
+{
+    u32 asked_again;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(asked_again, "asked_again");
+    }
+};
+const Tuning::Table<SquadBorders> g_squad_borders{"engine_squad_borders"};
+} // namespace
+
 void CALifeOnlineOfflineGroupBrain::ask_borders()
 {
-    constexpr u32 kept = 1000; // milliseconds
-    if (m_borders_asked && Device.dwTimeGlobal - m_borders_asked < kept)
+    if (m_borders_asked && Device.dwTimeGlobal - m_borders_asked < g_squad_borders->asked_again)
         return;
     m_borders_asked = std::max(Device.dwTimeGlobal, 1u);
     m_may_online = object().can_switch_online();

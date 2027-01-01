@@ -3,15 +3,29 @@
 #include "StdAfx.h"
 
 #include "creature/seats/DriveCourse.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
+// configs\engine\seats.ltx
+struct Courses
+{
+    float same_place, turns_back;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(same_place, "same_place", EPS);
+        in(turns_back, "turns_back");
+    }
+};
+const Tuning::Table<Courses> g_courses{"engine_seats_course"};
+
 // The way over the ground from one place to another; none: one is over the other.
 std::optional<Fvector> way_to(const Fvector& from, const Fvector& to)
 {
     Fvector way{to.x - from.x, 0.f, to.z - from.z};
     const float length = way.magnitude();
-    if (length < .1f)
+    if (length < g_courses->same_place)
         return std::nullopt;
     return way.div(length);
 }
@@ -38,8 +52,7 @@ std::optional<Fvector> DriveCourse::ahead_at(const size_t index) const
     if (!in || !on)
         return on;
     // Back where he came from he turns round as he likes.
-    constexpr float turns_back = -.9f;
-    if (in->dotproduct(*on) < turns_back)
+    if (in->dotproduct(*on) < g_courses->turns_back)
         return std::nullopt;
     return Fvector().add(*in, *on).normalize();
 }

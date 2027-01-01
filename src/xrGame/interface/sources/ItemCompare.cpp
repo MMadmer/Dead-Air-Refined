@@ -11,6 +11,7 @@
 #include "base/section_defs.h"
 #include "interface/sources/InventoryToolsSource.h"
 #include "interface/sources/ItemsSource.h"
+#include "interface/sources/SourceData.h"
 #include "item/ActorBackpack.h"
 #include "item/ActorHelmet.h"
 #include "item/Artefact.h"
@@ -29,6 +30,7 @@
 #include "object/script_game_object.h"
 #include "player/Actor.h"
 #include "player/ActorCondition.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrLocalization/StringTable.h"
 #include "xrInterface/Model/ItemDetails.h"
@@ -47,51 +49,71 @@ constexpr pcstr kind_names[] = { "none", "firearm", "melee", "outfit", "helmet",
     "grenade", "addon", "detector", "food", "medicine", "misc" };
 static_assert(std::size(kind_names) == size_t(EKind::Count));
 
-// What an engine source is when its line in the data says no more than the weights.
-struct SSourceDefaults
+struct CompareData
 {
-    pcstr id;
-    bool higher;
-    pcstr format;
-    float scale;
+    float unlisted_part, unlisted_state, lightest, endurance_share;
+    void Read(const Tuning::Section& in)
+    {
+        in(unlisted_part, "unlisted_part");
+        in(unlisted_state, "unlisted_state");
+        in(lightest, "lightest", 0.001f);
+        in(endurance_share, "endurance_share");
+    }
 };
-constexpr SSourceDefaults engine_sources[] = {
-    { "condition", true, "pct", 1.0f },
-    { "weight", false, "kg", 1.0f },
-    { "price", true, "money", 1.0f },
-    { "price_per_kg", true, "money", 1.0f },
-    { "uses", true, "int", 1.0f },
-    { "damage", true, "num", 100.0f },
-    { "damage_heavy", true, "num", 100.0f },
-    { "rpm", true, "int", 1.0f },
-    { "accuracy", false, "deg", 1.0f },
-    { "recoil", false, "deg", 1.0f },
-    { "handling", false, "num", 1.0f },
-    { "aim_time", false, "sec", 1.0f },
-    { "mag_size", true, "int", 1.0f },
-    { "bullet_speed", true, "mps", 1.0f },
-    { "endurance", true, "int", 1.0f },
-    { "misfire", false, "pct", 1.0f },
-    { "fouled", false, "faults", 1.0f },
-    { "deformed", false, "faults", 1.0f },
-    { "broken", false, "faults", 1.0f },
-    { "addons", true, "int", 1.0f },
-    { "mounts", true, "int", 1.0f },
-    { "upgrades", true, "int", 1.0f },
-    { "ammo_cost", false, "money", 1.0f },
-    { "armor", true, "pct", 1.0f },
-    { "artefact_slots", true, "int", 1.0f },
-    { "carry", true, "kg", 1.0f },
-    { "power_loss", false, "num", 1.0f },
-    { "night_vision", true, "yes", 1.0f },
-    { "restore_health", true, "num", 100.0f },
-    { "restore_power", true, "num", 100.0f },
-    { "restore_bleeding", true, "num", 100.0f },
-    { "restore_satiety", true, "num", 100.0f },
-    { "restore_radiation", false, "num", 100.0f },
-    { "rounds", true, "int", 1.0f },
-    { "round_cost", false, "money", 1.0f },
+const Tuning::Table<CompareData> g_data{"engine_item_compare"};
+
+// What an engine source is when its line in the data says no more than the weights.
+struct CompareRows
+{
+    struct Source
+    {
+        shared_str id;
+        bool higher{true};
+        shared_str format;
+        float scale{1.f};
+    };
+    xr_vector<Source> sources;
+
+    void Read(const Tuning::Section& in)
+    {
+        static constexpr std::array<pcstr, 2> ways{"low", "high"};
+        in.each([&](const pcstr id, pcstr) {
+            std::array<shared_str, 3> said;
+            in(said, id);
+            const auto higher = ::sources::enumerator<size_t>(in, id, said[0], ways);
+            sources.push_back({id, higher.value_or(1) != 0, said[1], said[2].size() ? float(atof(said[2].c_str())) : 1.f});
+        });
+    }
+
+    [[nodiscard]] const Source* find(const shared_str& id) const
+    {
+        const auto source = std::ranges::find(sources, id, &Source::id);
+        return source != sources.end() ? &*source : nullptr;
+    }
 };
+const Tuning::Table<CompareRows> g_rows{"engine_item_compare_rows"};
+
+struct CompareDigits
+{
+    int pct, kg, sec, mps, deg, small_money;
+    float small_money_under;
+    std::array<float, 3> num_from;
+    std::array<int, 4> num;
+    void Read(const Tuning::Section& in)
+    {
+        constexpr int most = 9;
+        in(pct, "pct", 0, most);
+        in(kg, "kg", 0, most);
+        in(sec, "sec", 0, most);
+        in(mps, "mps", 0, most);
+        in(deg, "deg", 0, most);
+        in(small_money, "small_money", 0, most);
+        in(small_money_under, "small_money_under");
+        in(num_from, "num_from");
+        in(num, "num", 0, most);
+    }
+};
+const Tuning::Table<CompareDigits> g_digits{"engine_item_compare_digits"};
 
 constexpr std::pair<pcstr, ALife::EHitType> hit_types[] = { { "burn", ALife::eHitTypeBurn },
     { "shock", ALife::eHitTypeShock }, { "chemical", ALife::eHitTypeChemicalBurn },
@@ -117,13 +139,10 @@ struct SConfig
 
 SConfig g_config;
 
-pcstr param_default_format(const shared_str& source)
+shared_str param_default_format(const shared_str& source)
 {
-    for (const SSourceDefaults& d : engine_sources)
-    {
-        if (source == d.id)
-            return d.format;
-    }
+    if (const CompareRows::Source* const known = g_rows->find(source))
+        return known->format;
     if (0 == strncmp(source.c_str(), "prot_", 5) || 0 == strncmp(source.c_str(), "imm_", 4))
         return "pct";
     return "num";
@@ -134,14 +153,10 @@ void apply_defaults(SParam& param)
     param.higher = true;
     param.scale = 1.0f;
     param.format = param_default_format(param.source);
-    for (const SSourceDefaults& d : engine_sources)
+    if (const CompareRows::Source* const known = g_rows->find(param.source))
     {
-        if (param.source == d.id)
-        {
-            param.higher = d.higher;
-            param.scale = d.scale;
-            break;
-        }
+        param.higher = known->higher;
+        param.scale = known->scale;
     }
     if (!param.caption.size())
     {
@@ -235,8 +250,8 @@ void read_config(const CInifile& ini)
             string64 part, state;
             _Trim(_GetItem(value.c_str(), 0, part));
             _Trim(_GetItem(value.c_str(), 1, state));
-            const float importance = ini.read_if_exists<float>("item_compare_parts", part, 0.5f);
-            const float badness = ini.read_if_exists<float>("item_compare_fault_states", state, 0.5f);
+            const float importance = ini.read_if_exists<float>("item_compare_parts", part, g_data->unlisted_part);
+            const float badness = ini.read_if_exists<float>("item_compare_fault_states", state, g_data->unlisted_state);
             SFault& fault = g_config.faults[id - 1];
             fault.penalty = importance * badness;
             fault.state = 0 == xr_stricmp(state, "fouled") ? 0 : (0 == xr_stricmp(state, "broken") ? 2 : 1);
@@ -355,7 +370,7 @@ bool read_value(const SParam& param, CInventoryItem& thing, const price_function
     else if (source == "price")
         value = float(price(thing));
     else if (source == "price_per_kg")
-        value = float(price(thing)) / std::max(thing.Weight(), 0.05f);
+        value = float(price(thing)) / std::max(thing.Weight(), g_data->lightest);
     else if (source == "uses")
     {
         CEatableItem* eatable = item.cast_eatable_item();
@@ -383,7 +398,7 @@ bool read_value(const SParam& param, CInventoryItem& thing, const price_function
         else if (source == "bullet_speed")
             value = stats.bullet_speed;
         else
-            value = 0.1f / std::max(stats.wear, 1e-6f); // shots per tenth of the condition
+            value = g_data->endurance_share / std::max(stats.wear, 1e-6f);
         known = value > 0.0f || source == "mag_size";
     }
     else if (weapon && source == "handling")
@@ -537,7 +552,8 @@ std::optional<float> guard_share(CInventoryItem& item, ALife::EHitType type)
     // the armour class of the chest or the head
     const CActor* actor = Actor();
     IKinematics* skeleton = actor ? smart_cast<IKinematics*>(actor->Visual()) : nullptr;
-    const u16 bone = skeleton ? skeleton->LL_BoneID(outfit ? "bip01_spine" : "bip01_head") : BI_NONE;
+    const sources::ItemWindows& data = *sources::g_item_windows;
+    const u16 bone = skeleton ? skeleton->LL_BoneID(outfit ? data.body_bone : data.head_bone) : BI_NONE;
     if (bone == BI_NONE)
         return {};
     const float armor = (outfit ? outfit->GetBoneArmor(bone) : helmet->GetBoneArmor(bone)) * item.GetCondition();
@@ -655,21 +671,23 @@ xr_string format_value(const SParam& param, float shown)
     if (f == "int" || f == "faults")
         return ui::decimal(v, 0);
     if (f == "pct")
-        return ui::decimal(v * 100.0f, 0) + "%";
+        return ui::decimal(v * 100.0f, g_digits->pct) + "%";
     if (f == "kg")
-        return told(2, "st_cmp_unit_kg");
+        return told(g_digits->kg, "st_cmp_unit_kg");
     if (f == "money")
-        return ui::decimal(v, v < 10.0f ? 1 : 0) + " " + StringTable().GetCurrency().c_str();
+        return ui::decimal(v, v < g_digits->small_money_under ? g_digits->small_money : 0) + " " + StringTable().GetCurrency().c_str();
     if (f == "sec")
-        return told(2, "st_cmp_unit_sec");
+        return told(g_digits->sec, "st_cmp_unit_sec");
     if (f == "mps")
-        return told(0, "st_cmp_unit_mps");
+        return told(g_digits->mps, "st_cmp_unit_mps");
     if (f == "deg")
-        return ui::decimal(rad2deg(v), 2) + InPage(U'\u00B0');
+        return ui::decimal(rad2deg(v), g_digits->deg) + InPage(U'\u00B0');
     if (f == "yes")
         return StringTable().translate(v > 0.5f ? "st_cmp_yes" : "st_cmp_no").c_str();
     // as many decimals as the size needs
-    const float a = std::abs(v);
-    return ui::decimal(v, a >= 100.0f ? 0 : a >= 10.0f ? 1 : a >= 0.1f ? 2 : 3);
+    size_t digits = 0;
+    while (digits < g_digits->num_from.size() && !(std::abs(v) >= g_digits->num_from[digits]))
+        ++digits;
+    return ui::decimal(v, g_digits->num[digits]);
 }
 } // namespace item_compare

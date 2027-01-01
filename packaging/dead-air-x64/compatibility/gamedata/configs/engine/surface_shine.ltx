@@ -1,0 +1,15 @@
+; How the four kinds of surfaces shine: every power makes a light narrower. The light goes by the angle to the surface, the highlight by the angle to its mirror.
+
+[engine_surface_shine]
+edge = 32                ; degree of the root by which a highlight goes out toward the grazing light
+rough_diffuse = 0.75     ; power of the light on a rough surface: cloth, earth, plaster
+rough_gloss = 16         ; power of its highlight
+rough_gloss_share = 0.5  ; strength of its highlight
+plain_diffuse = 0.9      ; power of the light on a plain surface
+plain_gloss = 24         ; power of its highlight
+smooth_gloss = 128       ; power of the highlight on a smooth surface
+smooth_wider = 1.01      ; times its highlight reaches over its own full strength
+metal_gloss = 24         ; power of the highlight on metal
+metal_ripple = 0.05      ; depth of the waves in it
+metal_ripples = 33       ; radians of the waves over the whole range
+metal_edge = 7           ; degree of the root by which its highlight goes out toward the grazing light, over `edge`

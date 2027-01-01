@@ -9,9 +9,20 @@
 #include "object/character_info.h"
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
+struct MonsterFriends
+{
+    shared_str sections;
+    void Read(const Tuning::Section& in)
+    {
+        in(sections, "sections");
+    }
+};
+const Tuning::Table<MonsterFriends> g_monster_friends{"engine_monster_friends"};
+
 xr_vector<shared_str> names_of(pcstr section, pcstr line, pcstr otherwise)
 {
     const pcstr list = pSettings->read_if_exists<pcstr>(section, line, otherwise);
@@ -33,7 +44,7 @@ xr_vector<shared_str> names_of(pcstr section, pcstr line, pcstr otherwise)
 void Friends::load(pcstr section)
 {
     m_communities = names_of(section, "Friend_Community_Overrides", nullptr);
-    m_sections = names_of(section, "friend_sections", "stalker_zombied");
+    m_sections = names_of(section, "friend_sections", g_monster_friends->sections.c_str());
 }
 
 bool Friends::is_friend(const CEntityAlive& other) const

@@ -13,6 +13,43 @@
 
 namespace xray::render
 {
+struct FallenTrees
+{
+    float smallest, upright, flat, sunk;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(smallest, "smallest");
+        in(upright, "upright");
+        in(flat, "flat");
+        in(sunk, "sunk");
+    }
+};
+static const Tuning::Table<FallenTrees> g_fallen_trees{"engine_level_trees_fallen"};
+
+struct LevelTreesWind
+{
+    float frequency, damping, bend_calm, bend_wind, bend_power, lull, gust, gust_event;
+    Fvector3 wave;
+    Fvector2 response, sway;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(frequency, "frequency", 0.f);
+        in(damping, "damping", 0.f);
+        in(bend_calm, "bend_calm");
+        in(bend_wind, "bend_wind");
+        in(bend_power, "bend_power", 0.f);
+        in(wave, "wave");
+        in(lull, "lull");
+        in(gust, "gust");
+        in(gust_event, "gust_event");
+        in(response, "response", 0.f, 10.f);
+        in(sway, "sway", 0.f, 100.f);
+    }
+};
+static const Tuning::Table<LevelTreesWind> g_level_trees_wind{"engine_level_trees_wind"};
+
 // One wind state per TREE. A tree in a level is several visuals sharing one root (the trunk,
 // the crown, ...); each used to carry its own oscillator and its own height from its own
 // bounding box, so the crown swung at a different rate and bent by a different profile than
@@ -62,18 +99,18 @@ static u64 tree_wind_key(const Fvector& root)
     return q(root.x) | (q(root.y) << 21) | (q(root.z) << 42);
 }
 
-// Wood of half a metre or more lies when the placement turns the model's up axis over 60 degrees off the vertical, when
-// it is under 0.4 as tall as its horizontal reach (the diagonal, the same at any yaw), or when over 0.35 of its height
-// hangs below the root. Thresholds from every stock level's placements; a root without wood never lies.
+// Wood lies when the placement turns the model's up axis far off the vertical, when it is low for its horizontal reach (the
+// diagonal, the same at any yaw), or when much of its height hangs below the root. A root without wood never lies.
 static bool tree_wind_lies(const TreeWindShared& s)
 {
     if (!s.wood.is_valid())
         return false;
     const Fvector size = Fvector().sub(s.wood.vMax, s.wood.vMin);
-    if (std::max({size.x, size.y, size.z}) < 0.5f)
+    const FallenTrees& fallen = *g_fallen_trees;
+    if (std::max({size.x, size.y, size.z}) < fallen.smallest)
         return false;
     const float reach = _sqrt(size.x * size.x + size.z * size.z);
-    return s.toppled || size.y < 0.4f * reach || s.root_y - s.wood.vMin.y > 0.35f * size.y;
+    return s.toppled || size.y < fallen.flat * reach || s.root_y - s.wood.vMin.y > fallen.sunk * size.y;
 }
 
 static TreeWindShared* tree_wind_shared_acquire(const Fvector& root, float top, bool foliage, bool toppled, const Fbox* wood)
@@ -95,10 +132,8 @@ static TreeWindShared* tree_wind_shared_acquire(const Fvector& root, float top, 
     if (wood)
         s->wood.merge(*wood);
     s->lying = tree_wind_lies(*s);
-    // Natural frequency from the real height, f = 1.0 / sqrt(H) Hz: a 15 m crown swings at
-    // ~0.26 Hz, a 3 m bush at ~0.6 (the field regression sits a little above; this leans
-    // toward the slower sway the trees had before they knew their height).
-    s->omega = PI_MUL_2 * 1.0f / _sqrt(std::max(s->top, 1.f));
+    // Natural frequency from the real height, f = frequency / sqrt(H) Hz.
+    s->omega = PI_MUL_2 * g_level_trees_wind->frequency / _sqrt(std::max(s->top, 1.f));
     return s;
 }
 
@@ -189,7 +224,7 @@ void FTreeVisual::Load(const char* N, IReader* data, u32 dwFlags)
         const ref_ps& ps = shader->E[0]->passes[0]->program->ps;
         foliage = ps && ps->cName.c_str() && strstr(ps->cName.c_str(), "_aref");
     }
-    const bool toppled = xform.j.y < 0.5f * xform.j.magnitude();
+    const bool toppled = xform.j.y < g_fallen_trees->upright * xform.j.magnitude();
     m_shared = tree_wind_shared_acquire(
         xform.c, std::max(vis.box.vMax.y - xform.c.y, 1.f), foliage, toppled, foliage ? nullptr : &vis.box);
 
@@ -205,16 +240,17 @@ struct FTreeVisual_setup
 
     void calculate(const env::WindFrame& air)
     {
+        const LevelTreesWind& tuned = *g_level_trees_wind;
         wind.set(_sin(air.dir), 0, _cos(air.dir), 0);
         // The bend is the wind's alone, never a weather cycle's tree amplitude: Dead Air's cycles leave it out or zero it
         // for hours (the storm's own keys). Drag bends a tree with the square of the speed; its crown streamlining as it
-        // bends brings that down to about the power of 1.4 (the Vogel exponent of trees). The shader caps the total bend
+        // bends brings that down (the Vogel exponent of trees). The shader caps the total bend
         // at 0.50*H, so a gale cannot fold a crown over.
-        wind.mul(0.004f + 0.36f * powf(std::max(air.norm, 0.f), 1.4f));
+        wind.mul(tuned.bend_calm + tuned.bend_wind * powf(std::max(air.norm, 0.f), tuned.bend_power));
 
         // The wave over the level is fixed, its phase the wind's clock of the trees: a crown swings at its own natural
         // frequency.
-        wave.set(.1f, .01f, .11f, air.tree_phase);
+        wave.set(tuned.wave.x, tuned.wave.y, tuned.wave.z, air.tree_phase);
         wave.div(PI_MUL_2);
     }
 };
@@ -310,6 +346,7 @@ void FTreeVisual::UpdateWindState() const
     // reads as none for that one frame.
     const bool continuous = s->settled && s->frame.load(std::memory_order_relaxed) + 1 == frame && !da_history_reset();
     const float q_last = s->q, gust_last = s->gust, deviation_last = s->deviation;
+    const LevelTreesWind& tuned = *g_level_trees_wind;
     const env::WindFrame& air = env::frame().wind;
     s->gust = air.GustAt(xform.c.x, xform.c.z);
     s->deviation = air.DeviationAt(xform.c.x, xform.c.z);
@@ -320,7 +357,7 @@ void FTreeVisual::UpdateWindState() const
     // the crown follows the tongues through its own inertia (lags one, overshoots a little
     // after it). Multiplying the field by a ringing copy of itself, as before, squared the
     // lull-to-tongue contrast and rocked every crown.
-    const float target = (0.60f + 0.65f * s->gust) * (1.f + 0.6f * air.gust_event);
+    const float target = (tuned.lull + tuned.gust * s->gust) * (1.f + tuned.gust_event * air.gust_event);
 
     // Frozen wind (QA shots) holds the crown at its field: the state then depends on the frozen
     // field alone, not on how long the ring-down has run.
@@ -337,10 +374,8 @@ void FTreeVisual::UpdateWindState() const
     if (dt <= 0.f || dt > 0.25f)
         dt = 0.016f;
     // Semi-implicit Euler, sub-stepped so a stiff bush (omega ~4) stays stable at any frame
-    // rate. zeta = 0.30: foliage damps a crown hard (0.04-0.09 is the bare trunk) - one
-    // visible overshoot after a gust, then it settles. 0.06 rang for cycles and read as
-    // rocking, in calm air too.
-    constexpr float zeta = 0.30f;
+    // rate. Foliage damps a crown hard (0.04-0.09 is the bare trunk).
+    const float zeta = tuned.damping;
     const float w = s->omega;
     const u32 steps = std::max(1u, u32(dt * w * 4.f) + 1);
     const float h = dt / float(steps);
@@ -352,7 +387,7 @@ void FTreeVisual::UpdateWindState() const
     }
     // Wide enough for the natural undershoot after a tongue passes: pinning at the floor held
     // the crown at a flat half-sway for a second.
-    s->q = clampr(s->q, 0.35f, 1.6f);
+    s->q = clampr(s->q, tuned.response.x, tuned.response.y);
 
     // wind_dbg: one tree's response against its target, twice a second, so the ring-down can
     // be read as numbers rather than trusted from a screenshot.
@@ -381,7 +416,7 @@ Fvector4 FTreeVisual::wind_state_row(float s) const
     // tree's own natural frequency.
     const float omega = m_shared ? m_shared->omega : 0.f;
     const float q = m_shared ? m_shared->q : 0.f; // 0 = no state, the shader falls back to the field
-    const float freq_k = omega > 0.f ? clampr(omega, 0.4f, 6.f) : 0.f;
+    const float freq_k = omega > 0.f ? clampr(omega, g_level_trees_wind->sway.x, g_level_trees_wind->sway.y) : 0.f;
     return Fvector4{s * c_scale.sun, s * c_bias.sun, q, freq_k};
 }
 
@@ -390,7 +425,7 @@ Fvector4 FTreeVisual::wind_prev_row() const
     if (!m_shared)
         return Fvector4{0.f, 0.f, 0.f, 0.f};
     const TreeWindShared& s = *m_shared;
-    const float freq_k = s.omega > 0.f ? clampr(s.omega, 0.4f, 6.f) : 0.f;
+    const float freq_k = s.omega > 0.f ? clampr(s.omega, g_level_trees_wind->sway.x, g_level_trees_wind->sway.y) : 0.f;
     return Fvector4{s.q_prev, freq_k, s.gust_prev, s.deviation_prev};
 }
 
@@ -408,7 +443,7 @@ void FTreeVisual::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo)
     cmd_list.tree.set_wave(tvs.wave); // wave
     // The shadow passes take the same wind: a crown's shadow is the crown's, not a stiff copy.
     cmd_list.tree.set_wind(tvs.wind); // wind
-    s *= 1.3333f;
+    s *= g_level_trees->light;
     cmd_list.tree.set_c_scale(s * c_scale.rgb.x, s * c_scale.rgb.y, s * c_scale.rgb.z, s * c_scale.hemi); // scale
     cmd_list.tree.set_c_bias(s * c_bias.rgb.x, s * c_bias.rgb.y, s * c_bias.rgb.z, s * c_bias.hemi); // bias
     const Fvector4 row = wind_state_row(s);
@@ -447,7 +482,7 @@ void FTreeVisual::FillInstanceData(CBackend& cmd_list, FTreeVisualInstanceData& 
     data.vectors[4].set(xform_v.i.y, xform_v.j.y, xform_v.k.y, xform_v.c.y);
     data.vectors[5].set(xform_v.i.z, xform_v.j.z, xform_v.k.z, xform_v.c.z);
 
-    const float scale = ps_r__Tree_SBC * 1.3333f;
+    const float scale = ps_r__Tree_SBC * g_level_trees->light;
     data.vectors[6].set(scale * c_scale.rgb.x, scale * c_scale.rgb.y, scale * c_scale.rgb.z,
         scale * c_scale.hemi);
     data.vectors[7].set(scale * c_bias.rgb.x, scale * c_bias.rgb.y, scale * c_bias.rgb.z,

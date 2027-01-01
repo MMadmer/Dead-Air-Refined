@@ -9,6 +9,9 @@ class IRender_ObjectSpecific;
 
 extern float psHUD_FOV;
 extern float psHUD_FOV_def;
+// What a scene frames the hands by in the place of the setting; 0 without one.
+extern float g_scene_hud_fov;
+inline float HandsFovSetting() { return g_scene_hud_fov > 0.f ? g_scene_hud_fov : psHUD_FOV_def; }
 
 //////////////////////////////////////////////////////////////////////////
 // definition ("Renderable")

@@ -4,13 +4,19 @@
 #pragma once
 
 #include "xrCommon/math_funcs.h"
+#include "xrCore/Tuning.h"
+
+struct CreaturePoseData
+{
+    u32 delay_ms;
+    void Read(const Tuning::Section& in) { in(delay_ms, "delay_ms"); }
+};
+inline const Tuning::Table<CreaturePoseData> g_creature_pose{"engine_creature_pose"};
 
 // The heading and the pitch a creature is drawn with. Its update turns it a few times a second, so a frame shows the
 // turn a little behind, drawn out between two updates.
 class CCreaturePose
 {
-    static constexpr u32 delay = 50; // ms
-
     struct Sample
     {
         u32 time;
@@ -25,7 +31,7 @@ class CCreaturePose
 public:
     void reset(u32 time, float yaw, float pitch)
     {
-        m_samples[0] = m_samples[1] = {time - delay, yaw, pitch};
+        m_samples[0] = m_samples[1] = {time - g_creature_pose->delay_ms, yaw, pitch};
         m_samples[2] = {time, yaw, pitch};
         show(yaw, pitch);
     }
@@ -40,7 +46,7 @@ public:
     // What a frame of this time shows.
     void update(u32 time)
     {
-        const u32 shown = time - delay;
+        const u32 shown = time - g_creature_pose->delay_ms;
         if (shown > m_samples[2].time)
         {
             show(m_samples[2].yaw, m_samples[2].pitch);

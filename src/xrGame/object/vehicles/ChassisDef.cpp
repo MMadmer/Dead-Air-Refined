@@ -9,9 +9,6 @@
 
 namespace
 {
-constexpr float engine_watts = 0.8f * 1000.f; // what the wheels get of a kilowatt
-constexpr float brake_torque = 100000.f; // N m in what a section calls 1
-constexpr float fuel_share = 1.f / 100000.f;
 constexpr float a_turn_a_minute = PI_MUL_2 / 60.f; // rad/s
 
 DriveTrainDef read_train(const CInifile& config, const pcstr section)
@@ -23,7 +20,7 @@ DriveTrainDef read_train(const CInifile& config, const pcstr section)
     };
 
     DriveTrainDef train;
-    train.power = number("engine_power") * engine_watts;
+    train.power = number("engine_power") * g_vehicle_engine->watts;
     train.tops = turns("max_engine_rpm");
     train.idles = turns("idling_engine_rpm");
     train.power_at = turns("max_power_rpm");
@@ -34,7 +31,7 @@ DriveTrainDef read_train(const CInifile& config, const pcstr section)
     train.turns_lose = share("rpm_decrement_factor", train.turns_gain);
     train.holds_back = share("power_neutral_factor", train.holds_back);
     train.tank = number("fuel_tank");
-    train.burns = number("fuel_consumption") * fuel_share;
+    train.burns = number("fuel_consumption") * g_vehicle_engine->fuel;
     train.shifts_itself = READ_IF_EXISTS(&config, r_bool, section, "auto_transmission", true);
 
     const pcstr gears = READ_IF_EXISTS(&config, r_string, section, "gears", "transmission_gear_ratio");
@@ -70,8 +67,8 @@ ChassisDef ChassisDef::read(const CInifile& config, const pcstr section, IKinema
         return def.wheels.emplace_back(Wheel{
             .bone = bone,
             .grip = config.read_if_exists<float>(rubber, "friction_factor", 1.f),
-            .brake = brake_torque * config.read_if_exists<float>(own, "break_torque", brake),
-            .hand_brake = brake_torque * config.read_if_exists<float>(own, "hand_break_torque", hand_brake),
+            .brake = g_vehicle_engine->brakes * config.read_if_exists<float>(own, "break_torque", brake),
+            .hand_brake = g_vehicle_engine->brakes * config.read_if_exists<float>(own, "hand_break_torque", hand_brake),
         });
     };
     const auto each = [&](const pcstr key, auto&& tell) {
@@ -101,7 +98,7 @@ ChassisDef ChassisDef::read(const CInifile& config, const pcstr section, IKinema
         def.train = read_train(config, section);
     def.radius = number("reference_radius", 0.f);
     def.friction = number("axle_friction", 0.f);
-    def.steers_by = number("steering_speed", 1.f);
+    def.steers_by = number("steering_speed", g_vehicle_engine->steers_by);
     def.brakes_after = number("break_time", def.brakes_after);
     def.track_torque = number("track_torque", 0.f);
     if (config.line_exist(section, "steer"))

@@ -20,6 +20,8 @@
 
 #include "check.h"
 
+extern int ps_r__water_waves;
+
 namespace
 {
 // A renderer that draws nothing: the weather runs without a device.
@@ -321,6 +323,64 @@ TEST(env, timeline_over_a_cycle)
     for (int i = 0; i < 40; ++i)
         step(20.f);
     CHECK(!weather.EffectPlays() && weather.Name() == "storm" && front.wind_ms == 0.f);
+}
+
+// A cycle laid over the weather hides what is set beneath it and gives that back. The climate drives the sky while the cycle
+// it set is the weather's.
+TEST(env, a_laid_cycle_gives_the_weather_back)
+{
+    Weather w;
+    CEnvironment& env = *w.env;
+    env::Weather& weather = env.weather;
+    weather.SetClock(10.f * 3600.f, 10.f);
+    env.Mix();
+
+    env.LayCycle("storm");
+    CHECK(weather.Name() == "storm" && weather.CycleName() == "storm");
+    env.LayCycle({});
+    CHECK(weather.Name() == "day" && weather.CycleName() == "day");
+
+    env.LayCycle("day");
+    weather.SetCycle("storm");
+    weather.SetClimateCycle("storm");
+    CHECK(weather.Name() == "day" && weather.CycleName() == "day" && weather.ClimateDrives());
+    env.LayCycle({});
+    CHECK(weather.Name() == "storm" && weather.CycleName() == "storm");
+
+    weather.SetCycle("day");
+    CHECK(!weather.ClimateDrives() && weather.ClimateCycle() == "storm");
+}
+
+// A leap of the clock carries an effect with keys along: it goes on from where it stood.
+TEST(env, a_leap_carries_an_effect_along)
+{
+    Weather w;
+    env::Weather& weather = w.env->weather;
+    auto& keys = weather.effects["blowout"];
+    for (const float minutes : {0.f, 0.f, 10.f, 20.f})
+        keys.push_back(Weather::key("sky", minutes / 60.f, 4.f + 0.1f * minutes));
+    keys.push_back(Weather::key("sky", 24.f, 1.f));
+
+    float clock = 10.f * 3600.f;
+    const auto step = [&](float seconds)
+    {
+        clock += seconds;
+        weather.SetClock(clock, 10.f);
+        w.env->Mix();
+    };
+    step(0.f);
+    CHECK(weather.PlayEffect("blowout"));
+    for (int i = 0; i < 30; ++i)
+        step(20.f);
+    const float left = weather.EffectTimeLeft(), sky = weather.now.sky_color.y;
+
+    weather.Skip(3.f * 3600.f);
+    step(3.f * 3600.f);
+    CHECK_NEAR(weather.EffectTimeLeft(), left, 0.1f);
+    CHECK_NEAR(weather.now.sky_color.y, sky, 1e-3f);
+    for (int i = 0; i < 40; ++i)
+        step(20.f);
+    CHECK(!weather.EffectPlays() && weather.Name() == "day");
 }
 
 // The phases of an effect that has a sky of its own change nothing of what its keys say.
@@ -840,6 +900,7 @@ TEST(env, wind_and_water)
     map.bounds.set(-256.f, -5.f, -256.f, 256.f, 5.f, 256.f);
     env::Water& water = env.water;
     water.SetMap(std::move(map));
+    ps_r__water_waves = 8;
 
     env.weather.SetClock(9.f * 3600.f, 10.f);
     env.Mix();
@@ -1036,7 +1097,12 @@ TEST(env, discharges)
     storm.far_plane = 450.f;
     storm.heading = 1.f;
     storm.altitude.set(deg2rad(20.f), deg2rad(60.f));
+    storm.near_share = 0.94f;
+    storm.far_share = 0.95f;
     storm.tilt = deg2rad(17.f);
+    storm.duration = 0.35f;
+    storm.cloud_base = 1500.f;
+    storm.cloud_thickness = 600.f;
     const env::GroundRay flat = [](const Fvector& from, const Fvector& dir, float& range)
     {
         if (dir.y > -EPS_L)

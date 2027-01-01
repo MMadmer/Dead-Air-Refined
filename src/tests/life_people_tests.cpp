@@ -212,7 +212,7 @@ const std::shared_ptr<const Rules>& module_rules()
         communities.emplace_back(community);
         for (const xr_string& name : communities)
             relations += std::format("{}{}, 0", &name == communities.data() ? "" : ", ", name.c_str());
-        relations += "\nrating = novice, 1500, master\nreputation = terrible, 0, great\n[qa_unharmed]\n";
+        relations += "\nrating = novice, 499, experienced, 4999, veteran, 10499, master\nreputation = terrible, 0, great\n[qa_unharmed]\n";
         for (u32 i = 0; i < u32(ALife::eHitTypeMax); ++i)
             relations += std::format("{}_immunity = 0\n", ALife::g_cafHitType2String(ALife::EHitType(i)));
         tests::set_settings(worlds::shipped_text() + common + relations);

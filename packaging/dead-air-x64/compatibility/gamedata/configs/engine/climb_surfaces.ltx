@@ -1,0 +1,24 @@
+; How walls, ceilings and roofs of a level are made into places a body can cling to, and into the ways between them.
+
+[engine_climb_surfaces]
+; A cell holds a place for each way a surface may look. It is that big at least, near the side of a node of the ground, and
+; for a big body so many times its radius: in a corner of a room the places of both walls lie in cells next to each other.
+cell = 0.7                ; metres
+cell_by_radius = 1.6
+holds_even = 0.8          ; the cosine between the body and a surface that still holds it
+falls_least = 2           ; of its radius, from its middle to what is under it: from nearer it climbs down and does not fall
+falls_deepest = 6         ; metres under a wall or a ceiling, where is looked for what the body would fall on
+firm = 0.8                ; of the body that has to be free: it rides on what is never quite even
+inside_within = 2         ; cells over a place: who sees the back of a surface there is inside of something
+
+; From a place to the next one.
+[engine_climb_surfaces_links]
+flat = 0.9                ; the cosine between two surfaces the body goes over as over one
+sheet = -0.9              ; and between the two sides of a thin one
+longest = 2.5             ; cells
+edge_farthest = 1.6       ; cells from either place to the edge between them
+slack = 0.05              ; of the body's radius, by which a place may lie in front of the other surface or behind it
+edge_over = 0.5           ; of its radius over the way to an edge, and
+bears_within = 0.3        ; under it, where the surface has to be; of the way round a thin one and of a step over it too
+gap_within = 0.6          ; of its radius under it between two places: so it goes over gaps no wider than its half
+step_least = 0.4          ; of its radius: what is higher is a step and gone over by its edge

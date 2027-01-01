@@ -145,11 +145,11 @@ public:
     Fvector3 sky_color{1.f, 1.f, 1.f};
     float sky_rotation{};
 
-    float far_plane{400.f};
+    float far_plane{};
 
     Fvector3 fog_color{1.f, 1.f, 1.f};
     float fog_density{};
-    float fog_distance{400.f};
+    float fog_distance{};
 
     float rain_density{};
     Fvector3 rain_color{};
@@ -180,7 +180,7 @@ public:
 
     shared_str m_identifier; // its time, "hh:mm:ss"
 
-    CEnvDescriptor(shared_str const& identifier) : m_identifier(identifier) {}
+    CEnvDescriptor(shared_str const& identifier);
 
     // `section`: the section of a Shadow of Chernobyl config the key is written in, null for a file of the weather's own.
     void load(env::Weather& weather, const CInifile& config, pcstr section = nullptr);

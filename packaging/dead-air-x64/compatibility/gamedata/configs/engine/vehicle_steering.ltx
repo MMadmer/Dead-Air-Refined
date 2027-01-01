@@ -1,0 +1,18 @@
+; How a driver keeps a vehicle on its line: the pedals and the wheel.
+
+[engine_vehicle_steering]
+slowest = 0.35            ; metres a second it still gets anywhere with
+stands = 0.3              ; metres a second: less is none
+arrived = 0.1             ; metres to the end
+speed_within = 0.5        ; seconds in which it is to have the speed it is told
+speed_about = 0.05        ; metres a second off it, for which no pedal is touched
+brakes = 0.75             ; of its brakes by which a line is planned: the rest is for what goes otherwise
+brakes_after = 0.7        ; seconds a driver needs before he brakes
+wheels_lag = 1.6          ; metres the wheels may take to a new arc
+turning_least = 1         ; metres a second: no slower for the sake of the wheels
+; It steers by the arc its line has a part of the way ahead it goes while the wheels turn from side to side: one in so many.
+arc_ahead = 6
+back_within = 0.6         ; of the way between its axles, in which it comes back to its line
+waits_off = 0.5           ; of its tightest arc: standing, it waits for wheels that are so far off
+slows_off = 0.15          ; of the same: rolling, it slows down by what they are off beyond this
+slows_least = 0.5         ; of the slowest speed, however far they are off

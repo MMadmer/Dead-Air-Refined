@@ -68,9 +68,7 @@ private:
 
     CActor& m_actor;
     CameraPose m_view_before;
-    bool m_paused_before;
-    float m_pace_before, m_pin_before;
-    shared_str m_cycle_before;
+    float m_pin_before;
 
     CameraClearance m_around;
     Fvector m_eye{}; // where the camera is

@@ -37,7 +37,19 @@ constexpr u32 kSlots = kVolume[volAir].first + u32(kBricksXZ * kBricksXZ * kVolu
 constexpr u32 kMaxItems = 32768;
 constexpr u32 kBricksAt = env::WindField::max_rows * sizeof(env::WindSourceRow);
 constexpr u32 kItemsAt = kBricksAt + kSlots * 16;
-constexpr float kRest = 2.f; // seconds from the last push until a spring is still
+
+struct PlantSwing
+{
+    float frequency, damping, rest;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(frequency, "frequency", 0.01f);
+        in(damping, "damping", 0.f);
+        in(rest, "rest", 0.f);
+    }
+};
+const Tuning::Table<PlantSwing> g_plant_swing{"engine_plants_swing"};
 
 // A brick of the world as a slot's content; besides it a slot holds zeros or, in a volume nobody has cleared, anything.
 constexpr u64 kZeros = 0, kAnything = 1;
@@ -277,7 +289,7 @@ void da_wind_local_begin()
             u64& holds = v.holds[spring ? v.cur : 0][slot];
             const u64 was = spring ? v.holds[v.cur ^ 1][slot] : kZeros;
             if (pushed)
-                v.until[slot] = now + kRest;
+                v.until[slot] = now + g_plant_swing->rest;
             const bool moves = pushed || (spring && was == key && now < v.until[slot]);
             if (moves || holds != kZeros)
             {
@@ -313,8 +325,8 @@ void da_wind_local_run(CBackend& cmd)
     upload(kBricksAt, v.bricks.data(), v.bricks.size() * 4);
     upload(kItemsAt, v.items.data(), v.items.size() * 4);
 
-    // The damped spring over the step: nine radians a second, dying by e every 0.29 s.
-    constexpr float omega = 9.f, decay = 3.5f;
+    // The damped spring over the step.
+    const float omega = g_plant_swing->frequency, decay = g_plant_swing->damping;
     const float dt = std::max(Device.fTimeDelta, 0.f);
     const float e = expf(-decay * dt), c = _cos(omega * dt), s = _sin(omega * dt);
 

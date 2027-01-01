@@ -18,10 +18,29 @@
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects.h"
 #include "alife/xrServer_Objects_Abstract.h"
+#include "object/things_air.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\physical_things.ltx
+struct ChainLinks
+{
+    float least_half, mass, turns;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(least_half, "least_half");
+        in(mass, "mass");
+        in(turns, "turns");
+    }
+};
+const Tuning::Table<ChainLinks> g_chain_links{"engine_chain"};
+} // namespace
 
 BOOL dbg_draw_doors = false;
 CPhysicObject::CPhysicObject()
-    : m_type(epotBox), m_mass(10.f), m_collision_hit_callback(nullptr),
+    : m_type(epotBox), m_mass(0.f), m_collision_hit_callback(nullptr),
       bones_snd_player(nullptr) {}
 
 CPhysicObject::~CPhysicObject() = default;
@@ -271,12 +290,12 @@ void CPhysicObject::AddElement(CPhysicsElement* root_e, int id)
     E->mXFORM.set(K->LL_GetTransform(u16(id)));
     Fobb bb = K->LL_GetBox(u16(id));
 
-    if (bb.m_halfsize.magnitude() < 0.05f)
+    if (bb.m_halfsize.magnitude() < g_chain_links->least_half)
     {
-        bb.m_halfsize.add(0.05f);
+        bb.m_halfsize.add(g_chain_links->least_half);
     }
     E->add_Box(bb);
-    E->setMass(10.f);
+    E->setMass(g_chain_links->mass);
     E->set_ParentElement(root_e);
     B.link_body(E, BodyLink::Settling);
     m_pPhysicsShell->add_Element(E);
@@ -286,9 +305,10 @@ void CPhysicObject::AddElement(CPhysicsElement* root_e, int id)
         J->SetAnchorVsSecondElement(0, 0, 0);
         J->SetAxisDirVsSecondElement(1, 0, 0, 0);
         J->SetAxisDirVsSecondElement(0, 1, 0, 2);
-        J->SetLimits(-M_PI / 2, M_PI / 2, 0);
-        J->SetLimits(-M_PI / 2, M_PI / 2, 1);
-        J->SetLimits(-M_PI / 2, M_PI / 2, 2);
+        const float turns = deg2rad(g_chain_links->turns);
+        J->SetLimits(-turns, turns, 0);
+        J->SetLimits(-turns, turns, 1);
+        J->SetLimits(-turns, turns, 2);
         m_pPhysicsShell->add_Joint(J);
     }
 
@@ -329,7 +349,7 @@ void CPhysicObject::CreateBody(CSE_ALifeObjectPhysic* po)
     }
 
     m_pPhysicsShell->mXFORM.set(XFORM());
-    m_pPhysicsShell->SetAirResistance(0.001f, 0.02f);
+    m_pPhysicsShell->SetAirResistance(g_things_air->air.x, g_things_air->air.y);
     if (pKinematics)
     {
         SAllDDOParams disable_params;

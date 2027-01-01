@@ -25,6 +25,27 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/xr_collide_form.h"
 #include "base/inventory_space.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct KnifeRules
+{
+    float victims_within;
+    float light_spread, heavy_spread; // m2
+    float stuck_hit, stuck_reach;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(victims_within, "victims_within");
+        in(light_spread, "light_spread");
+        in(heavy_spread, "heavy_spread");
+        in(stuck_hit, "stuck_hit");
+        in(stuck_reach, "stuck_reach");
+    }
+};
+const Tuning::Table<KnifeRules> g_knife{"engine_knife"};
+} // namespace
 
 CWeaponKnife::CWeaponKnife()
 {
@@ -129,7 +150,6 @@ void CWeaponKnife::MakeShot(Fvector const& pos, Fvector const& dir, float const 
 
     while (m_magazine.size() < 2)
         m_magazine.push_back(cartridge);
-    iAmmoElapsed = int(m_magazine.size());
 
     PlaySound("sndShot", pos);
     if (ParentIsActor())
@@ -152,7 +172,6 @@ void CWeaponKnife::MakeShot(Fvector const& pos, Fvector const& dir, float const 
 
 void CWeaponKnife::StickInto(const Fvector& pos, const Fvector& dir, bool first, bool splash)
 {
-    constexpr float scratch = 0.01f, reach = 0.7f;
     const CCartridge cartridge = Blade(1.f);
     PlaySound(first ? "sndShot" : "sndStab", pos);
     if (ParentIsActor())
@@ -161,9 +180,9 @@ void CWeaponKnife::StickInto(const Fvector& pos, const Fvector& dir, bool first,
         .position = pos,
         .cartridge = cartridge,
         .speed = m_stats.bullet_speed,
-        .power = scratch,
-        .impulse = scratch,
-        .max_dist = reach,
+        .power = g_knife->stuck_hit,
+        .impulse = g_knife->stuck_hit,
+        .max_dist = g_knife->stuck_reach,
         .parent_id = H_Parent()->ID(),
         .weapon_id = ID(),
         .hit_type = m_knife->light.type,
@@ -437,24 +456,17 @@ void CWeaponKnife::make_hit_sort_vectors(Fvector& basis_hit_specific, float& max
     if (AsLight())
     {
         basis_hit_specific.set(0.f, 1.f, 0.f);
-        max_dist = 0.2f;
+        max_dist = g_knife->light_spread;
     }
     else
     {
         basis_hit_specific.set(1.f, 0.f, 0.f);
-        max_dist = 0.1f;
+        max_dist = g_knife->heavy_spread;
     }
 }
 
-static float const spartial_prefetch_radius = 2.0f;
-
 u32 CWeaponKnife::SelectHitsToShot(shot_targets_t& dst_dirs, Fvector const& f_pos)
 {
-    Fvector hit1_basis_vector;
-    Fvector hit2_basis_vector;
-    hit1_basis_vector.set(-1.f, 1.f, 0.f);
-    hit2_basis_vector.set(0.f, -1.f, 0.f);
-
     Fmatrix parent_xform;
     Fvector fendpos;
     Fsphere query_sphere;
@@ -462,19 +474,6 @@ u32 CWeaponKnife::SelectHitsToShot(shot_targets_t& dst_dirs, Fvector const& f_po
     dst_dirs.clear();
     if (!SelectBestHitVictim(f_pos, parent_xform, fendpos, query_sphere))
         return 0;
-
-    Fvector basis_vector;
-    if (AsLight())
-    {
-        basis_vector.set(hit1_basis_vector);
-    }
-    else
-    {
-        basis_vector.set(hit2_basis_vector);
-    }
-
-    parent_xform.transform_dir(basis_vector);
-    basis_vector.normalize();
 
     const ScratchScope scratch;
     victims_shapes_list_t tmp_shapes_list(scratch);
@@ -516,7 +515,7 @@ bool CWeaponKnife::SelectBestHitVictim(
     if (AsHeavy() && !m_spartial_query_res.empty())
     {
         spartial_base_t::value_type tmp_best_victim = nullptr;
-        best_victim_selector tmp_selector(H_Parent()->ID(), fendpos_dest, spartial_prefetch_radius, tmp_best_victim);
+        best_victim_selector tmp_selector(H_Parent()->ID(), fendpos_dest, g_knife->victims_within, tmp_best_victim);
         std::for_each(m_spartial_query_res.begin(), m_spartial_query_res.end(), tmp_selector);
         m_spartial_query_res.clear();
         if (tmp_best_victim)
@@ -524,7 +523,7 @@ bool CWeaponKnife::SelectBestHitVictim(
     }
     else
     {
-        victim_filter tmp_filter(H_Parent()->ID(), fendpos_dest, spartial_prefetch_radius);
+        victim_filter tmp_filter(H_Parent()->ID(), fendpos_dest, g_knife->victims_within);
         m_spartial_query_res.erase(std::remove_if(m_spartial_query_res.begin(), m_spartial_query_res.end(), tmp_filter),
             m_spartial_query_res.end());
     }

@@ -9,7 +9,7 @@ void PerformanceAlert::Print(IGameFont& font, const char* format, ...)
     float refHeight = font.GetHeight();
     font.SetColor(alertColor);
     font.OutSet(alertPos.x, alertPos.y);
-    font.SetHeight(fontBaseSize * 2);
+    font.SetHeight(fontBaseSize * g_statistics->alert_size);
     va_list args;
     va_start(args, format);
     font.OutNextVA(format, args);

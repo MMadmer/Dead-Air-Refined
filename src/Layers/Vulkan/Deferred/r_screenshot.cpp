@@ -4,6 +4,7 @@
 #include "Layers/Vulkan/Render/UIRender.h"
 #include "xrCore/Platform/File.h"
 #include "xrCore/Platform/System.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrPhoto/Look.h"
 
@@ -29,6 +30,15 @@ enum class PictureKind : u8
     Lossless,  // TGA
     Square,    // a tile of a level's map or of a cube map: TGA, as wide as it is high
 };
+
+struct JpegLook
+{
+    float quality{};
+
+    void Read(const Tuning::Section& in) { in(quality, "quality", 0.f, 1.f); }
+};
+const Tuning::Table<JpegLook> g_footage{"engine_footage"};
+const Tuning::Table<JpegLook> g_screenshot{"engine_screenshot"};
 
 img::Result encode(const img::ImageView& picture, PictureKind kind, std::vector<u8>& file)
 {
@@ -56,8 +66,8 @@ img::Result encode(const img::ImageView& picture, PictureKind kind, std::vector<
             .format = views[0].format, .width = picture.width, .height = picture.height, .mip_count = levels};
         return img::write_dds(info, views, img::DdsHeaderStyle::LegacyOnly, file);
     }
-    case PictureKind::Photo: return img::write_jpeg(picture, {}, file);
-    case PictureKind::Footage: return img::write_jpeg(picture, { 0.96f, true }, file);
+    case PictureKind::Photo: return img::write_jpeg(picture, { g_screenshot->quality, false }, file);
+    case PictureKind::Footage: return img::write_jpeg(picture, { g_footage->quality, true }, file);
     case PictureKind::Lossless: return img::write_tga(picture, file);
     case PictureKind::Square:
     {

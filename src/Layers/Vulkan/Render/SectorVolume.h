@@ -7,12 +7,30 @@
 
 #include "xrCDB/Frustum.h"
 #include "xrCDB/ISpatial.h"
+#include "xrCore/Tuning.h"
 
 #include <bit>
 #include <span>
 
 namespace xray::render
 {
+// configs\engine\level_sectors.ltx.
+struct LevelSectors
+{
+    float look, still, step, things_within;
+    float portal_frame; // a portal's edge lies in the wall: a way through the wall this near to it passes through the portal
+
+    void Read(const Tuning::Section& in)
+    {
+        in(look, "look", EPS);
+        in(still, "still", 0.f);
+        in(step, "step", 0.f);
+        in(portal_frame, "portal_frame", 0.f);
+        in(things_within, "things_within", 0.f);
+    }
+};
+inline const Tuning::Table<LevelSectors> g_level_sectors{"engine_level_sectors"};
+
 // The bounds of a sector's portals, four side by side: the open air has a hundred of them, and a thing is near to one or
 // to none.
 class PortalBounds
@@ -126,9 +144,6 @@ inline bool polygon_within(std::span<const Fvector> polygon, const Fvector& norm
     return !(left && right) || nearest <= r * r;
 }
 
-// A portal's edge lies in the wall: a way through the wall this near to it passes through the portal.
-constexpr float PORTAL_FRAME = 0.05f;
-
 // Where the way from -> to passes through the portal, 0 to 1 along it; flt_max when it does not.
 inline float portal_crossed(const PortalSide& side, const Fvector& from, const Fvector& to)
 {
@@ -139,7 +154,7 @@ inline float portal_crossed(const PortalSide& side, const Fvector& from, const F
     if ((before < 0.f) == (after < 0.f))
         return flt_max;
     const float at = before / (before - after);
-    return polygon_within(side.polygon, side.normal, Fvector().lerp(from, to, at), PORTAL_FRAME) ? at : flt_max;
+    return polygon_within(side.polygon, side.normal, Fvector().lerp(from, to, at), g_level_sectors->portal_frame) ? at : flt_max;
 }
 
 // The sector a way that began in `sector` ends in.

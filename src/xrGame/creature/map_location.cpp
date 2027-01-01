@@ -17,6 +17,7 @@
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 
 #include "xrAICore/Navigation/game_graph.h"
+#include "xrCore/Tuning.h"
 #include "alife/alife_simulator_base.h"
 #include "object/Entity.h"
 #include "object/entity_alive.h"
@@ -32,10 +33,41 @@ namespace
 {
 constexpr pcstr DisableHint = "disable_hint"; // as a hint: the spot shows none
 
-// What somebody is to the actor and whether the actor knows where he is, looked at ten times a second.
-constexpr u32 RelationPeriod = 100;
-// A body is marked on the storey the actor is on.
-constexpr float DeadBodyHeight = 3.f;
+struct MapMarks
+{
+    u32 relation_period;
+    float dead_body_height;
+    shared_str treasure, primary_object;
+    xr_vector<shared_str> secondary_tasks, quest_people;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(relation_period, "relation_period", 1);
+        in(dead_body_height, "dead_body_height");
+        in(treasure, "treasure");
+        in(primary_object, "primary_object");
+        in(secondary_tasks, "secondary_tasks");
+        in(quest_people, "quest_people");
+    }
+};
+const Tuning::Table<MapMarks> g_map_marks{"engine_map_marks"};
+
+MarkKind KindOf(const shared_str& type)
+{
+    const pcstr name = type.c_str();
+    if (!name)
+        return MarkKind::Other;
+    const MapMarks& marks = *g_map_marks;
+    if (marks.treasure.size() && strstr(name, marks.treasure.c_str()))
+        return MarkKind::Treasure;
+    if (type == marks.primary_object)
+        return MarkKind::PrimaryObject;
+    if (std::ranges::contains(marks.secondary_tasks, type))
+        return MarkKind::SecondaryTask;
+    if (std::ranges::contains(marks.quest_people, type))
+        return MarkKind::QuestPerson;
+    return MarkKind::Other;
+}
 
 // The actor sees him or the helmet does.
 bool IsNoticed(const CActor& actor, const IGameObject& enemy)
@@ -54,7 +86,7 @@ bool IsNoticed(const CActor& actor, const IGameObject& enemy)
 
 CMapLocation::CMapLocation(const shared_str& type, const u16 object_id, const u16 relates_to)
     : m_type(type), m_shown_type(type), m_appeared(Device.dwTimeContinual), m_object_id(object_id),
-      m_relates_to(relates_to)
+      m_relates_to(relates_to), m_kind(KindOf(type))
 {
     m_flags.assign(eHintEnabled | eSpotEnabled);
 }
@@ -107,7 +139,8 @@ bool CMapLocation::Refresh(MapSpotStyles& styles, const u32 now)
     if (!IsRelation() || now < m_relation_due)
         return true;
     // Those that were added in one frame are looked at in different ones from then on.
-    m_relation_due = now + (m_relation_due ? RelationPeriod : 1 + m_number * 37 % RelationPeriod);
+    const u32 period = g_map_marks->relation_period;
+    m_relation_due = now + (m_relation_due ? period : 1 + m_number * 37 % period);
     return RefreshRelation(styles, *object);
 }
 
@@ -132,7 +165,7 @@ bool CMapLocation::RefreshRelation(MapSpotStyles& styles, CSE_ALifeDynamicObject
     const CActor* actor = smart_cast<const CActor*>(Level().Objects.net_Find(m_relates_to));
     bool visible = true;
     if (!alive)
-        visible = body && actor && _abs(body->Position().y - actor->Position().y) < DeadBodyHeight;
+        visible = body && actor && _abs(body->Position().y - actor->Position().y) < g_map_marks->dead_body_height;
     else if (relation == ALife::eRelationTypeEnemy || relation == ALife::eRelationTypeWorstEnemy)
         visible = body && actor && IsNoticed(*actor, *body);
 

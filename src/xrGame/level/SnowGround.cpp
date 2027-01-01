@@ -13,9 +13,6 @@ namespace snow
 namespace
 {
 constexpr u32 no_part = u32(-1);
-// The ground of level.details is kept by 2 m and by 20 cm, off a terrain simpler than what is drawn over it: a surface
-// that near to it is what it means, and one that far over it is not.
-constexpr float told_within = 1.f, told_exactly = 0.5f, told_beneath = 1.5f;
 
 // Texels without a value take the mean of the valid ones round them, coarser and coarser until every hole is covered.
 void fill_holes(const Grid& grid, xr_vector<float>& values, xr_vector<u8> valid)
@@ -121,9 +118,12 @@ private:
 
     [[nodiscard]] bool solid(size_t i) const { return sky.top[i] > no_surface; }
     [[nodiscard]] bool is_told(size_t i) const { return sky.terrain[i].x <= sky.terrain[i].y; }
+    // The ground of level.details is kept by 2 m and by 20 cm, off a terrain simpler than what is drawn over it: a surface
+    // near to it is what it means, and one well over it is not.
     [[nodiscard]] bool told_as_ground(size_t i) const
     {
-        return is_told(i) && sky.top[i] >= sky.terrain[i].x - told_within && sky.top[i] <= sky.terrain[i].y + told_within;
+        return is_told(i) && sky.top[i] >= sky.terrain[i].x - numbers.told_within &&
+            sky.top[i] <= sky.terrain[i].y + numbers.told_within;
     }
 
     // The four sides of a texel: visit(the texel behind it, whether the surface goes on there).
@@ -183,9 +183,9 @@ private:
         for (size_t i = 0; i < g.size(); ++i)
             if (solid(i) && sky.top[i] - sky.floor[i] > numbers.room && !told_as_ground(i))
                 under[i] = on_room;
-        // The rim of a roof stands on its walls, with no floor under it: two texels of it at most.
+        // The rim of a roof stands on its walls, with no floor under it.
         xr_vector<size_t> rim;
-        for (int round = 0; round < 2; ++round)
+        for (u32 round = 0; round < numbers.roof_edge; ++round)
         {
             rim.clear();
             for (size_t i = 0; i < g.size(); ++i)
@@ -243,7 +243,7 @@ private:
                 });
             }
             // (over half a level it is the level itself, with something under all of it)
-            if (falls > on_ground && falls * 10 > falls + rises + on_ground && region.size() * 2 < all)
+            if (falls > on_ground && falls * numbers.roof_falls > falls + rises + on_ground && region.size() * 2 < all)
                 for (const size_t i : region)
                     under[i] = roof;
         }
@@ -266,7 +266,7 @@ private:
                 stack.pop_back();
                 ++part.texels;
                 part.told += told_as_ground(i) ? 1 : 0;
-                part.over += is_told(i) && sky.top[i] > sky.terrain[i].y + told_beneath ? 1 : 0;
+                part.over += is_told(i) && sky.top[i] > sky.terrain[i].y + numbers.told_beneath ? 1 : 0;
                 each_side(i, [&](size_t j, bool on) {
                     if (on && under[j] != roof && part_of[j] == no_part)
                     {
@@ -357,7 +357,7 @@ private:
 
         // Every texel under a cover the mean of its neighbours, again and again: from the ground on one side of a house to
         // that on the other without the squares of the filling.
-        for (int pass = 0; pass < 16; ++pass)
+        for (u32 pass = 0; pass < numbers.evened; ++pass)
             for (size_t k = 0; k < covered.size(); ++k)
             {
                 const size_t i = covered[pass & 1 ? covered.size() - 1 - k : k];
@@ -391,8 +391,9 @@ private:
     {
         if (!is_told(i))
             return y;
-        const float within = clampr(y, sky.terrain[i].x - told_exactly, sky.terrain[i].y + told_exactly);
-        return _abs(within - y) <= told_within ? within : y;
+        const float exactly = numbers.told_exactly;
+        const float within = clampr(y, sky.terrain[i].x - exactly, sky.terrain[i].y + exactly);
+        return _abs(within - y) <= numbers.told_within ? within : y;
     }
 
     // The surface of a texel of the ground, carried on to a place beside it.

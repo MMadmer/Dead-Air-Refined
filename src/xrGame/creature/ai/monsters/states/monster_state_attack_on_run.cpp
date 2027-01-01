@@ -23,16 +23,55 @@
 #include "object/GameObject.h"
 #include "creature/movement_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
+#include "creature/ai/monsters/states/monster_ways.h"
+#include "xrCore/Tuning.h"
+#include "creature/ai/monsters/states/monster_attack.h"
 
-namespace detail
+namespace
 {
-namespace monsters
+struct MonsterPassing
 {
-TTime const max_go_far_time = 6000;
-TTime const update_side_period = 5000;
-
-} // namespace monsters
-} // namespace detail
+    float leaps_within, far_times, measured_every, forgotten_after, level_height, passed_within;
+    u32 passed_after;
+    float leaves_beyond, behind_from, behind_within;
+    u32 behind_after;
+    float there_within;
+    u32 there_after;
+    float aside, aside_least, past;
+    u32 directions;
+    Ivector2 min_time_kept;
+    float reach, nearest, strikes_within;
+    u32 too_near_after, rebuild, rebuild_striking;
+    void Read(const Tuning::Section& in)
+    {
+        in(leaps_within, "leaps_within");
+        in(far_times, "far_times");
+        in(measured_every, "measured_every");
+        in(forgotten_after, "forgotten_after");
+        in(level_height, "level_height");
+        in(passed_within, "passed_within");
+        in(passed_after, "passed_after");
+        in(leaves_beyond, "leaves_beyond");
+        in(behind_from, "behind_from");
+        in(behind_within, "behind_within");
+        in(behind_after, "behind_after");
+        in(there_within, "there_within");
+        in(there_after, "there_after");
+        in(aside, "aside");
+        in(aside_least, "aside_least");
+        in(past, "past");
+        in(directions, "directions", 1, 360);
+        in(min_time_kept, "min_time_kept", 0, 1000000);
+        in(reach, "reach");
+        in(nearest, "nearest");
+        in(strikes_within, "strikes_within");
+        in(too_near_after, "too_near_after");
+        in(rebuild, "rebuild");
+        in(rebuild_striking, "rebuild_striking");
+    }
+};
+const Tuning::Table<MonsterPassing> g_monster_passing{"engine_monster_attack_passing"};
+} // namespace
 
 void CStateMonsterAttackOnRun::initialize()
 {
@@ -90,7 +129,7 @@ bool CStateMonsterAttackOnRun::check_control_start_conditions(ControlCom::EContr
         Fvector const enemy_pos = object->EnemyMan.known_position();
         float const self2enemy_mag = enemy_pos.distance_to(object->Position());
 
-        return m_phaze == go_close && m_can_do_rotation_jump && self2enemy_mag < 10.f;
+        return m_phaze == go_close && m_can_do_rotation_jump && self2enemy_mag < g_monster_passing->leaps_within;
     }
 
     return true;
@@ -129,7 +168,7 @@ void CStateMonsterAttackOnRun::calculate_predicted_enemy_pos()
     float const self2enemy_mag = magnitude(enemy_pos - object->Position());
     float const far_radius = object->get_attack_on_move_far_radius();
 
-    if (self2enemy_mag > far_radius * 2)
+    if (self2enemy_mag > far_radius * g_monster_passing->far_times)
     {
         m_predicted_enemy_pos = enemy_pos;
         return;
@@ -139,11 +178,11 @@ void CStateMonsterAttackOnRun::calculate_predicted_enemy_pos()
     float const self2enemy_time = self_velocity > epsilon ? self2enemy_mag / self_velocity : 0;
 
     float const predictiton_delta_sec = (xr_current_time() - m_last_prediction_time) / 1000.f;
-    if (predictiton_delta_sec > 1.f)
+    if (predictiton_delta_sec > g_monster_passing->measured_every)
     {
         if (m_last_prediction_time != 0)
         {
-            if (predictiton_delta_sec < 2.f)
+            if (predictiton_delta_sec < g_monster_passing->forgotten_after)
             {
                 Fvector const move_delta = enemy_pos - m_last_update_enemy_pos;
                 m_predicted_enemy_velocity = move_delta / predictiton_delta_sec;
@@ -205,9 +244,10 @@ void CStateMonsterAttackOnRun::update_aim_side()
 inline bool is_valid_point_to_move(Fvector const& point, u32* out_vertex)
 {
     const CLevelGraph& graph = ai().level_graph();
+    const float level_height = g_monster_passing->level_height;
     for (const u32 vertex_id : graph.cell_vertices(point))
     {
-        if (!graph.spare(vertex_id) && _abs(graph.vertex_plane_y(vertex_id) - point.y) < 4.f)
+        if (!graph.spare(vertex_id) && _abs(graph.vertex_plane_y(vertex_id) - point.y) < level_height)
         {
             if (out_vertex)
             {
@@ -232,7 +272,7 @@ void CStateMonsterAttackOnRun::update_movement_target()
     Fvector const self2enemy = enemy_pos - self_pos;
     float const self2enemy_mag = self2enemy.magnitude();
 
-    if (self2enemy_mag > far_radius * 2)
+    if (self2enemy_mag > far_radius * g_monster_passing->far_times)
     {
         m_target_vertex = object->EnemyMan.known_vertex();
         m_target = ai().level_graph().vertex_position(m_target_vertex);
@@ -242,6 +282,7 @@ void CStateMonsterAttackOnRun::update_movement_target()
 
     Fvector const self_dir = Fvector(object->Direction()).normalize();
 
+    const MonsterPassing& passing = *g_monster_passing;
     Fvector self2target;
 
     Fvector const self2predicted = m_predicted_enemy_pos - self_pos;
@@ -253,23 +294,25 @@ void CStateMonsterAttackOnRun::update_movement_target()
         {
             set_movement_phaze(go_close);
         }
-        else if (self2predicted_mag < 3.f && xr_current_time() > m_phaze_chosen_time + 3000)
+        else if (self2predicted_mag < passing.passed_within &&
+            xr_current_time() > m_phaze_chosen_time + passing.passed_after)
         {
             set_movement_phaze(go_close);
         }
-        else if (m_go_far_start_point.distance_to(self_pos) > (far_radius * 2))
+        else if (m_go_far_start_point.distance_to(self_pos) > (far_radius * passing.far_times))
         {
             set_movement_phaze(go_close);
         }
-        else if (self2enemy_mag > far_radius + 3)
+        else if (self2enemy_mag > far_radius + passing.leaves_beyond)
         {
             set_movement_phaze(go_close);
         }
     }
     else if (m_phaze == go_close)
     {
-        if (angle_between_vectors(object->Direction(), self2enemy) > deg2rad(140.f) && self2predicted_mag < 4.f &&
-            xr_current_time() > m_phaze_chosen_time + 3000)
+        if (angle_between_vectors(object->Direction(), self2enemy) > deg2rad(passing.behind_from) &&
+            self2predicted_mag < passing.behind_within &&
+            xr_current_time() > m_phaze_chosen_time + passing.behind_after)
         {
             set_movement_phaze(go_prepare);
         }
@@ -283,7 +326,8 @@ void CStateMonsterAttackOnRun::update_movement_target()
     if (m_reach_old_target)
     {
         self2target = m_target - self_pos;
-        if (magnitude(m_target - self_pos) < 1.f || xr_current_time() > m_reach_old_target_start_time + 1000)
+        if (magnitude(m_target - self_pos) < passing.there_within ||
+            xr_current_time() > m_reach_old_target_start_time + passing.there_after)
         {
             m_reach_old_target = false;
             set_movement_phaze(go_prepare);
@@ -291,8 +335,8 @@ void CStateMonsterAttackOnRun::update_movement_target()
     }
     else if (m_phaze == go_prepare)
     {
-        float const offs_length = 5.f;
-        float const offs_angle = _max(deg2rad(30.f), offs_length / far_radius) * (m_prepare_side == left ? -1 : +1);
+        float const offs_angle =
+            _max(deg2rad(passing.aside_least), passing.aside / far_radius) * (m_prepare_side == left ? -1 : +1);
 
         float const cos_alpha = _cos(offs_angle);
         float const sin_alpha = _sin(offs_angle);
@@ -318,9 +362,7 @@ void CStateMonsterAttackOnRun::update_movement_target()
             self2predicted.x * sin_alpha + self2predicted.z * cos_alpha);
 
         float const self2atack_mag = self2atack_point.magnitude();
-        float const attack2target_mag = 3;
-
-        float self2target_mag = self2atack_mag + attack2target_mag;
+        float self2target_mag = self2atack_mag + passing.past;
         self2target = normalize(self2atack_point) * self2target_mag;
     }
     else
@@ -366,8 +408,8 @@ void CStateMonsterAttackOnRun::select_prepare_fallback_target()
     float const far_radius = object->get_attack_on_move_far_radius();
     Fvector const enemy_pos = object->EnemyMan.known_position();
 
-    float const move_scan_points = 8;
-    float const move_scan_angle = deg2rad(360.f) / move_scan_points;
+    u32 const move_scan_points = g_monster_passing->directions;
+    float const move_scan_angle = deg2rad(360.f) / float(move_scan_points);
 
     for (u32 index = 0; index < move_scan_points; ++index)
     {
@@ -390,7 +432,7 @@ void CStateMonsterAttackOnRun::update_try_min_time()
     if (xr_current_time() > m_try_min_time_chosen_time + m_try_min_time_period)
     {
         m_try_min_time_chosen_time = xr_current_time();
-        m_try_min_time_period = Random.randI(3000, 6000);
+        m_try_min_time_period = Random.randI(g_monster_passing->min_time_kept.x, g_monster_passing->min_time_kept.y);
         m_try_min_time = Random.randI(2);
     }
 }
@@ -418,6 +460,7 @@ void CStateMonsterAttackOnRun::update_attack()
         CEntityAlive const* const main_enemy = object->EnemyMan.get_enemy();
         m_enemy_to_attack = main_enemy;
 
+        const MonsterPassing& passing = *g_monster_passing;
         bool can_attack = false;
         for (const Perception::Belief& belief : object->EnemyMemory.beliefs())
         {
@@ -436,19 +479,20 @@ void CStateMonsterAttackOnRun::update_attack()
             float const melee_max_distance = object->MeleeChecker.get_max_distance();
             float const melee_min_distance = object->MeleeChecker.get_min_distance();
 
-            float const allowed_atack_distance = (prepare_atack_dist + melee_max_distance) * 0.9f;
-            float const disallowed_atack_distance = (prepare_atack_dist + melee_min_distance * 0.5f) * 0.9f;
+            float const allowed_atack_distance = (prepare_atack_dist + melee_max_distance) * passing.reach;
+            float const disallowed_atack_distance =
+                (prepare_atack_dist + melee_min_distance * passing.nearest) * passing.reach;
 
             const Fvector self_direction_xz = frame.flat(object->Direction());
             float const attack_angle = angle_between_vectors(self_to_enemy_xz, self_direction_xz);
 
-            bool const good_attack_angle = attack_angle < deg2rad(30.f);
+            bool const good_attack_angle = attack_angle < deg2rad(passing.strikes_within);
 
             bool const good_attack_dist =
                 current_atack_dist < allowed_atack_distance && current_atack_dist > disallowed_atack_distance;
 
             if (current_atack_dist < disallowed_atack_distance && m_phaze == go_close &&
-                xr_current_time() > m_phaze_chosen_time + 3000 && enemy == main_enemy)
+                xr_current_time() > m_phaze_chosen_time + passing.too_near_after && enemy == main_enemy)
             {
                 set_movement_phaze(go_prepare);
             }
@@ -507,10 +551,12 @@ void CStateMonsterAttackOnRun::execute()
     object->anim().accel_set_braking(false);
 
     object->path().set_target_point(m_target, m_target_vertex);
-    object->path().set_rebuild_time(m_attacking ? 20 : 150); // object->get_attack_rebuild_time());
+    object->path().set_rebuild_time(m_attacking ? g_monster_passing->rebuild_striking : g_monster_passing->rebuild);
 
     object->path().set_use_covers();
-    object->path().set_cover_params(0.1f, 30.f, 1.f, 30.f);
+    const WayCovers& covers = *g_way_covers;
+    object->path().set_cover_params(
+        g_monster_ways->close_cover_from, covers.cover_away.y, covers.cover_deviation, covers.cover_radius);
 
     object->path().set_try_min_time(m_phaze == go_close);
 
@@ -547,7 +593,8 @@ bool CStateMonsterAttackOnRun::check_start_conditions()
     }
 
     // check angle
-    if (!object->control().direction().is_face_target(object->EnemyMan.known_position(), deg(30)))
+    if (!object->control().direction().is_face_target(
+            object->EnemyMan.known_position(), deg(g_monster_attack->run_attack_within)))
     {
         return false;
     }

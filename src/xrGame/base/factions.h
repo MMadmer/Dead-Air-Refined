@@ -16,6 +16,8 @@ public:
     // The line of the section is the list, `name, number, name, number` (the last may go without: 0); the section `relations`
     // has a row for each name.
     void read(const CInifile& ini, pcstr section, pcstr line, pcstr relations);
+    // The list alone; false when there is none.
+    bool read_list(const CInifile& ini, pcstr section, pcstr line);
 
     int size() const { return int(m_entries.size()); }
     int find(const shared_str& name) const;
@@ -25,6 +27,8 @@ public:
 
     // For a rating, where a number is the value at which the step ends: the step the value stands on. The last has no end.
     int step(int value) const;
+    // And the value at which a step begins: where the one before it ends.
+    int begin_of(int step) const { return number(step - 1); }
 
     int relation(int from, int to) const { return has(from) && has(to) ? m_relations[from * size() + to] : 0; }
     void set_relation(int from, int to, int relation);

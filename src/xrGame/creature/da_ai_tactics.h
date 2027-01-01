@@ -354,141 +354,141 @@ CActionBase<CScriptGameObject>* make_flank_action(CAI_Stalker* object, pcstr nam
 // Lane internals, used by the stock files the lane owns (combat actions, cover evaluators, object handler, agent
 // location manager) and by its own files.
 
-// [ai_tactics] of dead_air_x64_ai.ltx; the initial values are the compiled-in defaults.
+// [ai_tactics] of dead_air_x64_ai.ltx; where it is silent, [engine_npc_tactics] holds.
 struct Config
 {
     // doctrine
-    float approach_min_gain_m{5.f};
-    float approach_aggr_min{.35f};
-    float approach_radius_m{30.f};
-    u32 approach_search_ms{1500};
-    float approach_moved_m{2.f};
-    float approach_threat_moved_m{5.f};
-    float approach_cover_max{.5f};
-    u32 approach_max_ms{20000};
-    float fire_on_order_max_s{8.f};
-    float reload_window_s{2.f};
+    float approach_min_gain_m{};
+    float approach_aggr_min{};
+    float approach_radius_m{};
+    u32 approach_search_ms{};
+    float approach_moved_m{};
+    float approach_threat_moved_m{};
+    float approach_cover_max{};
+    u32 approach_max_ms{};
+    float fire_on_order_max_s{};
+    float reload_window_s{};
 
     // reaction, settle, accuracy
-    u32 react_blink_ms{400};
-    float react_reacquire_s{4.f};
-    float react_reacquire_mult{.35f};
-    float react_dist_ms{1.5f};
-    float react_peripheral_deg{35.f};
-    float react_peripheral_ms{150.f};
-    float react_fear_mult{.5f};
-    float react_fatigue_mult{.2f};
-    float alert_memory_s{10.f};
-    float settle_start_mult{3.f};
-    float settle_fear_mult{1.f};
-    float settle_fatigue_mult{.3f};
-    float acc_suppression_mult{1.f};
-    float acc_wound_mult{.5f};
-    float acc_fatigue_mult{.3f};
-    float acc_lateral_mult{.5f};
-    float acc_lateral_ref{5.f};
+    u32 react_blink_ms{};
+    float react_reacquire_s{};
+    float react_reacquire_mult{};
+    float react_dist_ms{};
+    float react_peripheral_deg{};
+    float react_peripheral_ms{};
+    float react_fear_mult{};
+    float react_fatigue_mult{};
+    float alert_memory_s{};
+    float settle_start_mult{};
+    float settle_fear_mult{};
+    float settle_fatigue_mult{};
+    float acc_suppression_mult{};
+    float acc_wound_mult{};
+    float acc_fatigue_mult{};
+    float acc_lateral_mult{};
+    float acc_lateral_ref{};
 
     // suppression (F5)
     u32 supp_classes{}; // bit per WeaponClass
-    float supp_floor_m{2.f};
-    float supp_slope{.2f};
-    float supp_order_window_s{12.f};
-    float supp_precise_m{2.5f};
-    float supp_near_m{2.5f};
+    float supp_floor_m{};
+    float supp_slope{};
+    float supp_order_window_s{};
+    float supp_precise_m{};
+    float supp_near_m{};
 
     // cover
-    float cover_open_value{.6f};
-    float cover_min_enemy_m{3.f};
-    float lof_low_max{.4f};
-    float short_range_engage_max{100.f};
-    float exposure_open_limit_m{6.f};
-    float exposure_gap_m{2.f};
-    float open_fight_budget_m{12.f};
-    u32 step_hold_ms{15000};
-    float exposure_unknown_share{.5f};
-    float score_line_of_fire{.5f};
-    float score_band{2.f};
-    float score_aggr{1.f};
-    float score_aggr_range_m{30.f};
-    float score_travel{.02f};
-    float score_exposure{.15f};
-    float at_cover_m{1.5f};
-    u32 no_cover_memory_ms{3000};
-    u32 hit_in_cover_ms{1500};
-    u32 pressure_ms{3000};
-    float worried_supp_min{.3f};
-    float reload_near_m{15.f};
-    u32 fallback_cooldown_ms{8000};
-    u32 fallback_max_ms{15000};
-    Range return_fire_ms{2000.f, 4000.f};
-    u32 return_fire_cooldown_ms{10000};
-    float fallback_radius_m{30.f};
-    float fallback_min_gain_m{3.f};
-    float fallback_min_move_m{3.f};
-    Range peek_hold_ms{1000.f, 3000.f}; // hold exposure: trained (peek 1) .. untrained (peek 0)
-    float peek_avoid_min{.5f};
-    float peek_reuse_m{2.f};
-    u32 danger_cover_ms{120000};
-    float danger_cover_m{3.f};
+    float cover_open_value{};
+    float cover_min_enemy_m{};
+    float lof_low_max{};
+    float short_range_engage_max{};
+    float exposure_open_limit_m{};
+    float exposure_gap_m{};
+    float open_fight_budget_m{};
+    u32 step_hold_ms{};
+    float exposure_unknown_share{};
+    float score_line_of_fire{};
+    float score_band{};
+    float score_aggr{};
+    float score_aggr_range_m{};
+    float score_travel{};
+    float score_exposure{};
+    float at_cover_m{};
+    u32 no_cover_memory_ms{};
+    u32 hit_in_cover_ms{};
+    u32 pressure_ms{};
+    float worried_supp_min{};
+    float reload_near_m{};
+    u32 fallback_cooldown_ms{};
+    u32 fallback_max_ms{};
+    Range return_fire_ms{};
+    u32 return_fire_cooldown_ms{};
+    float fallback_radius_m{};
+    float fallback_min_gain_m{};
+    float fallback_min_move_m{};
+    Range peek_hold_ms{}; // hold exposure: trained (peek 1) .. untrained (peek 0)
+    float peek_avoid_min{};
+    float peek_reuse_m{};
+    u32 danger_cover_ms{};
+    float danger_cover_m{};
 
     // roles, cover fire, suppression bursts
-    u32 role_think_ms{2000};
-    float role_hold_s{20.f};
-    float role_renew_s{12.f};
-    float flank_role_min{.4f};
-    float flank_short_bonus{.2f};
-    float flank_exo_mult{.5f};
-    float flank_repeat_s{30.f};
-    float flank_belief_s{15.f};
-    float flank_min_enemy_m{15.f};
-    float flank_radius_m{55.f};
-    float flank_open_limit_m{20.f};
-    float flank_via_radius_m{25.f};
-    u32 flank_checks{12}; // at most TacticsState::FlankSearch::candidates_max
-    u32 flank_vias{4}; // at most TacticsState::FlankSearch::via_max
-    u32 flank_agent_checks{32}; // at most TacticsState::FlankSearch::candidates_max
-    u32 flank_agent_per_update{8};
-    u32 flank_walks_per_update{4};
-    float flank_step_budget_us{120.f};
-    float flank_tile_m{20.f};
-    u32 flank_candidates{2}; // at most TacticsState::flank_tried_max
-    float flank_retry_s{10.f};
-    float flank_route_s{10.f};
-    u32 flank_grace_ms{1500};
-    u32 flank_max_ms{30000};
+    u32 role_think_ms{};
+    float role_hold_s{};
+    float role_renew_s{};
+    float flank_role_min{};
+    float flank_short_bonus{};
+    float flank_exo_mult{};
+    float flank_repeat_s{};
+    float flank_belief_s{};
+    float flank_min_enemy_m{};
+    float flank_radius_m{};
+    float flank_open_limit_m{};
+    float flank_via_radius_m{};
+    u32 flank_checks{}; // at most TacticsState::FlankSearch::candidates_max
+    u32 flank_vias{}; // at most TacticsState::FlankSearch::via_max
+    u32 flank_agent_checks{}; // at most TacticsState::FlankSearch::candidates_max
+    u32 flank_agent_per_update{};
+    u32 flank_walks_per_update{};
+    float flank_step_budget_us{};
+    float flank_tile_m{};
+    u32 flank_candidates{}; // at most TacticsState::flank_tried_max
+    float flank_retry_s{};
+    float flank_route_s{};
+    u32 flank_grace_ms{};
+    u32 flank_max_ms{};
     u32 flank_classes{}; // bit per WeaponClass
-    Range flank_angle_deg{35.f, 110.f}; // off the line from the belief to the flanker
-    float supp_role_min{.3f};
-    float supp_mg_bonus{.3f};
-    float supp_order_s{15.f};
-    float cover_fire_msg_s{6.f};
-    u32 mate_scan_ms{500};
-    float mate_moving_speed{1.2f};
-    Range suppress_burst_ms{400.f, 1200.f};
-    Range suppress_pause_ms{700.f, 1800.f};
-    float suppress_spread_m{2.f};
-    float order_range_mult{1.f};
-    float order_supp_min{.05f};
-    float bound_min_m{15.f};
-    float reload_push_aggr{.5f};
+    Range flank_angle_deg{}; // off the line from the belief to the flanker
+    float supp_role_min{};
+    float supp_mg_bonus{};
+    float supp_order_s{};
+    float cover_fire_msg_s{};
+    u32 mate_scan_ms{};
+    float mate_moving_speed{};
+    Range suppress_burst_ms{};
+    Range suppress_pause_ms{};
+    float suppress_spread_m{};
+    float order_range_mult{};
+    float order_supp_min{};
+    float bound_min_m{};
+    float reload_push_aggr{};
 
     // grenades
-    u32 gren_think_ms{4000};
-    float grenadier_mult{2.f};
-    float flush_static_s{4.f};
-    float flush_move_m{3.f};
-    float flush_belief_extra_s{5.f};
-    float flush_cover_max{.5f};
-    float indoor_cover_max{.35f};
-    float grenade_min_m{10.f};
-    float grenade_max_m{40.f};
-    float grenade_warn_m{15.f};
-    float grenade_danger_m{10.f};
-    u32 grenade_danger_ms{6000};
+    u32 gren_think_ms{};
+    float grenadier_mult{};
+    float flush_static_s{};
+    float flush_move_m{};
+    float flush_belief_extra_s{};
+    float flush_cover_max{};
+    float indoor_cover_max{};
+    float grenade_min_m{};
+    float grenade_max_m{};
+    float grenade_warn_m{};
+    float grenade_danger_m{};
+    u32 grenade_danger_ms{};
 
     // counters
-    u32 stat_max_dt_ms{1000};
-    float stat_teleport_m{20.f};
+    u32 stat_max_dt_ms{};
+    float stat_teleport_m{};
 
     bool loaded{};
 };

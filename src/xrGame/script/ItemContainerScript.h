@@ -18,4 +18,5 @@ bool take_out(CScriptGameObject* container, CScriptGameObject* item);
 void iterate_contents(CScriptGameObject* container, luabind::functor<bool> visitor); // true from the visitor ends it
 u32 contents_count(CScriptGameObject* container);
 CScriptGameObject* container_of(CScriptGameObject* item); // nullptr: it lies in none
+float shielded_radiation(CScriptGameObject* artefact); // what comes of it through the walls of the containers it lies in
 } // namespace ItemContainerScript

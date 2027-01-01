@@ -1,0 +1,15 @@
+; The maps of the shadows the sun casts: a square round the camera each, seen from the sun. How large the squares are is the
+; quality's (quality_presets.ltx).
+
+[engine_sun_shadows]
+away = 1200               ; metres from the camera against the sun's light, where what casts is looked at from
+nearest = 0.1             ; metres before that place, where the depth of a map begins
+bias = 0.0000025          ; of the depth of a map, for a metre of its side: a surface does not shade itself
+grid = 4                  ; texels a map moves by: the edges of the shadows do not crawl while the camera moves
+grid_held = 4.5           ; texels up to which a map stays where it was in the frame before
+
+; The maps of the far squares, drawn once and kept for some frames (r__sun_cache_ms): when one is drawn before its time.
+[engine_sun_shadows_kept]
+turn = 0.75               ; of the turn of the view its casters were taken for (engine_sky_maps_sun)
+moves = 32                ; the camera may go the side of the square divided by this
+sun_turn = 0.05           ; degrees the sun goes

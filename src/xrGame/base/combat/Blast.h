@@ -7,12 +7,26 @@
 
 #include "xrCore/_matrix.h"
 #include "xrCore/_vector3d.h"
+#include "xrCore/Tuning.h"
 
 #include <array>
 #include <span>
 
 namespace combat
 {
+// configs\engine\explosions.ltx.
+struct BlastRules
+{
+    float fades, small_thing;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fades, "fades", 0.f);
+        in(small_thing, "small_thing");
+    }
+};
+inline const Tuning::Table<BlastRules> g_blast_body{"engine_blast_body"};
+
 // What explodes: a box of its own, given by the halves of its three sides in the world.
 struct BlastSource
 {
@@ -67,11 +81,11 @@ private:
     u32 m_count{};
 };
 
-// What is left of the blast at a distance; at `radius` it is a third.
-constexpr float blast_reach(const float distance, const float radius)
+// What is left of the blast at a distance; at `radius` it is a part of it that is given.
+inline float blast_reach(const float distance, const float radius)
 {
     const float reach = radius * radius;
-    return reach / (2.f * distance * distance + reach);
+    return reach / (g_blast_body->fades * distance * distance + reach);
 }
 
 // The share of the blast the body takes. `passage(from, direction, range)` is what of it gets along a ray to the body.

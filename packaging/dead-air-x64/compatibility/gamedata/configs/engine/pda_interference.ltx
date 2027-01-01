@@ -1,0 +1,24 @@
+; The glass of the PDA that loses its rows: bands and dashes of light over what it shows, more of them with the interference,
+; and the glass goes dark with it. Lengths are units of the screen, 1024 by 768.
+
+[engine_pda_interference]
+seen_from = 20                ; of 100: a weaker interference is not seen
+fault_length = 125            ; milliseconds from one fault to the next
+row = 2                       ; units: a row of the glass
+density_first = 0.1           ; of the fault of a glass with nothing else on it: what an interference that is just seen brings
+density_added = 0.6           ; and what the strongest one adds to it
+light_colour = #CDD3D2        ; the light of the glass, where the theme has no $screen_ink
+dark_colour = #0D1011         ; the dark of the glass, where the theme has no $screen
+dark_alone = 0.5              ; how dark the glass is with nothing else on it, 0 to 1
+dark_from = 0.4               ; of the way from the first fault to the strongest: where the glass begins to go dark
+dark_rise = 1.4               ; how much darker it goes over the whole of that way
+band_rows = 1, 3, 7           ; rows a band across the glass is high, a kind after a kind
+bands = 14                    ; of each kind on a glass with nothing else on it
+thin_light = 0.03, 0.3        ; the light of a band of one row, 0 to 1: the least and the most of a roll
+thick_light = 0.03, 0.12      ; of a higher one
+dash_widths = 8, 20, 60       ; units a dash of one row is long, a kind after a kind
+dashes = 150                  ; of each kind on a glass with nothing else on it
+dash_light = 0.1, 0.6         ; their light, 0 to 1: the least and the most of a roll
+bar_height = 40               ; units: the dark bar that rolls down the glass
+bar_steps = 48                ; faults it takes from the top to the bottom
+bar_dark = 150                ; of 255: how solid it is on a glass with nothing else on it

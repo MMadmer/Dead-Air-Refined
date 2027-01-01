@@ -1,0 +1,10 @@
+; Where the focus goes when a gamepad or the keys step from one thing of a window to the next. Lengths are in units of the
+; interface; the cheapest thing ahead is taken.
+
+[engine_window_focus]
+row = 8                       ; things no farther apart in height stand in one row: the leftmost of it is the first
+touch = 2                     ; a common side so short is none
+aside_cost = 3                ; of a unit to the side, against one ahead
+off_cost = 0.1                ; of a unit between the middles of the two things
+overlap = 0.25                ; of the shorter of the two along the way: what lies over the edge by more is not ahead
+list_reach = 0.3              ; of the length of the nearest row of a list: what is farther behind it is another row

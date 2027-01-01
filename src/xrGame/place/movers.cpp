@@ -14,16 +14,38 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "object/GameObject.h"
 #include "object/PhysicsShellHolder.h"
+#include "xrCore/Tuning.h"
 
 namespace movers
 {
 namespace
 {
-constexpr float slowest = 0.02f; // of the way a second: a leaf that trembles in its joint does not move
-constexpr float at_the_end = 0.05f; // of the way
-constexpr float told_every = 0.1f; // of the way
-constexpr float unboxed_leaf = 1.1f; // metres, of a model that says no shape
-constexpr float come_off = 0.3f; // metres from the place its joint holds it at
+// configs\engine\moving_things.ltx
+struct MovingThings
+{
+    shared_str leaf;
+    float slowest, at_end, told_every, comes_off;
+    float unboxed_width, unboxed_half_height, unboxed_half_depth;
+    float poses_a_second;
+    Ivector2 poses;
+    float stirs;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(leaf, "leaf");
+        in(slowest, "slowest");
+        in(at_end, "at_end");
+        in(told_every, "told_every");
+        in(comes_off, "comes_off");
+        in(unboxed_width, "unboxed_width");
+        in(unboxed_half_height, "unboxed_half_height");
+        in(unboxed_half_depth, "unboxed_half_depth");
+        in(poses_a_second, "poses_a_second");
+        in(poses, "poses", 1, 4096);
+        in(stirs, "stirs");
+    }
+};
+const Tuning::Table<MovingThings> g_moving_things{"engine_moving_things"};
 
 xr_vector<Moving*> all;
 xr_vector<const Mover*> moving;
@@ -63,7 +85,7 @@ Moving::~Moving()
 bool Moving::take_joint()
 {
     IKinematics* kinematics = m_object.Visual() ? m_object.Visual()->dcast_PKinematics() : nullptr;
-    const u16 bone = kinematics ? kinematics->LL_BoneID("door") : BI_NONE;
+    const u16 bone = kinematics ? kinematics->LL_BoneID(g_moving_things->leaf) : BI_NONE;
     if (bone == BI_NONE || !m_object.PPhysicsShell()->get_Element(bone))
         return false;
 
@@ -107,8 +129,9 @@ bool Moving::take_joint()
     {
         box.invalidate();
         box.m_rotate.identity();
-        box.m_translate.set(unboxed_leaf * 0.5f, 1.f, 0.f);
-        box.m_halfsize.set(unboxed_leaf * 0.5f, 1.f, 0.03f);
+        const MovingThings& moves = *g_moving_things;
+        box.m_translate.set(moves.unboxed_width * 0.5f, moves.unboxed_half_height, 0.f);
+        box.m_halfsize.set(moves.unboxed_width * 0.5f, moves.unboxed_half_height, moves.unboxed_half_depth);
     }
 
     m_bone = bone;
@@ -126,7 +149,10 @@ bool Moving::take_animation()
 
     IKinematics& kinematics = *shell.PKinematics();
     IKinematicsAnimated& motions = *kinematics.dcast_PKinematicsAnimated();
-    const u32 count = clampr(iCeil(blend->timeTotal * 8.f), 8, 128) + 1;
+    const Ivector2& poses_bounds = g_moving_things->poses;
+    const u32 count =
+        clampr(iCeil(blend->timeTotal * g_moving_things->poses_a_second), poses_bounds.x, poses_bounds.y) + 1;
+    const float stirs = g_moving_things->stirs;
     xr_vector<u16> bones;
     for (u16 i = 0; i < shell.get_ElementsNumber(); ++i)
         bones.push_back(shell.get_ElementByStoreOrder(i)->m_SelfID);
@@ -151,7 +177,7 @@ bool Moving::take_animation()
         for (u32 key = 0; key < count; ++key)
         {
             const Fmatrix& pose = poses[i * count + key];
-            goes |= !pose.i.similar(rest.i, 0.01f) || !pose.j.similar(rest.j, 0.01f) || !pose.c.similar(rest.c, 0.01f);
+            goes |= !pose.i.similar(rest.i, stirs) || !pose.j.similar(rest.j, stirs) || !pose.c.similar(rest.c, stirs);
             const Fmatrix place = Fmatrix().mul_43(pose, from_rest);
             MoverTrack::Key& added = track.keys.emplace_back();
             added.turn.set(place);
@@ -188,7 +214,7 @@ void Moving::observe_joint()
     Fvector held, stands;
     track.pose(m_mover.phase).transform_tiny(held, track.anchor);
     place.transform_tiny(stands, track.anchor);
-    if (held.distance_to(stands) > come_off)
+    if (held.distance_to(stands) > g_moving_things->comes_off)
     {
         fall_apart();
         return;
@@ -203,11 +229,11 @@ void Moving::observe_joint()
     const float rate = velocity.dotproduct(axis) / (track.to - track.from);
     const bool stands_at_end = rate > 0.f ? m_mover.phase >= 1.f : m_mover.phase <= 0.f;
     const bool rests = !shell->isEnabled() || element->isFixed();
-    m_mover.rate = rests || _abs(rate) < slowest || stands_at_end ? 0.f : rate;
+    m_mover.rate = rests || _abs(rate) < g_moving_things->slowest || stands_at_end ? 0.f : rate;
 
     // How long the whole way takes, from the last look at one end to the first at the other.
     const bool far_end = m_mover.phase > 0.5f;
-    if ((far_end ? 1.f - m_mover.phase : m_mover.phase) < at_the_end)
+    if ((far_end ? 1.f - m_mover.phase : m_mover.phase) < g_moving_things->at_end)
     {
         if (m_away > 0.f && far_end != m_left_far)
             m_travel = m_away;
@@ -260,7 +286,7 @@ void Moving::observe()
         observe_animation();
 
     const bool ends = !valid() || (moved && !m_mover.moves() && m_mover.phase != m_told_phase);
-    if (!first && !ends && _abs(m_mover.phase - m_told_phase) < told_every)
+    if (!first && !ends && _abs(m_mover.phase - m_told_phase) < g_moving_things->told_every)
         return;
     m_told_phase = m_mover.phase;
     if (!m_is_obstacle)

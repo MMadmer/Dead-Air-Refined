@@ -4,6 +4,7 @@
 
 #include "Avoidance.h"
 
+#include "xrCore/Tuning.h"
 #include "xrCore/_vector3d_ext.h"
 
 #include <algorithm>
@@ -18,7 +19,23 @@ namespace
 {
 constexpr float Slack = 1e-4f; // metres a second
 constexpr float Parallel = 1e-3f;
-constexpr float PartWithin = .5f; // seconds, for two that touch
+
+// configs\engine\passing.ltx.
+struct Yielding
+{
+    float parts_within, full_pace, slow, turn_gains;
+    xr_vector<float> turns;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(parts_within, "parts_within", .01f);
+        in(full_pace, "full_pace");
+        in(slow, "slow");
+        in(turns, "turns");
+        in(turn_gains, "turn_gains");
+    }
+};
+const Tuning::Table<Yielding> g_yielding{"engine_avoidance"};
 } // namespace
 
 Avoidance::Avoidance(const Traveller& self, const float horizon, const float fastest, const Fvector* up)
@@ -42,7 +59,7 @@ void Avoidance::mind(const Traveller& other)
 
     // The velocities by which they meet are a cone that begins with a ball. From where the relative velocity is the
     // nearest place out of it lies along `out`, on a ball of the cone that is `part` of the way between them.
-    float part = 1.f / (touches ? PartWithin : m_horizon);
+    float part = 1.f / (touches ? g_yielding->parts_within : m_horizon);
     Fvector out = relative - between * part;
     const float along = out.dotproduct(between);
     if (!touches && (along >= 0.f || along * along <= reach * reach * out.square_magnitude()))
@@ -147,7 +164,7 @@ std::optional<Fvector> Avoidance::fast(const Fvector& wanted) const
     for (u32 i = 0; result && i < 3; ++i)
     {
         const float now = result->magnitude();
-        if (now < EPS_L || now > pace * .98f)
+        if (now < EPS_L || now > pace * g_yielding->full_pace)
             break;
         const std::optional<Fvector> faster = nearest(*result * (pace / now), 0.f);
         if (!faster)
@@ -162,14 +179,15 @@ Fvector Avoidance::velocity(const Fvector& wanted) const
     if (std::optional<Fvector> best = fast(wanted))
     {
         // Those who stand in each other's way alike all turn to the right, and go round each other.
-        const float enough = wanted.magnitude() * .7f;
+        const float enough = wanted.magnitude() * g_yielding->slow;
         const Fvector right = Fvector().crossproduct(m_surface.count ? m_surface.sides[0].normal : Fvector{0.f, 1.f, 0.f}, wanted);
-        for (const float turn : {deg2rad(40.f), deg2rad(80.f)})
+        for (const float degrees : g_yielding->turns)
         {
             if (best->magnitude() > enough)
                 break;
+            const float turn = deg2rad(degrees);
             const std::optional<Fvector> turned = fast(wanted * std::cos(turn) + right * std::sin(turn));
-            if (turned && turned->magnitude() > best->magnitude() * 1.05f)
+            if (turned && turned->magnitude() > best->magnitude() * g_yielding->turn_gains)
                 best = turned;
         }
         return *best;

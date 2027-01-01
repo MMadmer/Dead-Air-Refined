@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "xrCore/Tuning.h"
 #include "xrCore/_vector2.h"
 #include "xrCore/xr_types.h"
 
@@ -62,6 +63,20 @@ public:
     void forget(const u64 time) { (void)take(time); }
 };
 
+// configs\engine\gamepad_reading.ltx
+struct GyroReading
+{
+    float tremor;
+    u32 longest_gap;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(tremor, "tremor");
+        in(longest_gap, "longest_gap");
+    }
+};
+inline const Tuning::Table<GyroReading> g_gyro_reading{"engine_gamepad_gyro"};
+
 // A gyroscope tells how fast it is turned, in radians a second: the turn is that speed over the time since it last told.
 class GyroPath
 {
@@ -71,14 +86,11 @@ public:
     // To the right and down. `pitch` and `yaw`: around the axes that point to the right and up out of the gamepad.
     [[nodiscard]] Fvector2 turn(const u64 time, const float pitch, const float yaw)
     {
-        // Hands that hold still are never quite still, and after a gap nobody knows how it was turned meanwhile.
-        constexpr float TREMOR = 0.01f;
-        constexpr double LONGEST_GAP = 0.05;
-
         const u64 before = std::exchange(m_told, time);
         const double seconds = before && time > before ? double(time - before) * 1e-9 : 0.;
         const Fvector2 speed{ -yaw, -pitch };
-        if (seconds >= LONGEST_GAP || speed.magnitude() <= TREMOR)
+        // Hands that hold still are never quite still, and after a gap nobody knows how it was turned meanwhile.
+        if (seconds >= g_gyro_reading->longest_gap * 0.001 || speed.magnitude() <= g_gyro_reading->tremor)
             return {};
         return { speed.x * float(seconds), speed.y * float(seconds) };
     }

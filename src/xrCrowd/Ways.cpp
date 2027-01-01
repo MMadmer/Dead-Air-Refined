@@ -7,6 +7,7 @@
 
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "xrCore/Threading/TaskManager.hpp"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <bit>
@@ -21,13 +22,26 @@ constexpr u32 sides = 4, directions = 8;
 constexpr u32 opposite(const u32 direction) { return direction < sides ? (direction + 2) % sides : sides + (direction - sides + 2) % sides; }
 
 constexpr u32 straight = 10, aslant = 14; // tenths of a node's side
-constexpr u32 near_wall = 5;              // and more where there is no room on some side
 constexpr u32 look_ahead = 6;             // nodes
-constexpr float same_goal = 3;            // metres: the way to a goal that has just moved is as good for a moment
-constexpr u32 most_nodes = 24000;         // of a field in one turn
-constexpr u32 patience = 300;             // ticks a field is kept that nobody asks for
-constexpr size_t most_bytes = 96u << 20;
 constexpr u32 nobody = u32(-1);
+
+// configs\engine\crowds.ltx
+struct WayRules
+{
+    u32 near_wall; // tenths of a node's side, more where there is no room on some side
+    float same_goal;
+    u32 most_nodes, patience, most_memory;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(near_wall, "near_wall", 0, 17); // below the rings of a field with the dearest step
+        in(same_goal, "same_goal");
+        in(most_nodes, "most_nodes", 1);
+        in(patience, "patience");
+        in(most_memory, "most_memory", 1);
+    }
+};
+const Tuning::Table<WayRules> g_ways{"engine_crowds_ways"};
 
 u32 mixed(const u32 number) { return (number * 0x9e3779b1u) ^ (number * 0x9e3779b1u >> 15); }
 } // namespace
@@ -186,7 +200,7 @@ Lead Ways::lead(const Fvector& goal, const u32 goal_node, const Fvector& place, 
             return {};
         wishes.push_back({goal_node, node});
         // Until then as to where the goal was a moment ago.
-        float nearest = same_goal * same_goal;
+        float nearest = g_ways->same_goal * g_ways->same_goal;
         for (const auto& [of, other] : m_fields)
             if (const float distance = other->place.distance_to_sqr(goal); other.get() != field && distance < nearest && other->far(node) != unknown)
             {
@@ -238,7 +252,8 @@ void Ways::begin_to_grow()
     }
     m_wishes.clear();
 
-    std::erase_if(m_fields, [&](const auto& field) { return m_turn - field.second->asked > patience; });
+    std::erase_if(m_fields, [&](const auto& field) { return m_turn - field.second->asked > g_ways->patience; });
+    const size_t most_bytes = size_t(g_ways->most_memory) << 20;
     if (bytes() > most_bytes)
     {
         std::vector<std::pair<u32, u32>> by_age;
@@ -258,7 +273,7 @@ void Ways::begin_to_grow()
     const auto work = [this, asked = std::move(asked)] {
         xr_parallel_for("Crowds: ways", TaskRange<size_t>(0, asked.size(), 1), [&](const TaskRange<size_t>& range) {
             for (size_t i = range.begin(); i < range.end(); ++i)
-                grow(*asked[i], most_nodes);
+                grow(*asked[i], g_ways->most_nodes);
         });
     };
     if (TaskScheduler)
@@ -272,6 +287,7 @@ void Ways::grow(Field& field, const u32 most) const
 {
     const Nav::Floor& floor = *m_floor;
     constexpr u32 none = Nav::Floor::None;
+    const u32 near_wall = g_ways->near_wall;
     const auto is_answered = [&] {
         while (!field.wishes.empty() && field.far(field.wishes.back()) <= field.reached)
             field.wishes.pop_back();

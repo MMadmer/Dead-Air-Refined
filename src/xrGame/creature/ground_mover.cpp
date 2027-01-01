@@ -5,6 +5,7 @@
 #include "creature/ground_mover.h"
 
 #include "creature/CustomMonster.h"
+#include "creature/movement_tuning.h"
 #include "object/Level.h"
 #include "object/PHMovementControl.h"
 
@@ -50,13 +51,14 @@ bool CGroundMover::alone(const Fvector& place)
 {
     // What walks by the physics goes on so a little farther out.
     m_near.clear();
-    Level().ObjectSpace.GetNearest(m_near, place, 2.f + (m_control.IsCharacterEnabled() ? 0.5f : 0.f), &m_object);
+    Level().ObjectSpace.GetNearest(m_near, place,
+        g_movement_tuning->alone_within + (m_control.IsCharacterEnabled() ? g_movement_tuning->alone_margin : 0.f), &m_object);
     return m_near.empty();
 }
 
 void CGroundMover::push(float speed)
 {
-    float precision = 0.5f;
+    float precision = g_movement_tuning->way_precision;
     m_control.Calculate(m_path, speed, m_point, precision);
 }
 
@@ -64,8 +66,7 @@ Fvector CGroundMover::carry(const Fvector& place, const Fvector& velocity)
 {
     if (!m_control.PhysicsOnlyMode())
         m_control.SetCharacterVelocity(velocity);
-    m_control.SetPosition(place);
-    m_control.DisableCharacter();
+    m_control.LeadTo(place);
     m_control.b_exect_position = true;
     return place;
 }
@@ -76,7 +77,7 @@ Fvector CGroundMover::move(const Nav::Step& step, const MotionTarget& target, fl
     m_control.SetLocomotion(target.mode, target.up);
 
     // It never goes quite straight up or down, whatever that is where it goes.
-    constexpr float steepest = 0.9f, leans = 0.8f;
+    const float steepest = g_movement_tuning->steepest, leans = g_movement_tuning->leans;
     const BodyFrame& frame = m_control.Frame();
     Fvector velocity = Fvector(step.direction).normalize_safe();
     if (const float climbs = frame.height(velocity); _abs(climbs) > steepest)

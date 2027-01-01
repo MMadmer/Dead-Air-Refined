@@ -20,6 +20,23 @@
 #include "base/ai_space.h"
 #include "object/GameObject.h"
 #include "xrAICore/Navigation/ai_object_location.h"
+#include "creature/ai/monsters/states/monster_ways.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct PackRest
+{
+    float far_away;
+    u32 looks_out;
+    void Read(const Tuning::Section& in)
+    {
+        in(far_away, "far_away");
+        in(looks_out, "looks_out");
+    }
+};
+const Tuning::Table<PackRest> g_pack_rest{"engine_pack_rest"};
+} // namespace
 
 std::span<const StateNode> CStateGroupRestIdle::tree()
 {
@@ -44,8 +61,8 @@ void CStateGroupRestIdle::initialize()
 
         if (m_target_node == u32(-1))
         {
-            const CCoverPoint* point =
-                object->CoverMan->find_cover(object->Home->get_home_point(), 1, object->Home->get_min_radius());
+            const CCoverPoint* point = object->CoverMan->find_cover(
+                object->Home->get_home_point(), g_monster_ways->home_cover_from, object->Home->get_min_radius());
             if (!point)
                 return;
             m_target_node = point->level_vertex_id();
@@ -57,8 +74,8 @@ void CStateGroupRestIdle::initialize()
 
         if (m_target_node == u32(-1))
         {
-            const CCoverPoint* point =
-                object->CoverMan->find_cover(object->Home->get_home_point(), 1, object->Home->get_mid_radius());
+            const CCoverPoint* point = object->CoverMan->find_cover(
+                object->Home->get_home_point(), g_monster_ways->home_cover_from, object->Home->get_mid_radius());
             if (!point)
                 return;
             m_target_node = point->level_vertex_id();
@@ -131,7 +148,7 @@ void CStateGroupRestIdle::setup_substates()
             data.vertex = object->ai_location().level_vertex_id();
         }
         data.point = ai().level_graph().vertex_position(data.vertex);
-        const bool far_away = object->Position().distance_to(data.point) > 8.f;
+        const bool far_away = object->Position().distance_to(data.point) > g_pack_rest->far_away;
         data.action.action = scenes.walks_on(far_away) ? ACT_WALK_FWD : ACT_HOME_WALK_SMELLING;
         data.action.time_out = 0; // do not use time out
         data.completion_dist = 0.f; // get exactly to the point
@@ -154,7 +171,7 @@ void CStateGroupRestIdle::setup_substates()
             data.vertex = object->ai_location().level_vertex_id();
         }
         data.point = ai().level_graph().vertex_position(data.vertex);
-        const bool far_away = object->Position().distance_to(data.point) > 8.f;
+        const bool far_away = object->Position().distance_to(data.point) > g_pack_rest->far_away;
         data.action.action = scenes.walks_on(far_away) ? ACT_WALK_FWD : ACT_HOME_WALK_SMELLING;
         data.action.time_out = 0; // do not use time out
         data.completion_dist = 0.f; // get exactly to the point
@@ -175,9 +192,9 @@ void CStateGroupRestIdle::setup_substates()
         Fvector dir;
         object->CoverMan->less_cover_direction(dir);
 
-        data.point.mad(object->Position(), dir, 10.f);
+        data.point.mad(object->Position(), dir, g_monster_ways->looks_ahead);
         data.action.action = ACT_STAND_IDLE;
-        data.action.time_out = 1000;
+        data.action.time_out = g_pack_rest->looks_out;
         data.action.sound_type = MonsterSound::eMonsterSoundIdle;
         data.action.sound_delay = object->db().m_dwIdleSndDelay;
         data.face_delay = 0;

@@ -4,6 +4,7 @@
 #include "StdAfx.h"
 #include "interface/sources/ContainerSource.h"
 #include "interface/sources/ItemsSource.h"
+#include "interface/sources/SourceData.h"
 #include "interface/sources/Sources.h"
 
 #include "interface/sources/InventoryToolsSource.h"
@@ -14,6 +15,7 @@
 #include "object/Level.h"
 #include "object/script_game_object.h"
 #include "player/Actor.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/device.h"
 #include "xrEngine/xr_object_list.h"
 #include "xrInterface/Model/Container.h"
@@ -28,6 +30,13 @@ namespace containers
 namespace
 {
 constexpr pcstr refused = "";
+
+struct ContainerWindow
+{
+    u32 written_every;
+    void Read(const Tuning::Section& in) { in(written_every, "written_every"); }
+};
+const Tuning::Table<ContainerWindow> g_container_window{"engine_container_window"};
 
 // A thing on its way into a container; it waits while another one leaves the place.
 struct Putting
@@ -141,8 +150,7 @@ pcstr take_from(const u16 id)
 void write()
 {
     settle();
-    constexpr u32 breath = 100;
-    if (!s.stale && Device.dwTimeContinual - s.written < breath)
+    if (!s.stale && Device.dwTimeContinual - s.written < g_container_window->written_every)
         return;
     s.stale = false;
     s.written = Device.dwTimeContinual;
@@ -209,13 +217,12 @@ void settle()
 {
     if (g_putting.empty())
         return;
-    constexpr u32 patience = 1000;
     xr_vector<Putting> left;
     for (Putting putting : g_putting)
     {
         CInventoryItem* const container = thing_of(putting.container);
         CInventoryItem* const item = thing_of(putting.item);
-        if (!container || !item || Device.dwTimeContinual - putting.since > patience)
+        if (!container || !item || Device.dwTimeContinual - putting.since > sources::g_item_windows->hand_patience)
             continue;
         if (item_container::container_of(*item) == container)
         {

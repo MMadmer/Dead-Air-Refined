@@ -10,29 +10,51 @@
 -- friend, cold, novice, veteran, timid, greedy, sullen, talker); `manners` of [life] lets them be used.
 
 local TEXT = "st_dead_air_x64_life_word_"
-local SPOT, BLINK = "secondary_task_location", "ui_secondary_task_blink"
-local TASK_ICON = "ui_pda2_mtask_overlay"
+local SETTINGS = system_ini()
+
+local function number(key)
+	return SETTINGS:r_float("engine_life_tasks", key)
+end
+
+-- They look as the side tasks of the quests do.
+local SPOT, BLINK = SETTINGS:r_string("engine_quest_tasks", "side_spot"), SETTINGS:r_string("engine_quest_tasks", "side_blink")
+local TASK_ICON = SETTINGS:r_string("engine_quest_tasks", "icon")
 
 local DAY = 86400				-- seconds of the game
-local FORGOTTEN = 3 * DAY		-- how long the player may ask why a need is no more
-local KNOWN_PEOPLE = 400		-- whose last meeting is remembered
-local GRACE = 30				-- turns until a task of the game is there after its target was chosen
-local SMALL_BEASTS = 250		-- thousandths of what a man is worth in a fight: nobody pays for less
-local GOODWILL = 50
-local ROUNDS_OF_LOAD = 60
+local FORGOTTEN = number("explained_for") * DAY
+local KNOWN_PEOPLE = SETTINGS:r_u32("engine_life_acquaintance", "remembered")
+local FRIEND_FROM = SETTINGS:r_float("engine_life_acquaintance", "friend_from")
+local SAME_TALK = SETTINGS:r_float("engine_life_acquaintance", "same_talk")
+-- As text: a number of the settings has the precision of a float.
+local TODAY = tonumber(SETTINGS:r_string("engine_life_acquaintance", "today"))
+local YESTERDAY = tonumber(SETTINGS:r_string("engine_life_acquaintance", "yesterday"))
+local GRACE = number("grace")
+local SMALL_BEASTS = number("small_beasts")
+local GOODWILL = number("goodwill")
+local ROUNDS_OF_LOAD = SETTINGS:r_float("engine_life_loads", "rounds")
 local NOBODY = 65535			-- the number of no object
-local LAST_SLOT = 28
-local WORN_OUT = 0.5			-- nobody takes a thing in a worse condition for a need
+local WORN_OUT = number("worst_condition")
+local FOUND_WITHIN = number("found_within")
+local TRAIL_WITHIN = number("trail_within")
+local JOINED_WITHIN = number("joined_within")
+local BROUGHT_WITHIN = number("brought_within")
+local NOTE_MS = SETTINGS:r_u32("engine_message_times", "note_of_dead")
 
 -- What is paid beside the good word: at once, and for each one it is about.
-local PAY = {
-	nest = { 1500, 750 }, missing = { 3000, 0 }, killer = { 5000, 0 }, escort = { 1500, 500 }, captive = { 4000, 0 },
-}
-local PAY_OF_GOODS = 1.25		-- of their price
+local PAY = {}
+for i = 0, SETTINGS:line_count("engine_life_task_pay") - 1 do
+	local _, kind, value = SETTINGS:r_line("engine_life_task_pay", i, "", "")
+	local once, each = string.match(value, "([^,%s]+)%s*,%s*([^,%s]+)")
+	if (tonumber(once) and tonumber(each)) then PAY[kind] = { tonumber(once), tonumber(each) } end
+end
+local PAY_OF_GOODS = number("goods_pay")
+local PAY_ROUNDED = number("pay_rounded")
+local PAY_LEAST = number("pay_least")
 
 -- ============================================================================ what is kept
 local function fresh()
 	return {
+		life = 0,		-- the life all of it is of: the numbers of people and needs mean nothing in another one
 		met = {},		-- number of a person = what was known of him when the player met him last
 		heard = {},		-- key of a need = true: the player was told of it
 		gone = {},		-- key of a need = why it is no more, for the one who asks
@@ -206,8 +228,8 @@ local function story(entry, serial, person)
 end
 
 local function when(ago)
-	if (ago < 0.8 * DAY) then return own("when_today") end
-	if (ago < 1.8 * DAY) then return own("when_yesterday") end
+	if (ago < TODAY * DAY) then return own("when_today") end
+	if (ago < YESTERDAY * DAY) then return own("when_yesterday") end
 	return own("when_days", { amount = math.floor(ago / DAY + 0.5) })
 end
 
@@ -326,7 +348,7 @@ end
 -- The things that make up what is needed; nil when he has not enough. What he wears or holds is his own.
 function things_for(kind, amount)
 	local worn = {}
-	for slot = 1, LAST_SLOT do
+	for slot = 1, db.actor:last_slot() do
 		local item = db.actor:item_in_slot(slot)
 		if (item) then worn[item:id()] = true end
 	end
@@ -367,7 +389,7 @@ function pay_of(offer)
 	if (offer.pay) then return offer.pay end
 	local pay = PAY[offer.kind]
 	local money = pay and pay[1] + pay[2] * offer.amount or (offer.price or 0) * offer.amount * PAY_OF_GOODS
-	return math.max(math.floor(money / 50 + 0.5) * 50, 500)
+	return math.max(math.floor(money / PAY_ROUNDED + 0.5) * PAY_ROUNDED, PAY_LEAST)
 end
 
 -- Of a need or of a task that was made of one.
@@ -402,10 +424,10 @@ local CHECKS = {
 	-- First the place where they were seen last, and from there on their trail.
 	missing = function(t)
 		local company = life_engine.word_company(t.about)
-		if not (company) then return metres_from_player(t.place) < 40 and "done" or nil, t.place end
+		if not (company) then return metres_from_player(t.place) < FOUND_WITHIN and "done" or nil, t.place end
 		if (company.way == "stays" and company.place and company.place == company.home) then return "done" end
-		if (metres_from_player(company.leader) < 40) then return "done" end
-		t.trail = t.trail or metres_from_player(t.place) < 60
+		if (metres_from_player(company.leader) < FOUND_WITHIN) then return "done" end
+		t.trail = t.trail or metres_from_player(t.place) < TRAIL_WITHIN
 		return nil, t.trail and company.leader or t.place
 	end,
 	killer = function(t)
@@ -416,17 +438,16 @@ local CHECKS = {
 		local company = life_engine.word_company(t.about)
 		if not (company) then return "failed" end
 		local with_them = metres_from_player(company.leader)
-		t.joined = t.joined or with_them < 60
+		t.joined = t.joined or with_them < JOINED_WITHIN
 		if (company.way == "stays" and company.place and company.place == t.home) then
-			return t.joined and with_them < 150 and "done" or "failed"
+			return t.joined and with_them < BROUGHT_WITHIN and "done" or "failed"
 		end
 		return nil, company.leader
 	end,
-	captive = function(t)
+	captive = function(t, offer)
 		local captive = living(t.about)
 		if not (captive) then return "failed" end
-		t.joined = t.joined or metres_from_player(captive) < 60
-		local offer = life_engine.word_offer(t.key)
+		t.joined = t.joined or metres_from_player(captive) < JOINED_WITHIN
 		if (offer and not offer.held) then return t.joined and "done" or "ended" end
 		return nil, captive
 	end,
@@ -465,37 +486,73 @@ local function close(t, state)
 	data.tasks[t.key] = nil
 end
 
-local function fail(t, why)
+local function lose(t, why)
 	local pda = pda_task(t.key)
 	if (pda) then
 		pda:set_description(own("task_" .. why .. "_" .. t.kind, words_of_need(t)) or own("task_" .. why))
 		news_manager.send_task(db.actor, "fail", pda)
 	end
 	close(t, task.fail)
+end
+
+local function fail(t, why)
+	lose(t, why)
 	life_engine.word_offered(t.key, false, true, false)
 end
 
-local function finish(t)
+local function pay_off(t)
 	dialogs.relocate_money(nil, t.pay, "in")
 	if (t.giver_community) then
 		game_relations.change_factions_community_num(t.giver_community, db.actor:id(), GOODWILL)
 	end
 	close(t, task.completed)
 	xr_statistic.inc_counter("tasks_completed")
-	life_engine.word_offered(t.key, true, true, true)
 	count("tasks_done")
+end
+
+local function finish(t)
+	pay_off(t)
+	life_engine.word_offered(t.key, true, true, true)
+end
+
+-- What a task is about is the need's to say, and its answer is kept for when the life has forgotten the need or somebody
+-- of it. The task's own are its stage, its pay, the base it was taken at and what the player has seen of it so far.
+local OF_NEED = { "kind", "amount", "about", "giver", "giver_community", "place", "who", "whom", "community", "family",
+	"good", "good_kind" }
+
+local function learn(t, offer)
+	for _, name in ipairs(OF_NEED) do
+		if (offer and offer[name] ~= nil) then t[name] = offer[name] end
+	end
+	return offer
+end
+
+-- A life that was made anew knows nobody of the one before it: the needs of that one are over, what was done for them is
+-- paid, and nobody has been met.
+local function meet_the_life()
+	local life = life_engine.word_life()
+	if (not life or life == 0 or data.life == life) then return end
+	if (data.life ~= 0) then
+		for _, t in pairs(data.tasks) do
+			if (t.stage == "report") then
+				pay_off(t)
+			else
+				lose(t, "ended")
+				count("tasks_ended_by_others")
+			end
+		end
+		data.met, data.heard, data.gone = {}, {}, {}
+		life_engine.word_bodies_load("")
+	end
+	data.life = life
 end
 
 -- The player takes a need upon himself: from now on it is his and nobody else ends it. False when it is no more.
 function take(key)
 	local offer = life_engine.word_offer(key)
 	if not (db.actor and offer) or offer.over or offer.taken or data.tasks[key] then return false end
-	local t = {
-		key = key, kind = offer.kind, stage = "do", pay = pay_of(offer), amount = offer.amount, about = offer.about,
-		giver = offer.giver, giver_community = offer.giver_community, home = offer.giver_home, place = offer.place,
-		who = offer.who, whom = offer.whom, community = offer.community, family = offer.family, good = offer.good,
-		good_kind = offer.good_kind,
-	}
+	local t = { key = key, stage = "do", pay = pay_of(offer), home = offer.giver_home }
+	learn(t, offer)
 	local words = words_of_need(t)
 	local pda = CGameTask()
 	pda:set_id(task_id(key))
@@ -508,7 +565,7 @@ function take(key)
 	data.tasks[key] = t
 	data.heard[key] = nil
 	life_engine.word_offered(key, true, false, false)
-	local _, target = CHECKS[t.kind](t)
+	local _, target = CHECKS[t.kind](t, offer)
 	aim(t, target or where_to_report(t))
 	count("tasks_taken")
 	return true
@@ -517,6 +574,7 @@ end
 -- Once a second each task of his is looked at.
 local function follow_tasks()
 	for key, t in pairs(data.tasks) do
+		local offer = learn(t, life_engine.word_offer(key))
 		local pda = pda_task(key)
 		if not (pda) then
 			-- Cancelled in the PDA.
@@ -524,8 +582,7 @@ local function follow_tasks()
 			life_engine.word_offered(key, false, true, false)
 			count("tasks_given_up")
 		elseif (t.stage == "do") then
-			local state, target = CHECKS[t.kind](t)
-			local offer = life_engine.word_offer(key)
+			local state, target = CHECKS[t.kind](t, offer)
 			if (state == "done") then
 				t.stage = "report"
 				pda:set_description(own("task_report", words_of_need(t)))
@@ -585,6 +642,7 @@ end
 -- Asked by the engine once a second.
 function turn()
 	if not (db.actor) then return end
+	meet_the_life()
 	follow_tasks()
 	let_go()
 	forget_the_gone()
@@ -659,7 +717,7 @@ local function greeting(npc, person, before)
 	local words = { who = person.name, place = place_of(person.home) }
 	put_about(words, { community = person.community })
 	if not (before) then
-		return his(person.tie >= 20 and "greet_friend" or "greet_first", words, person.serial), false
+		return his(person.tie >= FRIEND_FROM and "greet_friend" or "greet_first", words, person.serial), false
 	end
 	local changed = before.community ~= person.community and "greet_joined"
 		or person.step > before.step and "greet_rose"
@@ -672,7 +730,7 @@ end
 function greet(first, second)
 	local npc = partner(first, second)
 	local person = life_engine.word_person(npc:id())
-	if (talk and person and talk.serial == person.serial and time_global() < talk.at + 120000) then
+	if (talk and person and talk.serial == person.serial and time_global() < talk.at + SAME_TALK) then
 		talk.at = time_global()
 		talk.times = (talk.times or 0) + 1
 		talk.answer = his("listens", nil, person.serial + talk.times)
@@ -885,7 +943,7 @@ function searched(object)
 		note = say(body.purpose, words, body.serial) or own("body_way", words)
 	end
 	if not (note) then return end
-	db.actor:give_game_news(own("body_title", { who = body.name }), note, dead:character_icon(), 0, 12000)
+	db.actor:give_game_news(own("body_title", { who = body.name }), note, dead:character_icon(), 0, NOTE_MS)
 end
 
 -- ============================================================================ a game begins, is saved and ends

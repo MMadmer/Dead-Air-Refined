@@ -148,18 +148,21 @@ local function da_hide_hud_inventory()
 	if (hud and hud.HideActorMenu) then hud:HideActorMenu() end
 end
 
--- Anomaly settings the addons ask for. Answered with defaults: animations on, no mask overlay.
-local da_options_defaults = {
-	["video/player/animations"] = true,
-	["video/player/mask_hud"] = false,
-	["control/general/pickup_mode"] = false,
+local function da_option(key)
+	return axr_main.config:r_value("mm_options", key, 1) == true
+end
+
+-- The Anomaly settings the addons ask for, answered by the options of this game that say the same.
+local da_options = {
+	["video/player/animations"] = function() return da_option("enable_extra_animations") end,
+	["video/player/mask_hud"] = function() return da_option("enable_mask_hud") end,
+	["control/general/pickup_mode"] = function() return get_console():get_bool("g_multi_item_pickup") end,
 }
 
 local da_ui_options = {}
 function da_ui_options.get(path)
-	local v = da_options_defaults[path]
-	if (v ~= nil) then return v end
-	return false
+	local option = da_options[path]
+	return option ~= nil and option()
 end
 
 function install()

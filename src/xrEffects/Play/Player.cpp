@@ -3,6 +3,7 @@
 #include "stdafx.h"
 #include "Player.h"
 #include "Columns.h"
+#include "Pace.h"
 
 #include "xrEffects/Program/Tables.h"
 
@@ -18,10 +19,55 @@ namespace effects
 namespace
 {
 constexpr float beyond = 1e18f;       // metres: farther than any reach, and its square is still a number
-constexpr float longest_tick = 0.1f; // seconds: a longer wait is lived through in several
-constexpr u32 most_instances = 16384;
 constexpr u32 job_cost = 4096;       // lanes times steps of work that is worth a task of its own
 constexpr u32 shared_pages = 4;      // of one emitter that a task takes
+
+// configs\engine\effects.ltx
+struct BudgetRules
+{
+    u32 most_playing;
+    float pressure, relief, usual_cost;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(most_playing, "most_playing", 1);
+        in(pressure, "pressure");
+        in(relief, "relief", 0.f, 1.f);
+        in(usual_cost, "usual_cost", 0.f, 1.f);
+    }
+};
+const Tuning::Table<BudgetRules> g_effect_budget{"engine_effects_budget"};
+
+struct CrowdRules
+{
+    Fvector2 levels_hold;
+    u32 unseen_times, gathered_every, gathered_every_levels, fresh_part;
+    float spread, slowest;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(levels_hold, "levels_hold", 0.f, flt_max);
+        in(unseen_times, "unseen_times", 1);
+        in(gathered_every, "gathered_every", 1);
+        in(gathered_every_levels, "gathered_every_levels", 1);
+        in(spread, "spread");
+        in(fresh_part, "fresh_part", 1);
+        in(slowest, "slowest", 1.f);
+    }
+};
+const Tuning::Table<CrowdRules> g_crowds{"engine_effects_crowds"};
+
+struct CardCrowds
+{
+    float reach, late;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(reach, "reach");
+        in(late, "late");
+    }
+};
+const Tuning::Table<CardCrowds> g_card_crowds{"engine_effects_card"};
 
 u32 scatter(u32 bits)
 {
@@ -168,8 +214,7 @@ bool Viewer::in_sight(const Box& box, const Fvector& way) const
 
 float Viewer::share_at(const float distance) const
 {
-    constexpr float going = 0.15f;
-    return farthest > 0 ? std::clamp((farthest - distance) / (farthest * going), 0.f, 1.f) : 1.f;
+    return farthest > 0 ? std::clamp((farthest - distance) / (farthest * g_effect_sight->fades_over), 0.f, 1.f) : 1.f;
 }
 
 Player::Player(Find find, const World* const world) : m_find(std::move(find)), m_world(world) {}
@@ -291,7 +336,7 @@ Handle Player::play(const std::shared_ptr<const Effect>& effect, const Start& st
 {
     Troupe& troupe = troupe_of(effect);
     // Effects that play effects end somewhere.
-    const bool too_many = m_slots.size() - m_free.size() >= most_instances;
+    const bool too_many = m_slots.size() - m_free.size() >= g_effect_budget->most_playing;
     if (too_many || (!start.must_play && !makes_room(troupe, start)))
     {
         ++m_count.refused;
@@ -605,7 +650,7 @@ void Player::tick(const Moment& moment)
     for (const auto& troupe : m_troupes)
     {
         m_count.effects += troupe->playing != 0;
-        troupe->usual_cost += (std::exchange(troupe->cost, 0.f) - troupe->usual_cost) * 0.05f;
+        troupe->usual_cost += (std::exchange(troupe->cost, 0.f) - troupe->usual_cost) * g_effect_budget->usual_cost;
         m_count.instances += troupe->playing;
         if (!troupe->playing)
             continue;
@@ -667,7 +712,7 @@ void Player::tick(const Moment& moment)
 
     const float spent = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();
     m_count.milliseconds = spent;
-    m_pressure = m_budget > 0 ? std::clamp(m_pressure + (spent / m_budget - 1) * 0.05f, 0.f, 1.f) : 0.f;
+    m_pressure = m_budget > 0 ? std::clamp(m_pressure + (spent / m_budget - 1) * g_effect_budget->pressure, 0.f, 1.f) : 0.f;
 }
 
 void Player::settle(Outcome& outcome)
@@ -758,7 +803,7 @@ bool Player::weigh(const Troupe& troupe, Instance& it, const u32 instance, Outco
     if (it.ticket && !find({it.carrier, it.carrier_generation}))
         it.stopping = true;
 
-    const float relief = 1 - 0.5f * m_pressure * limits.weight;
+    const float relief = 1 - g_effect_budget->relief * m_pressure * limits.weight;
     const float distance = limits.distance * relief;
     const bool too_far = limits.distance > 0 && it.distance > distance;
     const bool out_of_sight = limits.sleeps_unseen && !it.fresh && it.unseen > limits.unseen;
@@ -790,10 +835,11 @@ bool Player::weigh(const Troupe& troupe, Instance& it, const u32 instance, Outco
         return it.fresh || it.waiting >= limits.tick;
     if (limits.lod && !it.fresh)
     {
-        // What is small in the picture or out of it goes on with every second or fourth frame, but ten times a second at least.
+        // What is small in the picture or out of it goes on with some of the frames, and waits no longer than the longest tick.
         const float size = it.bounds.least.distance_to(it.bounds.greatest) * viewer.size_at_one / std::max(it.distance, 0.1f);
-        const u32 every = !it.is_visible ? 8 : size < 0.01f ? 4 : size < 0.04f ? 2 : 1;
-        if ((it.skipped + instance) % every && it.waiting < longest_tick)
+        const PaceRules& pace = *g_effect_pace;
+        const u32 every = !it.is_visible ? pace.unseen_every : size < pace.tiny_size ? pace.tiny_every : size < pace.small_size ? pace.small_every : 1;
+        if ((it.skipped + instance) % every && it.waiting < pace.longest_tick)
             return false;
     }
     return true;
@@ -802,6 +848,7 @@ bool Player::weigh(const Troupe& troupe, Instance& it, const u32 instance, Outco
 void Player::tick_fold(Troupe& troupe, const u32 fold, Outcome& outcome)
 {
     const auto began = std::chrono::steady_clock::now();
+    const PaceRules& pace = *g_effect_pace;
     std::array<float, instance_lanes> dt{};
     std::array<u32, instance_lanes> times{};
     u32 most = 0;
@@ -819,19 +866,19 @@ void Player::tick_fold(Troupe& troupe, const u32 fold, Outcome& outcome)
         const float warm = !it.fresh ? 0 : told == no_slot ? troupe.limits.warm : troupe.numbers(instance)[told * instance_lanes];
         if (warm > 0)
         {
-            times[lane] = std::clamp(u32(std::ceil(warm / troupe.limits.warm_tick)), 1u, warm_ticks);
+            times[lane] = std::clamp(u32(std::ceil(warm / troupe.limits.warm_tick)), 1u, pace.warm_ticks);
             dt[lane] = warm / float(times[lane]);
         }
         else if (const float even = troupe.limits.tick; even > 0)
         {
-            times[lane] = std::min(u32(it.waiting / even) + u32(it.fresh && it.waiting < even), most_ticks);
+            times[lane] = std::min(u32(it.waiting / even) + u32(it.fresh && it.waiting < even), pace.most_ticks);
             dt[lane] = even;
             it.waiting = it.fresh ? 0 : std::fmod(it.waiting, even);
         }
         else
         {
-            times[lane] = std::clamp(u32(std::ceil(it.waiting / longest_tick)), 1u, most_ticks);
-            dt[lane] = std::min(it.waiting / float(times[lane]), longest_tick);
+            times[lane] = std::clamp(u32(std::ceil(it.waiting / pace.longest_tick)), 1u, pace.most_ticks);
+            dt[lane] = std::min(it.waiting / float(times[lane]), pace.longest_tick);
             it.waiting = 0;
         }
         it.skipped = 0;
@@ -993,7 +1040,7 @@ void Player::rank(const Troupe::Part& part, Crowd& crowd, const Instance& it) co
         };
         u32 level = level_at(distance);
         if (look.lanes && level != look.level)
-            level = level < look.level ? level_at(distance * 1.1f) : level_at(distance * 0.9f);
+            level = level < look.level ? level_at(distance * g_crowds->levels_hold.y) : level_at(distance * g_crowds->levels_hold.x);
         while (level + 1 < levels.count && levels.most[level] && at_level[level] + crowd.pages[number].lanes > levels.most[level])
             ++level;
         at_level[level] += crowd.pages[number].lanes;
@@ -1018,7 +1065,7 @@ void Player::look_over(const Troupe::Part& part, Crowd& crowd, const Instance& i
                 move_box(box, it.place);
             return m_moment.viewer.sees(box);
         };
-        const u32 every = levels.count < 2 ? 1 : levels.every[look.level] * (look.box.is_empty() || is_seen() ? 1 : 2);
+        const u32 every = levels.count < 2 ? 1 : levels.every[look.level] * (look.box.is_empty() || is_seen() ? 1 : g_crowds->unseen_times);
         look.goes = look.called || (it.ticks + number) % every == 0;
         look.called = false;
         if (look.goes)
@@ -1743,11 +1790,13 @@ void Player::link(Troupe& troupe, const u32 instance, const u32 number, const u3
 // put in order.
 void Player::gather(const Troupe::Part& part, Crowd& crowd, const Instance& it, const u32 born) const
 {
+    const CrowdRules& rules = *g_crowds;
     Herd& herd = *crowd.herd;
     herd.fresh += born;
     // Pages that go on at different times are mixed seldom: whoever changes his page lives through another time.
-    const bool is_mixed = it.ticks % (part.emitter->levels.count < 2 ? 4 : 32) == 0 && herd.spread > herd.spread_sorted * 1.1f;
-    if (crowd.pages.size() < 2 || !(is_mixed || herd.fresh * 8 > crowd.living))
+    const bool is_mixed = it.ticks % (part.emitter->levels.count < 2 ? rules.gathered_every : rules.gathered_every_levels) == 0 &&
+        herd.spread > herd.spread_sorted * rules.spread;
+    if (crowd.pages.size() < 2 || !(is_mixed || herd.fresh * rules.fresh_part > crowd.living))
         return;
     Herd::sort(crowd, part.emitter->particle, part.emitter->place, part.lanes, part.numbers);
     herd.fresh = 0;
@@ -1764,7 +1813,7 @@ void Player::gather(const Troupe::Part& part, Crowd& crowd, const Instance& it, 
 // The boxes of the pages of a crowd. One that waits for its tick is where its particles may have gone until then.
 void Player::measure_herd(const Troupe::Part& part, Crowd& crowd, Box& whole) const
 {
-    constexpr float slowest = 1 / 30.f; // a frame that is still reckoned with
+    const float slowest = 1 / g_crowds->slowest; // a frame that is still reckoned with
     const Emitter& emitter = *part.emitter;
     Herd& herd = *crowd.herd;
     herd.looks.resize(crowd.pages.size());
@@ -1833,7 +1882,6 @@ void Player::measure(Troupe& troupe, const u32 instance) const
         if (crowd.card && emitter.has_place)
         {
             // What the card has told is some frames old, and at first it has told nothing.
-            constexpr float unknown = 5, late = 0.1f;
             const bool is_given = part.reach >= 0;
             const Fvector at = emitter.local ? Fvector{0, 0, 0} : it.place.position;
             crowd.bounds = {at, at};
@@ -1842,10 +1890,10 @@ void Player::measure(Troupe& troupe, const u32 instance) const
             {
                 crowd.bounds.least.min(crowd.card->least);
                 crowd.bounds.greatest.max(crowd.card->greatest);
-                reach += late * crowd.bounds.least.distance_to(crowd.bounds.greatest);
+                reach += g_card_crowds->late * crowd.bounds.least.distance_to(crowd.bounds.greatest);
             }
             else
-                reach += is_given ? part.reach : unknown;
+                reach += is_given ? part.reach : g_card_crowds->reach;
             if (emitter.local)
                 move_box(crowd.bounds, it.place);
             crowd.bounds.least.sub(Fvector{reach, reach, reach});

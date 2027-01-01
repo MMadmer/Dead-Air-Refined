@@ -1,0 +1,14 @@
+; What is done with a body once it is dead.
+
+[engine_dead_bodies]
+stays = 600000                ; ms on the level, of a section without body_remove_time
+glazed_after = 5000           ; ms its eyes need to be those of a dead one
+killer_known = 180000         ; ms it is known who killed it
+followed_as_farther = 3       ; times its distance, when nobody sees it: so rarely it is followed
+in_use = 5000                 ; ms after somebody has begun with it, for which nobody else may
+
+; The dead on the level of the player, as release_body_manager.script and the life of the world keep them.
+[engine_bodies]
+kept_near = 5                 ; bodies: with more of them a new one lets others go; as many again wait because somebody remembers them
+released_beyond = 75          ; metres from the player; nearer ones are left
+lies_at_least = 180           ; seconds after the death

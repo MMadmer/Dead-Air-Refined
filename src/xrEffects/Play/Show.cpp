@@ -3,6 +3,7 @@
 #include "stdafx.h"
 #include "Show.h"
 
+#include "xrEffects/Effect/Silent.h"
 #include "xrEffects/Program/Tables.h"
 
 #include "xrCore/Memory/Scratch.h"
@@ -16,6 +17,15 @@ namespace effects
 {
 namespace
 {
+// configs\engine\effects.ltx
+struct Ribbons
+{
+    float fineness;
+
+    void Read(const Tuning::Section& in) { in(fineness, "fineness"); }
+};
+const Tuning::Table<Ribbons> g_ribbons{"engine_effects_ribbons"};
+
 constexpr Cell whole(const u8 column) { return {Cell::Whole, column}; }
 constexpr Cell halves(const u8 first, const u8 second = Cell::none) { return {Cell::Halves, first, second}; }
 constexpr Cell given{Cell::Given};
@@ -98,6 +108,7 @@ void sort(std::span<u64> keys, u64* spare)
 // picture, none where it is behind the camera.
 void lay_ribbons(std::span<Record> points, std::vector<RibbonQuad>& quads, const Viewer& viewer, const u32 first, const RibbonShape& shape)
 {
+    const float fineness = g_ribbons->fineness;
     const ScratchScope scratch;
     const size_t count = points.size();
     ScratchVector<u64> keys(scratch, count);
@@ -162,7 +173,7 @@ void lay_ribbons(std::span<Record> points, std::vector<RibbonQuad>& quads, const
                 const float angle = std::max(i > begin ? bend(i - 1, i) : 0.f, i + 2 < end ? bend(i + 1, i + 2) : 0.f);
                 // As many that none departs from the curve by more than about two pixels of a thousand.
                 const float seen = length * viewer.size_at_one / std::max(depth, 0.1f);
-                steps = std::clamp(u32(std::ceil(std::sqrt(angle * seen * 60.f))), 1u, RibbonShape::most_steps);
+                steps = std::clamp(u32(std::ceil(std::sqrt(angle * seen * fineness))), 1u, RibbonShape::most_steps);
             }
             for (u32 step = 0; step < steps; ++step)
                 for (u32 turn = 0; turn < turns; ++turn)
@@ -178,7 +189,7 @@ RibbonShape::RibbonShape(const Settings& settings)
     const std::string_view shape = settings.text("shape", "plane"), over = settings.text("mapped", "whole");
     tube = shape == "tube";
     steps = u32(std::clamp(settings.number("steps", 0), 0.f, float(most_steps)));
-    turns = shape == "plane" ? 1 : u32(std::clamp(settings.number("turns", tube ? 8.f : 2.f), tube ? 3.f : 1.f, 31.f));
+    turns = shape == "plane" ? 1 : u32(std::clamp(settings.number("turns", tube ? g_silent_effect->tube_turns : g_silent_effect->strips), tube ? 3.f : 1.f, 31.f));
     mapped = over == "whole" ? Mapped::Whole : over == "given" ? Mapped::Given : Mapped::Metre;
     tiles = settings.number("tiles", 1);
 }

@@ -1,0 +1,77 @@
+; How the body of a mutant goes, turns, looks and begins its motions. The speeds themselves are of its own section.
+
+; Which of two gaits a speed is for, what a turn costs of the speed and what it does to the body.
+[engine_beast_gait]
+gait_slack = 0.1              ; of a gait's speeds: by so much more the gait that is shown is kept
+turn_ahead = 30               ; degrees to where it goes: up to here it keeps its whole speed
+turn_aside = 90               ; degrees: from `turn_ahead` to here it falls to `kept_aside`
+turn_back = 120               ; degrees: from `turn_aside` to here it falls to `kept_back`, and there it stays
+kept_aside = 0.4              ; of the speed
+kept_back = 0.2               ; of the speed
+turns_tighter = 0.6           ; a body that stands turns quicker than at its full speed by this share
+lean_share = 0.35             ; of the angle its weight and the turn would have it lean by
+lean_most = 12                ; degrees
+hard_braking = 8              ; metres a second squared: of any mutant that has to stop
+
+; What is taken of the body every frame.
+[engine_beast_body]
+quick = 15                    ; a second: how quickly the speed that is measured follows the one of the frame
+carried = 30                  ; metres a second: nobody goes so fast, he has been put there
+speed_bounce = 1.5            ; times quicker or slower than in the last frame: the states are told of it
+
+; How one motion goes into another.
+[engine_beast_motion]
+round_keys = 6                ; a motion of fewer keys is not taken for one that goes round
+round_gap = 2.5               ; of the way of its last key: what may lie between its end and its beginning
+round_trifle = 0.03           ; metres more
+within_step = 0.25            ; seconds a gait comes in within, from the step of another
+within_stand = 0.3            ; seconds the same from anything else
+searched = 1.5                ; seconds of a clip that are searched for the legs the nearest: any gait has a step in it
+told_from = 0.3               ; metres a second: slower feet of a clip tell nothing, and the section is asked
+plays_at_least = 0.5          ; of its rate: a gait nobody has measured is not played slower
+seen_in = 0.2                 ; seconds: by then a motion that begins now is what is seen
+struck_at = 0.5               ; seconds: when a blow tells in a motion of which nothing is known
+hurt_again = 50               ; ms between two answers of the body to hits
+
+; How it turns to where it goes.
+[engine_beast_turn]
+begins_at = 5                 ; degrees: the feet are not moved for less
+ends_at = 1                   ; degrees
+goes_at_once = 25             ; degrees: turned away by less it goes and turns as it goes
+turns_first = 45              ; degrees: turned away by more it turns on the spot before it goes
+standing = 0.5                ; metres a second: who goes faster does not begin to turn on the spot
+going = 1                     ; metres a second: and who has gone so fast is no more at it
+turns_longest = 2.5           ; seconds on the spot, whatever keeps it from turning
+run_clip_turns = 0.3          ; radians a second: clips of turning at a run that turn by less only look aside
+run_clip_comes = 0.6          ; of what the clip turns by: the body turning so fast, the clip comes in
+run_clip_goes = 0.35          ; the same: turning slower, it goes out
+spot_clip_turns = 0.2         ; radians a second: a clip of turning on the spot that turns by less tells nothing
+haste = 2                     ; times as fast as its feet step it turns when it has an enemy
+pitch_speed = 4               ; of the way left a second: how fast it takes the slope of the ground
+pitch_speeds = 30, 150        ; degrees a second: the least and the most of that
+way_piece = 1                 ; metres: a shorter piece of its way tells no slope
+
+; Who is kept from going stands until he gets on.
+[engine_beast_held]
+still = 0.12                  ; metres a second: slower it does not get on
+still_share = 0.25            ; or of the speed it wants, when that is less
+moves = 0.3                   ; metres a second: who stands held goes again
+moves_share = 0.5             ; or of the speed it wants, when that is less
+patience = 0.3                ; seconds before it stands
+stops_short = -2              ; metres added to the way it needs to stop before the end of its way
+hurries = 1.5                 ; times its walk: a motion that goes faster is begun with `Accel_Aggressive`
+
+; Where it looks, and how it bends after that.
+[engine_beast_look]
+way_nearest = 0.5             ; metres of its way it bends into
+way_sooner = 0.3              ; seconds of its speed more
+way_hint = 0.1                ; metres: a way as short leads nowhere
+farthest = 25                 ; metres: an enemy it keeps its eyes on
+chest = 1                     ; metres over the ground: what it looks at of one it does not see
+
+; Where a blow reaches.
+[engine_beast_aim]
+widest = 45                   ; degrees aside of where it looks: no blow is begun beyond
+straight = 10                 ; degrees: here it strikes even if no blow of its is known to reach
+turning = 0.2                 ; radians a second: it is still turning to its enemy
+patience = 1                  ; seconds it stands without a turn before it strikes all the same

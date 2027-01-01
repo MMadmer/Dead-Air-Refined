@@ -34,40 +34,86 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
 #include "xrCore/Animation/Springs.h"
+#include "xrCore/Tuning.h"
 
 using MonsterSpace::SBoneRotation;
 
-//												head  shoulder  spine
-static Fvector const s_danger_factors = {.0f, .50f, .50f};
-static Fvector const s_free_factors = {.25f, .25f, .50f};
-static float const s_factor_lerp_speed = 1.f;
-static float constexpr far_away = 1000.f; // metres: a look in a direction
+namespace
+{
+// configs\engine\stalker_sight.ltx; angles in radians
+struct SightData
+{
+    Fvector aiming_shares, free_shares; // of the head, the shoulders and the spine
+    float shares_rate;
+    float far_away, aims_far_away;
+    float most_left, most_right; // degrees, as in the section of a stalker
+    float aims_before_end, faces_from;
+    u32 faces_for; // ms
+    float swings_at, leads_most, leads_rate, scene_speed;
+    float slows_from, slowest, behind_within;
 
-// How far, how fast and with which bones a person looks aside ([ai_social_glance] of dead_air_x64_ai.ltx).
+    void Read(const Tuning::Section& in)
+    {
+        in(aiming_shares, "aiming_shares");
+        in(free_shares, "free_shares");
+        in(shares_rate, "shares_rate");
+        in(far_away, "far_away");
+        in(aims_far_away, "aims_far_away");
+        in(most_left, "most_left");
+        in(most_right, "most_right");
+        in(aims_before_end, "aims_before_end");
+        in(faces_from, "faces_from");
+        in(faces_for, "faces_for");
+        in(swings_at, "swings_at");
+        in(leads_most, "leads_most", 0.f);
+        in(leads_rate, "leads_rate");
+        in(scene_speed, "scene_speed");
+        in(slows_from, "slows_from", EPS);
+        in(slowest, "slowest");
+        in(behind_within, "behind_within");
+        for (float* const angle :
+            {&aims_before_end, &faces_from, &swings_at, &leads_most, &slows_from, &slowest, &behind_within})
+            *angle = deg2rad(*angle);
+    }
+};
+const Tuning::Table<SightData> g_sight{"engine_stalker_sight"};
+} // namespace
+
+// How far, how fast and with which bones a person looks aside ([ai_social_glance] of dead_air_x64_ai.ltx, and where it is
+// silent configs\engine\stalker_sight.ltx).
 struct GlanceRules
 {
-    GlanceRules(const CInifile& ini, const shared_str& section)
+    GlanceRules() = default;
+    GlanceRules(const CInifile& ini, const shared_str& section);
+
+    void Read(const Tuning::Section& in)
     {
-        const auto read = [&](pcstr key, float& value) {
-            if (ini.line_exist(section.c_str(), key))
-                value = ini.r_float(section.c_str(), key);
-        };
-        read("yaw_deg", yaw);
-        read("pitch_deg", pitch);
-        read("speed_deg", speed);
-        read("spine", shares[0]);
-        read("shoulder", shares[1]);
-        read("head", shares[2]);
-        read("far_m", far_m);
-        yaw = deg2rad(yaw);
-        pitch = deg2rad(pitch);
-        speed = deg2rad(speed);
+        each_key([&in](const pcstr key, float& value) { in(value, key); });
+    }
+    void each_key(const auto& number)
+    {
+        number("yaw_deg", yaw);
+        number("pitch_deg", pitch);
+        number("speed_deg", speed);
+        number("spine", shares[0]);
+        number("shoulder", shares[1]);
+        number("head", shares[2]);
+        number("far_m", far_m);
     }
 
-    float yaw{75.f}, pitch{25.f}, speed{220.f};
-    float shares[3]{.1f, .25f, .65f};
-    float far_m{30.f};
+    float yaw{}, pitch{}, speed{}; // degrees in the table, radians in the rules
+    float shares[3]{};
+    float far_m{};
 };
+const Tuning::Table<GlanceRules> g_glance{"engine_stalker_glance"};
+
+GlanceRules::GlanceRules(const CInifile& ini, const shared_str& section) : GlanceRules(*g_glance)
+{
+    each_key([&](const pcstr key, float& value) { value = ini.read_if_exists<float>(section, key, value); });
+    yaw = deg2rad(yaw);
+    pitch = deg2rad(pitch);
+    speed = deg2rad(speed);
+}
 
 CSightManager::CSightManager(CAI_Stalker* object) : inherited(object), m_arms(*object)
 {
@@ -86,18 +132,19 @@ void CSightManager::reinit()
     m_look = 0.f;
     m_lead = {};
 
-    VERIFY(_valid(s_free_factors));
-    m_current.m_head.m_factor = s_free_factors.x;
-    m_current.m_shoulder.m_factor = s_free_factors.y;
-    m_current.m_spine.m_factor = s_free_factors.z;
+    VERIFY(_valid(g_sight->free_shares));
+    m_current.m_head.m_factor = g_sight->free_shares.x;
+    m_current.m_shoulder.m_factor = g_sight->free_shares.y;
+    m_current.m_spine.m_factor = g_sight->free_shares.z;
 }
 
 void CSightManager::reload(LPCSTR section)
 {
     m_bones = &def_of<StalkerBones>(object().cNameSect());
     m_glance_rules = &def_of<GlanceRules>("ai_social_glance");
-    m_max_left_angle = deg2rad(READ_IF_EXISTS(pSettings, r_float, section, "max_left_torso_angle", 90.f));
-    m_max_right_angle = deg2rad(READ_IF_EXISTS(pSettings, r_float, section, "max_right_torso_angle", 60.f));
+    m_max_left_angle = deg2rad(READ_IF_EXISTS(pSettings, r_float, section, "max_left_torso_angle", g_sight->most_left));
+    m_max_right_angle =
+        deg2rad(READ_IF_EXISTS(pSettings, r_float, section, "max_right_torso_angle", g_sight->most_right));
 }
 
 void CSightManager::vfValidateAngleDependency(float x1, float& x2, float x3)
@@ -147,7 +194,7 @@ void CSightManager::Exec_Look(float time_delta)
     case SightManager::eSightTypeFirePosition:
     case SightManager::eSightTypeObject:
     case SightManager::eSightTypeFireObject: break;
-    default: m_arms.looks_at(far_away);
+    default: m_arms.looks_at(g_sight->far_away);
     }
     m_arms.follow(time_delta, m_enabled && m_aiming_type == aiming_none);
 
@@ -252,10 +299,9 @@ void CSightManager::update()
         if (!m_arms.staged())
         {
             // Who aims turns his feet before his chest is at its end; who has to face it whole, long before that.
-            constexpr float aims_from = barrel::most_chest - 5.f * barrel::degree;
-            constexpr float faces_from = 10.f * barrel::degree;
+            const float aims_from = barrel::g_hold->most_chest - g_sight->aims_before_end;
             if (m_arms.aims_in_vain() || Device.dwTimeGlobal < m_face_until)
-                most = _min(most, faces_from);
+                most = _min(most, g_sight->faces_from);
             else if (use_torso_look())
                 most = _min(most, aims_from);
         }
@@ -286,11 +332,7 @@ void CSightManager::update()
     inherited::update();
 }
 
-void CSightManager::face()
-{
-    constexpr u32 lasts = 500; // longer than two updates of whoever asks
-    m_face_until = Device.dwTimeGlobal + lasts;
-}
+void CSightManager::face() { m_face_until = Device.dwTimeGlobal + g_sight->faces_for; }
 
 void CSightManager::forget_lost()
 {
@@ -323,7 +365,7 @@ Fvector CSightManager::aiming_position() const
 {
     Fvector result;
 
-    float const fake_distance = 10000.f;
+    float const fake_distance = g_sight->aims_far_away;
 
     using namespace SightManager;
 
@@ -504,43 +546,43 @@ Fvector CSightManager::head_angles() const
 void CSightManager::process_action(float const time_delta)
 {
     VERIFY(_valid(time_delta));
-    VERIFY(_valid(s_factor_lerp_speed));
+    VERIFY(_valid(g_sight->shares_rate));
 
-    Fvector const& factors = current_action().use_torso_look() ? s_danger_factors : s_free_factors;
+    Fvector const& factors = current_action().use_torso_look() ? g_sight->aiming_shares : g_sight->free_shares;
     VERIFY(_valid(factors));
     //	if ( object().cName() == "level_prefix_stalker" ) {
     //		Msg							("[%6d][%6d] [%f] + [%f] = [%f] ([%f])",  Device.dwFrame, Device.dwTimeGlobal,
-    // m_current.m_head.m_factor,		s_factor_lerp_speed*time_delta,		xr_lerp ( m_current.m_head.m_factor,
+    // m_current.m_head.m_factor,		g_sight->shares_rate*time_delta,		xr_lerp ( m_current.m_head.m_factor,
     // factors.x,
-    // s_factor_lerp_speed*time_delta ), factors.x );
+    // g_sight->shares_rate*time_delta ), factors.x );
     //		Msg							("[%6d][%6d] [%f] + [%f] = [%f] ([%f])",  Device.dwFrame, Device.dwTimeGlobal,
-    // m_current.m_shoulder.m_factor,	s_factor_lerp_speed*time_delta,		xr_lerp ( m_current.m_shoulder.m_factor,
-    // factors.y, s_factor_lerp_speed*time_delta ), factors.y );
+    // m_current.m_shoulder.m_factor,	g_sight->shares_rate*time_delta,		xr_lerp ( m_current.m_shoulder.m_factor,
+    // factors.y, g_sight->shares_rate*time_delta ), factors.y );
     //		Msg							("[%6d][%6d] [%f] + [%f] = [%f] ([%f])",  Device.dwFrame, Device.dwTimeGlobal,
-    // m_current.m_spine.m_factor,	s_factor_lerp_speed*time_delta,		xr_lerp ( m_current.m_spine.m_factor,
+    // m_current.m_spine.m_factor,	g_sight->shares_rate*time_delta,		xr_lerp ( m_current.m_spine.m_factor,
     // factors.z,
-    // s_factor_lerp_speed*time_delta ), factors.z );
+    // g_sight->shares_rate*time_delta ), factors.z );
     //	}
 
     VERIFY(_valid(m_current.m_head.m_factor));
-    m_current.m_head.m_factor = xr_lerp(m_current.m_head.m_factor, factors.x, s_factor_lerp_speed * time_delta);
+    m_current.m_head.m_factor = xr_lerp(m_current.m_head.m_factor, factors.x, g_sight->shares_rate * time_delta);
     VERIFY(_valid(m_current.m_head.m_factor));
 
     VERIFY(_valid(m_current.m_shoulder.m_factor));
-    m_current.m_shoulder.m_factor = xr_lerp(m_current.m_shoulder.m_factor, factors.y, s_factor_lerp_speed * time_delta);
+    m_current.m_shoulder.m_factor =
+        xr_lerp(m_current.m_shoulder.m_factor, factors.y, g_sight->shares_rate * time_delta);
     VERIFY(_valid(m_current.m_shoulder.m_factor));
 
     VERIFY(_valid(m_current.m_spine.m_factor));
-    m_current.m_spine.m_factor = xr_lerp(m_current.m_spine.m_factor, factors.z, s_factor_lerp_speed * time_delta);
+    m_current.m_spine.m_factor = xr_lerp(m_current.m_spine.m_factor, factors.z, g_sight->shares_rate * time_delta);
     VERIFY(_valid(m_current.m_spine.m_factor));
 
     Fvector const angles = head_angles();
     lead_with_head(time_delta);
 
     // What he looks at may pass behind his back: the shown look goes round by the front.
-    constexpr float swings_at = PI_MUL_4; // radians a second
     const float look = barrel::over_shoulder(angles.y, m_look);
-    const float step = swings_at * time_delta;
+    const float step = g_sight->swings_at * time_delta;
     m_look = time_delta > 0.f ? m_look + clampr(look - m_look, -step, step) : look;
 
     const float chest = m_current.m_spine.m_factor + m_current.m_shoulder.m_factor;
@@ -558,20 +600,19 @@ void CSightManager::process_action(float const time_delta)
 // weapon when only a little of it is left.
 void CSightManager::lead_with_head(float const time_delta)
 {
-    static constexpr float most = 40.f * barrel::degree;
-    constexpr float rate = 10.f;
+    const float most = g_sight->leads_most;
 
     barrel::Angles wanted;
     if (!m_arms.staged())
     {
         SBoneRotation const& head = object().movement().m_head;
-        const auto past = [](float angle) {
+        const auto past = [most](float angle) {
             return clampr(angle, -most, most) - clampr(angle, -g_ai_aim_min_angle, g_ai_aim_min_angle);
         };
         wanted.heading = past(-angle_normalize_signed(head.target.yaw - head.current.yaw));
         wanted.pitch = past(-angle_normalize_signed(head.target.pitch - head.current.pitch));
     }
-    const float share = springs::share(rate, time_delta);
+    const float share = springs::share(g_sight->leads_rate, time_delta);
     m_lead.heading += (wanted.heading - m_lead.heading) * share;
     m_lead.pitch += (wanted.pitch - m_lead.pitch) * share;
 }
@@ -662,7 +703,8 @@ void CSightManager::compute_aiming(float const time_delta, float const angular_s
             if (!fis_zero(time_delta))
             {
                 if (m_object->animation_movement())
-                    slerp_rotations(time_delta, m_object->animation_movement()->IsBlending() ? .1f : angular_speed);
+                    slerp_rotations(time_delta,
+                        m_object->animation_movement()->IsBlending() ? g_sight->scene_speed : angular_speed);
             }
 
             break;
@@ -707,8 +749,8 @@ static void slerp_rotations(float const time_delta, float const angular_speed, F
 
     float const test_angle = clampr(_abs(angle), EPS_L, PI);
     float speed = angular_speed;
-    float const test_speed = PI / 36.f;
-    float const min_speed = PI / 180.f;
+    float const test_speed = g_sight->slows_from;
+    float const min_speed = g_sight->slowest;
     if (angular_speed > test_speed)
     {
         if (test_angle < test_speed)
@@ -818,7 +860,7 @@ Fvector2 CSightManager::glance_angles()
     to.getHP(heading, pitch);
     float yaw = angle_normalize_signed(heading - object().XFORM().k.getH());
     // Somebody right behind him is looked at over the shoulder he has begun with.
-    if (_abs(yaw) > PI - PI_DIV_6 && yaw * m_glance_yaw < 0.f)
+    if (_abs(yaw) > PI - g_sight->behind_within && yaw * m_glance_yaw < 0.f)
         yaw = -yaw;
 
     const Fvector turned = m_enabled ? head_angles() : Fvector().set(0.f, 0.f, 0.f);

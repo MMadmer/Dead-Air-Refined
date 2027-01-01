@@ -5,6 +5,7 @@
 #pragma once
 
 #include "xrCommon/xr_string.h"
+#include "xrCore/_vector3d.h"
 
 #include <span>
 
@@ -127,6 +128,8 @@ struct RowInfo
 };
 
 [[nodiscard]] const RowInfo& info(Row row);
+// The light of a lamp by its row of colours.
+[[nodiscard]] Fvector lamp_colour(float value);
 [[nodiscard]] pcstr page_id(Page page);
 // The number, with the sign its unit has in every language.
 [[nodiscard]] xr_string written(float value, Unit unit);

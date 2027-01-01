@@ -32,6 +32,7 @@
 #include "alife/alife_storage_manager.h"
 #include "alife/saved_game_wrapper.h"
 #include "xrCore/Threading/TaskManager.hpp"
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_ioc_cmd.h"
 
 #include "xrPhysics/IPHWorld.h"
@@ -56,6 +57,43 @@
 #include "xrUICore/ui_base.h"
 #include "xrUICore/ui_debug.h"
 #include "item/player_hud_tune.h"
+
+namespace
+{
+struct AmbienceRules
+{
+    float indoors_below, sound_height, blast_radius, blast_strength;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(indoors_below, "indoors_below");
+        in(sound_height, "sound_height");
+        in(blast_radius, "blast_radius");
+        in(blast_strength, "blast_strength");
+    }
+};
+const Tuning::Table<AmbienceRules> g_ambience{"engine_ambience"};
+
+struct FocusRules
+{
+    float near_blur_time, scope_most;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(near_blur_time, "near_blur_time", EPS);
+        in(scope_most, "scope_most", 0.f);
+    }
+};
+const Tuning::Table<FocusRules> g_focus_rules{"engine_depth_of_field"};
+
+struct PauseRules
+{
+    float flight_step;
+
+    void Read(const Tuning::Section& in) { in(flight_step, "flight_step"); }
+};
+const Tuning::Table<PauseRules> g_pause_rules{"engine_pause"};
+} // namespace
 
 CGamePersistent::CGamePersistent() : m_hudTuner(xr_make_unique<CHudTuner>())
 {
@@ -193,7 +231,7 @@ void CGamePersistent::WeathersUpdate()
 {
     if (g_pGameLevel)
     {
-        const bool indoor = env::services().GetRainVolume() < 0.05f;
+        const bool indoor = env::services().GetRainVolume() < g_ambience->indoors_below;
 
         if (CEnvAmbient* env_amb = env::services().weather.now.env_ambient)
         {
@@ -220,7 +258,7 @@ void CGamePersistent::WeathersUpdate()
                     pos.y = 0;
                     pos.z = _sin(angle);
                     pos.normalize().mul(ch.get_rnd_sound_dist()).add(Device.vCameraPosition);
-                    pos.y += 10.f;
+                    pos.y += g_ambience->sound_height;
                     snd.play_at_pos(nullptr, pos, sm_OpenAir);
 
                     VERIFY(snd._handle());
@@ -248,7 +286,7 @@ void CGamePersistent::WeathersUpdate()
                     // while it lasts.
                     if (eff->wind_blast_strength > 0.f)
                     {
-                        env::services().wind.Impulse(pos, 40.f, 0.9f);
+                        env::services().wind.Impulse(pos, g_ambience->blast_radius, g_ambience->blast_strength);
 
                         env::WindSurge surge;
                         surge.strength = eff->wind_blast_strength;
@@ -455,7 +493,7 @@ void CGamePersistent::OnFrame()
                     {
                         // The flight has a time of its own; for all else the frame stays a paused one.
                         const u32 frame_ms = std::exchange(Device.dwTimeDelta, 0u);
-                        const float frame_seconds = std::exchange(Device.fTimeDelta, 0.01f);
+                        const float frame_seconds = std::exchange(Device.fTimeDelta, g_pause_rules->flight_step);
                         Actor()->shedule_Update(0);
                         Actor()->UpdateCL();
 
@@ -530,7 +568,7 @@ void CGamePersistent::OnEvent(EVENT E, u64 P1, u64 P2)
         CALifeStorageManager::wait_for_pending_saves();
 
         if (Device.Paused())
-            Device.Pause(FALSE, TRUE, TRUE, "eQuickLoad");
+            Device.Resume();
 
         if (CurrentGameUI())
         {
@@ -574,26 +612,20 @@ void CGamePersistent::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
         physics_world()->DumpStatistics(font, alert, Device.GetStats().EngineTotal.result);
 }
 
-static BOOL bRestorePause = FALSE;
-static BOOL bEntryFlag = TRUE;
-
 void CGamePersistent::OnAppActivate()
 {
     if (psDeviceFlags.test(rsAlwaysActive))
         return;
 
-    Device.Pause(FALSE, !bRestorePause, TRUE, "CGP::OnAppActivate");
-    bEntryFlag = TRUE;
+    Device.Pause(false, true, true, CRenderDevice::OutOfFocus);
 }
 
 void CGamePersistent::OnAppDeactivate()
 {
-    if (!bEntryFlag || psDeviceFlags.test(rsAlwaysActive))
+    if (psDeviceFlags.test(rsAlwaysActive))
         return;
 
-    bRestorePause = Device.Paused();
-    Device.Pause(TRUE, TRUE, TRUE, "CGP::OnAppDeactivate");
-    bEntryFlag = FALSE;
+    Device.Pause(true, true, true, CRenderDevice::OutOfFocus);
 }
 
 bool CGamePersistent::OnRenderPPUI_query()
@@ -625,7 +657,10 @@ void CGamePersistent::GetCurrentDof(Fvector3& dof)
 }
 void CGamePersistent::SetBaseDof(const Fvector3& dof) { m_dof[0] = m_dof[1] = m_dof[2] = m_dof[3] = dof; }
 float CGamePersistent::GetScopeDofRadius() { return m_scopeDofRadius; }
-void CGamePersistent::SetScopeDofRadius(float radius) { m_scopeDofRadius = std::clamp(radius, 0.f, 2.f); }
+void CGamePersistent::SetScopeDofRadius(float radius)
+{
+    m_scopeDofRadius = std::clamp(radius, 0.f, g_focus_rules->scope_most);
+}
 void CGamePersistent::SetEffectorDOF(const Fvector& needed_dof)
 {
     if (m_bPickableDOF)
@@ -659,8 +694,7 @@ void CGamePersistent::UpdateDof()
 
     m_bPickableDOF = pickableCommand->GetValue() != 0;
 
-    constexpr float nearBlurTime = 0.2f;
-    const float nearBlurStep = Device.fTimeDelta / nearBlurTime;
+    const float nearBlurStep = Device.fTimeDelta / g_focus_rules->near_blur_time;
     m_nearBlur = std::clamp(m_nearBlur + (da_pda3d::presenter_active() ? -nearBlurStep : nearBlurStep), 0.f, 1.f);
 
     if (m_bPickableDOF)

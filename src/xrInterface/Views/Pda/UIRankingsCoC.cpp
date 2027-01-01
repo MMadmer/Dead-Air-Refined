@@ -7,6 +7,7 @@
 #include "xrInterface/Model/PdaPages.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
+#include "xrInterface/Views/Pda/PdaRanksData.h"
 #include "xrUICore/Static/UIShape.h"
 #include "xrUICore/Static/UIStatic.h"
 
@@ -44,8 +45,7 @@ void CUIRankingsCoC::Show(const ui::RankView& rank)
         return;
     m_words->SetText(rank.words.c_str());
     m_words->AdjustHeightToText();
-    constexpr float margin = 30.f;
-    SetHeight(std::max(m_height, m_words->GetHeight() + margin));
+    SetHeight(std::max(m_height, m_words->GetHeight() + g_pda_ranks->card_room));
 }
 
 void CUIRankCard::Init(CUIXml& xml, const pcstr path)

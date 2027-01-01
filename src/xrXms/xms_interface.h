@@ -7,6 +7,7 @@
 #pragma once
 
 #include "xms_core.h"
+#include "xrCore/Tuning.h"
 
 #include <array>
 #include <span>
@@ -38,15 +39,29 @@ struct ItemMenuRow
     ThingFilter what;
 };
 
+// configs\engine\module_boosters.ltx
+struct UsualBooster
+{
+    float lasts;
+    Fvector2 lasts_limits;
+    xr_string icon;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(lasts, "lasts");
+        in(lasts_limits, "lasts_limits", EPS, flt_max);
+        in(icon, "icon");
+    }
+};
+extern const Tuning::Table<UsualBooster> g_usual_booster;
+
 // [boosters] <name> = <real seconds>, [booster.<name>]. The name is the whole game's.
 struct BoosterRow
 {
-    static constexpr float LeastSeconds = 1.f, MostSeconds = 86400.f, UsualSeconds = 60.f;
-
     xr_string module, name;
-    float seconds{UsualSeconds};
-    xr_string icon{"flask"}; // a pictogram of the interface or a texture
-    xr_string caption;       // text or the id of a string
+    float seconds{g_usual_booster->lasts};
+    xr_string icon{g_usual_booster->icon}; // a pictogram of the interface or a texture
+    xr_string caption;                     // text or the id of a string
     // What a medicine gives meanwhile, by the keys a medicine has in the configs; the game knows them.
     xr_vector<std::pair<xr_string, float>> gives;
 };

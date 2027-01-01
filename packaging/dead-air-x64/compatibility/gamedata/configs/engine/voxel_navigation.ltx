@@ -1,0 +1,20 @@
+; Where creatures may go on a terrain of voxels after it was changed: the points of the level on it, their covers, the ways
+; over it.
+
+[engine_voxel_navigation]
+on_ground = 0.35              ; metres: a point so near to the ground of the level stands on it
+looks_from = 0.6              ; metres over a point, where a floor that was built on the ground is looked for
+headroom = 1.8                ; metres of air a floor has to have over it
+slope = 0.5                   ; the upright part of its normal: a slope of 60 degrees at most
+step = 0.6                    ; metres of height between two cells at their border, at most
+rough = 0.5                   ; metres from the plane of a cell to its ground, at most
+ground_share = 0.75           ; of a cell: with less ground in it nobody goes there
+body_middle = 1.1             ; metres over the ground, where a body would be
+body_half = 0.25, 0.6, 0.25   ; metres of it to every side, up and down: nothing built may stand there
+same_height = 0.03            ; metres: ground that has moved by less is the same
+same_slope = 0.999            ; the cosine between its normals, from which it is the same
+cover_reach = 8               ; metres: what stands farther covers nobody
+cover_rays = 3                ; to every side
+cover_low = 0.7               ; metres over the ground, where a crouched man is covered
+cover_high = 1.5              ; the same of one who stands
+path_reach = 40               ; metres from the change: who is so near looks for his way again

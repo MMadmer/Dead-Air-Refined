@@ -3,6 +3,7 @@
 #include "StdAfx.h"
 
 #include "base/combat/Volley.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <ranges>
@@ -11,18 +12,30 @@ namespace combat
 {
 namespace
 {
-// How far from the first one an impact is still beside it.
-constexpr float side_by_side = 0.5f;
-constexpr u32 dust_of_group = 3;
-constexpr float loudest = 2.f; // 6 dB
+// configs\engine\bullet_flight.ltx.
+struct VolleyRules
+{
+    float side_by_side, loudest;
+    u32 dust_of_group;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(side_by_side, "side_by_side");
+        in(loudest, "loudest");
+        in(dust_of_group, "dust_of_group");
+    }
+};
+const Tuning::Table<VolleyRules> g_volley{"engine_volley"};
 } // namespace
 
-float loudness_of(const u32 count) { return std::min(_sqrt(float(count)), loudest); }
+float loudness_of(const u32 count) { return std::min(_sqrt(float(count)), g_volley->loudest); }
 
 std::span<const ImpactShow> VolleyShow::arrange(const std::span<const VolleyImpact> impacts)
 {
     m_groups.clear();
     m_shows.clear();
+    const float side_by_side = g_volley->side_by_side;
+    const u32 dust_of_group = g_volley->dust_of_group;
     for (const VolleyImpact& impact : impacts)
     {
         // The bullets of a volley fly side by side in their list, so its groups are the last ones.

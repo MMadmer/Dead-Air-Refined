@@ -1,0 +1,38 @@
+; Bases, caravans, artefacts and money in the life of the world.
+
+; Stores of bases, caravans and money. The other measures are in [life_stores] of dead_air_x64_life.ltx.
+[engine_life_stores]
+; The price at a base follows how full its store is.
+index_empty = 500             ; thousandths of the usual price index for a shelf with nothing on it
+index_part = 2                ; of how full it is: one part in so many is added
+artefact_price = 1000         ; money, when the goods name no price of artefacts
+
+; The day of a store.
+at_once = 3000                ; thousandths of a day that are made up for at once, at most
+no_caravans_at = 8            ; the hour it is looked through at when caravans have no hours
+carriers_asked = 24           ; companies asked to bring what is lacking, the best for it first
+carrier_near = 1000           ; m: a company at this distance fits half as well as one next door
+
+; Whoever sells.
+sale_rank = 20, 30            ; points of rank for artefacts he has sold
+paid_meets = 500              ; thousandths of the need of pay met by money of the player
+
+; Robbers.
+robbed = 500                  ; thousandths of the money of each who was robbed
+robbed_by_greed = 2           ; more for each of the greed of the robbers, on an average
+robbed_within = 300, 700      ; thousandths
+
+; Fields and those who search them.
+[engine_life_fields]
+; What an emission brings to a field.
+artefacts = 2, 6              ; artefacts at most, a small field and a large one; the curve of yield bends it
+spots_part = 2                ; anomalous spots for one artefact, over the first
+grown_part = 2                ; of the most: one part in so many grows at least
+
+; Who finds one, thousandths of chance.
+finds = 250                   ; of the lowest step of rank
+finds_by_step = 120           ; more for each step
+calling = 500, 2500           ; thousandths: the calling counts from and up to so much
+finds_within = 50, 900        ; the chance at least and at most
+worth = 500, 1500             ; thousandths of the price of artefacts
+rank = 15, 25                 ; points of rank for one he has found

@@ -21,6 +21,30 @@
 #include "object/script_entity.h"
 #include "xrCDB/xr_area.h"
 #include "xrEngine/IGame_Level.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct BurerTelekinesis
+{
+    u32 holds, gives_up_after;
+    float indoor_height;
+    u32 grenades_every;
+    float grenades_raise, grenades_height;
+    u32 grenades_more;
+    void Read(const Tuning::Section& in)
+    {
+        in(holds, "holds");
+        in(gives_up_after, "gives_up_after");
+        in(indoor_height, "indoor_height");
+        in(grenades_every, "grenades_every");
+        in(grenades_raise, "grenades_raise");
+        in(grenades_height, "grenades_height");
+        in(grenades_more, "grenades_more");
+    }
+};
+const Tuning::Table<BurerTelekinesis> g_burer_telekinesis{"engine_burer_telekinesis"};
+} // namespace
 
 CStateBurerAttackTele::CStateBurerAttackTele(CBaseMonster* monster)
     : inherited(monster), m_tele(monster->part<TelekinesisPart>())
@@ -282,7 +306,8 @@ void CStateBurerAttackTele::ExecuteTeleContinue()
     {
         CTelekineticObject* const tele_object = m_tele->held.get_object_by_index(i);
 
-        if ((tele_object->get_state() == TS_Keep) && (tele_object->time_keep_started + 1500 < Device.dwTimeGlobal))
+        if ((tele_object->get_state() == TS_Keep) &&
+            (tele_object->time_keep_started + g_burer_telekinesis->holds < Device.dwTimeGlobal))
         {
             found = tele_object;
             break;
@@ -296,7 +321,7 @@ void CStateBurerAttackTele::ExecuteTeleContinue()
     }
     else
     {
-        if (!IsActiveObjects() || (time_started + MAX_TIME_CHECK_FAILURE < Device.dwTimeGlobal))
+        if (!IsActiveObjects() || (time_started + g_burer_telekinesis->gives_up_after < Device.dwTimeGlobal))
         {
             m_action = ACTION_COMPLETED;
         }
@@ -359,7 +384,7 @@ void CStateBurerAttackTele::SelectObjects()
 
         if (object->m_monster_type == CBaseMonster::eMonsterTypeIndoor)
         {
-            height *= 0.7f;
+            height *= g_burer_telekinesis->indoor_height;
         }
 
         bool const rotate = object->m_monster_type != CBaseMonster::eMonsterTypeIndoor;
@@ -377,7 +402,7 @@ void CStateBurerAttackTele::OnGrenadeDestroyed(CGrenade* const grenade)
 
 void CStateBurerAttackTele::HandleGrenades()
 {
-    if (xr_current_time() < m_last_grenade_scan + 1000)
+    if (xr_current_time() < m_last_grenade_scan + g_burer_telekinesis->grenades_every)
     {
         return;
     }
@@ -397,9 +422,9 @@ void CStateBurerAttackTele::HandleGrenades()
 
         grenade->set_destroy_callback(MakeDelegate<&CStateBurerAttackTele::OnGrenadeDestroyed>(this), object);
 
-        m_tele->take(*grenade, 3.f, 2.5f, false);
+        m_tele->take(*grenade, g_burer_telekinesis->grenades_raise, g_burer_telekinesis->grenades_height, false);
 
-        if (m_tele->held.get_objects_count() >= m_tele->numbers().most_objects + 1)
+        if (m_tele->held.get_objects_count() >= m_tele->numbers().most_objects + g_burer_telekinesis->grenades_more)
         {
             break;
         }

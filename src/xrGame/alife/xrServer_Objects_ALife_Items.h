@@ -74,7 +74,6 @@ public:
     virtual CSE_Abstract* init();
     virtual CSE_Abstract* cast_abstract() { return nullptr; };
     virtual CSE_ALifeInventoryItem* cast_inventory_item() { return this; };
-    virtual u32 update_rate() const;
     virtual BOOL Net_Relevant();
 
     bool has_upgrade(const shared_str& upgrade_id);
@@ -84,8 +83,6 @@ private:
     bool prev_freezed;
     bool freezed;
     u32 m_freeze_time;
-    static const u32 m_freeze_delta_time;
-    static const u32 random_limit;
 
 public:
     // end of the virtual inheritance dependant code
@@ -235,7 +232,7 @@ public:
     virtual u32 ef_main_weapon_type() const;
     virtual u32 ef_weapon_type() const;
     u16 get_ammo_elapsed();
-    void set_ammo_elapsed(u16 count);
+    virtual void set_ammo_elapsed(u16 count);
     u16 get_ammo_magsize();
     void set_condition_type(u32 type) { m_condition_type = type; }
     u32 get_condition_type() { return m_condition_type; }
@@ -297,10 +294,12 @@ class CSE_ALifeItemWeaponShotGun : public CSE_ALifeItemWeaponMagazined
     using inherited = CSE_ALifeItemWeaponMagazined;
 
 public:
+    // The kinds of the first rounds of the magazine, never of more than there are; the rest are of `ammo_type`.
     xr_vector<u8> m_AmmoIDs;
     CSE_ALifeItemWeaponShotGun(LPCSTR caSection);
     virtual ~CSE_ALifeItemWeaponShotGun();
 
+    void set_ammo_elapsed(u16 count) override;
     virtual CSE_ALifeItemWeapon* cast_item_weapon() { return this; }
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
@@ -492,8 +491,7 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
 };
 
-// What a torch or a detector has left of its condition: both spend it as they work, and their updates do not carry it. An
-// entity of any other class stays as it is.
+// The condition of an item as its object has it: the updates carry none, or the one of a weapon rounded to a byte.
 void keep_condition(CSE_Abstract& entity, float condition);
 
 #endif

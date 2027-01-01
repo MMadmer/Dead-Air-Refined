@@ -112,9 +112,9 @@ struct already_wait_predicate
 
 void moving_objects::fill_nearest_moving(moving_object* object)
 {
-    Fvector next_position = object->predict_position(time_to_check);
-    float linear_velocity = next_position.distance_to(object->position()) / time_to_check;
-    float radius = (max_linear_velocity + linear_velocity) * time_to_check;
+    Fvector next_position = object->predict_position(g_giving_way->ahead);
+    float linear_velocity = next_position.distance_to(object->position()) / g_giving_way->ahead;
+    float radius = (g_giving_way->fastest + linear_velocity) * g_giving_way->ahead;
     m_tree->nearest(object->position(), radius, m_nearest_moving);
 
     if (m_nearest_moving.empty())
@@ -335,10 +335,10 @@ void moving_objects::generate_collisions(moving_object* object)
     if (already_wait(object))
         return;
 
-    Fvector dest_position = object->predict_position(time_to_check);
-    float linear_velocity = dest_position.distance_to(object->position()) / time_to_check;
-    float distance_to_check = time_to_check * linear_velocity;
-    u32 step_count = iFloor(distance_to_check / step_to_check + .5f);
+    Fvector dest_position = object->predict_position(g_giving_way->ahead);
+    float linear_velocity = dest_position.distance_to(object->position()) / g_giving_way->ahead;
+    float distance_to_check = g_giving_way->ahead * linear_velocity;
+    u32 step_count = iFloor(distance_to_check / g_giving_way->step + .5f);
     for (u32 i = 0; (i < step_count) && !m_nearest_moving.empty(); ++i, remove_already_waited())
     {
         if (!i)
@@ -351,13 +351,13 @@ void moving_objects::generate_collisions(moving_object* object)
 
         if ((i + 1) == step_count)
         {
-            if (!fill_collisions(object, dest_position, i * step_to_check))
+            if (!fill_collisions(object, dest_position, i * g_giving_way->step))
                 return;
 
             continue;
         }
 
-        if (!fill_collisions(object, object->predict_position(i * step_to_check), i * step_to_check))
+        if (!fill_collisions(object, object->predict_position(i * g_giving_way->step), i * g_giving_way->step))
             return;
     }
 }

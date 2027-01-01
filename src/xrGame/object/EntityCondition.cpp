@@ -35,7 +35,7 @@ void CEntityCondition::LoadCondition(LPCSTR entity_section)
     m_fPowerHitPart = pSettings->r_float(section, "power_hit_part");
 
     m_use_limping_state = !!(READ_IF_EXISTS(pSettings, r_bool, section, "use_limping_state", FALSE));
-    m_limping_threshold = READ_IF_EXISTS(pSettings, r_float, section, "limping_threshold", .5f);
+    m_limping_threshold = READ_IF_EXISTS(pSettings, r_float, section, "limping_threshold", g_living_body->limps_below);
 
     LoadTwoHitsDeathParams(section);
 }
@@ -52,8 +52,7 @@ void CEntityCondition::reinit()
     m_iLastTimeCalled = 0;
     m_bTimeValid = false;
 
-    // Whole again; what medicines and scripts made of its rates stays.
-    m_body = {.rates = m_body.rates, .boosters = m_body.boosters, .spared_until = m_body.spared_until};
+    m_body = {.rates = m_body.rates, .spared_until = m_body.spared_until};
 
     m_fHealthLost = 0.f;
     m_pWho = nullptr;
@@ -118,10 +117,11 @@ combat::Harm CEntityCondition::HarmOf(const combat::Load& load) const
 {
     const combat::HitKind& kind = combat::hit_kind(load.type);
     R_ASSERT2(kind.harm != combat::HitKind::Unknown, "unknown hit type");
+    const combat::Boosters boosters = BoostedAgainst(kind.boosters);
     return combat::harm(load,
         {
-            .immunity = GetHitImmunity(kind.immunity) - m_body.boosters.immunity[kind.boosters],
-            .dampening = m_body.boosters.dampening[kind.boosters],
+            .immunity = GetHitImmunity(kind.immunity) - boosters.immunity,
+            .dampening = boosters.dampening,
             .health_share = m_fHealthHitPart,
             .bone_share = m_fHitBoneScale,
         });
@@ -132,7 +132,7 @@ CWound* CEntityCondition::AddWound(float hit_power, ALife::EHitType hit_type, u1
     CWound* wound = WoundOf(element);
     if (!wound)
         wound = &m_body.wounds.emplace_back(element);
-    wound->AddHit(hit_power * ::Random.randF(0.5f, 1.5f), hit_type);
+    wound->AddHit(hit_power * ::Random.randF(g_wounds->luck.x, g_wounds->luck.y), hit_type);
     return wound;
 }
 
@@ -255,27 +255,5 @@ void SBooster::Load(const shared_str& sect, EBoostParams type)
 {
     fBoostTime = pSettings->r_float(sect.c_str(), "boost_time");
     m_type = type;
-    switch (type)
-    {
-    case eBoostHpRestore: fBoostValue = pSettings->r_float(sect.c_str(), "boost_health_restore"); break;
-    case eBoostPowerRestore: fBoostValue = pSettings->r_float(sect.c_str(), "boost_power_restore"); break;
-    case eBoostRadiationRestore: fBoostValue = pSettings->r_float(sect.c_str(), "boost_radiation_restore"); break;
-    case eBoostBleedingRestore: fBoostValue = pSettings->r_float(sect.c_str(), "boost_bleeding_restore"); break;
-    case eBoostMaxWeight: fBoostValue = pSettings->r_float(sect.c_str(), "boost_max_weight"); break;
-    case eBoostBurnImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_burn_immunity"); break;
-    case eBoostShockImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_shock_immunity"); break;
-    case eBoostRadiationImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_radiation_immunity"); break;
-    case eBoostTelepaticImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_telepat_immunity"); break;
-    case eBoostChemicalBurnImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_chemburn_immunity"); break;
-    case eBoostExplImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_explosion_immunity"); break;
-    case eBoostStrikeImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_strike_immunity"); break;
-    case eBoostFireWoundImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_fire_wound_immunity"); break;
-    case eBoostWoundImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_wound_immunity"); break;
-    case eBoostRadiationProtection: fBoostValue = pSettings->r_float(sect.c_str(), "boost_radiation_protection"); break;
-    case eBoostTelepaticProtection: fBoostValue = pSettings->r_float(sect.c_str(), "boost_telepat_protection"); break;
-    case eBoostChemicalBurnProtection:
-        fBoostValue = pSettings->r_float(sect.c_str(), "boost_chemburn_protection");
-        break;
-    default: NODEFAULT;
-    }
+    fBoostValue = pSettings->r_float(sect.c_str(), ef_boosters_section_names[type]);
 }

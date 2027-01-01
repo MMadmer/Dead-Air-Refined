@@ -1,0 +1,31 @@
+; The help with aiming for who plays with a gamepad.
+
+[engine_aim_assist]
+reach = 60                    ; metres
+looks_every = 0.1             ; seconds
+cone = 6                      ; degrees from the middle of the view
+cone_at_once = 9              ; the same in the moment he begins to aim
+most = 4                      ; enemies nearest to the middle, whose sight is asked for
+bones = bip01_spine2, bip01_spine1, bip01_spine ; the first of them the enemy has is aimed at
+half_width = 0.3              ; of the radius of the enemy
+half_width_limits = 0.25, 0.7 ; metres
+always_seen = 0.5             ; metres: nearer nothing can stand between
+stops_short = 0.3             ; metres before him the ray ends
+
+; On the enemy the look is slowed.
+slowest = 0.5, 0.7            ; of its speed: with the full help, with the lesser one
+slowest_from_hip = 0.12       ; more of it when he does not aim
+free_beyond = 1.5             ; half widths from the edge of the body the look is as fast as ever
+free_beyond_angle = 0.4       ; degrees more
+
+; A part of the enemy's way across the view is followed.
+follows = 0.55, 0.3           ; with the full help, with the lesser one
+follows_from_hip = 0.6        ; of that
+follows_look = 0.05, 0.95     ; of the stick of the look: from, to
+follows_move = 0.05           ; of the stick of the feet, from
+follows_to = 90               ; degrees a second: something faster has not walked there
+
+; Who begins to aim with the full help is turned to the enemy.
+snap = 0.16                   ; seconds
+snap_leaves = 0.6             ; of the half width of the enemy is left to the player
+snap_ends_at = 0.6            ; of the stick of the look: he has his own mind

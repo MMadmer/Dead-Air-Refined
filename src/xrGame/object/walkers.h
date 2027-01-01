@@ -13,7 +13,5 @@ struct Walker
     Fvector velocity;
 };
 
-inline constexpr float walkers_reach = 30.f;
-
 // Found once a frame, for the thread of the frame.
 std::span<const Walker> walkers_near();

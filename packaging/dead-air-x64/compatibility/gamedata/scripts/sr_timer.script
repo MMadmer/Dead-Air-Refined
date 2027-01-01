@@ -6,7 +6,7 @@
 local k,v = 0,0
 
 -- A count that comes to its end is red from here on, milliseconds.
-local LAST = 10000
+local LAST = system_ini():r_float("engine_count_down", "red_from")
 
 class "action_timer"
 function action_timer:__init(obj, storage)

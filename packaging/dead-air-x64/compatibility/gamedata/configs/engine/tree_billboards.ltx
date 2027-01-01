@@ -1,0 +1,22 @@
+; The pictures the far trees are drawn with: when they are taken again of the trees as these stand, and with what work.
+
+[engine_tree_billboards]
+gpu_time = 0.3                ; milliseconds of a frame on average, while the season goes on by itself
+hurry_gpu_time = 6            ; milliseconds of a frame after a jump of the season or a change of the settings
+most_views = 64               ; taken in one frame at the most
+hurry_most_views = 512        ; the same after a jump
+season_step = 2               ; days a species changes its look for before its pictures are taken again; more at once is a jump
+season_settled = 0.125        ; of that step: the day stands again when a frame moves it by less
+season_still = 0.01           ; days under which nothing is looked for at all
+setting_steps = 100           ; the steps in 1 of a console setting of the look that are told apart
+size_steps = 20               ; the same for a doubling of the pixels of a metre
+snow_steps = 10               ; the same from bare branches to white ones
+step_hold = 0.75              ; of a step: a smaller change keeps the pictures
+textures_wait = 2000          ; milliseconds the stock atlas waits for the textures of its trees at the most
+stock_folder = trees          ; of the textures of the stock trees: a picture of the stock atlas shows a plant by it
+
+; The stock atlas in its new pictures is brought to the cover and the colour of Dead Air's own.
+[engine_tree_billboards_match]
+opaque = 153                  ; of 255: the alpha over which a texel of both tells the colour
+fewest_texels = 200           ; of those, or the colour stays
+gain = 0.25, 2                ; the least and the most a colour is multiplied by

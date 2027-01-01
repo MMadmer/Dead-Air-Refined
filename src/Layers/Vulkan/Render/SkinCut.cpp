@@ -31,6 +31,74 @@ Fvector direction(const u32 packed)
 
 Fvector cross(const Fvector& a, const Fvector& b) { return Fvector().crossproduct(a, b); }
 Fvector from_to(const Fvector& a, const Fvector& b) { return Fvector().sub(b, a); }
+
+// configs\engine\torn_limb.ltx.
+struct LimbCut
+{
+    float ragged, ragged_most, upright, top_least, outer_by_front, outer_by_height;
+    float near_joint, least_length, least_area, farthest;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(ragged, "ragged");
+        in(ragged_most, "ragged_most", 0.f, 0.5f);
+        in(upright, "upright");
+        in(top_least, "top_least");
+        in(outer_by_front, "outer_by_front");
+        in(outer_by_height, "outer_by_height");
+        in(near_joint, "near_joint", EPS);
+        in(least_length, "least_length", 0.f);
+        in(least_area, "least_area");
+        in(farthest, "farthest", 1.f);
+    }
+};
+const Tuning::Table<LimbCut> g_limb_cut{"engine_torn_limb_cut"};
+
+// From the lip over the edge of the skin to the middle of the meat.
+struct LimbMeat
+{
+    static constexpr u32 rings = 5;
+    std::array<float, rings> radius, height, follows, ragged;
+    std::array<int, rings> on_skin;
+    float ragged_aside, middle_depth, picture;
+    float widest; // of the rings
+
+    void Read(const Tuning::Section& in)
+    {
+        in(radius, "radius", EPS, flt_max);
+        in(height, "height");
+        in(follows, "follows");
+        in(ragged, "ragged");
+        in(on_skin, "on_skin", 0, 1);
+        in(ragged_aside, "ragged_aside");
+        in(middle_depth, "middle_depth");
+        in(picture, "picture", 0.f, 0.5f);
+        widest = *std::ranges::max_element(radius);
+    }
+};
+const Tuning::Table<LimbMeat> g_limb_meat{"engine_torn_limb_meat"};
+
+// The end of a broken bone, from the meat over the ragged edge into the marrow.
+struct LimbBone
+{
+    static constexpr u32 rings = 3;
+    std::array<float, rings> radius, height, ragged, shows;
+    float marrow, stands, stands_most;
+    u32 sides;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(radius, "radius");
+        in(height, "height");
+        in(ragged, "ragged");
+        in(shows, "shows");
+        in(marrow, "marrow");
+        in(stands, "stands");
+        in(stands_most, "stands_most");
+        in(sides, "sides", 3, 64);
+    }
+};
+const Tuning::Table<LimbBone> g_limb_bone{"engine_torn_limb_bone"};
 } // namespace
 
 // The bones a vertex hangs on while they are being put together.
@@ -128,8 +196,7 @@ u16 SkinCut::joint(const u16 bone, const u16 holds, const bool behind_is_gone, c
         out.set(0.f, 1.f, 0.f);
     if (!behind_is_gone)
         out.invert();
-    static const SkinSlice plain;
-    m_joints.push_back({bone, holds, place, out, skeleton[bone].slice ? skeleton[bone].slice : &plain});
+    m_joints.push_back({bone, holds, place, out, skeleton[bone].slice});
     return u16(m_joints.size() - 1);
 }
 
@@ -147,7 +214,6 @@ float SkinCut::share_of(const SkinVertex& vertex) const
 // one bone gives way to the other slowly, as many centimetres as on an arm.
 float SkinCut::ragged_by(const std::span<const SkinVertex> vertices, const std::span<const u16> indices) const
 {
-    constexpr float most = 0.22f, metres = 0.015f;
     float shares = 0.f, way = 0.f;
     for (size_t face = 0; face + 2 < indices.size(); face += 3)
     {
@@ -162,7 +228,7 @@ float SkinCut::ragged_by(const std::span<const SkinVertex> vertices, const std::
             way += from_to(a.P, b.P).magnitude();
         }
     }
-    return way > 0.f ? std::min(most, metres * shares / way) : most;
+    return way > 0.f ? std::min(g_limb_cut->ragged_most, g_limb_cut->ragged * shares / way) : g_limb_cut->ragged_most;
 }
 
 u16 SkinCut::joint_of(const SkinVertex& vertex) const
@@ -299,15 +365,17 @@ std::pair<Fvector, Fvector> SkinCut::lies(const Joint& joint, const Fvector& out
     constexpr Fvector up{0.f, 1.f, 0.f};
     const auto on_cut = [&](const Fvector& way) { return Fvector().mad(way, out, -out.dotproduct(way)); };
     // Of a trunk that lies the belly is its front. An arm stretched aside has the palm down, a foreleg has it behind.
-    const bool upright = std::abs(out.y) > 0.6f;
-    Fvector top = joint.slice->palm ? (upright ? Fvector(m_front).invert() : Fvector(up).invert()) : m_front;
-    if (on_cut(top).magnitude() < 0.5f)
+    const LimbCut& told_by = *g_limb_cut;
+    const bool upright = std::abs(out.y) > told_by.upright;
+    Fvector top = joint.slice && joint.slice->palm ? (upright ? Fvector(m_front).invert() : Fvector(up).invert()) : m_front;
+    if (on_cut(top).magnitude() < told_by.top_least)
         top = upright ? m_front : Fvector(up).invert();
     top = on_cut(top).normalize_safe();
 
     Fvector outer = cross(top, out);
     const Fvector aside{joint.place.x < 0.f ? -1.f : 1.f, 0.f, 0.f};
-    if (outer.dotproduct(aside) + 0.5f * outer.dotproduct(m_front) + 0.25f * outer.dotproduct(up) < 0.f)
+    if (outer.dotproduct(aside) + told_by.outer_by_front * outer.dotproduct(m_front) +
+            told_by.outer_by_height * outer.dotproduct(up) < 0.f)
         outer.invert();
     return {top, outer};
 }
@@ -315,6 +383,7 @@ std::pair<Fvector, Fvector> SkinCut::lies(const Joint& joint, const Fvector& out
 void SkinCut::close(const u16 joint, SkinMesh& flesh) const
 {
     constexpr u32 SECTORS = 32;
+    const LimbCut& hole = *g_limb_cut;
     const Joint& at = m_joints[joint];
 
     // The middle of the cut. What hangs far from the joint, a skirt of a coat, has little say in it.
@@ -326,12 +395,12 @@ void SkinCut::close(const u16 joint, SkinMesh& flesh) const
             continue;
         const float long_ = edge.from.P.distance_to(edge.to.P);
         const Fvector middle = Fvector().lerp(edge.from.P, edge.to.P, 0.5f);
-        const float share = long_ / (0.01f + middle.distance_to_sqr(at.place));
+        const float share = long_ / (hole.near_joint + middle.distance_to_sqr(at.place));
         centre.mad(middle, share);
         weight += share;
         length += long_;
     }
-    if (length < 0.03f)
+    if (length < hole.least_length)
         return;
     centre.div(weight);
 
@@ -340,7 +409,7 @@ void SkinCut::close(const u16 joint, SkinMesh& flesh) const
     for (const Edge& edge : m_edges)
         if (edge.joint == joint)
             out.add(cross(from_to(centre, edge.from.P), from_to(centre, edge.to.P)));
-    if (out.magnitude() < 0.02f * length * length)
+    if (out.magnitude() < hole.least_area * length * length)
         out = at.out;
     else if (out.normalize().dotproduct(at.out) < 0)
         out.invert();
@@ -388,7 +457,7 @@ void SkinCut::close(const u16 joint, SkinMesh& flesh) const
     if (inner.size() < 3)
         return;
     std::ranges::nth_element(inner, inner.begin() + inner.size() / 2);
-    const float farthest = 1.8f * inner[inner.size() / 2];
+    const float farthest = hole.farthest * inner[inner.size() / 2];
     for (Rim& sector : rim)
         each_met(sector, [&](const Edge& edge, const float share, const float radius) {
             if (radius <= sector.radius || radius > farthest)
@@ -426,35 +495,15 @@ void SkinCut::close(const u16 joint, SkinMesh& flesh) const
         level += sector.height / SECTORS;
     }
 
-    // From the lip over the edge of the skin to the middle of the meat.
-    struct Ring
-    {
-        float radius, height; // in the radii of the cut
-        float follows; // how much of the unevenness of the skin's edge it has
-        float ragged;
-        bool on_skin; // it hangs on what the skin beside it does, the others on the bone that is left
-    };
-    constexpr Ring rings[] = {
-        {1.02f, -0.12f, 1.f, 0.01f, true},
-        {1.05f, 0.02f, 1.f, 0.03f, true},
-        {0.86f, -0.05f, 0.7f, 0.05f, true},
-        {0.60f, -0.13f, 0.3f, 0.06f, false},
-        {0.30f, -0.11f, 0.f, 0.05f, false},
-    };
-    constexpr u32 RINGS = u32(std::size(rings));
-    // The end of a broken bone, from the meat over the ragged edge into the marrow.
-    struct Break
-    {
-        float radius; // in the radii of the bone
-        float height, ragged; // of what stands out
-        float shows; // the place in the picture, in the radii of the bone
-    };
-    constexpr Break breaks[] = {{1.05f, -1.4f, 0.f, 0.95f}, {0.98f, 1.f, 0.7f, 0.88f}, {0.70f, 0.7f, 0.5f, 0.70f}};
-    constexpr u32 BREAKS = u32(std::size(breaks)), SIDES = 12;
+    const LimbMeat& meat = *g_limb_meat;
+    const LimbBone& broken = *g_limb_bone;
+    constexpr u32 RINGS = LimbMeat::rings, BREAKS = LimbBone::rings;
+    const u32 sides = broken.sides;
 
-    const SkinSlice& slice = *at.slice;
+    const SkinSlice plain = SkinSlice::plain();
+    const SkinSlice& slice = at.slice ? *at.slice : plain;
     const u32 base = u32(flesh.vertices.size());
-    if (base + RINGS * SECTORS + 1 + slice.bones.size() * (BREAKS * SIDES + 1) >= u16(-1))
+    if (base + RINGS * SECTORS + 1 + slice.bones.size() * (BREAKS * sides + 1) >= u16(-1))
         return;
     // `at_x` and `at_y` are the place in the picture, in the radii of the cut.
     const auto put = [&](const Fvector& where, const float at_x, const float at_y, const SkinVertex* const skin) {
@@ -464,7 +513,7 @@ void SkinCut::close(const u16 joint, SkinMesh& flesh) const
         else
             skin_set_links(vertex, &at.holds, nullptr, 1);
         vertex.P = where;
-        const float reach = 0.49f / std::max(std::hypot(at_x, at_y), 1.f);
+        const float reach = meat.picture / std::max(std::hypot(at_x, at_y), 1.f);
         vertex.tc.set(slice.corner.x + slice.size.x * (0.5f + at_x * reach), slice.corner.y + slice.size.y * (0.5f - at_y * reach));
         flesh.vertices.push_back(vertex);
     };
@@ -477,23 +526,23 @@ void SkinCut::close(const u16 joint, SkinMesh& flesh) const
     };
     for (u32 r = 0; r < RINGS; ++r)
     {
-        const Ring& ring = rings[r];
         for (u32 i = 0; i < SECTORS; ++i)
         {
             const Rim& sector = rim[i];
             const float aside = 2 * chance(at.bone, r, i) - 1, along = 2 * chance(at.bone, r + RINGS, i) - 1;
-            const float height = level + (sector.height - level) * ring.follows + size * (ring.height + ring.ragged * along);
-            const float radius = stretched(sector.radius, ring.radius + 0.4f * ring.ragged * aside);
-            const float shown = ring.radius / 1.05f;
+            const float height =
+                level + (sector.height - level) * meat.follows[r] + size * (meat.height[r] + meat.ragged[r] * along);
+            const float radius = stretched(sector.radius, meat.radius[r] + meat.ragged_aside * meat.ragged[r] * aside);
+            const float shown = meat.radius[r] / meat.widest;
             put(place(sector.way, radius, height), mirrored * sector.way.x * shown, sector.way.y * shown,
-                ring.on_skin ? sector.near : nullptr);
+                meat.on_skin[r] ? sector.near : nullptr);
         }
     }
-    put(place({1.f, 0.f}, 0.f, level - 0.1f * size), 0.f, 0.f, nullptr);
+    put(place({1.f, 0.f}, 0.f, level - meat.middle_depth * size), 0.f, 0.f, nullptr);
     for (u32 b = 0; b < slice.bones.size(); ++b)
     {
         const SkinSlice::Bone& bone = slice.bones[b];
-        const float stands = std::min(0.16f, 0.8f * std::min(bone.wide, bone.high));
+        const float stands = std::min(broken.stands_most, broken.stands * std::min(bone.wide, bone.high));
         const auto put_bone = [&](const float aside, const float over, const float height, const float shows, const float angle) {
             const Fvector2 way{std::cos(angle), std::sin(angle)};
             Fvector2 to{mirrored * bone.x + way.x * bone.wide * aside, bone.y + way.y * bone.high * aside};
@@ -509,14 +558,14 @@ void SkinCut::close(const u16 joint, SkinMesh& flesh) const
         };
         for (u32 r = 0; r < BREAKS; ++r)
         {
-            for (u32 i = 0; i < SIDES; ++i)
+            for (u32 i = 0; i < sides; ++i)
             {
-                const Break& ring = breaks[r];
-                const float ragged = ring.ragged * (chance(at.bone, 64 + b * BREAKS + r, i) - 0.5f);
-                put_bone(ring.radius, ring.height + ragged, 0.f, ring.shows, float(i) / SIDES * 2 * std::numbers::pi_v<float>);
+                const float ragged = broken.ragged[r] * (chance(at.bone, 64 + b * BREAKS + r, i) - 0.5f);
+                put_bone(broken.radius[r], broken.height[r] + ragged, 0.f, broken.shows[r],
+                    float(i) / float(sides) * 2 * std::numbers::pi_v<float>);
             }
         }
-        put_bone(0.f, 0.35f, 0.f, 0.f, 0.f);
+        put_bone(0.f, broken.marrow, 0.f, 0.f, 0.f);
     }
 
     // Normals of the faces that meet at a vertex, together.
@@ -549,7 +598,7 @@ void SkinCut::close(const u16 joint, SkinMesh& flesh) const
     };
     closed(0, RINGS, SECTORS);
     for (u32 b = 0; b < slice.bones.size(); ++b)
-        closed(RINGS * SECTORS + 1 + b * (BREAKS * SIDES + 1), BREAKS, SIDES);
+        closed(RINGS * SECTORS + 1 + b * (BREAKS * sides + 1), BREAKS, sides);
     for (u32 i = 0; i < normals.size(); ++i)
     {
         Fvector frame[3];

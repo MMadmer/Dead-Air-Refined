@@ -31,21 +31,37 @@
 #include "base/inventory_space.h"
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_Abstract.h"
+#include "xrCore/Tuning.h"
 
 constexpr pcstr TORCH_DEFINITION = "torch_definition";
-static const float TORCH_INERTION_SPEED_MIN = 0.5f;
-static const Fvector TORCH_OFFSET = {-0.2f, +0.1f, -0.3f};
-static const Fvector TORCH_OFFSET2 = {-0.2f, +0.1f, -0.3f};
-static const Fvector OMNI_OFFSET = {-0.2f, +0.1f, -0.1f};
-static const float OPTIMIZATION_DISTANCE = 100.f;
 
 namespace
 {
+// configs\engine\hand_lamp.ltx
+struct HandLampData
+{
+    Fvector offset, second_offset, glow_offset;
+    float catches_up, catches_up_least, behind_at_most, gait_change, exact_to;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(offset, "offset");
+        in(second_offset, "second_offset");
+        in(glow_offset, "glow_offset");
+        in(catches_up, "catches_up");
+        in(catches_up_least, "catches_up_least", 0.f);
+        in(behind_at_most, "behind_at_most", 0.1f);
+        in(gait_change, "gait_change", EPS);
+        in(exact_to, "exact_to");
+    }
+};
+const Tuning::Table<HandLampData> g_hand_lamp{"engine_hand_lamp"};
+
 struct TorchExtendedConfig
 {
-    Fvector omniOffset{OMNI_OFFSET};
-    Fvector torch2Offset{TORCH_OFFSET2};
-    float inertionSpeedMin{TORCH_INERTION_SPEED_MIN};
+    Fvector omniOffset{g_hand_lamp->glow_offset};
+    Fvector torch2Offset{g_hand_lamp->second_offset};
+    float inertionSpeedMin{g_hand_lamp->catches_up_least};
     float inertionSpeedMax{};
     bool hasInertionSpeedMax{};
     BeamMotion beam;
@@ -58,10 +74,6 @@ TorchExtendedConfig& torch_extended_config(const CTorch* torch)
 {
     return torchExtendedConfigs.try_emplace(torch).first->second;
 }
-
-// The angle behind the look torch_inertion_speed_max is given for.
-constexpr float LAG_FULL_SPEED = PI_DIV_6;
-constexpr float SWAY_BLEND_TIME = 0.2f; // between a walk and a run, s
 
 // The night vision of what he wears: of the helmet, else of the suit, else of the device in its own slot.
 shared_str worn_night_vision(const CInventory& inventory)
@@ -90,11 +102,11 @@ int ps_r__npc_torch_shadow = 0;
 
 CTorch::CTorch()
     : fBrightness(1.f), lanim(nullptr), guid_bone(BI_NONE),
-      m_delta_h(0), m_switched_on(false),
-      m_torch_inertion(5.f),
+      m_delta_h(0),
+      m_torch_inertion(g_hand_lamp->catches_up),
       m_bNightVisionEnabled(false), m_bNightVisionOn(false), m_night_vision(nullptr)
 {
-    m_torch_offset = TORCH_OFFSET;
+    m_torch_offset = g_hand_lamp->offset;
     m_torch_color.set(0.f, 0.f, 0.f, 0.f);
     m_torch2_color.set(0.f, 0.f, 0.f, 0.f);
 
@@ -129,12 +141,12 @@ void CTorch::Load(LPCSTR section)
 {
     inherited::Load(section);
     light_trace_bone = pSettings->r_string(section, "light_trace_bone");
-    m_torch_offset = READ_IF_EXISTS(pSettings, r_fvector3, section, "torch_offset", TORCH_OFFSET);
+    m_torch_offset = READ_IF_EXISTS(pSettings, r_fvector3, section, "torch_offset", g_hand_lamp->offset);
 
     TorchExtendedConfig& config = torch_extended_config(this);
-    config.omniOffset = READ_IF_EXISTS(pSettings, r_fvector3, section, "omni_offset", OMNI_OFFSET);
+    config.omniOffset = READ_IF_EXISTS(pSettings, r_fvector3, section, "omni_offset", g_hand_lamp->glow_offset);
     config.inertionSpeedMin = _max(
-        0.f, READ_IF_EXISTS(pSettings, r_float, section, "torch_inertion_speed_min", TORCH_INERTION_SPEED_MIN));
+        0.f, READ_IF_EXISTS(pSettings, r_float, section, "torch_inertion_speed_min", g_hand_lamp->catches_up_least));
     config.hasInertionSpeedMax = pSettings->line_exist(section, "torch_inertion_speed_max");
     if (config.hasInertionSpeedMax)
     {
@@ -154,7 +166,7 @@ void CTorch::Load(LPCSTR section)
 
 void CTorch::SwitchNightVision()
 {
-    SwitchNightVision(!m_bNightVisionOn);
+    SwitchNightVision(!GetNightVisionStatus());
 }
 
 void CTorch::SwitchNightVision(bool vision_on, bool use_sounds)
@@ -163,6 +175,7 @@ void CTorch::SwitchNightVision(bool vision_on, bool use_sounds)
         return;
 
     m_bNightVisionOn = vision_on;
+    m_vision_covered = false;
 
     CActor* pA = smart_cast<CActor*>(H_Parent());
     if (!pA)
@@ -217,15 +230,34 @@ void CTorch::SwitchNightVision(bool vision_on, bool use_sounds)
     }
 }
 
-void CTorch::Switch()
+void CTorch::CoverNightVision(u16 sight)
 {
-    bool bActive = !m_switched_on;
-    Switch(bActive);
+    SwitchNightVision(false, false);
+    m_bNightVisionOn = m_vision_covered = true;
+    m_covering_sight = sight;
 }
 
-void CTorch::SwitchLamp(bool light_on)
+void CTorch::UncoverNightVision(u16 sight)
 {
-    m_switched_on = light_on;
+    if (m_covering_sight != sight)
+        return;
+    m_covering_sight = u16(-1);
+    if (!m_bNightVisionOn)
+        return;
+    SwitchNightVision(true, false);
+    if (m_night_vision && m_night_vision->IsActive())
+        m_night_vision->PlaySounds(CNightVisionEffector::eIdleSound);
+}
+
+void CTorch::Switch()
+{
+    Switch(!m_lamp_on);
+}
+
+// Brings the lights, the bone of the lit bulb and whoever watches for lamps into the state the switches are in.
+void CTorch::ShowLamps()
+{
+    const bool light_on = IsOn();
     AimAnew();
     da_ai_sense_on_torch(*this, light_on);
 
@@ -236,31 +268,48 @@ void CTorch::SwitchLamp(bool light_on)
         visual->LL_SetBoneVisible(visual->LL_BoneID(light_trace_bone), light_on, TRUE);
         visual->CalculateBones(TRUE);
     }
+
+    const bool allowed = can_use_dynamic_lights();
+    const bool of_actor = !!smart_cast<CActor*>(H_Parent());
+    const bool lamp = m_lamp_on && allowed;
+    const bool headlamp = m_headlamp_on && !m_headlamp_dark && allowed;
+    m_light.set(lamp);
+    // The torch of a stalker has no second beam.
+    m_second_light.set(headlamp && (!H_Parent() || of_actor));
+    m_glow.set(headlamp || (lamp && !of_actor));
 }
 
 void CTorch::Switch(bool light_on)
 {
-    SwitchLamp(light_on);
-    const bool burns = light_on && can_use_dynamic_lights();
-    m_light.set(burns);
-    m_glow.set(burns && !smart_cast<CActor*>(H_Parent()));
-}
-
-// The torch leaves its owner or dies, and the second beam goes out with it. Not in Switch: scripts call that whenever the
-// torch reads as off, which a flickering beam does every few frames, and the headlamp has to survive it.
-void CTorch::TurnOff()
-{
-    Switch(false);
-    m_second_light.set(false);
+    m_lamp_on = light_on;
+    m_headlamp_last = false;
+    ShowLamps();
 }
 
 void CTorch::Switch2(bool light_on)
 {
-    SwitchLamp(light_on);
-    const bool burns = light_on && can_use_dynamic_lights();
-    // The torch of a stalker has no second beam.
-    m_second_light.set(burns && (!H_Parent() || smart_cast<CActor*>(H_Parent())));
-    m_glow.set(burns);
+    m_headlamp_on = light_on;
+    m_headlamp_dark = false;
+    m_headlamp_last = true;
+    ShowLamps();
+}
+
+void CTorch::SetHeadlampDark(bool dark)
+{
+    if (std::exchange(m_headlamp_dark, dark) != dark)
+        ShowLamps();
+}
+
+// The torch leaves its owner or dies.
+void CTorch::TurnOff()
+{
+    m_lamp_on = m_headlamp_on = m_headlamp_dark = false;
+    ShowLamps();
+}
+
+bool CTorch::Shines() const
+{
+    return (m_lamp_on && m_light.can_be_seen()) || (m_headlamp_on && m_second_light.can_be_seen());
 }
 
 void CTorch::SetTorchSpot(bool spot)
@@ -406,7 +455,6 @@ void CTorch::SetTorch2OffsetZ(float value)
     torch_extended_config(this).torch2Offset.z = value;
 }
 
-bool CTorch::torch_active() const { return (m_switched_on); }
 bool CTorch::net_Spawn(CSE_Abstract* DC)
 {
     CSE_Abstract* e = (CSE_Abstract*)(DC);
@@ -537,7 +585,7 @@ Fvector2 CTorch::UpdateBeam(CActor& actor, const Fvector2& look)
         const float speedMax = config.hasInertionSpeedMax ?
             config.inertionSpeedMax : _max(config.inertionSpeedMin, m_torch_inertion + config.inertionSpeedMin);
         const float rate = _max(motion.lag_rate_min,
-            (speedMax - config.inertionSpeedMin) / LAG_FULL_SPEED + config.inertionSpeedMin / motion.lag_limit);
+            (speedMax - config.inertionSpeedMin) / deg2rad(g_hand_lamp->behind_at_most) + config.inertionSpeedMin / motion.lag_limit);
 
         // A steady turn holds the beam behind the look by the turn's speed over the rate, up to the limit.
         const float speed = turn.magnitude() / dt;
@@ -567,7 +615,7 @@ Fvector2 CTorch::UpdateBeam(CActor& actor, const Fvector2& look)
         spring(m_beam.offset.y, m_beam.velocity.y, -turn.y * lag);
 
         const float run = isActorAccelerated(state, actor.IsZoomAimingMode()) ? 1.f : 0.f;
-        m_beam.run += (run - m_beam.run) * (1.f - std::exp(-dt / SWAY_BLEND_TIME));
+        m_beam.run += (run - m_beam.run) * (1.f - std::exp(-dt / g_hand_lamp->gait_change));
         m_beam.breath = std::fmod(m_beam.breath + motion.breath_speed * dt, PI_MUL_4);
     }
 
@@ -601,7 +649,7 @@ void CTorch::UpdateCL()
     const bool npcOwned = H_Parent() && !actorOwned;
     m_light.main.render->set_shadow(!npcOwned || 0 != ps_r__npc_torch_shadow);
 
-    if (!m_switched_on)
+    if (!IsOn())
         return;
 
     if (actorOwned)
@@ -615,10 +663,7 @@ void CTorch::UpdateCL()
     }
     else if (!H_Parent() && getVisible() && m_pPhysicsShell)
     {
-        m_switched_on = false;
-        m_light.set(false);
-        m_second_light.set(false);
-        m_glow.set(false);
+        TurnOff();
         return;
     }
     AimAnew();
@@ -643,7 +688,7 @@ const CTorch::Aim& CTorch::TakeAim()
     IGameObject* carrier = H_Parent();
     CActor* actor = smart_cast<CActor*>(carrier);
     m_aim.of_actor = !!actor;
-    if (!carrier || carrier->XFORM().c.distance_to_sqr(Device.vCameraPosition) < _sqr(OPTIMIZATION_DISTANCE))
+    if (!carrier || carrier->XFORM().c.distance_to_sqr(Device.vCameraPosition) < _sqr(g_hand_lamp->exact_to))
     {
         // The carrier's bones place the torch as they are computed.
         if (IKinematics* model = carrier ? smart_cast<IKinematics*>(carrier->Visual()) : nullptr)
@@ -699,11 +744,11 @@ void CTorch::setup_physic_shell() { CPhysicsShellHolder::setup_physic_shell(); }
 void CTorch::net_Export(NET_Packet& P)
 {
     inherited::net_Export(P);
-    //	P.w_u8						(m_switched_on ? 1 : 0);
 
+    // The first lamp: the one net_Spawn lights again.
     u8 F = 0;
-    F |= (m_switched_on ? eTorchActive : 0);
-    F |= (m_bNightVisionOn ? eNightVisionActive : 0);
+    F |= (m_lamp_on ? eTorchActive : 0);
+    F |= (GetNightVisionStatus() ? eNightVisionActive : 0);
     const CActor* pA = smart_cast<const CActor*>(H_Parent());
     if (pA)
     {
@@ -732,7 +777,7 @@ void CTorch::enable(bool value)
 {
     inherited::enable(value);
 
-    if (!enabled() && m_switched_on)
+    if (!enabled() && IsOn())
         TurnOff();
 }
 

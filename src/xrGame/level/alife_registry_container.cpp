@@ -42,7 +42,7 @@ size_t ForgetRepeated(vGameTasks& tasks)
     {
         SGameTaskKey& key = tasks[i];
         const ETaskState state = key.game_task->GetTaskState();
-        const bool is_last = later.insert(key.task_id).second;
+        const bool is_last = later.insert(key.task_id()).second;
         if (!is_last && (state == eTaskStateCompleted || state == eTaskStateFail))
             key.destroy();
         else

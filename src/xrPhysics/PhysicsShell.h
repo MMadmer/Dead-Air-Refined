@@ -87,10 +87,12 @@ public:
     virtual void setTorque(const Fvector& torque) = 0;
     virtual void setForce(const Fvector& force) = 0;
     virtual void applyGravityAccel(const Fvector& accel) = 0;
-    virtual void SetAirResistance(float linear = default_k_l, float angular = default_k_w) = 0;
+    virtual void SetAirResistance(float linear = g_free_bodies->air, float angular = g_free_bodies->turn_air) = 0;
     virtual void GetAirResistance(float& linear, float& angular) = 0;
-    virtual void set_DynamicLimits(float l_limit = default_l_limit, float w_limit = default_w_limit) = 0;
-    virtual void set_DynamicScales(float l_scale = default_l_scale, float w_scale = default_w_scale) = 0;
+    virtual void set_DynamicLimits(
+        float l_limit = g_free_bodies->fastest, float w_limit = g_free_bodies->fastest_turn) = 0;
+    virtual void set_DynamicScales(
+        float l_scale = g_free_bodies->slowed, float w_scale = g_free_bodies->turn_slowed) = 0;
     virtual void set_ContactCallback(ContactCallbackFun* callback) = 0;
     // Hears of what the bodies meet, once a step is over.
     virtual void add_ContactEvent(ContactEventFun* listener) = 0;
@@ -100,7 +102,8 @@ public:
     virtual void set_LinearVel(const Fvector& velocity) = 0;
     virtual void set_AngularVel(const Fvector& velocity) = 0;
     virtual void TransformPosition(const Fmatrix& form) = 0;
-    virtual void set_ApplyByGravity(bool flag) = 0;
+    // `by` is who takes the weight of the body or gives it back (Bearers.h). It falls once nobody has it.
+    virtual void set_ApplyByGravity(bool flag, const void* by) = 0;
     virtual bool get_ApplyByGravity() = 0;
 
     virtual void SetMaterial(u16 m) = 0;

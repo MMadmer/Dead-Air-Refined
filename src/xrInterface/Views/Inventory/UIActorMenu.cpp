@@ -3,6 +3,7 @@
 
 #include "xrInterface/Model/Workshop.h"
 #include "xrInterface/Stage/UIHintStrip.h"
+#include "xrInterface/Views/Inventory/BagWindowLook.h"
 #include "xrInterface/Views/Inventory/UIActorMenuBag.h"
 #include "xrInterface/Views/Inventory/UIActorMenuBargain.h"
 #include "xrInterface/Views/Inventory/UIActorMenuHotkeys.h"
@@ -26,9 +27,6 @@
 
 namespace
 {
-// A command of the window and the deed it was done by make one sound.
-constexpr u32 SAME_SOUND = 60;
-
 void add_stack(xr_vector<u16>& things, const CUICellItem& cell)
 {
     things.push_back(cell.id());
@@ -222,7 +220,8 @@ void CUIActorMenu::ShowPane(EInventoryPane pane)
 void CUIActorMenu::PlaySnd(eActorMenuSndAction a)
 {
     const u32 now = Device.dwTimeContinual;
-    if (!sounds[a]._handle() || (m_sound_at[a] && now - m_sound_at[a] < SAME_SOUND))
+    // A command of the window and the deed it was done by make one sound.
+    if (!sounds[a]._handle() || (m_sound_at[a] && now - m_sound_at[a] < g_bag_window_look->sounds_apart))
         return;
     m_sound_at[a] = now;
     sounds[a].play(nullptr, sm_2D | sm_IgnoreTimeFactor);
@@ -633,7 +632,8 @@ void CUIActorMenu::InfoCurItem(CUICellItem* cell_item)
     if (placed)
         return;
     const float left = GetWndRect().lt.x;
-    fit_in_rect(m_ItemInfo, Frect().set(0.0f, 0.0f, UI_BASE_WIDTH - left, UI_BASE_HEIGHT), 10.0f, left);
+    fit_in_rect(m_ItemInfo, Frect().set(0.0f, 0.0f, UI_BASE_WIDTH - left, UI_BASE_HEIGHT),
+        g_bag_window_look->card_edge, left);
 }
 
 // -------------------------------------------------------------------------------------------------

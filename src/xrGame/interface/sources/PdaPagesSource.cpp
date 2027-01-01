@@ -19,6 +19,7 @@
 #include "player/Actor.h"
 #include "player/actor_statistic_mgr.h"
 #include "interface/FactionState.h"
+#include "xrCore/Tuning.h"
 #include "xrLocalization/StringTable.h"
 #include "xrInterface/Model/PdaPages.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -28,16 +29,36 @@
 
 namespace
 {
+struct PdaPages
+{
+    u32 tasks_every, war_every, ranks_every;
+    int members_most, ranks_most, deeds, deeds_most;
+    float resource_most, power_most;
+    void Read(const Tuning::Section& in)
+    {
+        in(tasks_every, "tasks_every");
+        in(war_every, "war_every");
+        in(ranks_every, "ranks_every");
+        in(members_most, "members_most");
+        in(resource_most, "resource_most");
+        in(power_most, "power_most");
+        in(ranks_most, "ranks_most");
+        in(deeds_most, "deeds_most", 0);
+        in(deeds, "deeds", 0, deeds_most);
+    }
+};
+const Tuning::Table<PdaPages> g_pages{"engine_pda_pages"};
+
 // Lets a source work once in a while, and at once when it is told to.
 class PdaPace
 {
 public:
-    explicit PdaPace(const u32 pause) : m_pause(pause) {}
+    explicit PdaPace(const u32 PdaPages::*pause) : m_pause(pause) {}
 
     void Hurry() { m_done = false; }
     bool Due()
     {
-        if (m_done && Device.dwTimeContinual - m_when < m_pause)
+        if (m_done && Device.dwTimeContinual - m_when < (*g_pages).*m_pause)
             return false;
         m_done = true;
         m_when = Device.dwTimeContinual;
@@ -45,7 +66,8 @@ public:
     }
 
 private:
-    u32 m_pause, m_when{};
+    const u32 PdaPages::*m_pause;
+    u32 m_when{};
     bool m_done{};
 };
 
@@ -63,7 +85,7 @@ ui::PersonView player_view()
 }
 
 // ---- the tasks
-PdaPace tasks_pace{250};
+PdaPace tasks_pace{&PdaPages::tasks_every};
 u32 tasks_frame{};
 
 CMapLocation* mark_of_step(SGameTaskObjective& step)
@@ -102,7 +124,7 @@ ui::TaskView view_of_task(CGameTask& task, const bool followed)
     if (const CMapLocation* const mark = mark_of_step(task))
     {
         view.placed = true;
-        view.marked = mark->SpotEnabled();
+        view.marked = Level().MapManager().Shows(*mark);
     }
     view.leads = task.m_map_object_id != u16(-1) && task.m_map_location.size();
 
@@ -114,13 +136,19 @@ ui::TaskView view_of_task(CGameTask& task, const bool followed)
             continue;
         const CMapLocation* const mark = mark_of_step(step);
         view.steps.push_back({i, ui::plain_words(step.m_Title), state_of_step(task, i), mark != nullptr,
-            mark && mark->SpotEnabled()});
+            mark && Level().MapManager().Shows(*mark)});
     }
     return view;
 }
 
 void write_tasks()
 {
+    const KindsOfMarks& kinds = Level().MapManager().ShownKinds();
+    ui::tasks().shown.Set({.treasures = kinds.treasures,
+        .primary_objects = kinds.primary_objects,
+        .secondary_tasks = kinds.secondary_tasks,
+        .quest_people = kinds.quest_people});
+
     CGameTaskManager& manager = Level().GameTaskManager();
     if (tasks_frame != manager.ActualFrame())
         tasks_pace.Hurry();
@@ -187,26 +215,10 @@ std::optional<ui::MapCard> card_of_task(const shared_str& id, const u16 step)
 
 pcstr show_task_marks(const ui::MarksShown& shown)
 {
-    for (CMapLocation& location : Level().MapManager().Locations())
-    {
-        const pcstr type = location.Type().c_str();
-        const auto is_any_of = [type](const auto... types) { return (!xr_strcmp(type, types) || ...); };
-
-        bool enabled;
-        if (strstr(type, "treasure"))
-            enabled = shown.treasures;
-        else if (is_any_of("primary_object"))
-            enabled = shown.primary_objects;
-        else if (is_any_of("secondary_task_location", "secondary_task_location_complex_timer"))
-            enabled = shown.secondary_tasks;
-        else if (is_any_of("ui_pda2_trader_location", "ui_pda2_mechanic_location", "ui_pda2_scout_location",
-                     "ui_pda2_quest_npc_location", "ui_pda2_medic_location", "ui_pda2_actor_box_location",
-                     "ui_pda2_actor_sleep_location"))
-            enabled = shown.quest_people;
-        else
-            continue;
-        enabled ? location.EnableSpot() : location.DisableSpot();
-    }
+    Level().MapManager().ShowKinds({.treasures = shown.treasures,
+        .quest_people = shown.quest_people,
+        .secondary_tasks = shown.secondary_tasks,
+        .primary_objects = shown.primary_objects});
     tasks_pace.Hurry();
     ui::map().Expire();
     return nullptr;
@@ -238,7 +250,7 @@ ui::FactionStanding standing_of(const shared_str& faction)
     return view;
 }
 
-PdaPace war_pace{3000};
+PdaPace war_pace{&PdaPages::war_every};
 
 void write_faction_war()
 {
@@ -255,13 +267,13 @@ void write_faction_war()
     }
     war.our = our.empty() ? ui::FactionStanding{} : standing_of(our.c_str());
     war.enemy = enemy.empty() ? ui::FactionStanding{} : standing_of(enemy.c_str());
-    war.members_most = ask_pda<int>("pda.get_max_member_count", 100);
-    war.resource_most = ask_pda<float>("pda.get_max_resource", 100.f);
-    war.power_most = ask_pda<float>("pda.get_max_power", 100.f);
+    war.members_most = ask_pda<int>("pda.get_max_member_count", g_pages->members_most);
+    war.resource_most = ask_pda<float>("pda.get_max_resource", g_pages->resource_most);
+    war.power_most = ask_pda<float>("pda.get_max_power", g_pages->power_most);
 }
 
 // ---- the ranks
-PdaPace ranks_pace{3000};
+PdaPace ranks_pace{&PdaPages::ranks_every};
 // The numbers of the rows of the scripts, from 1, which have somebody to show.
 xr_vector<int> ranked_rows;
 xr_vector<u16> ranked_people;
@@ -382,7 +394,7 @@ void write_feats()
 void write_rating()
 {
     ui::Ranks& ranks = ui::ranks();
-    const int size = ask_pda<int>("pda.get_rankings_array_size", 50);
+    const int size = ask_pda<int>("pda.get_rankings_array_size", g_pages->ranks_most);
     xr_vector<int> rows;
     xr_vector<u16> people;
     luabind::functor<bool> shown;
@@ -418,8 +430,7 @@ void write_factions_of_ranks()
     ui::ranks().factions.Set(std::move(factions));
 }
 
-constexpr int DeedsMost = 64;
-int deeds_asked{18};
+std::optional<int> deeds_asked; // by the layout
 
 void write_ranks()
 {
@@ -432,10 +443,11 @@ void write_ranks()
     ranks.money = shared_str(money);
 
     xr_vector<shared_str> deeds;
-    deeds.reserve(deeds_asked);
+    const int lines = deeds_asked.value_or(g_pages->deeds);
+    deeds.reserve(lines);
     luabind::functor<pcstr> stat;
     if (GEnv.ScriptEngine->functor("pda.get_stat", stat))
-        for (int i = 0; i < deeds_asked; ++i)
+        for (int i = 0; i < lines; ++i)
         {
             if (!i && ranks.dates.Get())
             {
@@ -633,7 +645,7 @@ void sources::attach_pda_pages()
     });
     ranks.card.Set(card_of_rank);
     ranks.ask.Set([](const int deeds, const bool dated) -> pcstr {
-        deeds_asked = std::clamp(deeds, 0, DeedsMost);
+        deeds_asked = std::clamp(deeds, 0, g_pages->deeds_most);
         ui::ranks().dates = dated;
         ranks_pace.Hurry();
         return nullptr;

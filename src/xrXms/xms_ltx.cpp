@@ -12,6 +12,7 @@
 #include "xrCore/DiskFiles.h"
 #include "xrCore/xr_ini.h"
 
+#include <mutex>
 
 namespace XMS
 {
@@ -548,9 +549,15 @@ void ApplyConfigStage(CInifile* ini)
 namespace
 {
 // sections a module's patch made in a config read by name: "<config path>|<section>" -> layer
-xr_unordered_map<xr_string, u16>& file_sections()
+struct FileSections
 {
-    static xr_unordered_map<xr_string, u16> sections;
+    std::mutex lock; // configs are read on several threads
+    xr_unordered_map<xr_string, u16> layers;
+};
+
+FileSections& file_sections()
+{
+    static FileSections sections;
     return sections;
 }
 
@@ -567,19 +574,22 @@ xr_string file_section_key(pcstr file, pcstr section)
 void NoteFileSectionCreated(pcstr file, pcstr section, u16 layer)
 {
     const xr_string key = file_section_key(file, section);
+    auto& [lock, layers] = file_sections();
+    const std::lock_guard guard(lock);
     if (layer)
-        file_sections()[key] = layer;
+        layers[key] = layer;
     else
-        file_sections().erase(key);
+        layers.erase(key);
 }
 
 const Module* ModuleOfFileSection(pcstr file, pcstr section)
 {
-    const auto& sections = file_sections();
-    if (sections.empty())
+    auto& [lock, layers] = file_sections();
+    const std::lock_guard guard(lock);
+    if (layers.empty())
         return nullptr;
-    const auto found = sections.find(file_section_key(file, section));
-    return found == sections.end() ? nullptr : ModuleOfLayer(found->second);
+    const auto found = layers.find(file_section_key(file, section));
+    return found == layers.end() ? nullptr : ModuleOfLayer(found->second);
 }
 
 shared_str ClassBeforeModules(const shared_str& section)

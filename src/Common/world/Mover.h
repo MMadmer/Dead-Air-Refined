@@ -7,6 +7,7 @@
 #pragma once
 
 #include "xrCore/xrCore.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/vector.h"
 
 #include <optional>
@@ -104,12 +105,29 @@ struct MoverLeaf
     float fastest{}; // metres a whole phase: what its farthest corner goes where the track is the quickest
 };
 
+// configs\engine\way_blocked.ltx
+struct MoverRules
+{
+    float radius, height, step;
+    float waits, free_for_good;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(radius, "radius", EPS_L);
+        in(height, "height", 0.f);
+        in(step, "step", 0.f);
+        in(waits, "waits", 0.f);
+        in(free_for_good, "free_for_good");
+    }
+};
+inline const Tuning::Table<MoverRules> g_mover_rules{"engine_way_blocked"};
+
 // Somebody who walks: an upright capsule over what a step takes.
 struct MoverWalker
 {
-    float radius{0.3f};
-    float height{1.8f};
-    float step{0.4f};
+    float radius{g_mover_rules->radius};
+    float height{g_mover_rules->height};
+    float step{g_mover_rules->step};
     Fvector up{0.f, 1.f, 0.f};
 };
 
@@ -117,8 +135,6 @@ struct MoverWalker
 // does not begin the wait anew.
 struct MoverPatience
 {
-    static constexpr float longest = 6.f, free_for_good = 1.f; // seconds
-
     float waited{};
     float free{};
 
@@ -128,13 +144,13 @@ struct MoverPatience
         if (in_the_way)
         {
             free = 0.f;
-            if (waited >= longest)
+            if (waited >= g_mover_rules->waits)
                 return false;
             waited += seconds;
             return true;
         }
         free += seconds;
-        if (free >= free_for_good)
+        if (free >= g_mover_rules->free_for_good)
             waited = 0.f;
         return false;
     }

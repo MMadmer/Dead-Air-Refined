@@ -5,6 +5,7 @@
 
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
 #include "xrCore/Animation/CarriedPose.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,23 +14,29 @@ namespace poses
 {
 namespace
 {
-// A joint that loses its speed evenly goes as far as it would in this time at the speed it had. The least of them stops one
-// that goes away from what comes, or is there already.
-constexpr float stops_in = 0.072f;
-constexpr float least_stop = 0.001f; // where there is no room for more
+// configs\engine\motion_change.ltx
+struct StopRules
+{
+    float stops_in, least_stop;
+    float reach, shortest_way, longest_way;
+    float farthest_turn, farthest_turn_there, farthest_place;
+    float fastest_turn, fastest_place;
 
-// One that goes to what comes would be there after some time at its speed: it is let go for so many times that long. Half of
-// its speed is left when that time is up.
-constexpr float reach = 1.4427f;
-constexpr float shortest_way = 0.43f, longest_way = 1.44f; // the most of it, for a quick and for a slow change
-
-// The farthest a joint goes with nothing ahead of it, and with it.
-constexpr float farthest_turn = 0.45f, farthest_turn_there = 2.6f;
-constexpr float farthest_place = 0.1f;
-
-// Faster than that no joint goes: it is a key that jumps.
-constexpr float fastest_turn = 20.f;
-constexpr float fastest_place = 5.f;
+    void Read(const Tuning::Section& in)
+    {
+        in(least_stop, "least_stop", EPS_S);
+        in(stops_in, "stops_in", least_stop);
+        in(reach, "reach");
+        in(shortest_way, "shortest_way", stops_in);
+        in(longest_way, "longest_way", shortest_way);
+        in(farthest_turn, "farthest_turn", 0.f);
+        in(farthest_turn_there, "farthest_turn_there", farthest_turn);
+        in(farthest_place, "farthest_place", 0.f);
+        in(fastest_turn, "fastest_turn", EPS_L);
+        in(fastest_place, "fastest_place", EPS_L);
+    }
+};
+const Tuning::Table<StopRules> g_stop{"engine_stopping_joints"};
 
 // The turn from one key to another by the shorter way: its axis by its angle.
 Fvector turn_between(const Fquaternion& from, const Fquaternion& to)
@@ -45,8 +52,10 @@ Fvector turn_between(const Fquaternion& from, const Fquaternion& to)
 // `ahead`: how much of the way it goes lies before what comes.
 float stopping_time(const float speed, const float ahead, const float gives_way, const float farthest)
 {
-    const float longest = clampr(2.f * reach * gives_way, shortest_way, longest_way);
-    return std::max(std::min(clampr(reach * ahead / speed, stops_in, longest), farthest / speed), least_stop);
+    const StopRules& rules = *g_stop;
+    const float longest = clampr(2.f * rules.reach * gives_way, rules.shortest_way, rules.longest_way);
+    return std::max(
+        std::min(clampr(rules.reach * ahead / speed, rules.stops_in, longest), farthest / speed), rules.least_stop);
 }
 
 // Radians a joint may go on along the axis until it is straight.
@@ -77,19 +86,21 @@ GivingWay GivingWay::after(const float seconds) const
 
 void carry_on(const BoneSet& bones, const Taken& taken, CarriedJoint* joints)
 {
+    const StopRules& rules = *g_stop;
+    const float stops_at_once = 1.f / rules.stops_in;
     bones.for_each([&](const u16 bone) {
         const BoneKey& now = taken.now[bone];
         const BoneKey& comes = taken.comes[bone];
         CarriedJoint& joint = joints[bone];
-        joint = {.from = now, .rest = now, .comes = comes.Q, .turn_pace = 1.f / stops_in, .place_pace = 1.f / stops_in};
+        joint = {.from = now, .rest = now, .comes = comes.Q, .turn_pace = stops_at_once, .place_pace = stops_at_once};
 
         Fvector turns = turn_between(taken.before[bone].Q, taken.after[bone].Q).div(taken.seconds);
         if (const float speed = turns.magnitude(); speed > EPS_L)
         {
             const Fvector axis = Fvector(turns).div(speed);
-            const float going = std::min(speed, fastest_turn);
+            const float going = std::min(speed, rules.fastest_turn);
             const float ahead = turn_between(now.Q, comes.Q).dotproduct(axis);
-            float farthest = clampr(reach * ahead, farthest_turn, farthest_turn_there);
+            float farthest = clampr(rules.reach * ahead, rules.farthest_turn, rules.farthest_turn_there);
             if (const Hinge& hinge = taken.hinges[bone]; hinge.side != 0.f)
                 farthest = std::min(farthest, room_of(hinge, now.Q, taken.bound[bone].Q, axis));
             const float stops = stopping_time(going, ahead, taken.gives_way, farthest);
@@ -102,9 +113,9 @@ void carry_on(const BoneSet& bones, const Taken& taken, CarriedJoint* joints)
         if (const float speed = goes.magnitude(); speed > EPS_L)
         {
             const Fvector along = Fvector(goes).div(speed);
-            const float going = std::min(speed, fastest_place);
+            const float going = std::min(speed, rules.fastest_place);
             const float ahead = Fvector().sub(comes.T, now.T).dotproduct(along);
-            const float stops = stopping_time(going, ahead, taken.gives_way, farthest_place);
+            const float stops = stopping_time(going, ahead, taken.gives_way, rules.farthest_place);
             joint.rest.T.mad(along, going * stops);
             joint.place_pace = 1.f / stops;
         }

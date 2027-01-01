@@ -1,0 +1,64 @@
+; The window of the console. Places and sizes are in lines of a screen of 1080.
+
+[engine_console_window]
+font = fonts\letterica.ttf    ; of the log, the input and the list
+bold_font = fonts\letterica_bold.ttf ; of the prompt
+prompt = >>>                  ; stands before the input
+height = 546                  ; of the window over a game or the main menu; without them it takes the whole screen
+frame = 14                    ; the width of the frame at the sides and below
+line = 76, 68                 ; from the bottom: where the line over the input begins and ends
+scrollbar = 10                ; the width of the scroll bar
+scrollbar_tint = 0.4          ; of the opacity of the frame, for the bar's own ground
+selected_tint = 0.35          ; of the opacity of the accent, behind selected text
+log_at = 24, 16               ; the place of the log, right and down
+log_margin = 42, 92           ; what the log leaves of the window's width and height
+log_letters = 20              ; the height of the log's letters
+log_gap = 13                  ; between two lines of it
+input_up = 53                 ; from the bottom to the line of the input
+prompt_at = 28                ; from the left
+input_at = 84                 ; from the left
+input_margin = 250            ; what the input leaves of the window's width
+input_letters = 22            ; the height of the letters of the input and of the prompt
+count_letters = 19            ; the same of the count of the log's lines
+count_margin = 38             ; from the right to the end of that count
+count_down = 1                ; below the line of the input
+list_at = 70, 6               ; the place of the list of commands: from the left, and below the window
+
+; The list of the commands that fit what is typed, and of the values of one.
+[engine_console_list]
+width = 620
+row = 40                      ; the height of a row
+inside = 6                    ; between the frame and the rows
+letters = 20                  ; the height of the letters
+small_letters = 18            ; the same of the limits
+name_at = 19                  ; from the left of the row
+value_end = 430               ; from the left of the row to the end of the value, before the limits
+limits_end = 584              ; the same to the end of the limits, and of a value without them
+value_gap = 16                ; at least so much between the name and the value
+limits_down = 1               ; below the line of the name, for the smaller letters
+chosen_tint = 0.14            ; of the opacity of the accent, over the chosen row
+pointed_tint = 0.08           ; the same, over the row under the pointer
+chosen_frame = 2              ; the width of the frame of the chosen row
+found_tint = 0.2              ; of the opacity of the accent, behind the letters that fit what is typed
+found_side = 3                ; that ground goes so much past the letters on both sides
+found = 7, 33                 ; and from the top of the row, its own top and bottom
+
+[engine_console_lists]
+history = 64                  ; commands the console remembers
+longest = 220                 ; rows a list has at most
+shown = 12                    ; rows of it seen at once, and passed by a page
+looked_every = 10             ; frames from one look for what fits the input to the next
+
+; The colours until the theme of the interface has given its own (ui_theme.xml), and where it has none: red, green,
+; blue, opacity.
+[engine_console_colours]
+panel = 12, 12, 11, 255       ; the window
+edge = 57, 55, 51, 255        ; its frame and the line over the input
+tips = 8, 8, 7, 247           ; the list of the commands
+text = 222, 218, 209, 255     ; what is typed, the log, the value of a command
+text_dim = 171, 167, 158, 255 ; the log of little weight, a command of the list
+text_muted = 133, 129, 120, 255 ; the count of the lines, the limits of a command, the scroll bar
+accent = 203, 198, 186, 255   ; the prompt, the cursor and what is chosen
+good = 143, 174, 116, 255     ; the log of what went well
+warn = 209, 162, 74, 255      ; the log of a warning
+negative = 217, 112, 95, 255  ; the log of an error

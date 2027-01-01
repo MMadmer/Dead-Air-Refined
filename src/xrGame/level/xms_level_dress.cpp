@@ -19,7 +19,21 @@
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Include/xrRender/RenderVisual.h"
+#include "level/level_particles.h"
 #include "level/level_sounds.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\level_dress.ltx
+struct LevelDressing
+{
+    float model_reach;
+
+    void Read(const Tuning::Section& in) { in(model_reach, "model_reach"); }
+};
+const Tuning::Table<LevelDressing> g_level_dressing{"engine_level_dress"};
+} // namespace
 
 // One model: a renderable of its own in the spatial tree, so the sectors, the shadows and the
 // lighting of the level take it like any object.
@@ -70,7 +84,7 @@ public:
         Fvector centre;
         renderable.xform.transform_tiny(centre, v.sphere.P);
         // a motion may carry a limb past the box of the pose the model was made in
-        radius = v.sphere.R * decl.scale * 1.5f;
+        radius = v.sphere.R * decl.scale * g_level_dressing->model_reach;
         if (!spatial.type)
         {
             spatial.type = STYPE_RENDERABLE;
@@ -144,7 +158,7 @@ void XmsLevelDress::Load(const XMS::LevelThings& things, bool sounds)
         Effect& e = m_effects.emplace_back();
         e.name = p.name.c_str();
         e.at.setHPB(p.rotation.x, p.rotation.y, p.rotation.z);
-        e.at.c.set(p.position.x, p.position.y + 0.01f, p.position.z);
+        e.at.c.set(p.position.x, p.position.y + g_level_particles->lift, p.position.z);
     }
     LoadFogs(things);
     PlayEffects();

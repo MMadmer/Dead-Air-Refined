@@ -2,6 +2,7 @@
 #include "xrInterface/Views/Items/UITradeBar.h"
 #include "xrInterface/Model/ItemDetails.h"
 #include "xrInterface/Model/Workshop.h"
+#include "xrInterface/Views/Items/UIWeightBar.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 
@@ -47,11 +48,11 @@ void CUITradeBar::Show(const ui::DealView& deal)
         m_price->TextItemControl()->SetTextColor(color);
     }
     if (m_weight)
-        m_weight->SetText((ui::decimal(deal.weight, 1) + " " + StringTable().translate("st_kg").c_str()).c_str());
+        m_weight->SetText((ui::decimal(deal.weight, g_carried_weight->digits) + " " + StringTable().translate("st_kg").c_str()).c_str());
 
     if (!m_leftwards)
         return;
-    constexpr float gap = 5.f;
+    const float gap = g_carried_weight->gap;
     const float price_at = m_weight->GetWndPos().x - m_price->GetWidth() - gap;
     m_price->SetWndPos({price_at, m_price->GetWndPos().y});
     if (m_caption)

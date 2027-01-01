@@ -24,6 +24,7 @@
 #include "xrAICore/Components/problem_solver.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
+#include "creature/weapon_handling.h"
 
 using namespace ObjectHandlerSpace;
 
@@ -110,9 +111,9 @@ void CObjectHandlerPlanner::set_goal(MonsterSpace::EObjectAction object_action, 
 
         weapon->SetQueueSize(m_queue_size);
         this->action(uid(weapon->ID(), eWorldOperatorQueueWait1))
-            .set_inertia_time(m_queue_interval ? m_queue_interval : 300);
+            .set_inertia_time(m_queue_interval ? m_queue_interval : g_weapon_handling->between_bursts);
         this->action(uid(weapon->ID(), eWorldOperatorQueueWait2))
-            .set_inertia_time(m_queue_interval ? m_queue_interval : 300);
+            .set_inertia_time(m_queue_interval ? m_queue_interval : g_weapon_handling->between_bursts);
     }
 }
 

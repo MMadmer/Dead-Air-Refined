@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Services/UIModsTags.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrInterface/Views/Services/ServiceParts.h"
@@ -11,6 +12,21 @@
 #include "xrUICore/ScrollView/UIScrollView.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "xrUICore/ui_focus.h"
+
+namespace
+{
+struct ModsTagsData
+{
+    shared_str chosen, found, none;
+    void Read(const Tuning::Section& in)
+    {
+        in(chosen, "chosen");
+        in(found, "found");
+        in(none, "none");
+    }
+};
+const Tuning::Table<ModsTagsData> g_mods_tags{"engine_mods_tags"};
+} // namespace
 
 bool CUIModsTags::Init(CUIXml& xml)
 {
@@ -54,7 +70,8 @@ void CUIModsTags::Fill()
     {
         const ui::ModTag& tag = tags[i].value;
         m_rows[i]->SetText(tag.name.c_str());
-        m_rows[i]->SetTextColor(ServiceParts::Color(tag.on ? "text" : tag.any ? "text_dim" : "text_muted"));
+        const shared_str& color = tag.on ? g_mods_tags->chosen : tag.any ? g_mods_tags->found : g_mods_tags->none;
+        m_rows[i]->SetTextColor(ServiceParts::Color(color.c_str()));
         m_rows[i]->SetCheck(tag.on);
     }
 }

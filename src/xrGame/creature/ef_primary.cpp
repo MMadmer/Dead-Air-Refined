@@ -26,9 +26,27 @@
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_ALife.h"
 #include "alife/xrServer_Objects_ALife_Items.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
+struct FightOdds
+{
+    std::array<float, 8> health_steps;
+    std::array<float, 4> distance_steps;
+    u32 few_boxes;
+    int loaded_part;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(health_steps, "health_steps");
+        in(distance_steps, "distance_steps");
+        in(few_boxes, "few_boxes");
+        in(loaded_part, "loaded_part", 1);
+    }
+};
+const Tuning::Table<FightOdds> g_fight_odds{"engine_fight_odds"};
+
 // Asks the object of the level, else the entity of the simulation. Nothing when neither is there.
 template <typename Object, typename Entity, typename Question>
 std::optional<u32> asked_of(Object* object, Entity* entity, Question question)
@@ -131,7 +149,8 @@ float CPersonalWeaponTypeFunction::ffGetTheBestWeapon()
                 {
                     CWeapon* tpCustomWeapon = smart_cast<CWeapon*>(iitem);
                     if (tpCustomWeapon &&
-                        (tpCustomWeapon->GetSuitableAmmoTotal(true) > tpCustomWeapon->GetAmmoMagSize() / 10))
+                        (tpCustomWeapon->GetSuitableAmmoTotal(true) >
+                            tpCustomWeapon->GetAmmoMagSize() / g_fight_odds->loaded_part))
                     {
                         ef_storage().non_alife().member_item() = tpCustomWeapon;
                         u32 dwCurrentBestWeapon = dwfGetWeaponType();
@@ -278,23 +297,9 @@ u32 CPersonalMaxHealth::dwfGetDiscreteValue(u32 dwDiscretizationValue)
         return (dwDiscretizationValue - 1);
     else
     {
-        if (fTemp <= 30)
-            return (iFloor(1 * float(dwDiscretizationValue) / 10 + .5f));
-        if (fTemp <= 50)
-            return (iFloor(2 * float(dwDiscretizationValue) / 10 + .5f));
-        if (fTemp <= 80)
-            return (iFloor(3 * float(dwDiscretizationValue) / 10 + .5f));
-        if (fTemp <= 100)
-            return (iFloor(4 * float(dwDiscretizationValue) / 10 + .5f));
-        if (fTemp <= 150)
-            return (iFloor(5 * float(dwDiscretizationValue) / 10 + .5f));
-        if (fTemp <= 250)
-            return (iFloor(6 * float(dwDiscretizationValue) / 10 + .5f));
-        if (fTemp <= 500)
-            return (iFloor(7 * float(dwDiscretizationValue) / 10 + .5f));
-        if (fTemp <= 750)
-            return (iFloor(8 * float(dwDiscretizationValue) / 10 + .5f));
-        return (iFloor(9 * float(dwDiscretizationValue) / 10 + .5f));
+        const auto& steps = g_fight_odds->health_steps;
+        const auto step = std::ranges::find_if(steps, [fTemp](const float most) { return fTemp <= most; });
+        return (iFloor(float(1 + (step - steps.begin())) * float(dwDiscretizationValue) / 10 + .5f));
     }
 }
 
@@ -413,7 +418,7 @@ u32 CWeaponAmmoCount::dwfGetDiscreteValue(u32 dwDiscretizationValue)
             string32 S;
             _GetItem(l_tpALifeItemWeapon->m_caAmmoSections, 0, S);
             u32 l_dwBoxSize = def_of<AmmoDef>(S).box_size;
-            if (fTemp <= 3 * l_dwBoxSize)
+            if (fTemp <= g_fight_odds->few_boxes * l_dwBoxSize)
                 return (iFloor(1 * float(dwDiscretizationValue) / 10 + .5f));
             return (iFloor(2 * float(dwDiscretizationValue) / 10 + .5f));
         }
@@ -470,13 +475,8 @@ float CEnemyDistanceToGraphPoint::ffGetValue()
     CSE_ALifeDynamicObject* l_tpALifeDynamicObject = smart_cast<CSE_ALifeDynamicObject*>(ef_storage().alife().enemy());
     if (!l_tpALifeDynamicObject)
         return unanswered();
-    if (l_tpALifeDynamicObject->m_fDistance < 5.f)
-        return (0);
-    if (l_tpALifeDynamicObject->m_fDistance < 10.f)
-        return (1);
-    if (l_tpALifeDynamicObject->m_fDistance < 15.f)
-        return (2);
-    if (l_tpALifeDynamicObject->m_fDistance < 20.f)
-        return (3);
-    return (4);
+    const auto& steps = g_fight_odds->distance_steps;
+    const auto step = std::ranges::find_if(
+        steps, [l_tpALifeDynamicObject](const float end) { return l_tpALifeDynamicObject->m_fDistance < end; });
+    return float(step - steps.begin());
 }

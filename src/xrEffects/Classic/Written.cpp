@@ -3,6 +3,8 @@
 #include "stdafx.h"
 #include "Definitions.h"
 
+#include "xrCore/Tuning.h"
+
 #include <cstring>
 #include <format>
 
@@ -35,6 +37,134 @@ struct Domain
 static_assert(sizeof(Domain) == 68);
 
 constexpr std::string_view fires = "da_fire\\"; // and a preset: the effect of its cells
+
+struct ClassicEffects
+{
+    float tick; // seconds
+    u32 most;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(tick, "tick", 0.001f);
+        in(most, "most", 1);
+    }
+};
+const Tuning::Table<ClassicEffects> g_classic{"engine_classic_effects"};
+
+// How a preset becomes an effect (configs\engine\simulated_fires.ltx).
+struct FireBox
+{
+    std::array<float, 2> cells, plume_cells;
+    float preset_cells, below, edge, tick, warm_tick, unseen, distance, overlap, bed_of_radius;
+    float far_coarser, least_bed, plume_wide, plume_of_box, plume_high, plume_below;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(cells, "cells", 2.f, 256.f);
+        in(plume_cells, "plume_cells", 2.f, 256.f);
+        in(far_coarser, "far_coarser", 1.f);
+        in(preset_cells, "preset_cells");
+        in(below, "below");
+        in(edge, "edge");
+        in(tick, "tick", 0.001f);
+        in(warm_tick, "warm_tick", 0.001f);
+        in(unseen, "unseen");
+        in(distance, "distance");
+        in(overlap, "overlap");
+        in(bed_of_radius, "bed_of_radius");
+        in(least_bed, "least_bed");
+        in(plume_wide, "plume_wide");
+        in(plume_of_box, "plume_of_box");
+        in(plume_high, "plume_high");
+        in(plume_below, "plume_below");
+    }
+};
+const Tuning::Table<FireBox> g_fire_box{"engine_simulated_fire_box"};
+
+struct FireFactors
+{
+    float catches, blows, smoulders, rise, swirl, heat_fades, heat_goes, burns, smoke;
+    float swells, glows, power_more, hottest, detail, brightest, crisp, edges;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(catches, "catches");
+        in(blows, "blows");
+        in(smoulders, "smoulders");
+        in(rise, "rise");
+        in(swirl, "swirl");
+        in(heat_fades, "heat_fades");
+        in(heat_goes, "heat_goes");
+        in(burns, "burns");
+        in(smoke, "smoke");
+        in(swells, "swells");
+        in(glows, "glows");
+        in(power_more, "power_more");
+        in(hottest, "hottest");
+        in(detail, "detail");
+        in(brightest, "brightest");
+        in(crisp, "crisp");
+        in(edges, "edges");
+    }
+};
+const Tuning::Table<FireFactors> g_fire_factors{"engine_simulated_fire_factors"};
+
+struct FirePlume
+{
+    float edges, detail, detail_size, detail_rise, lobe, absorbs, flame_over;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(edges, "edges");
+        in(detail, "detail");
+        in(detail_size, "detail_size");
+        in(detail_rise, "detail_rise");
+        in(lobe, "lobe");
+        in(absorbs, "absorbs");
+        in(flame_over, "flame_over");
+    }
+};
+const Tuning::Table<FirePlume> g_fire_plume{"engine_simulated_fire_plume"};
+
+struct BlastBox
+{
+    std::array<float, 2> cells;
+    float far_coarser, below, tick, far_tick, distance, sheltered, brightest, crisp, detail, detail_size, detail_rise;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(cells, "cells", 2.f, 256.f);
+        in(far_coarser, "far_coarser", 1.f);
+        in(below, "below");
+        in(tick, "tick", 0.001f);
+        in(far_tick, "far_tick", 0.001f);
+        in(distance, "distance");
+        in(sheltered, "sheltered");
+        in(brightest, "brightest");
+        in(crisp, "crisp");
+        in(detail, "detail");
+        in(detail_size, "detail_size");
+        in(detail_rise, "detail_rise");
+    }
+};
+const Tuning::Table<BlastBox> g_blast_box{"engine_simulated_blast"};
+
+struct BlastFactors
+{
+    float swells, speed, rise, weigh, churns, heat_fades, heat_goes;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(swells, "swells");
+        in(speed, "speed");
+        in(rise, "rise");
+        in(weigh, "weigh");
+        in(churns, "churns");
+        in(heat_fades, "heat_fades");
+        in(heat_goes, "heat_goes");
+    }
+};
+const Tuning::Table<BlastFactors> g_blast_factors{"engine_simulated_blast_factors"};
 
 std::string say(const float number) { return std::isfinite(number) ? std::format("{}", number) : number > 0 ? "1e30" : "0"; }
 std::string say(const Fvector& v) { return std::format("({}, {}, {})", say(v.x), say(v.y), say(v.z)); }
@@ -497,58 +627,65 @@ class Writer
     // library do. The factors stand for that: a preset looks as it has always looked.
     std::string cells_of_fire(const Fluid& by, const bool is_far)
     {
-        const float cell = std::clamp(by.number("fluid_cell", 0.035f), 0.015f, 0.12f) * (64.f / 56.f), base = by.number("fluid_base", 0.12f);
-        const float given = by.number("fluid_radius", 0), radius = given > 0 ? given : by.number("radius", 0.32f) * 1.15f;
-        const Fvector box{56 * cell, 84 * cell, 56 * cell}, middle{0, base - 0.6f + box.y * 0.5f, 0};
-        const float wide = std::max(14.f, box.x * 5), high = wide * 0.7f, less = is_far ? 2.f : 1.f;
+        const FireBox& rules = *g_fire_box;
+        const FireFactors& times = *g_fire_factors;
+        const FirePlume& plume = *g_fire_plume;
+        const float across = rules.cells[0], up = rules.cells[1];
+        const float cell = by.number("fluid_cell") * (rules.preset_cells / across), base = by.number("fluid_base");
+        const float given = by.number("fluid_radius"), radius = given > 0 ? given : by.number("radius") * rules.bed_of_radius;
+        const Fvector box{across * cell, up * cell, across * cell}, middle{0, base - rules.below + box.y * 0.5f, 0};
+        const float wide = std::max(rules.plume_wide, box.x * rules.plume_of_box), high = wide * rules.plume_high, less = is_far ? rules.far_coarser : 1.f;
         const auto size = [&](const float x, const float y) { return std::format("({}, {}, {})", int(x / less), int(y / less), int(x / less)); };
         m_text = "use \"library/fires.effect\"\neffect fire {\n";
-        line("tick = 0.0333 warm = user.lived warm_tick = 0.0333 hidden = sleep unseen = 9 distance = 150");
+        line("tick = {} warm = user.lived warm_tick = {} hidden = sleep unseen = {} distance = {}", say(rules.tick), say(rules.warm_tick), say(rules.unseen),
+            say(rules.distance));
         line("user.lived = 0 user.hides = 0 user.within = 1000000");
         line("system.spawn {{");
-        line("    fire_begins(goes_out = {}, smokes_on = {}, box = {}, middle = {}, edge = {}, lived = user.lived, hides = user.hides, {})", say(std::max(by.number("fluid_douse", 1.2f), 0.05f)),
-            say(std::max(by.number("fluid_smoulder", 10), 1.5f)), say(box), say(middle), say(cell * 8), is_far ? "nearest = user.within" : "farthest = user.within * 1.1");
+        line("    fire_begins(goes_out = {}, smokes_on = {}, box = {}, middle = {}, edge = {}, lived = user.lived, hides = user.hides, {})", say(by.number("fluid_douse")),
+            say(by.number("fluid_smoulder")), say(box), say(middle), say(cell * rules.edge),
+            is_far ? std::string("nearest = user.within") : std::format("farthest = user.within * {}", say(rules.overlap)));
         line("}}");
         line("system.update {{ fire_goes() }}");
         line("emitter holds like fire_holds {{ }}");
-        line("grid gas_far like fire_far {{ cells = {} extent = {} at = {} }}", size(28, 42), say(box), say(middle));
+        line("grid gas_far like fire_far {{ cells = {} extent = {} at = {} }}", size(across / 2, up / 2), say(box), say(middle));
         line("grid gas like fire {{");
-        line("    cells = {} extent = {} at = {}", size(56, 84), say(box), say(middle));
+        line("    cells = {} extent = {} at = {}", size(across, up), say(box), say(middle));
         line("    emitter.spawn {{");
         const auto tells = [&](const std::string_view name, const float value) { line("        emitter.{} = {}", name, say(value)); };
         tells("base", base);
-        tells("radius", std::max(radius, 0.05f));
-        tells("deep", std::max(by.number("fluid_bed", 0.35f), 0.05f));
-        tells("fuel_there", by.number("fluid_fuel", 0.8f));
-        tells("catches", by.number("fluid_couple", 4) * 2);
-        tells("blows", by.number("fluid_inject", 0.35f) * 2.5f);
-        tells("smoulders", by.number("fluid_smoulder_soot", 0.5f) * 2);
-        tells("rise", by.number("fluid_buoyancy", 20) * 0.55f);
-        tells("weigh", -by.number("fluid_smoke_lift", 0));
-        tells("swirl", by.number("fluid_vorticity", 0.12f) * 3);
-        tells("smoke_fades", by.number("fluid_smoke_fade", 0.4f));
-        tells("heat_fades", by.number("fluid_cooling", 2.2f) * 0.85f);
-        tells("heat_goes", by.number("fluid_cooling", 2.2f) * 0.55f);
-        tells("burns", by.number("fluid_burn", 6) * 1.5f);
-        tells("kindles", by.number("fluid_ignition", 0.08f));
-        tells("burning_heat", by.number("fluid_t_per_burn", 1.5f));
-        tells("burning_smoke", by.number("fluid_smoke_per_burn", 0.6f) * 5);
-        tells("burning_swells", by.number("fluid_expansion", 0.5f) * 2);
+        tells("radius", std::max(radius, rules.least_bed));
+        tells("deep", by.number("fluid_bed"));
+        tells("fuel_there", by.number("fluid_fuel"));
+        tells("catches", by.number("fluid_couple") * times.catches);
+        tells("blows", by.number("fluid_inject") * times.blows);
+        tells("smoulders", by.number("fluid_smoulder_soot") * times.smoulders);
+        tells("rise", by.number("fluid_buoyancy") * times.rise);
+        tells("weigh", -by.number("fluid_smoke_lift"));
+        tells("swirl", by.number("fluid_vorticity") * times.swirl);
+        tells("smoke_fades", by.number("fluid_smoke_fade"));
+        tells("heat_fades", by.number("fluid_cooling") * times.heat_fades);
+        tells("heat_goes", by.number("fluid_cooling") * times.heat_goes);
+        tells("burns", by.number("fluid_burn") * times.burns);
+        tells("kindles", by.number("fluid_ignition"));
+        tells("burning_heat", by.number("fluid_t_per_burn"));
+        tells("burning_smoke", by.number("fluid_smoke_per_burn") * times.smoke);
+        tells("burning_swells", by.number("fluid_expansion") * times.swells);
         line("    }}");
-        const float absorbs = by.number("fluid_absorb", 2), detail = std::clamp(by.number("fluid_detail", 0), 0.f, 4.f);
+        const float absorbs = by.number("fluid_absorb"), detail = by.number("fluid_detail");
         line("    volume {{");
-        line("        by = show_fire glows = {} power = {} hottest = {} absorbs = {} absorbs_hot = {} albedo = {}", say(by.number("fluid_flame", 10) * 3.5f),
-            say(std::max(by.number("fluid_emission_pow", 3), 0.5f) + 0.5f), say(std::max(by.number("fluid_core_t", 1.8f), 0.1f) * 0.75f), say(absorbs),
-            say(by.number("fluid_absorb_hot", 0)), say(by.number("fluid_albedo", 0.6f)));
-        line("        detail = {} detail_size = {} detail_rise = {} brightest = {} warms = {} crisp = 3 edges = {}", say(detail * 0.5f / less),
-            say(std::max(by.number("fluid_detail_size", 0.3f), 0.02f)), say(by.number("fluid_detail_rise", 1.6f)), say(std::max(by.number("fluid_ceiling", 1.3f), 0.f) * 1.15f),
-            say(by.number("fluid_ember", 1.1f)), int(8 / less));
+        line("        by = show_fire glows = {} power = {} hottest = {} absorbs = {} absorbs_hot = {} albedo = {}", say(by.number("fluid_flame") * times.glows),
+            say(by.number("fluid_emission_pow") + times.power_more), say(by.number("fluid_core_t") * times.hottest), say(absorbs),
+            say(by.number("fluid_absorb_hot")), say(by.number("fluid_albedo")));
+        line("        detail = {} detail_size = {} detail_rise = {} brightest = {} warms = {} crisp = {} edges = {}", say(detail * times.detail / less),
+            say(by.number("fluid_detail_size")), say(by.number("fluid_detail_rise")), say(by.number("fluid_ceiling") * times.brightest),
+            say(by.number("fluid_ember")), say(times.crisp), int(times.edges / less));
         line("    }}");
         line("}}");
         line("grid plume like fire_plume {{");
-        line("    cells = {} extent = {} at = {}", size(48, 32), say(Fvector{wide, high, wide}), say(Fvector{0, high * 0.5f - 0.6f, 0}));
-        line("    volume {{ by = show_plume edges = {} detail = {} detail_size = 1.6 detail_rise = 0.6 lobe = 0.45 absorbs = {} albedo = {} flame = {} }}", int(8 / less),
-            say(0.9f / less), say(absorbs * 2), say(by.number("fluid_albedo", 0.6f)), say(Fvector{0, base + 0.4f, 0}));
+        line("    cells = {} extent = {} at = {}", size(rules.plume_cells[0], rules.plume_cells[1]), say(Fvector{wide, high, wide}), say(Fvector{0, high * 0.5f - rules.plume_below, 0}));
+        line("    volume {{ by = show_plume edges = {} detail = {} detail_size = {} detail_rise = {} lobe = {} absorbs = {} albedo = {} flame = {} }}", int(plume.edges / less),
+            say(plume.detail / less), say(plume.detail_size), say(plume.detail_rise), say(plume.lobe), say(absorbs * plume.absorbs), say(by.number("fluid_albedo")),
+            say(Fvector{0, base + plume.flame_over, 0}));
         line("}}");
         m_text += "}\n";
         return std::move(m_text);
@@ -556,53 +693,57 @@ class Writer
 
     std::string cells_of_blast(const Fluid& by, const bool is_far)
     {
-        const float cell = std::clamp(by.number("blast_cell", 0.17f), 0.02f, 0.25f), lift = by.number("blast_lift", 0.85f);
-        const float radius = std::max(by.number("blast_radius", 1.45f), 0.1f), throws = std::max(by.number("blast_inject", 0.2f), 0.01f);
-        const Fvector box{64 * cell, 96 * cell, 64 * cell}, middle{0, lift - radius - 0.5f + box.y * 0.5f, 0};
-        const float less = is_far ? 2.f : 1.f;
+        const BlastBox& rules = *g_blast_box;
+        const BlastFactors& times = *g_blast_factors;
+        const float across = rules.cells[0], up = rules.cells[1];
+        const float cell = by.number("blast_cell"), lift = by.number("blast_lift");
+        const float radius = by.number("blast_radius"), throws = by.number("blast_inject");
+        const Fvector box{across * cell, up * cell, across * cell}, middle{0, lift - radius - rules.below + box.y * 0.5f, 0};
+        const float less = is_far ? rules.far_coarser : 1.f;
         const auto size = [&](const float x, const float y) { return std::format("({}, {}, {})", int(x / less), int(y / less), int(x / less)); };
         m_text = "use \"library/fires.effect\"\neffect blast {\n";
-        line("tick = {} hidden = play distance = 400", is_far ? "0.0333" : "0.0167");
+        line("tick = {} hidden = play distance = {}", say(is_far ? rules.far_tick : rules.tick), say(rules.distance));
         line("system.spawn {{");
         line("    blast_begins(lasts = {}, fades = {}, throws = {}, swells = {}, swells_for = {}, sinks = {}, sinks_for = {})", say(by.duration()),
-            say(std::max(by.number("blast_fade", 0.9f), 0.05f)), say(throws), say(by.number("blast_divergence", 8.5f) * 0.82f),
-            say(std::max(by.number("blast_divergence_tau", 0.22f), 0.01f)), say(by.number("blast_divergence_neg", 0.18f)),
-            say(std::max(by.number("blast_divergence_neg_tau", 0.42f), 0.01f)));
+            say(by.number("blast_fade")), say(throws), say(by.number("blast_divergence") * times.swells),
+            say(by.number("blast_divergence_tau")), say(by.number("blast_divergence_neg")),
+            say(by.number("blast_divergence_neg_tau")));
         line("}}");
         line("system.update {{ blast_goes() }}");
         line("emitter holds like fire_holds {{ }}");
-        line("grid gas_far like fire_far {{ cells = {} extent = {} at = {} }}", size(32, 48), say(box), say(middle));
+        line("grid gas_far like fire_far {{ cells = {} extent = {} at = {} }}", size(across / 2, up / 2), say(box), say(middle));
         line("grid gas like blast {{");
-        line("    cells = {} extent = {} at = {}", size(64, 96), say(box), say(middle));
+        line("    cells = {} extent = {} at = {}", size(across, up), say(box), say(middle));
         line("    emitter.spawn {{");
         const auto tells = [&](const std::string_view name, const float value) { line("        emitter.{} = {}", name, say(value)); };
         tells("base", lift);
         tells("radius", radius);
-        tells("fuel_there", by.number("fluid_fuel", 0.8f));
-        tells("catches", by.number("fluid_couple", 4));
-        tells("pilot", std::max(by.number("blast_pilot", 1.5f), 0.05f));
-        tells("throws", by.number("blast_speed", 10) * 60);
-        tells("ring", by.number("blast_ring", 2.2f));
-        tells("dust", by.number("blast_dust", 1.6f));
-        tells("rise", by.number("fluid_buoyancy", 20) * 0.36f);
-        tells("weigh", -by.number("fluid_smoke_lift", 0) * 0.5f);
-        tells("churns", by.number("fluid_vorticity", 0.12f) * 20);
-        tells("smoke_fades", by.number("fluid_smoke_fade", 0.4f));
-        tells("heat_fades", by.number("fluid_cooling", 2.2f) * 1.6f);
-        tells("heat_goes", by.number("fluid_cooling", 2.2f) * 0.42f);
-        tells("burns", by.number("fluid_burn", 6));
-        tells("kindles", by.number("fluid_ignition", 0.08f));
-        tells("burning_heat", by.number("fluid_t_per_burn", 1.5f));
-        tells("burning_smoke", by.number("fluid_smoke_per_burn", 0.6f));
-        tells("burning_swells", by.number("fluid_expansion", 0.5f));
+        tells("fuel_there", by.number("fluid_fuel"));
+        tells("catches", by.number("fluid_couple"));
+        tells("pilot", by.number("blast_pilot"));
+        tells("throws", by.number("blast_speed") * times.speed);
+        tells("ring", by.number("blast_ring"));
+        tells("dust", by.number("blast_dust"));
+        tells("rise", by.number("fluid_buoyancy") * times.rise);
+        tells("weigh", -by.number("fluid_smoke_lift") * times.weigh);
+        tells("churns", by.number("fluid_vorticity") * times.churns);
+        tells("smoke_fades", by.number("fluid_smoke_fade"));
+        tells("heat_fades", by.number("fluid_cooling") * times.heat_fades);
+        tells("heat_goes", by.number("fluid_cooling") * times.heat_goes);
+        tells("burns", by.number("fluid_burn"));
+        tells("kindles", by.number("fluid_ignition"));
+        tells("burning_heat", by.number("fluid_t_per_burn"));
+        tells("burning_smoke", by.number("fluid_smoke_per_burn"));
+        tells("burning_swells", by.number("fluid_expansion"));
         line("    }}");
-        line("    stage feed {{ blast_throws() fire_wind(share = {}, at_ground = {}, sheltered = {}) }}", say(by.number("fluid_wind_relax", 2)),
-            say(std::clamp(by.number("blast_wind_floor", 0.4f), 0.f, 1.f)), say(cell * 10));
+        line("    stage feed {{ blast_throws() fire_wind(share = {}, at_ground = {}, sheltered = {}) }}", say(by.number("fluid_wind_relax")),
+            say(by.number("blast_wind_floor")), say(cell * rules.sheltered));
         line("    volume {{");
-        line("        by = show_fire blast = true glows = {} power = {} hottest = {} absorbs = {} absorbs_hot = {} albedo = {}", say(by.number("fluid_emission", 130)),
-            say(std::max(by.number("fluid_emission_pow", 3), 0.5f)), say(std::max(by.number("fluid_core_t", 1.8f), 0.1f)),
-            say(by.number("fluid_absorb", 2) * by.number("fluid_smoke_gain", 1)), say(by.number("fluid_absorb_hot", 0)), say(by.number("fluid_albedo", 0.6f)));
-        line("        brightest = 40 crisp = 4 edges = {} detail = {} detail_size = 1.2 detail_rise = 0.8", int(by.number("fluid_edge_fade", 11) / less), say(2.5f / less));
+        line("        by = show_fire blast = true glows = {} power = {} hottest = {} absorbs = {} absorbs_hot = {} albedo = {}", say(by.number("fluid_emission")),
+            say(by.number("fluid_emission_pow")), say(by.number("fluid_core_t")),
+            say(by.number("fluid_absorb") * by.number("fluid_smoke_gain")), say(by.number("fluid_absorb_hot")), say(by.number("fluid_albedo")));
+        line("        brightest = {} crisp = {} edges = {} detail = {} detail_size = {} detail_rise = {}", say(rules.brightest), say(rules.crisp), int(by.number("fluid_edge_fade") / less),
+            say(rules.detail / less), say(rules.detail_size), say(rules.detail_rise));
         line("    }}");
         line("}}");
         m_text += "}\n";
@@ -612,7 +753,7 @@ class Writer
     void sprites(const u32 number, const Sprite& sprite, const Children& children, const std::string& time)
     {
         const std::vector<Step> steps = steps_of(sprite);
-        begin_emitter(number, std::min(sprite.most, 65536u), time);
+        begin_emitter(number, std::min(sprite.most, g_classic->most), time);
         if (sprite.wind > 0)
             line("    classic_air(share = {})", say(sprite.wind));
         u32 sources = 0;
@@ -749,7 +890,7 @@ public:
         if (!sprite && !group)
             return {};
         m_text = "use \"library/classic.effect\"\neffect classic {\n";
-        line("tick = 0.033");
+        line("tick = {}", say(g_classic->tick));
         if (sprite)
             emitter(0, *sprite, {}, {});
         else

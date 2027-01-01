@@ -22,6 +22,38 @@
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/IGame_Level.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\beast_cover.ltx
+struct CoverChoice
+{
+    float searched_within, cut_off;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(searched_within, "searched_within");
+        in(cut_off, "cut_off");
+    }
+};
+const Tuning::Table<CoverChoice> g_cover_choice{"engine_beast_cover"};
+
+struct OpenSide
+{
+    float directions_every, to_side, traced_every; // degrees
+    float wall_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(directions_every, "directions_every", 1.f);
+        in(to_side, "to_side");
+        in(traced_every, "traced_every", 1.f);
+        in(wall_within, "wall_within");
+    }
+};
+const Tuning::Table<OpenSide> g_open_side{"engine_beast_open_side"};
+} // namespace
 
 //////////////////////////////////////////////////////////////////////////
 // CControllerCoverEvaluator
@@ -121,7 +153,7 @@ void CCoverEvaluator::evaluate_cover(const CCoverPoint* cover_point, float weigh
     float cover_value = std::min(high_cover_value, low_cover_value);
     float value = cover_value;
     if (ai().level_graph().neighbour_in_direction(direction, cover_point->level_vertex_id()))
-        value += 10.f;
+        value += g_cover_choice->cut_off;
 
     value /= weight;
 
@@ -148,7 +180,8 @@ const CCoverPoint* CMonsterCoverManager::find_cover(
     const Fvector& position, float min_pos_distance, float max_pos_distance, float deviation)
 {
     m_ce_best->setup(m_object, position, min_pos_distance, max_pos_distance, deviation);
-    const CCoverPoint* point = ai().cover_manager().best_cover(m_object->Position(), 30.f, *m_ce_best);
+    const CCoverPoint* point =
+        ai().cover_manager().best_cover(m_object->Position(), g_cover_choice->searched_within, *m_ce_best);
 
     return point;
 }
@@ -158,7 +191,7 @@ const CCoverPoint* CMonsterCoverManager::find_cover(
     const Fvector& src_pos, const Fvector& dest_pos, float min_pos_distance, float max_pos_distance, float deviation)
 {
     m_ce_best->setup(m_object, dest_pos, min_pos_distance, max_pos_distance, deviation);
-    const CCoverPoint* point = ai().cover_manager().best_cover(src_pos, 30.f, *m_ce_best);
+    const CCoverPoint* point = ai().cover_manager().best_cover(src_pos, g_cover_choice->searched_within, *m_ce_best);
     return point;
 }
 
@@ -166,32 +199,32 @@ const CCoverPoint* CMonsterCoverManager::find_cover(
 // Find Less Cover Direction (e.g. look at the most open place)
 //////////////////////////////////////////////////////////////////////////
 
-#define ANGLE_DISP PI_DIV_2
-#define ANGLE_DISP_STEP deg(10)
-#define TRACE_STATIC_DIST 3.f
-
 void CMonsterCoverManager::less_cover_direction(Fvector& dir)
 {
+    const float to_side = deg(g_open_side->to_side);
+    const float step = deg(g_open_side->traced_every);
+    const float wall_within = g_open_side->wall_within;
+
     float angle = ai().level_graph().vertex_high_cover_angle(
-        m_object->ai_location().level_vertex_id(), deg(10), std::greater<float>());
+        m_object->ai_location().level_vertex_id(), deg(g_open_side->directions_every), std::greater<float>());
 
     collide::rq_result l_rq;
 
-    float angle_from = angle_normalize(angle - ANGLE_DISP);
-    float angle_to = angle_normalize(angle + ANGLE_DISP);
+    float angle_from = angle_normalize(angle - to_side);
+    float angle_to = angle_normalize(angle + to_side);
 
     Fvector trace_from;
     m_object->Center(trace_from);
     Fvector direction;
 
     // trace discretely left
-    for (float ang = angle; angle_difference(ang, angle) < ANGLE_DISP; ang = angle_normalize(ang - ANGLE_DISP_STEP))
+    for (float ang = angle; angle_difference(ang, angle) < to_side; ang = angle_normalize(ang - step))
     {
         direction.setHP(ang, 0.f);
 
-        if (Level().ObjectSpace.RayPick(trace_from, direction, TRACE_STATIC_DIST, collide::rqtStatic, l_rq, m_object))
+        if (Level().ObjectSpace.RayPick(trace_from, direction, wall_within, collide::rqtStatic, l_rq, m_object))
         {
-            if ((l_rq.range < TRACE_STATIC_DIST))
+            if ((l_rq.range < wall_within))
             {
                 angle_from = ang;
                 break;
@@ -200,13 +233,13 @@ void CMonsterCoverManager::less_cover_direction(Fvector& dir)
     }
 
     // trace discretely right
-    for (float ang = angle; angle_difference(ang, angle) < ANGLE_DISP; ang = angle_normalize(ang + ANGLE_DISP_STEP))
+    for (float ang = angle; angle_difference(ang, angle) < to_side; ang = angle_normalize(ang + step))
     {
         direction.setHP(ang, 0.f);
 
-        if (Level().ObjectSpace.RayPick(trace_from, direction, TRACE_STATIC_DIST, collide::rqtStatic, l_rq, m_object))
+        if (Level().ObjectSpace.RayPick(trace_from, direction, wall_within, collide::rqtStatic, l_rq, m_object))
         {
-            if ((l_rq.range < TRACE_STATIC_DIST))
+            if ((l_rq.range < wall_within))
             {
                 angle_to = ang;
                 break;

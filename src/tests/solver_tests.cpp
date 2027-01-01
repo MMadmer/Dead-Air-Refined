@@ -109,9 +109,9 @@ struct Line
     float speed{}, way{};
     void step(float pull, float mass)
     {
-        speed = std::max(0.f, speed + (pull - default_k_l * speed * speed / mass) * fixed_step);
+        speed = std::max(0.f, speed + (pull - g_free_bodies->air * speed * speed / mass) * fixed_step);
         way += speed * fixed_step;
-        speed /= default_l_scale;
+        speed /= g_free_bodies->slowed;
     }
 };
 
@@ -119,7 +119,7 @@ struct Line
 struct Cart
 {
     static constexpr float radius = 0.35f, mass = 1000.f, wheel_mass = 20.f, stiffness = 60000.f, base = 2.8f;
-    static inline const float stands = radius + 0.3f - mass * default_world_gravity / (4.f * stiffness);
+    static float stands() { return radius + 0.3f - mass * g_free_bodies->gravity / (4.f * stiffness); }
 
     const Arena& arena;
     BodyId body;
@@ -264,8 +264,8 @@ TEST(solver, falls_by_gravity_and_air)
     const BodyId hung = arena.add(ball_part(0.2f, mWoodBox), 50.f, vec(10.f, 40.f, 0.f), [](BodyDesc& desc) { desc.falls = false; });
     Line light_line, heavy_line;
     arena.run(1.f, [&] {
-        light_line.step(default_world_gravity, 0.05f);
-        heavy_line.step(default_world_gravity, 50.f);
+        light_line.step(g_free_bodies->gravity, 0.05f);
+        heavy_line.step(g_free_bodies->gravity, 50.f);
     });
     CHECK_NEAR(40.f - arena.at(light).y, light_line.way, 0.01f);
     CHECK_NEAR(40.f - arena.at(heavy).y, heavy_line.way, 0.01f);
@@ -305,7 +305,7 @@ TEST(solver, friction_is_the_product_of_two)
         const BodyId plank = arena.add(box_part(vec(0.5f, 0.1f, 0.5f), material), 30.f, vec(-10.f, 0.1f, 0.f));
         arena.world->set_velocity(plank, vec(6.f, 0.f, 0.f), {});
         Line line{6.f};
-        arena.run(4.f, [&, friction = friction] { line.step(-friction * default_world_gravity, 30.f); });
+        arena.run(4.f, [&, friction = friction] { line.step(-friction * g_free_bodies->gravity, 30.f); });
         CHECK_NEAR(arena.at(plank).x + 10.f, line.way, 0.05f + line.way * 0.1f, "friction %g", friction);
         arena.world->remove(plank);
     }
@@ -414,7 +414,7 @@ TEST(solver, ground_that_slows_down)
     const BodyId plank = arena.add(box_part(vec(0.5f, 0.1f, 0.5f), mWoodBox), 30.f, vec(-10.f, 0.1f, 0.f));
     arena.world->set_velocity(plank, vec(6.f, 0.f, 0.f), {});
     Line line{6.f};
-    arena.run(3.f, [&] { line.step(-0.3f * default_world_gravity, 30.f); });
+    arena.run(3.f, [&] { line.step(-0.3f * g_free_bodies->gravity, 30.f); });
     CHECK(arena.at(plank).x + 10.f < 0.8f * line.way);
 }
 
@@ -487,7 +487,7 @@ TEST(solver, carried_body_sleeps_with_what_bears_it)
     const BodyId crate = arena.add(box_part(vec(1.f, 0.25f, 1.f), mWoodBox), 30.f, vec(0.f, 0.25f, 0.f));
     const BodyId man = arena.add(box_part(vec(0.3f, 0.9f, 0.3f), mWoodBox), 100.f, vec(0.f, 1.4f, 0.f),
         [](BodyDesc& desc) { desc.falls = desc.turns = false; });
-    const Fvector weight = vec(0.f, -default_world_gravity * fixed_step, 0.f);
+    const Fvector weight = vec(0.f, -g_free_bodies->gravity * fixed_step, 0.f);
     const auto stands = [&](bool may_sleep) {
         for (int step = 0; step < 500 && arena.world->awake(man); ++step)
         {
@@ -795,7 +795,7 @@ TEST(solver, forces_act_for_a_step)
     CHECK_NEAR(arena.world->torque(crate).y, 1.f, 1e-3f);
     arena.world->set_force(crate, vec(200.f, 0.f, 0.f), {});
     arena.world->step();
-    CHECK_NEAR(arena.world->velocity(crate).x, 200.f / 20.f * fixed_step / default_l_scale, 1e-3f);
+    CHECK_NEAR(arena.world->velocity(crate).x, 200.f / 20.f * fixed_step / g_free_bodies->slowed, 1e-3f);
     CHECK(arena.world->turning(crate).y == 0.f);
     CHECK(_abs(arena.world->force(crate).x) < 0.1f); // the air alone
     CHECK(arena.world->load(crate).force.magnitude() < 0.1f); // what the caller did is not borne
@@ -952,7 +952,7 @@ TEST(solver, a_wheel_spins_and_is_steered)
     // It hangs on its spring, and turns to the side as far as its stop, spinning all the time.
     arena.run(2.f);
     CHECK_NEAR(arena.at(wheel).x, 1.f, 0.005f);
-    CHECK_NEAR(arena.at(wheel).y, 2.f - 10.f * default_world_gravity / 9810.f, 0.003f);
+    CHECK_NEAR(arena.at(wheel).y, 2.f - 10.f * g_free_bodies->gravity / 9810.f, 0.003f);
     CHECK_NEAR(arena.at(wheel).z, 0.f, 0.005f);
     CHECK_NEAR(arena.world->position(hub, 1), 0.5f, 0.02f);
     CHECK_NEAR(arena.world->speed(hub, 0), 5.f, 0.1f);
@@ -975,11 +975,11 @@ TEST(solver, a_wheel_spins_and_is_steered)
 TEST(solver, a_vehicle_stands_drives_and_stops)
 {
     const Arena arena(wide_field());
-    const Cart cart(arena, place_at(vec(0.f, Cart::stands, -50.f)));
+    const Cart cart(arena, place_at(vec(0.f, Cart::stands(), -50.f)));
 
     // It rests on its springs, and its wheels are where they stand.
     arena.run(6.f);
-    CHECK_NEAR(cart.at().y, Cart::stands, 0.01f);
+    CHECK_NEAR(cart.at().y, Cart::stands(), 0.01f);
     CHECK_NEAR(cart.at().z, -50.f, 0.01f);
     CHECK(!arena.world->awake(cart.body));
     for (u32 i = 0; i < 4; ++i)
@@ -987,7 +987,7 @@ TEST(solver, a_vehicle_stands_drives_and_stops)
         const Solver::WheelState wheel = cart.vehicle->state(i);
         CHECK(wheel.stands, "%u", i);
         CHECK(wheel.material == mConcrete, "%u", i);
-        CHECK_NEAR(wheel.load, 0.25f * Cart::mass * default_world_gravity, 100.f, "%u", i);
+        CHECK_NEAR(wheel.load, 0.25f * Cart::mass * g_free_bodies->gravity, 100.f, "%u", i);
         CHECK_NEAR(arena.at(cart.wheels[i]).y, Cart::radius, 0.01f, "%u", i);
     }
 
@@ -1011,13 +1011,13 @@ TEST(solver, a_vehicle_stands_drives_and_stops)
     CHECK_NEAR(cart.vehicle->state(1).slip, cart.speed(), 0.05f);
     arena.run(3.f);
     CHECK_NEAR(cart.speed(), 0.f, 0.01f);
-    CHECK_NEAR(cart.at().z - from, speed * speed / (2.f * default_world_gravity), 0.4f);
+    CHECK_NEAR(cart.at().z - from, speed * speed / (2.f * g_free_bodies->gravity), 0.4f);
 }
 
 TEST(solver, a_vehicle_turns_where_its_wheels_point)
 {
     const Arena arena(wide_field());
-    const Cart cart(arena, place_at(vec(0.f, Cart::stands, 0.f)));
+    const Cart cart(arena, place_at(vec(0.f, Cart::stands(), 0.f)));
     const Solver::WheelWork engine{.drive = {3.f / Cart::radius, 500.f}};
     Solver::WheelWork front = engine;
     front.steer = 0.3f;
@@ -1040,7 +1040,7 @@ TEST(solver, a_vehicle_turns_where_its_wheels_point)
 TEST(solver, a_vehicle_on_tracks_turns_on_the_spot)
 {
     const Arena arena(wide_field());
-    const Cart cart(arena, place_at(vec(0.f, Cart::stands, 0.f)), true);
+    const Cart cart(arena, place_at(vec(0.f, Cart::stands(), 0.f)), true);
     // One wheel of each side is driven, and the belt turns the other.
     cart.vehicle->work(0, {.drive = {4.f, 8000.f}});
     cart.vehicle->work(1, {.drive = {-4.f, 8000.f}});
@@ -1049,7 +1049,7 @@ TEST(solver, a_vehicle_on_tracks_turns_on_the_spot)
     for (u32 side = 0; side < 2; ++side)
         CHECK_NEAR(cart.vehicle->state(side).rate, cart.vehicle->state(side + 2).rate, 1e-4f, "%u", side);
     CHECK(arena.world->turning(cart.body).y > 0.2f);
-    CHECK_NEAR(cart.at().distance_to(vec(0.f, Cart::stands, 0.f)), 0.f, 0.3f);
+    CHECK_NEAR(cart.at().distance_to(vec(0.f, Cart::stands(), 0.f)), 0.f, 0.3f);
 }
 
 TEST(solver, a_vehicle_keeps_to_a_slope_and_climbs_a_kerb)
@@ -1062,7 +1062,7 @@ TEST(solver, a_vehicle_keeps_to_a_slope_and_climbs_a_kerb)
         Fmatrix place = Fidentity;
         place.j.set(0.f, _cos(angle), -_sin(angle));
         place.k.set(0.f, _sin(angle), _cos(angle));
-        place.c = Fvector().mul(place.k, 20.f).mad(place.j, Cart::stands);
+        place.c = Fvector().mul(place.k, 20.f).mad(place.j, Cart::stands());
         const Cart cart(arena, place);
         const Solver::WheelWork brake{.brake = 10000.f};
         cart.work(brake, brake);
@@ -1074,25 +1074,25 @@ TEST(solver, a_vehicle_keeps_to_a_slope_and_climbs_a_kerb)
         // Let go, it rolls down by itself.
         cart.work({}, {});
         arena.run(1.f);
-        CHECK_NEAR(cart.speed(), -default_world_gravity * _sin(angle) * Cart::mass / (Cart::mass + 40.f), 0.4f);
+        CHECK_NEAR(cart.speed(), -g_free_bodies->gravity * _sin(angle) * Cart::mass / (Cart::mass + 40.f), 0.4f);
     }
 
     Ground street = wide_field();
     street.box(vec(-3.f, 0.f, 6.f), vec(3.f, 0.14f, 40.f), mBricks);
     street.box(vec(-3.f, 0.14f, 20.f), vec(3.f, 1.f, 22.f), mBricks);
     const Arena arena(street);
-    const Cart cart(arena, place_at(vec(0.f, Cart::stands, 0.f)));
+    const Cart cart(arena, place_at(vec(0.f, Cart::stands(), 0.f)));
     const Solver::WheelWork engine{.drive = {5.f / Cart::radius, 700.f}};
     cart.work(engine, engine);
     float highest = 0.f;
     arena.run(3.f, [&] { highest = std::max(highest, cart.at().y); });
     CHECK(cart.at().z > 9.f);
-    CHECK_NEAR(cart.at().y, Cart::stands + 0.14f, 0.05f);
-    CHECK(highest < Cart::stands + 0.5f, "%f", highest);
+    CHECK_NEAR(cart.at().y, Cart::stands() + 0.14f, 0.05f);
+    CHECK(highest < Cart::stands() + 0.5f, "%f", highest);
     // What is a wall for the wheels is met by the body.
     arena.run(5.f);
     CHECK(cart.at().z < 18.1f);
-    CHECK_NEAR(cart.at().y, Cart::stands + 0.14f, 0.1f);
+    CHECK_NEAR(cart.at().y, Cart::stands() + 0.14f, 0.1f);
 }
 
 TEST(solver, limbs_bend_as_far_as_their_joints)
@@ -1156,7 +1156,7 @@ TEST(solver, limbs_bend_as_far_as_their_joints)
 struct Arm
 {
     static constexpr float mass = 4.f;
-    static inline const float weight = mass * default_world_gravity;
+    static float weight() { return mass * g_free_bodies->gravity; }
     static constexpr float inertia = mass * (0.25f + 0.0064f) / 12.f + mass * 0.0625f; // about the end
 
     const Arena& arena;
@@ -1220,7 +1220,7 @@ TEST(solver, a_muscle_bears_a_load_as_far_as_it_can)
     const Arm arm(arena, Solver::JointKind::hinge, vec(0.f, 0.f, 1.f), true);
     // It sinks until the spring bears the weight at the middle of the arm.
     const float stiffness = Arm::inertia * _sqr(PI_MUL_2 * 3.f);
-    const float load = Arm::weight * 0.25f;
+    const float load = Arm::weight() * 0.25f;
     arm.pull(0, 0.f, 3.f, 1000.f);
     arena.run(2.f);
     const float sinks = arm.angle();
@@ -1343,7 +1343,7 @@ TEST(solver, a_body_tells_what_it_bears)
     desc.at = vec(5.f, 3.2f, 0.f);
     desc.axes.fill({Solver::JointLimits::none(), {}});
     const Solver::JointId rope = arena.world->join(desc);
-    const float weight = 20.f * default_world_gravity;
+    const float weight = 20.f * g_free_bodies->gravity;
     arena.run(fixed_step); // before they rest
     for (const BodyId id : {lying, hung})
     {

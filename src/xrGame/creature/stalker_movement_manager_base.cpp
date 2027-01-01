@@ -28,27 +28,91 @@
 #include "creature/stalker_animation_manager.h"
 #include "xrNav/Path.h"
 #include "creature/ai/stalker/ai_stalker.h"
+#include "xrCore/Tuning.h"
 
 using namespace StalkerMovement;
 
 extern bool show_restrictions(CRestrictedObject* object);
 
-const float BAD_PATH_ANGLE = PI_DIV_2 - PI_DIV_8;
-const float BAD_PATH_DISTANCE_CHECK = 2.f;
-
 namespace
 {
-constexpr float look_seconds = 1.5f;
-constexpr float slowest_step = 0.2f; // of who goes, metres a second
-constexpr float stop_seconds = 1.2f; // before a stop, where its last steps are chosen
-constexpr float left_alone = 0.5f; // seconds without a step after which the next one is made from a stand
-constexpr float carried_off = 1.f; // metres between two steps: something else has moved the body
-constexpr float bends = PI / 6.f; // a point of the way that is kept, however near the last one is
-constexpr float turns_from = 0.05f; // radians he turns by before he goes on
+// configs\engine\stalker_movement.ltx; angles in radians
+struct TurnsData
+{
+    // What a way is laid by and what he turns by on it, a second.
+    Fvector2 stands_free, stands;
+    Fvector2 walks_free, runs_free, runs_in_panic;
+    Fvector2 walks_in_danger, walks_crouched_in_danger, runs_in_danger, runs_crouched_in_danger;
 
-// Metres a second in a second. In danger half a second of the pull makes the whole speed: nobody is a slower target by more
-// than a quarter of a second for it. A panic is a jerk.
-constexpr float rises_in_calm = 6.f, falls_in_calm = 8.f, pull_of_panic = 30.f;
+    void Read(const Tuning::Section& in)
+    {
+        const auto read = [&in](Fvector2& turns, const pcstr key) {
+            in(turns, key);
+            turns.set(deg2rad(turns.x), deg2rad(turns.y));
+        };
+        read(stands_free, "stands_free");
+        read(stands, "stands");
+        read(walks_free, "walks_free");
+        read(runs_free, "runs_free");
+        read(runs_in_panic, "runs_in_panic");
+        read(walks_in_danger, "walks_in_danger");
+        read(walks_crouched_in_danger, "walks_crouched_in_danger");
+        read(runs_in_danger, "runs_in_danger");
+        read(runs_crouched_in_danger, "runs_crouched_in_danger");
+    }
+};
+const Tuning::Table<TurnsData> g_way_turns{"engine_stalker_turns"};
+
+struct TurnsToLookData
+{
+    float body, body_standing, body_in_panic, head, head_in_danger;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(body, "body");
+        in(body_standing, "body_standing");
+        in(body_in_panic, "body_in_panic");
+        in(head, "head");
+        in(head_in_danger, "head_in_danger");
+        for (float* const turn : {&body, &body_standing, &body_in_panic, &head, &head_in_danger})
+            *turn = deg2rad(*turn);
+    }
+};
+const Tuning::Table<TurnsToLookData> g_turns_to_look{"engine_stalker_turns_to_look"};
+
+struct WayData
+{
+    float rises_in_calm, falls_in_calm, pull_of_panic, pull_in_danger;
+    float looks_for, looks_beyond;
+    float slowest_step;
+    float last_steps_for, left_alone_for, carried_off_by;
+    float bends, turns_from, flees_off_way;
+    float walks_bend, walks_bend_within;
+    float on_way_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(rises_in_calm, "rises_in_calm", EPS);
+        in(falls_in_calm, "falls_in_calm", EPS);
+        in(pull_of_panic, "pull_of_panic", EPS);
+        in(pull_in_danger, "pull_in_danger", 0.f);
+        in(looks_for, "looks_for", 0.f);
+        in(looks_beyond, "looks_beyond", EPS);
+        in(slowest_step, "slowest_step", EPS);
+        in(last_steps_for, "last_steps_for");
+        in(left_alone_for, "left_alone_for", 0.f);
+        in(carried_off_by, "carried_off_by");
+        in(bends, "bends");
+        in(turns_from, "turns_from");
+        in(flees_off_way, "flees_off_way");
+        in(walks_bend, "walks_bend");
+        in(walks_bend_within, "walks_bend_within");
+        in(on_way_within, "on_way_within");
+        for (float* const angle : {&bends, &turns_from, &flees_off_way, &walks_bend})
+            *angle = deg2rad(*angle);
+    }
+};
+const Tuning::Table<WayData> g_way{"engine_stalker_way"};
 } // namespace
 
 class sight_manager_enable_guard : private Noncopyable
@@ -88,58 +152,60 @@ void stalker_movement_manager_base::reload(LPCSTR section)
 
 void stalker_movement_manager_base::init_velocity_masks()
 {
-    float cf = 2.f;
+    const auto add = [this](const int mask, const float linear, const Fvector2& turns) {
+        add_velocity(mask, linear, turns.x, turns.y);
+    };
 
-    add_velocity(eVelocityStandingFreeStand, 0.f, PI_DIV_2 * .75f, PI_MUL_2);
-    add_velocity(eVelocityStandingPanicStand, 0.f, PI_MUL_2);
-    add_velocity(eVelocityStandingDangerStand, 0.f, PI_MUL_2);
+    add(eVelocityStandingFreeStand, 0.f, g_way_turns->stands_free);
+    add(eVelocityStandingPanicStand, 0.f, g_way_turns->stands);
+    add(eVelocityStandingDangerStand, 0.f, g_way_turns->stands);
 
-    add_velocity(eVelocityStandingFreeCrouch, 0.f, PI_MUL_2);
-    add_velocity(eVelocityStandingPanicCrouch, 0.f, PI_MUL_2);
-    add_velocity(eVelocityStandingDangerCrouch, 0.f, PI_MUL_2);
+    add(eVelocityStandingFreeCrouch, 0.f, g_way_turns->stands);
+    add(eVelocityStandingPanicCrouch, 0.f, g_way_turns->stands);
+    add(eVelocityStandingDangerCrouch, 0.f, g_way_turns->stands);
 
-    add_velocity(eVelocityWalkFreePositive,
+    add(eVelocityWalkFreePositive,
         m_velocities->velocity(eMentalStateFree, eBodyStateStand, eMovementTypeWalk, eMovementDirectionForward),
-        PI * 100.f / 180.f, cf * PI * 100.f / 180.f);
-    add_velocity(eVelocityRunFreePositive,
+        g_way_turns->walks_free);
+    add(eVelocityRunFreePositive,
         m_velocities->velocity(eMentalStateFree, eBodyStateStand, eMovementTypeRun, eMovementDirectionForward),
-        PI_DIV_8 / 2, cf * PI_DIV_8 / 2);
-    add_velocity(eVelocityWalkDangerStandPositive,
+        g_way_turns->runs_free);
+    add(eVelocityWalkDangerStandPositive,
         m_velocities->velocity(eMentalStateDanger, eBodyStateStand, eMovementTypeWalk, eMovementDirectionForward),
-        100 * PI, cf * PI);
-    add_velocity(eVelocityWalkDangerCrouchPositive,
+        g_way_turns->walks_in_danger);
+    add(eVelocityWalkDangerCrouchPositive,
         m_velocities->velocity(eMentalStateDanger, eBodyStateCrouch, eMovementTypeWalk, eMovementDirectionForward),
-        100 * PI, cf * PI_DIV_2);
-    add_velocity(eVelocityRunDangerStandPositive,
+        g_way_turns->walks_crouched_in_danger);
+    add(eVelocityRunDangerStandPositive,
         m_velocities->velocity(eMentalStateDanger, eBodyStateStand, eMovementTypeRun, eMovementDirectionForward),
-        100 * PI, cf * PI);
-    add_velocity(eVelocityRunDangerCrouchPositive,
+        g_way_turns->runs_in_danger);
+    add(eVelocityRunDangerCrouchPositive,
         m_velocities->velocity(eMentalStateDanger, eBodyStateCrouch, eMovementTypeRun, eMovementDirectionForward),
-        100 * PI, cf * PI);
-    add_velocity(eVelocityRunPanicStandPositive,
+        g_way_turns->runs_crouched_in_danger);
+    add(eVelocityRunPanicStandPositive,
         m_velocities->velocity(eMentalStatePanic, eBodyStateStand, eMovementTypeRun, eMovementDirectionForward),
-        PI_DIV_8 / 2, cf * PI_DIV_8 / 2);
+        g_way_turns->runs_in_panic);
 
-    add_velocity(eVelocityWalkDangerStandNegative,
+    add(eVelocityWalkDangerStandNegative,
         m_velocities->velocity(eMentalStateDanger, eBodyStateStand, eMovementTypeWalk, eMovementDirectionForward),
-        100 * PI, cf * PI);
-    add_velocity(eVelocityWalkDangerCrouchNegative,
+        g_way_turns->walks_in_danger);
+    add(eVelocityWalkDangerCrouchNegative,
         m_velocities->velocity(eMentalStateDanger, eBodyStateCrouch, eMovementTypeWalk, eMovementDirectionForward),
-        100 * PI, cf * PI_DIV_2);
-    add_velocity(eVelocityRunDangerStandNegative,
+        g_way_turns->walks_crouched_in_danger);
+    add(eVelocityRunDangerStandNegative,
         m_velocities->velocity(eMentalStateDanger, eBodyStateStand, eMovementTypeRun, eMovementDirectionForward),
-        100 * PI, cf * PI);
-    add_velocity(eVelocityRunDangerCrouchNegative,
+        g_way_turns->runs_in_danger);
+    add(eVelocityRunDangerCrouchNegative,
         m_velocities->velocity(eMentalStateDanger, eBodyStateCrouch, eMovementTypeRun, eMovementDirectionForward),
-        100 * PI, cf * PI);
+        g_way_turns->runs_crouched_in_danger);
 }
 
 void stalker_movement_manager_base::reinit()
 {
     inherited::reinit();
 
-    m_body.speed = PI_MUL_2;
-    m_danger_head_speed = 3 * PI_DIV_2;
+    m_body.speed = g_turns_to_look->body;
+    m_danger_head_speed = g_turns_to_look->head_in_danger;
     m_head.speed = m_danger_head_speed;
 
     m_current.~stalker_movement_params();
@@ -162,7 +228,7 @@ IC void stalker_movement_manager_base::setup_head_speed(stalker_movement_params&
     if (movement_params.m_mental_state == eMentalStateFree)
     {
         if (object().sight().enabled())
-            m_head.speed = PI_DIV_2;
+            m_head.speed = g_turns_to_look->head;
     }
     else
         m_head.speed = m_danger_head_speed;
@@ -391,9 +457,9 @@ void stalker_movement_manager_base::parse_velocity_mask(stalker_movement_params&
         object().m_fCurSpeed = 0;
         m_direction_share = 1.f;
         if (movement_params.m_mental_state != eMentalStateDanger)
-            m_body.speed = 1 * PI_DIV_2;
+            m_body.speed = g_turns_to_look->body_standing;
         else
-            m_body.speed = PI_MUL_2;
+            m_body.speed = g_turns_to_look->body;
         set_desirable_speed(object().m_fCurSpeed);
         setup_head_speed(movement_params);
         movement_params.m_movement_type = eMovementTypeStand;
@@ -431,7 +497,7 @@ void stalker_movement_manager_base::parse_velocity_mask(stalker_movement_params&
         {
             if (movement_params.m_mental_state == eMentalStatePanic)
             {
-                if (!fis_zero(path_direction_angle(), PI_DIV_8 * .5f))
+                if (!fis_zero(path_direction_angle(), g_way->flees_off_way))
                 {
                     u32 temp = u32(-1);
                     temp ^= eVelocityFree;
@@ -452,7 +518,7 @@ void stalker_movement_manager_base::parse_velocity_mask(stalker_movement_params&
                     guard.enable(false);
                     current_velocity = path_velocity;
                     current_velocity.linear_velocity = 0.f;
-                    current_velocity.real_angular_velocity = PI;
+                    current_velocity.real_angular_velocity = g_turns_to_look->body_in_panic;
                 }
                 else
                     guard.enable(true);
@@ -628,12 +694,12 @@ MonsterSpace::EMovementType stalker_movement_manager_base::gait_type() const
 
 std::optional<float> stalker_movement_manager_base::seconds_to_stop() const
 {
-    if (!m_runs_out && (!m_ahead.ends || m_way.speed < slowest_step))
+    if (!m_runs_out && (!m_ahead.ends || m_way.speed < g_way->slowest_step))
         return {};
     const float seconds = m_runs_out ?
         m_way.speed / m_pull.falls :
         footwork::seconds_to_stop(m_ahead.length() - m_way.along, m_way.speed, m_pull.falls);
-    return seconds < stop_seconds ? std::optional<float>(seconds) : std::nullopt;
+    return seconds < g_way->last_steps_for ? std::optional<float>(seconds) : std::nullopt;
 }
 
 // Of the stretch that begins at the point. Where it says zero he turns first, and goes at the speed of the next one.
@@ -677,9 +743,13 @@ way::Pull stalker_movement_manager_base::pull(const float speed) const
 {
     switch (mental_state())
     {
-    case eMentalStateFree: return {rises_in_calm, falls_in_calm};
-    case eMentalStatePanic: return {pull_of_panic, pull_of_panic};
-    default: return {std::max(rises_in_calm, 2.f * speed), std::max(falls_in_calm, 2.f * speed)};
+    case eMentalStateFree: return {g_way->rises_in_calm, g_way->falls_in_calm};
+    case eMentalStatePanic: return {g_way->pull_of_panic, g_way->pull_of_panic};
+    default:
+    {
+        const float pull = g_way->pull_in_danger * speed;
+        return {std::max(g_way->rises_in_calm, pull), std::max(g_way->falls_in_calm, pull)};
+    }
     }
 }
 
@@ -692,7 +762,8 @@ void stalker_movement_manager_base::look_ahead(const float wanted)
     Nav::advance(line, here, point, 0.f); // over what the body stands beyond
 
     const float fastest = std::max(wanted, m_way.speed);
-    const float horizon = fastest * look_seconds + fastest * fastest / (2.f * m_pull.falls) + 0.5f;
+    const float horizon =
+        fastest * g_way->looks_for + fastest * fastest / (2.f * m_pull.falls) + g_way->looks_beyond;
     const float apart = horizon / float(way::Ahead::most_points - 2);
     // He goes otherwise than the path says: sideways, or slower before a sharp corner.
     const float by_path = speed_from(point), share = by_path > EPS_L ? wanted / by_path : 1.f;
@@ -709,7 +780,8 @@ void stalker_movement_manager_base::look_ahead(const float wanted)
         before = &place;
 
         const float bend = bend_at(i);
-        const bool stops = bend > turns_from && mental_state() == eMentalStateFree && line[i].velocity != u32(-1) &&
+        const bool stops = bend > g_way->turns_from && mental_state() == eMentalStateFree &&
+            line[i].velocity != u32(-1) &&
             fis_zero(detail().velocity(line[i].velocity).linear_velocity);
         const bool ends = stops || i == last;
         const bool enough = along > horizon || m_ahead.count + 1 == way::Ahead::most_points;
@@ -719,7 +791,7 @@ void stalker_movement_manager_base::look_ahead(const float wanted)
             if (const float there = speed_from(i) * share; there > 0.f)
                 next = there;
         }
-        if (!ends && !enough && fsimilar(next, speed, 0.01f) && bend < bends && along - m_ahead.length() < apart)
+        if (!ends && !enough && fsimilar(next, speed, 0.01f) && bend < g_way->bends && along - m_ahead.length() < apart)
             continue;
 
         speed = next;
@@ -758,14 +830,14 @@ Fvector stalker_movement_manager_base::go(GroundDrive& drive, const float second
     if (seconds < EPS)
         return object().Position();
 
-    if (Device.dwTimeGlobal > m_left_when + u32(1000.f * left_alone) ||
-        object().Position().distance_to_sqr(m_left_at) > _sqr(carried_off))
+    if (Device.dwTimeGlobal > m_left_when + u32(1000.f * g_way->left_alone_for) ||
+        object().Position().distance_to_sqr(m_left_at) > _sqr(g_way->carried_off_by))
         forget_way();
 
     const float wanted = old_desirable_speed();
     const bool goes = actual() && !fis_zero(wanted) && !turns_first();
     m_left_when = Device.dwTimeGlobal;
-    if (goes || m_way.speed >= slowest_step)
+    if (goes || m_way.speed >= g_way->slowest_step)
     {
         m_pull = pull(std::max(wanted, m_way.speed));
         look_ahead(goes ? wanted : 0.f);
@@ -778,7 +850,7 @@ Fvector stalker_movement_manager_base::go(GroundDrive& drive, const float second
 
         m_way = way::advance(m_ahead, {0.f, m_way.speed}, m_pull, seconds);
     }
-    if (!goes && m_way.speed < slowest_step)
+    if (!goes && m_way.speed < g_way->slowest_step)
     {
         forget_way();
         return m_left_at = stand_on_path(drive, seconds);
@@ -788,7 +860,7 @@ Fvector stalker_movement_manager_base::go(GroundDrive& drive, const float second
         m_went_by = movement_type();
 
     // A point is passed only by who goes beyond it.
-    float metres = std::max(m_way.along, slowest_step * seconds);
+    float metres = std::max(m_way.along, g_way->slowest_step * seconds);
     if (const float whole = m_ahead.length(); metres > whole - EPS_L)
         metres = whole + EPS_L;
 
@@ -861,7 +933,7 @@ void stalker_movement_manager_base::update_object_on_the_way(const CGameObject* 
     xr_vector<STravelPathPoint>::const_iterator E = detail().path().end();
     for (; I != E; ++I)
     {
-        if (distance_to_line((*(I - 1)).position, (*I).position, position) < 1.f)
+        if (distance_to_line((*(I - 1)).position, (*I).position, position) < g_way->on_way_within)
         {
             m_object_on_the_way = true;
             return;
@@ -918,13 +990,13 @@ void stalker_movement_manager_base::check_for_bad_path(stalker_movement_params& 
         next_direction.normalize();
         float cos_angle = current_direction.dotproduct(next_direction);
         float angle = acosf(cos_angle);
-        if (angle > BAD_PATH_ANGLE)
+        if (angle > g_way->walks_bend)
         {
             movement_params.m_movement_type = eMovementTypeWalk;
             return;
         }
 
-        if (distance >= BAD_PATH_DISTANCE_CHECK)
+        if (distance >= g_way->walks_bend_within)
             return;
     }
 }

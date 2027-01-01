@@ -8,7 +8,14 @@
 local util = xms_nq_util
 local core = xms_nq
 
-local GOODWILL = { enemy = -1000, neutral = 0, friend = 1000 }
+local GOODWILL = { enemy = "ENEMIES", neutral = "NEUTRALS", friend = "FRIENDS" } -- as game_relations has them
+local function goodwill_of(word) return GOODWILL[word] and game_relations[GOODWILL[word]] or 0 end
+
+local PLACE_TRIES = system_ini():r_u32("engine_quest_places", "tries")
+local BACK_EVERY = math.max(1, system_ini():r_u32("engine_quest_squads", "back_every"))
+local BACK_SPREAD = system_ini():r_float("engine_quest_squads", "back_spread")
+local COMMUNITY_ENEMY = system_ini():r_s32("engine_quest_relations", "community_enemy")
+local COMMUNITY_FRIEND = system_ini():r_s32("engine_quest_relations", "community_friend")
 
 local K = {}
 local squad_cb_on = false
@@ -133,7 +140,7 @@ local function point_in_place(ctx, place, spread)
 	local zone = place.restrictor and util.restrictor_zone(ctx, place.restrictor) or nil
 	local r = util.place_radius(place) * (tonumber(spread) or 1)
 	if (r <= 0) then return centre, lvid, gvid end
-	for _ = 1, 16 do
+	for _ = 1, PLACE_TRIES do
 		-- sqrt keeps the draw uniform over the disc instead of bunched at the middle
 		local a = math.random() * 2 * math.pi
 		local d = math.sqrt(math.random()) * r
@@ -415,9 +422,9 @@ end
 local function keep_inside(ctx)
 	local w = ctx.w
 	if (w.kind ~= "squad" or not (w.id) or not (w.confine)) then return end
-	-- nodes poll four times a second; walking the squad that often buys nothing
+	-- walking the squad at every poll buys nothing
 	w.kin = (w.kin or 0) + 1
-	if (w.kin % 16 ~= 0) then return end
+	if (w.kin % BACK_EVERY ~= 0) then return end
 	local se = util.se_by_id(w.id)
 	if not (is_squad(se)) then return end
 	local place = { restrictor = w.confine }
@@ -427,7 +434,7 @@ local function keep_inside(ctx)
 			local id = m and (k.id or m.id) or nil
 			if (m and id and not util.go_by_id(id)) then
 				if not (util.place_contains_pos(place, ctx, m.position)) then
-					local pos, lvid, gvid = point_in_place(ctx, place, 0.8)
+					local pos, lvid, gvid = point_in_place(ctx, place, BACK_SPREAD)
 					if (pos and lvid and gvid) then
 						m.position = pos
 						m.m_tNodeID = lvid
@@ -733,7 +740,7 @@ K["spawn.npc"] = {
 				local n = remove_all_of_section(section)
 				if (n > 0) then util.info("%s/%s: spawn.npc: %d '%s' already in the world removed (unique)", ctx.uid, ctx.node_id, n, section) end
 			end
-			local pos, v, g = ring_point(centre, lvid, gvid, lvl, i, #rows, tonumber(p.spread) or 1.5)
+			local pos, v, g = ring_point(centre, lvid, gvid, lvl, i, #rows, tonumber(p.spread) or xms_nq_load.default_of("spawn.npc", "spread"))
 			local se = alife():create(section, pos, v, g)
 			if not (se) then
 				error("spawn.npc: nothing was created for '" .. section .. "' - is the character built into the module, or the section spelled right?")
@@ -942,7 +949,7 @@ K["relation.set"] = {
 			if (game_relations and game_relations.set_factions_community) then
 				game_relations.set_factions_community(who.community, actor_community(), value)
 			else
-				local num = (value == "enemy") and -5000 or (value == "friend") and 5000 or 0
+				local num = (value == "enemy") and COMMUNITY_ENEMY or (value == "friend") and COMMUNITY_FRIEND or 0
 				relation_registry.set_community_relation(who.community, actor_community(), num)
 			end
 			return
@@ -955,12 +962,12 @@ K["relation.set"] = {
 		end
 		local go = util.resolve_npc_go(ctx, who)
 		if (go) then
-			go:force_set_goodwill(GOODWILL[value] or 0, a)
+			go:force_set_goodwill(goodwill_of(value), a)
 			return
 		end
 		se = se or util.resolve_npc_se(ctx, who)
 		if (se and se.force_set_goodwill) then
-			se:force_set_goodwill(GOODWILL[value] or 0, a:id())
+			se:force_set_goodwill(goodwill_of(value), a:id())
 			return
 		end
 		error("relation.set: target not found")

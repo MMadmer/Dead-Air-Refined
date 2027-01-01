@@ -56,14 +56,18 @@ local left_due = false
 -- Звук сцены. Модульная переменная, а не локальная - разбор у места запуска.
 scene_snd = nil
 
-local SECT_BASE = "da_backpack_hud"
+local SCENE, HANDS = "engine_backpack_scene", "engine_hand_scenes"
+local SECT_BASE = system_ini():r_string(SCENE, "scene")
 -- Слот 15, а не 14: в конфигах у рюкзаков стоит slot = 14, но движок держит base_slot = конфиг + 1.
 -- Разбор этой развилки - в da_wear_anims, там же список остальных слотов.
 local BACKPACK_SLOT = 15
-local ANIM_FALLBACK_MS = 1200
-local MENU_GRACE_MS = 400
-local WINDOW_WAIT_MS = 1500
-local HANDS_WAIT_MS = 4000
+local ANIM_FALLBACK_MS = system_ini():r_float(SCENE, "motion")
+local MENU_GRACE_MS = system_ini():r_float(SCENE, "window_comes")
+local WINDOW_WAIT_MS = system_ini():r_float(SCENE, "window_waited")
+local HANDS_WAIT_MS = system_ini():r_float(SCENE, "hands_waited")
+local SOUND_UNTIL = system_ini():r_float(SCENE, "sound_until")
+local HIDE_FALLBACK_MS = system_ini():r_float(HANDS, "weapon_goes")
+local SETTLE_MS = system_ini():r_float(HANDS, "weapon_gone")
 local DETECTOR_SLOT = 9
 local HUD_IDLE, HUD_HIDDEN = 0, 3
 
@@ -143,7 +147,7 @@ local function hide_ms()
 	if not itm then return 0 end
 	local hud = system_ini():r_string_ex(itm:section(), "hud")
 	local ms = hud and game.get_motion_length(hud, "anm_hide", 1.0) or 0
-	if not ms or ms <= 0 then ms = 600 end
+	if not ms or ms <= 0 then ms = HIDE_FALLBACK_MS end
 	return ms
 end
 
@@ -179,7 +183,7 @@ local function start_show(from)
 	pending_start = from or 0
 	playing = false
 	my_scene = 0
-	settle_until = time_global() + hide_ms() + 80
+	settle_until = time_global() + hide_ms() + SETTLE_MS
 	show_deadline = time_global() + HANDS_WAIT_MS
 	-- The 3D PDA holds the hands on a rig of its own, which has no backpack motions, and it only
 	-- leaves once its window is gone: asked to go now, it is away by the time the scene starts.
@@ -289,7 +293,7 @@ function update()
 			-- ровно столько, сколько на него ссылаются, и локальная умерла бы вместе с этой
 			-- функцией - звук оборвался бы на первом же кадре.
 			local snd_name = system_ini():r_string_ex(sect, "snd")
-			if snd_name and pending_start <= 0.05 then
+			if snd_name and pending_start <= SOUND_UNTIL then
 				scene_snd = sound_object(snd_name)
 				scene_snd:play(db.actor, 0, sound_object.s2d)
 			end

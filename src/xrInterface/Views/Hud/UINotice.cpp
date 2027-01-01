@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Hud/UINotice.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/Lines/UILines.h"
@@ -13,9 +14,17 @@ int g_ui_captions_back = 0;
 
 namespace
 {
-constexpr float captions_gap = 13.5f; // between the words of two
-// Of the last one said, of the one before it, of the rest.
-constexpr u32 caption_tints[] = { 0xFFFFFFFF, 0xB3FFFFFF, 0x00FFFFFF };
+struct CaptionLook
+{
+    float gap;
+    std::array<u32, 3> opacity; // of the last one said, of the one before it, of the rest
+    void Read(const Tuning::Section& in)
+    {
+        in(gap, "gap");
+        in(opacity, "opacity", 0, 255);
+    }
+};
+const Tuning::Table<CaptionLook> g_caption_look{"engine_hud_look_captions"};
 
 xr_vector<CUINotice*> s_captions; // on the screen
 u32 s_captions_said = 0;
@@ -155,8 +164,8 @@ void CUINotice::Update()
     {
         if (other->m_said <= m_said || !(other->m_place.height() > 0.f) || !other->GetVisible())
             continue;
-        shift.y -= other->m_place.height() + captions_gap;
-        later = std::min(later + 1, std::size(caption_tints) - 1);
+        shift.y -= other->m_place.height() + g_caption_look->gap;
+        later = std::min(later + 1, g_caption_look->opacity.size() - 1);
     }
-    SetMotion(shift, caption_tints[later]);
+    SetMotion(shift, color_rgba(255, 255, 255, g_caption_look->opacity[later]));
 }

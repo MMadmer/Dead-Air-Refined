@@ -1,0 +1,15 @@
+; How a monster that cannot see the player feels him by his steps, and when it has found him. It may have the first ones in
+; its own section (detection_*); what stands here is for the one that is silent.
+
+[engine_psy_detection]
+near_factor = 2               ; how well it feels one who is beside it
+far_factor = 1                ; the same at the end of its range
+range = 20                    ; metres
+speed_power = 1               ; of his speed in what it feels
+loses = 5                     ; of the level, a second
+comes = 5                     ; the level from which it comes at him
+found = 4                     ; the level at which it has found him
+most = 100                    ; of the level
+longest_gap = 2               ; seconds between two looks, after which how far he has come tells nothing
+gain = 0.03                   ; of the level a second, for a metre a second of his speed
+shown_from = 0.01             ; of the level, from which he sees the picture of it

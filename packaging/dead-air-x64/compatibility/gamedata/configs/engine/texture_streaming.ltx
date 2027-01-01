@@ -1,0 +1,22 @@
+; The textures of the world come and go by what is seen of them: a small picture of each is there from the start, its larger
+; ones while something near enough is drawn with it. What the video memory is spared and what is seen soft until it has come.
+
+[engine_texture_streaming]
+texels_per_pixel = 2, 3, 4, 4, 4         ; by the preset, Minimum to Extreme: of a thing's size on the screen, the room an
+                                         ; atlas or a stretched mapping needs, the whole of it from Default on
+tail = 128                               ; texels, the larger side of the picture that always stays; a power of two
+load_time = 0.02, 2                      ; seconds a load is taken to last at the least and at the most, for the way ahead
+first_load_time = 0.1                    ; and before the first one has come
+bind_frames = 4                          ; frames from one look at what has come to the next
+look_frames = 60                         ; frames from one look for what is unused to the next
+held = 10000                             ; milliseconds a picture stays at least after it came
+unbound_kept = 120000                    ; milliseconds after which one that nothing is drawn with goes, but for its tail
+unneeded_kept = 20000                    ; milliseconds after which one that is larger than needed steps down by a half
+; While the video memory is short the longest unused go first and sooner, until enough is free.
+short_at = 1024                          ; megabytes of the budget left at which it is short
+free_to = 1536                           ; megabytes of the budget that are left when it is enough
+short_unbound_kept = 15000               ; milliseconds
+short_unneeded_kept = 5000
+holes_most = 48                          ; megabytes of holes in the blocks of memory, past which the emptiest is emptied
+; The names that never come by parts, by their beginnings: the interface's, fonts, the sky, the ground, the engine's own.
+whole = ui\, ui_, fonts\, intro\, sky\, detail\, details\, terrain\, internal\, shaders\, lights\, color_grading\, pda\

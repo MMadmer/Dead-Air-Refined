@@ -217,6 +217,14 @@ function kind_spec(name)
 	return cat.kinds[name]
 end
 
+-- What the catalog gives a parameter nobody set: for a call that does not come from an asset, whose parameters
+-- are filled as it is read.
+function default_of(kind, name)
+	local spec = kind_spec(kind)
+	local p = spec and spec.param_by_name[name]
+	return p and p.default
+end
+
 -- Registered Lua implementation of a kind (nil when the catalog knows it but nobody registered).
 function kind_impl(name)
 	if not (xms and xms.registry and xms.registry.get) then return nil end
@@ -1959,7 +1967,7 @@ local function brief_param_value(v)
 			end
 		end
 		if (v.pos) then
-			return string.format("%s@%s,%s,%s r%s", tostring(v.level or "?"), tostring(v.pos[1] or v.pos.x), tostring(v.pos[2] or v.pos.y), tostring(v.pos[3] or v.pos.z), tostring(v.radius or 5))
+			return string.format("%s@%s,%s,%s r%s", tostring(v.level or "?"), tostring(v.pos[1] or v.pos.x), tostring(v.pos[2] or v.pos.y), tostring(v.pos[3] or v.pos.z), tostring(v.radius or util.place_radius(v)))
 		end
 		local secs, is_game = util.duration_secs(v)
 		if (secs) then return tostring(secs) .. (is_game and "s game" or "s") end

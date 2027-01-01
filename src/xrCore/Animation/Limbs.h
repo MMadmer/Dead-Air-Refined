@@ -120,14 +120,14 @@ public:
         Contact contact; // of the place the foot asks for
         Fvector up;
         float lift{}; // of the sole over the floor its motion was made on
-        float leg{0.9f}; // how long the leg is
+        float leg{}; // how long the leg is
         bool step{}; // by the motion the foot is on the ground
         bool stays{true}; // and will be for as long as a step of its own takes
         bool rests{}; // the body goes nowhere: a foot that stands aside comes to its motion in its own time
         bool may_step{true}; // it is its turn among the feet of the body, and no other one is on its way
         bool may_leave{true}; // enough of the others carry the body for it to step out of its turn
         bool out_of_reach{}; // the leg does not come to the place where the foot stands
-        float slow{0.6f}; // metres a second over the ground: a foot that is faster is not put down
+        float slow{}; // metres a second over the ground: a foot that is faster is not put down
         float swift{FLT_MAX}; // and one that is faster than this swings, however low its motion has it
         float passed{}; // seconds since the last frame
     };
@@ -202,7 +202,7 @@ struct Stance
     float wanted; // the leg is as long as in its motion
     float most, least; // it is as long, and as short, as it may be
 };
-// `now`: from the hip to the ankle in the motion. `foot`: how long it is, the heel answers for the half of it before the
+// `now`: from the hip to the ankle in the motion. `foot`: how long it is, the heel answers for a part of it before the
 // body does.
 Stance stance_of(const Fvector& hip, const Fvector& motion, const Fvector& goal, const Fvector& up, const Shape& shape,
     float now, float foot);

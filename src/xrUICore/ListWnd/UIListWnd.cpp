@@ -4,6 +4,24 @@
 #include "ScrollBar/UIScrollBar.h"
 #include "Windows/UIFrameLineWnd.h"
 #include "Cursor/UICursor.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct RowList
+{
+    float row, chosen_height;
+    shared_str chosen_picture;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(row, "row");
+        in(chosen_height, "chosen_height");
+        in(chosen_picture, "chosen_picture");
+    }
+};
+const Tuning::Table<RowList> g_row_list{"engine_row_list"};
+} // namespace
 
 // разделитель для интерактивных строк в листе
 //static const char cSeparatorChar = '%';
@@ -19,7 +37,7 @@ CUIListWnd::CUIListWnd() : CUIWindow("CUIListWnd")
     m_bShowSelectedItem = false;
     m_bActiveBackground = false;
     m_dwFontColor = 0xFFFFFFFF;
-    SetItemHeight(DEFAULT_ITEM_HEIGHT);
+    SetItemHeight(g_row_list->row);
     m_bVertFlip = false;
     m_bUpdateMouseMove = false;
     m_bForceFocusedItem = false;
@@ -605,8 +623,8 @@ void CUIListWnd::create_active_back()
         return;
 
     m_ActiveBackgroundFrame = xr_new<CUIFrameLineWnd>("Active background frame");
-    m_ActiveBackgroundFrame->SetWndSize({ GetWidth(), 18.0f });
-    m_ActiveBackgroundFrame->InitTexture("ui_listline");
+    m_ActiveBackgroundFrame->SetWndSize({ GetWidth(), g_row_list->chosen_height });
+    m_ActiveBackgroundFrame->InitTexture(g_row_list->chosen_picture.c_str());
 }
 
 void CUIListWnd::destroy_active_back()

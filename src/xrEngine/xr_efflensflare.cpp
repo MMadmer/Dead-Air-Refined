@@ -24,9 +24,6 @@
 //////////////////////////////////////////////////////////////////////////////
 // Globals ///////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////////
-#define BLEND_INC_SPEED 8.0f
-#define BLEND_DEC_SPEED 4.0f
-
 int ps_disable_lens_flare = 0;
 
 //------------------------------------------------------------------------------
@@ -353,9 +350,6 @@ IC void blend_lerp(float& cur, float tgt, float speed, float dt)
     cur += (diff / diff_a) * mot;
 }
 
-static Fvector2 RayDeltas[CLensFlare::MAX_RAYS] = {
-    {0, 0}, {1, 0}, {-1, 0}, {0, -1}, {0, 1},
-};
 void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_factor)
 {
     if (dwFrame == Device.dwFrame)
@@ -435,7 +429,7 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
 
     fDot = vecLight.dotproduct(vecDir);
 
-    if (fDot <= 0.01f)
+    if (fDot <= g_sun_flare->facing)
     {
         bRender = false;
         return;
@@ -444,7 +438,7 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
         bRender = true;
 
     // Calculate the point directly in front of us, on the far clip plane
-    float fDistance = FAR_DIST * 0.75f;
+    float fDistance = FAR_DIST * g_sun_flare->distance;
     vecCenter.mul(vecDir, fDistance);
     vecCenter.add(vecPos);
     // Calculate position of light on the far clip plane
@@ -467,13 +461,13 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
     Fvector vecSx;
     Fvector vecSy;
 
-    float fScale = 0.02f;
+    float fScale = g_sun_flare->ray_spread;
 
     vecSx.mul(vecX, fScale);
     vecSy.mul(vecY, fScale);
 
     R_ASSERT(_valid(vSunDir));
-    STranspParam TP(&m_ray_cache[0], Device.vCameraPosition, vSunDir, 1000.f, EPS_L);
+    STranspParam TP(&m_ray_cache[0], Device.vCameraPosition, vSunDir, g_sun_flare->ray_length, EPS_L);
 
     R_ASSERT(_valid(TP.P));
     R_ASSERT(_valid(TP.D));
@@ -483,8 +477,8 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
     for (int i = 0; i < MAX_RAYS; ++i)
     {
         TP.D = vSunDir;
-        TP.D.add(Fvector().mul(vecSx, RayDeltas[i].x));
-        TP.D.add(Fvector().mul(vecSy, RayDeltas[i].y));
+        TP.D.add(Fvector().mul(vecSx, g_sun_flare->rays_right[i]));
+        TP.D.add(Fvector().mul(vecSy, g_sun_flare->rays_up[i]));
         R_ASSERT(_valid(TP.D));
         TP.pray_cache = &(m_ray_cache[i]);
         TP.vis = 1.0f;
@@ -519,7 +513,7 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
 
     fVisResult *= 1.0f / float(MAX_RAYS);
 
-    blend_lerp(fBlend, fVisResult, BLEND_DEC_SPEED, Device.fTimeDelta);
+    blend_lerp(fBlend, fVisResult, g_sun_flare->shown_speed, Device.fTimeDelta);
 
     clamp(fBlend, 0.0f, 1.0f);
 
@@ -529,8 +523,8 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
         Fvector scr_pos;
         Device.mFullTransform.transform(scr_pos, vecLight);
         float kx = 1, ky = 1;
-        float sun_blend = 0.5f;
-        float sun_max = 2.5f;
+        const float sun_blend = g_sun_flare->glare.x;
+        const float sun_max = g_sun_flare->glare.y;
         scr_pos.y *= -1;
 
         if (_abs(scr_pos.x) > sun_blend)

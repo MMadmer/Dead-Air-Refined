@@ -4,7 +4,6 @@
 #include "xrUICore/ScrollBar/UIScrollBar.h"
 #include "UIListItem.h"
 
-#define DEFAULT_ITEM_HEIGHT 30
 
 using LIST_ITEM_LIST = xr_list<CUIListItem*>;
 using LIST_ITEM_LIST_it = LIST_ITEM_LIST::iterator;

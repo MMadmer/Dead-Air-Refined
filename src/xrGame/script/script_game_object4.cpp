@@ -34,6 +34,7 @@
 #include "place/CustomZone.h"
 #include "object/Entity.h"
 #include "object/entity_alive.h"
+#include "object/condition/Vitals.h"
 #include "item/HudItem.h"
 #include "item/inventory_item.h"
 #include "item/InventoryOwner.h"
@@ -48,7 +49,21 @@
 #include "item/WeaponAmmo.h"
 #include "item/WeaponMagazined.h"
 
+#include "xrCore/Tuning.h"
+
 class CWeapon;
+
+namespace
+{
+// configs\engine\spoken_sounds.ltx
+struct SpokenSound
+{
+    shared_str bone;
+
+    void Read(const Tuning::Section& in) { in(bone, "bone"); }
+};
+const Tuning::Table<SpokenSound> g_spoken_sound{"engine_spoken_sound"};
+} // namespace
 
 //////////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////
@@ -108,7 +123,7 @@ u32 CScriptGameObject::add_combat_sound(
 u32 CScriptGameObject::add_sound(
     LPCSTR prefix, u32 max_count, ESoundTypes type, u32 priority, u32 mask, u32 internal_type)
 {
-    return (add_sound(prefix, max_count, type, priority, mask, internal_type, "bip01_head"));
+    return (add_sound(prefix, max_count, type, priority, mask, internal_type, g_spoken_sound->bone.c_str()));
 }
 
 void CScriptGameObject::remove_sound(u32 internal_type)
@@ -377,7 +392,7 @@ void CScriptGameObject::SetHealthEx(float hp)
 {
     CEntity* obj = smart_cast<CEntity*>(&object());
     if (!obj) return;
-    clamp(hp, -0.01f, 1.0f);
+    clamp(hp, g_living_body->health_least, 1.0f);
     obj->SetfHealth(hp);
 }
 //-AVO

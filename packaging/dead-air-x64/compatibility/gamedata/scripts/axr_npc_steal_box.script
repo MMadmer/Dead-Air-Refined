@@ -9,6 +9,10 @@ evaid = 188121
 
 local looting = {}
 
+-- squares of distances, as distance_to_sqr gives them
+local RANGE = system_ini():r_float("engine_stash_theft", "range")
+local REACH = system_ini():r_float("engine_stash_theft", "reach")
+
 local anm_low_list = {"pickup_crouch","search"}
 local anm_high_list = {"search"}
 
@@ -129,9 +133,9 @@ function evaluator_npc_steal_box:evaluate()
 			--printf("%s vid:%s [%s %s %s] dist:%s",obj:name(), vid, obj_pos.x, obj_pos.y, obj_pos.z, dist)
 			--printf("%s %s %s %s %s %s",(vid < 4294967295),(npc:accessible(vid)),(y_diff),(dist < 500),(dist_to_actor > 200),(not coc_treasure_manager.caches_exclude[name]))
 			
-			-- dist < 500 is the original range term (see the debug print above); it was lost in a
+			-- dist < RANGE is the original range term (see the debug print above); it was lost in a
 			-- merge, and without it every sim stalker on the level marched to any stash anywhere.
-			if (vid < 4294967295) and (npc:accessible(vid)) and (y_check) and (dist < 500) and (dist_to_actor > 100) and not (coc_treasure_manager.caches_exclude[name]) then
+			if (vid < 4294967295) and (npc:accessible(vid)) and (y_check) and (dist < RANGE) and (dist_to_actor > 100) and not (coc_treasure_manager.caches_exclude[name]) then
 				--printf("%s %s %s %s %s %s",obj:name(), vid, obj_pos.x, obj_pos.y, obj_pos.z, dist)
 				--printf("%s %s %s %s",obj:name(), vid, dist, dist_to_actor)
 			
@@ -219,7 +223,7 @@ function action_npc_steal_box:execute()
 	
 		-- the nearest vertex can be far from a stash that has no ai-mesh under it (roof, rock);
 		-- looting through geometry is what players reported, so out of arm's reach = give up
-		if (box:position():distance_to_sqr(npc:position()) > 9) then
+		if (box:position():distance_to_sqr(npc:position()) > REACH) then
 			-- keep it marked, or the next stalker repeats the same futile march
 			looting[self.st.box_id] = true
 			self.st.__tmr = nil

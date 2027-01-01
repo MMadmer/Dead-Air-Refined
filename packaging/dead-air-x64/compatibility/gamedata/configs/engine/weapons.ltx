@@ -1,0 +1,115 @@
+; Weapons: what holds for one whose own section is silent, how it wears out and misfires, and how far a module may change it.
+
+[engine_weapon]
+ironsight_zoom = 50           ; degrees of view over an iron sight, for a weapon without ironsight_zoom_factor
+zoom_time = 0.25              ; seconds a weapon takes to the eye, without zoom_rotate_time
+crosshair_inertion = 5.91     ; seconds the crosshair takes to follow a spread that grew by a radian, without a key of this name
+silencer_spread_most = 3      ; times a silencer widens the spread at most
+
+[engine_weapon_recoil]
+sure_share = 0.7              ; of the throw of a shot is always there, the rest is luck; without cam_dispersion_frac
+
+; The weapon in the hands before a wall, for one without the nearwall_* keys.
+[engine_weapon_near_wall]
+nearest = 0.5                 ; metres to what is ahead: nearer the view of the hands is the narrowest
+farthest = 1                  ; metres: farther it is their own
+hud_fov = 0.27                ; the narrowest view of the hands, in parts of the view of the eyes as hud_fov is
+speed = 10                    ; how fast it changes: shares of what is left, a second
+
+; Rounds between two faults, for a weapon and an [inventory] without the fault_* keys. Each is above zero.
+[engine_weapon_faults]
+fouling = 50                  ; rounds to the first dirty part, longer with a better weapon
+repeated_fouling = 0.5        ; of them to every next one
+deformation = 100             ; rounds to a deformed part, more in a better condition
+breakage = 250                ; rounds a deformed part lasts
+
+[engine_weapon_misfire]
+ceiling = 0.75                ; of the whole condition: above it nothing misfires, without misfire_condition_ceiling
+cubic_ceiling = 0.95          ; the same for a weapon whose chance grows with the cube of its wear, whatever it is given
+cubic_shown = 0.25            ; of the chance of such a weapon worn out the indicators take for its greatest
+chance_most = 0.99            ; the greatest chance, of a weapon and of a round
+
+; How faulty springs lengthen the pause between two shots: parts of the pause, before the luck of the shot.
+[engine_weapon_springs]
+slow = 0.3                    ; seconds: a pause as long as this does not feel them, and no pause grows past it
+mainspring_fouled = 0.1
+mainspring_worn = 0.3
+return_fouled = 0.2           ; felt in a burst only
+return_worn = 0.4             ; the same
+
+; How far a scope of variable magnification is turned down, and how fast.
+[engine_weapon_zoom_range]
+least = 0.3                   ; of the scope's own magnification
+span = 0.7                    ; of its magnification above 1 is passed by all the steps
+steps = 3
+
+[engine_weapon_late_shots]
+most = 0.1                    ; seconds of a long frame are made up for with shots at most
+
+; A key pressed while the thing in the hands is busy.
+[engine_early_press]
+patience = 150                ; milliseconds it is remembered
+
+; What carries a gun adds its own speed to the bullets.
+[engine_weapon_carrier]
+fastest = 150                 ; metres a second: what moved faster within a frame was put elsewhere, and adds nothing
+
+; A shot that finishes a wounded character, whoever fires it.
+[engine_finishing_shot]
+power = 1000                  ; in place of the power of the weapon
+
+; The game materials a strike is made with.
+[engine_strike_materials]
+bullet = objects\bullet
+blade = objects\knife         ; of a knife whose section names no material
+
+; What a module makes of a weapon for a while.
+[engine_weapon_changes]
+times_most = 100              ; the greatest factor
+
+; Where such a change ends, least and most, in the units of the key of a weapon's section the line is named by.
+[engine_weapon_change_limits]
+ammo_mag_size = 1, 1000       ; rounds
+fire_dispersion_condition_factor = 0, 1000
+fire_distance = 1, 5000       ; metres
+fire_dispersion_base = 0, 90  ; degrees
+cam_relax_speed = 0.1, 3600   ; degrees a second
+cam_relax_speed_ai = 0.1, 3600 ; degrees a second
+cam_dispersion = 0, 90        ; degrees
+cam_dispersion_inc = -90, 90  ; degrees
+cam_dispersion_frac = 0, 1    ; a share
+cam_max_angle = 0.1, 90       ; degrees
+cam_max_angle_horz = 0.1, 180 ; degrees
+cam_step_angle_horz = -90, 90 ; degrees
+zoom_cam_relax_speed = 0.1, 3600 ; degrees a second
+zoom_cam_relax_speed_ai = 0.1, 3600 ; degrees a second
+zoom_cam_dispersion = 0, 90   ; degrees
+zoom_cam_dispersion_inc = -90, 90 ; degrees
+zoom_cam_dispersion_frac = 0, 1 ; a share
+zoom_cam_max_angle = 0.1, 90  ; degrees
+zoom_cam_max_angle_horz = 0.1, 180 ; degrees
+zoom_cam_step_angle_horz = -90, 90 ; degrees
+PDM_disp_base = 0, 100        ; of the unsteadiness of the hands
+PDM_disp_vel_factor = 0, 100  ; the same
+PDM_disp_accel_factor = 0, 100 ; the same
+PDM_disp_crouch = 0, 100      ; the same
+PDM_disp_crouch_no_acc = 0, 100 ; the same
+misfire_probability = 0, 1    ; a chance
+misfire_condition_k = 0, 10   ; a chance
+misfire_start_condition = 0, 1 ; of the whole condition
+misfire_end_condition = 0, 1  ; of the whole condition
+misfire_start_prob = 0, 1     ; a chance
+misfire_end_prob = 0, 1       ; a chance
+condition_shot_dec = 0, 1     ; of the whole condition
+condition_queue_shot_dec = 0, 1 ; of the whole condition
+ironsight_zoom_factor = -200, 200 ; what upgrades add, degrees of view
+scope_zoom_factor = -200, 200 ; the same
+hit_power = 0, 100
+hit_impulse = 0, 10000
+bullet_speed = 1, 5000        ; metres a second
+time_to_aim = 0, 60           ; seconds
+rpm = 10, 6000                ; rounds a minute, above zero
+rpm_mode_2 = 10, 6000         ; the same
+rpm_actor = 10, 6000          ; the same
+base_dispersioned_bullets_count = 0, 1000 ; rounds
+launch_speed = -1000, 1000    ; what upgrades add, metres a second

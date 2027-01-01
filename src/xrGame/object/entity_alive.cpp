@@ -30,9 +30,27 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrPhysics/PHSynchronize.h"
 #include "alife/xrServer_Object_Base.h"
+#include "xrCore/Tuning.h"
 
-#define SMALL_ENTITY_RADIUS 0.6f
 #define BLOOD_MARKS_SECT "bloody_marks"
+
+namespace
+{
+struct DeadOne
+{
+    float followed_as_farther;
+    u32 in_use;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(followed_as_farther, "followed_as_farther", EPS_L);
+        in(in_use, "in_use");
+    }
+};
+const Tuning::Table<DeadOne> g_dead_one{"engine_dead_bodies"};
+
+float roll_within(const Fvector2& between) { return ::Random.randF(between.x, between.y); }
+} // namespace
 
 //отметки крови на стенах
 FactoryPtr<IWallMarkArray>* CEntityAlive::m_pBloodMarksVector = nullptr;
@@ -43,17 +61,17 @@ float CEntityAlive::m_fNominalHit = 0.f;
 
 //капание крови
 FactoryPtr<IWallMarkArray>* CEntityAlive::m_pBloodDropsVector = nullptr;
-float CEntityAlive::m_fStartBloodWoundSize = 0.3f;
-float CEntityAlive::m_fStopBloodWoundSize = 0.1f;
-float CEntityAlive::m_fBloodDropSize = 0.03f;
+float CEntityAlive::m_fStartBloodWoundSize = 0.f;
+float CEntityAlive::m_fStopBloodWoundSize = 0.f;
+float CEntityAlive::m_fBloodDropSize = 0.f;
 
 //минимальный размер ожега, после которого горят партиклы
 //минимальное время горения
-u32 CEntityAlive::m_dwMinBurnTime = 10000;
+u32 CEntityAlive::m_dwMinBurnTime = 0;
 //размер раны, чтоб запустить партиклы
-float CEntityAlive::m_fStartBurnWoundSize = 0.3f;
+float CEntityAlive::m_fStartBurnWoundSize = 0.f;
 //размер раны, чтоб остановить партиклы
-float CEntityAlive::m_fStopBurnWoundSize = 0.1f;
+float CEntityAlive::m_fStopBurnWoundSize = 0.f;
 
 STR_VECTOR* CEntityAlive::m_pFireParticlesVector = nullptr;
 
@@ -69,7 +87,7 @@ CEntityAlive::CEntityAlive()
     b_eating = false;
     m_is_agresive = false;
     m_is_start_attack = false;
-    m_use_timeout = 5000;
+    m_use_timeout = g_dead_one->in_use;
     m_used_time = Device.dwTimeGlobal;
 
     m_material_manager = nullptr;
@@ -86,7 +104,7 @@ void CEntityAlive::Load(LPCSTR section)
     conditions().LoadCondition(section);
     conditions().LoadImmunities(pSettings->r_string(section, "immunities_sect"), pSettings);
 
-    m_fFood = 100 * pSettings->r_float(section, "ph_mass");
+    m_fFood = g_living_body->food * pSettings->r_float(section, "ph_mass");
 
     // bloody wallmarks
     if (!m_pBloodMarksVector)
@@ -179,8 +197,8 @@ void CEntityAlive::reinit()
 {
     CEntity::reinit();
 
-    m_fAccuracy = 25.f;
-    m_fIntelligence = 25.f;
+    m_fAccuracy = g_living_body->accuracy;
+    m_fIntelligence = g_living_body->intelligence;
 }
 
 void CEntityAlive::reload(LPCSTR section)
@@ -191,14 +209,14 @@ void CEntityAlive::reload(LPCSTR section)
     m_ef_weapon_type = READ_IF_EXISTS(pSettings, r_u32, section, "ef_weapon_type", u32(-1));
     m_ef_detector_type = READ_IF_EXISTS(pSettings, r_u32, section, "ef_detector_type", u32(-1));
 
-    m_fFood = 100 * pSettings->r_float(section, "ph_mass");
+    m_fFood = g_living_body->food * pSettings->r_float(section, "ph_mass");
 }
 
-// Nobody looks at a body out of the picture: it is followed as if it lay three times as far.
+// Nobody looks at a body out of the picture: it is followed as if it lay farther.
 float CEntityAlive::shedule_Scale() const
 {
     const float scale = inherited::shedule_Scale();
-    return AlreadyDie() && !InPicture() ? scale * 3.f : scale;
+    return AlreadyDie() && !InPicture() ? scale * g_dead_one->followed_as_farther : scale;
 }
 
 void CEntityAlive::shedule_Update(u32 dt)
@@ -405,8 +423,8 @@ void CEntityAlive::BloodyWallmarks(float P, const Fvector& dir, s16 element, con
     XFORM().transform_tiny(start_pos);
 
     float small_entity = 1.f;
-    if (Radius() < SMALL_ENTITY_RADIUS)
-        small_entity = 0.5;
+    if (Radius() < g_wounds->small_body)
+        small_entity = g_wounds->small_mark;
 
     float wallmark_size = m_fBloodMarkSizeMax;
     wallmark_size *= (P / m_fNominalHit);
@@ -466,7 +484,7 @@ void CEntityAlive::StartFireParticles(CWound& wound)
     wound.SetParticleBoneNum(particle_bone);
     wound.SetParticleName(::Random.pick(*m_pFireParticlesVector));
 
-    const u32 burn_time = u32(float(m_dwMinBurnTime) * ::Random.randF(0.5f, 1.5f));
+    const u32 burn_time = u32(float(m_dwMinBurnTime) * roll_within(g_wounds->burns));
     if (BI_NONE != particle_bone)
         CParticlesPlayer::StartParticles(
             wound.GetParticleName(), particle_bone, Fvector().set(0, 1, 0), ID(), burn_time, false);
@@ -486,7 +504,7 @@ void CEntityAlive::UpdateFireParticles()
             if (!wound->GetDestroy() && !(burn_size > 0 && (burn_size < m_fStopBurnWoundSize || !g_Alive())))
                 return false;
             CParticlesPlayer::AutoStopParticles(wound->GetParticleName(), wound->GetParticleBoneNum(),
-                u32(float(m_dwMinBurnTime) * ::Random.randF(0.5f, 1.5f)));
+                u32(float(m_dwMinBurnTime) * roll_within(g_wounds->burns)));
             return true;
         });
 }
@@ -540,14 +558,14 @@ void CEntityAlive::UpdateBloodDrops()
 
             const float size_k = std::min(wound->BloodSize() - m_fStopBloodWoundSize, 1.f);
             wound->m_fDropTime = Device.fTimeGlobal +
-                (m_fBloodDropTimeMax - (m_fBloodDropTimeMax - m_fBloodDropTimeMin) * size_k) * Random.randF(0.8f, 1.2f);
+                (m_fBloodDropTimeMax - (m_fBloodDropTimeMax - m_fBloodDropTimeMin) * size_k) * roll_within(g_wounds->drips);
             VERIFY(m_pBloodDropsVector);
             if (bone != BI_NONE)
             {
                 Fvector pos;
                 Fvector pos_distort;
                 pos_distort.random_dir();
-                pos_distort.mul(0.15f);
+                pos_distort.mul(g_wounds->drips_around);
                 CParticlesPlayer::GetBonePos(this, bone, Fvector().set(0, 0, 0), pos);
                 pos.add(pos_distort);
                 MarkBlood(this, Fvector().set(0.f, -1.f, 0.f), pos, m_fBloodDropSize, true);
@@ -674,17 +692,8 @@ Fvector CEntityAlive::predict_position(const float& time_to_check) const { retur
 Fvector CEntityAlive::target_position() const { return (Position()); }
 void CEntityAlive::create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation)
 {
-    bool b_animation_movement_controlled = animation_movement_controlled();
+    const bool goes_on = animation_movement_controlled();
     inherited::create_anim_mov_ctrl(b, start_pose, local_animation);
-    CCharacterPhysicsSupport* cs = character_physics_support();
-    if (!b_animation_movement_controlled && cs)
-        cs->on_create_anim_mov_ctrl();
-}
-
-void CEntityAlive::destroy_anim_mov_ctrl()
-{
-    inherited::destroy_anim_mov_ctrl();
-    CCharacterPhysicsSupport* cs = character_physics_support();
-    if (cs)
-        cs->on_destroy_anim_mov_ctrl();
+    if (CCharacterPhysicsSupport* const cs = character_physics_support(); cs && !goes_on)
+        cs->movement()->DisableCharacter();
 }

@@ -29,15 +29,30 @@
 #include "base/Hit.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/xr_object_list.h"
+#include "xrEngine/ObjectTurns.h"
 #include "alife/xrServer.h"
 #include "base/xrMessages.h"
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects.h"
 #include "alife/xrServer_Objects_Abstract.h"
 #include "base/xrServer_Space.h"
+#include "xrCore/Tuning.h"
 
-static const float base_spu_epsP = 0.05f;
-static const float base_spu_epsR = 0.05f;
+namespace
+{
+struct AnyObject
+{
+    float moved, moved_seen, followed_least;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(moved, "moved");
+        in(moved_seen, "moved_seen");
+        in(followed_least, "followed_least", EPS_L);
+    }
+};
+const Tuning::Table<AnyObject> g_any_object{"engine_objects"};
+} // namespace
 
 CGameObject::CGameObject() : GameObjectSides(g_pGamePersistent->SpatialSpace), scriptBinder(this)
 {
@@ -994,7 +1009,7 @@ void CGameObject::shedule_Update(u32 dt)
         DestroyObject();
     }
     GameObjectSides::shedule_Update(dt);
-    spatial_update(base_spu_epsP * 1, base_spu_epsR * 1);
+    spatial_update(g_any_object->moved, g_any_object->moved);
     // Always make me crow on shedule-update
     // Makes sure that update-cl called at least with freq of shedule-update
     MakeMeCrow();
@@ -1091,14 +1106,18 @@ void CGameObject::OnChangeVisual()
 
 bool CGameObject::InPicture() const { return m_drawn_frame.load(std::memory_order_relaxed) + 2 > Device.dwFrame; }
 
+float CGameObject::scale_by_distance() const
+{
+    return Device.vCameraPosition.distance_to(Position()) / g_any_object->followed_least;
+}
+
 // By the distance to the camera. What is in the picture is as near as the lens shows it: a man in a scope is followed as
 // closely as one who stands there without it.
 float CGameObject::shedule_Scale() const
 {
-    float distance = Device.vCameraPosition.distance_to(Position());
-    if (Device.fFOV < g_fov && InPicture())
-        distance *= tanf(deg2rad(Device.fFOV) * 0.5f) / tanf(deg2rad(g_fov) * 0.5f);
-    return distance / 200.f;
+    const float scale = scale_by_distance();
+    return Device.fFOV < g_fov && InPicture() ? scale * tanf(deg2rad(Device.fFOV) * 0.5f) / tanf(deg2rad(g_fov) * 0.5f) :
+                                                scale;
 }
 
 bool CGameObject::shedule_Needed() { return (!getDestroy()); }
@@ -1145,16 +1164,16 @@ void CGameObject::UpdateCL()
 {
 // IGameObject::UpdateCL();
 // consistency check
-    spatial_update(base_spu_epsP * 5, base_spu_epsR * 5);
+    spatial_update(g_any_object->moved_seen, g_any_object->moved_seen);
     // crow
     if (Parent == g_pGameLevel->CurrentViewEntity() || AlwaysTheCrow())
         MakeMeCrow();
     else
     {
         float dist = Device.vCameraPosition.distance_to_sqr(Position());
-        if (dist < CROW_RADIUS * CROW_RADIUS)
+        if (dist < _sqr(g_object_turns->followed_near))
             MakeMeCrow();
-        else if (dist < CROW_RADIUS2 * CROW_RADIUS2 && InPicture())
+        else if (dist < _sqr(g_object_turns->followed_seen) && InPicture())
             MakeMeCrow();
     }
 

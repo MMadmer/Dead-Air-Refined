@@ -2,48 +2,61 @@
 
 #include "object/character_hit_animations.h"
 
-#include "object/character_hit_animations_params.h"
 #include "object/entity_alive.h"
 
 #include "Include/xrRender/Kinematics.h"
+#include "xrCore/Tuning.h"
 #include "object/animation_utils.h"
 #include "object/GameObject.h"
 
-hit_animation_global_params ghit_anims_params;
-
-int tune_hit_anims = 0;
-static hit_animation_global_params g_params;
-
-hit_animation_global_params::hit_animation_global_params()
+namespace
 {
-    power_factor = 2.000000f;
-    rotational_power_factor = 3.000000f;
-    side_sensitivity_threshold = 0.200000f;
-    anim_channel_factor = 3.000000f;
+// configs\engine\blow_motions.ltx
+struct BlowMotions
+{
+    shared_str from_behind, from_front, to_right, to_left, turn_right, turn_left, legs_right, legs_left;
+    shared_str base_bone;
+    float power, turn_power, aside_from, channel_factor;
+    float blocks_for, weaker_for, weaker;
 
-    block_blend = 0.500000f;
-    reduce_blend = 0.800000f;
-    reduce_power_factor = 0.500000f;
-}
+    void Read(const Tuning::Section& in)
+    {
+        in(from_behind, "from_behind");
+        in(from_front, "from_front");
+        in(to_right, "to_right");
+        in(to_left, "to_left");
+        in(turn_right, "turn_right");
+        in(turn_left, "turn_left");
+        in(legs_right, "legs_right");
+        in(legs_left, "legs_left");
+        in(base_bone, "base_bone");
+        in(power, "power");
+        in(turn_power, "turn_power");
+        in(aside_from, "aside_from");
+        in(channel_factor, "channel_factor");
+        in(blocks_for, "blocks_for");
+        in(weaker_for, "weaker_for");
+        in(weaker, "weaker");
+    }
+};
+const Tuning::Table<BlowMotions> g_blow_motions{"engine_blow_motions"};
+} // namespace
 
 void character_hit_animation_controller::SetupHitMotions(IKinematicsAnimated& ca)
 {
-    if (tune_hit_anims)
-        g_params = ghit_anims_params;
+    const BlowMotions& named = *g_blow_motions;
+    bkhit_motion = ca.LL_MotionID(named.from_behind.c_str());
+    fvhit_motion = ca.LL_MotionID(named.from_front.c_str());
+    rthit_motion = ca.LL_MotionID(named.to_right.c_str());
+    lthit_motion = ca.LL_MotionID(named.to_left.c_str());
 
-    bkhit_motion = ca.LL_MotionID("hitback17"); // hitback2.skl
-    fvhit_motion = ca.LL_MotionID("hitfront17");
-    rthit_motion = ca.LL_MotionID("hitf_right17"); // hitright
-    lthit_motion = ca.LL_MotionID("hitf_left17"); // hitleft
+    turn_right = ca.LL_MotionID(named.turn_right.c_str());
+    turn_left = ca.LL_MotionID(named.turn_left.c_str());
 
-    turn_right = ca.LL_MotionID("hit_right_shoulder17");
-    turn_left = ca.LL_MotionID("hit_left_shoulder17");
+    hit_downl = ca.LL_MotionID(named.legs_left.c_str());
+    hit_downr = ca.LL_MotionID(named.legs_right.c_str());
 
-    all_shift_down = ca.LL_MotionID("hitf_down17");
-    hit_downl = ca.LL_MotionID("hit_downl");
-    hit_downr = ca.LL_MotionID("hit_downr");
-
-    base_bone = smart_cast<IKinematics*>(&ca)->LL_BoneID("bip01_spine1"); // bip01_spine1
+    base_bone = smart_cast<IKinematics*>(&ca)->LL_BoneID(named.base_bone);
     for (u16 i = 0; num_anims > i; ++i)
         block_blends[i] = {};
 }
@@ -58,10 +71,10 @@ IC void play_cycle(IKinematicsAnimated* CA, const MotionID& m, u8 channel, Blend
     if (blend_block)
     {
         float blend_pecent = blend_block->timeCurrent / blend_block->timeTotal;
-        if (blend_pecent < g_params.block_blend)
+        if (blend_pecent < g_blow_motions->blocks_for)
             return;
-        if (blend_pecent < g_params.reduce_blend)
-            power *= g_params.reduce_power_factor;
+        if (blend_pecent < g_blow_motions->weaker_for)
+            power *= g_blow_motions->weaker;
     }
     blend_block = CA->PlayCycle(m, mixin, nullptr, nullptr, channel);
     if (blend_block)
@@ -98,7 +111,7 @@ void character_hit_animation_controller::PlayHitMotion(
     hit_point.x = 0;
 
     float rotational_ammount =
-        share * hit_point.magnitude() * g_params.power_factor * g_params.rotational_power_factor; //_abs(torqu.x)
+        share * hit_point.magnitude() * g_blow_motions->power * g_blow_motions->turn_power; //_abs(torqu.x)
 
     if (torqu.x < 0)
         play_cycle(CA, hit_downr, 3, block_blends[7], share);
@@ -115,10 +128,10 @@ void character_hit_animation_controller::PlayHitMotion(
     dr.x = 0;
     dr.normalize_safe();
 
-    dr.mul(g_params.power_factor);
-    if (dr.y > g_params.side_sensitivity_threshold)
+    dr.mul(g_blow_motions->power);
+    if (dr.y > g_blow_motions->aside_from)
         play_cycle(CA, rthit_motion, 2, block_blends[0], share * _abs(dr.y));
-    else if (dr.y < -g_params.side_sensitivity_threshold)
+    else if (dr.y < -g_blow_motions->aside_from)
         play_cycle(CA, lthit_motion, 2, block_blends[1], share * _abs(dr.y));
 
     if (dr.z < 0.f)
@@ -126,7 +139,7 @@ void character_hit_animation_controller::PlayHitMotion(
     else
         play_cycle(CA, bkhit_motion, 2, block_blends[3], share * _abs(dr.z));
 
-    CA->LL_SetChannelFactor(2, g_params.anim_channel_factor);
+    CA->LL_SetChannelFactor(2, g_blow_motions->channel_factor);
 }
 
 bool character_hit_animation_controller::IsEffected(u16 bi, IKinematics& ca) const

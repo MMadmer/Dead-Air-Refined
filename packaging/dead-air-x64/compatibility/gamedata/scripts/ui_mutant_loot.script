@@ -1,7 +1,10 @@
 -- The carcass of a mutant: the parts it gives, one cut at a time or all at once.
 -- Dead Air's window (Alundaio, ponney68; Open S.T.A.L.K.E.R. Mod License 1.0) redrawn for Dead Air:
--- Refined on the shapes of ui_theme.xml (ui_mutant_loot.xml). One script for both script layers: a
--- harvest animation of the installed scripts is used where there is one.
+-- Refined on the shapes of ui_theme.xml (ui_mutant_loot.xml). One script for both script layers.
+--
+-- A carcass is opened first, and that once: enhanced_animations puts its scene before the first window, and every later
+-- window comes up at once (is_opened). Parts are cut out with the same scene, and they are the player's at its end: cut
+-- short, it leaves them on the carcass.
 --
 -- What it keeps of the game's rules: itms_manager rolls the loot once per carcass (it decides, as
 -- before, whether a knife and a fresh carcass are there at all), every cut wears the knife, a cut
@@ -16,27 +19,26 @@
 -- a mutant without a picture has a lower window. The layout holds a window for each of these. A mod's
 -- layout without the cell of a part (loot:cell) is filled with rows of words and a preview, as it was.
 
--- The pictures of the PDA encyclopedia, by species (393 x 200 each).
-local pictures = {
-	snork       = {file = "ui\\ui_actor_monsters_pda", x = 393, y = 0},
-	dog         = {file = "ui\\ui_actor_monsters_pda", x = 0, y = 800},
-	pseudodog   = {file = "ui\\ui_actor_monsters_pda", x = 393, y = 200},
-	psy_dog     = {file = "ui\\ui_actor_monsters_pda", x = 393, y = 200},
-	poltergeist = {file = "ui\\ui_actor_monsters_pda", x = 0, y = 400},
-	bloodsucker = {file = "ui\\ui_actor_monsters_pda", x = 393, y = 400},
-	controller  = {file = "ui\\ui_actor_monsters_pda", x = 393, y = 800},
-	chimera     = {file = "ui\\ui_actor_monsters_pda", x = 0, y = 600},
-	tushkano    = {file = "ui\\ui_actor_monsters_pda", x = 0, y = 0},
-	rat         = {file = "ui\\ui_actor_monsters_pda", x = 0, y = 0},
-	flesh       = {file = "ui\\ui_actor_monsters_pda", x = 393, y = 600},
-	burer       = {file = "ui\\ui_actor_monsters_pda_1", x = 0, y = 0},
-	boar        = {file = "ui\\ui_actor_monsters_pda_1", x = 393, y = 0},
-	giant       = {file = "ui\\ui_actor_monsters_pda_1", x = 0, y = 200},
-	cat         = {file = "ui\\ui_actor_monsters_pda_2", x = 0, y = 0},
-	fracture    = {file = "ui\\ui_actor_monsters_pda_2", x = 393, y = 200},
-	bird        = {file = "ui\\ui_actor_monsters_pda_2", x = 393, y = 0},
-	zombie      = {file = "ui\\ui_actor_monsters_pda_2", x = 0, y = 200},
-}
+local LIST_FONT = system_ini():r_string("engine_window_lists", "font")
+local NAME_SIZE = system_ini():r_float("engine_window_lists", "name_size")
+local DETAIL_SIZE = system_ini():r_float("engine_window_lists", "detail_size")
+local DETAIL_GAP = system_ini():r_float("engine_window_lists", "detail_gap")
+local ICON_SHEET = system_ini():r_string("engine_icon_sheets", "things")
+local SHEET_CELL = system_ini():r_vector("engine_icon_sheets", "cell")
+local NOTHING_SAID = system_ini():r_float("engine_carcass_window", "nothing_said")
+local CUT_SOUND = system_ini():r_string("engine_carcass_window", "cut_sound")
+local PICTURE_WIDTH = system_ini():r_float("engine_mutant_pictures", "width")
+local PICTURE_HEIGHT = system_ini():r_float("engine_mutant_pictures", "height")
+
+-- The pictures of the PDA encyclopedia, by species.
+local pictures = {}
+for i = 0, system_ini():line_count("engine_mutant_picture_places") - 1 do
+	local _, species, place = system_ini():r_line("engine_mutant_picture_places", i, "", "")
+	local file, x, y = string.match(place, "^([^,%s]+)%s*,%s*(%d+)%s*,%s*(%d+)$")
+	if file then
+		pictures[species] = { file = file, x = tonumber(x), y = tonumber(y) }
+	end
+end
 
 -- The same for other windows: { file, x, y } or nil.
 function picture_of(species)
@@ -48,14 +50,74 @@ local function x_scale()
 	return (utils and utils.is_widescreen and utils.is_widescreen()) and 0.75 or 1
 end
 
--- The cut is the effect and the sound of the game; an animation of the harvest has been played before the window opened.
-local function play_cut()
-	knife_manager.degradate()
-	if not actor_effects then
+local function save_loot(obj, loot)
+	utils.save_var(obj, "loot", loot)
+	utils.se_obj_save_var(obj:id(), obj:name(), "se_loot", loot)
+end
+
+-- Its parts are known: they were rolled when it was opened.
+function is_opened(obj)
+	local id, name = obj:id(), obj:name()
+	return utils.load_var(obj, "loot", nil) ~= nil or utils.se_obj_load_var(id, name, "se_loot") ~= nil
+		or utils.se_obj_load_var(id, name, "loot_generated") == "true"
+end
+
+-- Parts of the carcass, { section = count }, become the player's.
+local function give_parts(obj, loot, parts)
+	for sec, count in pairs(parts) do
+		for i = 1, count do
+			alife():create(sec, db.actor:position(), 0, 0, 0)
+			xr_statistic.inc_counter("field_dressings")
+		end
+		loot[sec].count = loot[sec].count - count
+		if loot[sec].count <= 0 then
+			loot[sec] = nil
+		end
+	end
+	save_loot(obj, loot)
+	if not next(loot) then
+		utils.se_obj_save_var(obj:id(), obj:name(), "looted", "true")
+	end
+end
+
+-- What a cut costs the knife, once for every part: the game wears the one it finds in the hand, and the hand is empty by the
+-- end of the scene. So it is asked beforehand and charged when the cut is done.
+local function wear_of_a_cut(parts)
+	local knife = db.actor:active_item()
+	if not knife then
+		return function() end
+	end
+	local id, whole = knife:id(), knife:condition()
+	for _, count in pairs(parts) do
+		for i = 1, count do knife_manager.degradate() end
+	end
+	local worn = knife:condition()
+	knife:set_condition(whole)
+	return function()
+		local cut_with = level.object_by_id(id)
+		if cut_with then cut_with:set_condition(worn) end
+	end
+end
+
+-- The scene of the skinning, and the parts at its end; without the scene the cut is the effect and the sound of the game.
+local done_sound = system_ini():r_string("engine_skinning", "done_sound")
+local function cut(obj, loot, parts)
+	local wear = wear_of_a_cut(parts)
+	local played = enhanced_animations and enhanced_animations.skin and enhanced_animations.skin(obj, function()
+		wear()
+		give_parts(obj, loot, parts)
+		sound_object(done_sound):play(db.actor, 0, sound_object.s2d)
+	end)
+	if played then
 		return
 	end
-	actor_effects.use_item(db.actor:has_info("perk_butcher") and "mutant_looting_fast" or "mutant_looting")
-	xr_sound.set_sound_play(db.actor:id(), "inv_mutant_loot_animal")
+
+	wear()
+	give_parts(obj, loot, parts)
+	if actor_effects then
+		actor_effects.use_item(db.actor:has_info("perk_butcher") and "mutant_looting_fast" or "mutant_looting")
+		xr_sound.set_sound_play(db.actor:id(), CUT_SOUND)
+	end
 end
 
 -------------------------------------------------------------------------------------------------
@@ -63,7 +125,7 @@ class "loot_item" (CUIListBoxItem)
 
 function loot_item:__init(height) super(height)
 	self.fn = self:GetTextItem()
-	self.fn:SetFont(GetFontOfSize("letterica18", 14.93))
+	self.fn:SetFont(GetFontOfSize(LIST_FONT, NAME_SIZE))
 	self.fn:SetEllipsis(true)
 end
 
@@ -175,13 +237,13 @@ function loot_ui:SetMutantImage()
 		self.image:Show(false)
 		return
 	end
-	local high = 200
+	local high = PICTURE_HEIGHT
 	if self.cells then
-		high = math.min(high, 393 * self.image:GetHeight() * x_scale() / self.image:GetWidth())
+		high = math.min(high, PICTURE_WIDTH * self.image:GetHeight() * x_scale() / self.image:GetWidth())
 	end
-	local top = picture.y + (200 - high) / 2
+	local top = picture.y + (PICTURE_HEIGHT - high) / 2
 	self.image:InitTexture(picture.file)
-	self.image:SetTextureRect(Frect():set(picture.x, top, picture.x + 393, top + high))
+	self.image:SetTextureRect(Frect():set(picture.x, top, picture.x + PICTURE_WIDTH, top + high))
 end
 
 function loot_ui:InitCallBacks()
@@ -192,11 +254,6 @@ function loot_ui:InitCallBacks()
 	self:AddCallback("button_cancel", ui_events.BUTTON_CLICKED, self.OnButton_cancel, self)
 	self:AddCallback("list_window", ui_events.LIST_ITEM_CLICKED, self.OnListItemClicked, self)
 	self:AddCallback("list_window", ui_events.WINDOW_LBUTTON_DB_CLICK, self.OnListItemDbClicked, self)
-end
-
-function loot_ui:SaveLoot()
-	utils.save_var(self.obj, "loot", self.loot)
-	utils.se_obj_save_var(self.id, self.obj:name(), "se_loot", self.loot)
 end
 
 -- What the carcass gives: rolled once, found again at every visit.
@@ -215,7 +272,7 @@ function loot_ui:RollLoot()
 			itms_manager.loot_mutant(self.obj, self.clsid, self.loot)
 			utils.se_obj_save_var(id, name, "loot_generated", "true")
 		end
-		self:SaveLoot()
+		save_loot(self.obj, self.loot)
 	elseif not utils.se_obj_load_var(id, name, "se_loot") then
 		-- The persistent list was lost while the object's own copy survived.
 		utils.se_obj_save_var(id, name, "se_loot", self.loot)
@@ -242,7 +299,7 @@ function loot_ui:FillList()
 		self:SetPadEntry(self.list_box:GetItemByIndex(0))
 		self:ShowPreview()
 	else
-		SetHudMsg(game.translate_string("st_nothing_useful"), 4)
+		SetHudMsg(game.translate_string("st_nothing_useful"), NOTHING_SAID)
 		utils.se_obj_save_var(self.id, self.obj:name(), "looted", "true")
 	end
 end
@@ -259,16 +316,16 @@ function loot_ui:AddItemToList(sec, count)
 	item.fn:SetWndSize(self.name_size)
 	item.fn:SetText(game.translate_string(ini:r_string_ex(sec, "inv_name") or sec))
 	item.count = item:AddTextField("x" .. count, self.count_size.x)
-	item.count:SetFont(GetFontOfSize("letterica18", 14.22))
-	item.count:SetWndPos(vector2():set(self.name_size.x + 4, 0))
+	item.count:SetFont(GetFontOfSize(LIST_FONT, DETAIL_SIZE))
+	item.count:SetWndPos(vector2():set(self.name_size.x + DETAIL_GAP, 0))
 	item.count:SetWndSize(self.count_size)
 
 	item.sec = sec
 	item.name = game.translate_string(ini:r_string_ex(sec, "inv_name") or sec)
-	item.texture = ini:r_string_ex(sec, "icons_texture") or "ui\\ui_icon_equipment"
+	item.texture = ini:r_string_ex(sec, "icons_texture") or ICON_SHEET
 	local gx, gy = ini:r_float_ex(sec, "inv_grid_x") or 0, ini:r_float_ex(sec, "inv_grid_y") or 0
 	local gw, gh = ini:r_float_ex(sec, "inv_grid_width") or 1, ini:r_float_ex(sec, "inv_grid_height") or 1
-	item.rect = {x1 = gx * 50, y1 = gy * 50, x2 = (gx + gw) * 50, y2 = (gy + gh) * 50}
+	item.rect = {x1 = gx * SHEET_CELL.x, y1 = gy * SHEET_CELL.y, x2 = (gx + gw) * SHEET_CELL.x, y2 = (gy + gh) * SHEET_CELL.y}
 	item.grid = {w = gw, h = gh}
 	-- the mark of a part chosen for the next cut
 	item.mark = self.xml:InitStatic("loot:file_item:mark", item)
@@ -367,60 +424,32 @@ function loot_ui:OnButton_ok()
 	end
 
 	-- every marked part, whole, in one cut
-	play_cut()
+	local parts = {}
 	for _, item in ipairs(marked) do
-		local entry = self.loot[item.sec]
-		for i = 1, entry and entry.count or 0 do
-			alife():create(item.sec, db.actor:position(), 0, 0, 0)
-		end
-		self.loot[item.sec] = nil
+		parts[item.sec] = self.loot[item.sec].count
 	end
-	self:SaveLoot()
-	if not next(self.loot) then
-		utils.se_obj_save_var(self.id, self.obj:name(), "looted", "true")
-	end
-	xr_statistic.inc_counter("field_dressings")
+	self:CutOut(parts)
+end
+
+function loot_ui:CutOut(parts)
+	local obj, loot = self.obj, self.loot
 	self:HideDialog()
+	cut(obj, loot, parts)
 end
 
 function loot_ui:CutOne()
 	local item = self.list_box:GetSelectedItem()
-	if not item then
-		return
+	if item then
+		self:CutOut({ [item.sec] = 1 })
 	end
-
-	play_cut()
-	alife():create(item.sec, db.actor:position(), 0, 0, 0)
-	local entry = self.loot[item.sec]
-	entry.count = entry.count - 1
-	if entry.count <= 0 then
-		self.loot[item.sec] = nil
-	end
-	self:SaveLoot()
-	-- the last part cut one at a time leaves the body as dressed as cutting them all does
-	if not next(self.loot) then
-		utils.se_obj_save_var(self.id, self.obj:name(), "looted", "true")
-	end
-	xr_statistic.inc_counter("field_dressings")
-	self:HideDialog()
 end
 
 function loot_ui:OnButton_ok_all()
-	if not self.loot then
-		return
+	local parts = {}
+	for _, sec in ipairs(self.sections) do
+		parts[sec] = self.loot[sec].count
 	end
-
-	play_cut()
-	for sec, t in pairs(self.loot) do
-		for i = 1, t.count or 0 do
-			alife():create(sec, db.actor:position(), 0, 0, 0)
-		end
-	end
-	self.loot = {}
-	self:SaveLoot()
-	utils.se_obj_save_var(self.id, self.obj:name(), "looted", "true")
-	xr_statistic.inc_counter("field_dressings")
-	self:HideDialog()
+	self:CutOut(parts)
 end
 
 function loot_ui:OnButton_cancel()
@@ -443,7 +472,7 @@ function loot_ui:OnKeyboard(dik, keyboard_action)
 	return false
 end
 
--- The window itself, without the harvest scene enhanced_animations puts in front of loot_ui.
+-- The window itself, without the scene enhanced_animations puts before the first one of a carcass.
 local window = loot_ui
 
 -- dar_ui_open mutant: the carcass by its id, straight to the window.

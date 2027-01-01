@@ -1,0 +1,37 @@
+; The windows of the engine's own tools: the profiler, the effects that play, the tuning. Colours are red, green, blue,
+; opacity.
+
+[engine_profiler]
+window = 1100, 640            ; pixels, when it is opened for the first time
+frames_shown = 600            ; the newest frames that stand in the row
+frames_saved = 60             ; frames round the shown one that are written down
+refreshed_every = 15          ; frames, while the recording runs
+slow = 33                     ; milliseconds, the first value of "Stop at a Frame Above"
+frames_height = 72            ; pixels of the row of the frames
+highest = 50                  ; milliseconds of a frame that takes that whole height
+lowest_bar = 0.02             ; of that height, for the shortest frame
+late_from = 16.7              ; milliseconds: a longer frame has late_colour
+long_from = 33.4              ; milliseconds: a longer frame has long_colour
+lines = 16.7, 33.3            ; milliseconds the two lines across the row stand at
+good_colour = 110, 170, 110, 255
+late_colour = 210, 170, 80, 255
+long_colour = 220, 90, 70, 255
+line_colour = 255, 255, 255, 50
+frame_colour = 255, 255, 255, 90 ; the line between two frames over the threads
+names = 12                    ; letters' heights, the width of the column of the threads' names
+
+[engine_effects_tool]
+window = 900, 640             ; pixels, when it is opened for the first time
+ahead = 3                     ; metres before the camera an effect is played at
+fastest = 2                   ; times the usual pace, the end of the slider
+list_share = 0.4              ; of the window for the list, while one effect is looked at
+chosen_colour = 255, 210, 90, 255 ; the bounds of the chosen instance
+resting_colour = 130, 130, 130, 160 ; of one at rest
+other_colour = 230, 230, 230, 190 ; of every other
+
+[engine_tuning_tool]
+window = 760, 560             ; pixels, when it is opened for the first time
+sections_shown = 500          ; the most the list of the sections shows
+slider_reach = 1000           ; the widest range that has a slider; a wider one is dragged through
+drag_share = 0.01             ; of a number, for every pixel it is dragged by
+sections_width = 16           ; letters' heights, the width of that list

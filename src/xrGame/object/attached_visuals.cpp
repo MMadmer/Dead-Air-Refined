@@ -27,6 +27,7 @@ AttachedVisuals::~AttachedVisuals()
 u32 AttachedVisuals::Hang(const shared_str& owner, const Look& look)
 {
     DeleteGone();
+    const size_t most = g_hung_models->most;
     if (m_hung.size() >= most || m_hung.size() + m_gone.size() >= 2 * most)
         return 0;
     IRenderVisual* const visual = GEnv.Render->model_Create(look.visual.c_str());

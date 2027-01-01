@@ -1,0 +1,19 @@
+; The motions a struck man plays over his own: a shoulder thrown back, the spine bent the way the blow went.
+
+[engine_blow_motions]
+from_behind = hitback17       ; thrown forward
+from_front = hitfront17       ; thrown back
+to_right = hitf_right17       ; aside
+to_left = hitf_left17         ; the same
+turn_right = hit_right_shoulder17 ; the body turns about the blow
+turn_left = hit_left_shoulder17 ; the same
+legs_right = hit_downr        ; what the legs make of the same turn
+legs_left = hit_downl         ; the same
+base_bone = bip01_spine1      ; above it the trunk feels a blow, under it only the legs do
+power = 2                     ; of a push, times the strength of the blow
+turn_power = 3                ; of a turn, times that
+aside_from = 0.2              ; the share of a push that goes aside, times `power`, from which the motion aside plays
+channel_factor = 3            ; of these motions in their channel
+blocks_for = 0.5              ; of a motion's length in which the same one does not begin again
+weaker_for = 0.8              ; of its length in which the next one is weaker
+weaker = 0.5                  ; than it would be

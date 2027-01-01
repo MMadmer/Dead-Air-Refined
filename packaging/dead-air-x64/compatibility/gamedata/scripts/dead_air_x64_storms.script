@@ -1,0 +1,147 @@
+-- Copyright (c) 2026 Grizzly
+-- Released under the MIT licence, see License.txt
+--
+-- The sky and the pace of a surge and of a psi storm (docs/dead-air/WEATHER.md, "The surge and the psi storm").
+--
+-- Where a storm stands is told by its manager: the hour it began at (inited_time). The effect of the sky is laid by that
+-- hour, whether the storm has just begun, was late or goes on in a loaded game. The pace it asks of the clock is held over
+-- the usual one (level.hold_time_factor) and let go with it.
+--
+-- The managers stay those of the game or of a module: only the methods each of them has are passed through here.
+
+local STORMS = {
+	{ name = "surge", effect = "fx_blowout", script = "surge_manager", manager = "get_surge_manager",
+		class = "CSurgeManager", state = "SurgeManager", skip = "skip_surge", finish = "end_surge" },
+	{ name = "psi_storm", effect = "fx_psi_storm", script = "psi_storm_manager", manager = "get_psi_storm_manager",
+		class = "CPsiStormManager", state = "PsiStormManager", skip = "skip_psi_storm", finish = "finish" },
+}
+
+-- Seconds of the game a storm has just begun for: its effect goes over from the weather of now by itself.
+local JUST_BEGUN = 60
+
+-- The storm whose effect of the sky this is, by day or by night.
+local function storm_of(effect)
+	for _, storm in ipairs(STORMS) do
+		if effect == storm.effect .. "_day" or effect == storm.effect .. "_night" then
+			return storm
+		end
+	end
+end
+
+-- How long a storm goes on, in seconds of the game. Nil while it does not.
+local function age_of(storm)
+	local script = _G[storm.script]
+	local manager = script and script[storm.manager] and script[storm.manager]()
+	if manager and manager.started and manager.inited_time then
+		return game.get_game_time():diffSec(manager.inited_time)
+	end
+end
+
+-- By the light of the sky, with the hours at which the managers ask the clock.
+local function is_day()
+	local hour = math.floor(level.sky_hours())
+	return hour >= 5 and hour <= 20
+end
+
+-- The engine refuses an effect while another one plays, and the surge (or the psi storm, or an effect of the story) would
+-- run under a clear sky: the one that plays ends here.
+local native_set_weather_fx = level.set_weather_fx
+function _G.level.set_weather_fx(name)
+	local storm = storm_of(name)
+	local age = storm and age_of(storm)
+	if age then
+		name = storm.effect .. (is_day() and "_day" or "_night")
+	end
+	if level.is_wfx_playing() then
+		-- A storm of a loaded game keeps the sky it was saved with.
+		local playing = level.get_weather()
+		if age and storm_of(playing) == storm then
+			name = playing
+		end
+		level.stop_weather_fx()
+	end
+
+	local begun = native_set_weather_fx(name)
+	if not (begun and age and age > JUST_BEGUN) then
+		return begun
+	end
+	local left = level.get_wfx_time() - age
+	level.stop_weather_fx()
+	return left > 0 and level.start_weather_fx_from_time(name, left)
+end
+
+-- A class has no answer but an error for a method it lacks.
+local function method_of(class, name)
+	local known, method = pcall(function() return class[name] end)
+	return known and type(method) == "function" and method or nil
+end
+
+-- What a manager sets while this method runs is the pace of its storm, for as long as the storm goes on.
+local function with_pace(storm, method)
+	return function(self, ...)
+		level.hold_time_factor(storm.name, level.get_time_factor())
+		local answer = method(self, ...)
+		if not self.started then
+			level.release_time_factor(storm.name)
+		end
+		return answer
+	end
+end
+
+-- After a leap of the time a manager ends the effect of its storm if the weather manager knows of one. That one knows only
+-- of the effect a loaded game has yet to resume: the engine says what plays.
+local function with_sky(storm, method)
+	return function(self, ...)
+		local weather = level_weathers.get_weather_manager()
+		local to_resume = weather.weather_fx
+		if not to_resume and level.is_wfx_playing() and storm_of(level.get_weather()) == storm then
+			weather.weather_fx = level.get_weather()
+		end
+		local answer = method(self, ...)
+		weather.weather_fx = to_resume
+		return answer
+	end
+end
+
+local function install(storm)
+	local script = _G[storm.script]
+	local class = script and script[storm.class]
+	local start = class and method_of(class, "start")
+	local skip = class and method_of(class, storm.skip)
+	local finish = class and method_of(class, storm.finish)
+	if not (start and skip and finish) then
+		printf("! dead_air_x64_storms: %s has ways of its own, its pace and its sky are left to it", storm.script)
+		return
+	end
+	if storm.installed == class then
+		return
+	end
+	storm.installed = class
+	-- (The life takes these for the functions they stand over: [life] of dead_air_x64_life_decisions.ltx.)
+	class.start = with_pace(storm, start)
+	class[storm.skip] = with_pace(storm, skip)
+	class[storm.finish] = with_pace(storm, with_sky(storm, finish))
+	-- The pace to come back to is the clock's own. The saves keep it here as they did.
+	class.game_time_factor = property(function() return level.usual_time_factor() end, function() end)
+
+	local save_state, load_state = script.save_state, script.load_state
+	script.save_state = function(m_data)
+		save_state(m_data)
+		if m_data[storm.state] and script[storm.manager]().started then
+			m_data[storm.state].held_time_factor = level.get_time_factor()
+		end
+	end
+	script.load_state = function(m_data)
+		local pace = m_data[storm.state] and m_data[storm.state].held_time_factor
+		load_state(m_data)
+		if pace and script[storm.manager]().started then
+			level.hold_time_factor(storm.name, pace)
+		end
+	end
+end
+
+function on_game_start()
+	for _, storm in ipairs(STORMS) do
+		install(storm)
+	end
+end

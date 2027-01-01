@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "stdafx.h"
 #include "da_far_lights.h"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
@@ -14,8 +15,17 @@ struct FarLights
     ref_shader shader;
 } far_lights;
 
-constexpr float least_radius = 1.75f; // pixels of the scene: a smaller point would come and go from frame to frame
-constexpr float before_it = 0.5f;     // metres: the point stands before the one who carries it
+struct FarLightPoint
+{
+    float least_radius, before;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(least_radius, "least_radius", 0.01f);
+        in(before, "before", 0.f);
+    }
+};
+const Tuning::Table<FarLightPoint> g_far_light_point{"engine_far_lights"};
 } // namespace
 
 void da_far_lights_level_load()
@@ -43,10 +53,10 @@ void da_far_lights_draw(CBackend& cmd)
         if (across.square_magnitude() <= 0.f)
         {
             const Fvector to_eye = Fvector().sub(eye, place);
-            const float distance = to_eye.magnitude(), radius = std::max(light.radius, distance * pixel_at_one * least_radius);
+            const float distance = to_eye.magnitude(), radius = std::max(light.radius, distance * pixel_at_one * g_far_light_point->least_radius);
             bright = light.radius / radius;
-            if (distance > before_it)
-                place.mad(to_eye, before_it / distance);
+            if (distance > g_far_light_point->before)
+                place.mad(to_eye, g_far_light_point->before / distance);
             across.mul(Device.vCameraRight, radius);
             along.mul(Device.vCameraTop, radius);
         }

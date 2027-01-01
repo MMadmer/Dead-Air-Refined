@@ -41,13 +41,15 @@
 #include "creature/stalker_animation_pair.h"
 #include "base/stalker_decision_space.h"
 #include "base/inventory_space.h"
+#include "creature/smart_cover_data.h"
 
 namespace smart_cover
 {
 shared_str transform_vertex(shared_str const& vertex_id, bool const& in);
 } // namespace smart_cover
 
-stalker_movement_manager_smart_cover::stalker_movement_manager_smart_cover(CAI_Stalker* object) : inherited(object)
+stalker_movement_manager_smart_cover::stalker_movement_manager_smart_cover(CAI_Stalker* object)
+    : inherited(object), m_apply_loophole_direction_distance(g_smart_cover->faces_loophole_within)
 {
     m_target.construct(this);
     m_target_selector = xr_new<target_selector_type>();

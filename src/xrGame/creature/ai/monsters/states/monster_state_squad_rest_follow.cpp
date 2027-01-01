@@ -15,6 +15,22 @@
 #include "object/GameObject.h"
 #include "creature/movement_manager.h"
 #include "level/restricted_object.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct RestFollow
+{
+    Fvector2 stays_within;
+    Ivector2 lies;
+    void Read(const Tuning::Section& in)
+    {
+        in(stays_within, "stays_within", 0.f, 10000.f);
+        in(lies, "lies", 0, 10000000);
+    }
+};
+const Tuning::Table<RestFollow> g_rest_follow{"engine_monster_rest_follow"};
+} // namespace
 
 std::span<const StateNode> CStateMonsterSquadRestFollow::tree()
 {
@@ -36,7 +52,8 @@ void CStateMonsterSquadRestFollow::initialize()
 void CStateMonsterSquadRestFollow::reselect_state()
 {
     const SSquadCommand& command = monster_squad().get_squad(object)->GetCommand(object);
-    if (command.position.distance_to(object->Position()) < Random.randF(STOP_DISTANCE, STAY_DISTANCE))
+    const Fvector2& stays_within = g_rest_follow->stays_within;
+    if (command.position.distance_to(object->Position()) < Random.randF(stays_within.x, stays_within.y))
     {
         select_state(eStateSquad_RestFollow_Idle);
     }
@@ -56,7 +73,7 @@ void CStateMonsterSquadRestFollow::setup_substates()
         data.action = ACT_REST;
         data.sound_type = MonsterSound::eMonsterSoundIdle;
         data.sound_delay = object->db().m_dwIdleSndDelay;
-        data.time_out = Random.randI(MIN_TIME_OUT, MAX_TIME_OUT);
+        data.time_out = Random.randI(g_rest_follow->lies.x, g_rest_follow->lies.y);
 
         state->configure(data);
 
@@ -82,7 +99,7 @@ void CStateMonsterSquadRestFollow::setup_substates()
         data.accelerated = true;
         data.braking = false;
         data.accel_type = eAT_Calm;
-        data.completion_dist = STOP_DISTANCE;
+        data.completion_dist = g_rest_follow->stays_within.x;
         data.action.sound_type = MonsterSound::eMonsterSoundIdle;
         data.action.sound_delay = object->db().m_dwIdleSndDelay;
         data.time_to_rebuild = u32(-1);

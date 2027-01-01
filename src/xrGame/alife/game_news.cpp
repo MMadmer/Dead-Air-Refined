@@ -29,7 +29,7 @@ void GAME_NEWS_DATA::load(IReader& stream)
 
 void NewsLog::Add(GAME_NEWS_DATA news)
 {
-    if (m_news.size() >= Kept + Spare)
+    if (m_news.size() >= size_t(g_news_log->kept) + g_news_log->spare)
         Trim();
     m_news.push_back(std::move(news));
 }
@@ -42,9 +42,9 @@ void NewsLog::Clear()
 
 size_t NewsLog::Trim()
 {
-    if (m_news.size() <= Kept)
+    if (m_news.size() <= g_news_log->kept)
         return 0;
-    const size_t forgotten = m_news.size() - Kept;
+    const size_t forgotten = m_news.size() - g_news_log->kept;
     m_news.erase(m_news.begin(), m_news.begin() + forgotten);
     m_first += u32(forgotten);
     return forgotten;

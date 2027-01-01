@@ -79,7 +79,7 @@ void player_hud_motion_container::load(IKinematicsAnimated* model, const shared_
             }
 
             // and load all motions for it
-            for (u32 i = 0; i <= 8; ++i)
+            for (u32 i = 0; i <= g_hands_data->motion_variants; ++i)
             {
                 string512 buff;
                 if (i == 0)
@@ -408,9 +408,20 @@ Fmatrix hud_item_measures::load_monolithic(const shared_str& sect_name, IKinemat
     return attach_offset;
 }
 
+hud_item_measures::inertion_params hud_item_measures::inertion_params::usual()
+{
+    inertion_params params;
+    params.m_pitch_offset_d = g_hands_follow_usual->pitch_offset_forward;
+    params.m_origin_offset = g_hands_follow_usual->inertion_origin_offset;
+    params.m_origin_offset_aim = g_hands_follow_usual->inertion_origin_aim_offset;
+    params.m_tendto_speed = g_hands_follow_usual->inertion_tendto_speed;
+    params.m_tendto_speed_aim = g_hands_follow_usual->inertion_tendto_aim_speed;
+    return params;
+}
+
 void hud_item_measures::load_inertion_params(const shared_str& sect_name)
 {
-    m_inertion_params = {};
+    m_inertion_params = inertion_params::usual();
     const auto read = [&](pcstr key, float& value) { value = READ_IF_EXISTS(pSettings, r_float, sect_name, key, value); };
     read("pitch_offset_right", m_inertion_params.m_pitch_offset_r);
     read("pitch_offset_up", m_inertion_params.m_pitch_offset_n);
@@ -582,11 +593,11 @@ u32 attachable_hud_item::anim_play(
 
         MotionID M2 = ka->ID_Cycle_Safe(item_anm_name);
         if (!M2.valid())
-            M2 = ka->ID_Cycle_Safe("idle");
+            M2 = ka->ID_Cycle_Safe(g_hands_data->item_motion.c_str());
         else if (bDebug)
             Msg("playing item animation [%s]", item_anm_name.c_str());
 
-        R_ASSERT3(M2.valid(), "model has no motion [idle] ", m_visual_name.c_str());
+        R_ASSERT4(M2.valid(), "model has no such motion", m_visual_name.c_str(), g_hands_data->item_motion.c_str());
 
         if (!m_monolithic && !m_still_root)
             m_still_root = m_model->AddLayer({.bone = m_model->LL_GetBoneRoot(), .kind = poses::LayerKind::ModelPlace});
@@ -595,7 +606,7 @@ u32 attachable_hud_item::anim_play(
         IKinematicsAnimated* const hands = m_monolithic ? ka : m_parent->hands_model();
         const bool carried = bMixIn && hands && hud_cycle_carried(*hands, M.mid, takeover);
         const float start = own_cycle_start(*ka, M2, carried);
-        const float within = carried ? hud_carry_time : -1.f;
+        const float within = carried ? g_hands_data->carry_time : -1.f;
         const u16 pc = ka->partitions().count();
         for (u16 pid = 0; pid < pc; ++pid)
         {
@@ -699,8 +710,8 @@ void player_hud::load(const shared_str& player_hud_sect)
     m_pose_due = true;
     if (!reloaded && m_hands)
     {
-        m_hands.model()->PlayCycle("hand_idle_doun");
-        m_hands.left_motions()->PlayCycle("hand_idle_doun");
+        m_hands.model()->PlayCycle(g_hands_data->first_motion.c_str());
+        m_hands.left_motions()->PlayCycle(g_hands_data->first_motion.c_str());
     }
     if (m_attached_items[1])
         m_attached_items[1]->m_parent_hud_item->on_a_hud_attach();
@@ -825,11 +836,11 @@ u32 player_hud::motion_length(const shared_str& anim_name, const shared_str& hud
     const float speed = CalcMotionSpeed(anim_name, 1.0f);
     attachable_hud_item* pi = create_hud_item(hud_name);
     if (!pi)
-        return 100; // ms, the same answer a missing motion gets
+        return g_hands_data->missing_motion;
     const player_hud_motion* pm = pi->m_hand_motions.find_motion(anim_name);
 
     if (!pm)
-        return 100; // ms TEMPORARY
+        return g_hands_data->missing_motion;
     R_ASSERT2(pm,
         make_string("hudItem model [%s] has no motion with alias [%s]", hud_name.c_str(), anim_name.c_str()).c_str());
     IKinematicsAnimated* model = pi->m_monolithic ? smart_cast<IKinematicsAnimated*>(pi->m_model) : nullptr;
@@ -1169,7 +1180,7 @@ void player_hud::take_body_item(const shared_str& sect)
     if (!model)
         return;
     // It is held still, whatever its own motions do to its root.
-    if (const MotionID idle = model->ID_Cycle_Safe("idle"); idle.valid())
+    if (const MotionID idle = model->ID_Cycle_Safe(g_hands_data->item_motion.c_str()); idle.valid())
         model->PlayCycle(idle, FALSE);
     IKinematics* const bones = model->dcast_PKinematics();
     bones->AddLayer({.bone = bones->LL_GetBoneRoot(), .kind = poses::LayerKind::ModelPlace});
@@ -1310,7 +1321,7 @@ u32 player_hud::scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, floa
         if (m_scene_item_model)
             mid = m_scene_item_model->ID_Cycle_Safe(item_anim);
         if (m_scene_item_model && !mid.valid())
-            mid = m_scene_item_model->ID_Cycle_Safe("idle");
+            mid = m_scene_item_model->ID_Cycle_Safe(g_hands_data->item_motion.c_str());
 
         if (mid.valid())
         {
@@ -1499,7 +1510,7 @@ u32 player_hud::anim_play(u16 part, const MotionID& M, BOOL bMixIn, const CMotio
         const bool carried = bMixIn && hud_cycle_carried(*m_hands.model(), M, takeover);
         if (carried)
             m_cycle_start = m_hands.cycle_start(hand, M);
-        play_on_hands(hand, M, bMixIn, speed, m_cycle_start, carried ? hud_carry_time : -1.f);
+        play_on_hands(hand, M, bMixIn, speed, m_cycle_start, carried ? g_hands_data->carry_time : -1.f);
     }
     m_pose_due = true;
 
@@ -1517,7 +1528,7 @@ hud_offset player_hud::feel(const Fmatrix& view, const hud_body& body, float aim
 
     const attachable_hud_item* const main = m_attached_items[0];
     const hud_item_measures::inertion_params params = main ? main->m_measures.m_inertion_params :
-                                                             hud_item_measures::inertion_params{};
+                                                             hud_item_measures::inertion_params::usual();
     hud_follow follow{params.m_tendto_speed, params.m_origin_offset};
     if (main && main->m_parent_hud_item)
     {

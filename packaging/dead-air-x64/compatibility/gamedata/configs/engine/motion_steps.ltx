@@ -1,0 +1,119 @@
+; What the feet of a motion say of it: how fast the body has to go for them not to slide, and when each of them is on the
+; ground. The files tell none of that, so it is found out from the keys. Everything is told by the leg, for a rat and a giant
+; alike: a length is a share of the leg, a speed a share of the pace, at which bodies of any size go alike (3 metres a second
+; of a man).
+
+; How a motion is brought to the speed of its body: it goes faster and its steps get longer.
+[engine_motion_steps]
+least_rate = 0.85             ; of the speed the motion was made for
+most_rate = 1.2               ; the same
+least_stride = 0.6            ; of the length of its steps
+most_stride = 1.35            ; the same
+clip_goes_from = 0.3          ; metres a second: a slower motion is left as it is
+body_goes_from = 0.05         ; metres a second: a body that is slower stands, and its motion keeps the rate it has
+rate_follows = 25             ; of what is left, a second
+
+; Which motions go by themselves, which repeat and which are on their feet at all.
+[engine_motion_steps_clip]
+goes = 0.1                    ; of the leg, how far the root has to go for the motion to carry its body
+turns = 5                     ; degrees, or to turn
+feet_go = 0.06                ; of the leg, and every foot with it on the average: a body that only leans is not on its way
+even_least = 0.2              ; of its way ahead, squared, left at the end: with less it goes round and comes back
+closes_within = 0.01          ; of the leg, what a joint may be off at the end of a motion that repeats
+closes_steps = 6              ; or so many of its usual steps from key to key
+closes_joints = 10            ; one joint in so many may be farther off
+lies_floor = 0.2              ; of the leg, the lowest foot over the ground: who has it higher hangs, sits or lies
+lies_hips = 0.3               ; of the leg, the hips over the lowest foot: who has them lower does so too
+smoothed = 0.25               ; seconds to both sides over which the sway of the steps is taken out of the way
+
+; When a point of a sole rests on the ground.
+[engine_motion_steps_rest]
+floor_keys = 10               ; the floor is where the lowest key in so many ends
+comes_down = 0.045            ; of the leg over the floor, where a foot is put down
+lifts = 0.07                  ; the same, where it has left the ground
+touches = 0.05                ; the same: a part of the sole whose own floor is higher never touches the ground
+low_from = 0.2                ; how low a point has to be to be asked for the way: 1 on the floor, 0 where it has left it
+comes_share = 0.25            ; of the speed of the ground under it, the most a point slides that comes to rest
+comes_pace = 0.05             ; and of the pace, added to that
+leaves_share = 0.45           ; the same of one that rests and goes on resting
+leaves_pace = 0.08            ; the same
+agrees_share = 0.15           ; the same of one that agrees with a movement of the body that is tried
+agrees_pace = 0.05            ; the same
+ends_count = 0.5              ; what the first and the last moment of a contact count
+slips_way = 0.06              ; of the leg: a foot that is set down again nearer than this has only slipped
+slips_share = 0.3             ; of its longest step, the same in a motion that repeats
+slips_height = 0.1            ; of the leg: and was not lifted higher
+
+; How the movement of a body that goes evenly is found: most of what is low has to stand on the ground.
+[engine_motion_steps_way]
+guesses = 32                  ; moments of a motion, about, that are asked for a guess
+votes = 96                    ; moments, about, that vote on each
+points_apart = 0.1            ; of the leg, two points that tell a turn
+turns_most = 8                ; radians a second
+turn_counts = 0.9             ; what a guess with a turn counts against one without
+as_good = 0.9                 ; of the votes of the best one: among those the nearest to the mean is taken
+rounds = 8                    ; in which the guess is made exact
+turn_rounds = 5               ; of them with a turn, unless it is a sure one
+first_share = 0.25            ; of the speed of the body, what may be off in the first round
+first_pace = 0.1              ; and of the pace, added to that
+most_share = 0.4              ; the same in the others, at most
+most_pace = 0.1               ; the same
+scatter_pace = 0.02           ; of the pace, the least scatter of the feet that is counted with
+turn_doubts = 3               ; a turn is one from so many times what the scatter could feign
+turn_least = 3                ; degrees over the whole motion: less is none
+stands_pace = 0.03            ; of the pace: a slower body stands
+back_pace = 0.1               ; of the pace: a faster one is asked whether it could go the other way as well
+back_agrees = 0.8             ; of the votes for its way, the most the other way may have
+
+; The same moment by moment, of a body that sets off, stops or turns back.
+[engine_motion_steps_change]
+least_spans = 8               ; keys a motion has to have
+tried_from = 0.1              ; of the speed of the ground, the slip of an even movement from which this is tried too
+better_by = 0.67              ; of that slip, what this has to get it down to
+slips_most = 0.15             ; the slip this may have where the even movement was not to be believed
+aside_counts_less = 0.5       ; what a speed loses of its votes as far from that of the moment before as it may be
+votes_enough = 0.5            ; points on the floor
+gains_pace = 0.3              ; of the pace, what the speed may change by from key to key
+gains_spans = 6               ; and for so many keys at most while the feet tell nothing
+rounds = 2                    ; in which the speed of a moment is made exact
+spans_beside = 2              ; keys to both sides of it that are asked too
+share = 0.25                  ; of the speed of the body, what may be off
+pace = 0.08                   ; and of the pace, added to that
+turn_arm = 0.15               ; of the leg: points that lie closer together say little against the turn of the whole motion
+least_weight = 0.1            ; points on the floor, with less the speed stays as it was
+
+; Whether the feet can be believed: a motion whose feet cannot is played as it is.
+[engine_motion_steps_trust]
+ground_least = 0.1            ; of the pace, the least speed of the ground a slip is measured by
+stands = 0.1                  ; of the pace: a slower body stands
+rolls = 0.07                  ; of the pace, how a foot rolls and settles under a body that goes
+slips = 0.25                  ; of the speed of the ground, the most the feet may slip, or differ from one another
+flight = 0.35                 ; seconds of a man in the air: a longer flight is a jump
+flight_spans = 2              ; keys, the least of it
+each_stands = 0.3             ; of the motion, how long each foot of a body that flies or jumps stands to be heard at all
+in_air = 0.5                  ; of the motion, the most of it with no foot on the ground
+in_air_fast = 0.75            ; the same of a body faster than the pace
+weak_stands = 0.15            ; of the motion: a foot that stands for less is a weak one
+weak_of_two = 4               ; one weak foot in so many is allowed, of a body with two feet
+weak_of_more = 2              ; the same of one with more: many a beast was made with some that never come down
+least_spans = 4               ; keys
+
+; What the motion is: a walk that repeats, a turn on the spot, a start, a stop, a turn back or a stand.
+[engine_motion_steps_kinds]
+loop_goes = 0.1               ; of the pace: a motion that repeats and is as fast is a walk
+loop_goes_straight = 0.05     ; the same while it all but keeps its heading
+loop_straight = 15            ; degrees of that
+loop_turns = 5                ; degrees over the whole motion from which one that stays turns
+turns = 15                    ; degrees of a turn on the spot that does not repeat
+turns_way = 0.35              ; of the leg, how far it may go meanwhile
+turns_pace = 0.25             ; of the pace, how fast
+stays_pace = 0.05             ; of the pace: a body that is never faster stays
+stays_pace_near = 0.1         ; the same of one that comes nowhere
+stays_way = 0.15              ; of the leg, what is nowhere
+pivot_slow = 0.3              ; of the greatest speed, how slow it gets where it turns back
+pivot_fast = 0.5              ; of it, how fast it is before and after that
+pivot_looks = 0.3             ; seconds before and after it, by which it is seen to turn back
+end_share = 10                ; its beginning and its end are one part of so many
+end_spans = 2                 ; keys, at least
+end_slow = 0.25               ; of the greatest speed, at the end where it stands
+end_fast = 0.7                ; of it, at the one where it goes

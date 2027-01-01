@@ -8,10 +8,25 @@
 #include "xrNav/Avoidance.h"
 
 #include "xrCore/FixedVector.h"
+#include "xrCore/Tuning.h"
 
 #include <span>
 
 class CGameObject;
+
+struct PassingRules
+{
+    float far_smaller, at_goal;
+    u32 balls_most;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(far_smaller, "far_smaller", 1.f);
+        in(at_goal, "at_goal");
+        in(balls_most, "balls_most", 1);
+    }
+};
+inline const Tuning::Table<PassingRules> g_passing{"engine_passing"};
 
 class CRoadUser
 {

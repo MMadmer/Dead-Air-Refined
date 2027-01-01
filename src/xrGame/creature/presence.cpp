@@ -17,6 +17,7 @@
 #include "level/da_water_impact.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrCommon/xr_hash_map.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/da_snow_field.h"
 #include "Common/world/BodyFrame.h"
 #include "object/creature_drive.h"
@@ -35,29 +36,33 @@ namespace presence
 {
 namespace
 {
-// Metres from the eye: nobody looks at the feet of what is farther, and at the grass under it.
-constexpr float feet_reach = 96.f;
-constexpr float grass_reach = 30.f;
-// Metres a second: what goes faster was put there.
-constexpr float fastest_on_foot = 15.f;
-constexpr float fastest_vehicle = 60.f;
-// Seconds without a word of a body after which it is met anew, and after which it is forgotten.
-constexpr float silence = 0.5f;
-constexpr float oblivion = 5.f;
-// Of the smoothed velocities, a second: against the steps of the animation, and quick enough for the swing of a leg.
-constexpr float smoothing = 20.f;
+struct BodyAnswers
+{
+    float feet_reach, grass_reach, fastest_on_foot, fastest_vehicle, silence, oblivion, smoothing;
+    float strong_wind, chest, drag_of_man;
+    float sole_under_bone, deep_enough, shallowest, least_wake, under_sheet, big_splash;
 
-// Wind that pushes, metres a second, and the height it is taken at.
-constexpr float strong_wind = 4.f;
-constexpr float chest = 1.2f;
-// Half the density of air by the drag of a man who stands and by his front, kilograms a metre.
-constexpr float drag_of_man = 0.46f;
-
-// A leg in water. Its bone rides over the surface for the most of a stride through shin-deep water, so the depth is taken
-// from the sole; in ankle-deep water a leg moves a part of what it moves shin-deep. A slower foot stands on the bed.
-constexpr float sole_under_bone = 0.10f;
-constexpr float deep_enough = 0.30f;
-constexpr float least_wake = 0.15f;
+    void Read(const Tuning::Section& in)
+    {
+        in(feet_reach, "feet_reach");
+        in(grass_reach, "grass_reach");
+        in(fastest_on_foot, "fastest_on_foot");
+        in(fastest_vehicle, "fastest_vehicle");
+        in(silence, "silence");
+        in(oblivion, "oblivion");
+        in(smoothing, "smoothing");
+        in(strong_wind, "strong_wind");
+        in(chest, "chest");
+        in(drag_of_man, "drag_of_man");
+        in(sole_under_bone, "sole_under_bone");
+        in(deep_enough, "deep_enough", EPS_L);
+        in(shallowest, "shallowest");
+        in(least_wake, "least_wake");
+        in(under_sheet, "under_sheet");
+        in(big_splash, "big_splash");
+    }
+};
+const Tuning::Table<BodyAnswers> g_body_answers{"engine_presence"};
 
 struct Known
 {
@@ -152,12 +157,13 @@ void find_out(Presence& body, CPhysicsShellHolder& object)
 
     const float now = Device.fTimeGlobal;
     const float since = known.time < 0.f ? 0.f : now - known.time;
-    body.elapsed = since > silence ? 0.f : std::max(since, 0.f);
+    body.elapsed = since > g_body_answers->silence ? 0.f : std::max(since, 0.f);
     body.treads = !known.illusion && !off_ground(object);
     body.was = body.fresh() ? body.place : known.place;
-    const float fastest = body.kind == Presence::Kind::Vehicle ? fastest_vehicle : fastest_on_foot;
+    const float fastest =
+        body.kind == Presence::Kind::Vehicle ? g_body_answers->fastest_vehicle : g_body_answers->fastest_on_foot;
     body.velocity = velocity_of(body.was, body.place, body.elapsed, fastest);
-    const float share = body.fresh() ? 1.f : 1.f - std::exp(-body.elapsed * smoothing);
+    const float share = body.fresh() ? 1.f : 1.f - std::exp(-body.elapsed * g_body_answers->smoothing);
     smooth(known.way, body.velocity, share);
     body.way = known.way;
 
@@ -171,7 +177,7 @@ void find_out(Presence& body, CPhysicsShellHolder& object)
     if (!body.fresh() && body.water > 0.f && known.water <= 0.f)
         body.splash = std::max({known.falling, -body.velocity.y, 0.f});
 
-    if (known.feet_count && distance2 < _sqr(feet_reach))
+    if (known.feet_count && distance2 < _sqr(g_body_answers->feet_reach))
     {
         body.feet_count = known.feet_count;
         const bool followed = known.feet_seen && !body.fresh();
@@ -183,7 +189,7 @@ void find_out(Presence& body, CPhysicsShellHolder& object)
             foot.place = bone.c;
             foot.was = followed ? known.places[i] : foot.place;
             foot.sole = known.soles[i];
-            const Fvector velocity = velocity_of(foot.was, foot.place, body.elapsed, fastest_on_foot);
+            const Fvector velocity = velocity_of(foot.was, foot.place, body.elapsed, g_body_answers->fastest_on_foot);
             foot.speed = _sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
             smooth(known.ways[i], velocity, followed ? share : 1.f);
             foot.way = known.ways[i];
@@ -208,7 +214,7 @@ void press_grass(const Presence& body, CPhysicsShellHolder& object)
     if (off_ground(object))
         return;
     const bool player = body.kind == Presence::Kind::Player;
-    if (player || body.place.distance_to_sqr(Device.vCameraPosition) < _sqr(grass_reach))
+    if (player || body.place.distance_to_sqr(Device.vCameraPosition) < _sqr(g_body_answers->grass_reach))
         env::services().wind.Press(body.place, body.breadth, body.press, player);
 }
 
@@ -221,7 +227,7 @@ void push_by_wind(const Presence& body, CPhysicsShellHolder& object)
     CPHMovementControl* const character = character_of(object);
     if (!character)
         return;
-    if (const Fvector force = drag(air.WindAt(body.place, chest)); force.square_magnitude() > 0.f)
+    if (const Fvector force = drag(air.WindAt(body.place, g_body_answers->chest)); force.square_magnitude() > 0.f)
         character->ApplySteadyForce(force);
 }
 
@@ -239,7 +245,7 @@ void stir_water(const Presence& body, CPhysicsShellHolder& /*object*/)
             (body.splash - cfg.entry_speed_min) / std::max(cfg.entry_speed_max - cfg.entry_speed_min, EPS_S), 1.f);
         const Fvector at{body.place.x, body.surface, body.place.z};
         pools.Ring(at, cfg.entry_radius_min + (cfg.entry_radius_max - cfg.entry_radius_min) * share);
-        da_water_splash(at, share > 0.5f ? cfg.ps_entry_big : cfg.ps_entry);
+        da_water_splash(at, share > g_body_answers->big_splash ? cfg.ps_entry_big : cfg.ps_entry);
     }
 
     const SDaWaterImpactCfg& rings = da_water_impact_cfg();
@@ -252,19 +258,19 @@ void stir_water(const Presence& body, CPhysicsShellHolder& /*object*/)
     {
         const Presence::Foot& foot = body.feet[i];
         float surface, bed;
-        if (foot.way.square_magnitude() < _sqr(least_wake) || !water.At(foot.place, surface, bed))
+        if (foot.way.square_magnitude() < _sqr(g_body_answers->least_wake) || !water.At(foot.place, surface, bed))
             continue;
         // Asked of the column under the sheet itself, for the map knows the highest one alone: he may walk in a cellar
         // under a pond. Not at the sole: a ray that is born on the bed finds the bed.
         Fvector under = foot.place;
-        under.y = std::min(under.y, surface - 0.02f);
-        if (!water.ColumnAt(under, surface, bed) || water.IceAt(under) > 0.5f)
+        under.y = std::min(under.y, surface - g_body_answers->under_sheet);
+        if (!water.ColumnAt(under, surface, bed) || !da_water_open_at(under))
             continue;
-        const float depth = surface - (foot.place.y - sole_under_bone);
-        if (depth <= 0.02f)
+        const float depth = surface - (foot.place.y - g_body_answers->sole_under_bone);
+        if (depth <= g_body_answers->shallowest)
             continue;
         pools.Wake({foot.place.x, surface, foot.place.z}, cfg.wake_radius,
-            cfg.wake_strength * std::min(depth / deep_enough, 1.f), foot.way, (u32(body.object) << 2) | i);
+            cfg.wake_strength * std::min(depth / g_body_answers->deep_enough, 1.f), foot.way, (u32(body.object) << 2) | i);
     }
 }
 
@@ -284,7 +290,7 @@ constexpr Service services[]{
 
 void forget_the_gone()
 {
-    const float now = Device.fTimeGlobal;
+    const float now = Device.fTimeGlobal, oblivion = g_body_answers->oblivion;
     if (now < next_oblivion)
         return;
     next_oblivion = now + oblivion * 0.5f;
@@ -319,7 +325,7 @@ Fvector velocity_of(const Fvector& from, const Fvector& to, const float seconds,
     if (seconds <= 0.f)
         return velocity;
     velocity.sub(to, from).div(seconds);
-    if (_sqr(velocity.x) + _sqr(velocity.z) > _sqr(fastest) || _abs(velocity.y) > fastest_vehicle)
+    if (_sqr(velocity.x) + _sqr(velocity.z) > _sqr(fastest) || _abs(velocity.y) > g_body_answers->fastest_vehicle)
         velocity.set(0.f, 0.f, 0.f);
     return velocity;
 }
@@ -327,12 +333,12 @@ Fvector velocity_of(const Fvector& from, const Fvector& to, const float seconds,
 Fvector drag(const Fvector& wind)
 {
     const float speed = wind.magnitude();
-    return speed > strong_wind ? Fvector().mul(wind, drag_of_man * speed) : Fvector{};
+    return speed > g_body_answers->strong_wind ? Fvector().mul(wind, g_body_answers->drag_of_man * speed) : Fvector{};
 }
 
 bool may_push(const env::WindFrame& wind, const Fvector& place)
 {
-    return wind.StrongestBreeze(chest) > strong_wind || wind.sources.Reaches(place);
+    return wind.StrongestBreeze(g_body_answers->chest) > g_body_answers->strong_wind || wind.sources.Reaches(place);
 }
 
 void tell(const Presence& body) { told.push_back(body); }

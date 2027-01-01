@@ -5,8 +5,23 @@
 
 #include "base/message_queue.h"
 #include "xrAssets/Lane.h"
+#include "xrCore/Tuning.h"
 
 #include <span>
+
+// configs\engine\coming_online.ltx
+struct SpawnPace
+{
+    u32 patience;
+    float haste;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(patience, "patience");
+        in(haste, "haste");
+    }
+};
+inline const Tuning::Table<SpawnPace> g_spawn_pace{"engine_spawn_queue"};
 
 // The objects the level is still to make, and whose turn it is. An object with everything it holds is one unit and is
 // made whole. The nearest unit goes first, a squad is as near as its nearest member, and waiting brings one nearer. A
@@ -15,8 +30,6 @@ class SpawnQueue
 {
 public:
     static constexpr u16 Nobody = 0xffff;
-    static constexpr u32 Patience = 250; // ms a unit waits for its assets
-    static constexpr float Haste = 0.1f; // metres that a millisecond of waiting brings one nearer
 
     struct Asked
     {

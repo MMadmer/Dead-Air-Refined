@@ -54,7 +54,7 @@ public:
         for (u32 leg = 0; leg < most_legs; ++leg)
         {
             const std::optional<Due> due = std::exchange(m_due[leg], std::nullopt);
-            if (!due || time - due->since > too_late)
+            if (!due || time - due->since > too_late())
                 continue;
             m_down_at[leg] = time;
             down(leg, due->power);
@@ -62,7 +62,7 @@ public:
     }
 
 private:
-    static constexpr u32 too_late = 200; // milliseconds
+    static u32 too_late(); // milliseconds
 
     // Cycles of this clip since the foot came down: none if it never did.
     std::optional<float> cycles_since(u32 leg, float rate, u32 time) const;

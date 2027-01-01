@@ -40,7 +40,7 @@ void CPHShell::ExplosionHit(const Fvector& pos, const Fvector& dir, float val, c
             r_dir.random_dir();
             if (!fis_zero(pos.magnitude(), EPS_L))
             {
-                r_dir.mul(0.5f);
+                r_dir.mul(g_free_bodies->blast_aside);
                 r_dir.add(dir);
             }
 

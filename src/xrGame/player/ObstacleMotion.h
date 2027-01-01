@@ -7,6 +7,34 @@
 #pragma once
 
 #include "player/BodyMotion.h"
+#include "xrCore/Tuning.h"
+
+// configs\engine\parkour.ltx
+struct ObstacleFitData
+{
+    float ankle, on_ground, goes_along, lands_behind;
+    Fvector2 hand_holds;
+    float under_ceiling, stays_low, left_out, shortest, farther;
+    float from_far_edge, down_from_top, down_from_feet;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(ankle, "ankle");
+        in(on_ground, "on_ground");
+        in(goes_along, "goes_along", EPS);
+        in(lands_behind, "lands_behind", 0.f);
+        in(hand_holds, "hand_holds");
+        in(under_ceiling, "under_ceiling");
+        in(stays_low, "stays_low");
+        in(left_out, "left_out", 0.f, 0.9f);
+        in(shortest, "shortest", EPS);
+        in(farther, "farther", 0.f);
+        in(from_far_edge, "from_far_edge");
+        in(down_from_top, "down_from_top");
+        in(down_from_feet, "down_from_feet");
+    }
+};
+inline const Tuning::Table<ObstacleFitData> g_obstacle_fit{"engine_parkour_fit"};
 
 class ObstacleMotion
 {
@@ -23,8 +51,6 @@ public:
         float entered{}; // the share of the time that was left out, see Enters()
     };
 
-    static constexpr float from_far_edge = 0.1f; // metres: no nearer to the end of the top he stays on it
-
     // False when there is no whole motion there: then there is none.
     bool Load(const CInifile& settings, pcstr section);
     explicit operator bool() const { return !!m_motion; }
@@ -40,7 +66,10 @@ public:
     // How far behind an obstacle so deep it ends.
     float Behind(float depth) const { return WayOf(m_motion.Last(BodyMotion::Travel), {.depth = depth}) - depth; }
     // How far down the motion takes him where the ground is so deep: the rest of the way is a fall.
-    static float DownTo(float beyond, float top) { return _max(beyond, _max(-0.4f, top - 2.7f)); }
+    static float DownTo(float beyond, float top)
+    {
+        return _max(beyond, _max(-g_obstacle_fit->down_from_feet, top - g_obstacle_fit->down_from_top));
+    }
 
     // The places are told from the feet of who stood before it.
     BodyPose At(float share, const Place& place) const;

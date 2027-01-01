@@ -1,5 +1,6 @@
 #include "stdafx.h"
 
+#include "xrCore/Tuning.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "r2_R_sun_support.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
@@ -12,21 +13,58 @@
 
 namespace xray::render
 {
+namespace
+{
+// configs\engine\sun_shadows.ltx
+struct SunShadows
+{
+    float away, nearest, bias, grid, grid_held;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(away, "away");
+        in(nearest, "nearest");
+        in(bias, "bias");
+        in(grid, "grid", 1.f);
+        in(grid_held, "grid_held");
+    }
+};
+const Tuning::Table<SunShadows> g_sun_shadows{"engine_sun_shadows"};
+
+struct SunShadowsKept
+{
+    float turn, moves, sun_turn;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(turn, "turn", 0.f, 1.f);
+        in(moves, "moves", 1.f);
+        in(sun_turn, "sun_turn");
+    }
+};
+const Tuning::Table<SunShadowsKept> g_sun_shadows_kept{"engine_sun_shadows_kept"};
+} // namespace
+
+// The boxes are the preset's, read every frame so that a change of the console shows at once.
+float da_sun_cascade_size(u32 cascade)
+{
+    switch (cascade)
+    {
+    case 0: return ps_r__sun_cascade_near;
+    case 1: return ps_r__sun_cascade_mid;
+    default: return std::max(ps_r__sun_cascade_far, ps_r__sun_cascade_mid);
+    }
+}
+
 void render_sun::init()
 {
-    float fBias = -0.0000025f;
-
     m_sun_cascades[0].reset_chain = true;
-    m_sun_cascades[0].size = 20;
-    m_sun_cascades[0].bias = m_sun_cascades[0].size * fBias;
+    for (u32 i = 0; i < R__NUM_SUN_CASCADES; ++i)
+    {
+        m_sun_cascades[i].size = da_sun_cascade_size(i);
+        m_sun_cascades[i].bias = m_sun_cascades[i].size * -g_sun_shadows->bias;
+    }
 
-    m_sun_cascades[1].size = 40;
-    m_sun_cascades[1].bias = m_sun_cascades[1].size * fBias;
-
-    m_sun_cascades[2].size = 160;
-    m_sun_cascades[2].bias = m_sun_cascades[2].size * fBias;
-
-    /// 	m_sun_cascades[m_sun_cascades.size()-1].size = 80;
     sun = (light*)RImplementation.Lights.sun._get();
 
     const Fcolor sun_color = sun->color;
@@ -58,7 +96,7 @@ void render_sun::forget()
 // The middle and far cascades cover what lies past the near one, where a shadow that is a frame old cannot be told
 // from a fresh one: their maps are drawn again every r__sun_cache_ms milliseconds, in turn, and a frame between two
 // draws samples the kept map with the matrix it was drawn with. A kept map holds the casters of the view turned
-// da_sun_cache_turn every way (calculate(), the plants, the blades), so it ends with a turn of the camera near that,
+// g_sky_map_sun->turn every way (calculate(), the plants, the blades), so it ends with a turn of the camera near that,
 // with the camera's move (a share of the cascade's box), the sun's turn (by the chord, stable for near-parallel
 // directions where acos loses precision) and the targets it was drawn into (forget()). Real time, not frames: at a frame time
 // over the interval every map is drawn every frame, so a slow machine's shadows sway at its frame rate. The near
@@ -73,18 +111,17 @@ bool render_sun::cascade_cache_expired(u32 cascade_ind) const
     if (Device.dwTimeContinual - c.time_ms >= u32(ps_r__sun_cache_ms))
         return true;
 
-    // (Three quarters of the turn its casters were taken for: a caster's bound and the camera's move take the rest.)
-    if (c.cam_dir.dotproduct(Device.vCameraDirection) < cosf(0.75f * da_sun_cache_turn))
+    // (A part of the turn its casters were taken for: a caster's bound and the camera's move take the rest.)
+    if (c.cam_dir.dotproduct(Device.vCameraDirection) < cosf(g_sun_shadows_kept->turn * g_sky_map_sun->turn))
         return true;
 
-    // 1/32 of the cascade box: ~5 m for the far cascade, where a static-shadow shift of
-    // that magnitude is not readable in the frame.
-    const float move_limit = (cascade_ind == 1 ? ps_r__sun_cascade_mid : std::max(ps_r__sun_cascade_far, ps_r__sun_cascade_mid)) / 32.f;
+    // ~5 m for the far cascade, where a static-shadow shift of that magnitude is not readable in the frame.
+    const float move_limit = da_sun_cascade_size(cascade_ind) / g_sun_shadows_kept->moves;
     if (Device.vCameraPosition.distance_to(c.cam_pos) > move_limit)
         return true;
 
     const float chord = sun->direction.distance_to(c.sun_dir);
-    if (rad2deg(2.f * asinf(chord > 2.f ? 1.f : chord * 0.5f)) > 0.05f)
+    if (rad2deg(2.f * asinf(chord > 2.f ? 1.f : chord * 0.5f)) > g_sun_shadows_kept->sun_turn)
         return true;
 
     return false;
@@ -119,14 +156,6 @@ void render_sun::place()
 {
     if (!o.active)
         return;
-
-    // The middle and far boxes are the quality preset's (xrRender_sync_preset_derived), read every
-    // frame so a console change shows at once; the near one keeps the 20 m set in init().
-    constexpr float fBias = -0.0000025f;
-    m_sun_cascades[1].size = ps_r__sun_cascade_mid;
-    m_sun_cascades[1].bias = m_sun_cascades[1].size * fBias;
-    m_sun_cascades[2].size = std::max(ps_r__sun_cascade_far, ps_r__sun_cascade_mid);
-    m_sun_cascades[2].bias = m_sun_cascades[2].size * fBias;
 
     // Lets begin from base frustum
     Fmatrix fullxform_inv = Device.mInvFullTransform;
@@ -171,8 +200,7 @@ void render_sun::place()
         cull_planes.clear();
 
         //******************************* Need to be placed after cuboid built **************************
-        // COP - 100 km away
-        m_views[cascade_ind].from.mad(Device.vCameraPosition, sun->direction, -tweak_COP_initial_offs);
+        m_views[cascade_ind].from.mad(Device.vCameraPosition, sun->direction, -g_sun_shadows->away);
 
         using t_cuboid = FixedConvexVolume<false>;
 
@@ -206,7 +234,7 @@ void render_sun::place()
         float map_size = m_sun_cascades[cascade_ind].size;
         StoreFloat4x4((Float4x4*)&mdir_Project, OrthographicOffCenterLH(
             -map_size * 0.5f, map_size * 0.5f, -map_size * 0.5f,
-            map_size * 0.5f, 0.1f, dist + /*sqrt(2)*/ 1.41421f * map_size)
+            map_size * 0.5f, g_sun_shadows->nearest, dist + /*sqrt(2)*/ 1.41421f * map_size)
         );
         //////////////////////////////////////////////////////////////////////////
         // snap view-position to pixel
@@ -236,7 +264,7 @@ void render_sun::place()
             cull_planes, lightXZshift,
             m_sun_cascades[cascade_ind].size,
             m_sun_cascades[cascade_ind].reset_chain,
-            cascade_ind > 0 && da_sun_maps_kept() ? da_sun_cache_turn : 0.f
+            cascade_ind > 0 && da_sun_maps_kept() ? g_sky_map_sun->turn : 0.f
         );
 
         // Initialize rays for the next cascade
@@ -253,8 +281,8 @@ void render_sun::place()
         m_views[cascade_ind].xform.mul(mdir_Project, mdir_View);
         cull_xform_inv.invert(m_views[cascade_ind].xform);
 
-        // The texel grid is aligned in steps of four texels.
-        constexpr float align_granularity = 4.f;
+        // The texel grid is aligned in steps of so many texels.
+        const float align_granularity = g_sun_shadows->grid;
 
         // Create frustum for query
         m_views[cascade_ind].frustum._clear();
@@ -267,9 +295,9 @@ void render_sun::place()
             m_views[cascade_ind].xform.transform_dir(shift_proj);
             m_viewport.transform_dir(shift_proj);
 
-            // Dead zone around zero: the stock sign-only snap flips between +4 and -4 texels
+            // Dead zone around zero: the stock sign-only snap flips between a step forward and a step back
             // whenever the cuboid shift hovers near zero (the sun barely moves per frame), and
-            // with the cascade rebuilt every frame the whole shadow map oscillated by 4 texels
+            // with the cascade rebuilt every frame the whole shadow map oscillated by a step
             // at frame rate - visible as sun shadows shimmering while standing still. A shift
             // smaller than the alignment step carries no information; snap it to zero instead.
             shift_proj.x = _abs(shift_proj.x) < align_granularity
@@ -299,7 +327,7 @@ void render_sun::place()
         }
 
         // Snap hysteresis. The volume is refit every frame, and actor idle sway keeps the
-        // aligned matrix hovering at a 4-texel grid node boundary, flipping between the two
+        // aligned matrix hovering at a grid node boundary, flipping between the two
         // neighbouring nodes at frame rate - visible as sun shadows shimmering in place at
         // high fps. Keep the previous frame's matrix bit-exact while the refit stays within
         // one node of it; a real sun or camera move walks farther and applies immediately.
@@ -310,7 +338,7 @@ void render_sun::place()
             float drift = 0.f;
             for (int e = 0; e < 16; ++e)
                 drift = _max(drift, _abs(fresh[e] - held[e]));
-            const float neighbour_node = 4.5f * 2.f / float(RImplementation.o.smapsize);
+            const float neighbour_node = g_sun_shadows->grid_held * 2.f / float(RImplementation.o.smapsize);
             if (_valid(drift) && drift < neighbour_node)
                 m_views[cascade_ind].xform = previous;
         }
@@ -428,7 +456,7 @@ void render_sun::render()
                 !dsgraph.mapSorted.empty();
             // Never into the far map: a blade there is a third of a metre of texel that the wind
             // switches on and off, and the ground under it flickered. The middle box is sized to
-            // reach as far as grass casts (xrRender_sync_preset_derived).
+            // reach as far as grass casts (configs\engine\quality_presets.ltx).
             const bool renderDetails = ps_r_sun_details >= detail_shadow_medium &&
                 (cascade_ind == 0 || ps_r_sun_details >= detail_shadow_high) &&
                 cascade_ind + 1 < R__NUM_SUN_CASCADES && RImplementation.Details &&

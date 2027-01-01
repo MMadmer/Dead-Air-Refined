@@ -3,8 +3,7 @@
 //
 // Mip streaming of the world's textures (da_texture_stream.h). The loaders (docs/dead-air/ASSETS.md) bring the files and
 // the chains passes asked for; the main thread swaps them in between frames, a few frames' worth at a time, and gives the
-// chains no pass has bound for long back to their tails: after two minutes, or after fifteen seconds while the video memory
-// is short.
+// chains no pass has bound for long back to their tails: after a while, and sooner while the video memory is short.
 #include "stdafx.h"
 #include "da_texture_stream.h"
 #include "Layers/Vulkan/Render/FrameAPI.h"
@@ -14,6 +13,7 @@
 #include "CameraApproach.h"
 #include "xrAssets/Lane.h"
 #include "xrCore/Hitches.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/da_media.h"
 
 #include <bit>
@@ -25,25 +25,51 @@ namespace xray::render
 {
 namespace
 {
-// A chain no pass bound for kIdleMs gives way to its tail; one whose level no draw needed for kLevelIdleMs (no draw
-// nearer than half the distance it was loaded for) steps one level down. A level that came less than kHoldMs ago stays.
-constexpr u32 kIdleMs = 120000;
-constexpr u32 kLevelIdleMs = 20000;
-constexpr u32 kHoldMs = 10000;
-// While the video memory's use is within kPressureMb of its budget the waits shorten to these, the longest idle
-// first, until kReliefMb is free.
-constexpr u32 kPressureIdleMs = 15000;
-constexpr u32 kPressureLevelIdleMs = 5000;
-constexpr u64 kPressureMb = 1024;
-constexpr u64 kReliefMb = 1536;
-// Finished loads are swapped in every kSwapFrames frames; the idle scan runs every kScanFrames.
-constexpr u32 kSwapFrames = 4;
-constexpr u32 kScanFrames = 60;
-// The holes in the streamed chains' blocks past which the emptiest block is emptied.
-constexpr u64 kEvacuateSlackMb = 48;
-// The texels a draw is given per pixel of its object's screen size, by the preset: the room an atlas or a stretched
-// mapping needs, the whole of it from Default on.
-constexpr float kTexelsPerPixel[5] = {2.f, 3.f, 4.f, 4.f, 4.f};
+constexpr u32 kPresets = 5;
+
+// configs\engine\texture_streaming.ltx
+struct Streaming
+{
+    std::array<float, kPresets> texels_per_pixel;
+    u32 tail;
+    Fvector2 load_time;
+    float first_load_time;
+    u32 bind_frames, look_frames;
+    // A chain no pass bound for the first gives way to its tail; one whose level no draw needed for the second (no draw
+    // nearer than half the distance it was loaded for) steps one level down. A level that came less than `held` ago stays.
+    u32 unbound_kept, unneeded_kept, held;
+    u32 short_unbound_kept, short_unneeded_kept;
+    u32 short_at, free_to, holes_most; // megabytes
+    xr_vector<xr_string> whole;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(texels_per_pixel, "texels_per_pixel", 0.1f, 64.f);
+        in(tail, "tail", 16, 1024);
+        tail = std::bit_floor(tail);
+        in(load_time, "load_time", 0.f, 60.f);
+        in(first_load_time, "first_load_time");
+        in(bind_frames, "bind_frames");
+        in(look_frames, "look_frames");
+        in(unbound_kept, "unbound_kept");
+        in(unneeded_kept, "unneeded_kept");
+        in(held, "held");
+        in(short_unbound_kept, "short_unbound_kept");
+        in(short_unneeded_kept, "short_unneeded_kept");
+        in(short_at, "short_at");
+        in(free_to, "free_to");
+        in(holes_most, "holes_most");
+        in(whole, "whole");
+    }
+};
+const Tuning::Table<Streaming> g_streaming{"engine_texture_streaming"};
+
+// Where the camera will be when a level asked for now has come.
+CameraApproach& approach()
+{
+    static CameraApproach ahead{g_streaming->load_time.x, g_streaming->load_time.y, g_streaming->first_load_time};
+    return ahead;
+}
 
 enum class Ask : u8
 {
@@ -105,9 +131,7 @@ struct Stream
     u32 lastScan = 0;
     // A unit of an object's radius over its distance, in pixels of its diameter on the screen.
     float pxPerUnit = 0.f;
-    float texelsPerPixel = kTexelsPerPixel[4];
-    // Where the camera will be when a level asked for now has come.
-    CameraApproach approach{0.02f, 2.f, 0.1f};
+    u32 preset = kPresets - 1;
     // The scan found the video memory short.
     bool short_of_memory = false;
     // The levels of this frame are asked for by the way ahead.
@@ -163,7 +187,7 @@ void load_file(DaTextureRequest& job, u32 streamed = 1)
         if (!job.picture)
             return;
     }
-    job.tail = DaTextureTail{da_texture_streams(job.name.c_str()) ? da_texture_tail_top : 0u};
+    job.tail = DaTextureTail{da_texture_streams(job.name.c_str()) ? da_texture_tail_top() : 0u};
     job.tail.placeholder = true;
     {
         const Hitches::Scope work(Hitches::Work::Texture, job.name.c_str());
@@ -307,7 +331,7 @@ Placed place_request(CTexture* t, Ask ask, u32 level, Assets::Priority priority,
     if (ask == Ask::Level)
         placed.top = t->m_askedTop.load(std::memory_order_relaxed);
     else if (ask == Ask::File && da_texture_streams(t->cName.c_str()))
-        placed.top = std::max({da_texture_tail_top, t->m_askedTop.load(std::memory_order_relaxed),
+        placed.top = std::max({da_texture_tail_top(), t->m_askedTop.load(std::memory_order_relaxed),
             t->m_residentTop.load(std::memory_order_relaxed)});
     return placed;
 }
@@ -474,13 +498,13 @@ bool swap_done(Retired& retired)
             if (job->ask == Ask::Move)
                 take = job->top == resident;
             else if (job->ask == Ask::Down)
-                take = job->top < resident && now - t->m_needMs.load(std::memory_order_relaxed) >= kPressureLevelIdleMs;
+                take = job->top < resident && now - t->m_needMs.load(std::memory_order_relaxed) >= g_streaming->short_unneeded_kept;
             else
             {
                 take = job->top > resident;
                 t->m_askedTop.store(0, std::memory_order_relaxed);
                 if (job->asked && !Device.dwPrecacheFrame)
-                    g.approach.came(job->asked, Device.dwTimeContinual);
+                    approach().came(job->asked, Device.dwTimeContinual);
             }
         }
         if (take)
@@ -518,17 +542,18 @@ struct Idle
 bool collect_idle(xr_vector<Idle>& out)
 {
     const u32 now = Device.dwTimeGlobal;
+    const Streaming& rules = *g_streaming;
     u64 budget = 0, usage = 0;
-    const bool pressure = gvk::QueryVideoMemory(HW.pDevice, budget, usage) && usage + (kPressureMb << 20) > budget;
-    const u32 idleMs = pressure ? kPressureIdleMs : kIdleMs;
-    const u32 levelMs = pressure ? kPressureLevelIdleMs : kLevelIdleMs;
+    const bool pressure = gvk::QueryVideoMemory(HW.pDevice, budget, usage) && usage + (u64(rules.short_at) << 20) > budget;
+    const u32 idleMs = pressure ? rules.short_unbound_kept : rules.unbound_kept;
+    const u32 levelMs = pressure ? rules.short_unneeded_kept : rules.unneeded_kept;
     RImplementation.Resources->ForEachTexture([&](CTexture* t) {
         if (!t->m_stream.load(std::memory_order_relaxed))
             return;
         // The rays' floor is kept: a chain at it stays, one above it steps down level by level.
         const u32 resident = t->m_residentTop.load(std::memory_order_relaxed);
         const u32 floor = std::max(t->m_tailTop, t->m_floorTop.load(std::memory_order_relaxed));
-        if (resident <= floor || now - t->m_streamSince < kHoldMs)
+        if (resident <= floor || now - t->m_streamSince < rules.held)
             return;
         const u32 drawn = now - t->m_drawnMs.load(std::memory_order_relaxed);
         const u32 needed = now - t->m_needMs.load(std::memory_order_relaxed);
@@ -542,7 +567,7 @@ bool collect_idle(xr_vector<Idle>& out)
     if (!pressure)
         return false;
     std::sort(out.begin(), out.end(), [](const Idle& a, const Idle& b) { return a.idle > b.idle; });
-    u64 relief = usage + (kReliefMb << 20) - budget;
+    u64 relief = usage + (u64(rules.free_to) << 20) - budget;
     size_t keep = 0;
     while (keep < out.size() && relief)
         relief -= std::min<u64>(relief, out[keep++].texture->VideoBytes() * 3 / 4);
@@ -555,33 +580,33 @@ bool da_texture_streams(pcstr name)
 {
     if (!name || name[0] == '$' || strstr(name, "lmap#"))
         return false;
-    static constexpr pcstr kept[] = {"ui\\", "ui_", "fonts\\", "intro\\", "sky\\", "detail\\", "details\\", "terrain\\",
-        "internal\\", "shaders\\", "lights\\", "color_grading\\", "pda\\"};
-    for (pcstr prefix : kept)
-        if (!strncmp(name, prefix, xr_strlen(prefix)))
+    for (const xr_string& beginning : g_streaming->whole)
+        if (!strncmp(name, beginning.c_str(), beginning.size()))
             return false;
     return true;
 }
+
+u32 da_texture_tail_top() { return g_streaming->tail; }
 
 namespace
 {
 // The level that gives an object its texels.
 u32 top_for(float radius, float dist_sq)
 {
-    const float px = da_screen_pixels(radius, dist_sq) * g.texelsPerPixel;
-    return px >= 65536.f ? 65536u : std::max(da_texture_tail_top, u32(1) << u32(std::ceil(std::log2(std::max(px, 1.f)))));
+    const float px = da_screen_pixels(radius, dist_sq) * g_streaming->texels_per_pixel[g.preset];
+    return px >= 65536.f ? 65536u : std::max(da_texture_tail_top(), u32(1) << u32(std::ceil(std::log2(std::max(px, 1.f)))));
 }
 
 // The least square of the distance until what is asked for now has come.
 float dist_sq_ahead(const Fvector& place, float dist_sq)
 {
-    return g.ahead ? std::min(dist_sq, g.approach.nearest_square(place)) : dist_sq;
+    return g.ahead ? std::min(dist_sq, approach().nearest_square(place)) : dist_sq;
 }
 } // namespace
 
 float da_screen_pixels(float radius, float dist_sq) { return radius * g.pxPerUnit / _sqrt(std::max(dist_sq, EPS_S)); }
 
-void da_texture_stream_apply_preset(u32 preset) { g.texelsPerPixel = kTexelsPerPixel[std::min(preset, 4u)]; }
+void da_texture_stream_apply_preset(u32 preset) { g.preset = std::min(preset, kPresets - 1); }
 
 void da_texture_stream_want(const ShaderElement& sh, float radius, const Fvector& place, float dist_sq)
 {
@@ -631,7 +656,7 @@ void da_texture_stream_ask(CTexture* t, Assets::Priority priority)
     const u32 resident = std::max(t->m_residentTop.load(std::memory_order_relaxed), 1u);
     // Of what stands in for itself, the texels that are missing on the screen: what is large there and coarse comes first.
     const float need = priority == Assets::Priority::Missing ?
-        float(asked) / g.texelsPerPixel :
+        float(asked) / g_streaming->texels_per_pixel[g.preset] :
         float(std::bit_width(asked / resident)) * float(std::min(asked, 8192u));
     request(t, Ask::Level, 0, priority, need);
 }
@@ -746,7 +771,7 @@ void scan(Retired& retired)
     // The streamed chains' blocks keep the holes of the chains that went: the emptiest block's chains are loaded
     // again elsewhere, and the empty block goes back to the driver.
     u64 block = gvk::StreamedEvacuation(HW.pDevice);
-    if (const u64 candidate = block ? 0 : gvk::StreamedEvacuationCandidate(HW.pDevice, kEvacuateSlackMb << 20))
+    if (const u64 candidate = block ? 0 : gvk::StreamedEvacuationCandidate(HW.pDevice, u64(g_streaming->holes_most) << 20))
     {
         xr_vector<u64> sizes;
         RImplementation.Resources->ForEachTexture([&](CTexture* t) {
@@ -778,18 +803,18 @@ void da_texture_stream_frame()
     Retired retired;
     bool first = false;
     const u32 frame = Device.dwFrame;
-    if (g.first_came || frame - g.lastSwap >= kSwapFrames)
+    if (g.first_came || frame - g.lastSwap >= g_streaming->bind_frames)
     {
         g.lastSwap = frame;
         first = swap_done(retired);
     }
-    if (frame - g.lastScan >= kScanFrames)
+    if (frame - g.lastScan >= g_streaming->look_frames)
     {
         g.lastScan = frame;
         scan(retired);
     }
-    g.approach.look(Device.vCameraPosition, Device.dwTimeContinual);
-    g.ahead = g.approach.moves() && !g.short_of_memory;
+    approach().look(Device.vCameraPosition, Device.dwTimeContinual);
+    g.ahead = approach().moves() && !g.short_of_memory;
     let_go(retired, first);
 }
 

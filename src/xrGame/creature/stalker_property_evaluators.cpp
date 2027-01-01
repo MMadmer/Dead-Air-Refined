@@ -51,12 +51,38 @@
 #include "xrEngine/ObjectRef.h"
 #include "alife/alife_monster_brain.h"
 #include "base/alife_space.h"
+#include "creature/stalker_data.h"
 
 using namespace StalkerDecisionSpace;
 
 using _value_type = CStalkerPropertyEvaluator::_value_type;
 
-extern const float wounded_enemy_reached_distance = 3.f;
+namespace
+{
+// configs\engine\stalker_combat.ltx
+struct CourageData
+{
+    u32 decided_for; // ms
+    float group_within, in_the_way;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(decided_for, "decided_for");
+        in(group_within, "group_within");
+        in(in_the_way, "in_the_way");
+    }
+};
+const Tuning::Table<CourageData> g_courage{"engine_stalker_courage"};
+
+// configs\engine\stalker_grenade.ltx
+struct ThrowFromData
+{
+    float enemy_from;
+
+    void Read(const Tuning::Section& in) { in(enemy_from, "enemy_from"); }
+};
+const Tuning::Table<ThrowFromData> g_throw_from{"engine_stalker_throw"};
+} // namespace
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorALife
@@ -273,8 +299,8 @@ _value_type CStalkerPropertyEvaluatorAnomaly::evaluate()
     if (!m_object->memory().enemy().selected())
         return (true);
 
-    u32 result = dwfChooseAction(2000, m_object->panic_threshold(), 0.f, 0.f, 0.f, m_object->g_Team(),
-        m_object->g_Squad(), m_object->g_Group(), 0, 1, 2, 3, 4, m_object, 300.f);
+    u32 result = dwfChooseAction(g_courage->decided_for, m_object->panic_threshold(), 0.f, 0.f, 0.f, m_object->g_Team(),
+        m_object->g_Squad(), m_object->g_Group(), 0, 1, 2, 3, 4, m_object, g_courage->group_within);
     return (!result);
 }
 
@@ -296,8 +322,8 @@ _value_type CStalkerPropertyEvaluatorInsideAnomaly::evaluate()
     if (!m_object->memory().enemy().selected())
         return (true);
 
-    u32 result = dwfChooseAction(2000, m_object->panic_threshold(), 0.f, 0.f, 0.f, m_object->g_Team(),
-        m_object->g_Squad(), m_object->g_Group(), 0, 1, 2, 3, 4, m_object, 300.f);
+    u32 result = dwfChooseAction(g_courage->decided_for, m_object->panic_threshold(), 0.f, 0.f, 0.f, m_object->g_Team(),
+        m_object->g_Squad(), m_object->g_Group(), 0, 1, 2, 3, 4, m_object, g_courage->group_within);
     return (!result);
 }
 
@@ -315,8 +341,8 @@ _value_type CStalkerPropertyEvaluatorPanic::evaluate()
     if (object().animation().global_selector())
         return (false);
 
-    u32 result = dwfChooseAction(2000, m_object->panic_threshold(), 0.f, 0.f, 0.f, m_object->g_Team(),
-        m_object->g_Squad(), m_object->g_Group(), 0, 1, 2, 3, 4, m_object, 300.f);
+    u32 result = dwfChooseAction(g_courage->decided_for, m_object->panic_threshold(), 0.f, 0.f, 0.f, m_object->g_Team(),
+        m_object->g_Squad(), m_object->g_Group(), 0, 1, 2, 3, 4, m_object, g_courage->group_within);
     return (!!result);
 }
 
@@ -366,7 +392,7 @@ _value_type CStalkerPropertyEvaluatorEnemyReached::evaluate()
 
     // Reached by the known position (W3): exact while seen, else the belief; unknown = not reached.
     const float distance = DaAi::Know::known_distance(object(), *enemy);
-    return distance >= 0.f && distance <= wounded_enemy_reached_distance;
+    return distance >= 0.f && distance <= g_stalker_combat->wounded_reached;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -391,7 +417,7 @@ _value_type CStalkerPropertyEvaluatorPlayerOnThePath::evaluate()
     if (!m_object->memory().visual().visible_now(Actor()))
         return (false);
 
-    return (object().movement().is_object_on_the_way(Actor(), 2.f));
+    return (object().movement().is_object_on_the_way(Actor(), g_courage->in_the_way));
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -463,7 +489,7 @@ _value_type CStalkerPropertyEvaluatorShouldThrowGrenade::evaluate()
 
     Fvector const& position = mem_object.m_object_params.m_position;
     u32 const& enemy_vertex_id = mem_object.m_object_params.m_level_vertex_id;
-    if (object().Position().distance_to_sqr(position) < _sqr(10.f))
+    if (object().Position().distance_to_sqr(position) < _sqr(g_throw_from->enemy_from))
         return (false);
 
     if (!object().agent_manager().member().can_throw_grenade(position))

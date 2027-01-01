@@ -4,6 +4,8 @@
 
 #include "FlightBody.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -12,7 +14,19 @@ namespace Nav
 namespace
 {
 constexpr float Tick = FlightBody::step_time;
-constexpr float EffortTime = .25f; // s, over which it is told
+
+// configs\engine\flight_figures.ltx.
+struct FlightCare
+{
+    float effort_time, brakes_early;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(effort_time, "effort_time");
+        in(brakes_early, "brakes_early");
+    }
+};
+const Tuning::Table<FlightCare> g_flight_care{"engine_flight_body"};
 
 // How much of the way to its goal a value goes in a step, when it takes so long to come there.
 float share_of(const float time) { return time > 0.f ? 1.f - std::exp(-Tick / time) : 1.f; }
@@ -73,8 +87,9 @@ void FlightBody::step(const FlightOrder& order)
         const float top = std::min(order.pace > 0.f ? order.pace : model.fastest, limit);
         const bool slows_down = s.speed > top || angle_difference(s.heading, heading) > model.slow_down_at;
         // A little early, sooner than a little past.
+        const float left = order.left * g_flight_care->brakes_early;
         s.acceleration = !slows_down &&
-                may_speed_up(s.speed, std::min(order.end_speed, top), order.left * .95f, std::max(forward, 0.f), back) ?
+                may_speed_up(s.speed, std::min(order.end_speed, top), left, std::max(forward, 0.f), back) ?
             forward :
             -back;
         steer(order, heading, pitch);
@@ -95,7 +110,7 @@ void FlightBody::step(const FlightOrder& order)
     constexpr float fastest = 1000.f;
     s.position.mad(s.course(), s.speed * Tick + s.acceleration * Tick * Tick / 2.f);
     s.speed = std::clamp(s.speed + s.acceleration * Tick, std::min(s.speed, model.slowest), fastest);
-    m_drive += (s.acceleration - m_drive) * share_of(EffortTime);
+    m_drive += (s.acceleration - m_drive) * share_of(g_flight_care->effort_time);
 
     lean(order, heading);
 }

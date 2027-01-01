@@ -35,8 +35,30 @@
 #include "creature/stalker_movement_manager_base.h"
 #include "creature/stalker_movement_params.h"
 #include "base/inventory_space.h"
+#include "creature/stalker_data.h"
 
-extern const float MIN_SUITABLE_ENEMY_DISTANCE = 3.f;
+namespace
+{
+// configs\engine\stalker_cover.ltx, metres
+struct CoverWeaponsData
+{
+    float nearest, farthest;
+    float pistol, shotgun, sniper, other;
+    float worse_by; // of the value of a cover
+
+    void Read(const Tuning::Section& in)
+    {
+        in(nearest, "nearest");
+        in(farthest, "farthest");
+        in(pistol, "pistol");
+        in(shotgun, "shotgun");
+        in(sniper, "sniper");
+        in(other, "other");
+        in(worse_by, "worse_by");
+    }
+};
+const Tuning::Table<CoverWeaponsData> g_cover_weapons{"engine_stalker_cover_weapons"};
+} // namespace
 
 void CAI_Stalker::subscribe_on_best_cover_changed(const on_best_cover_changed_delegate& delegate)
 {
@@ -62,8 +84,8 @@ void CAI_Stalker::on_best_cover_changed(const CCoverPoint* new_cover, const CCov
 
 void CAI_Stalker::compute_enemy_distances(float& minimum_enemy_distance, float& maximum_enemy_distance)
 {
-    minimum_enemy_distance = MIN_SUITABLE_ENEMY_DISTANCE;
-    maximum_enemy_distance = 170.f;
+    minimum_enemy_distance = g_cover_weapons->nearest;
+    maximum_enemy_distance = g_cover_weapons->farthest;
 
     if (!best_weapon())
         return;
@@ -76,19 +98,19 @@ void CAI_Stalker::compute_enemy_distances(float& minimum_enemy_distance, float& 
     switch (StalkerSpace::convert_weapon_type(weapon_type))
     {
     case StalkerSpace::WeaponTypes::Pistol:
-        maximum_enemy_distance = 10.f;
+        maximum_enemy_distance = g_cover_weapons->pistol;
         break;
 
     case StalkerSpace::WeaponTypes::Shotgun:
-        maximum_enemy_distance = 5.f;
+        maximum_enemy_distance = g_cover_weapons->shotgun;
         break;
 
     case StalkerSpace::WeaponTypes::SniperRifle:
-        minimum_enemy_distance = 20.f;
+        minimum_enemy_distance = g_cover_weapons->sniper;
         break;
 
     default:
-        maximum_enemy_distance = 20.f;
+        maximum_enemy_distance = g_cover_weapons->other;
         break;
     }
 
@@ -119,7 +141,8 @@ const CCoverPoint* CAI_Stalker::find_best_cover(const Fvector& position_to_cover
 
     m_ce_best->setup(position_to_cover_from, minimum_enemy_distance, maximum_enemy_distance, minimum_enemy_distance);
     const CCoverPoint* point =
-        ai().cover_manager().best_cover(Position(), 10.f, *m_ce_best, CStalkerMovementRestrictor(this, true));
+        ai().cover_manager().best_cover(Position(), g_stalker_cover->around, *m_ce_best,
+            CStalkerMovementRestrictor(this, true));
     if (point)
     {
         DaAi::Tactics::on_cover_search(*this, true);
@@ -127,14 +150,16 @@ const CCoverPoint* CAI_Stalker::find_best_cover(const Fvector& position_to_cover
     }
 
     m_ce_best->setup(position_to_cover_from, minimum_enemy_distance, maximum_enemy_distance, minimum_enemy_distance);
-    point = ai().cover_manager().best_cover(Position(), 30.f, *m_ce_best, CStalkerMovementRestrictor(this, true));
+    point = ai().cover_manager().best_cover(
+        Position(), g_stalker_cover->farther_around, *m_ce_best, CStalkerMovementRestrictor(this, true));
     DaAi::Tactics::on_cover_search(*this, !!point);
     return (point);
 }
 
 float CAI_Stalker::best_cover_value(const Fvector& position_to_cover_from)
 {
-    m_ce_best->setup(position_to_cover_from, MIN_SUITABLE_ENEMY_DISTANCE, 170.f, MIN_SUITABLE_ENEMY_DISTANCE);
+    m_ce_best->setup(position_to_cover_from, g_cover_weapons->nearest, g_cover_weapons->farthest,
+        g_cover_weapons->nearest);
     // Scored covers are judged from the cover itself: a walk away to look out or detour must not make the held cover
     // look worse and send the combat planner back to a new one.
     const bool from_cover = m_best_cover && DaAi::Tactics::held_cover_from_cover(*this);
@@ -179,14 +204,14 @@ void CAI_Stalker::update_best_cover_actuality(const Fvector& position_to_cover_f
         }
     }
 
-    if (m_best_cover->position().distance_to_sqr(position_to_cover_from) < _sqr(MIN_SUITABLE_ENEMY_DISTANCE))
+    if (m_best_cover->position().distance_to_sqr(position_to_cover_from) < _sqr(g_cover_weapons->nearest))
     {
         m_best_cover_actual = false;
         return;
     }
 
     float cover_value = best_cover_value(position_to_cover_from);
-    if (cover_value >= m_best_cover_value + 1.f)
+    if (cover_value >= m_best_cover_value + g_cover_weapons->worse_by)
     {
         m_best_cover_actual = false;
         return;
@@ -201,9 +226,11 @@ void CAI_Stalker::update_best_cover_actuality(const Fvector& position_to_cover_f
     m_best_cover_advance_cover = m_best_cover;
     m_best_cover_can_try_advance = false;
 
-    m_ce_best->setup(position_to_cover_from, MIN_SUITABLE_ENEMY_DISTANCE, 170.f, MIN_SUITABLE_ENEMY_DISTANCE);
+    m_ce_best->setup(position_to_cover_from, g_cover_weapons->nearest, g_cover_weapons->farthest,
+        g_cover_weapons->nearest);
     m_best_cover =
-        ai().cover_manager().best_cover(Position(), 10.f, *m_ce_best, CStalkerMovementRestrictor(this, true));
+        ai().cover_manager().best_cover(Position(), g_stalker_cover->around, *m_ce_best,
+            CStalkerMovementRestrictor(this, true));
 }
 
 const CCoverPoint* CAI_Stalker::best_cover(const Fvector& position_to_cover_from)

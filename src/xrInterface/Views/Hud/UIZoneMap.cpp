@@ -4,9 +4,24 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Hud/UIZoneMap.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Pda/UIMap.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
+
+namespace
+{
+struct ZoneMapLook
+{
+    float across, told_from;
+    void Read(const Tuning::Section& in)
+    {
+        in(across, "across", 1.f);
+        in(told_from, "told_from");
+    }
+};
+const Tuning::Table<ZoneMapLook> g_zone_map_look{"engine_hud_look_map"};
+} // namespace
 
 CUIZoneMap::CUIZoneMap(bool round) : CUIWindow("CUIZoneMap")
 {
@@ -83,7 +98,7 @@ void CUIZoneMap::ShowPlace(const ui::HudMap& place)
     if (!m_map->IsShown())
         return;
     m_map->Initialize(place.level, "hud" DELIMITER "default");
-    const float zoom = m_frame->GetWidth() / 100.f * place.zoom;
+    const float zoom = m_frame->GetWidth() / g_zone_map_look->across * place.zoom;
     m_map->SetWndSize({m_map->BoundRect().width() * zoom, m_map->BoundRect().height() * zoom});
     if (place.storey >= 0)
     {
@@ -123,7 +138,7 @@ void CUIZoneMap::Update()
     if (!m_distance || std::exchange(m_told_distance, m_map->GetPointerDistance()) == m_map->GetPointerDistance())
         return;
     string64 text{};
-    if (m_told_distance > 0.5f)
+    if (m_told_distance > g_zone_map_look->told_from)
         xr_sprintf(text, "%.0f m", m_told_distance);
     m_distance->SetText(text);
 }

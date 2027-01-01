@@ -1,0 +1,23 @@
+; Whom a person or a monster takes for his enemy of several: the one with the least weight.
+
+[engine_enemy_choice]
+unhurt = 10000                ; the weight of whoever is not a wounded man; a wounded one weighs his distance squared
+hit_by_player = 1500          ; less, for the player who hit him last
+hit_by_other = 500            ; less, for anybody else who did
+seen = 1000                   ; less, for one he sees
+distance = 100                ; square metres of distance that weigh one
+odds = 100                    ; points of the odds of winning that weigh one
+; How long he keeps to an enemy before he turns to a better one, in milliseconds.
+keeps_player = 0              ; the player is his enemy
+keeps_after_player = 6000     ; the player was, and somebody else is
+keeps_other = 3000            ; neither is the player
+; Two companies that do not shoot at each other.
+quiet = 180000                ; milliseconds without a hit between them: the next hit begins another fight
+anger = 300000                ; milliseconds after a hit nothing holds the two apart
+
+; How the odds of a fight are judged: the steps a value is told by. The patterns of ai\*.efd were learned with these.
+[engine_fight_odds]
+health_steps = 30, 50, 80, 100, 150, 250, 500, 750 ; points of health, of all in the group together
+distance_steps = 5, 10, 15, 20 ; metres to a place of the map
+few_boxes = 3                 ; boxes of ammunition and less are few
+loaded_part = 10              ; a weapon counts with more than one of so many parts of its magazine

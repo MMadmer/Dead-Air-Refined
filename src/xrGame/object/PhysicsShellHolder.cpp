@@ -21,6 +21,7 @@
 #include "base/Hit.h"
 #include "object/parts/object_parts.h"
 #include "object/PHSoundPlayer.h"
+#include "object/struck_things.h"
 #include "base/save_bytes.h"
 #include "xrPhysics/icollisiondamagereceiver.h"
 #include "xrPhysics/PHNetState.h"
@@ -192,16 +193,11 @@ void CPhysicsShellHolder::activate_physic_shell()
 {
     VERIFY(!m_pPhysicsShell);
     create_physic_shell();
-    Fvector l_fw, l_up;
-    l_fw.set(XFORM().k);
-    l_up.set(XFORM().j);
-    l_fw.mul(2.f);
-    l_up.mul(2.f);
+    const Fvector l_fw = Fvector(XFORM().k).mul(g_struck_things->let_go);
 
     Fmatrix l_p1, l_p2;
     l_p1.set(XFORM());
     l_p2.set(XFORM());
-    l_fw.mul(2.f);
     l_p2.c.add(l_fw);
 
     m_pPhysicsShell->Activate(l_p1, 0, l_p2);

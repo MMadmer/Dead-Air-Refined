@@ -19,7 +19,7 @@ struct Look
 {
     float hidden_share, hidden_height, channel_height, farthest_cloud, lowest_sight, life_spread, heading_spread;
     Fvector2 hidden_life, hidden_pitch, deck_length;
-    float deck_bend, deck_bend_height;
+    float deck_bend, deck_bend_height, ground_range, flattest_fall;
 
     void Read(const Tuning::Section& in)
     {
@@ -35,6 +35,8 @@ struct Look
         in(deck_length, "deck_length");
         in(deck_bend, "deck_bend");
         in(deck_bend_height, "deck_bend_height");
+        in(ground_range, "ground_range", 0.f);
+        in(flattest_fall, "flattest_fall", 0.001f, 1.f);
     }
 };
 const Tuning::Table<Look> g_look{"engine_lightning"};
@@ -338,11 +340,11 @@ Discharge RollDischarge(RandomStream& dice, const Storm& storm, const CLAItem& c
     lean.setXYZi(lean_x, turn, lean_z);
     Fvector3 down;
     lean.transform_dir(down, {0.f, -1.f, 0.f});
-    float range = storm.far_plane * 2.f;
+    float range = storm.far_plane * g_look->ground_range;
     now.grounded = ground(top, down, range);
     // (With no ground to strike it goes down to the horizon.)
     if (!now.grounded)
-        range = std::min(range, std::max(top.y - storm.eye.y, 0.f) / std::max(-down.y, 0.3f));
+        range = std::min(range, std::max(top.y - storm.eye.y, 0.f) / std::max(-down.y, g_look->flattest_fall));
     now.ground.mad(top, down, range);
 
     RollStrokes(dice, curve, now);

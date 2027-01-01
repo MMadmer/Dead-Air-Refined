@@ -18,6 +18,7 @@
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
 #include "xrEngine/ObjectRef.h"
+#include "creature/ai/monsters/monsters_chase.h"
 
 void CBaseMonster::Think()
 {
@@ -72,14 +73,15 @@ void CBaseMonster::post_fsm_update()
     if (is_state(state, eStateAttack) && control().path_builder().is_moving_on_path() && drive().goes_to(direction))
     {
         Fvector const self_to_enemy = Fvector().sub(EnemyMan.known_position(), Position());
-        if (magnitude(self_to_enemy) > 3.f)
+        if (magnitude(self_to_enemy) > g_monsters_chase->turns_beyond)
         {
             float dir_yaw = drive().to_level(direction).getH();
             float yaw_target = drive().to_level(self_to_enemy).getH();
 
             float angle_diff = angle_difference(yaw_target, dir_yaw);
 
-            if ((angle_diff > PI_DIV_3) && (angle_diff < 5 * PI_DIV_6))
+            const Fvector2& turns = g_monsters_chase->turns_between;
+            if ((angle_diff > deg2rad(turns.x)) && (angle_diff < deg2rad(turns.y)))
             {
                 if (from_right(dir_yaw, yaw_target))
                     m_bRunTurnRight = true;

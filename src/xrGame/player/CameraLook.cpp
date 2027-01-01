@@ -15,12 +15,24 @@
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
 #include "level/vision_client.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-// Half of the room the camera needs round it.
-constexpr float camera_room = 0.12f;
-}
+// configs\engine\player_view.ltx
+struct PlayerCameraOutsideData
+{
+    float room, aims_over, comes_round_in;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(room, "room", EPS);
+        in(aims_over, "aims_over");
+        in(comes_round_in, "comes_round_in");
+    }
+};
+const Tuning::Table<PlayerCameraOutsideData> g_player_camera_outside{"engine_player_camera_outside"};
+} // namespace
 
 void CCameraLook::Load(pcstr section)
 {
@@ -45,7 +57,8 @@ void CCameraLook::StandOff(const Fvector& point, const Fvector& way)
     if (length < EPS_L)
         return;
     const Fmatrix frame = pose.matrix();
-    const BoxSweep::Box box{ point, { frame.i, frame.j, frame.k }, { camera_room, camera_room, camera_room } };
+    const float half = g_player_camera_outside->room;
+    const BoxSweep::Box box{ point, { frame.i, frame.j, frame.k }, { half, half, half } };
     const float room = m_around.look_along(box, way, parent) * length;
     m_away = std::min(room, Damp::follow(m_away, room, Damp::left_of_share(psCamSlideInert, Device.fTimeDelta)));
     pose.position.mad(way, m_away / length);
@@ -154,7 +167,7 @@ void CCameraLook2::UpdateAutoAim()
 {
     Fvector _dest_point;
     m_locked_enemy->Center(_dest_point);
-    _dest_point.y += 0.2f;
+    _dest_point.y += g_player_camera_outside->aims_over;
 
     Fvector _dest_dir;
     _dest_dir.sub(_dest_point, pose.position);
@@ -203,9 +216,8 @@ void CCameraFixedLook::Move(int cmd, float val, float factor) {}
 
 void CCameraFixedLook::Update(const Fvector& point, Fvector& noise_dangle)
 {
-    // Half of the way in seven tenths of a second.
     Fquaternion new_dir;
-    new_dir.slerp(m_current_dir, m_final_dir, 1.f - Damp::left(0.6931f, Device.fTimeDelta));
+    new_dir.slerp(m_current_dir, m_final_dir, 1.f - Damp::left(g_player_camera_outside->comes_round_in, Device.fTimeDelta));
     m_current_dir.set(new_dir);
 
     Fmatrix rm;

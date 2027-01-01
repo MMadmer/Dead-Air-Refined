@@ -1,0 +1,39 @@
+; Bodies that forces and contacts move: things, the dead, what has come off something. What one of them has of its own, its
+; model and its section say.
+
+[engine_free_bodies]
+gravity = 19.62               ; metres a second every second, of everything that falls: twice that of the Earth
+fastest = 150                 ; metres a second, of any body
+fastest_turn = 9.817477       ; radians a second, of any body
+slowed = 1.01                 ; its speed is divided by it every step
+turn_slowed = 1.01            ; the same of its turning
+air = 0.0002                  ; N the air holds it back with, by the square of its speed
+turn_air = 0.05               ; N m by the radians a second it turns
+mire = 10000                  ; N by the square of the speed, of a ground nothing goes through: what lets one through by a part
+                              ; holds by the square of the rest
+material = objects\small_box  ; of a body that says none
+thinnest = 0.005              ; metres, half of the box of a model at least
+lost_under = 30               ; metres under the level, where a thing is taken to be lost
+has_room = 0.01               ; metres a body may be in something where it is put, to have room there
+wakes_beside = 0.05           ; metres round a body that has gone: what is there may have lain on it and wakes
+blast_aside = 0.5             ; how much of chance there is in the way a blast pushes each part of a body, beside the 1 of its own way
+
+; A body comes to rest once it has hardly moved for a while.
+[engine_free_bodies_rest]
+going = 0.001, 0.1            ; metres, and metres a second of change, that it may get on by in a step on the average of a window
+turning = 0.005, 0.05         ; the same of its axes, of 1, and of its turning, radians a second
+window = 64                   ; steps of the world
+wakes = 1.5                   ; times these, past which one that rests moves again
+still = 0.3, 0.3              ; metres and radians a second it has to be under at the end of a window: what swings through
+                              ; one place does not rest there
+
+; The wind takes the light ones along.
+[engine_free_bodies_wind]
+heaviest = 15                 ; kilograms: the wind is not felt by a heavier body
+asks_every = 0.25             ; seconds, what the wind is where it is; beside a blast it asks at every step
+least = 0.5                   ; metres a second, a weaker wind is none
+least_over = 0.05             ; metres a second of the wind over the body, the same
+face = 0.8                    ; of a body to the wind and what it holds of it, by its volume to the power of 2/3
+air_weight = 1.2              ; kilograms of a cubic metre of air
+most = 12                     ; metres a second every second it gives: nothing is launched
+ground_holds = 0.4            ; of its weight on the Earth: one that lies there stays until the wind pulls stronger

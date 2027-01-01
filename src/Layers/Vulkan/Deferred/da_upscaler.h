@@ -83,7 +83,7 @@ struct UpscalerCaps
     bool fsrfg{};      // FSR frame generation
     bool xess{};       // XeSS Super Resolution
     bool hags{};       // hardware-accelerated GPU scheduling is on
-    u32 lowlat{};      // the low latency mode: 0 none, 1 off and on, 2 with boost (da_low_latency.h)
+    u32 lowlat{};      // the low latency mode: 1 off and on, 2 with boost (da_low_latency.h)
     // The native features, filled by da_native_caps.cpp.
     bool rt{};         // ray tracing usable this session
     u32 rt_tier{};     // ray tracing tier 0/10/11/12
@@ -104,9 +104,8 @@ UpscalerCaps da_upscaler_caps();
 // so nothing can tell - the setting is then allowed).
 int da_upscaler_support(UpscalerKind kind);
 
-// The ratios of the quality tokens when a backend does not answer itself (FSR 1.0/1.5/1.7/2.0/3.0,
-// DLSS DLAA 1.0 and 1.5/1.72/2.0/3.0, XeSS 1.0/1.3/1.5/1.7/2.0/2.3/3.0), even-rounded, at least 64, never above the
-// display size.
+// By the ratios of the quality tokens (configs\engine\upscaling.ltx) when a backend does not answer itself: even-rounded,
+// at least 64, never above the display size.
 void da_upscaler_default_render_size(UpscalerKind kind, int quality, u32 displayW, u32 displayH, u32& renderW,
     u32& renderH);
 

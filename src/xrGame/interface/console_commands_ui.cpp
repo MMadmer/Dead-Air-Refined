@@ -780,7 +780,11 @@ public:
         scan(args, name);
         UITheme::ChoosePalette(name);
     }
-    void GetStatus(TStatus& status) override { xr_strcpy(status, UITheme::Palette().size() ? UITheme::Palette().c_str() : ""); }
+    void GetStatus(TStatus& status) override
+    {
+        const shared_str chosen = UITheme::ChosenPalette();
+        xr_strcpy(status, chosen.size() ? chosen.c_str() : "");
+    }
     void Info(TInfo& info) override { xr_strcpy(info, "a palette of ui_themes.xml"); }
     void fill_tips(vecTips& tips, u32) override
     {

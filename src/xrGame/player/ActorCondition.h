@@ -27,7 +27,7 @@ private:
         eCriticalRadiationReached = (1 << 4),
         eWeaponJammedReached = (1 << 5),
         ePhyHealthMinReached = (1 << 6),
-        eCantWalkWeight = (1 << 7),
+        eCantWalkWeight = (1 << 7), // in a save alone: IsCantWalkWeight answers it
         eCantWalkWeightReached = (1 << 8),
     };
     Flags16 m_condition_flags;
@@ -38,11 +38,10 @@ private:
     void UpdateTutorialThresholds();
     // What the player is stepped with; worn: what he wears acts in the step (in a frame it is left to Wear).
     vitals::Around surroundings(bool worn);
-    // What medicines add to the weight he can carry.
-    void Carry(float change);
-    // The same as some of them wore off.
-    void WoreOff(float change);
-    void Boost(EBoostParams type, float value);
+    // Tells of the boosters of modules whose time is over.
+    void TellEnded();
+    // By a script, until it takes it back itself.
+    void Boost(EBoostParams type, float value) { m_needs.by_scripts[type] += value; }
     void SoberUp();
     void ShowEffects();
     void PlayUseSound(const shared_str& sect);
@@ -115,22 +114,25 @@ public:
     const xr_vector<vitals::NamedMedicine>& NamedMedicines() const { return m_needs.named; }
     bool StartNamed(const vitals::NamedMedicine& medicine);
     bool StopNamed(const shared_str& name);
-    float GetActiveBoosterValue(EBoostParams type) const;
+    // `own` with all that boosters and scripts give of this type now.
+    float Boosted(EBoostParams type, float own = 0.f) const { return vitals::boosted(m_needs, type, own); }
+    vitals::Rates rates() const { return vitals::boosted(m_needs, m_body.rates); }
     // хромание при потере сил и здоровья
     bool IsLimping() const override;
     virtual bool IsCantWalk() const;
-    virtual bool IsCantWalkWeight();
+    virtual bool IsCantWalkWeight() const;
     virtual bool IsCantSprint() const;
 
     void PowerHit(float power, bool apply_outfit);
     void ConditionJump(float weight);
     void ConditionWalk(float weight, bool sprint);
     void ConditionStand(float weight);
-    IC float MaxWalkWeight() const { return m_MaxWalkWeight; }
+    float MaxWalkWeight() const { return Boosted(eBoostMaxWeight, m_max_walk_weight); }
+    void SetMaxWalkWeight(float weight) { m_max_walk_weight = weight - Boosted(eBoostMaxWeight); }
     float GetAlcohol() { return m_needs.alcohol; }
     float GetPsy() { return 1.0f - GetPsyHealth(); }
     float GetSatiety() const { return m_needs.satiety; }
-    IC float GetSatietyPower() const { return m_needs.satiety_power * m_needs.satiety; };
+    float GetSatietyPower() const { return Boosted(eBoostPowerRestore, m_needs.satiety_power) * m_needs.satiety; }
     void AffectDamage_InjuriousMaterialAndMonstersInfluence();
     float GetInjuriousMaterialDamage();
 
@@ -158,6 +160,8 @@ public:
     float GetMaxWoundProtection() const { return m_max_wound_protection; };
     float GetMaxFireWoundProtection() const { return m_max_fire_wound_protection; };
 protected:
+    combat::Boosters BoostedAgainst(ALife::EHitType hit) const override { return vitals::boosted_against(m_needs, hit); }
+
     float m_fV_Alcohol;
     float m_fPowerLeakSpeed;
 
@@ -167,15 +171,12 @@ protected:
     float m_fJumpWeightPower;
     float m_fWalkWeightPower;
     float m_fOverweightWalkK;
-    float m_overweight_sprint_rate{0.0015f};
-    float m_overweight_sprint_power{4.f};
+    float m_overweight_sprint_rate{};
+    float m_overweight_sprint_power{};
     float m_fOverweightJumpK;
     float m_fSprintK;
+    float m_max_walk_weight; // his own, without what boosters add
 
-public:
-    float m_MaxWalkWeight;
-
-protected:
     float m_zone_max_power[ALife::infl_max_count];
     float m_zone_danger[ALife::infl_max_count];
     float m_f_time_affected;

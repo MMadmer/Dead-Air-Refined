@@ -8,6 +8,7 @@
 
 #include "xrCommon/xr_fnv.h"
 #include "xrCore/Threading/ScopeLock.hpp"
+#include "xrCore/Tuning.h"
 
 #include <bit>
 #include <charconv>
@@ -15,6 +16,20 @@
 
 namespace
 {
+// What a recording that says nothing has (configs\engine\sound_recordings.ltx).
+struct SoundRecordingData
+{
+    float near_to, far_from, creatures; // metres
+
+    void Read(const Tuning::Section& in)
+    {
+        in(near_to, "near");
+        in(far_from, "far");
+        in(creatures, "creatures");
+    }
+};
+const Tuning::Table<SoundRecordingData> g_sound_recording{"engine_sound_recording"};
+
 // The comment of the game starts with its version and holds every field of that version. A shorter one is an
 // encoder's own tag.
 void read_comment(std::span<const u8> comment, SoundHeader& header)
@@ -78,6 +93,12 @@ bool SoundCatalog::describe(pcstr file, SoundHeader& header, std::optional<Sound
     if (!known(entry) && !read(path, entry))
         return false;
     header = entry.header;
+    if (!header.stated)
+    {
+        header.min_distance = g_sound_recording->near_to;
+        header.max_distance = g_sound_recording->far_from;
+        header.max_ai_distance = g_sound_recording->creatures;
+    }
     if (findings && entry.examined)
         *findings = entry.findings;
     return true;

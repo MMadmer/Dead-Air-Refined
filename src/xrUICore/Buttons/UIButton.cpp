@@ -6,9 +6,41 @@
 #include "Windows/UIWindow.h"
 #include "Static/UIPadGlyph.h"
 #include "Static/UIShapeStyle.h"
+#include "xrCore/Tuning.h"
 
-#define PUSH_OFFSET_RIGHT 1
-#define PUSH_OFFSET_DOWN 1
+namespace
+{
+struct SignPlaces
+{
+    float key_ratio, key_height, key_sign, key_corner, of_height, least, most, from_end, left_free;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(key_ratio, "key_ratio");
+        in(key_height, "key_height");
+        in(key_sign, "key_sign");
+        in(key_corner, "key_corner");
+        in(of_height, "of_height");
+        in(least, "least");
+        in(most, "most");
+        in(from_end, "from_end");
+        in(left_free, "left_free");
+    }
+};
+const Tuning::Table<SignPlaces> g_sign_places{"engine_button_sign_places"};
+
+struct PressedLook
+{
+    float right, down;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(right, "pressed_right");
+        in(down, "pressed_down");
+    }
+};
+const Tuning::Table<PressedLook> g_pressed{"engine_button"};
+} // namespace
 
 CUIButton::CUIButton() : CUIStatic("CUIButton")
 {
@@ -133,24 +165,25 @@ void CUIButton::Draw()
     Restate();
     inherited::Draw();
     // The sign stands by the caption; on a large key, in its corner; on a small one there is no room for it.
-    const bool key = GetWidth() < GetHeight() * 2.5f;
-    if (!UIPadGlyph::InUse() || !m_bIsEnabled || (key && GetHeight() < 60.f))
+    const SignPlaces& places = *g_sign_places;
+    const bool key = GetWidth() < GetHeight() * places.key_ratio;
+    if (!UIPadGlyph::InUse() || !m_bIsEnabled || (key && GetHeight() < places.key_height))
         return;
 
     const auto draw = [&](int dik)
     {
-        const float size = key ? 20.f : std::clamp(GetHeight() * 0.72f, 14.f, 26.f);
+        const float size = key ? places.key_sign : clampr(GetHeight() * places.of_height, places.least, places.most);
         Frect rect;
         GetAbsoluteRect(rect);
-        float across = rect.rb.x - size * (key ? 1.1f : 0.8f) * UI().get_current_kx();
+        float across = rect.rb.x - size * (key ? places.key_corner : places.from_end) * UI().get_current_kx();
         // before the words of a centred caption while there is room, else at the end
         if (CUILines* const words = TextItemControl(); !key && words->GetTextAlignment() == CGameFont::alCenter)
         {
             const float before = (rect.lt.x + rect.rb.x - words->GetVisibleWidth()) * 0.5f - size * UI().get_current_kx();
-            if (before - size * 0.6f * UI().get_current_kx() > rect.lt.x)
+            if (before - size * places.left_free * UI().get_current_kx() > rect.lt.x)
                 across = before;
         }
-        return UIPadGlyph::Draw(dik, { across, key ? rect.rb.y - size * 1.1f : (rect.lt.y + rect.rb.y) * 0.5f }, size);
+        return UIPadGlyph::Draw(dik, { across, key ? rect.rb.y - size * places.key_corner : (rect.lt.y + rect.rb.y) * 0.5f }, size);
     };
     if (m_pad_sign)
     {
@@ -182,7 +215,7 @@ void CUIButton::DrawTexture()
             m_UIStaticItem.SetPos(rect.lt.x + m_TextureOffset.x, rect.lt.y + m_TextureOffset.y);
         else
             m_UIStaticItem.SetPos(
-                rect.lt.x + PUSH_OFFSET_RIGHT + m_TextureOffset.x, rect.lt.y + PUSH_OFFSET_DOWN + m_TextureOffset.y);
+                rect.lt.x + g_pressed->right + m_TextureOffset.x, rect.lt.y + g_pressed->down + m_TextureOffset.y);
 
         if (m_bStretchTexture)
             m_UIStaticItem.SetSize(Fvector2().set(rect.width(), rect.height()));
@@ -210,8 +243,8 @@ void CUIButton::DrawText()
     }
     else
     {
-        right_offset = PUSH_OFFSET_RIGHT;
-        down_offset = PUSH_OFFSET_DOWN;
+        right_offset = g_pressed->right;
+        down_offset = g_pressed->down;
     }
 
     CUIStatic::DrawText();
@@ -227,7 +260,7 @@ void CUIButton::Update()
     inherited::Update();
 
     if (CursorOverWindow() && m_hint_text.size() && g_btnHint->Vacant() &&
-        Device.dwTimeContinual > m_dwFocusReceiveTime + 700)
+        Device.dwTimeContinual > m_dwFocusReceiveTime + g_button_hint->after)
         g_btnHint->ShowFor(this, m_hint_text.c_str());
     if (g_btnHint->Owner() == this)
         g_btnHint->Draw_();

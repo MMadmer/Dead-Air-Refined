@@ -5,6 +5,8 @@
 #include "SoundCatalog.h"
 #include "SoundRules.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 #include <array>
 
@@ -12,6 +14,15 @@ namespace XMS::Assets
 {
 struct Sound;
 }
+
+// configs\engine\sound_playing.ltx
+struct SoundReachData
+{
+    float least;
+
+    void Read(const Tuning::Section& in) { in(least, "least", .001f); }
+};
+inline const Tuning::Table<SoundReachData> g_sound_reach{"engine_sound_reach"};
 
 // The streamer mode's word on one source, asked the first time the mode is on when it starts (SoundRender_Rights.cpp)
 // and kept: a name is matched once.

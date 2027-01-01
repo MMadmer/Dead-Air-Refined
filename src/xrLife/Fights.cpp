@@ -10,6 +10,42 @@ namespace life::fights
 {
 namespace
 {
+// configs\engine\life_meetings.ltx
+struct Fights
+{
+    s32 in_its_lair, without_people, courage_part, by_courage, least, shot_away, pursued, tension_part, fear_near,
+        wound, weakest, helps, helps_by_courage, helps_by_loyalty;
+    u32 too_few, fear_for_each, fear_most;
+    Time same_within;
+    u16 dies_at;
+    Ivector2 helps_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(in_its_lair, "in_its_lair", 0);
+        in(without_people, "without_people", 0);
+        in(courage_part, "courage_part", 1);
+        in(by_courage, "by_courage");
+        in(least, "least", 0, 1000);
+        in(too_few, "too_few");
+        in(shot_away, "shot_away", -1000, 0);
+        in(fear_for_each, "fear_for_each", 0, 1000000);
+        in(fear_most, "fear_most", 0, 1000000);
+        in(pursued, "pursued", 0, 1000);
+        read_time(in, same_within, "same_within", hour);
+        in(tension_part, "tension_part", 1);
+        in(fear_near, "fear_near", 0);
+        in(dies_at, "dies_at");
+        in(wound, "wound", 0);
+        in(weakest, "weakest", 0);
+        in(helps, "helps");
+        in(helps_by_courage, "helps_by_courage");
+        in(helps_by_loyalty, "helps_by_loyalty");
+        in(helps_within, "helps_within", 0, 1000);
+    }
+};
+const Tuning::Table<Fights> g_fights{"engine_life_fights"};
+
 [[nodiscard]] const FightMeasures& measures(const Life& life) { return life.r.measures.fights; }
 
 // ---- who is in it ---------------------------------------------------------------------------------------------------
@@ -110,17 +146,18 @@ s32 breaks_at(const Life& life, const Fight& fight, const u32 side)
     {
         const Family& family = life.r.families[c.family];
         if (family.holds_ground && fight.home == side)
-            return 2 * whole;
-        return std::clamp(measures(life).pack_breaks_at + family.courage / 4 + bears_at_home, 100, whole);
+            return g_fights->in_its_lair;
+        return std::clamp(measures(life).pack_breaks_at + family.courage / g_fights->courage_part + bears_at_home,
+            g_fights->least, whole);
     }
     if (c.community >= life.communities())
-        return whole / 3;
+        return g_fights->without_people;
     const s32 row = life.r.communities[c.community].breaks_at;
     if (row > whole)
         return row;
     const Index lead = companies::leader(s, c);
     const s32 courage = lead == none ? 0 : people::trait(s.people[lead], Trait::Courage);
-    return std::clamp(row + 2 * courage + bears_at_home, 100, whole);
+    return std::clamp(row + g_fights->by_courage * courage + bears_at_home, g_fights->least, whole);
 }
 
 s32 lost_by(const Life& life, const Fight& fight, const u32 side)
@@ -253,7 +290,8 @@ void go_on(Life& life, const Index company, const Time took)
     if (c.way == Way::Gone || c.family != none8 || c.outing >= life.r.outings.size() || c.place == c.home ||
         c.flags & (Flags::Held | Flags::Foreign | Flags::Home | Flags::Led))
         return;
-    if (standing(life, c) < std::min<u32>(life.r.outings[c.outing].least, 2) && c.urgency > Urgency::Order)
+    if (standing(life, c) < std::min<u32>(life.r.outings[c.outing].least, g_fights->too_few) &&
+        c.urgency > Urgency::Order)
         companies::go_home(life, company);
 }
 
@@ -295,7 +333,8 @@ void write_fight(Life& life, const Fight& fight, const u32 winner, const u32 los
     if (won.head == nobody && lost.head == nobody)
         return; // two packs: nobody tells of it
     journal::Line line{.kind = EntryKind::Fought, .cause = Cause(fight.cause),
-        .weight = u8(std::min(25u + 8 * losses, 85u)), .place = fight.place, .vertex = fight.vertex,
+        .weight = u8(std::min(g_weights->fought + g_weights->fought_for_each * losses, g_weights->fought_most)),
+        .place = fight.place, .vertex = fight.vertex,
         .who = won.head, .whom = lost.head, .about = lost.community,
         .flags = u8(EntryFlags::Community | EntryFlags::Seen), .amount = s32(losses)};
     if (won.family != none8 || lost.family != none8)
@@ -326,7 +365,7 @@ void thank(Life& life, const Fight& fight, const u32 side)
     const Index helped = companies::leader(s, s.companies[stood[0]]);
     for (size_t i = 1; i < stood.size() && helped != none; ++i)
         if (const Serial helper = head_of(s, s.companies[stood[i]]); helper != nobody)
-            people::tie(life, helped, helper, TieKind::Friend, 15);
+            people::tie(life, helped, helper, TieKind::Friend, g_ties->helped_in_fight);
 }
 
 // What was shot away; whoever has nothing left feels it.
@@ -338,7 +377,7 @@ void spend(Life& life, const Company& company, const u32 rounds)
         const u32 had = carried(s.pasts[i], Load::Rounds), shot = rounds * measures(life).shots;
         carry(s.pasts[i], Load::Rounds, had - std::min(had, shot));
         if (had <= shot)
-            people::satisfy(life, s.people[i], Need::Supplies, -100);
+            people::satisfy(life, s.people[i], Need::Supplies, g_fights->shot_away);
     }
 }
 
@@ -592,7 +631,7 @@ void finish(Life& life, const u32 key, const u32 winner, const Party (&parties)[
     if (losses || fight.rounds)
         write_fight(life, fight, winner, losses, parties);
     if (fight.place != none && losses)
-        places::frighten(life, fight.place, s32(std::min(100 * losses, 800u)));
+        places::frighten(life, fight.place, s32(std::min(g_fights->fear_for_each * losses, g_fights->fear_most)));
     for (u32 side = 0; side < 2; ++side)
     {
         each_of(s, fight, side, [&](Index, const Company& c) { spend(life, c, fight.rounds); });
@@ -653,11 +692,11 @@ void finish(Life& life, const u32 key, const u32 winner, const Party (&parties)[
                     s.companies[i].way = Way::Fights;
                 }
             }
-            else if (life.dice(s.companies[won]).chance(2 * life.r.limit.losses)) // a short pursuit
+            else if (life.dice(s.companies[won]).chance(g_fights->pursued * life.r.limit.losses)) // a short pursuit
                 loss(life, i, 1, Cause::Person, head_of(s, s.companies[won]), fight.place, fight.vertex);
         }
         else if (won != none && s.companies[won].family != none8 &&
-            life.dice(s.companies[won]).chance(2 * life.r.limit.losses))
+            life.dice(s.companies[won]).chance(g_fights->pursued * life.r.limit.losses))
             loss(life, i, 1, Cause::Beast, nobody, fight.place, fight.vertex);
         if (!on(i))
             continue;
@@ -694,7 +733,8 @@ void seen(Life& life, const Index a, const Index b)
         return;
     const bool wild = x.family != none8 || y.family != none8;
     const u32 about = x.family != none8 ? x.family : y.family != none8 ? y.family : y.community;
-    for (auto entry = s.journal.rbegin(); entry != s.journal.rend() && since(s.now, entry->time) < hour; ++entry)
+    for (auto entry = s.journal.rbegin();
+         entry != s.journal.rend() && since(s.now, entry->time) < g_fights->same_within; ++entry)
     {
         const bool these = (entry->who == who && entry->whom == whom) || (entry->who == whom && entry->whom == who);
         if (entry->kind == EntryKind::Fought && these &&
@@ -706,18 +746,18 @@ void seen(Life& life, const Index a, const Index b)
     const u8 his = x.community, theirs = y.community;
     const Index lead = companies::leader(s, y);
     journal::write(life, {.kind = EntryKind::Fought, .cause = x.family != none8 ? Cause::Beast : Cause::Person,
-        .weight = 35, .place = place, .vertex = vertex, .who = who, .whom = whom, .about = about,
+        .weight = g_weights->fought_near, .place = place, .vertex = vertex, .who = who, .whom = whom, .about = about,
         .flags = u8(EntryFlags::Seen | (wild ? EntryFlags::Beasts : EntryFlags::Community))});
     if (!wild)
     {
         if (lead != none && who != nobody)
-            people::tie(life, lead, who, TieKind::Foe, -20);
+            people::tie(life, lead, who, TieKind::Foe, g_ties->attacked);
         if (his < life.communities() && theirs < life.communities() && his != theirs)
-            factions::tension(life, his, theirs, life.r.limit.tension_killed / 2);
+            factions::tension(life, his, theirs, life.r.limit.tension_killed / g_fights->tension_part);
     }
     if (place != none)
     {
-        places::frighten(life, place, 150);
+        places::frighten(life, place, g_fights->fear_near);
         if (s.companies[b].family == none8 && s.companies[b].place == place)
             call(life, place, a);
     }
@@ -739,10 +779,11 @@ void loss(Life& life, const Index company, const u32 hit, const Cause cause, con
         {
             if (!dice.chance(life.r.limit.wounded))
                 ++killed;
-            else if (pack.count == 1 && pack.health <= 400)
+            else if (pack.count == 1 && pack.health <= g_fights->dies_at)
                 ++killed;
             else
-                pack.health = u16(std::max(s32(pack.health) - 500 / std::max<s32>(pack.count, 1), 300));
+                pack.health = u16(std::max(s32(pack.health) - g_fights->wound / std::max<s32>(pack.count, 1),
+                    g_fights->weakest));
         }
         if (!killed)
             return;
@@ -806,7 +847,7 @@ void call(Life& life, const Index place, const Index attacker)
         Index company = none;
     };
     const u8 answer = life.r.outing(OutingKind::Answer);
-    const bool by_night = hour_of(s.now) >= 22 || hour_of(s.now) < 5;
+    const bool by_night = g_dark->hours(s.now);
     xr_vector<Friend> friends;
     for (size_t i = 0; i < s.companies.size(); ++i)
     {
@@ -844,7 +885,8 @@ void call(Life& life, const Index place, const Index attacker)
         const Index lead = companies::leader(s, c);
         const s32 courage = lead == none ? 0 : people::trait(s.people[lead], Trait::Courage);
         const s32 loyalty = lead == none ? 0 : people::trait(s.people[lead], Trait::Loyalty);
-        if (!life.dice(c).chance(std::clamp(500 + 3 * courage + 2 * loyalty, 50, 950)))
+        if (!life.dice(c).chance(std::clamp(g_fights->helps + g_fights->helps_by_courage * courage +
+                g_fights->helps_by_loyalty * loyalty, g_fights->helps_within.x, g_fights->helps_within.y)))
             continue;
         companies::set_out(life, one.company, place, none8, Urgency::Danger, measures(life).help_stays);
         if (++coming == Fight::most / 2 - 1)

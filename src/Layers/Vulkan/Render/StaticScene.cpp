@@ -6,6 +6,7 @@
 #include "FHierrarhyVisual.h"
 #include "r__sector.h"
 #include "xrCommon/xr_hash_map.h"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
@@ -13,27 +14,47 @@ extern float r_ssaDISCARD;
 
 namespace
 {
-// Below this volume of its sphere a leaf is not worth drawing past the distance.
-struct Worth
+// configs\engine\level_distance.ltx.
+struct LevelDistance
 {
-    float volume, distance;
+    // Below the volume of its sphere a leaf is not worth drawing past the distance.
+    struct Worth
+    {
+        xr_vector<float> volume, distance;
+    };
+    std::array<Worth, geometry_optimization_high> worths;
+    float view_angle, leap;
+
+    void Read(const Tuning::Section& in)
+    {
+        const auto row = [&](const u32 quality, const pcstr volume, const pcstr distance) {
+            Worth& worth = worths[quality - 1];
+            in(worth.volume, volume);
+            in(worth.distance, distance);
+            // One without its pair says nothing.
+            const size_t pairs = std::min(worth.volume.size(), worth.distance.size());
+            worth.volume.resize(pairs);
+            worth.distance.resize(pairs);
+        };
+        row(geometry_optimization_low, "low_volume", "low_distance");
+        row(geometry_optimization_medium, "medium_volume", "medium_distance");
+        row(geometry_optimization_high, "high_volume", "high_distance");
+        in(view_angle, "view_angle", 1.f, 179.f);
+        in(leap, "leap");
+    }
 };
-constexpr Worth worths[][5] =
-{
-    { { 10.f, 150.f }, { 100.f, 200.f }, { 500.f, 250.f }, { 2500.f, 350.f }, { 7000.f, 400.f } },
-    { { 25.f, 50.f }, { 200.f, 150.f }, { 1000.f, 200.f }, { 2500.f, 300.f }, { 7000.f, 400.f } },
-    { { 50.f, 50.f }, { 400.f, 150.f }, { 1500.f, 200.f }, { 5000.f, 300.f }, { 20000.f, 350.f } },
-};
+const Tuning::Table<LevelDistance> g_level_distance{"engine_level_distance"};
 
 float reach_of(float radius, u32 quality)
 {
     if (quality == geometry_optimization_off)
         return flt_max;
     const float volume = Fsphere{ {}, radius }.volume();
-    for (const Worth& worth : worths[quality - 1])
+    const LevelDistance::Worth& worth = g_level_distance->worths[quality - 1];
+    for (size_t i = 0; i < worth.volume.size(); ++i)
     {
-        if (volume < worth.volume)
-            return _sqr(worth.distance);
+        if (volume < worth.volume[i])
+            return _sqr(worth.distance[i]);
     }
     return flt_max;
 }
@@ -146,12 +167,12 @@ void StaticScene::frame(const xr_vector<CSector*>& level)
         flatten(level);
 
     // Past a gap or a leap of the camera nothing crossed its distance before the player's eyes.
-    constexpr float leap = 8.f;
-    const bool cut = Device.dwFrame - m_frame > 2 || m_camera.distance_to(Device.vCameraPosition) > leap;
+    const bool cut =
+        Device.dwFrame - m_frame > 2 || m_camera.distance_to(Device.vCameraPosition) > g_level_distance->leap;
     m_frame = Device.dwFrame;
     m_camera = Device.vCameraPosition;
 
-    const LeafDistance distance{ m_camera, _sqr(Device.fFOV / 67.f), r_ssaDISCARD };
+    const LeafDistance distance{ m_camera, _sqr(Device.fFOV / g_level_distance->view_angle), r_ssaDISCARD };
     for (Sector& sector : m_sectors)
     {
         for (Group& group : sector.groups)

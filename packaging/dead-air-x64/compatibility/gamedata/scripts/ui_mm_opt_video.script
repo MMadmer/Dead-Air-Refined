@@ -12,6 +12,7 @@ end
 -- <key>=1) and the sets of colours of dead_air_x64_option_rows.script. What this script knows is which row stands in the
 -- way of which: what the card cannot do, and what another row does instead.
 local VIDEO_LAYOUT = "dead_air_x64_video_options.ltx"
+local PAGE = system_ini():r_vector("engine_options_window", "page")
 
 local FRAMEGEN_FSR = 1
 -- DLSS frame generation: the token is the multiplier (2 = 2x, 6 = 6x).
@@ -20,10 +21,17 @@ local FRAMEGEN_DLSS_FIRST, FRAMEGEN_DLSS_LAST = 2, 6
 local LOW_LATENCY_BOOST = 2
 -- The antialiasing (r__aa) that the sharpness works with.
 local AA_TAA = 3
--- What a quality preset brings, Minimum to Extreme (xrRender_apply_aa).
-AA_OF_PRESET = { 1, 1, 2, 2, 3 }
--- The quality preset's tokens (_preset); the grass distance selector's tiers have the same ids.
-local PRESET_IDS = { Minimum = 0, Low = 1, Default = 2, High = 3, Extreme = 4 }
+-- What a quality preset brings, from the least to the most: the ids of r__aa and of r__grass_distance
+-- (configs\engine\quality_presets.ltx).
+local function of_presets(key)
+	local ids = {}
+	for id in string.gmatch(system_ini():r_string("engine_quality_presets", key), "%d+") do
+		ids[#ids + 1] = tonumber(id)
+	end
+	return ids
+end
+AA_OF_PRESET = of_presets("anti_aliasing")
+GRASS_OF_PRESET = of_presets("grass_distance")
 
 -- The upscalers, one at a time.
 local UPSCALERS = { "fsr", "dlss", "xess" }
@@ -54,7 +62,7 @@ end
 
 function opt_video:InitControls(x, y, xml, handler)
 	self:SetWndPos(vector2():set(x,y))
-	self:SetWndSize(vector2():set(738,416))
+	self:SetWndSize(vector2():set(PAGE.x,PAGE.y))
 	self:SetAutoDelete(true)
 
 	self.caps = read_caps()
@@ -136,15 +144,10 @@ function opt_video:InitStates()
 		end
 	end
 
-	-- The low latency mode is the driver's: r__caps says 2 with boost, 1 without, 0 where it has none.
+	-- The low latency mode: every card has it, a boost only where the driver has one (r__caps: 2).
 	local latency = self.rows.low_latency
-	if (latency) then
-		if (caps.lowlat < 2) then
-			latency.ctrl:disable_id(LOW_LATENCY_BOOST)
-		end
-		if (caps.lowlat < 1) then
-			latency.off_hint = "st_da_x64_video_hint_low_latency_unsupported"
-		end
+	if (latency and caps.lowlat < 2) then
+		latency.ctrl:disable_id(LOW_LATENCY_BOOST)
 	end
 
 	-- HDR needs a display that is in its HDR mode now.
@@ -251,15 +254,18 @@ function opt_video:Refresh()
 		end
 	end
 
-	-- A new quality preset brings its own grass distance (the same tiers, the same token ids) and anti-aliasing; the
+	-- A new quality preset brings its own grass distance and anti-aliasing; the
 	-- player may move both after. The engine does the same on Accept (CCC_Preset). Only a pick not yet accepted counts: the
 	-- dialog reading its groups again (a reopen after Cancel) moves the combo back without a pick.
 	local preset, distance = self.rows.preset_list, self.rows.grass_distance
 	if (preset) then
 		local current = preset.ctrl:CurrentID()
-		local accepted = PRESET_IDS[get_console():get_token("_preset")]
+		local accepted
+		for _, token in ipairs(console_tokens("_preset")) do
+			if (token.name == get_console():get_token("_preset")) then accepted = token.id end
+		end
 		if (preset.seen_id ~= nil and current ~= preset.seen_id and current ~= accepted) then
-			if (distance) then distance.ctrl:SetCurrentID(current) end
+			if (distance) then distance.ctrl:SetCurrentID(GRASS_OF_PRESET[current + 1]) end
 			if (self.rows.aa) then self.rows.aa.ctrl:SetCurrentID(AA_OF_PRESET[current + 1]) end
 		end
 		preset.seen_id = current
@@ -285,11 +291,6 @@ function opt_video:Refresh()
 	local framegen = self.rows.framegen
 	if (framegen) then
 		self:SetState("framegen", framegen.off_hint == nil, framegen.off_hint)
-	end
-
-	local latency = self.rows.low_latency
-	if (latency) then
-		self:SetState("low_latency", latency.off_hint == nil, latency.off_hint)
 	end
 
 	-- The HDR levels only mean something with the output on.

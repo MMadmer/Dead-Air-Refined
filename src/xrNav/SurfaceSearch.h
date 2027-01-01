@@ -10,6 +10,7 @@
 #include "SurfaceFloor.h"
 #include "SurfaceSpace.h"
 
+#include "xrCore/Tuning.h"
 #include "xrCommon/xr_hash_map.h"
 
 #include <memory>
@@ -18,13 +19,28 @@
 
 namespace Nav
 {
+// Of whoever says nothing of his own: configs\engine\climbing.ltx.
+struct UsualSurfaceTaste
+{
+    float wall, ceiling, edge, drop;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(wall, "wall");
+        in(ceiling, "ceiling");
+        in(edge, "edge");
+        in(drop, "drop");
+    }
+};
+inline const Tuning::Table<UsualSurfaceTaste> g_usual_surface_taste{"engine_climb_taste"};
+
 struct SurfaceTaste
 {
     // What a metre is worth against one on the ground.
-    float wall{1.2f};
-    float ceiling{1.5f};
-    float edge{.5f}; // a right angle, in metres
-    float drop{4.f}; // the deepest it lets itself fall, metres
+    float wall{g_usual_surface_taste->wall};
+    float ceiling{g_usual_surface_taste->ceiling};
+    float edge{g_usual_surface_taste->edge}; // a right angle, in metres
+    float drop{g_usual_surface_taste->drop}; // the deepest it lets itself fall, metres
     bool by_choice{}; // it leaves the ground also where the ground leads to the goal
 };
 

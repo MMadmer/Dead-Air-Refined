@@ -11,6 +11,7 @@
 #include "object/Level.h"
 #include "item/inventory_item.h"
 #include "xrCDB/Frustum.h"
+#include "xrCore/Tuning.h"
 #include "xrCDB/ISpatial.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -29,11 +30,19 @@
 
 namespace
 {
-// The crosshair never points nearer than this, and what is as near as `at_eyes` hides behind nothing.
-constexpr float nearest_look = 0.5f;
-constexpr float at_eyes = 0.25f;
-// The look goes on through what lets this much of it through.
-constexpr float clear_enough = 0.34f;
+// configs\engine\player_hands.ltx
+struct PointsData
+{
+    float nearest, at_eyes, clear_enough;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(nearest, "nearest");
+        in(at_eyes, "at_eyes", EPS);
+        in(clear_enough, "clear_enough");
+    }
+};
+const Tuning::Table<PointsData> g_points{"engine_player_points"};
 
 struct LookAlong
 {
@@ -53,7 +62,7 @@ bool look_through(collide::rq_result& hit, void* user_data)
     {
         const SGameMtl* const material = material_met(hit);
         look.clearness *= material ? material->fVisTransparencyFactor : 0.f;
-        if (look.clearness > clear_enough)
+        if (look.clearness > g_points->clear_enough)
             return true;
     }
     look.ray = hit;
@@ -109,7 +118,7 @@ void InteractionFocus::Look()
     LookAlong look{m_ray, 1.f};
     m_hits.r_clear();
     if (Level().ObjectSpace.RayQuery(m_hits, ray, look_through, &look, nullptr, &m_holder))
-        m_ray.range = std::max(m_ray.range, nearest_look);
+        m_ray.range = std::max(m_ray.range, g_points->nearest);
     m_pointed = m_ray.O;
 }
 
@@ -192,7 +201,7 @@ bool InteractionFocus::IsSeen(IGameObject& object)
     object.Center(way);
     way.sub(Device.vCameraPosition);
     const float range = way.magnitude();
-    if (range <= at_eyes)
+    if (range <= g_points->at_eyes)
         return true;
 
     bool hidden = false;

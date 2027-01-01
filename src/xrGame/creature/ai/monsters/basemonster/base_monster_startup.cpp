@@ -19,6 +19,7 @@
 #include "item/inventory_item.h"
 #include "alife/xrServer_Objects_ALife.h"
 #include "creature/ai/monsters/ai_monster_squad.h"
+#include "creature/ai/monsters/ai_monster_utils.h"
 #include "creature/ai/monsters/control_movement_base.h"
 #include "creature/ai/monsters/control_animation_base.h"
 #include "creature/ai/monsters/creature_kind.h"
@@ -53,20 +54,45 @@
 #include "creature/steering_behaviour.h"
 #include "player/step_manager.h"
 #include "alife/xrServer_Object_Base.h"
+#include "creature/ai/monsters/monster_voice.h"
+#include "xrCore/Tuning.h"
+#include "creature/ai/monsters/monsters_feeling.h"
 
-namespace detail::base_monster
+namespace
 {
-const float feel_enemy_who_just_hit_max_distance = 20;
-const float feel_enemy_max_distance = 3;
-const float feel_enemy_who_made_sound_max_distance = 49;
+struct MonstersRules
+{
+    float melee_rotation_factor, hit_fraction;
+    shared_str anti_aim_motion;
+    void Read(const Tuning::Section& in)
+    {
+        in(melee_rotation_factor, "melee_rotation_factor");
+        in(hit_fraction, "hit_fraction");
+        in(anti_aim_motion, "anti_aim_motion");
+    }
+};
+const Tuning::Table<MonstersRules> g_monsters{"engine_monsters"};
 
-const float aom_far_radius = 9;
-const float aom_prepare_radius = 7;
-const float aom_prepare_time = 0;
-const float aom_attack_radius = 0.6f;
-const float aom_update_side_period = 4000;
-const float aom_prediction_factor = 1.3f;
-} // namespace detail::base_monster
+struct RunAttackRules
+{
+    float far_radius, prepare_radius, prepare_time, attack_radius, update_side_period, prediction_factor,
+        max_go_close_time;
+    shared_str motion_left, motion_right;
+    void Read(const Tuning::Section& in)
+    {
+        in(far_radius, "far_radius");
+        in(prepare_radius, "prepare_radius");
+        in(prepare_time, "prepare_time");
+        in(attack_radius, "attack_radius");
+        in(update_side_period, "update_side_period");
+        in(prediction_factor, "prediction_factor");
+        in(max_go_close_time, "max_go_close_time");
+        in(motion_left, "motion_left");
+        in(motion_right, "motion_right");
+    }
+};
+const Tuning::Table<RunAttackRules> g_run_attack{"engine_monsters_run_attack"};
+} // namespace
 
 void CBaseMonster::Load(LPCSTR section)
 {
@@ -76,7 +102,7 @@ void CBaseMonster::Load(LPCSTR section)
     // load parameters from ".ltx" file
     inherited::Load(section);
 
-    m_head_bone_name = READ_IF_EXISTS(pSettings, r_string, section, "bone_head", "bip01_head");
+    m_head_bone_name = READ_IF_EXISTS(pSettings, r_string, section, "bone_head", usual_head_bone());
     m_left_eye_bone_name = READ_IF_EXISTS(pSettings, r_string, section, "bone_eye_left", 0);
     m_right_eye_bone_name = READ_IF_EXISTS(pSettings, r_string, section, "bone_eye_right", 0);
 
@@ -110,17 +136,18 @@ void CBaseMonster::Load(LPCSTR section)
 
     m_rank = (pSettings->line_exist(section, "rank")) ? int(pSettings->r_u32(section, "rank")) : 0;
 
-    m_melee_rotation_factor = READ_IF_EXISTS(pSettings, r_float, section, "Melee_Rotation_Factor", 1.5f);
+    m_melee_rotation_factor =
+        READ_IF_EXISTS(pSettings, r_float, section, "Melee_Rotation_Factor", g_monsters->melee_rotation_factor);
     berserk_always = !!READ_IF_EXISTS(pSettings, r_bool, section, "berserk_always", false);
 
-    m_feel_enemy_who_just_hit_max_distance = READ_IF_EXISTS(pSettings, r_float, section,
-        "feel_enemy_who_just_hit_max_distance", ::detail::base_monster::feel_enemy_who_just_hit_max_distance);
+    m_feel_enemy_who_just_hit_max_distance = READ_IF_EXISTS(
+        pSettings, r_float, section, "feel_enemy_who_just_hit_max_distance", g_monsters_feeling->just_hit);
 
-    m_feel_enemy_max_distance = READ_IF_EXISTS(
-        pSettings, r_float, section, "feel_enemy_max_distance", ::detail::base_monster::feel_enemy_max_distance);
+    m_feel_enemy_max_distance =
+        READ_IF_EXISTS(pSettings, r_float, section, "feel_enemy_max_distance", g_monsters_feeling->at_hand);
 
-    m_feel_enemy_who_made_sound_max_distance = READ_IF_EXISTS(pSettings, r_float, section,
-        "feel_enemy_who_made_sound_max_distance", ::detail::base_monster::feel_enemy_who_made_sound_max_distance);
+    m_feel_enemy_who_made_sound_max_distance = READ_IF_EXISTS(
+        pSettings, r_float, section, "feel_enemy_who_made_sound_max_distance", g_monsters_feeling->made_sound);
 
     const pcstr knowledge = READ_IF_EXISTS(pSettings, r_string, section, "knowledge", "omniscient");
     m_omniscient = xr_strcmp(knowledge, "belief") != 0;
@@ -157,13 +184,14 @@ void CBaseMonster::Load(LPCSTR section)
     //------------------------------------
     has_protections_sect = pSettings->line_exist(section, "protections_sect");
     m_fSkinArmor = 0.f;
-    m_fHitFracMonster = 0.1f;
+    m_fHitFracMonster = g_monsters->hit_fraction;
 
     if (has_protections_sect)
     {
         const auto protections_sect = pSettings->r_string(section, "protections_sect");
         m_fSkinArmor = pSettings->read_if_exists<float>(protections_sect, "skin_armor", 0.f);
-        m_fHitFracMonster = pSettings->read_if_exists<float>(protections_sect, "hit_fraction_monster", 0.1f);
+        m_fHitFracMonster =
+            pSettings->read_if_exists<float>(protections_sect, "hit_fraction_monster", g_monsters->hit_fraction);
     }
 
     m_force_anti_aim = false;
@@ -180,29 +208,27 @@ void CBaseMonster::PostLoad(LPCSTR section)
     attack_on_move_params_t& aom = m_attack_on_move_params;
 
     aom.enabled = (READ_IF_EXISTS(pSettings, r_bool, section, "aom_enabled", FALSE)) != 0;
-    aom.far_radius =
-        READ_IF_EXISTS(pSettings, r_float, section, "aom_far_radius", ::detail::base_monster::aom_far_radius);
-    aom.attack_radius =
-        READ_IF_EXISTS(pSettings, r_float, section, "aom_attack_radius", ::detail::base_monster::aom_attack_radius);
-    aom.update_side_period = READ_IF_EXISTS(
-        pSettings, r_float, section, "aom_update_side_period", ::detail::base_monster::aom_update_side_period);
-    aom.prediction_factor = READ_IF_EXISTS(
-        pSettings, r_float, section, "aom_prediction_factor", ::detail::base_monster::aom_prediction_factor);
-    aom.prepare_time =
-        READ_IF_EXISTS(pSettings, r_float, section, "aom_prepare_time", ::detail::base_monster::aom_prepare_time);
-    aom.prepare_radius =
-        READ_IF_EXISTS(pSettings, r_float, section, "aom_prepare_radius", ::detail::base_monster::aom_prepare_radius);
-    aom.max_go_close_time = READ_IF_EXISTS(pSettings, r_float, section, "aom_max_go_close_time", 8.f);
+    const RunAttackRules& usual = *g_run_attack;
+    aom.far_radius = READ_IF_EXISTS(pSettings, r_float, section, "aom_far_radius", usual.far_radius);
+    aom.attack_radius = READ_IF_EXISTS(pSettings, r_float, section, "aom_attack_radius", usual.attack_radius);
+    aom.update_side_period =
+        READ_IF_EXISTS(pSettings, r_float, section, "aom_update_side_period", usual.update_side_period);
+    aom.prediction_factor =
+        READ_IF_EXISTS(pSettings, r_float, section, "aom_prediction_factor", usual.prediction_factor);
+    aom.prepare_time = READ_IF_EXISTS(pSettings, r_float, section, "aom_prepare_time", usual.prepare_time);
+    aom.prepare_radius = READ_IF_EXISTS(pSettings, r_float, section, "aom_prepare_radius", usual.prepare_radius);
+    aom.max_go_close_time =
+        READ_IF_EXISTS(pSettings, r_float, section, "aom_max_go_close_time", usual.max_go_close_time);
 
     if (aom.enabled)
     {
         SVelocityParam& velocity_run = move().get_velocity(MonsterMovement::eVelocityParameterRunNormal);
 
         pcstr attack_on_move_anim_l =
-            READ_IF_EXISTS(pSettings, r_string, section, "aom_animation_left", "stand_attack_run_");
+            READ_IF_EXISTS(pSettings, r_string, section, "aom_animation_left", usual.motion_left.c_str());
         anim().AddAnim(eAnimAttackOnRunLeft, attack_on_move_anim_l, -1, &velocity_run, PS_STAND);
         pcstr attack_on_move_anim_r =
-            READ_IF_EXISTS(pSettings, r_string, section, "aom_animation_right", "stand_attack_run_");
+            READ_IF_EXISTS(pSettings, r_string, section, "aom_animation_right", usual.motion_right.c_str());
         anim().AddAnim(eAnimAttackOnRunRight, attack_on_move_anim_r, -1, &velocity_run, PS_STAND);
     }
 
@@ -216,7 +242,8 @@ void CBaseMonster::PostLoad(LPCSTR section)
         m_anti_aim = xr_new<anti_aim_ability>(this);
         control().add(m_anti_aim, ControlCom::eAntiAim);
 
-        pcstr anti_aim_animation = READ_IF_EXISTS(pSettings, r_string, section, "anti_aim_animation", "stand_attack_");
+        pcstr anti_aim_animation =
+            READ_IF_EXISTS(pSettings, r_string, section, "anti_aim_animation", g_monsters->anti_aim_motion.c_str());
         anim().AddAnim(eAnimAntiAimAbility, anti_aim_animation, -1, &velocity_stand, PS_STAND);
         m_anti_aim->load_from_ini(pSettings, section);
     }
@@ -229,9 +256,9 @@ steering_behaviour::manager* CBaseMonster::get_steer_manager()
 }
 
 // if sound is absent just do not load that one
-#define LOAD_SOUND(sound_name, _type, _prior, _mask, _int_type)                                                \
-    if (pSettings->line_exist(section, sound_name))                                                            \
-        sound().add(pSettings->r_string(section, sound_name), DEFAULT_SAMPLE_COUNT, _type, _prior, u32(_mask), \
+#define LOAD_SOUND(sound_name, _type, _prior, _mask, _int_type)                                                     \
+    if (pSettings->line_exist(section, sound_name))                                                                 \
+        sound().add(pSettings->r_string(section, sound_name), g_monster_voice->variants, _type, _prior, u32(_mask), \
             _int_type, m_head_bone_name);
 
 void CBaseMonster::reload(LPCSTR section)
@@ -242,29 +269,29 @@ void CBaseMonster::reload(LPCSTR section)
     movement().reload(section);
 
     // load base sounds
-    LOAD_SOUND("sound_idle", SOUND_TYPE_MONSTER_TALKING, MonsterSound::eLowPriority, MonsterSound::eBaseChannel,
+    LOAD_SOUND("sound_idle", SOUND_TYPE_MONSTER_TALKING, g_monster_voice->idle, MonsterSound::eBaseChannel,
         MonsterSound::eMonsterSoundIdle);
-    LOAD_SOUND("sound_distant_idle", SOUND_TYPE_MONSTER_TALKING, MonsterSound::eLowPriority + 1,
+    LOAD_SOUND("sound_distant_idle", SOUND_TYPE_MONSTER_TALKING, g_monster_voice->distant_idle,
         MonsterSound::eBaseChannel, MonsterSound::eMonsterSoundIdleDistant);
-    LOAD_SOUND("sound_eat", SOUND_TYPE_MONSTER_TALKING, MonsterSound::eNormalPriority + 4, MonsterSound::eBaseChannel,
+    LOAD_SOUND("sound_eat", SOUND_TYPE_MONSTER_TALKING, g_monster_voice->eat, MonsterSound::eBaseChannel,
         MonsterSound::eMonsterSoundEat);
-    LOAD_SOUND("sound_aggressive", SOUND_TYPE_MONSTER_ATTACKING, MonsterSound::eNormalPriority + 3,
+    LOAD_SOUND("sound_aggressive", SOUND_TYPE_MONSTER_ATTACKING, g_monster_voice->aggressive,
         MonsterSound::eBaseChannel, MonsterSound::eMonsterSoundAggressive);
-    LOAD_SOUND("sound_attack_hit", SOUND_TYPE_MONSTER_ATTACKING, MonsterSound::eHighPriority + 1,
+    LOAD_SOUND("sound_attack_hit", SOUND_TYPE_MONSTER_ATTACKING, g_monster_voice->attack_hit,
         MonsterSound::eCaptureAllChannels, MonsterSound::eMonsterSoundAttackHit);
-    LOAD_SOUND("sound_take_damage", SOUND_TYPE_MONSTER_INJURING, MonsterSound::eHighPriority,
+    LOAD_SOUND("sound_take_damage", SOUND_TYPE_MONSTER_INJURING, g_monster_voice->take_damage,
         MonsterSound::eCaptureAllChannels, MonsterSound::eMonsterSoundTakeDamage);
-    LOAD_SOUND("sound_strike", SOUND_TYPE_MONSTER_ATTACKING, MonsterSound::eNormalPriority,
+    LOAD_SOUND("sound_strike", SOUND_TYPE_MONSTER_ATTACKING, g_monster_voice->strike,
         MonsterSound::eChannelIndependent, MonsterSound::eMonsterSoundStrike);
-    LOAD_SOUND("sound_die", SOUND_TYPE_MONSTER_DYING, MonsterSound::eCriticalPriority,
+    LOAD_SOUND("sound_die", SOUND_TYPE_MONSTER_DYING, g_monster_voice->die,
         MonsterSound::eCaptureAllChannels, MonsterSound::eMonsterSoundDie);
-    LOAD_SOUND("sound_die_in_anomaly", SOUND_TYPE_MONSTER_DYING, MonsterSound::eCriticalPriority,
+    LOAD_SOUND("sound_die_in_anomaly", SOUND_TYPE_MONSTER_DYING, g_monster_voice->die_in_anomaly,
         MonsterSound::eCaptureAllChannels, MonsterSound::eMonsterSoundDieInAnomaly);
-    LOAD_SOUND("sound_threaten", SOUND_TYPE_MONSTER_ATTACKING, MonsterSound::eNormalPriority,
+    LOAD_SOUND("sound_threaten", SOUND_TYPE_MONSTER_ATTACKING, g_monster_voice->threaten,
         MonsterSound::eBaseChannel, MonsterSound::eMonsterSoundThreaten);
-    LOAD_SOUND("sound_steal", SOUND_TYPE_MONSTER_STEP, MonsterSound::eNormalPriority + 1, MonsterSound::eBaseChannel,
+    LOAD_SOUND("sound_steal", SOUND_TYPE_MONSTER_STEP, g_monster_voice->steal, MonsterSound::eBaseChannel,
         MonsterSound::eMonsterSoundSteal);
-    LOAD_SOUND("sound_panic", SOUND_TYPE_MONSTER_STEP, MonsterSound::eNormalPriority + 2, MonsterSound::eBaseChannel,
+    LOAD_SOUND("sound_panic", SOUND_TYPE_MONSTER_STEP, g_monster_voice->panic, MonsterSound::eBaseChannel,
         MonsterSound::eMonsterSoundPanic);
 
     control().reload(section);

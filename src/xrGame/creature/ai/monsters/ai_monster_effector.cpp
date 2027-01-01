@@ -1,8 +1,31 @@
 #include "StdAfx.h"
 #include "creature/ai/monsters/ai_monster_effector.h"
 #include "item/CameraEffector.h"
+#include "xrCore/Tuning.h"
 
-#define MONSTER_EFFECTOR_TYPE_ID 5
+namespace
+{
+// configs\engine\beast_hit_felt.ltx
+struct HitPicture
+{
+    float comes_by, goes_from, least;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(comes_by, "comes_by", EPS_L, 1.f);
+        in(goes_from, "goes_from", 0.f, 1.f - EPS_L);
+        in(least, "least", 0.f, 1.f);
+    }
+};
+const Tuning::Table<HitPicture> g_hit_picture{"engine_beast_hit_picture"};
+
+struct HitShake
+{
+    std::array<float, 6> slower; // the least and the most of each angle
+    void Read(const Tuning::Section& in) { in(slower, "slower", EPS_L, flt_max); }
+};
+const Tuning::Table<HitShake> g_hit_shake{"engine_beast_hit_shake"};
+} // namespace
 
 //////////////////////////////////////////////////////////////////////////
 // CMonsterEffector
@@ -14,8 +37,8 @@ CMonsterEffector::CMonsterEffector(
     state = ppi;
     m_total = life_time;
 
-    m_attack = ((fis_zero(attack_time)) ? 0.5f : attack_time);
-    m_release = ((fis_zero(release_time)) ? 0.5f : release_time);
+    m_attack = ((fis_zero(attack_time)) ? g_hit_picture->comes_by : attack_time);
+    m_release = ((fis_zero(release_time)) ? g_hit_picture->goes_from : release_time);
 
     m_spec_factor = spec_factor;
 
@@ -38,7 +61,7 @@ bool CMonsterEffector::Process(SPPInfo& pp)
     else
         factor = (1.0f - time_past_perc) / (1.0f - m_release);
 
-    clamp(factor, 0.01f, 1.0f);
+    clamp(factor, g_hit_picture->least, 1.0f);
 
     pp.lerp(pp_identity, state, factor * m_spec_factor);
     return TRUE;
@@ -57,7 +80,9 @@ CMonsterEffectorHit::CMonsterEffectorHit(float time, float amp, float periods, f
     period_number = periods;
     this->power = power;
 
-    offset.set(Random.randF(1, 2), Random.randF(1, 6), Random.randF(1, 6));
+    const auto& slower = g_hit_shake->slower;
+    offset.set(Random.randF(slower[0], slower[1]), Random.randF(slower[2], slower[3]),
+        Random.randF(slower[4], slower[5]));
 }
 
 bool CMonsterEffectorHit::ProcessCam(CameraPose& view)

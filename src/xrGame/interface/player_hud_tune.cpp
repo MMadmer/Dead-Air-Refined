@@ -5,14 +5,15 @@
 #include "xrEngine/FDemoRecord.h"
 #include "xrUICore/ui_base.h"
 #include "xrEngine/GameFont.h"
+#include "interface/UITimeDilator.h"
 #include "item/player_hud_tune.h"
 
 extern float psHUD_FOV;
+extern float psHUD_FOV_def;
 
 CHudTuner::CHudTuner()
 {
     ImGui::SetCurrentContext(Device.GetImGuiContext());
-    paused = fsimilar(Device.time_factor(), EPS);
 }
 
 bool CHudTuner::is_active() const
@@ -69,16 +70,9 @@ void CHudTuner::on_tool_frame()
     {
         if (ImGui::BeginMenuBar())
         {
+            const bool paused = fsimilar(TimeDilator()->Asked(), EPS);
             if (ImGui::RadioButton("Pause", paused))
-            {
-                paused = !paused;
-                float time_factor = 1.f;
-                if (paused)
-                {
-                    time_factor = EPS;
-                }
-                Device.time_factor(time_factor);
-            }
+                TimeDilator()->Ask(paused ? 1.f : EPS);
 
             ImGui::EndMenuBar();
         }
@@ -99,7 +93,9 @@ void CHudTuner::on_tool_frame()
 
             ImGui::LabelText("Current item", "%s", hud_item ? hud_item->m_sect_name.c_str() : "none");
 
-            ImGui::SliderFloat("HUD FOV", &psHUD_FOV, 0.1f, 1.0f);
+            // The setting (hud_fov) and what the camera makes of it in this frame (CActor::cam_Update).
+            ImGui::SliderFloat("HUD FOV", &psHUD_FOV_def, 0.1f, 1.0f);
+            ImGui::LabelText("HUD FOV of the frame", "%.3f", psHUD_FOV);
 
             ImGui::NewLine();
 

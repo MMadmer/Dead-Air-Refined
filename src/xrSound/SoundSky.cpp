@@ -6,22 +6,40 @@
 #include "SoundGeometry.h"
 #include "SoundSky.h"
 
+#include "xrCore/Tuning.h"
+
 #include <numbers>
 
 namespace
 {
-constexpr float OUTSIDE = 40.f; // metres to where a side is judged by what stands on the way
-constexpr float ABOVE = 60.f;   // metres over a place that has nothing over it
-constexpr float OFF_A_WALL = .2f;
-constexpr float STEEPEST = .8f; // of the sides, the sine; what is steeper is overhead
-constexpr u32 RAYS_OF_AN_UPDATE = 14; // at most
-constexpr float SKY_RAYS = 875.f, SKY_RAYS_STANDING = 220.f; // a second: while he moves, and once all is asked
-constexpr float STANDS = .25f; // metres
-constexpr float GLIDE = .3f; // seconds to 63 % of a change
-constexpr float SILENT = 1e-9f;
+// configs\engine\sound_open_air.ltx
+struct SoundOpenAirData
+{
+    float outside, off_a_wall, steepest;
+    u32 rays_at_once;
+    float rays_a_second, rays_a_second_standing, stands, glide;
+    float up_from, up_over, sided;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(outside, "outside");
+        in(off_a_wall, "off_a_wall");
+        in(steepest, "steepest", 0.f, 1.f);
+        in(rays_at_once, "rays_at_once");
+        in(rays_a_second, "rays_a_second");
+        in(rays_a_second_standing, "rays_a_second_standing");
+        in(stands, "stands");
+        in(glide, "glide", .001f);
+        in(up_from, "up_from");
+        in(up_over, "up_over", .001f);
+        in(sided, "sided", .001f);
+    }
+};
+const Tuning::Table<SoundOpenAirData> g_sound_open_air{"engine_sound_open_air"};
+
 constexpr float FULL_TURN = 2.f * std::numbers::pi_v<float>;
 
-float decibels(float energy) { return -10.f * std::log10(std::clamp(energy, SILENT, 1.f)); }
+float decibels(float energy) { return -10.f * std::log10(std::clamp(energy, g_sound_air->silence, 1.f)); }
 
 void approach(float& value, float aim, float share) { value += (aim - value) * share; }
 } // namespace
@@ -36,14 +54,15 @@ void SoundSky::update(const SoundGeometry& geometry, const Fvector& listener, fl
             reset();
         return;
     }
+    const SoundOpenAirData& air = *g_sound_open_air;
     const u32 state = geometry.state();
-    if (std::exchange(m_state, state) != state || m_at.distance_to(listener) > STANDS)
+    if (std::exchange(m_state, state) != state || m_at.distance_to(listener) > air.stands)
     {
         m_at = listener;
         m_to_ask = 2 * RAYS;
     }
-    const u32 rays =
-        m_known ? m_pace.take(dt, m_to_ask ? SKY_RAYS : SKY_RAYS_STANDING, RAYS_OF_AN_UPDATE) : RAYS;
+    const float a_second = m_to_ask ? air.rays_a_second : air.rays_a_second_standing;
+    const u32 rays = m_known ? m_pace.take(dt, a_second, air.rays_at_once) : RAYS;
     m_to_ask -= std::min(m_to_ask, rays);
     for (u32 i = 0; i < rays; ++i)
     {
@@ -51,17 +70,18 @@ void SoundSky::update(const SoundGeometry& geometry, const Fvector& listener, fl
         if (++m_done == RAYS)
             finish();
     }
-    follow(1.f - std::exp(-dt / GLIDE));
+    follow(1.f - std::exp(-dt / air.glide));
 }
 
 void SoundSky::trace(const SoundGeometry& geometry, const Fvector& from, u32 ray)
 {
+    const SoundOpenAirData& air = *g_sound_open_air;
     // The rays of a part lie in a grid over it and go through the parts in turns.
     const u32 number = ray % PARTS, cell = ray / PARTS;
     const float across = (float(cell % ACROSS) + m_random.unit()) / float(ACROSS);
     const float upward = (float(cell / ACROSS) + m_random.unit()) / float(UPWARD);
     const bool overhead = number == OVERHEAD;
-    const float sine = overhead ? STEEPEST + (1.f - STEEPEST) * upward : STEEPEST * upward;
+    const float sine = overhead ? air.steepest + (1.f - air.steepest) * upward : air.steepest * upward;
     const float turn = FULL_TURN * (overhead ? across : (float(number) + across - .5f) / float(SIDES));
     const float level = std::sqrt(1.f - sine * sine);
     const Fvector way{ std::sin(turn) * level, sine, std::cos(turn) * level };
@@ -69,20 +89,20 @@ void SoundSky::trace(const SoundGeometry& geometry, const Fvector& from, u32 ray
     // Outside is what has the sky over it: the far wall of a street as much as the street.
     SoundGeometry::Hit hit;
     ++m_rays;
-    const bool stopped = geometry.nearest(from, way, OUTSIDE, hit);
+    const bool stopped = geometry.nearest(from, way, air.outside, hit);
     bool open = !stopped;
     if (stopped && !overhead)
     {
-        const Fvector at = Fvector(from).mad(way, hit.range).mad(hit.normal, OFF_A_WALL);
+        const Fvector at = Fvector(from).mad(way, hit.range).mad(hit.normal, air.off_a_wall);
         ++m_rays;
-        open = geometry.clear(at, Fvector(at).add(Fvector{ 0.f, ABOVE, 0.f }));
+        open = geometry.clear(at, Fvector(at).add(Fvector{ 0.f, g_sound_open_place->above, 0.f }));
     }
 
     SoundBands loss;
     if (!open)
     {
         ++m_rays;
-        loss = geometry.cross(from, Fvector(from).mad(way, OUTSIDE)).loss;
+        loss = geometry.cross(from, Fvector(from).mad(way, air.outside)).loss;
     }
     const SoundBands energy{ decibels_to_energy(-loss.low), decibels_to_energy(-loss.mid),
         decibels_to_energy(-loss.high) };
@@ -154,7 +174,7 @@ SoundSky::Blend SoundSky::blend(const Fvector& direction)
     if (turn < 0.f)
         turn += float(SIDES);
     const u32 side = u32(turn);
-    const float up = std::clamp((direction.y - .5f) / .4f, 0.f, 1.f);
+    const float up = std::clamp((direction.y - g_sound_open_air->up_from) / g_sound_open_air->up_over, 0.f, 1.f);
     return { side % SIDES, (side + 1) % SIDES, turn - float(side), up };
 }
 
@@ -182,5 +202,5 @@ Fvector SoundSky::direction(const Fvector& straight) const
     all.lerp(sides, heard(m_parts[OVERHEAD]), b.up);
     // Of what comes through closed walls alone nothing tells more than where it is.
     const float length = all.magnitude();
-    return length > .05f ? all.div(length) : straight;
+    return length > g_sound_open_air->sided ? all.div(length) : straight;
 }

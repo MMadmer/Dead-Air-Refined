@@ -1,0 +1,95 @@
+; The seasons (docs/dead-air/SEASONS.md): the calendar winter, what wears a season and when. A section of a module's
+; dead_air_x64_seasons.ltx ([season_categories], [season_folders]) goes before the one here. [engine_season_keys] is for a copy
+; of that file that leaves out a line of [snow_keys], [precip_keys] or [ice_keys]: the one the game brings has them all.
+
+; The calendar winter: everything falls as snow, the roads are covered whole and no blade of grass is seen.
+[engine_season_winter]
+from = 334                    ; day of the year, 0 is the 1st of January: the 1st of December
+to = 59                       ; day of the year, the end of the 28th of February
+cover_open = 0.9              ; of the open ground is under snow at the least; the grass is gone under as much
+grass_fades = 0.6             ; of the cover less than that until the grass is whole
+
+; A change of the season.
+[engine_season]
+glide = 2                     ; seconds the picture takes to the day the player has chosen
+
+; The textures that wear a season, by the beginning of their name, and the category they change with.
+[engine_season_categories]
+terrain\ = default
+build_details = default
+trees\ = trees
+map\ = trees
+ui\ = trees
+grnd\ = ground
+detail\ = ground
+roof\ = ground
+decal\ = decal
+vine\ = vine
+
+; The folder of a category's textures from a day of the year on, "-" is the game's own. The ground never wears winter (the
+; snow whitens it, and painted snow would show under roofs and in trails), the trees and the maps only in the whole of it.
+[engine_season_folders]
+default = 99:spring_mid, 120:spring_late, 151:summer, 262:-, 304:spring_early
+trees = 46:spring_early, 99:spring_mid, 120:spring_late, 151:summer, 262:-, 304:spring_early, 348:winter
+ground = -
+decal = 46:-, 348:winter
+vine = 99:-, 304:winter
+
+; [snow_keys], [precip_keys] and [ice_keys]: a value for the 15th of every month from January on. The months without snow
+; have what the first snow of a November looks like.
+[engine_season_keys]
+no_snow_until = 304           ; day of the year: no snow before it
+snow_only = 334, 58.5         ; days of the year everything falls as snow from and to
+cap = 0.536                   ; metres, the deepest snow there is
+; The share of the ground under snow and the metres of it where it lies: open ground, under trees, roads, drifts.
+cover_open = 1, 1, 0.45, 0, 0, 0, 0, 0, 0, 0, 0.35, 1
+cover_trees = 0.95, 0.95, 0.72, 0.05, 0, 0, 0, 0, 0, 0, 0.2, 0.9
+cover_road = 1, 1, 0.45, 0, 0, 0, 0, 0, 0, 0, 0.35, 1
+cover_drift = 1, 1, 0.9, 0.1, 0, 0, 0, 0, 0, 0, 0.5, 1
+depth_open = 0.17, 0.22, 0.10, 0, 0, 0, 0, 0, 0, 0, 0.03, 0.10
+depth_trees = 0.11, 0.14, 0.10, 0.05, 0, 0, 0, 0, 0, 0, 0.015, 0.06
+depth_road = 0.084, 0.12, 0.04, 0, 0, 0, 0, 0, 0, 0, 0.021, 0.047
+depth_drift = 0.40, 0.536, 0.32, 0.12, 0, 0, 0, 0, 0, 0, 0.06, 0.24
+; Of the surface: fresh, settled, old and wet snow.
+state_fresh = 0.35, 0.25, 0, 0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5
+state_settled = 0.40, 0.35, 0, 0, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.35
+state_old = 0.20, 0.30, 0.20, 0, 0, 0, 0, 0, 0, 0, 0, 0.10
+state_wet = 0.05, 0.10, 0.55, 0.30, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.05
+age = 0.4, 0.6, 0.9, 1, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.25 ; 0..1
+crust = 0.4, 0.5, 0.3, 0.1, 0, 0, 0, 0, 0, 0, 0, 0.25 ; 0..1
+wet = 0.08, 0.15, 0.7, 0.9, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.12 ; 0..1
+drift = 0.45, 0.5, 0.15, 0, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.3 ; 0..1, how far the wind has shaped it
+comp_road = 0.85, 0.9, 0.95, 1, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.7 ; 0..1, how trodden the roads are
+rho_open = 226, 260, 451, 546, 243, 243, 243, 243, 243, 243, 243, 194 ; kg/m3 on open ground
+rho_road = 459, 476, 498, 500, 346, 346, 346, 346, 346, 346, 346, 408 ; kg/m3 on a road
+dirt_road = 0.15, 0.25, 0.5, 0.6, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.1 ; 0..1, the dirt of the roads
+litter_trees = 0.05, 0.1, 0.35, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.05 ; 0..1, needles and twigs under trees
+; The colour of the dry snow, sRGB.
+albedo_open = #EAECF1, #E7E9EE, #CDCED0, #BEC0C1, #E3E5E9, #E3E5E9, #E3E5E9, #E3E5E9, #E3E5E9, #E3E5E9, #E3E5E9, #ECEEF3
+albedo_road = #D9DADD, #D4D5D7, #C3C2C1, #BBBAB8, #DBDCDF, #DBDCDF, #DBDCDF, #DBDCDF, #DBDCDF, #DBDCDF, #DBDCDF, #DCDDE0
+albedo_trees = #E9EBEF, #E5E6EA, #C5C4C4, #B3B3AF, #E1E2E5, #E1E2E5, #E1E2E5, #E1E2E5, #E1E2E5, #E1E2E5, #E1E2E5, #EBEDF1
+; What falls, shares of the days with any of it, and the temperatures.
+snow = 0.674, 0.696, 0.416, 0.076, 0.007, 0, 0, 0, 0, 0.103, 0.419, 0.662
+mixed = 0.129, 0.141, 0.192, 0.104, 0.007, 0, 0, 0, 0.008, 0.128, 0.199, 0.148
+rain = 0.197, 0.163, 0.392, 0.821, 0.986, 1, 1, 1, 0.992, 0.769, 0.382, 0.191
+snowfall_share = 0.739, 0.766, 0.512, 0.128, 0.011, 0, 0, 0, 0.004, 0.167, 0.518, 0.736 ; of the water falls as snow
+p_precip = 0.261, 0.318, 0.261, 0.25, 0.281, 0.34, 0.297, 0.229, 0.29, 0.239, 0.29, 0.294 ; of the days of the month
+thunder_weight = 0.024, 0.007, 0.016, 0.176, 0.68, 0.902, 1, 0.74, 0.227, 0.054, 0.002, 0.009 ; of the likeliest month
+glaze = 0.247, 0.225, 0.049, 0.013, 0, 0, 0, 0, 0, 0, 0.115, 0.22 ; of the days have a freezing rain
+frost_night = 0.914, 0.925, 0.697, 0.141, 0.012, 0.001, 0, 0, 0.01, 0.154, 0.646, 0.934 ; of the nights
+t_mean = -3.5, -3.4, 1.5, 8.9, 14.9, 17.9, 19.9, 18.8, 13.4, 7.7, 1.4, -2.8 ; C
+t_sigma = 5.1, 4.2, 4, 3.6, 3.8, 3.3, 3.4, 3.8, 3.9, 3.5, 3.8, 4.3 ; C from day to day
+t_range = 5.3, 6.8, 8.3, 10.6, 11.9, 11.4, 11.2, 11.7, 10.2, 8.6, 5.3, 4.9 ; C between night and day
+t_mean_a = 7.89               ; C, the mean of the year, for a file that has the year's wave instead of the months
+t_mean_b = 12.14              ; C of that wave
+t_mean_phase = 194.5          ; day of the year it is warmest on
+ts = -0.4                     ; C, half of what falls is snow
+tl = 2.8                      ; C, half of it is rain
+w = 2                         ; C, how gradual both are
+t_precip_bias = -0.5          ; C, the days of rain and snow are colder
+t_precip_sigma = 1.4          ; of the day-to-day spread of the temperature on them
+; The ice of standing and of running water, 0..1, and the snow on it, 0..1 and metres.
+still = 1, 1, 0.5, 0, 0, 0, 0, 0, 0, 0, 0.05, 0.85
+flowing = 0.92, 0.92, 0.6, 0, 0, 0, 0, 0, 0, 0, 0, 0.6
+snow_cover_on_ice = 1, 1, 0.27, 0, 0, 0, 0, 0, 0, 0, 0.02, 0.85
+snow_depth_on_ice = 0.136, 0.176, 0.08, 0, 0, 0, 0, 0, 0, 0, 0.024, 0.08

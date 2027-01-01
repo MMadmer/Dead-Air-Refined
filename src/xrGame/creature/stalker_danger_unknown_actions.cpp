@@ -32,11 +32,9 @@
 #include "base/sight_manager_space.h"
 #include "creature/stalker_base_action.h"
 #include "creature/stalker_movement_manager_base.h"
+#include "creature/stalker_data.h"
 
 using namespace StalkerDecisionSpace;
-
-const float DANGER_DISTANCE = 5.f;
-const u32 DANGER_INTERVAL = 120000;
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionDangerUnknownTakeCover
@@ -84,7 +82,7 @@ void CStalkerActionDangerUnknownTakeCover::execute()
     {
         object().movement().set_body_state(eBodyStateStand);
         object().movement().set_movement_type(eMovementTypeRun);
-        if (!m_direction_sight || !object().movement().distance_to_destination_greater(2.f))
+        if (!m_direction_sight || !object().movement().distance_to_destination_greater(g_stalker_danger->sprints_over))
             object().sight().setup(CSightAction(SightManager::eSightTypeCover, true, true));
         else
             object().sight().setup(CSightAction(SightManager::eSightTypePathDirection, true, true));
@@ -106,7 +104,7 @@ CStalkerActionDangerUnknownLookAround::CStalkerActionDangerUnknownLookAround(CAI
 
 void CStalkerActionDangerUnknownLookAround::initialize()
 {
-    set_inertia_time(15000);
+    set_inertia_time(g_stalker_danger->stays_after);
 
     inherited::initialize();
 
@@ -153,7 +151,7 @@ void CStalkerActionDangerUnknownSearch::execute()
     {
         object().agent_manager().location().add(
             xr_new<CDangerCoverLocation>(object().agent_manager().member().member(&object()).cover(), Device.dwTimeGlobal,
-                DANGER_INTERVAL, DANGER_DISTANCE));
+                g_stalker_danger->left_cover_for, g_stalker_danger->left_cover_around));
         return;
     }
 

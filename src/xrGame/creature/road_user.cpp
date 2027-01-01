@@ -49,8 +49,7 @@ void add_balls_of(CPhysicsShellHolder& body, const float step, xr_vector<Nav::Tr
         half_width += _abs(side.x * along.z - side.z * along.x);
     }
 
-    constexpr u32 most = 8;
-    const u32 count = u32(std::clamp(std::ceil(half_length / half_width), 1.f, float(most)));
+    const u32 count = u32(std::clamp(std::ceil(half_length / half_width), 1.f, float(g_passing->balls_most)));
     const float part = half_length / float(count);
     Nav::Traveller ball{
         .position = {middle.x, middle.y - half_height, middle.z}, .radius = std::max(half_width, part), .yields = false};
@@ -90,15 +89,15 @@ void CRoadUser::mind_others(
         for (Nav::Traveller other : user->m_body)
         {
             // Nobody minds what is far smaller.
-            if (other.radius < self.radius / 4.f)
+            if (other.radius < self.radius / g_passing->far_smaller)
                 continue;
             other.position.mad(other.velocity, Device.fTimeGlobal - user->m_time);
             const float reach = self.radius + other.radius;
             const Fvector between = Fvector().sub(other.position, self.position);
             // On another storey.
-            if (_abs(between.dotproduct(up)) > reach || other.position.distance_to(goal) < 1.5f * reach)
+            if (_abs(between.dotproduct(up)) > reach || other.position.distance_to(goal) < g_passing->at_goal * reach)
                 continue;
-            other.yields = other.yields && self.radius >= other.radius / 4.f;
+            other.yields = other.yields && self.radius >= other.radius / g_passing->far_smaller;
             avoidance.mind(other);
         }
     }

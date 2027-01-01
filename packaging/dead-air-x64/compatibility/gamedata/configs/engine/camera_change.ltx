@@ -1,0 +1,9 @@
+; The way of the view from one camera to another, and from what an effect has left of a shake to rest.
+
+[engine_camera_change]
+blend_half_life = 0.1         ; seconds in which half of the way to another camera is made
+longest_blend = 6             ; metres: to a camera farther off the view is cut
+rest_half_life = 0.04         ; seconds in which half of what an effect leaves behind is gone
+longest_rest = 0.5            ; metres: a longer step is a place of its own and no shake, and nothing is left of it
+widest_rest = 60              ; degrees, the same for a turn
+zoom_share = 0.833333333      ; of the way to another field of view, what is left a sixtieth of a second later

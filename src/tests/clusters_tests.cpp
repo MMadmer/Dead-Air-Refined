@@ -6,6 +6,7 @@
 #include "xrCore/stdafx.h"
 
 #include "Layers/Vulkan/Render/da_cluster_dag.h"
+#include "Layers/Vulkan/Render/da_mesh_deviation.h"
 #include "Layers/Vulkan/Render/da_mesh_simplify.h"
 
 #include "check.h"
@@ -210,7 +211,7 @@ float edge_scale(const float* s, const float* eye, const float* forward)
     return nearest * nearest / (std::hypot(d[0], d[1], d[2]) + s[3]);
 }
 
-void check_hierarchy(const Mesh& m, bool closed)
+DagOutput hierarchy(const Mesh& m)
 {
     DagInput in;
     in.positions = m.positions.data();
@@ -227,7 +228,13 @@ void check_hierarchy(const Mesh& m, bool closed)
     };
     DagOutput out;
     build_dag(in, out);
+    return out;
+}
 
+void check_hierarchy(const Mesh& m, bool closed)
+{
+    const DagOutput out = hierarchy(m);
+    const uint32_t whole = uint32_t(m.indices.size() / 3);
     uint32_t finest = 0, roots = 0;
     for (const DagCluster& c : out.clusters)
     {
@@ -240,7 +247,7 @@ void check_hierarchy(const Mesh& m, bool closed)
             c.parent_sphere[2] - c.lod_sphere[2]);
         CHECK(apart + c.lod_sphere[3] <= c.parent_sphere[3] * 1.0002f + 1e-5f, "level %u: a parent's sphere holds its child's", c.level);
     }
-    CHECK(finest == in.tri_count, "the finest level is the mesh: %u of %u triangles", finest, in.tri_count);
+    CHECK(finest == whole, "the finest level is the mesh: %u of %u triangles", finest, whole);
     CHECK(roots, "there is a coarsest level");
 
     const Bounds b = bounds(m);
@@ -271,13 +278,161 @@ void check_hierarchy(const Mesh& m, bool closed)
                         edges.add(m, vertex(k), vertex(k + 1));
                 }
             }
-            CHECK(triangles && triangles <= in.tri_count, "%zu triangles from %g sizes away", triangles, distance);
+            CHECK(triangles && triangles <= whole, "%zu triangles from %g sizes away", triangles, distance);
             const size_t open = edges.open();
             CHECK(!open, "%zu open edges from %g sizes away at %g pixels", open, distance, pixels);
         }
     }
 }
 } // namespace
+
+namespace
+{
+// A flat sheet of n x n squares that faces the eye (-z) or away from it, its picture a unit over four metres and moved.
+void add_sheet(Mesh& m, int n, float x, float y, float z, float width, float height, float moved = 0.f, bool away = false)
+{
+    const uint32_t base = uint32_t(m.positions.size() / 3);
+    for (int j = 0; j <= n; ++j)
+    {
+        for (int i = 0; i <= n; ++i)
+        {
+            const float px = x + width * i / n, py = y + height * j / n;
+            m.vertex({px, py, z}, {0.f, 0.f, away ? 1.f : -1.f, (px + moved) / 4.f, py / 4.f});
+        }
+    }
+    for (int j = 0; j < n; ++j)
+    {
+        for (int i = 0; i < n; ++i)
+        {
+            const uint32_t a = base + j * (n + 1) + i, b = a + 1, c = a + (n + 1), d = c + 1;
+            if (away)
+                m.triangles({a, b, c, b, d, c});
+            else
+                m.triangles({a, c, b, b, c, d});
+        }
+    }
+}
+
+Mesh sheets()
+{
+    Mesh m;
+    m.kinds = {akNormal, akNormal, akNormal, akUV, akUV};
+    return m;
+}
+
+SurfaceInput surface(const Mesh& m)
+{
+    return {m.positions.data(), m.attributes.data(), uint32_t(m.kinds.size()), m.kinds.data(), m.indices.data(), uint32_t(m.indices.size() / 3)};
+}
+
+float apart(const Mesh& original, const Mesh& made) { return deviation(Surface(surface(original)), Surface(surface(made))); }
+
+// A fence of planks a hand apart, each with a front, a back and a picture of its own, on two rails.
+Mesh fence(int planks)
+{
+    Mesh m = sheets();
+    for (int i = 0; i < planks; ++i)
+    {
+        const float x = 0.2f * i, lean = 0.01f * float(i % 5);
+        add_sheet(m, 3, x, lean, 0.f, 0.12f, 2.f, 0.7f * float(i % 7));
+        add_sheet(m, 3, x, lean, 0.03f, 0.12f, 2.f, 0.3f * float(i % 7), true);
+    }
+    for (const float y : {0.4f, 1.6f})
+        for (int i = 0; i < planks; i += 4)
+            add_sheet(m, 2, 0.2f * i, y, 0.06f, 0.8f, 0.08f, 0.f, true);
+    return m;
+}
+
+float to_triangle(const float* p, const float* a, const float* b, const float* c)
+{
+    // The nearest of a grid of its places: an independent, slightly long measure.
+    constexpr int steps = 24;
+    float best = 1e9f;
+    for (int i = 0; i <= steps; ++i)
+    {
+        for (int j = 0; i + j <= steps; ++j)
+        {
+            const float u = float(i) / steps, v = float(j) / steps, w = 1.f - u - v;
+            best = std::min(best, std::hypot(a[0] * w + b[0] * u + c[0] * v - p[0], a[1] * w + b[1] * u + c[1] * v - p[1],
+                a[2] * w + b[2] * u + c[2] * v - p[2]));
+        }
+    }
+    return best;
+}
+} // namespace
+
+TEST(clusters, the_error_of_a_surface_is_how_far_it_is_and_how_far_its_picture_has_moved)
+{
+    Mesh wall = sheets();
+    add_sheet(wall, 8, 0.f, 0.f, 0.f, 4.f, 4.f);
+    Mesh coarse = sheets();
+    add_sheet(coarse, 1, 0.f, 0.f, 0.f, 4.f, 4.f);
+    CHECK_NEAR(apart(wall, coarse), 0.f, 1e-4f, "a flat wall of two triangles is the wall");
+
+    Mesh off = sheets();
+    add_sheet(off, 2, 0.f, 0.f, 0.3f, 4.f, 4.f);
+    CHECK_NEAR(apart(wall, off), 0.3f, 0.01f, "a wall a third of a metre off");
+
+    // The picture half a metre along the wall counts for half of that.
+    Mesh slid = sheets();
+    add_sheet(slid, 2, 0.f, 0.f, 0.f, 4.f, 4.f, 0.5f);
+    CHECK_NEAR(apart(wall, slid), 0.25f, 0.02f, "a picture that has slid");
+
+    // A plank before the wall has gone: the error is the plank's own width, however far the wall behind it is.
+    Mesh planked = wall;
+    add_sheet(planked, 2, 1.f, 1.f, -1.f, 0.1f, 2.f);
+    CHECK_NEAR(apart(planked, wall), 0.1f, 0.01f, "a plank that is missing");
+
+    // The other side of a sheet is not what stands for it.
+    Mesh both = wall;
+    add_sheet(both, 8, 0.f, 0.f, 0.02f, 4.f, 4.f, 0.f, true);
+    CHECK(apart(both, wall) > 1.f, "a roof without its underside: %g m", apart(both, wall));
+
+    // A triangle over a hole.
+    Mesh gate = sheets();
+    add_sheet(gate, 4, 0.f, 0.f, 0.f, 1.5f, 4.f);
+    add_sheet(gate, 4, 2.5f, 0.f, 0.f, 1.5f, 4.f);
+    CHECK(apart(gate, coarse) > 0.2f, "a doorway grown over: %g m", apart(gate, coarse));
+}
+
+TEST(clusters, a_fence_is_never_farther_off_than_its_error)
+{
+    const Mesh m = fence(240);
+    const DagOutput out = hierarchy(m);
+    const auto at = [&](uint32_t vertex) { return &m.positions[size_t(vertex) * 3]; };
+    const auto facing = [&](const float* a, const float* b, const float* c) {
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    };
+    uint32_t coarser = 0;
+    for (const DagCluster& c : out.clusters)
+    {
+        if (!c.level)
+            continue;
+        ++coarser;
+        float worst = 0.f;
+        for (uint32_t t = 0; t < c.tri_count; t += 3)
+        {
+            const float* v[3];
+            for (int k = 0; k < 3; ++k)
+                v[k] = at(out.verts[c.vert_first + out.tris[(c.tri_first + t) * 3 + k]]);
+            const float way = facing(v[0], v[1], v[2]);
+            // (Three places of one line: nothing is drawn.)
+            if (std::abs(way) < 1e-6f)
+                continue;
+            const float middle[3] = {(v[0][0] + v[1][0] + v[2][0]) / 3.f, (v[0][1] + v[1][1] + v[2][1]) / 3.f, (v[0][2] + v[1][2] + v[2][2]) / 3.f};
+            float best = 1e9f;
+            for (size_t i = 0; i < m.indices.size(); i += 3)
+            {
+                const float *a = at(m.indices[i]), *b = at(m.indices[i + 1]), *e = at(m.indices[i + 2]);
+                if (std::abs(a[0] - middle[0]) < 2.f && facing(a, b, e) * way > 0.f)
+                    best = std::min(best, to_triangle(middle, a, b, e));
+            }
+            worst = std::max(worst, best);
+        }
+        CHECK(worst <= c.lod_error + 0.03f, "level %u: %g m off, %g m told", c.level, worst, c.lod_error);
+    }
+    CHECK(coarser, "the fence has coarser levels");
+}
 
 TEST(clusters, a_closed_surface_stays_closed_when_it_is_simplified)
 {
@@ -297,8 +452,8 @@ TEST(clusters, a_closed_surface_stays_closed_when_it_is_simplified)
             std::vector<uint32_t> indices = m.indices;
             SimplifyOptions options;
             options.target_tris = target;
-            const SimplifyResult result = simplify(in, indices, options);
-            CHECK(result.tris == indices.size() / 3 && result.tris <= target, "%u triangles of %u", result.tris, target);
+            const uint32_t left = simplify(in, indices, options);
+            CHECK(left == indices.size() / 3 && left <= target, "%u triangles of %u", left, target);
             Edges edges;
             for (size_t i = 0; i < indices.size(); ++i)
                 edges.add(m, indices[i], indices[i % 3 == 2 ? i - 2 : i + 1]);

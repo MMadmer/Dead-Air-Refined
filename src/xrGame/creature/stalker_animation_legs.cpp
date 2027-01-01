@@ -27,32 +27,49 @@
 #include "xrCore/Animation/Gait.h"
 #include "xrCore/Animation/Springs.h"
 #include "xrCore/MotionFlags.h"
+#include "xrCore/Tuning.h"
 
 #include <cmath>
 
 namespace
 {
-// Seconds until nothing is left of the clip the legs had.
-constexpr float gait_fade = 0.25f, stand_fade = 0.3f, match_fade = 0.3f;
-
-constexpr u32 direction_lasts = 300; // milliseconds
-
-constexpr u32 need_look_back_time_delay = 0;
-
-// The clips of who is hurt, among the states of the data storage, and the health he goes by them from and to.
+// The clips of who is hurt, among the states of the data storage.
 constexpr u32 hurt_state = 2;
-constexpr float badly_hurt = 0.4f, hurt_no_more = 0.5f;
 
-// What is asked of the search is another thing now: metres a second, and radians.
-constexpr float other_speed = 0.1f, other_way = PI / 6.f;
+// configs\engine\stalker_gait.ltx; angles in radians
+struct LegsData
+{
+    float gait_fades_for, stand_fades_for, match_fades_for; // seconds
+    u32 direction_lasts;                                    // ms
+    float limps_under, limps_until;
+    float asks_from_speed, asks_from_turn;
+    float lands_at;
+    footwork::TurnPace danger_turn, calm_turn;
+    Fvector2 calm_turn_by_clip;
+    float beyond_spine;
 
-constexpr float landing_rate = 20.f; // how soon the last steps are at their rate, one over seconds
-
-// Half a turn takes six tenths of a second in danger. In calm it goes as the clip does.
-constexpr footwork::TurnPace turn_in_danger{PI_MUL_2, 60.f};
-constexpr float calm_turn_pull = 15.f;
-constexpr float slowest_turn = 1.2f, fastest_turn = 4.f; // radians a second
-constexpr float beyond_spine = PI * 50.f / 180.f;
+    void Read(const Tuning::Section& in)
+    {
+        in(gait_fades_for, "gait_fades_for");
+        in(stand_fades_for, "stand_fades_for");
+        in(match_fades_for, "match_fades_for");
+        in(direction_lasts, "direction_lasts");
+        in(limps_under, "limps_under");
+        in(limps_until, "limps_until");
+        in(asks_from_speed, "asks_from_speed");
+        in(asks_from_turn, "asks_from_turn");
+        in(lands_at, "lands_at");
+        in(danger_turn.most, "danger_turn_most");
+        in(danger_turn.pull, "danger_turn_pull");
+        in(calm_turn.most, "calm_turn_most");
+        in(calm_turn.pull, "calm_turn_pull");
+        in(calm_turn_by_clip, "calm_turn_by_clip", 0.f, type_max<float>);
+        in(beyond_spine, "beyond_spine");
+        for (float* const angle : {&asks_from_turn, &danger_turn.most, &calm_turn.most, &beyond_spine})
+            *angle = deg2rad(*angle);
+    }
+};
+const Tuning::Table<LegsData> g_legs{"engine_stalker_legs"};
 } // namespace
 
 void CStalkerAnimationManager::legs_play_callback(CBlend* blend)
@@ -72,7 +89,7 @@ bool CStalkerAnimationManager::need_look_back() const
     if (m_previous_speed_direction != eMovementDirectionBackward)
         return (false);
 
-    if ((m_change_direction_time + need_look_back_time_delay) > Device.dwTimeGlobal)
+    if (m_change_direction_time > Device.dwTimeGlobal)
         return (false);
 
     m_looking_back = ::Random.randI(2) + 1;
@@ -86,7 +103,8 @@ void CStalkerAnimationManager::choose_direction(const float yaw)
     const float offset = angle_normalize_signed(yaw - movement.head_orientation().current.yaw);
     const EMovementDirection direction = footwork::direction_by(offset, m_current_direction);
     if (direction != m_current_direction &&
-        (Device.dwTimeGlobal - m_direction_since >= direction_lasts || footwork::is_across(offset, m_current_direction)))
+        (Device.dwTimeGlobal - m_direction_since >= g_legs->direction_lasts ||
+            footwork::is_across(offset, m_current_direction)))
     {
         m_current_direction = direction;
         m_direction_since = Device.dwTimeGlobal;
@@ -109,7 +127,7 @@ void CStalkerAnimationManager::choose_speed_direction(const float yaw)
 
 void CStalkerAnimationManager::feel_wounds()
 {
-    m_limps = object().GetfHealth() < (m_limps ? hurt_no_more : badly_hurt);
+    m_limps = object().GetfHealth() < (m_limps ? g_legs->limps_until : g_legs->limps_under);
 }
 
 MotionID CStalkerAnimationManager::hurt_animation() const
@@ -276,7 +294,7 @@ CycleStart CStalkerAnimationManager::legs_start(const MotionID motion)
     remember_foot();
     const gait::Gait* const next = m_skeleton_animated->LL_Gait(motion);
     if (stands())
-        return {.within = next && next->known() ? stand_fade : -1.f};
+        return {.within = next && next->known() ? g_legs->stand_fades_for : -1.f};
 
     if (!next || !next->goes())
         return {.seconds = nearest_moment(motion, {0.f, float(m_skeleton_animated->LL_MotionFrames(motion)) * SAMPLE_SPF})};
@@ -287,14 +305,14 @@ CycleStart CStalkerAnimationManager::legs_start(const MotionID motion)
     {
         const float phase = now->phase_at(shown->timeCurrent);
         if (phase >= 0.f && next->kind == gait::Kind::Loop && next->phase_at(0.f) >= 0.f)
-            return {.seconds = next->moment_of(phase), .within = gait_fade};
+            return {.seconds = next->moment_of(phase), .within = g_legs->gait_fades_for};
     }
     else if (m_stands_on)
     {
         if (const std::optional<footwork::Span> span = footwork::first_step(*next, *m_stands_on))
-            return {.seconds = nearest_moment(motion, *span), .within = gait_fade};
+            return {.seconds = nearest_moment(motion, *span), .within = g_legs->gait_fades_for};
     }
-    return {.seconds = nearest_moment(motion, {0.f, next->seconds}), .within = gait_fade};
+    return {.seconds = nearest_moment(motion, {0.f, next->seconds}), .within = g_legs->gait_fades_for};
 }
 
 StalkerMatcher::Set CStalkerAnimationManager::wanted_set() const
@@ -322,8 +340,9 @@ void CStalkerAnimationManager::ask_match(const StalkerMatcher::Set set)
     const way::State& state = movement.way_state();
     const Fvector direction = way::direction_at(ahead, state.along);
     const float wanted_heading = movement.m_body.target.yaw;
-    if (_abs(m_target_speed - m_asked_speed) > other_speed || direction.dotproduct(m_asked_way) < _cos(other_way) ||
-        angle_difference(wanted_heading, m_asked_heading) > other_way)
+    if (_abs(m_target_speed - m_asked_speed) > g_legs->asks_from_speed ||
+        direction.dotproduct(m_asked_way) < _cos(g_legs->asks_from_turn) ||
+        angle_difference(wanted_heading, m_asked_heading) > g_legs->asks_from_turn)
     {
         ++m_question;
         m_asked_speed = m_target_speed;
@@ -358,7 +377,7 @@ void CStalkerAnimationManager::take_match(const StalkerMatcher::Choice& choice)
     legs().animation(choice.motion);
     legs().make_inactual();
     legs().play(m_skeleton_animated, legs_play_callback, part,
-        {.seconds = choice.starts, .within = match_fade, .in_place = choice.in_place});
+        {.seconds = choice.starts, .within = g_legs->match_fades_for, .in_place = choice.in_place});
     m_matched = m_asks;
 }
 
@@ -423,7 +442,7 @@ void CStalkerAnimationManager::keep_pace(const float seconds)
     {
         const float rate =
             footwork::rate_to_land(*clip, blend->timeCurrent, *stops_in * authored, blend->speed / authored);
-        blend->speed += (rate * authored - blend->speed) * springs::share(landing_rate, seconds);
+        blend->speed += (rate * authored - blend->speed) * springs::share(g_legs->lands_at, seconds);
         return;
     }
     gait::keep_pace(*blend, *clip, authored, movement.speed(object().character_physics_support()->movement()), seconds);
@@ -461,7 +480,7 @@ void CStalkerAnimationManager::follow_aim()
     SBoneRotation& body = object().movement().m_body;
     const float aim = object().movement().m_head.target.yaw;
     const float off = angle_difference(body.current.yaw, aim);
-    m_follows_aim = off > (m_follows_aim ? EPS_L : beyond_spine);
+    m_follows_aim = off > (m_follows_aim ? EPS_L : g_legs->beyond_spine);
     if (m_follows_aim)
         body.target.yaw = aim;
 }
@@ -490,7 +509,9 @@ std::optional<float> CStalkerAnimationManager::turn_on_the_spot(const float seco
     }
 
     SBoneRotation& body = object().movement().m_body;
-    footwork::TurnPace pace = calm ? footwork::TurnPace{_min(body.speed, PI), calm_turn_pull} : turn_in_danger;
+    footwork::TurnPace pace = calm ? g_legs->calm_turn : g_legs->danger_turn;
+    if (calm)
+        pace.most = _min(body.speed, pace.most);
     const BlendRef& blend = legs().blend();
     const gait::Gait* const clip =
         blend && m_turn != footwork::Side::None ? m_skeleton_animated->LL_Gait(blend->motionID) : nullptr;
@@ -499,9 +520,9 @@ std::optional<float> CStalkerAnimationManager::turn_on_the_spot(const float seco
         const float authored = m_skeleton_animated->LL_GetMotionDef(blend->motionID)->Speed();
         const float turns = footwork::turn_of_clip(*clip, blend->timeCurrent) * authored;
         if (calm)
-            pace.most = clampr(turns, slowest_turn, fastest_turn);
+            pace.most = clampr(turns, g_legs->calm_turn_by_clip.x, g_legs->calm_turn_by_clip.y);
         else if (turns > EPS_L)
-            blend->speed = authored * clampr(_abs(m_turn_speed) / turns, gait::least_rate, gait::most_rate);
+            blend->speed = authored * clampr(_abs(m_turn_speed) / turns, gait::g_pace->least_rate, gait::g_pace->most_rate);
     }
 
     const float speed = footwork::turn_speed(m_turn_speed * left > 0.f ? _abs(m_turn_speed) : 0.f, left, pace, seconds);

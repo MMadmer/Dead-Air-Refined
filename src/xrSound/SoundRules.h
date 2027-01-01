@@ -23,8 +23,8 @@ struct SoundRule
     float within{ -1.f }; // or by so many decibels off it; below zero it stays as loud as it is
     Bounds whole;         // metres it is as loud as that up to,
     Bounds silent;        // and is not heard from
-    float size_share{ .05f }, size_most{ .5f }; // the radius of what it comes from: of the first distance, but no more
-    float falloff{ .75f };  // how fast it gets quieter with the distance: 1 is a point in the open
+    float size_share{}, size_most{}; // the radius of what it comes from: of the first distance, but no more
+    float falloff{};        // how fast it gets quieter with the distance: 1 is a point in the open
     float priority{ 1.f };  // against others as loud when there are not voices enough
     float occlusion{ 1.f }; // of what stands in its way
     float spread{ -1.f };   // metres between its two channels in the world; below zero they are in no place there

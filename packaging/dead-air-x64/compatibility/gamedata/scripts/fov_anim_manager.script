@@ -2,47 +2,31 @@
 Fov animation manager script
 Author: Tronex
 --]]
-local fov_prev
+-- A scene frames the hands by a field of view of its own (level.set_scene_hud_fov). The setting hud_fov is the player's: it
+-- stands under the scene's and is never written here.
 
--- axr_options.ltx will handle saving fov changes during animation, if something breaks during it, it will restore previous cached FOV
+-- Earlier versions wrote the scene's value into the setting and kept the player's one in [temp] of axr_options.ltx: a game
+-- that ended inside a scene gets its own value back from there, once.
 function on_game_start()
 	local function actor_on_first_update()
-		local fov_changed = axr_main.config:r_value("temp", "fov_changed", 1)
-		local fov_value = axr_main.config:r_value("temp", "fov_value", 2)
-		if fov_changed and (type(fov_value) == "number") then
-			exec_console_cmd("hud_fov " .. fov_value)
+		local config = axr_main.config
+		if (config:r_value("temp", "fov_changed", 1) ~= true) then return end
+
+		local players = config:r_value("temp", "fov_value", 2)
+		if (type(players) == "number") then
+			exec_console_cmd("hud_fov " .. players)
 		end
-		axr_main.config:w_value("temp", "fov_changed", false)
+		config:w_value("temp", "fov_changed")
+		config:w_value("temp", "fov_value")
+		config:save()
 	end
 	RegisterScriptCallback("actor_on_first_update",actor_on_first_update)
 end
 
 function change_fov(value) -- change_fov(0.45)
-	local fov = get_console_cmd(2, "hud_fov")
-	if (fov ~= value) then
-        exec_console_cmd("hud_fov " .. value)
-		fov_prev = fov
-		axr_main.config:w_value("temp", "fov_changed", true)
-		axr_main.config:w_value("temp", "fov_value", fov)
-    end
+	level.set_scene_hud_fov(value)
 end
 
 function restore_fov()
-	-- [DA_PORT] Подстраховка на случай, когда значение в памяти потеряно.
-	--
-	-- fov_prev живёт только в переменной скрипта: перезагрузка сохранения посреди сцены или
-	-- перезапуск скриптов оставляли поле пустым, восстановление молча не делалось НИЧЕГО, и hud_fov
-	-- застревал на анимационных 0.45. Само значение при этом лежит в конфиге — change_fov кладёт
-	-- его туда как раз для такого случая, но читал его до сих пор только старт игры.
-	local v = fov_prev
-	if (not v) and axr_main and axr_main.config then
-		if axr_main.config:r_value("temp", "fov_changed", 1) then
-			v = axr_main.config:r_value("temp", "fov_value", 2)
-		end
-	end
-	if v then
-		exec_console_cmd("hud_fov " .. v)
-		fov_prev = nil
-		axr_main.config:w_value("temp", "fov_changed", false)
-	end
+	level.set_scene_hud_fov(0)
 end

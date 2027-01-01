@@ -294,8 +294,10 @@ class fsr_vk_framegen final : public IFrameGen
 {
     ffxContext m_context{};
     u32 m_displayW{}, m_displayH{};
-    u64 m_frameID{};
     static constexpr u32 kReportFrames = 600;
+    bool m_wanted{};
+    // Where the frames are recorded and presented, in their order; else only past a waiting Flush.
+    u64 m_frameID{};
     u64 m_prepared{}, m_presentsAtInit{}; // the log line that shows the generation reached the display
     bool m_active{};
     bool m_resetNext{};
@@ -415,7 +417,7 @@ public:
         }
         m_displayW = displayW;
         m_displayH = displayH;
-        m_active = false;
+        m_wanted = m_active = false;
         m_resetNext = true;
         m_warned = false;
 
@@ -444,6 +446,10 @@ public:
         if (!m_context)
             return;
         const ffxFunctions* ffx = da_ffx_vk();
+        gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID);
+        // Past every command that names this object.
+        if (imm)
+            gvk::Flush(imm, true);
         // The swap chain must stop calling into this context, and finish what it queued, first.
         Configure(false, nullptr);
         if (ffxContext* swapchain = g_fsr_vk_swapchain.Context(); swapchain && ffx)
@@ -453,7 +459,7 @@ public:
             ffx->Dispatch(swapchain, &wait.header);
         }
         // Recorded and in-flight work still references the context's resources.
-        if (gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID))
+        if (imm)
             gvk::Flush(imm, true);
         if (ffx)
         {
@@ -462,26 +468,40 @@ public:
                 Msg("! [FSR FG] context destruction failed (%u)", u32(code));
         }
         m_context = nullptr;
-        m_active = false;
+        m_wanted = m_active = false;
         xr_strcpy(m_name, "AMD FSR FG (Vulkan)");
     }
 
     void SetActive(bool active) override
     {
-        if (m_active == active)
+        if (m_wanted == active)
             return;
-        m_active = active;
-        if (active)
-            m_resetNext = true;
-        // Off at once: the next Present shows the rendered frame alone. On waits for Prepare.
-        else
-            Configure(false, nullptr);
+        m_wanted = active;
+        gvk::RunNative(HW.get_context(CHW::IMM_CTX_ID), [this, active](gvk::Context*) {
+            m_active = active;
+            if (active)
+                m_resetNext = true;
+            // Off at once: the next Present shows the rendered frame alone. On waits for Prepare.
+            else
+                Configure(false, nullptr);
+        });
     }
 
     void Prepare(const FrameGenFrame& frame) override
     {
+        if (!m_context || !da_ffx_vk() || !m_wanted)
+            return;
+        fsr_fg_state_output();
+        // (On the thread that records: this one would stop for everything recorded before it, the last frame's present
+        // among it, which waits for the display.)
+        gvk::RunNative(HW.get_context(CHW::IMM_CTX_ID), [this, frame](gvk::Context* native) { Record(native, frame); });
+    }
+
+private:
+    void Record(gvk::Context* imm, const FrameGenFrame& frame)
+    {
         const ffxFunctions* ffx = da_ffx_vk();
-        if (!m_context || !ffx || !m_active)
+        if (!m_active)
             return;
         if (frame.displayW != m_displayW || frame.displayH != m_displayH || frame.renderW > m_displayW ||
             frame.renderH > m_displayH)
@@ -492,7 +512,6 @@ public:
 
         // The inputs read by compute in SHADER_READ_ONLY_OPTIMAL; the hudless copy stays there until the
         // generation reads it inside Present.
-        gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID);
         gvk::NativeImage depth, velocity, hudless;
         if (!gvk::PrepareNativeImage(imm, frame.depth, false, depth) ||
             !gvk::PrepareNativeImage(imm, frame.velocity, false, velocity) ||
@@ -504,7 +523,6 @@ public:
 
         // Configure first, then prepare: the order FSR 4 requires. The id steps by exactly one per frame; anything
         // else resets the generation.
-        fsr_fg_state_output();
         m_frameID = frame.frameIndex;
         if (!Configure(true, &hudless))
         {

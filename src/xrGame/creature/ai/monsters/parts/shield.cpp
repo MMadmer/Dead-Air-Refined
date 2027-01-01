@@ -15,13 +15,30 @@
 #include "object/ParticlesPlayer.h"
 #include "object/ShootingObject.h"
 #include "xrEngine/IGame_Persistent.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct GraviShieldRules
+{
+    u32 rest, lasts, glow_period;
+    void Read(const Tuning::Section& in)
+    {
+        in(rest, "rest");
+        in(lasts, "lasts");
+        in(glow_period, "glow_period");
+    }
+};
+const Tuning::Table<GraviShieldRules> g_gravi_shield{"engine_gravi_shield"};
+} // namespace
 
 void Shield::load(pcstr section)
 {
-    m_numbers.rest = pSettings->read_if_exists<u32>(section, "shield_cooldown", 4000);
-    m_numbers.lasts = pSettings->read_if_exists<u32>(section, "shield_time", 3000);
+    m_numbers.rest = pSettings->read_if_exists<u32>(section, "shield_cooldown", g_gravi_shield->rest);
+    m_numbers.lasts = pSettings->read_if_exists<u32>(section, "shield_time", g_gravi_shield->lasts);
     m_numbers.glow = pSettings->read_if_exists<pcstr>(section, "shield_keep_particle", nullptr);
-    m_numbers.glow_period = pSettings->read_if_exists<u32>(section, "shield_keep_particle_period", 1000);
+    m_numbers.glow_period =
+        pSettings->read_if_exists<u32>(section, "shield_keep_particle_period", g_gravi_shield->glow_period);
     m_numbers.sparkle = pSettings->r_string(section, "Particle_Shield");
 }
 

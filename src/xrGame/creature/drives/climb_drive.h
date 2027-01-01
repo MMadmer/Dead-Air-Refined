@@ -35,7 +35,6 @@ class ClimbDrive final : public GroundDrive
     Nav::SurfaceTaste m_taste;
     Nav::ClimbBody m_body;
     float m_turned{}; // its level in the last frame, by the surface it goes over and by what carries it
-    bool m_borne_by_physics{}; // on what the physics has found to bear it, another body perhaps
     float m_radius{};
     float m_leap{};
 
@@ -58,6 +57,8 @@ class ClimbDrive final : public GroundDrive
     xr_vector<IGameObject*> m_near;
 
     [[nodiscard]] CPHMovementControl& control() const;
+    // On what the physics has found to bear it, another body perhaps.
+    [[nodiscard]] bool borne_by_physics() const;
     // What stops it in a part of the level, until it looks again.
     [[nodiscard]] Nav::Foothold::Level level_in(const Fbox& box) const;
     [[nodiscard]] Nav::Foothold::Level level_around(const Fvector& place, float reach) const;

@@ -23,11 +23,14 @@
 #include "xrInterface/Views/Lessons/UIGameTutorial.h"
 #include "xrInterface/Views/Pda/UIPdaWnd.h"
 #include "xrAICore/Navigation/level_graph.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/da_ice.h"
 #include "xrPhysics/PHCommander.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "base/game_event.h"
 #include "alife/xrServer_Objects_ALife_Items.h"
+#include "alife/xrServer_Objects_ALife_Monsters.h"
+#include "item/InventoryOwner.h"
 #include "item/inventory_item.h"
 #include "object/GameObject.h"
 #include "base/message_queue.h"
@@ -46,7 +49,15 @@ extern CUISequencer* g_tutorial2;
 namespace
 {
 constexpr int max_objects_size_in_save = 8 * 1024;
-constexpr u32 state_period = 1000; // ms: how often an entity hears of its object
+
+// How often an entity hears of its object.
+struct EntityStates
+{
+    u32 every;
+
+    void Read(const Tuning::Section& in) { in(every, "every", 1, 10'000); }
+};
+const Tuning::Table<EntityStates> g_entity_states{"engine_entity_states"};
 
 // What a game leaves behind beside its objects. A saved game of the same level is loaded without a new level.
 void forget_game()
@@ -236,7 +247,23 @@ void CLevel::StateToServer(IGameObject& object, NET_Packet& P)
     P.r_begin(type);
     xrServer::ReadState(*entity, P, P.B.count - sizeof(type));
     if (const auto* const item = smart_cast<CInventoryItem*>(&object))
-        keep_condition(*entity, item->GetCondition());
+        item->TellEntity(*entity);
+}
+
+void CLevel::TellItem(const u16 object_id)
+{
+    IGameObject* const object = Objects.net_Find(object_id);
+    if (!object || !smart_cast<CInventoryItem*>(object))
+        return;
+    NET_Packet P;
+    StateToServer(*object, P);
+}
+
+void CLevel::TellPerson(const CSE_ALifeTraderAbstract& person, const bool joined)
+{
+    IGameObject* const object = Objects.net_Find(person.object_id());
+    if (auto* const owner = object ? smart_cast<CInventoryOwner*>(object) : nullptr)
+        owner->LearnOf(person, joined);
 }
 
 void CLevel::StatesToServer()
@@ -254,7 +281,7 @@ void CLevel::StatesToServer()
 // their ids.
 void CLevel::StatesOfFrameToServer()
 {
-    const u32 now = timeServer();
+    const u32 now = timeServer(), state_period = g_entity_states->every;
     const u32 passed = std::min(now - m_states_time, state_period);
     m_states_time = now;
     m_states_due += passed * Objects.o_count();

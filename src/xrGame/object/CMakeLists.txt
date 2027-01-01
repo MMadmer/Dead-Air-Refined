@@ -22,7 +22,6 @@ xray_game_module(xrGameObject
     carrion.h
     character_hit_animations.cpp
     character_hit_animations.h
-    character_hit_animations_params.h
     character_info.cpp
     character_info.h
     character_shell_control.cpp
@@ -60,8 +59,11 @@ xray_game_module(xrGameObject
     GameObject.h
     gore.cpp
     gore.h
+    human_bones.h
     stabs.cpp
     stabs.h
+    struck_body.h
+    struck_things.h
     GlobalFeelTouch.cpp
     GlobalFeelTouch.hpp
     group_hierarchy_holder.h
@@ -97,6 +99,7 @@ xray_game_module(xrGameObject
     map_route.h
     material_manager.h
     material_manager_inline.h
+    motion_collision.h
     mounted_turn.h
     MountedGun.h
     mod_visuals.cpp
@@ -176,6 +179,7 @@ xray_game_module(xrGameObject
     team_hierarchy_holder.cpp
     team_hierarchy_holder.h
     team_hierarchy_holder_inline.h
+    things_air.h
     visual_memory_manager.h
     visual_memory_manager_inline.h
     visual_memory_params.h

@@ -16,8 +16,6 @@
 #include "object/ShootingObject.h"
 #include "base/weapon_def.h"
 
-#define FLAME_TIME 0.05f
-
 // Upgrade deltas are summed straight onto the base value, and several stock reliability
 // trees (SKS, G43, M249) add up past zero. A negative wear per shot repairs the weapon as
 // it fires and collapses the fault divisors in TryAddConditionFailure to one, which is a
@@ -40,12 +38,7 @@ void CWeapon::FireTrace(const combat::Line& line)
     //	float Deterioration = GetWeaponDeterioration();
     //	Msg("Deterioration = %f", Deterioration);
     // Mechanical faults accelerate wear while keeping the original serialized fault mask unchanged.
-    const u32 condition_type = GetConditionType();
-    const float fault_wear_multiplier = 1.f +
-        0.2f * static_cast<float>((condition_type & (1u << 0)) != 0) +
-        0.4f * static_cast<float>((condition_type & (1u << 1)) != 0) +
-        0.1f * static_cast<float>((condition_type & (1u << 8)) != 0) +
-        0.1f * static_cast<float>((condition_type & (1u << 13)) != 0);
+    const float fault_wear_multiplier = g_worn_parts_wear->added_to(1.f, GetConditionType());
     ChangeCondition(-GetWeaponDeterioration() * l_cartridge.param_s.impair * fault_wear_multiplier);
 
     const float fire_disp = GetFireDispersion(true);
@@ -65,7 +58,7 @@ void CWeapon::FireTrace(const combat::Line& line)
         {
             .shooter = H_Parent()->ID(),
             .weapon = ID(),
-            .number = iAmmoElapsed,
+            .number = GetAmmoElapsed(),
             .pellets = u32(std::max(l_cartridge.param_s.buckShot, 0)),
         });
 
@@ -76,10 +69,7 @@ void CWeapon::FireTrace(const combat::Line& line)
 
     // Ammo
     m_magazine.pop_back();
-    --iAmmoElapsed;
     WeightChanged();
-
-    VERIFY((u32)iAmmoElapsed == m_magazine.size());
 }
 
 void CWeapon::StopShooting()

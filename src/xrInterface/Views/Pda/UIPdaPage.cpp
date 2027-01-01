@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Pda/UIPdaPage.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Model/Pda.h"
 #include "xrInterface/Model/Person.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
@@ -15,14 +16,41 @@
 
 namespace
 {
+struct PdaLookData
+{
+    u32 page_away;
+    float sheet_gap, sign_stroke;
+    void Read(const Tuning::Section& in)
+    {
+        in(page_away, "page_away");
+        in(sheet_gap, "sheet_gap");
+        in(sign_stroke, "sign_stroke");
+    }
+};
+const Tuning::Table<PdaLookData> g_pda_look{"engine_pda_look"};
+
+struct PdaAttitudesData
+{
+    shared_str friend_colour, neutral_colour, enemy_colour, none_colour;
+    shared_str friend_sign, neutral_sign, enemy_sign;
+    void Read(const Tuning::Section& in)
+    {
+        in(friend_colour, "friend_colour");
+        in(neutral_colour, "neutral_colour");
+        in(enemy_colour, "enemy_colour");
+        in(none_colour, "none_colour");
+        in(friend_sign, "friend_sign");
+        in(neutral_sign, "neutral_sign");
+        in(enemy_sign, "enemy_sign");
+    }
+};
+const Tuning::Table<PdaAttitudesData> g_pda_attitudes{"engine_pda_attitudes"};
+
 // Whose rows the window of the PDA has now, compared only; which they are, and when that page was last updated, in real
 // time.
 const CUIPdaPage* offered{};
 xr_vector<EGameActions> offered_rows;
 u32 offered_seen{};
-
-// Longer than any frame of a page that is seen.
-constexpr u32 page_away = 500;
 
 CUIDialogWnd* window_of(const CUIWindow& page)
 {
@@ -35,7 +63,7 @@ CUIDialogWnd* window_of(const CUIWindow& page)
 } // namespace
 
 bool CUIPdaPage::IsOpen() const { return offered == this && !Closed(); }
-bool CUIPdaPage::Closed() { return Device.dwTimeContinual - offered_seen >= page_away; }
+bool CUIPdaPage::Closed() { return Device.dwTimeContinual - offered_seen >= g_pda_look->page_away; }
 
 void CUIPdaPage::TakeBackRows(CUIDialogWnd& window)
 {
@@ -137,7 +165,7 @@ void pda::put_beside(CUIWindow& sheet, const CUIWindow& owner, const bool left)
     Frect at, page;
     owner.GetAbsoluteRect(at);
     sheet.GetParent()->GetAbsoluteRect(page);
-    constexpr float gap = 8.f;
+    const float gap = g_pda_look->sheet_gap;
     const Fvector2& size = sheet.GetWndSize();
     Fvector2 place;
     place.x = left ? at.lt.x - gap - size.x : (at.lt.x + at.rb.x - size.x) * 0.5f;
@@ -211,11 +239,23 @@ u32 pda::attitude_color(const ui::Attitude attitude)
 {
     switch (attitude)
     {
-    case ui::Attitude::Friend: return color("$good");
-    case ui::Attitude::Neutral: return color("$warn");
+    case ui::Attitude::Friend: return color(g_pda_attitudes->friend_colour.c_str());
+    case ui::Attitude::Neutral: return color(g_pda_attitudes->neutral_colour.c_str());
     case ui::Attitude::Enemy:
-    case ui::Attitude::Worst: return color("$bad");
-    default: return color("$screen_dim");
+    case ui::Attitude::Worst: return color(g_pda_attitudes->enemy_colour.c_str());
+    default: return color(g_pda_attitudes->none_colour.c_str());
+    }
+}
+
+const SUIShapeSkin* pda::attitude_skin(const ui::Attitude attitude)
+{
+    switch (attitude)
+    {
+    case ui::Attitude::Friend: return UITheme::Skin(g_pda_attitudes->friend_sign.c_str());
+    case ui::Attitude::Neutral: return UITheme::Skin(g_pda_attitudes->neutral_sign.c_str());
+    case ui::Attitude::Enemy:
+    case ui::Attitude::Worst: return UITheme::Skin(g_pda_attitudes->enemy_sign.c_str());
+    default: return nullptr;
     }
 }
 
@@ -228,7 +268,7 @@ void pda::set_sign(CUIShape* const sign, const SUIShapeStyle::Kind kind, const u
     style.fill = color;
     style.radius = 0.f;
     if (kind == SUIShapeStyle::Kind::Check || kind == SUIShapeStyle::Kind::Cross)
-        style.border = 1.8f;
+        style.border = g_pda_look->sign_stroke;
     sign->style = style;
     sign->SetVisible(true);
 }
@@ -237,16 +277,7 @@ void pda::set_attitude(CUIShape* const sign, const ui::Attitude attitude)
 {
     if (!sign)
         return;
-    pcstr look = nullptr;
-    switch (attitude)
-    {
-    case ui::Attitude::None: break;
-    case ui::Attitude::Friend: look = "attitude_friend"; break;
-    case ui::Attitude::Neutral: look = "attitude_neutral"; break;
-    case ui::Attitude::Enemy:
-    case ui::Attitude::Worst: look = "attitude_enemy"; break;
-    }
-    const SUIShapeSkin* const skin = look ? UITheme::Skin(look) : nullptr;
+    const SUIShapeSkin* const skin = attitude_skin(attitude);
     sign->SetVisible(skin != nullptr);
     if (!skin)
         return;

@@ -23,11 +23,24 @@
 #include "item/HandsDirector.h"
 #include "object/Screen.h"
 #include "xrAICore/Navigation/ai_object_location.h"
+#include "xrCore/Tuning.h"
 
-static constexpr u32 vampire_hold_time = 4000; // ms
-static constexpr float vampire_hit_impulse = 40.f;
-static constexpr float vampire_from = 0.5f; // m
-static constexpr float vampire_until = 1.f; // m
+namespace
+{
+struct VampireSeizing
+{
+    u32 holds, rebuild;
+    float in_front, follows_within;
+    void Read(const Tuning::Section& in)
+    {
+        in(holds, "holds");
+        in(rebuild, "rebuild");
+        in(in_front, "in_front");
+        in(follows_within, "follows_within");
+    }
+};
+const Tuning::Table<VampireSeizing> g_vampire_seizing{"engine_vampirism_seizing"};
+} // namespace
 
 CStateBloodsuckerVampireExecute::CStateBloodsuckerVampireExecute(CBaseMonster* monster)
     : inherited(monster), object(monster), m_vampirism(*monster->part<Vampirism>())
@@ -99,7 +112,8 @@ void CStateBloodsuckerVampireExecute::execute()
     float const dist_to_enemy = magnitude(enemy_to_self);
     float const vampire_dist = m_vampirism.distance();
 
-    if (angle_between_vectors(object->Direction(), enemy_to_self) < deg2rad(20.f) && dist_to_enemy > vampire_dist)
+    if (angle_between_vectors(object->Direction(), enemy_to_self) < deg2rad(g_vampire_seizing->follows_within) &&
+        dist_to_enemy > vampire_dist)
     {
         object->set_action(ACT_RUN);
         object->anim().accel_activate(eAT_Aggressive);
@@ -109,7 +123,7 @@ void CStateBloodsuckerVampireExecute::execute()
         Fvector const target_pos = ai().level_graph().vertex_position(target_vertex);
 
         object->path().set_target_point(target_pos, target_vertex);
-        object->path().set_rebuild_time(100);
+        object->path().set_rebuild_time(g_vampire_seizing->rebuild);
         object->path().set_use_covers(false);
         object->path().set_distance_to_end(vampire_dist);
     }
@@ -166,7 +180,7 @@ bool CStateBloodsuckerVampireExecute::check_start_conditions()
     if (!object->MeleeChecker.is_near(enemy))
         return false;
 
-    if (!object->control().direction().is_face_target(enemy, PI_DIV_2))
+    if (!object->control().direction().is_face_target(enemy, deg2rad(g_vampire_seizing->in_front)))
         return false;
 
     if (!smart_cast<CActor const*>(enemy))
@@ -207,7 +221,7 @@ void CStateBloodsuckerVampireExecute::execute_vampire_continue()
 
     m_vampirism.suck();
 
-    if (time_vampire_started + vampire_hold_time < Device.dwTimeGlobal)
+    if (time_vampire_started + g_vampire_seizing->holds < Device.dwTimeGlobal)
     {
         m_action = eActionFire;
     }

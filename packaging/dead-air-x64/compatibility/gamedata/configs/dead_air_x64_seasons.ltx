@@ -6,33 +6,11 @@
 ; monotone cubic DaSeasonCurve (src/xrEngine/da_season.h): no overshoot, runs of equal keys stay exactly flat.
 ; Colours: day:#RRGGBB, sRGB of dry albedo; convert to linear and build one curve per channel.
 
-; Season choice (r__season): glide = seconds a menu change takes to reach the new day.
+; Season choice (r__season). Of the textures, the ground's tint and the climate configs\engine tells: seasons.ltx,
+; grass.ltx [engine_grass_ground], climate.ltx. A module may bring the sections [season_categories],
+; [season_folders], [ground_tint], [weather_keys] and [climate] here; they go first.
 [season]
-glide   = 2.0
 default = calendar
-
-; Texture overlay category by texture name prefix (names relative to textures\, either slash, case-insensitive);
-; the longest prefix wins, a name without a match is "default".
-[season_categories]
-terrain\      = default
-build_details = default
-trees\        = trees
-map\          = trees
-ui\           = trees
-grnd\         = ground
-detail\       = ground
-roof\         = ground
-decal\        = decal
-vine\         = vine
-
-; Overlay folder per category: day:folder from that day (0-based, 00:00) to the next entry, wrapping; "-" = base.
-; Latched at safe points. Ground sets are never winter; trees/decals wear winter only under full snow cover.
-[season_folders]
-default = 99:spring_mid, 120:spring_late, 151:summer, 262:-, 304:spring_early
-trees   = 46:spring_early, 99:spring_mid, 120:spring_late, 151:summer, 262:-, 304:spring_early, 348:winter
-ground  = 0:-
-decal   = 46:-, 348:winter
-vine    = 99:-, 304:winter
 
 ; Snow of the season per surface class: open ground, under tree canopy, roads, drifts and neglected spots.
 ; cover_* = covered share of the class, depth_* = game metres where it lies (mean of the covered part; drift =
@@ -100,58 +78,6 @@ still             = 14.5:1, 45.5:1, 73.5:0.5, 104.5:0, 134.5:0, 165.5:0, 195.5:0
 flowing           = 14.5:0.92, 45.5:0.92, 73.5:0.6, 104.5:0, 134.5:0, 165.5:0, 195.5:0, 226.5:0, 257.5:0, 287.5:0, 318.5:0, 348.5:0.6
 snow_cover_on_ice = 14.5:1, 45.5:1, 58.5:0.748, 73.5:0.27, 104.5:0, 134.5:0, 165.5:0, 195.5:0, 226.5:0, 257.5:0, 287.5:0, 304:0, 318.5:0.017, 334:0.404, 348.5:0.85
 snow_depth_on_ice = 14.5:0.136, 45.5:0.176, 58.5:0.142, 73.5:0.08, 104.5:0, 134.5:0, 165.5:0, 195.5:0, 226.5:0, 257.5:0, 287.5:0, 304:0, 318.5:0.024, 334:0.05, 348.5:0.08
-
-; The climate (docs/dead-air/WEATHER.md): shares of the hours of a month under a clear sky (0-2/10), overcast
-; (8-10/10, the wet hours included), with precipitation falling, with fog; the month's precipitation (mm), mean
-; wind (m/s at 10 m); shares of the snow hours that blow a blizzard, of the rain hours of a rainstorm and of a
-; thunderstorm; the cloud's correlation with the temperature anomaly; the dawn weight of fog; the degree-day melt
-; factor (mm w.e. per C per day on the day's mean). The engine calibrates its thresholds to these shares at load.
-[weather_keys]
-p_clear      = 14.5:0.15, 45.5:0.17, 73.5:0.17, 104.5:0.17, 134.5:0.18, 165.5:0.17, 195.5:0.2, 226.5:0.25, 257.5:0.22, 287.5:0.15, 318.5:0.08, 348.5:0.08
-p_overcast   = 14.5:0.62, 45.5:0.55, 73.5:0.48, 104.5:0.38, 134.5:0.3, 165.5:0.28, 195.5:0.25, 226.5:0.22, 257.5:0.32, 287.5:0.45, 318.5:0.66, 348.5:0.68
-p_wet        = 14.5:0.21, 45.5:0.21, 73.5:0.15, 104.5:0.1, 134.5:0.083, 165.5:0.092, 195.5:0.083, 226.5:0.066, 257.5:0.086, 287.5:0.093, 318.5:0.17, 348.5:0.2
-precip_mm    = 14.5:34, 45.5:37, 73.5:36, 104.5:40, 134.5:61, 165.5:73, 195.5:80, 226.5:55, 257.5:56, 287.5:42, 318.5:48, 348.5:43
-p_fog        = 14.5:0.039, 45.5:0.044, 73.5:0.031, 104.5:0.018, 134.5:0.0087, 165.5:0.0063, 195.5:0.0057, 226.5:0.01, 257.5:0.023, 287.5:0.044, 318.5:0.059, 348.5:0.057
-wind_ms      = 14.5:2.9, 45.5:2.9, 73.5:3, 104.5:2.7, 134.5:2.4, 165.5:2.3, 195.5:2.2, 226.5:2, 257.5:2.2, 287.5:2.3, 318.5:2.6, 348.5:2.7
-p_blizzard   = 14.5:0.1, 45.5:0.12, 73.5:0.08, 104.5:0.03, 134.5:0, 165.5:0, 195.5:0, 226.5:0, 257.5:0, 287.5:0.02, 318.5:0.07, 348.5:0.08
-p_storm      = 14.5:0.05, 45.5:0.05, 73.5:0.05, 104.5:0.06, 134.5:0.08, 165.5:0.1, 195.5:0.1, 226.5:0.1, 257.5:0.08, 287.5:0.07, 318.5:0.06, 348.5:0.05
-p_thunder    = 14.5:0, 45.5:0, 73.5:0.005, 104.5:0.034, 134.5:0.145, 165.5:0.21, 195.5:0.23, 226.5:0.16, 257.5:0.05, 287.5:0.008, 318.5:0, 348.5:0
-cloud_t_corr = 14.5:0.5, 45.5:0.45, 73.5:0.25, 104.5:0, 134.5:-0.2, 165.5:-0.3, 195.5:-0.35, 226.5:-0.3, 257.5:-0.15, 287.5:0.15, 318.5:0.4, 348.5:0.5
-fog_dawn     = 14.5:0.3, 45.5:0.35, 73.5:0.6, 104.5:0.8, 134.5:1, 165.5:1, 195.5:1, 226.5:1, 257.5:0.9, 287.5:0.7, 318.5:0.4, 348.5:0.3
-ddf          = 14.5:0.7, 45.5:1, 73.5:2.8, 104.5:4.5, 134.5:5, 165.5:5, 195.5:5, 226.5:5, 257.5:5, 287.5:4, 318.5:1.3, 348.5:0.7
-
-; Scales of the climate's processes (game days), the wind's spread, the snowpack's settling and loose top, the
-; precipitation hour's phase, the ice (Stefan's law in m per sqrt(C day), the thaw in m per C day, the water's
-; cooling in days, the thickness that closes the water over, the thaw that halves a rotten ice's strength).
-[climate]
-tau_cloud       = 1.3
-tau_wet         = 0.28
-tau_wind        = 0.45
-tau_fog         = 0.6
-wind_sigma      = 0.55
-blizzard_ms     = 9
-fog_wind_max    = 4
-hysteresis      = 0.15
-thunder_day     = 1.8
-rate_shape      = 1.5
-phase_bias      = -1
-phase_sigma     = 1
-rho_max_dry     = 260
-rho_max_wet     = 450
-tau_dry         = 240
-tau_wet_h       = 30
-fresh_tau       = 30
-drift_ms        = 6
-ice_alpha       = 0.024
-ice_snow_ins    = 3
-ice_melt        = 0.006
-water_tau_still = 4
-water_tau_flow  = 9
-flow_growth     = 0.8
-flow_melt       = 1.3
-ice_cover_still = 0.03
-ice_cover_flow  = 0.12
-rot_full        = 15
 
 ; Species of the blade grass (tools/seasons/data/species.json): geometry in metres and degrees,
 ; head type 1..14 (GRASS.md), the seed or flower colour ramp by stage, the stem tint (linear).
@@ -6944,76 +6870,3 @@ ebb6b324cad8d15c = KS_LITTER
 ef71122d8e8731fa = KS_LITTER
 4197996fda537547 = KS_DECAL
 d6270c8b1f6dc1b5 = KS_DECAL
-
-; Season tint of the ground beyond the blades: strength near and far, fade from start * r__detail_radius to
-; end * r__detail_radius + end_margin (m), reference day of each latched terrain folder (the brightness ratio).
-; The canopy colour of each community is mixed by the engine from its species' season colours.
-[ground_tint]
-near             = 0.45
-far              = 0.75
-start            = 0.7
-end              = 1
-end_margin       = 20
-ref_autumn       = 287.5
-ref_spring_early = 73.5
-ref_spring_mid   = 109.5
-ref_spring_late  = 134.5
-ref_summer       = 195.5
-
-; Thresholds of the 1 m level bake (brief 3.3, followup_4 2): lengths in metres, heights above the
-; ground, angles in degrees, materials by GMLib name. Axes: +x east, +z north.
-[snow_bake]
-texel           = 1
-receiver_ny     = 0.5
-ground_dy       = 1
-slope           = 0.35, 0.4
-crown_h         = 2
-tree_disc       = 0.8, 0.7
-canopy_blur     = 3
-canopy_class    = 0.5, 0.2
-canopy_lee      = 0.3
-canopy_shield   = 0.45
-tree_well       = 0.2, 0.6
-forest_area     = 300
-obstacle_h      = 0.8
-obstacle_cap    = 2.5
-obstacle_area   = 4
-wall_ny         = 0.3
-wind_from       = 270, 247.5, 292.5
-wind_weight     = 1, 0.7, 0.7
-lee_reach       = 15
-lee_flat        = 6
-lee_end         = 12
-toe_reach       = 1.5
-toe_weight      = 0.45
-hollow          = 9, 0.2, 0.4
-building        = 2.5, 25
-yard            = 0.7, 10, 20
-fence           = 0.6, 0.5, 5
-drift_class     = 0.5
-class_blur      = 3
-drift_factor    = 0.6, 0.3, 1.6
-depression      = 7, 2.5, 0.7, 1.4
-sun_elevation   = 15
-melt            = 0.35, 0.4, 0.3, 0.4
-noise           = 3, 0.6, 12, 0.4
-noise_amp       = 0.35, 0.15
-drift_shape     = 0.5, 0.3
-floor           = 0.001, 0.2
-cover_eps       = 0.01
-lut_bins        = 256
-rail_dilation   = 8
-wide_paved      = 25
-ground_step     = 1.2, 0.25, 0.45
-ground_object   = 60, 1
-ground_room     = 1.8
-opening         = 0.6, 5, 1, 0.4
-clear           = 0.08, 0.35, 1.2
-clear_sill      = 0.1
-road            = materials\asphalt, materials\gravel, materials\concrete
-rail            = materials\metal, materials\metal_pipe
-skip            = materials\bush, materials\bush_sux, materials\death, materials\fake, materials\occ, materials\water, materials\water_radiation
-crown           = materials\bush, materials\bush_sux
-trunk           = materials\tree_trunk
-soil            = default, materials\earth, materials\grass, materials\earth_slide, materials\dirt, materials\sand, materials\earth_death
-fence_materials = materials\setka_rabica, materials\wooden_board, materials\wood, materials\concrete

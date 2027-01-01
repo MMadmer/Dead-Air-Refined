@@ -6,10 +6,22 @@
 #include "PHCharacter.h"
 #include "PHWorld.h"
 
+#include "xrCore/Tuning.h"
+
 namespace
 {
-constexpr float before_tolerance = -0.1f;
-constexpr float touch_distance = 0.02f;
+// configs\engine\ladders.ltx
+struct LadderHold
+{
+    float before, touch;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(before, "before");
+        in(touch, "touch");
+    }
+};
+const Tuning::Table<LadderHold> g_ladder_hold{"engine_ladder_hold"};
 } // namespace
 
 CPHLadder::CPHLadder(IClimableObject& climable, const Fmatrix& place, const Fobb& box) : m_climable(climable)
@@ -31,7 +43,7 @@ bool CPHLadder::Holds(CPHCharacter& character, Fvector& normal, float& depth) co
 {
     const SGameMtl* const material = GMLib.GetMaterialByIdx(Material());
     if (!material || material->Flags.test(SGameMtl::flPassable) ||
-        !m_climable.BeforeLadder(&character, before_tolerance))
+        !m_climable.BeforeLadder(&character, g_ladder_hold->before))
         return false;
 
     Fvector side, axis;
@@ -48,5 +60,5 @@ bool CPHLadder::Holds(CPHCharacter& character, Fvector& normal, float& depth) co
         return false;
     const bool foot = along + character.FootRadius() >= -half_height;
     depth = (foot ? character.FootRadius() : character.TrunkRadius()) + width - away.dotproduct(normal);
-    return depth > -touch_distance;
+    return depth > -g_ladder_hold->touch;
 }

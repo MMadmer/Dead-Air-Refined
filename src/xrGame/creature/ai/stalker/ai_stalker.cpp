@@ -86,10 +86,117 @@
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_ALife.h"
 #include "object/script_game_object.h"
+#include "xrCore/Tuning.h"
 
 using namespace StalkerSpace;
 
 extern int g_AI_inactive_time;
+
+namespace
+{
+struct Phrase
+{
+    pcstr key, instead; // of his section: the name of the recordings, the key that names them when it is not there
+    ESoundTypes type;
+    EStalkerSoundMasks mask;
+    EStalkerSounds id;
+    bool tells = true; // whoever hears it learns what it is about
+};
+constexpr Phrase phrases[]{
+    {"sound_death", nullptr, SOUND_TYPE_MONSTER_DYING, eStalkerSoundMaskDie, eStalkerSoundDie},
+    {"sound_anomaly_death", nullptr, SOUND_TYPE_MONSTER_DYING, eStalkerSoundMaskDieInAnomaly,
+        eStalkerSoundDieInAnomaly, false},
+    {"sound_hit", nullptr, SOUND_TYPE_MONSTER_INJURING, eStalkerSoundMaskInjuring, eStalkerSoundInjuring},
+    {"sound_friendly_fire", nullptr, SOUND_TYPE_MONSTER_INJURING, eStalkerSoundMaskInjuringByFriend,
+        eStalkerSoundInjuringByFriend},
+    {"sound_panic_human", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskPanicHuman, eStalkerSoundPanicHuman},
+    {"sound_panic_monster", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskPanicMonster,
+        eStalkerSoundPanicMonster},
+    {"sound_grenade_alarm", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskGrenadeAlarm,
+        eStalkerSoundGrenadeAlarm},
+    {"sound_friendly_grenade_alarm", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskFriendlyGrenadeAlarm,
+        eStalkerSoundFriendlyGrenadeAlarm},
+    {"sound_tolls", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskTolls, eStalkerSoundTolls},
+    {"sound_wounded", "sound_tolls", SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskWounded, eStalkerSoundWounded},
+    {"sound_alarm", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskAlarm, eStalkerSoundAlarm},
+    {"sound_attack_no_allies", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskAttackNoAllies,
+        eStalkerSoundAttackNoAllies},
+    {"sound_attack_allies_single_enemy", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskAttackAlliesSingleEnemy,
+        eStalkerSoundAttackAlliesSingleEnemy},
+    {"sound_attack_allies_several_enemies", nullptr, SOUND_TYPE_MONSTER_TALKING,
+        eStalkerSoundMaskAttackAlliesSeveralEnemies, eStalkerSoundAttackAlliesSeveralEnemies},
+    {"sound_backup", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskBackup, eStalkerSoundBackup},
+    {"sound_detour", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskDetour, eStalkerSoundDetour},
+    {"sound_search1_no_allies", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskSearch1NoAllies,
+        eStalkerSoundSearch1NoAllies},
+    {"sound_search1_with_allies", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskSearch1WithAllies,
+        eStalkerSoundSearch1WithAllies},
+    {"sound_enemy_lost_no_allies", "sound_search1_no_allies", SOUND_TYPE_MONSTER_TALKING,
+        eStalkerSoundMaskEnemyLostNoAllies, eStalkerSoundEnemyLostNoAllies},
+    {"sound_enemy_lost_with_allies", "sound_search1_with_allies", SOUND_TYPE_MONSTER_TALKING,
+        eStalkerSoundMaskEnemyLostWithAllies, eStalkerSoundEnemyLostWithAllies},
+    {"sound_humming", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskHumming, eStalkerSoundHumming, false},
+    {"sound_need_backup", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskNeedBackup, eStalkerSoundNeedBackup},
+    {"sound_running_in_danger", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskMovingInDanger,
+        eStalkerSoundRunningInDanger},
+    {"sound_kill_wounded", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskKillWounded, eStalkerSoundKillWounded},
+    {"sound_enemy_critically_wounded", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskEnemyCriticallyWounded,
+        eStalkerSoundEnemyCriticallyWounded},
+    {"sound_enemy_killed_or_wounded", nullptr, SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskEnemyKilledOrWounded,
+        eStalkerSoundEnemyKilledOrWounded},
+    {"sound_throw_grenade", "sound_grenade_alarm", SOUND_TYPE_MONSTER_TALKING, eStalkerSoundMaskKillWounded,
+        eStalkerSoundThrowGrenade},
+};
+
+// configs\engine\stalker_voice.ltx
+struct VoiceData
+{
+    u32 most_takes;
+    std::array<u32, std::size(phrases)> order; // of every phrase
+
+    void Read(const Tuning::Section& in)
+    {
+        in(most_takes, "most_takes");
+        for (size_t i = 0; i < order.size(); ++i)
+            in(order[i], phrases[i].key);
+    }
+};
+const Tuning::Table<VoiceData> g_voice{"engine_stalker_voice"};
+
+// configs\engine\stalker.ltx
+struct StalkerData
+{
+    u32 throws_every, holds_trigger_of;
+    int experienced_rank;
+    float view_aspect;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(throws_every, "throws_every");
+        in(holds_trigger_of, "holds_trigger_of", 1);
+        in(experienced_rank, "experienced_rank", 1);
+        in(view_aspect, "view_aspect", EPS);
+    }
+};
+const Tuning::Table<StalkerData> g_stalker{"engine_stalker"};
+
+// How long a cover that is chosen for a purpose is kept, in milliseconds.
+struct CoverLastsData
+{
+    u32 close, distant, best, aside, safe, ambush;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(close, "close");
+        in(distant, "distant");
+        in(best, "best");
+        in(aside, "aside");
+        in(safe, "safe");
+        in(ambush, "ambush");
+    }
+};
+const Tuning::Table<CoverLastsData> g_cover_lasts{"engine_stalker_cover_lasts"};
+} // namespace
 
 CAI_Stalker::CAI_Stalker()
     : m_sniper_update_rate(false), m_sniper_fire_mode(false), m_take_items_enabled(true), m_death_sound_enabled(true)
@@ -142,12 +249,12 @@ void CAI_Stalker::reinit()
     m_ce_safe = xr_new<CCoverEvaluatorSafe>(&movement().restrictions());
     m_ce_ambush = xr_new<CCoverEvaluatorAmbush>(&movement().restrictions());
 
-    m_ce_close->set_inertia(3000);
-    m_ce_far->set_inertia(3000);
-    m_ce_best->set_inertia(1000);
-    m_ce_angle->set_inertia(5000);
-    m_ce_safe->set_inertia(1000);
-    m_ce_ambush->set_inertia(3000);
+    m_ce_close->set_inertia(g_cover_lasts->close);
+    m_ce_far->set_inertia(g_cover_lasts->distant);
+    m_ce_best->set_inertia(g_cover_lasts->best);
+    m_ce_angle->set_inertia(g_cover_lasts->aside);
+    m_ce_safe->set_inertia(g_cover_lasts->safe);
+    m_ce_ambush->set_inertia(g_cover_lasts->ambush);
 
     m_can_kill_enemy = false;
     m_can_kill_member = false;
@@ -176,7 +283,7 @@ void CAI_Stalker::reinit()
     m_last_throw_time = 0;
 
     m_can_throw_grenades = true;
-    m_throw_time_interval = 20000;
+    m_throw_time_interval = g_stalker->throws_every;
 
     brain().CStalkerPlanner::m_storage.set_property(StalkerDecisionSpace::eWorldPropertyCriticallyWounded, false);
 
@@ -194,104 +301,13 @@ void CAI_Stalker::reinit()
 void CAI_Stalker::LoadSounds(LPCSTR section)
 {
     LPCSTR head_bone_name = pSettings->r_string(section, "bone_head");
-    sound().add(pSettings->r_string(section, "sound_death"), 100, SOUND_TYPE_MONSTER_DYING, 0,
-        u32(eStalkerSoundMaskDie), eStalkerSoundDie, head_bone_name, xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_anomaly_death"), 100, SOUND_TYPE_MONSTER_DYING, 0,
-        u32(eStalkerSoundMaskDieInAnomaly), eStalkerSoundDieInAnomaly, head_bone_name, nullptr);
-    sound().add(pSettings->r_string(section, "sound_hit"), 100, SOUND_TYPE_MONSTER_INJURING, 1,
-        u32(eStalkerSoundMaskInjuring), eStalkerSoundInjuring, head_bone_name, xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_friendly_fire"), 100, SOUND_TYPE_MONSTER_INJURING, 1,
-        u32(eStalkerSoundMaskInjuringByFriend), eStalkerSoundInjuringByFriend, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_panic_human"), 100, SOUND_TYPE_MONSTER_TALKING, 2,
-        u32(eStalkerSoundMaskPanicHuman), eStalkerSoundPanicHuman, head_bone_name, xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_panic_monster"), 100, SOUND_TYPE_MONSTER_TALKING, 2,
-        u32(eStalkerSoundMaskPanicMonster), eStalkerSoundPanicMonster, head_bone_name, xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_grenade_alarm"), 100, SOUND_TYPE_MONSTER_TALKING, 3,
-        u32(eStalkerSoundMaskGrenadeAlarm), eStalkerSoundGrenadeAlarm, head_bone_name, xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_friendly_grenade_alarm"), 100, SOUND_TYPE_MONSTER_TALKING, 3,
-        u32(eStalkerSoundMaskFriendlyGrenadeAlarm), eStalkerSoundFriendlyGrenadeAlarm, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_tolls"), 100, SOUND_TYPE_MONSTER_TALKING, 4,
-        u32(eStalkerSoundMaskTolls), eStalkerSoundTolls, head_bone_name, xr_new<CStalkerSoundData>(this));
-    if (pSettings->line_exist(section, "sound_wounded"))
+    for (size_t i = 0; i < std::size(phrases); ++i)
     {
-        sound().add(pSettings->r_string(section, "sound_wounded"), 100, SOUND_TYPE_MONSTER_TALKING, 4,
-            u32(eStalkerSoundMaskWounded), eStalkerSoundWounded, head_bone_name, xr_new<CStalkerSoundData>(this));
-    }
-    else
-    {
-        sound().add(pSettings->r_string(section, "sound_tolls"), 100, SOUND_TYPE_MONSTER_TALKING, 4,
-            u32(eStalkerSoundMaskWounded), eStalkerSoundWounded, head_bone_name, xr_new<CStalkerSoundData>(this));
-    }
-    sound().add(pSettings->r_string(section, "sound_alarm"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskAlarm), eStalkerSoundAlarm, head_bone_name, xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_attack_no_allies"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskAttackNoAllies), eStalkerSoundAttackNoAllies, head_bone_name, xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_attack_allies_single_enemy"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskAttackAlliesSingleEnemy), eStalkerSoundAttackAlliesSingleEnemy, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_attack_allies_several_enemies"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskAttackAlliesSeveralEnemies), eStalkerSoundAttackAlliesSeveralEnemies, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_backup"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskBackup), eStalkerSoundBackup, head_bone_name, xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_detour"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskDetour), eStalkerSoundDetour, head_bone_name, xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_search1_no_allies"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskSearch1NoAllies), eStalkerSoundSearch1NoAllies, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_search1_with_allies"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskSearch1WithAllies), eStalkerSoundSearch1WithAllies, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
-    if (pSettings->line_exist(section, "sound_enemy_lost_no_allies"))
-    {
-        sound().add(pSettings->r_string(section, "sound_enemy_lost_no_allies"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-            u32(eStalkerSoundMaskEnemyLostNoAllies), eStalkerSoundEnemyLostNoAllies, head_bone_name,
-            xr_new<CStalkerSoundData>(this));
-    }
-    else
-    {
-        sound().add(pSettings->r_string(section, "sound_search1_no_allies"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-            u32(eStalkerSoundMaskEnemyLostNoAllies), eStalkerSoundEnemyLostNoAllies, head_bone_name,
-            xr_new<CStalkerSoundData>(this));
-    }
-    if (pSettings->line_exist(section, "sound_enemy_lost_with_allies"))
-    {
-        sound().add(pSettings->r_string(section, "sound_enemy_lost_with_allies"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-            u32(eStalkerSoundMaskEnemyLostWithAllies), eStalkerSoundEnemyLostWithAllies, head_bone_name,
-            xr_new<CStalkerSoundData>(this));
-    }
-    else
-    {
-        sound().add(pSettings->r_string(section, "sound_search1_with_allies"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-            u32(eStalkerSoundMaskEnemyLostWithAllies), eStalkerSoundEnemyLostWithAllies, head_bone_name,
-            xr_new<CStalkerSoundData>(this));
-    }
-    sound().add(pSettings->r_string(section, "sound_humming"), 100, SOUND_TYPE_MONSTER_TALKING, 6,
-        u32(eStalkerSoundMaskHumming), eStalkerSoundHumming, head_bone_name, nullptr);
-    sound().add(pSettings->r_string(section, "sound_need_backup"), 100, SOUND_TYPE_MONSTER_TALKING, 4,
-        u32(eStalkerSoundMaskNeedBackup), eStalkerSoundNeedBackup, head_bone_name, xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_running_in_danger"), 100, SOUND_TYPE_MONSTER_TALKING, 6,
-        u32(eStalkerSoundMaskMovingInDanger), eStalkerSoundRunningInDanger, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_kill_wounded"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskKillWounded), eStalkerSoundKillWounded, head_bone_name, xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_enemy_critically_wounded"), 100, SOUND_TYPE_MONSTER_TALKING, 4,
-        u32(eStalkerSoundMaskEnemyCriticallyWounded), eStalkerSoundEnemyCriticallyWounded, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
-    sound().add(pSettings->r_string(section, "sound_enemy_killed_or_wounded"), 100, SOUND_TYPE_MONSTER_TALKING, 4,
-        u32(eStalkerSoundMaskEnemyKilledOrWounded), eStalkerSoundEnemyKilledOrWounded, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
-    if (pSettings->line_exist(section, "sound_throw_grenade"))
-    {
-        sound().add(pSettings->r_string(section, "sound_throw_grenade"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-            u32(eStalkerSoundMaskKillWounded), eStalkerSoundThrowGrenade, head_bone_name, xr_new<CStalkerSoundData>(this));
-    }
-    else
-    {
-        sound().add(pSettings->r_string(section, "sound_grenade_alarm"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-            u32(eStalkerSoundMaskKillWounded), eStalkerSoundThrowGrenade, head_bone_name, xr_new<CStalkerSoundData>(this));
+        const Phrase& phrase = phrases[i];
+        const bool own = !phrase.instead || pSettings->line_exist(section, phrase.key);
+        sound().add(pSettings->r_string(section, own ? phrase.key : phrase.instead), g_voice->most_takes, phrase.type,
+            g_voice->order[i], u32(phrase.mask), phrase.id, head_bone_name,
+            phrase.tells ? CSound_UserDataPtr(xr_new<CStalkerSoundData>(this)) : CSound_UserDataPtr());
     }
 
     // [ai:comms] begin load_sounds
@@ -327,130 +343,7 @@ void CAI_Stalker::reload(LPCSTR section)
         queue_sect = cNameSect().c_str();
     }
 
-    const auto tryToRead = [&](pcstr lineToRead, u32 defaultValue) -> u32
-    {
-        const u32 value = pSettings->read_if_exists<u32>(queue_sect, lineToRead, u32(-1));
-        if (value != u32(-1))
-            return value;
-        return defaultValue;
-    };
-
-    {
-        m_pstl_min_queue_size_far = tryToRead("pstl_min_queue_size_far", 1);
-        m_pstl_max_queue_size_far = tryToRead("pstl_max_queue_size_far", 1);
-        m_pstl_min_queue_interval_far = tryToRead("pstl_min_queue_interval_far", 1000);
-        m_pstl_max_queue_interval_far = tryToRead("pstl_max_queue_interval_far", 1250);
-
-        m_pstl_min_queue_size_medium = tryToRead("pstl_min_queue_size_medium", 2);
-        m_pstl_max_queue_size_medium = tryToRead("pstl_max_queue_size_medium", 4);
-        m_pstl_min_queue_interval_medium = tryToRead("pstl_min_queue_interval_medium", 750);
-        m_pstl_max_queue_interval_medium = tryToRead("pstl_max_queue_interval_medium", 1000);
-
-        m_pstl_min_queue_size_close = tryToRead("pstl_min_queue_size_close", 3);
-        m_pstl_max_queue_size_close = tryToRead("pstl_max_queue_size_close", 5);
-        m_pstl_min_queue_interval_close = tryToRead("pstl_min_queue_interval_close", 500);
-        m_pstl_max_queue_interval_close = tryToRead("pstl_max_queue_interval_close", 750);
-    }
-    {
-        m_shtg_min_queue_size_far = tryToRead("shtg_min_queue_size_far", 1);
-        m_shtg_max_queue_size_far = tryToRead("shtg_max_queue_size_far", 1);
-        m_shtg_min_queue_interval_far = tryToRead("shtg_min_queue_interval_far", 1250);
-        m_shtg_max_queue_interval_far = tryToRead("shtg_max_queue_interval_far", 1500);
-
-        m_shtg_min_queue_size_medium = tryToRead("shtg_min_queue_size_medium", 1);
-        m_shtg_max_queue_size_medium = tryToRead("shtg_max_queue_size_medium", 1);
-        m_shtg_min_queue_interval_medium = tryToRead("shtg_min_queue_interval_medium", 750);
-        m_shtg_max_queue_interval_medium = tryToRead("shtg_max_queue_interval_medium", 1250);
-
-        m_shtg_min_queue_size_close = tryToRead("shtg_min_queue_size_close", 1);
-        m_shtg_max_queue_size_close = tryToRead("shtg_max_queue_size_close", 1);
-        m_shtg_min_queue_interval_close = tryToRead("shtg_min_queue_interval_close", 500);
-        m_shtg_max_queue_interval_close = tryToRead("shtg_max_queue_interval_close", 1000);
-    }
-    {
-        m_snp_min_queue_size_far = tryToRead("snp_min_queue_size_far", 1);
-        m_snp_max_queue_size_far = tryToRead("snp_max_queue_size_far", 1);
-        m_snp_min_queue_interval_far = tryToRead("snp_min_queue_interval_far", 3000);
-        m_snp_max_queue_interval_far = tryToRead("snp_max_queue_interval_far", 4000);
-
-        m_snp_min_queue_size_medium = tryToRead("snp_min_queue_size_medium", 1);
-        m_snp_max_queue_size_medium = tryToRead("snp_max_queue_size_medium", 1);
-        m_snp_min_queue_interval_medium = tryToRead("snp_min_queue_interval_medium", 3000);
-        m_snp_max_queue_interval_medium = tryToRead("snp_max_queue_interval_medium", 4000);
-
-        m_snp_min_queue_size_close = tryToRead("snp_min_queue_size_close", 1);
-        m_snp_max_queue_size_close = tryToRead("snp_max_queue_size_close", 1);
-        m_snp_min_queue_interval_close = tryToRead("snp_min_queue_interval_close", 3000);
-        m_snp_max_queue_interval_close = tryToRead("snp_max_queue_interval_close", 4000);
-    }
-    {
-        m_mchg_min_queue_size_far = tryToRead("mchg_min_queue_size_far", 1);
-        m_mchg_max_queue_size_far = tryToRead("mchg_max_queue_size_far", 6);
-        m_mchg_min_queue_interval_far = tryToRead("mchg_min_queue_interval_far", 500);
-        m_mchg_max_queue_interval_far = tryToRead("mchg_max_queue_interval_far", 1000);
-
-        m_mchg_min_queue_size_medium = tryToRead("mchg_min_queue_size_medium", 4);
-        m_mchg_max_queue_size_medium = tryToRead("mchg_max_queue_size_medium", 6);
-        m_mchg_min_queue_interval_medium = tryToRead("mchg_min_queue_interval_medium", 500);
-        m_mchg_max_queue_interval_medium = tryToRead("mchg_max_queue_interval_medium", 750);
-
-        m_mchg_min_queue_size_close = tryToRead("mchg_min_queue_size_close", 4);
-        m_mchg_max_queue_size_close = tryToRead("mchg_max_queue_size_close", 10);
-        m_mchg_min_queue_interval_close = tryToRead("mchg_min_queue_interval_close", 300);
-        m_mchg_max_queue_interval_close = tryToRead("mchg_max_queue_interval_close", 500);
-    }
-    {
-        const u32 min_queue_size_far = pSettings->read_if_exists<u32>(queue_sect, "weapon_min_queue_size_far", 1);
-        const u32 max_queue_size_far = pSettings->read_if_exists<u32>(queue_sect, "weapon_max_queue_size_far", 6);
-        const u32 min_queue_interval_far = pSettings->read_if_exists<u32>(queue_sect, "weapon_min_queue_interval_far", 500);
-        const u32 max_queue_interval_far = pSettings->read_if_exists<u32>(queue_sect, "weapon_max_queue_interval_far", 1000);
-
-        const u32 min_queue_size_medium = pSettings->read_if_exists<u32>(queue_sect, "weapon_min_queue_size_medium", 4);
-        const u32 max_queue_size_medium = pSettings->read_if_exists<u32>(queue_sect, "weapon_max_queue_size_medium", 6);
-        const u32 min_queue_interval_medium = pSettings->read_if_exists<u32>(queue_sect, "weapon_min_queue_interval_medium", 500);
-        const u32 max_queue_interval_medium = pSettings->read_if_exists<u32>(queue_sect, "weapon_max_queue_interval_medium", 750);
-
-        const u32 min_queue_size_close = pSettings->read_if_exists<u32>(queue_sect, "weapon_min_queue_size_close", 4);
-        const u32 max_queue_size_close = pSettings->read_if_exists<u32>(queue_sect, "weapon_max_queue_size_close", 10);
-        const u32 min_queue_interval_close = pSettings->read_if_exists<u32>(queue_sect, "weapon_min_queue_interval_close", 300);
-        const u32 max_queue_interval_close = pSettings->read_if_exists<u32>(queue_sect, "weapon_max_queue_interval_close", 500);
-
-        m_auto_min_queue_size_far = tryToRead("auto_min_queue_size_far", min_queue_size_far);
-        m_auto_max_queue_size_far = tryToRead("auto_max_queue_size_far", max_queue_size_far);
-        m_auto_min_queue_interval_far = tryToRead("auto_min_queue_interval_far", min_queue_interval_far);
-        m_auto_max_queue_interval_far = tryToRead("auto_max_queue_interval_far", max_queue_interval_far);
-
-        m_auto_min_queue_size_medium = tryToRead("auto_min_queue_size_medium", min_queue_size_medium);
-        m_auto_max_queue_size_medium = tryToRead("auto_max_queue_size_medium", max_queue_size_medium);
-        m_auto_min_queue_interval_medium = tryToRead("auto_min_queue_interval_medium", min_queue_interval_medium);
-        m_auto_max_queue_interval_medium = tryToRead("auto_max_queue_interval_medium", max_queue_interval_medium);
-
-        m_auto_min_queue_size_close = tryToRead("auto_min_queue_size_close", min_queue_size_close);
-        m_auto_max_queue_size_close = tryToRead("auto_max_queue_size_close", max_queue_size_close);
-        m_auto_min_queue_interval_close = tryToRead("auto_min_queue_interval_close", min_queue_interval_close);
-        m_auto_max_queue_interval_close = tryToRead("auto_max_queue_interval_close", max_queue_interval_close);
-    }
-
-    {
-        m_pstl_queue_fire_dist_med = READ_IF_EXISTS(pSettings, r_float, queue_sect, "pstl_queue_fire_dist_med", 15.0f);
-        m_pstl_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "pstl_queue_fire_dist_far", 30.0f);
-    }
-    {
-        m_shtg_queue_fire_dist_med = READ_IF_EXISTS(pSettings, r_float, queue_sect, "shtg_queue_fire_dist_med", 15.0f);
-        m_shtg_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "shtg_queue_fire_dist_far", 30.0f);
-    }
-    {
-        m_snp_queue_fire_dist_med = READ_IF_EXISTS(pSettings, r_float, queue_sect, "snp_queue_fire_dist_med", 15.0f);
-        m_snp_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "snp_queue_fire_dist_far", 30.0f);
-    }
-    {
-        m_mchg_queue_fire_dist_med = READ_IF_EXISTS(pSettings, r_float, queue_sect, "mchg_queue_fire_dist_med", 15.0f);
-        m_mchg_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "mchg_queue_fire_dist_far", 30.0f);
-    }
-    {
-        m_auto_queue_fire_dist_med = READ_IF_EXISTS(pSettings, r_float, queue_sect, "auto_queue_fire_dist_med", 15.0f);
-        m_auto_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "auto_queue_fire_dist_far", 30.0f);
-    }
+    m_fire_bursts.load(queue_sect);
 
     da_ai_reload(*this, section);
 }
@@ -475,7 +368,7 @@ void CAI_Stalker::Die(IGameObject* who)
 
     m_hammer_is_clutched = m_clutched_hammer_enabled &&
         !CObjectHandler::planner().m_storage.property(ObjectHandlerSpace::eWorldPropertyStrapped) &&
-        !::Random.randI(0, 2);
+        !::Random.randI(0, s32(g_stalker->holds_trigger_of));
 
     inherited::Die(who);
 
@@ -587,8 +480,8 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
     static float expirienced_rank_dispersion = pSettings->r_float("ranks_properties", "dispersion_experienced_k");
 
     CHARACTER_RANK_VALUE rank = Rank();
-    clamp(rank, 0, 100);
-    float rank_k = float(rank) / 100.f;
+    clamp(rank, 0, g_stalker->experienced_rank);
+    float rank_k = float(rank) / float(g_stalker->experienced_rank);
     m_fRankImmunity = novice_rank_immunity + (expirienced_rank_immunity - novice_rank_immunity) * rank_k;
     m_fRankVisibility = novice_rank_visibility + (expirienced_rank_visibility - novice_rank_visibility) * rank_k;
     m_fRankDisperison =
@@ -814,7 +707,7 @@ void CAI_Stalker::shedule_Update(u32 DT)
 
             da_ai_pre_memory(*this, dt);
 
-            memory().update(dt);
+            memory().update(sniper_update_rate() ? dt : sight_time(dt));
 
             da_ai_post_memory(*this, dt);
         }
@@ -966,7 +859,7 @@ void CAI_Stalker::UpdateCamera()
     view.look(temp, eye_matrix.j);
     view.position = eye_matrix.c;
     view.fov = new_fov;
-    view.aspect = .75f;
+    view.aspect = g_stalker->view_aspect;
     view.far_plane = new_range;
     g_pGameLevel->Cameras().update(view, this, ViewOf::Another, Rigid::Nothing);
 }

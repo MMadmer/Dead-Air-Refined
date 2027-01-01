@@ -10,16 +10,14 @@
 #include "creature/CustomMonster.h"
 #include "object/GameObject.h"
 #include "xrAICore/Navigation/ai_object_location.h"
+#include "creature/ai/monsters/states/monster_ways.h"
 
 void CStateMonsterLookToUnprotectedArea::initialize()
 {
     inherited::initialize();
 
-    Fvector position = object->Position();
-    position.y += 0.3f;
-
     const float angle = ai().level_graph().vertex_high_cover_angle(
-        object->ai_location().level_vertex_id(), PI_DIV_6, std::less<float>());
+        object->ai_location().level_vertex_id(), deg2rad(g_monster_ways->cover_step), std::less<float>());
 
     Fvector dir;
     dir.set(1.f, 0.f, 0.f);

@@ -370,6 +370,7 @@ target_sources_grouped(
     Math/Random.cpp
     Math/vector.cpp
     Math/vector3d_ext.cpp
+    Math/LatticeNoise.h
     Math/Random32.hpp
     Math/SurfaceSampler.h
 )

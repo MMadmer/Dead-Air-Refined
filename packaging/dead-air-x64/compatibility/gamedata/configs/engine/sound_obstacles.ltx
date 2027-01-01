@@ -1,0 +1,12 @@
+; What stands in the way of a sound besides the level itself: vehicles, doors, things.
+
+[engine_sound_obstacles]
+around = 40                   ; metres of the listener
+every = 100                   ; milliseconds between two looks at them
+smallest = 0.4                ; metres, half of the middle side of a box: sound goes round what is smaller
+
+; How they are met by the ways of the sounds.
+[engine_sound_obstacles_met]
+most = 48                     ; of the nearest are looked at
+edge = 0.8                    ; of the reach: past it a thing comes and goes with the steps of the listener and has not moved
+moved = 0.02                  ; metres, and the same of a turn: what a door is shut or open by

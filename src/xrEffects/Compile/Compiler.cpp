@@ -6,6 +6,7 @@
 #include "Store.h"
 
 #include "xrEffects/Card/Kernels.h"
+#include "xrEffects/Effect/Silent.h"
 #include "xrEffects/Program/Functions.h"
 #include "xrEffects/Program/Tables.h"
 #include "xrEffects/Program/World.h"
@@ -472,7 +473,7 @@ class Compiler
             problem(place, std::format("a grid has {} cells at most, not {}", most_cells, count));
         const std::string_view edge = made.settings.text("edge", "clamp");
         grid.edge = edge_named(edge).value_or(Grid::Edge::Clamp);
-        grid.precision = std::clamp(made.settings.number("precision", 4096), 1.f, 16777216.f);
+        grid.precision = std::clamp(made.settings.number("precision", g_silent_effect->precision), 1.f, 16777216.f);
         made.most = u32(std::min(count, u64(most_cells)));
         draft.interpolated = draft.ages = draft.moves = false;
     }
@@ -492,7 +493,7 @@ class Compiler
         }
         made.target = made.settings.text("target", "processor") == "card" ? Target::Card : Target::Processor;
         made.local = made.settings.text("space", "world") == "local";
-        made.most = u32(std::clamp(made.settings.number("most", 1000), 1.f, 1e7f));
+        made.most = u32(std::clamp(made.settings.number("most", g_silent_effect->most), 1.f, 1e7f));
         draft.interpolated = made.settings.truth("interpolate", true);
         draft.ages = made.settings.truth("ages", true);
         draft.moves = made.settings.text("motion", "solved") != "none";

@@ -1,0 +1,15 @@
+; What a creature hears and sees, and what it keeps of that.
+
+; What it hears. The section of a creature is asked first: DynamicSoundsCount, sound_threshold, self_decrease_quant,
+; self_decrease_factor and weapon of its sound_perceive_section.
+[engine_hearing]
+sounds_kept = 1               ; of the last ones
+quietest = 0.05               ; loudness from which a sound is heard
+own_noise_every = 250         ; milliseconds between two steps of forgetting its own noise
+own_noise_left = 0.95         ; of it after a step
+weapons_louder = 10           ; times: how a shot is taken among other sounds
+
+[engine_sight]
+things_kept = 128             ; things seen that are remembered at once; the farthest and the oldest give way to new ones
+aims_off_middle = 0.7         ; of the size of a thing without bones: how far from its middle it is aimed at
+pace_by_new = 0.5             ; of the speed somebody is thought to have: how much the last look changes it

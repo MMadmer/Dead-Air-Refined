@@ -15,7 +15,15 @@ local MANAGERS = {
 }
 
 -- An hour that is over by so many seconds while nothing began is held back by the story.
-local HELD_BACK = 600
+local HELD_BACK = system_ini():r_float("engine_zone_hazards", "held_back")
+-- As text: a number of the settings has the precision of a float.
+local PACK_HURT = tonumber(system_ini():r_string("engine_zone_hazards", "pack_hurt"))
+
+local function numbers_of(section, key)
+	local numbers = {}
+	for number in string.gmatch(system_ini():r_string(section, key), "[^,%s]+") do numbers[#numbers + 1] = tonumber(number) end
+	return numbers
+end
 
 local function switched_on(option)
 	local config = atmosfear_options and atmosfear_options.config
@@ -132,7 +140,7 @@ function calm(squad_id, peaceful)
 		if st and st.object and st.overrides then
 			of_logic[#of_logic + 1] = st
 			local before = st.overrides.life_zone_health
-			if before and st.object.health < before - 0.02 then peaceful = false end
+			if before and st.object.health < before - PACK_HURT then peaceful = false end
 		end
 	end
 	for _, st in ipairs(of_logic) do
@@ -152,7 +160,7 @@ end
 
 -- Thousandths, in the order of the captions ui_mm_zone_speed_<n>. The page of the options and the screen of a new game
 -- offer the same.
-SPEEDS = { 0, 250, 500, 1000, 2000, 4000 }
+SPEEDS = numbers_of("engine_zone_speeds", "offered")
 
 local asked -- chosen while the game stood still: the life has not taken it yet
 
@@ -182,14 +190,14 @@ end
 
 -- What the screen of a new game offers first.
 function speed_of_new_games()
-	return axr_main.config:r_value("mm_options", "zone_speed", 2, 1000)
+	return axr_main.config:r_value("mm_options", "zone_speed", 2)
 end
 
 -- The numbers of people and mutants as the page of the options has them.
 function population()
 	local config = axr_main.config
-	life_engine.zone_set_population(config:r_value("mm_options", "alife_stalker_pop", 2, 1) * 1000,
-		config:r_value("mm_options", "alife_mutant_pop", 2, 1) * 1000)
+	life_engine.zone_set_population((config:r_value("mm_options", "alife_stalker_pop", 2) or 1) * 1000,
+		(config:r_value("mm_options", "alife_mutant_pop", 2) or 1) * 1000)
 end
 
 -- A game mode may have fixed the speed (xms.life.set_speed with an owner): its name then.
@@ -208,7 +216,8 @@ end
 
 local function fill_speeds(screen, combo)
 	for i, text in ipairs(speed_captions()) do combo:AddItem(text, i - 1) end
-	combo:SetCurrentID((speed_index(speed_of_new_games()) or speed_index(1000)) - 1)
+	combo:SetCurrentID((speed_index(speed_of_new_games()) or
+		speed_index(dead_air_x64_gameplay_options.default_of("zone_speed"))) - 1)
 	combo:SetAutoDelete(true)
 	screen:Register(combo, "zone_speed_combo")
 	screen.zone_speed_combo = combo
@@ -226,18 +235,18 @@ local function offer_speed(screen)
 	end
 
 	-- A layout without a place for it: below the place of the start; where the window is narrow, below the window.
-	local wide = screen.dialog:GetWidth() > 700
+	local wide = screen.dialog:GetWidth() > system_ini():r_float("engine_zone_speed_bar", "wide_from")
 	local caption = CUITextWnd()
-	caption:SetWndRect(wide and Frect():set(108, 384, 157, 18) or Frect():set(35, 416, 155, 18))
+	caption:SetWndRect(Frect():set(unpack(numbers_of("engine_zone_speed_bar", wide and "caption_wide" or "caption_narrow"))))
 	caption:SetFont(GetFontLetterica16Russian())
-	caption:SetTextColor(GetARGB(255, 170, 170, 170))
+	caption:SetTextColor(GetARGB(255, unpack(numbers_of("engine_new_game_bars", "caption_colour"))))
 	caption:SetText(game.translate_string("ui_mm_zone_speed"))
 	caption:SetAutoDelete(true)
 	screen.dialog:AttachChild(caption)
 
 	local combo = CUIComboBox()
 	combo:SetListLength(#SPEEDS) -- before Init, which builds the list
-	combo:Init(wide and 108 or 195, wide and 404 or 414, wide and 157 or 240)
+	combo:Init(unpack(numbers_of("engine_zone_speed_bar", wide and "list_wide" or "list_narrow")))
 	screen.dialog:AttachChild(combo)
 	fill_speeds(screen, combo)
 end
@@ -273,15 +282,20 @@ end
 
 -- ---- the begin ------------------------------------------------------------------------------------------------------
 
--- The share in goods grows with the age and never exceeds the whole: past the tenth week the base function paid out
--- more than the reward.
+local WHOLE_WEEK = system_ini():r_float("engine_zone_reward", "whole_week")
+local EASY = system_ini():r_float("engine_zone_reward", "easy")
+local ROUNDED = system_ini():r_float("engine_zone_reward", "rounded")
+local LEAST = system_ini():r_float("engine_zone_reward", "least")
+
+-- The share in goods grows with the age and never exceeds the whole: past that week the base function paid out more than
+-- the reward.
 local function limited_reward(actor, npc, p)
-	local share = math.max(10 / (utils.get_week_in_zone() + 0.1), 1)
+	local share = math.max(WHOLE_WEEK / (utils.get_week_in_zone() + 0.1), 1)
 	local money = math.random(p[1], p[2])
-	if IsEasyMode() then money = money * 3 end
+	if IsEasyMode() then money = money * EASY end
 	local goods = math.floor(money / share)
-	local cash = math.ceil((money - goods) / 500) * 500
-	if cash <= 0 then cash = 1000 end
+	local cash = math.ceil((money - goods) / ROUNDED) * ROUNDED
+	if cash <= 0 then cash = LEAST end
 	dialogs.relocate_money(db.actor, cash, "in")
 	xr_effects.degradation_reward_random_items(actor, npc, goods)
 end

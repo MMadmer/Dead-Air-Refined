@@ -33,8 +33,27 @@
 #include "object/relation_registry.h"
 #include "player/Actor.h"
 #include "xrCommon/xr_unordered_map.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_object.h"
+#include "xrInterface/Views/Kit/Icons.h"
 #include "xrUICore/XML/UITextureMaster.h"
+
+namespace
+{
+struct ThingInside
+{
+    float share;
+    void Read(const Tuning::Section& in) { in(share, "share", 0.01f); }
+};
+const Tuning::Table<ThingInside> g_inside{"engine_thing_inside"};
+
+struct Trades
+{
+    xr_vector<shared_str> marks;
+    void Read(const Tuning::Section& in) { in(marks, "marks"); }
+};
+const Tuning::Table<Trades> g_trades{"engine_trades"};
+} // namespace
 
 namespace items_source
 {
@@ -220,13 +239,13 @@ void show_inside(CInventoryItem& container, const item_container::Rules& rules, 
     layer.scale = rules.layer.scale;
     if (fis_zero(layer.offset.x) && fis_zero(layer.offset.y) && fsimilar(layer.scale, 1.f))
     {
-        // the container names no place: the lower right quarter
+        // the container names no place: the lower right corner
         const Fvector2 whole{float(view.icon.size.x), float(view.icon.size.y)};
         const Fvector2 part{float(std::max(first.icon.size.x, 1)), float(std::max(first.icon.size.y, 1))};
-        layer.scale = 0.5f * std::min(whole.x / part.x, whole.y / part.y);
+        layer.scale = g_inside->share * std::min(whole.x / part.x, whole.y / part.y);
         // the offset is in the measure of the smaller picture
-        layer.offset = {(whole.x / layer.scale - part.x) * ::ItemIcon::cell,
-            (whole.y / layer.scale - part.y) * ::ItemIcon::cell};
+        const Fvector2& cell = ui::icons::g_sheets->cell;
+        layer.offset = {(whole.x / layer.scale - part.x) * cell.x, (whole.y / layer.scale - part.y) * cell.y};
     }
 
     if (inside.size() == 1)
@@ -302,9 +321,7 @@ shared_str words(pcstr id) { return StringTable().translate(id); }
 // The scripts mark on the map whoever serves the player; the words of the mark are the scripts' too.
 shared_str role_of(const u16 id)
 {
-    static constexpr pcstr marks[] = {"ui_pda2_trader_location", "ui_pda2_mechanic_location", "ui_pda2_medic_location",
-        "ui_pda2_scout_location", "ui_pda2_quest_npc_location"};
-    for (const pcstr mark : marks)
+    for (const shared_str& mark : g_trades->marks)
         if (const CMapLocation* const location = Level().MapManager().GetMapLocation(mark, id))
             if (const pcstr hint = location->GetHint())
                 return ui::from_capital(hint);

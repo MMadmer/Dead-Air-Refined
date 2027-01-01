@@ -3,14 +3,28 @@
 #include "stdafx.h"
 #include "FarRoutes.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 
 namespace crowd::far_life
 {
 namespace
 {
-constexpr u32 patience = 30; // ticks a search goes on that nobody asks for
-}
+// configs\engine\far_squads.ltx
+struct FarWays
+{
+    u32 patience; // ticks
+    u32 kept;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(patience, "patience");
+        in(kept, "kept", 1);
+    }
+};
+const Tuning::Table<FarWays> g_far_ways{"engine_far_squads_ways"};
+} // namespace
 
 Route::Route(std::vector<Fvector> corners) : m_corners(std::move(corners))
 {
@@ -51,7 +65,7 @@ RoutePtr Routes::find(const Fvector& from, const u32 from_node, const Fvector& t
 void Routes::go_on()
 {
     ++m_tick;
-    std::erase_if(m_searches, [&](const Search& search) { return m_tick - search.asked > patience; });
+    std::erase_if(m_searches, [&](const Search& search) { return m_tick - search.asked > g_far_ways->patience; });
     u32 goals[most_growing]{}, growing = 0;
     for (size_t i = 0; i < m_searches.size();)
     {
@@ -71,7 +85,7 @@ void Routes::go_on()
             ++i;
             continue;
         }
-        if (m_routes.size() >= most_kept)
+        if (m_routes.size() >= g_far_ways->kept)
             std::erase_if(m_routes, [](const auto& route) { return route.second.use_count() == 1; });
         if (!m_corners.empty())
             m_routes[key(search.to_node, search.from_node)] = std::make_shared<const Route>(std::vector(m_corners.rbegin(), m_corners.rend()));

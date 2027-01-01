@@ -33,6 +33,12 @@
 -- puts them where they belong. A page that builds its rows itself uses init, add_header, new_row and commit_row.
 
 local TEMPLATES = "option_list"
+-- As text: a number of the settings has the precision of a float.
+local PREFIX_LETTERS = system_ini():r_u32("engine_option_rows", "prefix_letters")
+local RULE_GAP = tonumber(system_ini():r_string("engine_option_rows", "rule_gap"))
+local TWO_LINES_FROM = tonumber(system_ini():r_string("engine_option_rows", "two_lines_from"))
+local TWO_LINES_MORE = tonumber(system_ini():r_string("engine_option_rows", "two_lines_more"))
+local STEP = tonumber(system_ini():r_string("engine_option_rows", "step"))
 
 -- An ordered list: a comma-separated value, which is also what a module's .ltxp can append to.
 function ini_list(ini, section, key)
@@ -71,7 +77,7 @@ end
 -- own it is noise. Only a short head counts as one.
 function split_caption(text)
 	local prefix, name = string.match(text, "^([^:]+):%s+(.+)$")
-	if (prefix and string.len(prefix) <= 24) then
+	if (prefix and string.len(prefix) <= PREFIX_LETTERS) then
 		return prefix, name
 	end
 	return nil, text
@@ -105,7 +111,7 @@ function header_window(xml, title)
 	if (xml:NodeExist(TEMPLATES .. ":rule_header")) then
 		caption:AdjustWidthToText()
 		local rule = xml:InitStatic(TEMPLATES .. ":rule_header", header)
-		local from = caption:GetWndPos().x * 1.4 + caption:GetWidth()
+		local from = caption:GetWndPos().x * RULE_GAP + caption:GetWidth()
 		rule:SetWndPos(vector2():set(from, rule:GetWndPos().y))
 		rule:SetWndSize(vector2():set(math.max(header:GetWidth() - from, 0), rule:GetHeight()))
 	end
@@ -132,8 +138,8 @@ function new_row(page, xml, id, group_id, caption, hint, caption_node, row_node)
 	local height = wnd:GetHeight()
 	cap:AdjustHeightToText()
 	local text, down = cap:GetHeight(), 0
-	if (text > height * 0.8) then
-		wnd:SetHeight(text + height * 0.5)
+	if (text > height * TWO_LINES_FROM) then
+		wnd:SetHeight(text + height * TWO_LINES_MORE)
 		down = (wnd:GetHeight() - height) * 0.5
 	end
 	cap:SetHeight(wnd:GetHeight() - 2 * cap:GetWndPos().y)
@@ -172,7 +178,7 @@ local function build_track(xml, node, row, spec, group, own_node)
 	local track = xml:InitTrackBar(node, row.wnd)
 	row.integer = spec.int == "1"
 	if not (own_node) then
-		local opt, step = COptionsManager(), tonumber(spec.step) or 0.1
+		local opt, step = COptionsManager(), tonumber(spec.step) or STEP
 		if (spec.min and spec.max) then
 			opt:Range(track, row.integer, step, tonumber(spec.min), tonumber(spec.max))
 		else

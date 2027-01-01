@@ -22,8 +22,7 @@
 #include "creature/movement_manager.h"
 #include "level/restricted_object.h"
 #include "xrNav/Profile.h"
-
-static const u32 fail_check_time = 1000;
+#include "creature/stalker_obstacles_data.h"
 
 stalker_movement_manager_obstacles::stalker_movement_manager_obstacles(CAI_Stalker* object)
     : inherited(object), m_last_dest_vertex_id(u32(-1)), m_last_fail_time(0), m_failed_to_build_path(false)
@@ -36,7 +35,7 @@ stalker_movement_manager_obstacles::stalker_movement_manager_obstacles(CAI_Stalk
 // A person tries again at once: a door opens, somebody steps aside. Only who fails at the same way over and over rests.
 Nav::Patience stalker_movement_manager_obstacles::patience() const
 {
-    return {.failures = 10, .rest = 500, .of_the_question = true};
+    return {.failures = g_stalker_obstacles->tries, .rest = g_stalker_obstacles->rests_for, .of_the_question = true};
 }
 
 CRestrictedObject* stalker_movement_manager_obstacles::create_restricted_object()
@@ -97,7 +96,8 @@ bool stalker_movement_manager_obstacles::can_build_restricted_path(const obstacl
     }
 
     m_failed_to_build_path = !profile().space->search({.from = object().ai_location().level_vertex_id(),
-        .to = level_path().dest_vertex_id(), .links = profile().links}, 4096, m_temp_path);
+        .to = level_path().dest_vertex_id(), .links = profile().links},
+        g_stalker_obstacles->points_tried, m_temp_path);
 
     remove_border(query);
 
@@ -142,7 +142,7 @@ Fvector stalker_movement_manager_obstacles::move_along_path(GroundDrive& drive, 
     }
 
     const bool minds_obstacles = psAI_Flags.test(aiObstaclesAvoiding) &&
-        Device.dwTimeGlobal >= m_last_fail_time + fail_check_time && goes_along_path();
+        Device.dwTimeGlobal >= m_last_fail_time + g_stalker_obstacles->looks_again_after && goes_along_path();
     return minds_obstacles ? move_past_obstacles(drive, time_delta) : go(drive, time_delta);
 }
 

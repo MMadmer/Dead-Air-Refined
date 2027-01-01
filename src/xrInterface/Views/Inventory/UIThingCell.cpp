@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Inventory/UIThingCell.h"
 
+#include "xrInterface/Views/Items/ItemCellLook.h"
 #include "xrInterface/Views/Items/UICellItem.h"
 #include "xrInterface/Views/Items/UIItemPicture.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
@@ -14,9 +15,6 @@
 
 namespace
 {
-constexpr float wear_steps = 13.f; // of a scale that is a picture, as in the cells of a bag
-constexpr u32 dim_alpha = 90;
-
 SUIShapeStyle& gain_ticks(CUIStatic& gain) { return gain.GetShapeSkin()->looks[SUIShapeSkin::Normal]; }
 } // namespace
 
@@ -79,7 +77,7 @@ bool CUIThingCell::ShowObject(u16 id)
         const bool shown = view->condition >= 0.f || (!view->rounds && view->uses >= 0 && view->uses_most > 1);
         m_wear->Show(shown);
         if (shown)
-            CUICellItem::ShowWear(*m_wear, *view, m_wear_width, wear_steps);
+            CUICellItem::ShowWear(*m_wear, *view, m_wear_width, g_item_cell_look->wear_steps);
     }
     return true;
 }
@@ -123,9 +121,9 @@ void CUIThingCell::SetCount(int count)
     string16 text;
     xr_sprintf(text, "%d", count);
     m_count->SetText(text);
-    // The plate stands out from the number by half of its own height and keeps its right side.
+    // The plate stands out from the number by a part of its own height and keeps its right side.
     m_count->AdjustWidthToText();
-    const float around = m_count_place.height() * 0.5f * UI().get_current_kx();
+    const float around = m_count_place.height() * g_item_cell_look->plate_around * UI().get_current_kx();
     const float width = std::max(m_count_place.width(), m_count->GetWidth() + around);
     m_count->SetWidth(width);
     m_count->SetWndPos({m_count_place.rb.x - width, m_count_place.lt.y});
@@ -155,5 +153,5 @@ void CUIThingCell::SetGain(int percent)
 void CUIThingCell::SetDim(bool dim)
 {
     if (m_picture)
-        m_picture->SetTextureColor(dim ? subst_alpha(0xFFFFFFFF, dim_alpha) : 0xFFFFFFFF);
+        m_picture->SetTextureColor(dim ? subst_alpha(0xFFFFFFFF, g_item_cell_look->pale) : 0xFFFFFFFF);
 }

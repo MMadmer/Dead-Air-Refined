@@ -6,6 +6,7 @@
 #include "LightTrack.h"
 #include "Include/xrRender/RenderVisual.h"
 #include "xrCore/Memory/Scratch.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_object.h"
 
 #include "xrEngine/IGame_Persistent.h"
@@ -13,6 +14,51 @@
 
 namespace xray::render
 {
+struct ObjectLight
+{
+    float new_hemi, new_sun, above, untraced, sun_ray, sky_ray, moved;
+    Fvector3 without_lamps;
+    Ivector2 refresh_new, refresh_moving, refresh_still;
+    float lamp_gain, lamp_loss, lamp_lowest, lamp_follow, lamp_over, moving_lamp, moving_lamp_share;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(new_hemi, "new_hemi");
+        in(new_sun, "new_sun");
+        in(above, "above");
+        in(untraced, "untraced");
+        in(sun_ray, "sun_ray", 0.1f);
+        in(sky_ray, "sky_ray", 0.1f);
+        in(moved, "moved");
+        in(without_lamps, "without_lamps");
+        in(refresh_new, "refresh_new", 1, 1000000);
+        in(refresh_moving, "refresh_moving", 1, 1000000);
+        in(refresh_still, "refresh_still", 1, 1000000);
+        in(lamp_gain, "lamp_gain");
+        in(lamp_loss, "lamp_loss");
+        in(lamp_lowest, "lamp_lowest", -1000.f, 1.f);
+        in(lamp_follow, "lamp_follow", 0.f, 1.f);
+        in(lamp_over, "lamp_over", 0.01f);
+        in(moving_lamp, "moving_lamp");
+        in(moving_lamp_share, "moving_lamp_share");
+    }
+};
+static const Tuning::Table<ObjectLight> g_object_light{"engine_object_light"};
+
+struct ObjectWet
+{
+    float soak, dry, least_rain, drizzle, downpour;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(soak, "soak", 0.001f);
+        in(dry, "dry", 0.001f);
+        in(least_rain, "least_rain");
+        in(drizzle, "drizzle");
+        in(downpour, "downpour");
+    }
+};
+static const Tuning::Table<ObjectWet> g_object_wet{"engine_object_light_wet"};
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -28,10 +74,8 @@ CROS_impl::CROS_impl()
     result_iterator = 0;
     result_frame = u32(-1);
     result_sun = 0;
-    hemi_value = 0.5f;
-    hemi_smooth = 0.5f;
-    sun_value = 0.2f;
-    sun_smooth = 0.2f;
+    hemi_value = hemi_smooth = g_object_light->new_hemi;
+    sun_value = sun_smooth = g_object_light->new_sun;
     std::fill(std::begin(hemi_cube), std::end(hemi_cube), 0.f);
     std::fill(std::begin(hemi_cube_smooth), std::end(hemi_cube_smooth), 0.f);
 
@@ -117,12 +161,13 @@ void CROS_impl::update(IRenderable* O)
     VERIFY(smart_cast<CROS_impl*>(O->renderable_ROS()));
 
     IGameObject* _object = smart_cast<IGameObject*>(O);
+    const ObjectLight& tuned = *g_object_light;
 
     // select sample, randomize position inside object
     vis_data& vis = O->GetRenderData().visual->getVisData();
     Fvector position;
     O->GetRenderData().xform.transform_tiny(position, vis.sphere.P);
-    position.y += .3f * vis.sphere.R;
+    position.y += tuned.above * vis.sphere.R;
     Fvector direction;
     direction.random_dir();
 
@@ -147,12 +192,12 @@ void CROS_impl::update(IRenderable* O)
     if (MODE & IRender_ObjectSpecific::TRACE_HEMI)
         hemi.mul(hemi_smooth);
     else
-        hemi.mul(.2f);
+        hemi.mul(tuned.untraced);
     accum.add(hemi);
     if (MODE & IRender_ObjectSpecific::TRACE_SUN)
         sun_.mul(sun_smooth);
     else
-        sun_.mul(.2f);
+        sun_.mul(tuned.untraced);
     accum.add(sun_);
     if (MODE & IRender_ObjectSpecific::TRACE_LIGHTS)
     {
@@ -164,7 +209,7 @@ void CROS_impl::update(IRenderable* O)
             float d = L->position.distance_to(position);
 
             float a = (1 / (L->attenuation0 + L->attenuation1 * d + L->attenuation2 * d * d) - d * L->falloff) *
-                (L->flags.bStatic ? 1.f : 2.f);
+                (L->flags.bStatic ? 1.f : tuned.moving_lamp);
             a = (a > 0) ? a : 0.0f;
 
             Fvector3 dir;
@@ -197,7 +242,7 @@ void CROS_impl::update(IRenderable* O)
         accum.add(lacc);
     }
     else
-        accum.set(.1f, .1f, .1f);
+        accum = tuned.without_lamps;
 
     // clamp(hemi_value, 0.0f, 1.0f); //Possibly can change hemi value
     if (bFirstTime)
@@ -210,13 +255,7 @@ void CROS_impl::update(IRenderable* O)
     approximate = accum;
 }
 
-//	Update ticks settings
-static const s32 s_iUTFirstTimeMin = 1;
-static const s32 s_iUTFirstTimeMax = 1;
-static const s32 s_iUTPosChangedMin = 3;
-static const s32 s_iUTPosChangedMax = 6;
-static const s32 s_iUTIdleMin = 1000;
-static const s32 s_iUTIdleMax = 2000;
+static s32 roll_frames(const Ivector2& frames) { return ::Random.randI(frames.x, frames.y + 1); }
 
 void CROS_impl::smart_update(IRenderable* O)
 {
@@ -239,24 +278,24 @@ void CROS_impl::smart_update(IRenderable* O)
         last_position = position;
 
         if (result_count < lt_hemisamples)
-            ticks_to_update = ::Random.randI(s_iUTFirstTimeMin, s_iUTFirstTimeMax + 1);
+            ticks_to_update = roll_frames(g_object_light->refresh_new);
         else if (sky_rays_uptodate < lt_hemisamples)
-            ticks_to_update = ::Random.randI(s_iUTPosChangedMin, s_iUTPosChangedMax + 1);
+            ticks_to_update = roll_frames(g_object_light->refresh_moving);
         else
-            ticks_to_update = ::Random.randI(s_iUTIdleMin, s_iUTIdleMax + 1);
+            ticks_to_update = roll_frames(g_object_light->refresh_still);
     }
     else
     {
-        if (!last_position.similar(position, 0.15f))
+        if (!last_position.similar(position, g_object_light->moved))
         {
             sky_rays_uptodate = 0;
             update(O);
             last_position = position;
 
             if (result_count < lt_hemisamples)
-                ticks_to_update = ::Random.randI(s_iUTFirstTimeMin, s_iUTFirstTimeMax + 1);
+                ticks_to_update = roll_frames(g_object_light->refresh_new);
             else
-                ticks_to_update = ::Random.randI(s_iUTPosChangedMin, s_iUTPosChangedMax + 1);
+                ticks_to_update = roll_frames(g_object_light->refresh_moving);
         }
     }
 }
@@ -286,9 +325,6 @@ void CROS_impl::update_smooth(IRenderable* O)
     update_wetness();
 }
 
-// Rain soaks cloth in half a minute and leaves it in some five.
-constexpr float wet_soak_seconds = 25.f;
-constexpr float wet_dry_seconds = 300.f;
 // The rays of hdir nearest to the vertical: the share of them that reaches the sky is the share of the rain that
 // reaches the object.
 constexpr int wet_rays[] = {7, 9, 12, 17, 20, 24};
@@ -303,16 +339,17 @@ void CROS_impl::update_wetness()
         open_rays += result[ray];
     const float open = float(open_rays) / float(std::size(wet_rays));
 
+    const ObjectWet& tuned = *g_object_wet;
     const SRainOnObjects rain = da_rain_on_objects(last_position);
     // An object that was not drawn for a while catches up on the time it missed.
     const float now = Device.fTimeGlobal;
     const float dt = _max(0.f, now - wet_time);
     if (rain.held || wet_time < 0.f)
         wet = rain.soaked * open;
-    else if (rain.rate * open > 0.02f && wet < open)
-        wet = _min(open, wet + dt * open * (0.25f + 0.75f * rain.rate) / wet_soak_seconds);
+    else if (rain.rate * open > tuned.least_rain && wet < open)
+        wet = _min(open, wet + dt * open * (tuned.drizzle + tuned.downpour * rain.rate) / tuned.soak);
     else
-        wet = _max(0.f, wet - dt / wet_dry_seconds);
+        wet = _max(0.f, wet - dt / tuned.dry);
     wet_time = now;
 }
 
@@ -328,7 +365,7 @@ void CROS_impl::calc_sun_value(Fvector& position, IGameObject* _object)
             Fvector direction;
             direction.set(sun->direction).invert().normalize();
             sun_value = !(g_pWorld->ObjectSpace.RayTest(
-                            position, direction, 500.f, collide::rqtBoth, &cache_sun, _object)) ?
+                            position, direction, g_object_light->sun_ray, collide::rqtBoth, &cache_sun, _object)) ?
                 1.f :
                 0.f;
         }
@@ -360,10 +397,8 @@ void CROS_impl::calc_sky_hemi_value(Fvector& position, IGameObject* _object)
             // take sample
             Fvector direction;
             direction.set(hdir[sample][0], hdir[sample][1], hdir[sample][2]).normalize();
-            //.			result[sample]	=
-            //! g_pWorld->ObjectSpace.RayTest(position,direction,50.f,collide::rqtBoth,&cache[sample],_object);
             result[sample] = !g_pWorld->ObjectSpace.RayTest(
-                position, direction, 50.f, collide::rqtStatic, &cache[sample], _object);
+                position, direction, g_object_light->sky_ray, collide::rqtStatic, &cache[sample], _object);
             //	Msg				("%d:-- %s",sample,result[sample]?"true":"false");
         }
     }
@@ -417,6 +452,7 @@ void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)
 
         // Trace visibility
         lights.clear();
+        const ObjectLight& tuned = *g_object_light;
         for (s32 id = 0; id < s32(track.size()); id++)
         {
             // remove untouched lights
@@ -438,12 +474,12 @@ void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)
             // point/spot
             float f = D.sub(P, LP).magnitude();
             if (g_pWorld->ObjectSpace.RayTest(LP, D.div(f), f, collide::rqtStatic, &I->cache, _object))
-                amount -= lt_dec;
+                amount -= tuned.lamp_loss;
             else
-                amount += lt_inc;
+                amount += tuned.lamp_gain;
             I->test += amount * dt;
-            clamp(I->test, -.5f, 1.f);
-            I->energy = .9f * I->energy + .1f * I->test;
+            clamp(I->test, tuned.lamp_lowest, 1.f);
+            I->energy = (1.f - tuned.lamp_follow) * I->energy + tuned.lamp_follow * I->test;
 
             //
             float E = I->energy * xrL->color.intensity();
@@ -453,12 +489,12 @@ void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)
                 lights.push_back(CROS_impl::Light());
                 CROS_impl::Light& L = lights.back();
                 L.source = xrL;
-                L.color.mul_rgb(xrL->color, I->energy / 2);
-                L.energy = I->energy / 2;
+                L.color.mul_rgb(xrL->color, I->energy / tuned.lamp_over);
+                L.energy = I->energy / tuned.lamp_over;
                 if (!xrL->flags.bStatic)
                 {
-                    L.color.mul_rgb(.5f);
-                    L.energy *= .5f;
+                    L.color.mul_rgb(tuned.moving_lamp_share);
+                    L.energy *= tuned.moving_lamp_share;
                 }
             }
         }

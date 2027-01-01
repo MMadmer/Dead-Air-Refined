@@ -11,8 +11,6 @@ class CStateGroupEat : public CDogState
 protected:
     using inherited = CDogState;
 
-    static constexpr u32 TIME_NOT_HUNGRY = 20000;
-
 protected:
     ObjectRef<const CEntityAlive> corpse;
 

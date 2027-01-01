@@ -1,0 +1,19 @@
+; The wheels of a body that drives: how they hang, stand and turn.
+
+[engine_wheels]
+shortest_spring = 0.01        ; metres: pressed down to it, the wheel holds the body as a stone would
+steepest = 0.3                ; the upright part of the normal of what it stands on: steeper is a wall
+rounded = 0.1                 ; of the half of its width, the edge of a wheel
+droops = 3                    ; metres a second at which a wheel in the air is shown to go down
+rolls = 0.05                  ; metres a second of the rim, past which it turns and the body does not rest
+
+; In what the factors of a wheel's spring are measured.
+[engine_wheels_springs]
+stiffness = 20000             ; N by a metre
+damping = 1000                ; N by a metre a second
+
+; The form beside each wheel that keeps off what the wheel itself cannot roll onto.
+[engine_wheels_guards]
+size = 0.9                    ; of the wheel: what the wheel itself stands on is left alone
+over_gives = 2                ; times what the springs give way by at rest, how far over the wheel it stands ...
+over_least = 0.5              ; ... and no less than this of the radius

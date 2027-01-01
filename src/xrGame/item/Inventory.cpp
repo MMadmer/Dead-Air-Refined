@@ -1030,10 +1030,10 @@ void CInventory::FollowHands()
 
 void CInventory::RaisePrevSlot()
 {
-    u16 ActiveSlot = GetActiveSlot();
-    u16 PrevActiveSlot = GetPrevActiveSlot();
-    u16 NextActiveSlot = GetNextActiveSlot();
-    if (((ActiveSlot == NO_ACTIVE_SLOT) || (NextActiveSlot == NO_ACTIVE_SLOT)) && (PrevActiveSlot != NO_ACTIVE_SLOT))
+    const u16 PrevActiveSlot = GetPrevActiveSlot();
+    if (PrevActiveSlot == NO_ACTIVE_SLOT)
+        return;
+    if (GetNextActiveSlot() == NO_ACTIVE_SLOT)
     {
         PIItem prev_active_item = ItemFromSlot(PrevActiveSlot);
         if (prev_active_item && !IsSlotBlocked(prev_active_item) && m_slots[PrevActiveSlot].CanBeActivated())
@@ -1042,6 +1042,8 @@ void CInventory::RaisePrevSlot()
             SetPrevActiveSlot(NO_ACTIVE_SLOT);
         }
     }
+    else if (GetActiveSlot() == NO_ACTIVE_SLOT)
+        SetPrevActiveSlot(NO_ACTIVE_SLOT); // another one was called for meanwhile, and it is on its way
 }
 
 void CInventory::LowerShutSlot(bool at_once)

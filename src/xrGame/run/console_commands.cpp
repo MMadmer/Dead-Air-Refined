@@ -13,6 +13,8 @@
 #include "xrInterface/Views/Menu/UILoadingScreen.h"
 #include "alife/xms_game.h"
 #include "xrCore/Text/CodePage.h"
+#include "xrCore/Tuning.h"
+#include "xrLocalization/Languages.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrEngine/Rain.h"
 #include "xrEngine/xr_ioc_cmd.h"
@@ -147,7 +149,6 @@ extern float g_smart_cover_animation_speed_factor;
 extern BOOL g_ai_use_old_vision;
 float g_aim_predict_time = 0.40f;
 int g_auto_continue_on_load = 1;
-int g_infinite_bolts = 1;
 
 extern float g_console_sensitive;
 
@@ -349,14 +350,29 @@ public:
 class CCC_GameLanguage : public CCC_Token
 {
 public:
-    CCC_GameLanguage(pcstr N) : CCC_Token(N, (u32*)&CStringTable::LanguageID, nullptr) {}
+    CCC_GameLanguage(pcstr N) : CCC_Token(N, nullptr, nullptr) {}
 
     void Execute(pcstr args) override
     {
-        CCC_Token::Execute(args);
+        const xr_token* token = GetToken();
+        while (token->name && xr_stricmp(token->name, args) != 0)
+            ++token;
+        if (token->name)
+            CStringTable::Choose(token->name);
+        else
+            InvalidSyntax();
         StringTable().ReloadLanguage();
 
         Device.seqUIReset.Process();
+    }
+
+    // The place of the language in use in the list.
+    u32 GetValue() const noexcept override
+    {
+        for (const xr_token* token = StringTable().GetLanguagesToken(); token && token->name; ++token)
+            if (Localization::current().folder == token->name)
+                return u32(token->id);
+        return u32(-1);
     }
 
     const xr_token* GetToken() noexcept override
@@ -371,6 +387,30 @@ public:
             tokens = StringTable().GetLanguagesToken();
         }
         return CCC_Token::GetToken();
+    }
+};
+
+// What localization.ltx names. The line of user.ltx says what it named when the player chose his language; it is executed
+// after that of g_language.
+class CCC_LanguageInLtx : public IConsole_Command
+{
+public:
+    CCC_LanguageInLtx(pcstr name) : IConsole_Command(name) {}
+
+    void Execute(pcstr args) override
+    {
+        CStringTable::ChosenBeside(args);
+        const u32 read = CStringTable::Revision();
+        StringTable().ReloadLanguage();
+        if (CStringTable::Revision() != read)
+            Device.seqUIReset.Process();
+    }
+    void GetStatus(TStatus& status) override { xr_strcpy(status, CStringTable::LanguageInLtx()); }
+    void Info(TInfo& info) override { xr_strcpy(info, "string with up to 32 characters"); }
+    void fill_tips(vecTips& tips, u32 mode) override
+    {
+        tips.push_back(CStringTable::LanguageInLtx());
+        IConsole_Command::fill_tips(tips, mode);
     }
 };
 
@@ -817,7 +857,7 @@ public:
         Console->Execute("stat_memory");
 
         if (Device.Paused())
-            Device.Pause(FALSE, TRUE, TRUE, "CCC_ALifeLoadFrom");
+            Device.Resume();
 
         Level().Server->LoadGame(saved_game);
     }
@@ -1311,7 +1351,7 @@ public:
                         Msg("*   known mode: %s (module %s)", mode.id.c_str(), m.id.c_str());
             return;
         }
-        XMS::SetActiveModes(0 == xr_strcmp(args, "none") ? "" : args);
+        XmsGame::ChangeModes(0 == xr_strcmp(args, "none") ? "" : args);
     }
     void Info(TInfo& I) override { xr_strcpy(I, "show or set active XMS game modes (comma list, 'none' to clear)"); }
 };
@@ -1804,9 +1844,11 @@ public:
     {
         float time_factor = (float)atof(args);
         clamp(time_factor, EPS, 1000.f);
-        Device.time_factor(time_factor);
+        TimeDilator()->Ask(time_factor);
     }
+    // The pace there is now; what is kept is the one that was asked for.
     void GetStatus(TStatus& S) override { xr_sprintf(S, sizeof(S), "%f", Device.time_factor()); }
+    void Save(IWriter* F) override { F->w_printf("%s %f\r\n", cName, TimeDilator()->Asked()); }
     void Info(TInfo& I) override { xr_strcpy(I, "[0.001 - 1000.0]"); }
     void fill_tips(vecTips& tips, u32 mode) override
     {
@@ -1928,7 +1970,7 @@ struct CCC_StartTimeSingle : public IConsole_Command
         if (!g_pGameLevel || !Level().Server || !Level().Server->GetGameState())
             return;
 
-        Level().SetGameTimeFactor(g_qwStartGameTime, g_fTimeFactor);
+        Level().Server->GetGameState()->SetGameTime(g_qwStartGameTime);
     }
 
     void GetStatus(TStatus& S) override
@@ -1950,7 +1992,7 @@ struct CCC_TimeFactorSingle : public CCC_Float
         if (!g_pGameLevel || !Level().Server || !Level().Server->GetGameState())
             return;
 
-        Level().SetGameTimeFactor(g_fTimeFactor);
+        Level().Server->GetGameState()->SetUsualTimeFactor(g_fTimeFactor);
     }
 };
 
@@ -2012,7 +2054,8 @@ public:
 class CCC_UI_Time_Dilation_Mode : public IConsole_Command
 {
     UITimeDilator::UIMode mode;
-    bool isEnable{};
+
+    bool enabled() const { return TimeDilator()->GetModeEnability(mode); }
 
 public:
     CCC_UI_Time_Dilation_Mode(pcstr name, UITimeDilator::UIMode mode) : IConsole_Command(name), mode(mode) {};
@@ -2020,22 +2063,16 @@ public:
     void Execute(pcstr args) override
     {
         if (EQ(args, "on") || EQ(args, "1"))
-        {
             TimeDilator()->SetModeEnability(mode, true);
-            isEnable = true;
-        }
         else if (EQ(args, "off") || EQ(args, "0"))
-        {
             TimeDilator()->SetModeEnability(mode, false);
-            isEnable = false;
-        }
         else
             InvalidSyntax();
     }
 
     void GetStatus(TStatus& status) override
     {
-        xr_strcpy(status, isEnable ? "on" : "off");
+        xr_strcpy(status, enabled() ? "on" : "off");
     }
 
     void Info(TInfo& info) override
@@ -2046,15 +2083,13 @@ public:
     void fill_tips(vecTips& tips, u32 /*mode*/) override
     {
         TStatus str;
-        xr_sprintf(str, sizeof(str), "%s (current) [on/off]", isEnable ? "on" : "off");
+        xr_sprintf(str, sizeof(str), "%s (current) [on/off]", enabled() ? "on" : "off");
         tips.push_back(str);
     }
 };
 
 class CCC_UI_Time_Factor : public IConsole_Command
 {
-    float uiTimeFactor = 1.0;
-
 public:
     CCC_UI_Time_Factor(pcstr name) : IConsole_Command(name){};
 
@@ -2063,7 +2098,6 @@ public:
         float time_factor = (float)atof(args);
         clamp(time_factor, EPS, 1.f);
         TimeDilator()->SetUiTimeFactor(time_factor);
-        uiTimeFactor = time_factor;
     }
 
     void Info(TInfo& info) override
@@ -2074,13 +2108,13 @@ public:
     void fill_tips(vecTips& tips, u32 mode) override
     {
         TStatus str;
-        xr_sprintf(str, sizeof(str), "%3.3f (current) [0.001 - 1.0]", uiTimeFactor);
+        xr_sprintf(str, sizeof(str), "%3.3f (current) [0.001 - 1.0]", TimeDilator()->GetUiTimeFactor());
         tips.push_back(str);
     }
 
     void GetStatus(TStatus& status) override
     {
-        xr_sprintf(status, sizeof(status), "%f", uiTimeFactor);
+        xr_sprintf(status, sizeof(status), "%f", TimeDilator()->GetUiTimeFactor());
     }
 };
 
@@ -2220,24 +2254,31 @@ public:
     void Execute(pcstr args) override
     {
         CCC_Mask::Execute(args);
-        g_infinite_bolts = GetValue() ? 0 : 1;
-        if (g_infinite_bolts)
+        if (!GetValue())
             RequestInfiniteBoltRestock();
     }
 };
 
+// The same setting said the other way round; it is saved under g_finite_bolts alone.
 class CCC_InfiniteBolts final : public CCC_Integer
 {
+    int m_asked{1};
+
 public:
-    explicit CCC_InfiniteBolts(pcstr name) : CCC_Integer(name, &g_infinite_bolts, 0, 1) {}
+    explicit CCC_InfiniteBolts(pcstr name) : CCC_Integer(name, &m_asked, 0, 1) {}
+
+    int GetValue() const override { return psActorFlags.test(AF_FINITE_BOLTS) ? 0 : 1; }
 
     void Execute(pcstr args) override
     {
+        m_asked = GetValue();
         CCC_Integer::Execute(args);
-        psActorFlags.set(AF_FINITE_BOLTS, !GetValue());
-        if (GetValue())
+        psActorFlags.set(AF_FINITE_BOLTS, !m_asked);
+        if (m_asked)
             RequestInfiniteBoltRestock();
     }
+
+    void Save(IWriter*) override {}
 };
 
 // Scripted camera rotation, for QA runs on a headless rig where there is no mouse: turn or
@@ -2666,6 +2707,13 @@ public:
     }
 };
 
+struct VisorWipe
+{
+    float lasts;
+    void Read(const Tuning::Section& in) { in(lasts, "lasts"); }
+};
+static const Tuning::Table<VisorWipe> g_visor_wipe{"engine_visor_wipe"};
+
 // visor_wipe [delay] [duration]: a hand across the visor, starting delay seconds from now and
 // taking duration to cross. The mask-cleaning script calls this when the cleaning item is
 // actually in the hands, and the delay is what is left of the draw animation before the hand
@@ -2680,7 +2728,7 @@ public:
     {
         if (!g_pGamePersistent)
             return;
-        float delay = 0.f, len = 0.55f;
+        float delay = 0.f, len = g_visor_wipe->lasts;
         if (args && xr_strlen(args))
             scan(args, delay, len);
         env::services().visor.Wipe(Device.fTimeGlobal, delay, len);
@@ -3054,7 +3102,7 @@ public:
         Msg("* [qa] visor: worn %d (negative = not driven yet), glass %s, wipe phase %.2f, direction %d, "
             "sweep %.2f s",
             env.visor.worn, env.visor.Glass() ? "yes" : "no", env.visor.WipePhase(Device.fTimeGlobal),
-            env::Visor::wipe_direction, env.visor.wipe_length);
+            env::g_visor_hand->direction, env.visor.wipe_start < 0.f ? g_visor_wipe->lasts : env.visor.wipe_length);
         Msg("* [qa] visor: rain %.1f mm/h at the eye, visor_rate %.3f (negative = not driven yet), "
             "exposure %.3f = density %.3f x cover %.3f, lens %.1f mm",
             env::frame().precipitation.rain_mmh, env.visor.rate, env.GetRainExposure(),
@@ -3324,7 +3372,7 @@ void CCC_RegisterCommands()
     CMD3(CCC_Mask, "g_crouch_toggle", &psActorFlags, AF_CROUCH_TOGGLE);
     CMD1(CCC_GameDifficulty, "g_game_difficulty");
     CMD1(CCC_GameLanguage, "g_language");
-    CMD3(CCC_String, "g_language_ltx", CStringTable::LanguageIDInLTX, std::size(CStringTable::LanguageIDInLTX));
+    CMD1(CCC_LanguageInLtx, "g_language_ltx");
     CMD1(CCC_TextMissing, "text_missing");
 
     CMD3(CCC_Mask, "g_backrun", &psActorFlags, AF_RUN_BACKWARD);

@@ -6,21 +6,86 @@
 #include "Include/xrRender/UIShader.h"
 #include "interface/sources/ItemsSource.h"
 #include "xrCore/Memory/Scratch.h"
+#include "xrCore/Tuning.h"
+#include "base/factions.h"
 #include "base/item_def.h"
 #include "base/section_defs.h"
+#include "object/relation_registry.h"
 #include "xrEngine/IGame_Level.h"
 
-const LPCSTR relationsLtxSection = "game_relations";
-const LPCSTR ratingField = "rating_names";
-const LPCSTR reputationgField = "reputation_names";
-const LPCSTR goodwillField = "goodwill_names";
+namespace
+{
+struct AttitudeColours
+{
+    u32 good, bad, neutral;
+    int reputation_good, reputation_bad;
+    void Read(const Tuning::Section& in)
+    {
+        const auto colour = [&in](u32& value, const pcstr key)
+        {
+            std::array<u32, 3> parts{};
+            in(parts, key, 0, 255);
+            value = color_rgba(parts[0], parts[1], parts[2], 255);
+        };
+        colour(good, "good");
+        colour(bad, "bad");
+        colour(neutral, "neutral");
+        in(reputation_good, "reputation_good");
+        in(reputation_bad, "reputation_bad");
+    }
+};
+const Tuning::Table<AttitudeColours> g_colours{"engine_attitude_colours"};
 
-using CharInfoStringID = std::pair<CHARACTER_RANK_VALUE, shared_str>;
-using CharInfoStrings = xr_map<CHARACTER_RANK_VALUE, shared_str>;
+// The words for the steps of a rating. The row names one for each step, with the number at which it ends behind it. On which
+// step a value stands the rating itself says; the numbers count in a row that has another count of steps.
+class RatingWords
+{
+    struct Step
+    {
+        shared_str word;
+        int ends;
+    };
+    xr_vector<Step> m_steps;
 
-CharInfoStrings* charInfoReputationStrings = nullptr;
-CharInfoStrings* charInfoRankStrings = nullptr;
-CharInfoStrings* charInfoGoodwillStrings = nullptr;
+public:
+    explicit RatingWords(const pcstr field)
+    {
+        const pcstr row = pSettings->r_string("game_relations", field);
+        const int count = _GetItemCount(row);
+        R_ASSERT3(count % 2, "there're must be an odd number of elements", field);
+        for (int i = 0; i < count; i += 2)
+        {
+            string64 word, ends;
+            _GetItem(row, i, word);
+            m_steps.push_back({word, i + 1 < count ? atoi(_GetItem(row, i + 1, ends)) : 0});
+        }
+    }
+
+    pcstr Of(const int step, const int steps, const int value) const
+    {
+        if (steps == int(m_steps.size()))
+            return m_steps[step].word.c_str();
+        size_t own = 0;
+        while (own + 1 < m_steps.size() && value >= m_steps[own].ends)
+            ++own;
+        return m_steps[own].word.c_str();
+    }
+};
+
+std::unique_ptr<const RatingWords> s_rank_words, s_reputation_words, s_goodwill_words;
+
+const RatingWords& words_of(std::unique_ptr<const RatingWords>& words, const pcstr field)
+{
+    if (!words)
+        words = std::make_unique<const RatingWords>(field);
+    return *words;
+}
+
+pcstr word_of(const RatingWords& words, const RelationTable& rating, const int value)
+{
+    return words.Of(rating.step(value), rating.size(), value);
+}
+} // namespace
 
 void InventoryUtilities::CreateShaders()
 {
@@ -33,7 +98,7 @@ void InventoryUtilities::DestroyShaders()
     ui::icons::Drop();
 }
 
-const ui_shader& InventoryUtilities::GetEquipmentIconsShader() { return ui::icons::Of(ui::icons::Equipment); }
+const ui_shader& InventoryUtilities::GetEquipmentIconsShader() { return ui::icons::Of(ui::icons::g_sheets->things); }
 const ui_shader& InventoryUtilities::GetItemIconsShader(const shared_str& section)
 {
     return ui::icons::Of(item_defs()[section].icon.texture);
@@ -69,111 +134,28 @@ shared_str InventoryUtilities::Get_GameTimeAndDate_AsString()
 
 //////////////////////////////////////////////////////////////////////////
 
-void LoadStrings(CharInfoStrings* container, LPCSTR section, LPCSTR field)
-{
-    R_ASSERT(container);
-
-    LPCSTR cfgRecord = pSettings->r_string(section, field);
-    u32 count = _GetItemCount(cfgRecord);
-    R_ASSERT3(count % 2, "there're must be an odd number of elements", field);
-    string64 singleThreshold;
-    memset(singleThreshold, 0, sizeof(singleThreshold));
-    int upBoundThreshold = 0;
-    CharInfoStringID id;
-
-    for (u32 k = 0; k < count; k += 2)
-    {
-        _GetItem(cfgRecord, k, singleThreshold);
-        id.second = singleThreshold;
-
-        _GetItem(cfgRecord, k + 1, singleThreshold);
-        if (k + 1 != count)
-            scan(singleThreshold, upBoundThreshold);
-        else
-            upBoundThreshold += 1;
-
-        id.first = upBoundThreshold;
-
-        container->insert(id);
-    }
-}
-
-//////////////////////////////////////////////////////////////////////////
-
-void InitCharacterInfoStrings()
-{
-    if (charInfoReputationStrings && charInfoRankStrings)
-        return;
-
-    if (!charInfoReputationStrings)
-    {
-        // Create string->Id DB
-        charInfoReputationStrings = xr_new<CharInfoStrings>();
-        // Reputation
-        LoadStrings(charInfoReputationStrings, relationsLtxSection, reputationgField);
-    }
-
-    if (!charInfoRankStrings)
-    {
-        // Create string->Id DB
-        charInfoRankStrings = xr_new<CharInfoStrings>();
-        // Ranks
-        LoadStrings(charInfoRankStrings, relationsLtxSection, ratingField);
-    }
-
-    if (!charInfoGoodwillStrings)
-    {
-        // Create string->Id DB
-        charInfoGoodwillStrings = xr_new<CharInfoStrings>();
-        // Goodwills
-        LoadStrings(charInfoGoodwillStrings, relationsLtxSection, goodwillField);
-    }
-}
-
-//////////////////////////////////////////////////////////////////////////
-
 void InventoryUtilities::ClearCharacterInfoStrings()
 {
-    xr_delete(charInfoReputationStrings);
-    xr_delete(charInfoRankStrings);
-    xr_delete(charInfoGoodwillStrings);
+    s_rank_words.reset();
+    s_reputation_words.reset();
+    s_goodwill_words.reset();
 }
-
-//////////////////////////////////////////////////////////////////////////
 
 LPCSTR InventoryUtilities::GetRankAsText(CHARACTER_RANK_VALUE rankID)
 {
-    InitCharacterInfoStrings();
-    CharInfoStrings::const_iterator cit = charInfoRankStrings->upper_bound(rankID);
-    if (charInfoRankStrings->end() == cit)
-        return charInfoRankStrings->rbegin()->second.c_str();
-    return cit->second.c_str();
+    return word_of(words_of(s_rank_words, "rating_names"), factions().ranks, rankID);
 }
-
-//////////////////////////////////////////////////////////////////////////
 
 LPCSTR InventoryUtilities::GetReputationAsText(CHARACTER_REPUTATION_VALUE rankID)
 {
-    InitCharacterInfoStrings();
-
-    CharInfoStrings::const_iterator cit = charInfoReputationStrings->upper_bound(rankID);
-    if (charInfoReputationStrings->end() == cit)
-        return charInfoReputationStrings->rbegin()->second.c_str();
-
-    return cit->second.c_str();
+    return word_of(words_of(s_reputation_words, "reputation_names"), factions().reputations, rankID);
 }
-
-//////////////////////////////////////////////////////////////////////////
 
 LPCSTR InventoryUtilities::GetGoodwillAsText(CHARACTER_GOODWILL goodwill)
 {
-    InitCharacterInfoStrings();
-
-    CharInfoStrings::const_iterator cit = charInfoGoodwillStrings->upper_bound(goodwill);
-    if (charInfoGoodwillStrings->end() == cit)
-        return charInfoGoodwillStrings->rbegin()->second.c_str();
-
-    return cit->second.c_str();
+    const ALife::ERelationType relation = RELATION_REGISTRY::TypeOf(goodwill);
+    const int place = relation == ALife::eRelationTypeEnemy ? 0 : relation == ALife::eRelationTypeFriend ? 2 : 1;
+    return words_of(s_goodwill_words, "goodwill_names").Of(place, 3, goodwill);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -208,37 +190,20 @@ void InventoryUtilities::SendInfoToLuaScripts(shared_str info)
 // XXX: interpolate color (enemy..neutral..friend)<->(red..gray..lime)
 u32 InventoryUtilities::GetGoodwillColor(CHARACTER_GOODWILL gw)
 {
-    u32 res = 0xffc0c0c0;
-    if (gw == NEUTRAL_GOODWILL)
+    switch (RELATION_REGISTRY::TypeOf(gw))
     {
-        res = 0xffc0c0c0;
+    case ALife::eRelationTypeFriend: return g_colours->good;
+    case ALife::eRelationTypeEnemy: return g_colours->bad;
+    default: return g_colours->neutral;
     }
-    else if (gw > 1000)
-    {
-        res = 0xff00ff00;
-    }
-    else if (gw < -1000)
-    {
-        res = 0xffff0000;
-    }
-    return res;
 }
 
 u32 InventoryUtilities::GetReputationColor(CHARACTER_REPUTATION_VALUE rv)
 {
-    u32 res = 0xffc0c0c0;
     if (rv == NEUTAL_REPUTATION)
-    {
-        res = 0xffc0c0c0;
-    }
-    else if (rv > 50)
-    {
-        res = 0xff00ff00;
-    }
-    else if (rv < -50)
-    {
-        res = 0xffff0000;
-    }
-    return res;
+        return g_colours->neutral;
+    return rv > g_colours->reputation_good ? g_colours->good :
+        rv < g_colours->reputation_bad     ? g_colours->bad :
+                                             g_colours->neutral;
 }
 

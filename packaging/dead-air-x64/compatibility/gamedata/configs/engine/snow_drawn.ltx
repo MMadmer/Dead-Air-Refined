@@ -1,0 +1,59 @@
+; Snow as it is drawn: the surface of it round the player, its light, its weight and what stains it (docs/dead-air/SNOW.md).
+; How much of it lies is the season's. Five values a line are Minimum, Low, Default, High and Extreme.
+
+; The surface as geometry: square rings round the player, each twice as coarse as the one inside it. Minimum draws none, the
+; cover painted over the ground is all the snow there is.
+[engine_snow_surface]
+cells = 0, 128, 256, 192, 256            ; of a ring along its side, whole numbers of 32; 0 no surface
+spacing = 0, 0.25, 0.25, 0.125, 0.125    ; metres between two points of the finest ring
+rings = 0, 3, 3, 5, 5
+reach = 0, 64, 128, 192, 256             ; metres
+reach_fade = 0.1                         ; of it, at its end
+roof_reach = 0, 160, 200, 260, 320       ; metres the snow on roofs is drawn to; past it a couple of pixels are thinner
+thinnest = 0.04                          ; metres, what is thinner is painted and not raised
+blend_cells = 4                          ; a ring goes over into the next one along this many of its cells
+blend_share = 0.15                       ; and at least along this share of its half side
+; The walls of a trail and a drift's lee cast their shadows in the two nearest sun maps.
+shadow_reach = 28                        ; metres
+second_shadow_from = 12                  ; metres of the eye within which the nearest map alone is read
+deepest = 0.536                          ; metres the maps hold where the season names no depth of its own
+kept = 60000                             ; milliseconds the maps of a level stay after the season's snow went
+
+; What the snow weighs, kg/m3: how far a foot sinks into it and how much of a print is left.
+[engine_snow_weight]
+fresh = 80
+settled = 250
+old = 350
+wet = 425
+slush = 600
+road = 500                               ; rolled by wheels
+trodden = 550                            ; under a foot
+least_print = 0.15                       ; of its depth, what a print keeps in the lightest snow
+
+[engine_snow_light]
+bare_crown = 0.33333334                  ; of its summer shade, what a crown without leaves keeps
+glint_sun_height = 0.02                  ; the sine of the sun's height from which the snow glints
+glint_sun_from = 0.08                    ; the luminance of the sun's colour from which it glints
+glint_sun_gain = 2.5                     ; how much more for that luminance, to 1
+glint_range = 150                        ; metres
+detail_range = 30                        ; metres the grain of the surface is drawn to
+dusting_depth = 0.01                     ; metres of mean depth at which the dusting of the first and the last days is gone
+dusting_above = 0.3                      ; how much of it lies on what stands over the ground
+fresh_fall = 0.005                       ; metres an hour that make the surface wholly fresh
+settled_albedo = 0.84, 0.85, 0.87        ; of a season that names none
+
+; Yellow snow: at the foot of a tree or a stump in the open, more rarely at the foot of a thing or a wall, never amid the
+; houses. The second of a pair is what the roll adds to the first.
+[engine_snow_stains]
+apart = 6                                ; metres from one to another at least
+radius = 0.16, 0.32                      ; metres
+houses_round = 20                        ; cells of the level's snow (1 m) either way that are looked over for roofs
+tree_share = 0.05                        ; of the trees has one
+tree_roofs_most = 60                     ; cells under roofs there
+tree_away = 0.35, 0.55                   ; metres from the trunk
+wall_step = 4                            ; metres along a wall that are rolled once
+thing_share = 0.01                       ; of those steps along a thing has one
+thing_roofs_most = 60
+building_share = 0.005                   ; and along a building
+building_roofs_most = 250
+wall_away = 0.25, 0.4                    ; metres from the wall

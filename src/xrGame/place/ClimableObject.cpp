@@ -8,9 +8,26 @@
 #include "object/GameObject.h"
 #include "base/ShapeData.h"
 #include "alife/xrServer_Object_Base.h"
+#include "xrCore/Tuning.h"
 
-static const float down_leader_extension_tolerance = 0.2f;
-static const float up_leader_extension_tolerance = 0.0f;
+namespace
+{
+// configs\engine\ladders.ltx. Lengths in metres.
+struct Ladders
+{
+    float below, above, depth, touches, before;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(below, "below");
+        in(above, "above");
+        in(depth, "depth", 0.001f);
+        in(touches, "touches");
+        in(before, "before");
+    }
+};
+const Tuning::Table<Ladders> g_ladders{"engine_ladders"};
+} // namespace
 
 IC void OrientToNorm(const Fvector& normal, Fmatrix& form, Fobb& box)
 {
@@ -59,7 +76,7 @@ bool CClimableObject::net_Spawn(CSE_Abstract* DC)
 
     spatial.type &= ~STYPE_VISIBLEFORAI;
 
-    const float f_min_width = 0.2f;
+    const float f_min_width = g_ladders->depth;
     Fvector shift;
     shift.set(0.f, 0.f, 0.f);
     SORT(
@@ -227,7 +244,7 @@ bool CClimableObject::InTouch(CPHCharacter* actor) const
 {
     VERIFY(actor);
     Fvector dir;
-    const float normal_tolerance = 0.05f;
+    const float normal_tolerance = g_ladders->touches;
     float foot_radius = actor->FootRadius();
     return (DDToPlain(actor, dir) < foot_radius + m_norm.magnitude() + normal_tolerance &&
                DDSideToAxis(actor, dir) < m_side.magnitude()) &&
@@ -260,8 +277,8 @@ float CClimableObject::AxDistToLowerP(CPHCharacter* actor) const
 bool CClimableObject::InRange(CPHCharacter* actor) const
 {
     VERIFY(actor);
-    return AxDistToLowerP(actor) > -down_leader_extension_tolerance &&
-        AxDistToUpperP(actor) + actor->FootRadius() > -up_leader_extension_tolerance;
+    return AxDistToLowerP(actor) > -g_ladders->below &&
+        AxDistToUpperP(actor) + actor->FootRadius() > -g_ladders->above;
 }
 
 bool CClimableObject::BeforeLadder(CPHCharacter* actor, float tolerance /*=0.f*/) const
@@ -272,7 +289,7 @@ bool CClimableObject::BeforeLadder(CPHCharacter* actor, float tolerance /*=0.f*/
     Fvector n;
     n.set(Norm());
     float width = to_mag_and_dir(n);
-    return d.dotproduct(n) < -(width + actor->FootRadius() / 2.f + tolerance);
+    return d.dotproduct(n) < -(width + actor->FootRadius() * g_ladders->before + tolerance);
 }
 
 bool CClimableObject::UsedAI_Locations() { return FALSE; }

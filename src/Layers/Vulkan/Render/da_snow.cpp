@@ -47,49 +47,141 @@ namespace
 using namespace da_snow_gpu;
 using namespace da_snow_gpu::trails;
 
-constexpr float k_fine_texel = 96.f / 2048.f;    // L0 texel at every preset (4.7 cm)
-constexpr float k_coarse_texel = 384.f / 1024.f; // L1 texel: 8 L0 texels (37.5 cm)
-constexpr int k_fine_step = 8;                   // L0 texels per window move
-constexpr int k_coarse_step = 8;                 // L1 texels per window move
-constexpr u32 k_max_stamps = 8192;
-constexpr float k_carve_rate = 10.f;   // m/s a print sinks at (partial carving): a leg plunges, nothing cuts at once
-constexpr float k_rim_reach = 0.12f;   // m around a print its rim reaches (2 L0 texels and change)
-constexpr float k_cap_default = 0.536f;
-constexpr float k_grid_min = 0.04f;    // the thinnest snow drawn as geometry (m)
+constexpr int k_fine_step = 8;   // L0 texels per window move
+constexpr int k_coarse_step = 8; // L1 texels per window move
 constexpr float k_grid_bias = 8.f / 16777216.f;
-constexpr u32 k_cells = 32;            // grid cells per tile side
-// The shells' reach by preset (m): past it a roof keeps the layer's cover of snow, a couple of pixels thinner. The
-// minimum preset draws no grid and no shells: the layer's cover is all the snow there is.
-constexpr float k_shell_reach[5] = {0.f, 160.f, 200.f, 260.f, 320.f};
-// The grid's reach in the two near sun cascades (m): the walls of a trail and a drift's lee cast their shadows
-// there; the first cascade is 20 m deep, its box a little more, and the second takes the same tiles - the band
-// where the two blend (dithered) reads both, and with no snow in the second the trails' shadows broke into noise
-// from 15 m.
-constexpr float k_shadow_reach = 28.f;
-// Within this far of the eye every pixel takes the first cascade (m): the second casts the grid from there out.
-constexpr float k_shadow_inner = 12.f;
+constexpr u32 k_cells = 32;      // grid cells per tile side
 constexpr u32 k_max_tiles = 320;
-// How long the level fields stay after the season's snow went (ms).
-constexpr u32 k_gone_ms = 60000;
 constexpr u32 k_max_rings = 6;
 
+// configs\engine\tracks.ltx
+struct Prints
+{
+    float texel, sink_speed, rim_reach, fade, refill_steps;
+    u32 most_prints;
+
+    void Read(const Tuning::Section& in)
+    {
+        // (A group of da_snow_composite.cs reads seven cells of the level at most.)
+        in(texel, "texel", 0.01f, 0.05f);
+        in(sink_speed, "sink_speed");
+        in(rim_reach, "rim_reach");
+        in(fade, "fade");
+        in(refill_steps, "refill_steps", 1.f);
+        in(most_prints, "most_prints", 1, 65536);
+    }
+
+    float coarse_texel() const { return texel * float(k_pool); }
+};
+const Tuning::Table<Prints> g_prints{"engine_tracks_snow"};
+
+// The rest is configs\engine\snow_drawn.ltx.
 struct Preset
 {
-    u32 l0;        // L0 texels per side
-    u32 l1;        // L1 texels per side
     u32 grid_n;    // grid cells per ring side; 0 = no grid (the layer only)
     float grid_s0; // finest grid spacing (m)
     u32 rings;
     float reach;   // grid reach (m)
 };
-// minimum, low, default, high, extreme (docs/dead-air/SNOW.md, presets)
-constexpr Preset k_presets[5] = {
-    {1024, 512, 0, 0.f, 0, 0.f},
-    {1024, 512, 128, 0.25f, 3, 64.f},
-    {1536, 1024, 256, 0.25f, 3, 128.f},
-    {2048, 1024, 192, 0.125f, 5, 192.f},
-    {2048, 1024, 256, 0.125f, 5, 256.f},
+struct Surface
+{
+    std::array<u32, k_presets> cells, rings;
+    std::array<float, k_presets> spacing, reach, roof_reach;
+    float reach_fade, thinnest, blend_cells, blend_share;
+    // The first cascade is 20 m deep, its box a little more, and the second takes the same tiles - the band where the
+    // two blend (dithered) reads both, and with no snow in the second the trails' shadows broke into noise from 15 m.
+    float shadow_reach, second_shadow_from;
+    float deepest;
+    u32 kept;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(cells, "cells", 0, 1024);
+        for (u32& of_ring : cells)
+            of_ring -= of_ring % k_cells;
+        in(rings, "rings", 0, k_max_rings);
+        in(spacing, "spacing");
+        in(reach, "reach");
+        in(roof_reach, "roof_reach");
+        in(reach_fade, "reach_fade");
+        in(thinnest, "thinnest");
+        in(blend_cells, "blend_cells", 1.f);
+        in(blend_share, "blend_share", 0.f, 1.f);
+        in(shadow_reach, "shadow_reach");
+        in(second_shadow_from, "second_shadow_from");
+        in(deepest, "deepest", 0.001f);
+        in(kept, "kept");
+    }
+
+    Preset of(u32 preset) const { return {cells[preset], spacing[preset], rings[preset], reach[preset]}; }
 };
+const Tuning::Table<Surface> g_surface{"engine_snow_surface"};
+
+struct Weight
+{
+    float fresh, settled, old, wet, slush, road, trodden, least_print;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fresh, "fresh");
+        in(settled, "settled");
+        in(old, "old");
+        in(wet, "wet");
+        in(slush, "slush");
+        in(road, "road");
+        in(trodden, "trodden", 1.f);
+        in(least_print, "least_print", 0.f, 1.f);
+    }
+};
+const Tuning::Table<Weight> g_weight{"engine_snow_weight"};
+
+struct Shine
+{
+    float bare_crown, glint_sun_height, glint_sun_from, glint_sun_gain, glint_range, detail_range;
+    float dusting_depth, dusting_above, fresh_fall;
+    Fvector3 settled_albedo;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(bare_crown, "bare_crown");
+        in(glint_sun_height, "glint_sun_height");
+        in(glint_sun_from, "glint_sun_from");
+        in(glint_sun_gain, "glint_sun_gain");
+        in(glint_range, "glint_range");
+        in(detail_range, "detail_range");
+        in(dusting_depth, "dusting_depth", EPS);
+        in(dusting_above, "dusting_above");
+        in(fresh_fall, "fresh_fall", EPS);
+        in(settled_albedo, "settled_albedo");
+    }
+};
+const Tuning::Table<Shine> g_light{"engine_snow_light"};
+
+// A pair is the least and what the roll adds to it.
+struct Stains
+{
+    float apart, wall_step, tree_share, thing_share, building_share;
+    Fvector2 radius, tree_away, wall_away;
+    int houses_round;
+    u32 tree_roofs_most, thing_roofs_most, building_roofs_most;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(apart, "apart", 1.f);
+        in(radius, "radius");
+        in(houses_round, "houses_round", 0, 1000);
+        in(tree_share, "tree_share");
+        in(tree_roofs_most, "tree_roofs_most");
+        in(tree_away, "tree_away");
+        in(wall_step, "wall_step", 1.f);
+        in(thing_share, "thing_share");
+        in(thing_roofs_most, "thing_roofs_most");
+        in(building_share, "building_share");
+        in(building_roofs_most, "building_roofs_most");
+        in(wall_away, "wall_away");
+    }
+};
+const Tuning::Table<Stains> g_stains{"engine_snow_stains"};
 
 constexpr pcstr k_name_fine = "$user$da_snow_fine";
 constexpr pcstr k_name_roof = "$user$da_snow_roof"; // the prints on the shells, the near window's (da_snow_stamp.cs)
@@ -275,8 +367,8 @@ public:
 
 struct State
 {
-    u32 preset = 4;
-    u32 preset_pending = 4; // da_snow_apply_preset, taken at the next frame
+    u32 preset = k_presets - 1;
+    u32 preset_pending = k_presets - 1; // da_snow_apply_preset, taken at the next frame
 
     // passes
     Compute cs_clear, cs_stamp, cs_scroll, cs_refill, cs_pool, cs_composite, cs_level;
@@ -324,9 +416,9 @@ struct State
     // this frame
     u32 publish_frame = u32(-1);
     const SSnowFrame* frame = nullptr;
-    float cap = k_cap_default;
-    float share_open = 0.5f, share_road = 0.9f;
-    float rho_open = 250.f; // kg/m3 of the open snow now: how far a planted foot sinks into it
+    float cap = 0.f;
+    float share_open = 0.f, share_road = 0.f;
+    float rho_open = 0.f;   // kg/m3 of the open snow now: how far a planted foot sinks into it
     float shade = 1.f;      // of the crowns' summer shade, what the day's leaves keep (crown_shade)
     bool layer_on = false;
     bool depth_on = false;
@@ -565,7 +657,8 @@ struct StainBuild
 void stains_build(const SSnowField& f, const xr_vector<Fvector>& trees, StainBuild& out)
 {
     const u32 w = f.dim_x, h = f.dim_z;
-    // the overhangs' summed-area table: how built-up the 41 x 41 m round a point is
+    const Stains& told = *g_stains;
+    // the overhangs' summed-area table: how built-up the square round a point is
     xr_vector<u32> sat((size_t(w) + 1) * (h + 1), 0);
     for (u32 z = 0; z < h; ++z)
         for (u32 x = 0; x < w; ++x)
@@ -573,8 +666,9 @@ void stains_build(const SSnowField& f, const xr_vector<Fvector>& trees, StainBui
                 sat[size_t(z) * (w + 1) + x + 1] + sat[size_t(z + 1) * (w + 1) + x] - sat[size_t(z) * (w + 1) + x];
     const auto built = [&](float wx, float wz) {
         const int cx = int((wx - f.origin.x) / f.texel), cz = int((wz - f.origin.y) / f.texel);
-        const int x0 = clampr(cx - 20, 0, int(w)), x1 = clampr(cx + 21, 0, int(w));
-        const int z0 = clampr(cz - 20, 0, int(h)), z1 = clampr(cz + 21, 0, int(h));
+        const int roofs_round = told.houses_round;
+        const int x0 = clampr(cx - roofs_round, 0, int(w)), x1 = clampr(cx + roofs_round + 1, 0, int(w));
+        const int z0 = clampr(cz - roofs_round, 0, int(h)), z1 = clampr(cz + roofs_round + 1, 0, int(h));
         return sat[size_t(z1) * (w + 1) + x1] - sat[size_t(z0) * (w + 1) + x1] - sat[size_t(z1) * (w + 1) + x0] +
             sat[size_t(z0) * (w + 1) + x0];
     };
@@ -586,28 +680,28 @@ void stains_build(const SSnowField& f, const xr_vector<Fvector>& trees, StainBui
         return float(v & 0xFFFFFFu) / 16777216.f;
     };
     xr_vector<Fvector4> list;
-    // at least 6 m apart (a tree's several visuals share a root; a group of blocks gave a cluster of stains)
+    // apart from each other (a tree's several visuals share a root; a group of blocks gave a cluster of stains)
     xr_flat_hash_set<u64> taken;
     const auto add = [&](float x, float z, u32 salt) {
-        const int kx = int(std::floor(x / 6.f)), kz = int(std::floor(z / 6.f));
+        const int kx = int(std::floor(x / told.apart)), kz = int(std::floor(z / told.apart));
         for (int dz = -1; dz <= 1; ++dz)
             for (int dx = -1; dx <= 1; ++dx)
                 if (taken.count((u64(u32(kx + dx)) << 32) | u32(kz + dz)))
                     return;
         taken.insert((u64(u32(kx)) << 32) | u32(kz));
-        const float r = 0.16f + 0.32f * hash(x, z, salt + 7u);
+        const float r = told.radius.x + told.radius.y * hash(x, z, salt + 7u);
         list.push_back({x, z, r, hash(x, z, salt + 11u)});
     };
-    // trees and stumps: one in twenty, in the open
+    // trees and stumps, in the open
     for (const Fvector& p : trees)
         {
-            if (hash(p.x, p.z, 1u) > 0.05f || built(p.x, p.z) > 60u)
+            if (hash(p.x, p.z, 1u) > told.tree_share || built(p.x, p.z) > told.tree_roofs_most)
                 continue;
-            const float a = hash(p.x, p.z, 2u) * PI_MUL_2, d = 0.35f + 0.55f * hash(p.x, p.z, 3u);
+            const float a = hash(p.x, p.z, 2u) * PI_MUL_2, d = told.tree_away.x + told.tree_away.y * hash(p.x, p.z, 3u);
             add(p.x + std::sin(a) * d, p.z + std::cos(a) * d, 4u);
         }
-    // the foot of a static object or a wall: an edge texel of a cover, one in a hundred (an object) or two hundred
-    // (a building) of the 4 m cells along it, away from the built-up middle
+    // the foot of a static object or a wall: an edge texel of a cover in some of the steps along it, away from the
+    // built-up middle
     static const int nb[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     for (u32 z = 1; z + 1 < h; ++z)
         for (u32 x = 1; x + 1 < w; ++x)
@@ -621,11 +715,12 @@ void stains_build(const SSnowField& f, const xr_vector<Fvector>& trees, StainBui
                     continue;
                 const float cx = f.origin.x + (float(x) + 0.5f) * f.texel, cz = f.origin.y + (float(z) + 0.5f) * f.texel;
                 const u32 side = u32(d[0] + 2) * 3u + u32(d[1] + 2);
-                if (hash(std::floor(cx / 4.f), std::floor(cz / 4.f), 5u + side) > (c == 1 ? 0.01f : 0.005f))
+                const float step = told.wall_step;
+                if (hash(std::floor(cx / step), std::floor(cz / step), 5u + side) > (c == 1 ? told.thing_share : told.building_share))
                     continue;
-                if (built(cx, cz) > (c == 1 ? 60u : 250u))
+                if (built(cx, cz) > (c == 1 ? told.thing_roofs_most : told.building_roofs_most))
                     continue;
-                const float off = 0.5f * f.texel + 0.25f + 0.4f * hash(cx, cz, 6u);
+                const float off = 0.5f * f.texel + told.wall_away.x + told.wall_away.y * hash(cx, cz, 6u);
                 const float along = (hash(cx, cz, 8u) - 0.5f) * f.texel;
                 add(cx + float(d[0]) * off + float(d[1]) * along, cz + float(d[1]) * off + float(d[0]) * along, 9u);
             }
@@ -928,22 +1023,22 @@ void build_abandon(bool wait)
 
 bool trails_create()
 {
-    const Preset& p = k_presets[g.preset];
-    const bool ok = g.l0.tex.create(k_name_l0, p.l0, p.l0, gvk::FORMAT_R32_UINT, true) &&
-        g.l1.tex.create(k_name_l1, p.l1, p.l1, gvk::FORMAT_R32_UINT, true) &&
-        g.fine.create(k_name_fine, p.l0, p.l0, gvk::FORMAT_R32_UINT, true) &&
-        g.trod.create(k_name_trod, p.l0, p.l0, gvk::FORMAT_R8_UNORM, true) &&
-        g.roof.create(k_name_roof, p.l0, p.l0, gvk::FORMAT_R32_UINT, true);
+    const u32 l0 = g_maps->near_map[g.preset], l1 = g_maps->far_map[g.preset];
+    const bool ok = g.l0.tex.create(k_name_l0, l0, l0, gvk::FORMAT_R32_UINT, true) &&
+        g.l1.tex.create(k_name_l1, l1, l1, gvk::FORMAT_R32_UINT, true) &&
+        g.fine.create(k_name_fine, l0, l0, gvk::FORMAT_R32_UINT, true) &&
+        g.trod.create(k_name_trod, l0, l0, gvk::FORMAT_R8_UNORM, true) &&
+        g.roof.create(k_name_roof, l0, l0, gvk::FORMAT_R32_UINT, true);
     if (!ok)
     {
-        Msg("! [snow] the trail maps (%u / %u) could not be created", p.l0, p.l1);
+        Msg("! [snow] the trail maps (%u / %u) could not be created", l0, l1);
         trails_release();
         return false;
     }
-    g.l0.n = p.l0;
-    g.l0.texel = k_fine_texel;
-    g.l1.n = p.l1;
-    g.l1.texel = k_coarse_texel;
+    g.l0.n = l0;
+    g.l0.texel = g_prints->texel;
+    g.l1.n = l1;
+    g.l1.texel = g_prints->coarse_texel();
     g.l0.valid = g.l1.valid = false;
     g.fine_fresh = true;
     g.trails_live = true;
@@ -1016,7 +1111,7 @@ void quad(CBackend& cmd)
 }
 
 // How much of their summer shade the level's crowns keep today: the leaves which are out and still hang, over the
-// trees by the area of their crowns. Bare wood keeps a third.
+// trees by the area of their crowns. Bare wood keeps a share of it.
 float crown_shade()
 {
     const da_veg::Population& plants = da_veg::plants();
@@ -1035,7 +1130,7 @@ float crown_shade()
         area += g.crowns[s];
         leaves += g.crowns[s] * day.x * (1.f - day.w);
     }
-    return std::max(area > 0.f ? leaves / area : 0.f, 1.f / 3.f);
+    return std::max(area > 0.f ? leaves / area : 0.f, g_light->bare_crown);
 }
 
 // The frame's constants every snow pass reads (r3\da_snow_sample.h, da_snow_common.h).
@@ -1089,6 +1184,8 @@ SeasonKey season_key(const SSnowFrame& fr)
 void update_trails(CBackend& cmd, Rect fresh[2], u32& fresh_count, bool& l1_changed, bool& refilled)
 {
     const SSnowFrame& fr = *g.frame;
+    const Prints& prints = *g_prints;
+    const float fine_texel = prints.texel, coarse_texel = prints.coarse_texel();
     const float dt = clampr(Device.fTimeDelta, 0.f, 0.1f);
 
     // 2. windows
@@ -1131,23 +1228,23 @@ void update_trails(CBackend& cmd, Rect fresh[2], u32& fresh_count, bool& l1_chan
     u32 near_count = 0;
     for (const SSnowStamp& s : src)
     {
-        if (near_count >= k_max_stamps)
+        if (near_count >= prints.most_prints)
             break;
         // a negative sink: a swinging foot, the grass push only
-        if (s.radius <= 0.f || s.sink < 0.f || !overlaps(w0, k_fine_texel, s))
+        if (s.radius <= 0.f || s.sink < 0.f || !overlaps(w0, fine_texel, s))
             continue;
         push(s);
         ++near_count;
-        const float reach = s.radius + k_rim_reach;
+        const float reach = s.radius + prints.rim_reach;
         add_tiles(g.l0, {std::min(s.xz.x, s.xz0.x) - reach, std::min(s.xz.y, s.xz0.y) - reach},
             {std::max(s.xz.x, s.xz0.x) + reach, std::max(s.xz.y, s.xz0.y) + reach}, g.dirty);
     }
     u32 far_count = 0;
     for (const SSnowStamp& s : src)
     {
-        if (near_count + far_count >= k_max_stamps)
+        if (near_count + far_count >= prints.most_prints)
             break;
-        if (s.radius <= 0.f || s.sink < 0.f || overlaps(w0, k_fine_texel, s) || !overlaps(w1, k_coarse_texel, s))
+        if (s.radius <= 0.f || s.sink < 0.f || overlaps(w0, fine_texel, s) || !overlaps(w1, coarse_texel, s))
             continue;
         push(s);
         ++far_count;
@@ -1164,7 +1261,7 @@ void update_trails(CBackend& cmd, Rect fresh[2], u32& fresh_count, bool& l1_chan
             dispatch(cmd, g.cs_stamp, std::min(count, 1024u), (count + 1023) / 1024, 1, {{8, g.stamp_buf.srv}}, {m.tex.uav, g.roof.uav}, [&] {
                 set_common(cmd);
                 set_map(cmd, "da_sn_map", m);
-                cmd.set_c("da_sn_map2", m.texel, k_carve_rate * dt, g.rho_open, min_radius);
+                cmd.set_c("da_sn_map2", m.texel, prints.sink_speed * dt, g.rho_open, min_radius);
                 cmd.set_c("da_sn_stamp", float(first), float(count), in_l0 ? 1.f : 0.f, 0.f);
             });
         };
@@ -1172,7 +1269,7 @@ void update_trails(CBackend& cmd, Rect fresh[2], u32& fresh_count, bool& l1_chan
             stamp(g.l0, 0, near_count, 0.f);
         if (far_count)
         {
-            stamp(g.l1, near_count, far_count, 0.75f * k_coarse_texel);
+            stamp(g.l1, near_count, far_count, g_maps->far_least_radius * coarse_texel);
             l1_changed = true;
         }
     }
@@ -1181,7 +1278,7 @@ void update_trails(CBackend& cmd, Rect fresh[2], u32& fresh_count, bool& l1_chan
     refilled = false;
     const float unit = g.cap / 65535.f;
     g.refill_acc += std::max(fr.fall.y, 0.f) * dt;
-    if (g.refill_acc >= 4.f * unit)
+    if (g.refill_acc >= prints.refill_steps * unit)
     {
         const float units = std::min(std::floor(g.refill_acc / unit), 65535.f);
         g.refill_acc -= units * unit;
@@ -1245,11 +1342,11 @@ void composite_level(CBackend& cmd, bool full, bool l1_changed)
     const Rect all{0, 0, int(g.dim_x), int(g.dim_z)};
     // The L1 window in level texels, one texel of margin for the bilinear reads.
     const Rect w1 = g.l1.window();
-    const float inv = 1.f / g.texel;
-    const Rect around{int(std::floor((w1.x0 * k_coarse_texel - g.origin.x) * inv)) - 1,
-        int(std::floor((w1.z0 * k_coarse_texel - g.origin.y) * inv)) - 1,
-        int(std::ceil((w1.x1 * k_coarse_texel - g.origin.x) * inv)) + 1,
-        int(std::ceil((w1.z1 * k_coarse_texel - g.origin.y) * inv)) + 1};
+    const float inv = 1.f / g.texel, coarse_texel = g_prints->coarse_texel();
+    const Rect around{int(std::floor((w1.x0 * coarse_texel - g.origin.x) * inv)) - 1,
+        int(std::floor((w1.z0 * coarse_texel - g.origin.y) * inv)) - 1,
+        int(std::ceil((w1.x1 * coarse_texel - g.origin.x) * inv)) + 1,
+        int(std::ceil((w1.z1 * coarse_texel - g.origin.y) * inv)) + 1};
     if (full || g.level_fresh)
         r = all;
     else if (l1_changed || g.l1_changed_prev)
@@ -1299,7 +1396,7 @@ struct GridFrame
 // eye and in the cascade's box (its sides: casters lie anywhere along the light), none wholly inside `inner`.
 bool grid_frame(GridFrame& out, float shadow_reach = 0.f, const Fmatrix* cascade = nullptr, float inner = 0.f)
 {
-    const Preset& p = k_presets[g.preset];
+    const Preset p = g_surface->of(g.preset);
     if (!p.grid_n || !p.rings)
         return false;
     const bool shadow = shadow_reach > 0.f;
@@ -1318,7 +1415,7 @@ bool grid_frame(GridFrame& out, float shadow_reach = 0.f, const Fmatrix* cascade
         const float cx = std::floor(cam.x / snap) * snap, cz = std::floor(cam.z / snap) * snap;
         const float half = float(p.grid_n / 2) * s;
         // Geomorph over the outer band; the last ring has nothing coarser to meet.
-        const float band = std::max(4.f * s, 0.15f * half);
+        const float band = std::max(g_surface->blend_cells * s, g_surface->blend_share * half);
         const bool last = k + 1 == p.rings;
         out.rings[k].set(cx, cz, last ? 1e9f : half - band, 1.f / band);
         out.holes[k].set(prev_cx, prev_cz, k ? prev_half : 0.f, 0.f);
@@ -1375,6 +1472,7 @@ u32 da_snow_level_terrain(Fvector4& xf, Fvector4& lvl)
 void da_snow_level_load()
 {
     placeholders();
+    g.cap = g_surface->deepest;
     // (The level's field is taken by the first frame: it is still being baked.)
     g.field_stamp = u32(-1);
     g.publish_frame = u32(-1);
@@ -1410,7 +1508,7 @@ void da_snow_frame_publish()
     placeholders();
     g.frame = &da_snow_frame();
     const SSnowFrame& fr = *g.frame;
-    g.cap = fr.dirt.w > 0.f ? fr.dirt.w : k_cap_default;
+    g.cap = fr.dirt.w > 0.f ? fr.dirt.w : g_surface->deepest;
     if (g.preset_pending != g.preset)
     {
         // the trail maps take the new sizes below
@@ -1424,7 +1522,7 @@ void da_snow_frame_publish()
         return;
     }
     sync_field();
-    // The fields are made off the main thread when the season brings snow, and go back to the driver a minute after
+    // The fields are made off the main thread when the season brings snow, and go back to the driver a while after
     // it melted: the frames meanwhile draw no snow, as before the onset.
     build_poll();
     if (g.field && fr.mean_depth > 0.f)
@@ -1433,7 +1531,7 @@ void da_snow_frame_publish()
         if (!g.uploaded)
             build_start();
     }
-    else if (g.uploaded && Device.dwTimeGlobal - g.wanted_ms > k_gone_ms)
+    else if (g.uploaded && Device.dwTimeGlobal - g.wanted_ms > g_surface->kept)
     {
         level_release();
         da_ground_snow_release();
@@ -1458,23 +1556,26 @@ void da_snow_frame_publish()
     g.layer_on = true;
     g.depth_on = true;
 
-    // Compacted residual of a print: the open snow's density against packed snow's (~550 kg/m3).
+    // Compacted residual of a print: the open snow's density against packed snow's.
+    const Weight& weight = *g_weight;
     const float slush = std::max(1.f - (fr.state.x + fr.state.y + fr.state.z + fr.state.w), 0.f);
-    const float rho = 80.f * fr.state.x + 250.f * fr.state.y + 350.f * fr.state.z + 425.f * fr.state.w + 600.f * slush;
-    g.share_open = clampr(rho / 550.f, 0.15f, 1.f);
+    const float rho = weight.fresh * fr.state.x + weight.settled * fr.state.y + weight.old * fr.state.z +
+        weight.wet * fr.state.w + weight.slush * slush;
+    g.share_open = clampr(rho / weight.trodden, weight.least_print, 1.f);
     g.rho_open = rho;
     g.shade = crown_shade();
-    g.share_road = clampr((rho + (500.f - rho) * clampr(fr.dirt.z, 0.f, 1.f)) / 550.f, 0.15f, 1.f);
+    g.share_road = clampr((rho + (weight.road - rho) * clampr(fr.dirt.z, 0.f, 1.f)) / weight.trodden,
+        weight.least_print, 1.f);
     g.level_xf.set(1.f / g.texel, 1.f / g.texel, -g.origin.x / g.texel, -g.origin.y / g.texel);
 
     // The windows' places of this frame; the fine window's constants follow the new L0 window.
     place_window(g.l1, k_coarse_step);
     place_window(g.l0, k_fine_step);
-    const float half = float(g.l0.n) * 0.5f;
-    g.fine_xf.set(1.f / k_fine_texel, float(g.l0.n), (float(g.l0.next_x) + half) * k_fine_texel,
-        (float(g.l0.next_z) + half) * k_fine_texel);
-    const float valid_half = (half - 2.f) * k_fine_texel;
-    g.misc.set(g.cap, valid_half, 1.f, 0.1f * valid_half);
+    const float half = float(g.l0.n) * 0.5f, fine_texel = g_prints->texel;
+    g.fine_xf.set(1.f / fine_texel, float(g.l0.n), (float(g.l0.next_x) + half) * fine_texel,
+        (float(g.l0.next_z) + half) * fine_texel);
+    const float valid_half = (half - 2.f) * fine_texel;
+    g.misc.set(g.cap, valid_half, 1.f, g_prints->fade * valid_half);
 }
 
 void da_snow_frame_prepare(CBackend& cmd_list)
@@ -1534,8 +1635,8 @@ void da_snow_render_grid(CBackend& cmd_list)
 
     cmd_list.set_Element(g.s_grid->E[0]);
     set_common(cmd_list);
-    const Preset& p = k_presets[g.preset];
-    cmd_list.set_c("da_sn_grid", p.reach, 0.1f * p.reach, k_grid_min, k_grid_bias);
+    const float reach = g_surface->reach[g.preset];
+    cmd_list.set_c("da_sn_grid", reach, g_surface->reach_fade * reach, g_surface->thinnest, k_grid_bias);
     R_constant* rings = cmd_list.get_c("da_sn_rings");
     R_constant* holes = cmd_list.get_c("da_sn_holes");
     R_constant* tiles = cmd_list.get_c("da_sn_tiles");
@@ -1558,14 +1659,15 @@ void da_snow_render_grid(CBackend& cmd_list)
     RImplementation.Target->copy_depth(cmd_list);
     cmd_list.set_Element(g.s_grid->E[2]);
     set_common(cmd_list);
-    cmd_list.set_c("da_sn_shell", k_shell_reach[g.preset], 0.f, k_grid_bias, 0.f);
+    const float roof_reach = g_surface->roof_reach[g.preset];
+    cmd_list.set_c("da_sn_shell", roof_reach, 0.f, k_grid_bias, 0.f);
     cmd_list.set_c("da_sn_shell2", 0.f, 0.f, Device.mProject.k.z, Device.mProject.c.z);
-    g.stat_shell_chunks = da_ground_shells_render(cmd_list, k_shell_reach[g.preset]);
+    g.stat_shell_chunks = da_ground_shells_render(cmd_list, roof_reach);
 }
 
 bool da_snow_casts(u32 cascade)
 {
-    return cascade <= 1 && ps_r__snow_shadow && g.depth_on && g.shaders_ok && g.frame && g.grid_geom && k_presets[g.preset].grid_n;
+    return cascade <= 1 && ps_r__snow_shadow && g.depth_on && g.shaders_ok && g.frame && g.grid_geom && g_surface->cells[g.preset];
 }
 
 void da_snow_render_cascade(CBackend& cmd_list, u32 cascade, const Fmatrix& vp)
@@ -1576,13 +1678,13 @@ void da_snow_render_cascade(CBackend& cmd_list, u32 cascade, const Fmatrix& vp)
     // in cells of every other vertex.
     const bool outer = cascade > 0;
     GridFrame grid;
-    if (!grid_frame(grid, k_shadow_reach, &vp, outer ? k_shadow_inner : 0.f))
+    if (!grid_frame(grid, g_surface->shadow_reach, &vp, outer ? g_surface->second_shadow_from : 0.f))
         return;
     cmd_list.set_xform_world(Fidentity);
     cmd_list.set_Element(g.s_grid->E[3]);
     set_common(cmd_list);
-    const Preset& p = k_presets[g.preset];
-    cmd_list.set_c("da_sn_grid", p.reach, 0.1f * p.reach, k_grid_min, 0.f);
+    const float reach = g_surface->reach[g.preset];
+    cmd_list.set_c("da_sn_grid", reach, g_surface->reach_fade * reach, g_surface->thinnest, 0.f);
     R_constant* rings = cmd_list.get_c("da_sn_rings");
     R_constant* holes = cmd_list.get_c("da_sn_holes");
     R_constant* tiles = cmd_list.get_c("da_sn_tiles");
@@ -1619,9 +1721,12 @@ void da_snow_apply_layer(CBackend& cmd_list)
     sun.normalize_safe();
     // How strongly the sun shines through: its colour's luminance, nothing while it is down. An overcast
     // weather's dim sun makes no glints.
+    const Shine& shine = *g_light;
     const Fvector& sun_rgb = weather.sun_color;
     const float sun_lum = 0.2126f * sun_rgb.x + 0.7152f * sun_rgb.y + 0.0722f * sun_rgb.z;
-    const float sun_strength = sun.y > 0.02f ? clampr((sun_lum - 0.08f) * 2.5f, 0.f, 1.f) : 0.f;
+    const float sun_strength = sun.y > shine.glint_sun_height ?
+        clampr((sun_lum - shine.glint_sun_from) * shine.glint_sun_gain, 0.f, 1.f) :
+        0.f;
     const float metres_per_px = 2.f * std::tan(deg2rad(Device.fFOV) * 0.5f) / float(std::max(Device.dwRenderHeight, 1u));
     const float covered = std::max(std::max(fr.cover.x, fr.cover.y), std::max(fr.cover.z, fr.cover.w));
 
@@ -1632,16 +1737,17 @@ void da_snow_apply_layer(CBackend& cmd_list)
         cmd_list.set_c("da_sn_sun", sun.x, sun.y, sun.z, sun_strength);
         // dusting from the cover keys only while the depth model has (almost) nothing to draw
         // the glints' strength (r__snow_glint) and reach
-        cmd_list.set_c("da_sn_layer", covered > 0.f ? clampr(1.f - fr.mean_depth / 0.01f, 0.f, 1.f) : 0.f, 0.3f, ps_r__snow_glint, metres_per_px);
-        cmd_list.set_c("da_sn_layer2", clampr(fr.fall.x / 0.005f, 0.f, 1.f), 30.f, 150.f, 0.f);
+        cmd_list.set_c("da_sn_layer", covered > 0.f ? clampr(1.f - fr.mean_depth / shine.dusting_depth, 0.f, 1.f) : 0.f,
+            shine.dusting_above, ps_r__snow_glint, metres_per_px);
+        cmd_list.set_c("da_sn_layer2", clampr(fr.fall.x / shine.fresh_fall, 0.f, 1.f), shine.detail_range, shine.glint_range, 0.f);
         cmd_list.set_c("da_sn_stain", g.stain_xf);
         cmd_list.set_c("da_snow_cover", fr.cover);
         cmd_list.set_c("da_snow_state", fr.state);
         cmd_list.set_c("da_snow_surf", fr.surf);
         cmd_list.set_c("da_snow_dirt", fr.dirt);
         // the keys are DATA's; a frame without them falls back to settled snow
-        const auto albedo = [](const Fvector4& a) {
-            return (a.x + a.y + a.z > 0.05f) ? a : Fvector4{0.84f, 0.85f, 0.87f, 0.f};
+        const auto albedo = [&settled = shine.settled_albedo](const Fvector4& a) {
+            return (a.x + a.y + a.z > 0.05f) ? a : Fvector4{settled.x, settled.y, settled.z, 0.f};
         };
         cmd_list.set_c("da_snow_albedo_open", albedo(fr.albedo_open));
         cmd_list.set_c("da_snow_albedo_road", albedo(fr.albedo_road));
@@ -1663,7 +1769,7 @@ void da_snow_apply_layer(CBackend& cmd_list)
 
 void da_snow_apply_preset(u32 preset)
 {
-    const u32 p = std::min(preset, 4u);
+    const u32 p = std::min(preset, k_presets - 1);
     da_ground_apply_preset(p);
     g.preset_pending = p;
 }
@@ -1725,7 +1831,7 @@ void da_snow_destroy()
 
 void da_snow_stats()
 {
-    const Preset& p = k_presets[g.preset];
+    const Preset p = g_surface->of(g.preset);
     Msg("* [snow] preset %u: layer %s, depth %s, field %s %ux%u @ %.2f m (uploaded %s), cap %.3f m", g.preset,
         g.layer_on ? "on" : "off", g.depth_on ? "on" : "off", g.field ? "yes" : "no", g.dim_x, g.dim_z, g.texel,
         g.uploaded ? "yes" : "no", g.cap);
@@ -1735,7 +1841,7 @@ void da_snow_stats()
         "reach %.0f m)",
         g.stat_stamps_near, g.stat_stamps_far, g.stat_tiles, g.stat_full ? "full" : "dirty", g.stat_level_texels,
         g.stat_grid_tiles, p.rings * (p.grid_n / k_cells) * (p.grid_n / k_cells), p.grid_n, p.grid_s0, p.reach);
-    Msg("* [snow] shells: %u chunks drawn (reach %.0f m)", g.stat_shell_chunks, k_shell_reach[g.preset]);
+    Msg("* [snow] shells: %u chunks drawn (reach %.0f m)", g.stat_shell_chunks, g_surface->roof_reach[g.preset]);
     // (the last frame's near stamps as uploaded: where, how high, how big, of what kind)
     for (u32 i = 0; i < g.stat_stamps_near && i < 16 && size_t(i) * 3 + 1 < g.stamps.size(); ++i)
         Msg("* [snow]   stamp %u: %.2f %.2f y %.2f r %.2f kind %.0f", i, g.stamps[i * 3].x, g.stamps[i * 3].y, g.stamps[i * 3].z,

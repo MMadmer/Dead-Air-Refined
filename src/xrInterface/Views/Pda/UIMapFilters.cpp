@@ -185,13 +185,27 @@ CUICheckButton* CUIMapFilters::GetSelectedFilter() const
     return nullptr;
 }
 
-bool CUIMapFilters::IsFilterEnabled(eSpotsFilter filter) const
+void CUIMapFilters::Tick(const ui::MarksShown& shown)
 {
-    return !m_filters[filter] || m_filters[filter]->GetCheck();
+    const auto tick = [this](const eSpotsFilter filter, const bool is_shown) {
+        if (m_filters[filter])
+            m_filters[filter]->SetCheck(is_shown);
+    };
+    tick(Treasures, shown.treasures);
+    tick(QuestNpcs, shown.quest_people);
+    tick(SecondaryTasks, shown.secondary_tasks);
+    tick(PrimaryObjects, shown.primary_objects);
 }
 
-void CUIMapFilters::SetFilterEnabled(eSpotsFilter filter, bool enable) const
+ui::MarksShown CUIMapFilters::Chosen(ui::MarksShown shown) const
 {
-    if (m_filters[filter])
-        m_filters[filter]->SetCheck(enable);
+    const auto read = [this](const eSpotsFilter filter, bool& is_shown) {
+        if (m_filters[filter])
+            is_shown = m_filters[filter]->GetCheck();
+    };
+    read(Treasures, shown.treasures);
+    read(QuestNpcs, shown.quest_people);
+    read(SecondaryTasks, shown.secondary_tasks);
+    read(PrimaryObjects, shown.primary_objects);
+    return shown;
 }

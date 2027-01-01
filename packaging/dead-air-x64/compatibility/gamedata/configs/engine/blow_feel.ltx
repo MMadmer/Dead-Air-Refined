@@ -1,0 +1,15 @@
+; How a blow is felt besides the wound. [ai_blow] of dead_air_x64_ai.ltx is asked first; this is the answer of a key it does not
+; have. The force of a blow is the greater of its push to hard_push and its wound to hard_wound, 1 at most; the shares are what
+; the hardest one takes, by the part of the body it meets.
+
+[engine_blow_feel]
+hard_push = 100  ; N s, 1..10000
+hard_wound = 0.6 ; of the full health, by what the vest has let through, 0.01..100
+aim_body = 0.8   ; of the hold on the weapon
+step_body = 0.35 ; of the speed
+aim_head = 1     ; of the hold on the weapon
+step_head = 0.35 ; of the speed
+aim_arm = 1      ; of the hold on the weapon
+step_arm = 0.35  ; of the speed
+aim_leg = 0.6    ; of the hold on the weapon
+step_leg = 0.7   ; of the speed

@@ -37,13 +37,33 @@
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
 #include "base/memory_space.h"
-
-static const u32 ENEMY_INERTIA_TIME_TO_SOMEBODY = 3000;
-static const u32 ENEMY_INERTIA_TIME_TO_ACTOR = 0;
-static const u32 ENEMY_INERTIA_TIME_FROM_ACTOR = 6000;
+#include "xrCore/Tuning.h"
 
 namespace
 {
+struct EnemyChoice
+{
+    float unhurt, hit_by_player, hit_by_other, seen, distance, odds;
+    u32 keeps_player, keeps_after_player, keeps_other;
+    u32 quiet, anger;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(unhurt, "unhurt");
+        in(hit_by_player, "hit_by_player");
+        in(hit_by_other, "hit_by_other");
+        in(seen, "seen");
+        in(distance, "distance", EPS_L);
+        in(odds, "odds", EPS_L);
+        in(keeps_player, "keeps_player");
+        in(keeps_after_player, "keeps_after_player");
+        in(keeps_other, "keeps_other");
+        in(quiet, "quiet");
+        in(anger, "anger");
+    }
+};
+const Tuning::Table<EnemyChoice> g_enemy_choice{"engine_enemy_choice"};
+
 // Distance to a candidate as the observer knows it: a stalker measures to its belief, not to the object (W3); an
 // unknown one counts as far away.
 float known_distance(const CCustomMonster& observer, const CAI_Stalker* stalker, const CEntityAlive& object)
@@ -68,8 +88,6 @@ namespace HeldFire
 namespace
 {
 constexpr u16 nobody = u16(-1);
-constexpr u32 quiet_ms = 180'000; // without a hit between two companies: the next one begins another fight
-constexpr u32 anger_ms = 300'000; // after a hit nothing holds the two apart; by then the life has struck their truce off
 
 struct Pair
 {
@@ -155,11 +173,11 @@ void struck(const CEntityAlive& victim, const CEntityAlive& by)
         return;
     const bool ended = truce(a, b), goes_on = stands(s_fights, a, b);
     drop(s_held, a, b);
-    put(s_angry, a, b, anger_ms);
+    put(s_angry, a, b, g_enemy_choice->anger);
     // The life asks of companies alone: what the player does comes to it as deaths and as what was seen.
     if (a == player || b == player || !LifeView::Squad(a) || !LifeView::Squad(b))
         return;
-    put(s_fights, a, b, quiet_ms);
+    put(s_fights, a, b, g_enemy_choice->quiet);
     if (ended || !goes_on)
         LifeFacts::Tell(life::fact::Shot{a, b});
 }
@@ -230,20 +248,20 @@ float CEnemyManager::evaluate(const CEntityAlive* object) const
         return (known_distance_sqr(*m_object, m_stalker, *object));
     }
 
-    float penalty = 10000.f;
+    float penalty = g_enemy_choice->unhurt;
 
     // if we are hit
     if (object == m_object->memory().hit().last_hit_object())
     {
         if (actor)
-            penalty -= 1500.f;
+            penalty -= g_enemy_choice->hit_by_player;
         else
-            penalty -= 500.f;
+            penalty -= g_enemy_choice->hit_by_other;
     }
 
     // if we see object
     if (m_object->memory().visual().visible_now(object))
-        penalty -= 1000.f;
+        penalty -= g_enemy_choice->seen;
 
     ai().ef_storage().non_alife().member_item() = nullptr;
     ai().ef_storage().non_alife().enemy_item() = nullptr;
@@ -256,7 +274,7 @@ float CEnemyManager::evaluate(const CEntityAlive* object) const
     const float victory = !m_stalker || !DaAi::Know::active(*m_stalker) || DaAi::Know::sees_now(*m_stalker, object) ?
         odds.ffGetValue() :
         (odds.ffGetMinResultValue() + odds.ffGetMaxResultValue()) / 2.f;
-    return (penalty + distance / 100.f + victory / 100.f);
+    return (penalty + distance / g_enemy_choice->distance + victory / g_enemy_choice->odds);
 }
 
 bool CEnemyManager::expedient(const CEntityAlive* object) const
@@ -332,12 +350,12 @@ bool CEnemyManager::change_from_wounded(const CEntityAlive* current, const CEnti
 IC bool CEnemyManager::enemy_inertia(const CEntityAlive* previous_enemy) const
 {
     if (smart_cast<CActor const*>(m_selected.get()))
-        return (Device.dwTimeGlobal <= (m_last_enemy_change + ENEMY_INERTIA_TIME_TO_ACTOR));
+        return (Device.dwTimeGlobal <= (m_last_enemy_change + g_enemy_choice->keeps_player));
 
     if (previous_enemy && smart_cast<CActor const*>(previous_enemy))
-        return (Device.dwTimeGlobal <= (m_last_enemy_change + ENEMY_INERTIA_TIME_FROM_ACTOR));
+        return (Device.dwTimeGlobal <= (m_last_enemy_change + g_enemy_choice->keeps_after_player));
 
-    return (Device.dwTimeGlobal <= (m_last_enemy_change + ENEMY_INERTIA_TIME_TO_SOMEBODY));
+    return (Device.dwTimeGlobal <= (m_last_enemy_change + g_enemy_choice->keeps_other));
 }
 
 void CEnemyManager::on_enemy_change(const CEntityAlive* previous_enemy)

@@ -1,5 +1,6 @@
 #pragma once
 #include "item/CustomDetector.h"
+#include "place/detector_ranks.h"
 #include "place/zones_in_reach.h"
 
 class CArtefact;
@@ -11,7 +12,7 @@ class CEliteDetector : public CCustomDetector
     using inherited = CCustomDetector;
 
 public:
-    CEliteDetector() : inherited(3) {}
+    CEliteDetector() : inherited(g_detector_ranks->elite) {}
     void render_item_3d_ui() override;
     bool render_item_3d_ui_query() override;
     virtual LPCSTR ui_xml_tag() const { return "elite"; }

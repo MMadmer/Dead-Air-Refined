@@ -310,10 +310,10 @@ local function go_is_character(go, key)
 end
 
 -- Every character in the registry, one walk for all of them, kept for a few seconds: a
--- condition polled every 250 ms on a character that is not in the world yet must not walk
+-- condition polled all the time on a character that is not in the world yet must not walk
 -- 65k slots each time. spawn.npc drops it, so a character it just made is found at once.
 local character_index = nil
-local CHARACTER_INDEX_MS = 10000
+local CHARACTER_INDEX_MS = system_ini():r_u32("engine_quests", "characters_kept")
 
 function character_forget()
 	character_index = nil
@@ -742,10 +742,13 @@ function place_level(place)
 	return nil
 end
 
+local PLACE_RADIUS = system_ini():r_float("engine_quest_places", "radius")
+local SMART_RADIUS = system_ini():r_float("engine_quest_places", "smart_radius")
+
 function place_radius(place)
 	local r = tonumber(place and place.radius)
 	if (r and r > 0) then return r end
-	return 5
+	return PLACE_RADIUS
 end
 
 -- Is the actor inside the place right now?
@@ -802,7 +805,7 @@ function place_contains_pos(place, ctx, p_pos)
 		if not (smart) then return false end
 		local lvl = level_name_of_gvid(smart.m_game_vertex_id)
 		if (lvl and lvl ~= current_level()) then return false end
-		local r = tonumber(place.radius) or (smart.arrive_dist and tonumber(smart.arrive_dist)) or 25
+		local r = tonumber(place.radius) or (smart.arrive_dist and tonumber(smart.arrive_dist)) or SMART_RADIUS
 		local ok, d = pcall(function() return smart.position:distance_to(a:position()) end)
 		return ok and d and d <= r or false
 	end

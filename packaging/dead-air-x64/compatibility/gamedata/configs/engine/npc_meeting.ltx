@@ -1,0 +1,16 @@
+; How a person meets the player who is no enemy of his, beside what [ai_social...] of dead_air_x64_ai.ltx says. In
+; milliseconds, but for the last ones.
+
+[engine_npc_meeting]
+alarm = 1500                  ; word of a neighbour's alarm holds
+company_known = 4000          ; a step behind the back is remembered
+fresh_shot = 1000             ; a shot at him presses
+look = 1000, 1500             ; he looks at the player, a roll
+look_gap = 4000, 8000         ; and then does not, a roll
+shoulder = 1200               ; he looks over his shoulder at who follows him
+shoulder_gap = 2500, 5000     ; and then does not, a roll
+leave_after = 1000, 3000      ; he goes away from a quarrel of others, by his own character
+touching = 1.5                ; metres: company so near needs no eyes or ears
+remembered_pace = 2           ; times quicker he is tired of the company of a player whose manner he remembers
+full_company = 3              ; mates of his squad near by: more of them make him no bolder
+lone_band = 3                 ; the rank, 1 to 4, from which a man alone may be bold

@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Hud/UIHudAim.h"
 
+#include "xrCore/Tuning.h"
 #include "xrEngine/Accessibility.h"
 #include "xrEngine/CustomHUD.h"
 #include "xrInterface/Views/Hud/UIHudLook.h"
@@ -12,7 +13,22 @@
 
 namespace
 {
-constexpr float aim_opacity = 0.75f;
+struct AimLook
+{
+    float opacity, ring_opacity, shade_reach, shade, name_comes;
+    std::array<shared_str, size_t(ui::HudRelation::Enemy) + 1> colors;
+    void Read(const Tuning::Section& in)
+    {
+        in(opacity, "opacity");
+        in(ring_opacity, "ring_opacity");
+        in(shade_reach, "shade_reach");
+        in(shade, "shade", 0.f, 1.f);
+        in(name_comes, "name_comes", 0.01f);
+        in(colors, "colors");
+    }
+};
+const Tuning::Table<AimLook> g_aim_look{"engine_hud_look_aim"};
+
 constexpr Fvector2 aim_middle{UI_BASE_WIDTH * 0.5f, UI_BASE_HEIGHT * 0.5f};
 
 // So many pixels of the screen in units of its height.
@@ -32,9 +48,9 @@ void draw_aim_box(const Frect& box, float radius, u32 color, u32 line = 0, float
     mark.radius = radius;
     if (color >> 24)
     {
-        constexpr float reach = 1.5f;
+        const float reach = g_aim_look->shade_reach;
         SUIShapeStyle shade;
-        shade.fill = color_rgba(0, 0, 0, u32(color_get_A(color) * 0.6f));
+        shade.fill = color_rgba(0, 0, 0, u32(color_get_A(color) * g_aim_look->shade));
         shade.radius = radius + reach;
         shade.soft = reach;
         UIShape::Draw(place({{box.lt.x - reach, box.lt.y - reach}, {box.rb.x + reach, box.rb.y + reach}}), shade);
@@ -63,8 +79,7 @@ CUIHudAim::CUIHudAim() : CUIWindow("CUIHudAim")
 
 void CUIHudAim::ShowAim(const ui::HudAim& aim)
 {
-    static constexpr pcstr colors[] = {"text", "good", "warn", "bad"};
-    Change(m_color, ui::hud_look::Color(colors[size_t(aim.relation)]));
+    Change(m_color, ui::hud_look::Color(g_aim_look->colors[size_t(aim.relation)].c_str()));
 
     if (aim.name.size() && xr_strcmp(aim.name, m_name->GetText()))
         m_named = Device.fTimeGlobal;
@@ -86,8 +101,7 @@ void CUIHudAim::Update()
 {
     m_binder.Show(ui::hud());
 
-    constexpr float name_comes = 0.4f; // seconds
-    const float name = clampr((Device.fTimeGlobal - m_named) / name_comes, 0.f, 1.f);
+    const float name = clampr((Device.fTimeGlobal - m_named) / g_aim_look->name_comes, 0.f, 1.f);
     // Under the distance while both are seen.
     m_name->SetMotion({0.f, m_distance->IsShown() ? m_distance->GetHeight() : 0.f},
         color_rgba(255, 255, 255, u32(iFloor(name * 255.f))));
@@ -105,14 +119,14 @@ void CUIHudAim::Update()
     Change(m_dot, !!psHUD_Flags.test(HUD_CROSSHAIR_DOT));
     Change(m_ring, !!psHUD_Flags.test(HUD_CROSSHAIR_DYNAMIC));
     Change(m_middle, g_accessibility.middle_dot && ui::hud().alive);
-    Change(m_whole, !!psHUD_Flags.is(HUD_CROSSHAIR | HUD_CROSSHAIR_RT | HUD_CROSSHAIR_RT2));
+    Change(m_whole, psHUD_Flags.is(HUD_CROSSHAIR | HUD_CROSSHAIR_RT2) && !ui::hud().crosshair_hidden());
     CUIWindow::Update();
 }
 
 void CUIHudAim::DrawStrokes(float from, float length) const
 {
     const float half = std::max(1.f, aim_units(1.f)) * 0.5f;
-    const u32 color = ui::hud_look::Faded(m_color, aim_opacity);
+    const u32 color = ui::hud_look::Faded(m_color, g_aim_look->opacity);
     const float to = from + length;
     draw_aim_box({{-to, -half}, {-from, half}}, 0.f, color);
     draw_aim_box({{from, -half}, {to, half}}, 0.f, color);
@@ -123,11 +137,11 @@ void CUIHudAim::DrawStrokes(float from, float length) const
 void CUIHudAim::DrawDot(float ring) const
 {
     const float dot = std::max(aim_units(1.f), 1.f);
-    draw_aim_box({{-dot, -dot}, {dot, dot}}, dot, ui::hud_look::Faded(m_color, aim_opacity));
+    draw_aim_box({{-dot, -dot}, {dot, dot}}, dot, ui::hud_look::Faded(m_color, g_aim_look->opacity));
     // Where the strokes would begin. With a crosshair that does not move the ring tells nothing.
     if (m_ring && ring > dot)
     {
-        draw_aim_box({{-ring, -ring}, {ring, ring}}, ring, 0, ui::hud_look::Faded(m_color, aim_opacity * 0.4f),
+        draw_aim_box({{-ring, -ring}, {ring, ring}}, ring, 0, ui::hud_look::Faded(m_color, g_aim_look->opacity * g_aim_look->ring_opacity),
             std::max(1.f, aim_units(1.f)));
     }
 }

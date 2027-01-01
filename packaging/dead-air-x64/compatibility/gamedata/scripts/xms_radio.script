@@ -33,8 +33,8 @@
 -- Contract: docs/dead-air/RADIO.md.
 
 local THEMES_FILE = "plugins\\xr_sound.ltx"
-local COMMON_THEME = "common_radio"
-local RADIO_3D_PATH = "music\\radio\\"
+local COMMON_THEME = system_ini():r_string("engine_radio", "common_theme")
+local RADIO_3D_PATH = system_ini():r_string("engine_radio", "tracks_3d")
 local CONFIG_SECTION, CONFIG_KEY = "mm_options", "radio_station"
 local DATA_SECTION, DATA_KEY = "xms_radio", "playlist"
 local BLOB_ID = "xms.radio"

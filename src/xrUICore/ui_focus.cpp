@@ -24,6 +24,22 @@ limitations under the License.
 
 namespace
 {
+struct FocusCosts
+{
+    float row, touch, aside_cost, off_cost, overlap, list_reach;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(row, "row");
+        in(touch, "touch");
+        in(aside_cost, "aside_cost");
+        in(off_cost, "off_cost");
+        in(overlap, "overlap");
+        in(list_reach, "list_reach");
+    }
+};
+const Tuning::Table<FocusCosts> g_focus{"engine_window_focus"};
+
 constexpr cpcstr short_direction(FocusDirection direction)
 {
     switch (direction)
@@ -283,7 +299,7 @@ void CUIFocusSystem::Stand(const CUIWindow* window)
 
 CUIWindow* CUIFocusSystem::First(const CUIWindow* within) const
 {
-    constexpr float row = 8.f;
+    const float row = g_focus->row;
     const CUIWindow* first{};
     Fvector2 at{};
     for (const CUIWindow* window : m_valuable)
@@ -316,12 +332,12 @@ CUIWindow* CUIFocusSystem::Nearest(const Fvector2& from, const CUIWindow* within
 }
 
 // The first is what lies ahead, the second, for want of one, is anything on that side. Things are measured from edge to
-// edge, so a wide or a high one is not passed over; what the straight way crosses is not aside, and to a side counts three
-// times. In a list a step up or down goes to the nearest row, a step across stays in the row.
+// edge, so a wide or a high one is not passed over; what the straight way crosses is not aside, and to a side counts
+// more. In a list a step up or down goes to the nearest row, a step across stays in the row.
 std::pair<CUIWindow*, CUIWindow*> CUIFocusSystem::FindClosestIn(const CUIWindow* within, const Fvector2& from,
     FocusDirection direction) const
 {
-    constexpr float touch = 2.f; // so little of a common side is none
+    const FocusCosts& costs = *g_focus;
     const Fvector2 way = unit_vector(direction);
     const bool level = fis_zero(way.y), upright = fis_zero(way.x);
 
@@ -381,34 +397,34 @@ std::pair<CUIWindow*, CUIWindow*> CUIFocusSystem::FindClosestIn(const CUIWindow*
         const float off = _abs(delta.x * way.y - delta.y * way.x);
         if (!level && !upright)
         {
-            (off <= along ? ahead : aside).Take(window, along + off * 3.f);
+            (off <= along ? ahead : aside).Take(window, along + off * costs.aside_cost);
             continue;
         }
 
         const auto [near_edge, far_edge] = edges(rect);
         const auto [own_near, own_far] = edges(here);
         const float gap = near_edge - own_far, reach = _min(far_edge - near_edge, own ? own_far - own_near : type_max<float>);
-        const bool beyond = gap > reach * -0.25f;
+        const bool beyond = gap > reach * -costs.overlap;
         const auto [first, last] = sides(rect);
         const auto [own_first, own_last] = sides(here);
         const float between = _max(first - own_last, own_first - last);
-        const float across = between < (own ? -touch : EPS) ? 0.f : _max(between, 0.f) + touch;
+        const float across = between < (own ? -costs.touch : EPS) ? 0.f : _max(between, 0.f) + costs.touch;
 
         if (list && beyond && lies_in(window, list))
         {
             if (upright)
-                rows.push_back({ window, gap, across + off * 0.1f, reach });
+                rows.push_back({ window, gap, across + off * costs.off_cost, reach });
             else if (!across)
-                in_row.Take(window, gap + off * 0.1f);
+                in_row.Take(window, gap + off * costs.off_cost);
             continue;
         }
-        (beyond && across <= along ? ahead : aside).Take(window, _max(gap, 0.f) + across * 3.f + off * 0.1f);
+        (beyond && across <= along ? ahead : aside).Take(window, _max(gap, 0.f) + across * costs.aside_cost + off * costs.off_cost);
     }
 
     if (!rows.empty())
     {
         const Row& nearest = *std::ranges::min_element(rows, {}, &Row::gap);
-        const float far_gap = nearest.gap + nearest.reach * 0.3f;
+        const float far_gap = nearest.gap + nearest.reach * costs.list_reach;
         for (const Row& row : rows)
             if (row.gap <= far_gap)
                 in_row.Take(row.window, row.across);

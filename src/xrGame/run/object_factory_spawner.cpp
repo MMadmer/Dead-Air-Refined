@@ -23,6 +23,30 @@
 #include "alife/xrServer_Objects_ALife.h"
 #include "base/xrServer_Space.h"
 
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\spawner.ltx
+struct SpawnerWindow
+{
+    float anomaly_radius, amount_step, amount_rounding, names_part;
+    int amount_most;
+    Fvector2 values_window;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(anomaly_radius, "anomaly_radius");
+        in(amount_most, "amount_most", 1);
+        in(amount_step, "amount_step");
+        in(amount_rounding, "amount_rounding");
+        in(names_part, "names_part", 1.f);
+        in(values_window, "values_window");
+    }
+};
+const Tuning::Table<SpawnerWindow> g_spawner{"engine_spawner"};
+} // namespace
+
 extern CSE_Abstract* CALifeSimulator__spawn_item2(CALifeSimulator* self,
     pcstr section, const Fvector& position, u32 level_vertex_id,
     GameGraph::_GRAPH_ID game_vertex_id, ALife::_OBJECT_ID id_parent);
@@ -233,7 +257,7 @@ void CObjectFactory::on_tool_frame()
     ImGui::EndChild();
     ImGui::SameLine();
 
-    window_size.x = std::max(window_size.x, ImGui::GetContentRegionAvail().x / 3.0f);
+    window_size.x = std::max(window_size.x, ImGui::GetContentRegionAvail().x / g_spawner->names_part);
 
     const auto& sections = m_spawner_sections[u8(spawn_category)];
 
@@ -303,7 +327,7 @@ void CObjectFactory::on_tool_frame()
                 spawn_section = section->Name.c_str();
             ImGui::PopID();
 
-            ImGui::SetNextWindowSizeConstraints({}, { 600.f, 738.f });
+            ImGui::SetNextWindowSizeConstraints({}, { g_spawner->values_window.x, g_spawner->values_window.y });
             if (ImGui::BeginPopupContextItem())
             {
                 ImGui::Text("[%s]", section->Name.c_str());
@@ -311,7 +335,7 @@ void CObjectFactory::on_tool_frame()
                 ImGui::EndPopup();
             }
 
-            ImGui::SetNextWindowSizeConstraints({}, { 600.f, 738.f });
+            ImGui::SetNextWindowSizeConstraints({}, { g_spawner->values_window.x, g_spawner->values_window.y });
             if (ImGui::BeginItemTooltip())
             {
                 ImGui::Text("[%s]", section->Name.c_str());
@@ -350,10 +374,12 @@ void CObjectFactory::on_tool_frame()
         {
             ImGui::Text("Spawn");
 
-            ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 12.f);
+            ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, g_spawner->amount_rounding);
 
-            ImGui::SetNextItemWidth(ImGui::CalcTextSize("100").x); // shrink to minimal
-            ImGui::DragInt("", &spawn_amount, 0.5f, 1, 100);
+            string16 widest;
+            xr_sprintf(widest, "%d", g_spawner->amount_most);
+            ImGui::SetNextItemWidth(ImGui::CalcTextSize(widest).x); // shrink to minimal
+            ImGui::DragInt("", &spawn_amount, g_spawner->amount_step, 1, g_spawner->amount_most);
 
             ImGui::PopStyleVar();
 
@@ -390,17 +416,18 @@ void CObjectFactory::on_tool_frame()
             ImGui::PushStyleColor(ImGuiCol_Button, 0);
 
             const auto tex = InventoryUtilities::GetEquipmentIconsShader()->GetImGuiTextureId();
+            const Fvector2& cell = ui::icons::g_sheets->cell;
 
             for (const CInifile::Sect* section : sections)
             {
-                const float w = pSettings->read_if_exists<float>(section->Name, "inv_grid_width", 0) * INV_GRID_WIDTH;
-                const float h = pSettings->read_if_exists<float>(section->Name, "inv_grid_height", 0) * INV_GRID_HEIGHT;
+                const float w = pSettings->read_if_exists<float>(section->Name, "inv_grid_width", 0) * cell.x;
+                const float h = pSettings->read_if_exists<float>(section->Name, "inv_grid_height", 0) * cell.y;
 
                 if (fis_zero(w) || fis_zero(h))
                     continue;
 
-                const float x = pSettings->r_float(section->Name, "inv_grid_x") * INV_GRID_WIDTH;
-                const float y = pSettings->r_float(section->Name, "inv_grid_y") * INV_GRID_HEIGHT;
+                const float x = pSettings->r_float(section->Name, "inv_grid_x") * cell.x;
+                const float y = pSettings->r_float(section->Name, "inv_grid_y") * cell.y;
 
                 const bool spawn = ImGui::ImageButton(section->Name.c_str(), tex.texture, { w , h },
                     { x / tex.size.x, y / tex.size.y }, { (x + w) / tex.size.x, (y + h) / tex.size.y });
@@ -553,7 +580,7 @@ void CObjectFactory::on_tool_frame()
                     CShapeData::shape_def shape
                     {
                         .type = CShapeData::cfSphere,
-                        .data = { Fsphere{ .P = {}, .R = 3.0f } },
+                        .data = { Fsphere{ .P = {}, .R = g_spawner->anomaly_radius } },
                     };
                     anomaly->assign_shapes(&shape, 1);
                 }
@@ -573,7 +600,7 @@ void CObjectFactory::on_tool_frame()
                     CShapeData::shape_def shape
                     {
                         .type = CShapeData::cfSphere,
-                        .data = { Fsphere{ .P = {}, .R = 3.0f } },
+                        .data = { Fsphere{ .P = {}, .R = g_spawner->anomaly_radius } },
                     };
                     anomaly->assign_shapes(&shape, 1);
                 }

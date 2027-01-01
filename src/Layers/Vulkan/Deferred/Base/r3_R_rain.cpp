@@ -1,5 +1,6 @@
 #include "stdafx.h"
 
+#include "xrCore/Tuning.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "Layers/Vulkan/Render/da_rain_sheet.h"
@@ -10,15 +11,25 @@ namespace xray::render
 {
 namespace
 {
-// How far the camera walks before the square is laid round it again, metres: the static geometry of the square is drawn
-// anew then and at no other time.
-constexpr float kRainGuard = 8.f;
-// Between two frames that redraw what moves in the map, milliseconds.
-constexpr u32 kRainRefresh = 66;
-// How long the maps outlast the last of the rain, milliseconds: a shower that stops and starts makes them once.
-constexpr u32 kRainMapsHeld = 60000;
-// The least wetness of the ground that shows, as rain_patch_normal.ps has it.
-constexpr float kRainLeast = 0.004f;
+// configs\engine\rain_shelter.ltx
+struct RainShelter
+{
+    // How far the camera walks before the square is laid round it again: the static geometry of the square is drawn anew
+    // then and at no other time.
+    float walk, climb;
+    u32 refresh, held;
+    float least_wet; // as rain_patch_normal.ps has it
+
+    void Read(const Tuning::Section& in)
+    {
+        in(walk, "walk", 0.f);
+        in(climb, "climb", 0.f);
+        in(refresh, "refresh");
+        in(held, "held");
+        in(least_wet, "least_wet");
+    }
+};
+const Tuning::Table<RainShelter> g_rain_shelter{"engine_rain_shelter"};
 
 // Straight down on the square: x stays, z is the map's up, the depth grows with the way down.
 Fmatrix rain_view(const Fvector& middle, float half)
@@ -29,10 +40,10 @@ Fmatrix rain_view(const Fvector& middle, float half)
     m.j.y = 0.f;
     m.k.y = 1.f / half;
     m.k.z = 0.f;
-    m.j.z = -1.f / render_rain::depth;
+    m.j.z = -1.f / g_sky_map_rain->depth;
     m.c.x = -middle.x / half;
     m.c.y = -middle.z / half;
-    m.c.z = (middle.y + render_rain::above) / render_rain::depth;
+    m.c.z = (middle.y + g_sky_map_rain->above) / g_sky_map_rain->depth;
     return m;
 }
 } // namespace
@@ -58,7 +69,7 @@ void render_rain::hold_maps(bool wanted)
     }
     else
     {
-        if (!T.rt_smap_rain || Device.dwTimeContinual - wanted_at < kRainMapsHeld)
+        if (!T.rt_smap_rain || Device.dwTimeContinual - wanted_at < g_rain_shelter->held)
             return;
         T.rt_smap_rain.destroy();
         T.rt_smap_rain_static.destroy();
@@ -73,7 +84,7 @@ void render_rain::init()
     const bool was_wet = wet;
     const auto near_is_wet = [] {
         const env::GroundWet most = env::frame().wet.MostWithin(Device.vCameraPosition, ps_r3_dyn_wet_surf_far);
-        return std::max({most.film, most.soak, most.pool}) >= kRainLeast;
+        return std::max({most.film, most.soak, most.pool}) >= g_rain_shelter->least_wet;
     };
     wet = ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF) && env::frame().wet.look >= EPS_L && near_is_wet();
     o.active = false;
@@ -85,13 +96,15 @@ void render_rain::init()
     // The square holds the radius the wet look fades over and the drops with the ways they came down, wherever the
     // camera stands inside its guard.
     const Fvector& eye = Device.vCameraPosition;
-    const float half = std::max(ps_r3_dyn_wet_surf_far, da_rain_sheet_reach()) + kRainGuard;
+    const float walk = g_rain_shelter->walk;
+    const float half = std::max(ps_r3_dyn_wet_surf_far, da_rain_sheet_reach()) + walk;
     const float texel = 2.f * half / float(RImplementation.o.rain_smapsize);
-    const bool inside = square.laid && fsimilar(square.half, half) && _abs(eye.x - square.middle.x) <= kRainGuard &&
-        _abs(eye.z - square.middle.z) <= kRainGuard && _abs(eye.y - square.middle.y) <= above * 0.5f;
+    const bool inside = square.laid && fsimilar(square.half, half) && _abs(eye.x - square.middle.x) <= walk &&
+        _abs(eye.z - square.middle.z) <= walk &&
+        _abs(eye.y - square.middle.y) <= g_sky_map_rain->above * g_rain_shelter->climb;
     // (While the ground only dries, what has kept it dry is what stood there when the rain ended.)
     const bool falls = env::frame().weather.rain_density >= EPS_L || da_rain_sheet_falls();
-    if (inside && (was_wet || !wet) && (!falls || Device.dwTimeContinual - drawn_at < kRainRefresh))
+    if (inside && (was_wet || !wet) && (!falls || Device.dwTimeContinual - drawn_at < g_rain_shelter->refresh))
         return;
 
     o.active = true;
@@ -126,7 +139,7 @@ void render_rain::calculate()
     dsgraph.o.sector_id = RImplementation.get_largest_sector();
     dsgraph.o.xform = RainLight.X.D[0].combine;
     dsgraph.o.view_frustum.CreateFromMatrix(RainLight.X.D[0].combine, FRUSTUM_P_LRTB);
-    dsgraph.o.view_pos.set(square.middle.x, square.middle.y + above, square.middle.z);
+    dsgraph.o.view_pos.set(square.middle.x, square.middle.y + g_sky_map_rain->above, square.middle.z);
     dsgraph.o.mt_calculate = o.mt_calc_enabled;
     dsgraph.o.rain_map = true;
     // The fill walks the level and notes its trees; the frames between take those and what moves.

@@ -5,6 +5,8 @@
 // The life gets it as numbers before a step and weighs them with the rest (xrLife/Choice.cpp); no script is asked then.
 #pragma once
 
+#include "xrCore/Tuning.h"
+#include "xrLife/Amounts.h"
 #include "xrLife/Map.h"
 #include "xrLife/Rules.h"
 #include "xrLife/State.h"
@@ -22,13 +24,29 @@ struct Wish
     double ends = 0.;        // seconds of the calendar of the game
 };
 
-constexpr double lightest = double(life::Wish::least) / life::whole, heaviest = double(life::Wish::most) / life::whole;
-constexpr double longest = 30. * life::day;
-constexpr size_t of_one = 16, of_all = 64; // wishes of an owner, and together
+inline double lightest() { return double(life::g_bounds->wish.x) / life::whole; }
+inline double heaviest() { return double(life::g_bounds->wish.y) / life::whole; }
+
+// configs\engine\life_scripts.ltx
+struct Bounds
+{
+    u32 longest;        // days of the game
+    u32 of_one, of_all; // wishes of an owner, and together
+
+    void Read(const Tuning::Section& in)
+    {
+        in(longest, "longest", 0, life::never / 2 / life::day);
+        in(of_one, "of_one");
+        in(of_all, "of_all");
+    }
+};
+inline const Tuning::Table<Bounds> g_bounds{"engine_life_wishes"};
+
+inline double longest() { return double(g_bounds->longest) * life::day; } // seconds
 
 // Takes a wish in place of one of the same owner for the same. Its weight is brought within the bounds, its end within
-// the longest time. Says why it is not taken; null when it is.
-[[nodiscard]] pcstr Enter(xr_vector<Wish>& all, Wish wish, double now);
+// the longest time. Says why it is not taken; nothing when it is.
+[[nodiscard]] xr_string Enter(xr_vector<Wish>& all, Wish wish, double now);
 // Whether the owner had any.
 bool Withdraw(xr_vector<Wish>& all, const xr_string& owner);
 // For the life. A name its data do not have makes a wish mean nobody.

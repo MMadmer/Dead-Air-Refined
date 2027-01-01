@@ -2,7 +2,7 @@
 -- fit, nodes off the screen, controls over one another.
 --
 --   tools\qa\stand\Invoke-Stand.ps1 -Name interface -Scenario interface -Save <any> -WindowShots -Seconds 240
---       -Globals 'qa_part = "items"'         (hud, scratch, effects, items, cards, talk, workshop, pda, services, first, menu, options, colors, walk, monkey;
+--       -Globals 'qa_part = "items"'         (hud, scratch, effects, items, cards, story, talk, workshop, pda, services, first, menu, options, colors, walk, monkey;
 --       several by a space; all without it but menu, walk and monkey)
 --
 -- qa_pad = "xbox" plays the same with a gamepad in the hands: the frame of the choice, the hints of its buttons.
@@ -276,6 +276,33 @@ if part("cards") then
 			cmd("dar_ui_click left")
 		end)
 		shot(name, 1500)
+	end
+	hide()
+end
+
+-- What is told of a weapon stays on its card whatever key is pressed over it. The keys the window asks the keyboard about are
+-- real ones: at "[qa] press <key>" send it by tools\qa\Send-HiddenDesktopKey.ps1.
+if part("story") then
+	local weapon
+	step(0, function()
+		local item = db.actor:item_in_slot(2) or db.actor:item_in_slot(3)
+		weapon = item and item:section()
+		cmd("dar_ui_open inventory")
+	end)
+	local function over(name)
+		step(400, function() if weapon then cmd("dar_ui_cursor_item " .. weapon) end end)
+		shot(name, 1600)
+	end
+	over("story_first")
+	for _, key in ipairs({ "alt", "ctrl" }) do
+		step(300, function() printf("[qa] press %s", key) cmd("flush") end)
+		shot("story_at_" .. key, 3500)
+		step(300, function() cmd("dar_ui_cursor 10 10") end)
+		over("story_after_" .. key)
+		step(300, function() cmd("dar_ui_hold " .. key) end)
+		shot("story_held_" .. key, 1200)
+		step(300, function() cmd("dar_ui_hold none") end)
+		shot("story_let_go_" .. key, 1200)
 	end
 	hide()
 end

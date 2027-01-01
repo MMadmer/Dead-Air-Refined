@@ -34,6 +34,7 @@ using da_snow_gpu::Rect;
 using da_snow_gpu::Texture;
 using env::ground::Print;
 namespace trails = da_snow_gpu::trails;
+using trails::k_pool;
 using trails::k_tile;
 using trails::Map;
 
@@ -41,22 +42,30 @@ constexpr pcstr k_name = "$user$da_prints";
 constexpr pcstr k_name_l0 = "$user$da_prints_l0";
 constexpr pcstr k_name_l1 = "$user$da_prints_l1";
 
-constexpr int k_pool = 8;                      // L0 texels to a texel of L1
-constexpr float k_fine_texel = 48.f / 2048.f;  // m
-constexpr float k_coarse_texel = k_fine_texel * float(k_pool);
-constexpr float k_tile_side = k_fine_texel * float(k_tile);
-constexpr float k_far_radius = 0.75f * k_coarse_texel; // what is narrower is spread to this in L1, and as much shallower
-constexpr float k_margin = 0.12f;              // m round a print that its rim and its slopes reach
-constexpr size_t k_steps_most = 32;            // tiles a frame
-constexpr u32 k_idle_ms = 60000;               // the maps go this long after the last print closed
-
-// The sizes are those of the snow's maps (da_snow.cpp), and how far the prints shift the ground's texture, metres.
-struct Preset
+// configs\engine\tracks.ltx
+struct Drawn
 {
-    u32 l0, l1;
-    float parallax;
+    float texel, reach_radii, reach_more, fade;
+    u32 steps_a_frame, kept;
+    std::array<float, trails::k_presets> parallax;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(texel, "texel", 0.005f, 0.05f);
+        in(reach_radii, "reach_radii");
+        in(reach_more, "reach_more");
+        in(fade, "fade", 0.001f, 1.f);
+        in(steps_a_frame, "steps_a_frame", 1, 4096);
+        in(kept, "kept");
+        in(parallax, "parallax");
+    }
+
+    [[nodiscard]] float coarse_texel() const { return texel * float(k_pool); }
+    [[nodiscard]] float tile_side() const { return texel * float(k_tile); }
+    // (What is narrower is spread to this in L1, and as much shallower.)
+    [[nodiscard]] float far_radius() const { return trails::g_maps->far_least_radius * coarse_texel(); }
 };
-constexpr Preset k_presets[5]{{1024, 512, 0.f}, {1024, 512, 0.f}, {1536, 1024, 6.f}, {2048, 1024, 10.f}, {2048, 1024, 14.f}};
+const Tuning::Table<Drawn> g_drawn{"engine_tracks_ground_maps"};
 
 // What da_prints_ooze.cs reads of a tile.
 struct Closing
@@ -87,7 +96,7 @@ struct State
     xr_vector<u32> tiles, changed;
 
     Fvector4 xf{0.f, 0.f, 0.f, 0.f}, look{k_cap, k_slope_cap, 0.f, 0.f};
-    u32 preset{4}, preset_wanted{4};
+    u32 preset{trails::k_presets - 1}, preset_wanted{trails::k_presets - 1};
     u32 publish_frame{u32(-1)};
     u32 used_ms{};
     bool live{}, on{};
@@ -139,13 +148,13 @@ void release_maps()
 
 bool create_maps()
 {
-    const Preset& preset = k_presets[g.preset];
+    const u32 l0 = trails::g_maps->near_map[g.preset], l1 = trails::g_maps->far_map[g.preset];
     g.live = true;
-    if (g.l0.tex.create(k_name_l0, preset.l0, preset.l0, gvk::FORMAT_R32_UINT, true) &&
-        g.l1.tex.create(k_name_l1, preset.l1, preset.l1, gvk::FORMAT_R32_UINT, true) &&
-        g.product.create(k_name, preset.l0, preset.l0, gvk::FORMAT_R8G8B8A8_SNORM, true))
+    if (g.l0.tex.create(k_name_l0, l0, l0, gvk::FORMAT_R32_UINT, true) &&
+        g.l1.tex.create(k_name_l1, l1, l1, gvk::FORMAT_R32_UINT, true) &&
+        g.product.create(k_name, l0, l0, gvk::FORMAT_R8G8B8A8_SNORM, true))
         return true;
-    Msg("! [prints] the maps (%u / %u) could not be created", preset.l0, preset.l1);
+    Msg("! [prints] the maps (%u / %u) could not be created", l0, l1);
     release_maps();
     return false;
 }
@@ -167,6 +176,8 @@ void gather(float thaw)
     g.far_prints.clear();
     g.near_marks.clear();
     g.far_marks.clear();
+    const Drawn& drawn = *g_drawn;
+    const float tile_side = drawn.tile_side();
     const auto meets = [](const Map& map, const Fvector2& lo, const Fvector2& hi) {
         const float x = float(map.next_x) * map.texel, z = float(map.next_z) * map.texel, side = float(map.n) * map.texel;
         return hi.x >= x && hi.y >= z && lo.x < x + side && lo.y < z + side;
@@ -175,10 +186,10 @@ void gather(float thaw)
     {
         const float soak = da_rain_in_ground({print.from.x, 0.f, print.from.y}).soak;
         const float depth = std::min(print.depth(soak, thaw), k_cap);
-        if (depth < k_seen || print.radius <= 0.f)
+        if (depth < g_ground->seen_depth || print.radius <= 0.f)
             continue;
         const auto bounds = [&](float radius, Fvector2& lo, Fvector2& hi) {
-            const float reach = 1.5f * radius + k_margin;
+            const float reach = drawn.reach_radii * radius + drawn.reach_more;
             lo.set(std::min(print.from.x, print.to.x) - reach, std::min(print.from.y, print.to.y) - reach);
             hi.set(std::max(print.from.x, print.to.x) + reach, std::max(print.from.y, print.to.y) + reach);
         };
@@ -188,7 +199,7 @@ void gather(float thaw)
         const Map& map = is_near ? g.l0 : g.l1;
         if (!is_near)
         {
-            bounds(std::max(print.radius, k_far_radius), lo, hi);
+            bounds(std::max(print.radius, drawn.far_radius()), lo, hi);
             if (!meets(g.l1, lo, hi))
                 continue;
         }
@@ -198,9 +209,9 @@ void gather(float thaw)
 
         xr_vector<State::Mark>& marks = is_near ? g.near_marks : g.far_marks;
         const int side = is_near ? k_tile : k_tile / k_pool;
-        for (int z = int(std::floor(lo.y / k_tile_side)); z <= int(std::floor(hi.y / k_tile_side)); ++z)
+        for (int z = int(std::floor(lo.y / tile_side)); z <= int(std::floor(hi.y / tile_side)); ++z)
         {
-            for (int x = int(std::floor(lo.x / k_tile_side)); x <= int(std::floor(hi.x / k_tile_side)); ++x)
+            for (int x = int(std::floor(lo.x / tile_side)); x <= int(std::floor(hi.x / tile_side)); ++x)
             {
                 const u32 tile = trails::pack_tile(x, z);
                 if (window_holds(map.next_x, map.next_z, map.n, side, tile))
@@ -222,11 +233,11 @@ void publish()
         g.preset = g.preset_wanted;
         release_maps();
     }
-    const Preset& preset = k_presets[g.preset];
-    g.l0.n = preset.l0;
-    g.l0.texel = k_fine_texel;
-    g.l1.n = preset.l1;
-    g.l1.texel = k_coarse_texel;
+    const Drawn& drawn = *g_drawn;
+    g.l0.n = trails::g_maps->near_map[g.preset];
+    g.l0.texel = drawn.texel;
+    g.l1.n = trails::g_maps->far_map[g.preset];
+    g.l1.texel = drawn.coarse_texel();
     trails::place_window(g.l0, k_tile);
     trails::place_window(g.l1, k_tile / k_pool);
 
@@ -237,7 +248,7 @@ void publish()
     if (g.land.empty() && g.near_prints.empty() && g.far_prints.empty())
     {
         switch_off();
-        if (g.live && Device.dwTimeGlobal - g.used_ms > k_idle_ms)
+        if (g.live && Device.dwTimeGlobal - g.used_ms > drawn.kept)
             release_maps();
         return;
     }
@@ -250,9 +261,9 @@ void publish()
     g.used_ms = Device.dwTimeGlobal;
 
     // (The window moves by whole tiles: at its far sides it may end a tile nearer to the camera.)
-    const float side = float(g.l0.n) * k_fine_texel;
-    const float reach = 0.5f * side - k_tile_side - 0.1f;
-    g.xf.set(1.f / side, reach, 1.f / (0.2f * reach), preset.parallax);
+    const float side = float(g.l0.n) * drawn.texel;
+    const float reach = 0.5f * side - drawn.tile_side() - 0.1f;
+    g.xf.set(1.f / side, reach, 1.f / (drawn.fade * reach), drawn.parallax[g.preset]);
     g.look.set(k_cap, k_slope_cap, water_level(rain.standing), water_share(rain.standing, rain.soak));
 }
 
@@ -307,7 +318,7 @@ void close_over(CBackend& cmd)
     for (const State::Mark& mark : g.near_marks)
         settle(mark.tile);
     const auto is_near = [](u32 tile) { return window_holds(g.l0.org_x, g.l0.org_z, g.l0.n, k_tile, tile); };
-    g.land.step(is_near, k_steps_most, g.dues);
+    g.land.step(is_near, g_drawn->steps_a_frame, g.dues);
 
     g.closings.clear();
     for (const Land::Due& due : g.dues)
@@ -345,7 +356,7 @@ void press(CBackend& cmd)
             });
     };
     stamp(g.l0, g.near_prints, 0.f);
-    stamp(g.l1, g.far_prints, k_far_radius);
+    stamp(g.l1, g.far_prints, g_drawn->far_radius());
     for (const State::Mark& mark : g.near_marks)
     {
         g.land.press(mark.tile, mark.depth);
@@ -437,7 +448,7 @@ void da_prints_frame_publish() { prints::publish(); }
 
 void da_prints_frame_prepare(CBackend& cmd_list) { prints::prepare(cmd_list); }
 
-void da_prints_apply_preset(u32 preset) { prints::g.preset_wanted = std::min(preset, 4u); }
+void da_prints_apply_preset(u32 preset) { prints::g.preset_wanted = std::min(preset, da_snow_gpu::trails::k_presets - 1); }
 
 void da_prints_destroy() { prints::destroy(); }
 

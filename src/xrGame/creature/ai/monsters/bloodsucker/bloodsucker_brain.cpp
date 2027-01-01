@@ -34,8 +34,7 @@ static std::span<const StateNode> bloodsucker_states()
     return nodes;
 }
 
-static const BrainKind bloodsucker_kind{
-    "bloodsucker", bloodsucker_states, BrainRows::bloodsucker, false, BrainRows::round_of_night};
+static const BrainKind bloodsucker_kind{"bloodsucker", bloodsucker_states, BrainRows::bloodsucker};
 
 CBloodsuckerBrain::CBloodsuckerBrain(CBaseMonster* monster)
     : inherited(monster, bloodsucker_kind), m_carries(monster->part<CarryOff>())

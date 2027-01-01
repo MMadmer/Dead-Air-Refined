@@ -145,7 +145,7 @@ private:
     std::optional<Phase> m_asked; // the last phase it was told to go to, until the word comes
     anomaly::Steps m_steps;
     u32 m_lived{}; // until then, on the clock of the game
-    float m_power{ 100.f };
+    float m_power{};
 
     xr_vector<Contact> m_contacts;
     bool m_stirred{}; // it answers somebody inside

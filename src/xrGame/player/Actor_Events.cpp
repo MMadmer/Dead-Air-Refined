@@ -14,6 +14,7 @@
 #include "item/InventoryOwner.h"
 #include "item/HandsDirector.h"
 #include "item/HandsHold.h"
+#include "player/PlayerData.h"
 #include "player/PlayerMovement.h"
 #include "object/seats/SeatOccupant.h"
 #include "xrEngine/Feel_Touch.h"
@@ -98,7 +99,7 @@ void CActor::OnEvent(const GameEvent& event)
 
         if (!Obj->getDestroy() && inventory().DropItem(GO, just_before_destroy, dont_create_shell))
         {
-            Level().m_feel_deny.feel_touch_deny(Obj, 1000);
+            Level().m_feel_deny.feel_touch_deny(Obj, g_player->touch_rest_dropped);
 
             if (position)
                 GO->MoveTo(*position);

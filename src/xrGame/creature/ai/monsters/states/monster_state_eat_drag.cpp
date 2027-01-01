@@ -12,6 +12,8 @@
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
 #include "object/PHMovementControl.h"
+#include "creature/ai/monsters/states/monster_meal.h"
+#include "creature/ai/monsters/states/monster_ways.h"
 
 void CStateMonsterDrag::initialize()
 {
@@ -25,7 +27,8 @@ void CStateMonsterDrag::initialize()
     IPHCapture* capture = object->character_physics_support()->movement()->PHCapture();
     if (capture && !capture->Failed())
     {
-        const CCoverPoint* point = object->CoverMan->find_cover(object->Position(), 10.f, 30.f);
+        const CCoverPoint* point = object->CoverMan->find_cover(
+            object->Position(), g_monster_ways->hides.x, g_monster_ways->hides.y);
         if (point)
         {
             m_cover_position = point->position();
@@ -95,12 +98,12 @@ bool CStateMonsterDrag::check_completion()
 
     if (m_cover_vertex_id != u32(-1))
     { // valid vertex so wait path end
-        if (object->Position().distance_to(m_cover_position) < 2.f)
+        if (object->Position().distance_to(m_cover_position) < g_monster_meal->dragged_within)
             return true;
     }
     else
     { // invalid vertex so check distanced that passed
-        if (m_corpse_start_position.distance_to(object->Position()) > 20.f)
+        if (m_corpse_start_position.distance_to(object->Position()) > g_monster_meal->dragged_no_farther)
             return true;
     }
 

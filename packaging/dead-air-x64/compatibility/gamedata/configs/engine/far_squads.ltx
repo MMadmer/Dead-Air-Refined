@@ -1,0 +1,112 @@
+; Subject: squads and packs beyond the online radius, which the simulation moves and the player sees from far away. How
+; many of them are shown, how they go over the ground, when they are seen. Read by src/xrCrowd; their looks, motions and
+; lights stand in far_figures.ltx.
+
+; What is shown at once by the quality of the effects, from the lowest to the best.
+[engine_far_squads]
+figures = 16, 32, 64, 96          ; people and beasts
+farthest = 350, 500, 700, 1000    ; metres to the farthest of them
+lights = 64, 128, 192, 256        ; torches and fires as points of light
+
+; How fast they go, metres a second: unhurried, brisk, at a run.
+[engine_far_squads_pace]
+person = 1.1, 2.2, 4              ; people
+beast = 1.5, 2.5, 5               ; beasts
+
+; Which motion a speed is shown by. The speeds of the motions are those of the model.
+[engine_far_squads_gait]
+reluctance = 1.1                  ; a gait is kept up to so many times its limit
+stands = 0.15                     ; metres a second up to which one stands
+walks = 1.45                      ; of the speed of the walking motion: up to here one walks
+walk_rate = 0.5, 1.6              ; the slowest and the fastest the walking motion is played, times its own rate
+strides = 1.12                    ; of the speed of the striding motion: up to here one strides
+stride_rate = 0.65, 1.25          ; the same of the striding motion
+run_rate = 0.5, 1.35              ; the same of the running motion
+
+; What the picture of them and the rules share.
+[engine_far_squads_manners]
+torches_out = 5                   ; the hour of the clock up to which torches are lit (sr_light.script)
+torches_on = 19                   ; the hour of the clock from which they are lit
+fire_circle = 14                  ; metres round a camp fire within which people sit by it
+kindling = 5                      ; seconds after people have sat down by a fire before it burns
+handover = 0.3                    ; seconds in which a figure gives way to the real body, or takes over from it
+
+; How bright a torch is by where it is looked at from: the cosine between its way and the eye.
+[engine_far_squads_torch]
+beside = 0.05                     ; the share of its light seen from aside and from behind
+behind = 0.2                      ; added to the cosine: it grows brighter from this far behind its side on
+width = 1.1                       ; of the cosine, from there to its full light
+
+; When somebody becomes real for the player who comes nearer.
+[engine_far_squads_coming]
+jump = 40                         ; metres a second nobody goes at: the player was put somewhere else
+followed = 2                      ; the share of the player's speed taken over in a second
+spare = 10                        ; metres before the online radius at which one is taken for real already
+slowest = 1.5                     ; metres a second the player is thought to come at least
+early = 1                         ; seconds by which the squad is ready sooner
+
+; Who of them is seen: rays of sight are sent, and the answer holds for a moment.
+[engine_far_squads_sight]
+grace = 0.7                       ; seconds one stays seen after the last ray that met nothing
+forgotten = 2                     ; seconds after which the last answer says nothing
+above = 1                         ; metres over the thing at which the ray ends
+above_by_distance = 0.01          ; metres more for every metre to it: what comes up behind a hill is seen a little early
+short_of = 1                      ; metres before that end at which nothing hides it any more
+
+; The ways found for them.
+[engine_far_squads_ways]
+patience = 30                     ; ticks a search goes on that nobody asks for any more
+kept = 512                        ; ways kept before those nobody goes by are let go
+
+; How much of the simulation is read in a tick.
+[engine_far_squads_reading]
+squads = 8                        ; squads known already
+members = 12                      ; members of them
+
+; A squad on its way: it follows the place the simulation has it at.
+[engine_far_squads_march]
+lag = 2                           ; metres its figures stay behind the simulation
+slack = 3                         ; metres off that place before they hurry or wait
+jump = 20                         ; metres beyond which they are put there and not seen on the way
+fresh = 2                         ; seconds the members of a resting squad are known for before they are read anew
+due = 4                           ; metres of way left to the player's coming at which everybody goes to the place he will be at
+back_from = 1                     ; metres too far ahead from which they turn back
+catches_up = 0.5                  ; metres a second faster for every metre behind beyond the slack
+waits = 0.5                       ; of its pace while it is ahead by more than the slack
+evens_out = 0.2                   ; of its pace, faster or slower within the slack
+column = 3                        ; metres for each of the most members a squad may have: as far on the last leg is forgotten
+below = 1.5, 0.5, 1.5             ; metres the box round it goes below and beside its figures
+above = 1.5, 2.3, 1.5             ; metres the same box goes above and beside them
+
+; The places of the members among each other.
+[engine_far_squads_places]
+gap = 2.1                         ; metres from one to the next behind him
+uneven = 1                        ; metres between the farthest before and the farthest behind his even place in the row
+aside_person = 2.4                ; metres across the way people are spread over
+aside_beast = 5                   ; metres across the way beasts are spread over
+hurry = 1.2                       ; of the squad's speed, as fast one may go to his place at least
+same_place = 0.5                  ; metres within which two of the simulation rest at one place
+ring_turn = 2.4                   ; radians round that place from one of them to the next
+ring_begin = 6                    ; radians, as far the first of them may be turned
+ring_first = 0.6                  ; metres from the place for the second of them
+ring_step = 0.35                  ; metres farther for each other one
+ring_most = 2                     ; metres from the place at most
+ring_when_due = 0.35              ; of that distance as the squad is about to become real
+stroll_stay = 12                  ; seconds one who walks about stays at a place
+stroll_circle = 6                 ; metres round his own place he goes
+
+; How one of them walks to the place he is wanted at.
+[engine_far_squads_walk]
+quickness = 6                     ; the share of a change of speed made in a second
+turning = 4                       ; radians a second
+there = 0.15                      ; metres at which he has come
+too_far = 8                       ; metres from which he looks for a way round what is between
+blocked_from = 1                  ; metres from which he does so after he was held up
+patience = 0.3                    ; seconds he is held up before he does
+despair = 8                       ; seconds he is held up before he is put there unseen
+slack = 0.2                       ; metres behind his place before he goes faster than it
+catches_up = 0.8                  ; metres a second faster for every metre more
+arrives = 1.5                     ; metres a second for every metre left to a place he stops at
+arrives_least = 0.6               ; of his fastest, as fast he goes there at least
+faces_from = 0.1                  ; metres a second from which he looks where he goes
+held_up = 0.3                     ; of a step: who gets less far is held up

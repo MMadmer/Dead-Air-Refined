@@ -1,0 +1,43 @@
+; Tracks: what feet, paws and wheels leave in snow and in soft ground (docs/dead-air/SNOW.md). Five values a line are
+; Minimum, Low, Default, High and Extreme.
+
+; The maps both kinds are drawn into: a fine one round the player, and a coarse one further out whose texel is 8 of the fine
+; one's. The sides are whole numbers of 64 texels.
+[engine_tracks]
+near_map = 1024, 1024, 1536, 2048, 2048  ; texels a side
+far_map = 512, 512, 1024, 1024, 1024     ; the same
+far_least_radius = 0.75                  ; texels of the far map: what is narrower is spread to this there, and as much shallower
+
+; A print in soft ground closes again as the wet ground flows.
+[engine_tracks_ground]
+seen_depth = 0.002           ; metres, less is no print
+gone_depth = 0.0008          ; metres, and what it closes to at last
+half_life = 300              ; seconds of soaked ground that close half of a print
+step = 2                     ; seconds of soaked ground between two steps of a tile
+step_behind = 0.5            ; the same: how far behind a tile may be when it is pressed or seen
+step_look = 0.2              ; the same, between two walks over the tiles
+dry_flow = 0.01              ; how fast dry ground flows, of soaked ground
+run = 0.015                  ; how far the edges run together in a second of soaked ground
+run_most = 0.6               ; and at most in one step
+water_depth = 0.045          ; metres under the ground round them the water stands in the prints, without puddles
+water_rise = 0.033           ; metres it stands higher at full puddles
+water_by_puddles = 6         ; it shows whole from one part in so many of full puddles
+water_soak_from = 0.35       ; the soaking of the ground (0..1) from which it holds water
+water_soak_over = 0.45       ; and how much more until it holds all of it
+
+[engine_tracks_ground_maps]
+texel = 0.0234375            ; metres, of the near map
+reach_radii = 1.5            ; how far round a print its rim and its slopes reach, in its radii
+reach_more = 0.12            ; and metres besides
+steps_a_frame = 32           ; tiles that are closed in a frame
+fade = 0.2                   ; of the distance they are drawn to, at its end
+parallax = 0, 0, 6, 10, 14   ; metres within which they shift the ground's texture
+kept = 60000                 ; milliseconds the maps stay after the last print closed
+
+[engine_tracks_snow]
+texel = 0.046875             ; metres, of the near map
+sink_speed = 10              ; m/s a print sinks at: a leg plunges, nothing cuts at once
+rim_reach = 0.12             ; metres round a print its rim reaches
+most_prints = 8192           ; drawn in a frame
+fade = 0.1                   ; of the near map's half side, at its end
+refill_steps = 4             ; steps of the stored depth that fall before the prints are filled by them

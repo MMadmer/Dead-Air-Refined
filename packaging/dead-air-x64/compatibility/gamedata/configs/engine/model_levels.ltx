@@ -1,0 +1,15 @@
+; The coarser levels made for a model that ships without its own, each of half the triangles of the one before.
+
+[engine_model_levels]
+levels = 4                    ; of a model drawn by itself, the whole one among them; past this many a level no longer keeps the regions of the bones apart
+least_triangles = 64          ; no level has fewer
+least_triangles_of_many = 24  ; the same of a model that asks for more levels, one of a few pixels
+most_tenths = 9               ; of the triangles of the last level: one that keeps more is not worth a switch
+dead_band = 0.95              ; of a level's size on the screen: a coarser one is taken only under it
+fade_time = 0.5               ; seconds two levels cross over
+; What the reducer weighs: the higher, the longer it is kept.
+normal_weight = 16
+tangent_weight = 0.1
+picture_weight = 0.5          ; of the place on the texture
+edge_weight = 512             ; of an open edge, by its length
+degree_penalty = 100          ; of a vertex many triangles meet at

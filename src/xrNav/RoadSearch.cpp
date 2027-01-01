@@ -4,6 +4,8 @@
 
 #include "RoadSearch.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -13,39 +15,93 @@ namespace Nav
 {
 namespace
 {
-// What a slice looks at, in nodes, and what the ways are worth.
-constexpr u32 RoadLookedInSlice = 15000;
-constexpr size_t RoadNodesOfWay = 150000;
-constexpr u32 PosesOfSection = 20000;
+// configs\engine\vehicle_ways.ltx.
+struct RoadWork
+{
+    u32 looked_in_frame, nodes;
+    float clear, gets_clear_in, touches, goal_within, shy_within;
 
-constexpr float RoadMargin = .1f; // metres between the body and what stands
-constexpr float SetsOut = 4.f; // metres in which it gets clear of what it stands at
-constexpr float Touches = .4f; // metres it may be into what it stands at, as room is measured
-constexpr float RoundGoal = 8.f; // metres a goal without room is moved at most
+    void Read(const Tuning::Section& in)
+    {
+        in(looked_in_frame, "looked_in_frame", 1);
+        in(nodes, "nodes");
+        in(clear, "clear");
+        in(gets_clear_in, "gets_clear_in");
+        in(touches, "touches", 0.f);
+        in(goal_within, "goal_within", 0.f);
+        in(shy_within, "shy_within", .01f);
+    }
+};
+const Tuning::Table<RoadWork> g_road_work{"engine_vehicle_way"};
 
-// A section, metres. What is near its end is planned again with the next one, which knows what comes after it.
-constexpr float SectionLength = 50.f;
-constexpr float PlannedAgain = 20.f;
-constexpr float LastPart = 15.f; // so little is no section of its own
-constexpr float Band = 12.f; // it leaves the route by so much
-constexpr float AtEnd = 2.5f; // near enough to the end of a section
-constexpr float AtGoal = 1.5f; // and to a goal without a heading
+struct RoadSections
+{
+    float length, planned_again, last_part, band, ends_within, goal_within;
+    u32 heading_from;
 
-constexpr float StepLength = .85f; // metres
-constexpr u32 Headings = 72;
-constexpr float Curvatures[]{0.f, .5f, -.5f, 1.f, -1.f}; // of the tightest one
-constexpr TurnsTaste Taste{};
-constexpr float Winding = .3f; // for a change from a straight line to the tightest arc, in metres
-constexpr float RoadGreed = 1.1f;
-// An arc wider than the tightest one leaves the driver something to correct with.
-constexpr float Wider = 1.25f, Tight = 1.02f;
+    void Read(const Tuning::Section& in)
+    {
+        in(length, "length", 1.f);
+        in(planned_again, "planned_again", 0.f);
+        in(last_part, "last_part");
+        in(band, "band", 0.f);
+        in(ends_within, "ends_within");
+        in(goal_within, "goal_within");
+        in(heading_from, "heading_from");
+    }
+};
+const Tuning::Table<RoadSections> g_road_sections{"engine_vehicle_way_sections"};
+
+const Tuning::Table<TurnsTaste> g_road_taste{"engine_vehicle_way_taste"};
+
+struct RoadArcs
+{
+    u32 poses, headings;
+    float step, wider, tight, towards_goal, winding, shy_within, shy, turns_within, turns_by_way, clear_slack;
+    xr_vector<float> arcs;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(poses, "poses");
+        in(step, "step", .1f);
+        in(headings, "headings", 1, 3600);
+        in(arcs, "arcs");
+        in(wider, "wider", 1.f);
+        in(tight, "tight", 1.f);
+        in(towards_goal, "towards_goal");
+        in(winding, "winding");
+        in(shy_within, "shy_within", .01f);
+        in(shy, "shy");
+        in(turns_within, "turns_within");
+        in(turns_by_way, "turns_by_way");
+        in(clear_slack, "clear_slack");
+    }
+};
+const Tuning::Table<RoadArcs> g_road_arcs{"engine_vehicle_way_arcs"};
+
+struct RoadShots
+{
+    float every;
+    u32 tries;
+    Fvector2 on, to_goal; // times the way left, and metres more
+
+    void Read(const Tuning::Section& in)
+    {
+        in(every, "every", .01f);
+        in(tries, "tries");
+        in(on, "on");
+        in(to_goal, "to_goal");
+    }
+};
+const Tuning::Table<RoadShots> g_road_shots{"engine_vehicle_way_straight"};
 
 constexpr float Diagonal = 1.41421356f;
 
 u64 key_of_pose(const RoadPose& pose, const u32 node, const bool backwards)
 {
-    const u32 heading = u32(s32(std::floor(pose.heading / PI_MUL_2 * float(Headings) + .5f)) + s32(Headings)) % Headings;
-    return u64(node) * Headings * 2 + heading * 2 + u32(backwards);
+    const u32 headings = g_road_arcs->headings;
+    const u32 heading = u32(s32(std::floor(pose.heading / PI_MUL_2 * float(headings) + .5f)) + s32(headings)) % headings;
+    return u64(node) * headings * 2 + heading * 2 + u32(backwards);
 }
 } // namespace
 
@@ -61,7 +117,7 @@ void RoadSearch::begin(const RoadSpace& space, const Floor& floor, const Vehicle
     m_to = to;
     m_heading_there = heading_there;
     m_balls = balls_of(vehicle);
-    m_needed = m_balls.radius + RoadMargin;
+    m_needed = m_balls.radius + g_road_work->clear;
     m_sets_out = true;
     start();
 }
@@ -124,7 +180,7 @@ bool RoadSearch::is_same() const
         // What the route has passed is behind the vehicle.
         return std::all_of(m_route.begin() + m_at, m_route.end(), [&](const u32 node) {
             const Fvector2 place = place_of(node);
-            return m_space->is_same(Fbox2().set(place, place).grow(Band + m_vehicle.length), m_since);
+            return m_space->is_same(Fbox2().set(place, place).grow(g_road_sections->band + m_vehicle.length), m_since);
         });
     }
 }
@@ -205,11 +261,14 @@ std::optional<float> RoadSearch::room_at(const RoadPose& pose, const u32 node)
 
 float RoadSearch::needed_at(const Fvector& place, const float needed) const
 {
-    const bool sets_out = m_sets_out && std::hypot(place.x - m_from.pose.x, place.z - m_from.pose.z) < SetsOut;
+    const bool sets_out = m_sets_out && std::hypot(place.x - m_from.pose.x, place.z - m_from.pose.z) < g_road_work->gets_clear_in;
     return sets_out ? std::min(needed, m_room_there) : needed;
 }
 
-float RoadSearch::needed_after(const float run) const { return m_sets_out && run < SetsOut ? m_allowed : RoadMargin; }
+float RoadSearch::needed_after(const float run) const
+{
+    return m_sets_out && run < g_road_work->gets_clear_in ? m_allowed : g_road_work->clear;
+}
 
 u32 RoadSearch::walk(u32 node, const float x, const float z)
 {
@@ -272,7 +331,7 @@ Outcome RoadSearch::settle_ends()
     const std::optional<float> room_here = room_of(m_from.node);
 
     // The nearest node to the goal that has room.
-    const size_t most = size_t(_sqr(2.f * RoundGoal / m_floor->cell()));
+    const size_t most = size_t(_sqr(2.f * g_road_work->goal_within / m_floor->cell()));
     xr_vector<u32> nodes{there};
     xr_flat_hash_set<u32> met;
     met.insert(there);
@@ -296,7 +355,7 @@ Outcome RoadSearch::settle_ends()
         return Outcome::More;
     if (!goal)
         return Outcome::NoWay;
-    m_room_there = std::max(*room_here, m_vehicle.width / 2.f - Touches);
+    m_room_there = std::max(*room_here, m_vehicle.width / 2.f - g_road_work->touches);
     m_goal = *goal;
     if (!may_stand)
     {
@@ -315,13 +374,13 @@ Outcome RoadSearch::settle_ends()
 
 Outcome RoadSearch::search_nodes()
 {
-    constexpr float shy = 1.5f; // within so many metres of a wall a metre is worth more, up to so much more
+    const float shy = g_road_work->shy_within;
     const Fvector goal = m_floor->place_of(m_goal);
-    while (m_looked < RoadLookedInSlice)
+    while (m_looked < g_road_work->looked_in_frame)
     {
         if (!m_unfinished)
         {
-            if (m_open.empty() || m_visits.size() > RoadNodesOfWay)
+            if (m_open.empty() || m_visits.size() > g_road_work->nodes)
                 return Outcome::NoWay;
             const u32 index = m_open.front().step;
             std::ranges::pop_heap(m_open, std::ranges::greater{}, &Open::total);
@@ -377,16 +436,17 @@ Outcome RoadSearch::search_nodes()
 
 Outcome RoadSearch::measure_section()
 {
+    const RoadSections& rules = *g_road_sections;
     const u32 last = u32(m_route.size()) - 1;
     m_section_end = m_at;
-    while (m_section_end < last && m_along[m_section_end] < m_along[m_at] + SectionLength)
+    while (m_section_end < last && m_along[m_section_end] < m_along[m_at] + rules.length)
         ++m_section_end;
-    if (m_along[last] - m_along[m_section_end] < LastPart)
+    if (m_along[last] - m_along[m_section_end] < rules.last_part)
         m_section_end = last;
 
     // The nodes along the route.
     const float needed = m_vehicle.width / 2.f, cell = m_floor->cell();
-    const u32 farthest = u32(Band / cell);
+    const u32 farthest = u32(rules.band / cell);
     xr_vector<u32> nodes(m_route.begin() + m_at, m_route.begin() + m_section_end + 1);
     xr_flat_hash_map<u32, u32> away;
     for (const u32 node : nodes)
@@ -430,9 +490,8 @@ Outcome RoadSearch::measure_section()
     }
 
     // Where the route leads there.
-    constexpr u32 behind = 10;
     const Fvector end = m_floor->place_of(m_route[m_section_end]);
-    const Fvector before = m_floor->place_of(m_route[m_section_end - std::min(behind, m_section_end - m_at)]);
+    const Fvector before = m_floor->place_of(m_route[m_section_end - std::min(rules.heading_from, m_section_end - m_at)]);
     m_target = {end.x, end.z, m_section_end > m_at ? std::atan2(end.z - before.z, end.x - before.x) : m_from.pose.heading};
     if (is_section_last())
         m_target = {m_to.x, m_to.z, m_heading_there.value_or(m_target.heading)};
@@ -444,7 +503,7 @@ Outcome RoadSearch::measure_section()
 void RoadSearch::start_poses()
 {
     m_stage = Stage::Poses;
-    m_radius = m_vehicle.turn * (m_tries ? Tight : Wider);
+    m_radius = m_vehicle.turn * (m_tries ? g_road_arcs->tight : g_road_arcs->wider);
     m_steps.clear();
     m_step_of.clear();
     m_open.clear();
@@ -468,10 +527,10 @@ float RoadSearch::left_from(const RoadPose& pose, const u32 node)
     const auto left = m_left.find(node);
     if (left == m_left.end())
         return flt_max;
-    if (!is_section_last() || !m_heading_there || left->second > 4.f * m_radius)
+    if (!is_section_last() || !m_heading_there || left->second > g_road_arcs->turns_within * m_radius)
         return left->second;
     m_looked += 100;
-    return std::max(left->second * .95f, cost_between(pose, m_target, m_radius, Taste));
+    return std::max(left->second * g_road_arcs->turns_by_way, cost_between(pose, m_target, m_radius, *g_road_taste));
 }
 
 Outcome RoadSearch::search_poses()
@@ -481,7 +540,7 @@ Outcome RoadSearch::search_poses()
         const std::optional<float> room = room_at(m_from.pose, m_from.node);
         if (!room)
             return Outcome::More;
-        m_allowed = std::clamp(*room - .02f, -Touches, RoadMargin);
+        m_allowed = std::clamp(*room - g_road_arcs->clear_slack, -g_road_work->touches, g_road_work->clear);
         const float left = left_from(m_from.pose, m_from.node);
         if (left == flt_max)
             return Outcome::NoWay;
@@ -490,11 +549,11 @@ Outcome RoadSearch::search_poses()
         m_step_of.emplace(key_of_pose(m_from.pose, m_from.node, m_from.backwards), 0);
         m_open.push_back({left, 0});
     }
-    while (m_looked < RoadLookedInSlice)
+    while (m_looked < g_road_work->looked_in_frame)
     {
         if (!m_unfinished)
         {
-            if (m_open.empty() || m_gone_on > PosesOfSection)
+            if (m_open.empty() || m_gone_on > g_road_arcs->poses)
             {
                 if (!ask_less())
                     return Outcome::Unfit;
@@ -511,7 +570,8 @@ Outcome RoadSearch::search_poses()
         }
         const u32 index = *m_unfinished;
         const float left = m_left.find(m_steps[index].node)->second;
-        const bool is_there = is_section_last() ? !m_heading_there && left < AtGoal : !m_steps[index].backwards && left < AtEnd;
+        const bool is_there = is_section_last() ? !m_heading_there && left < g_road_sections->goal_within :
+                                                  !m_steps[index].backwards && left < g_road_sections->ends_within;
         if (is_there)
         {
             draw(index);
@@ -519,7 +579,7 @@ Outcome RoadSearch::search_poses()
             return Outcome::Found;
         }
         // The nearer it is the more often it is tried.
-        if (m_gone_on % std::max(u32(left / 2.f), 1u) == 0)
+        if (m_gone_on % std::max(u32(left / g_road_shots->every), 1u) == 0)
             if (const Outcome shot = shoot(index); shot != Outcome::NoWay)
                 return shot;
         if (!enter_next(index))
@@ -531,15 +591,17 @@ Outcome RoadSearch::search_poses()
 
 bool RoadSearch::enter_next(const u32 index)
 {
-    constexpr float shy = .6f; // metres
+    const RoadArcs& rules = *g_road_arcs;
+    const TurnsTaste& taste = *g_road_taste;
+    const float clear = g_road_work->clear;
     const Step from = m_steps[index];
     const bool stands = m_sets_out && !index;
     bool known = true;
     for (const bool backwards : {false, true})
-        for (const float share : Curvatures)
+        for (const float share : rules.arcs)
         {
-            Step step{.from = index, .run = from.run + StepLength, .curvature = share / m_radius, .backwards = backwards};
-            step.pose = follow(from.pose, {step.curvature, backwards ? -StepLength : StepLength});
+            Step step{.from = index, .run = from.run + rules.step, .curvature = share / m_radius, .backwards = backwards};
+            step.pose = follow(from.pose, {step.curvature, backwards ? -rules.step : rules.step});
             step.node = walk(from.node, step.pose.x, step.pose.z);
             if (step.node == Floor::None || !m_left.contains(step.node))
                 continue;
@@ -550,11 +612,11 @@ bool RoadSearch::enter_next(const u32 index)
             known &= room.has_value();
             if (!room || *room < needed_after(step.run))
                 continue;
-            step.cost = from.cost + StepLength * (backwards ? Taste.backwards : 1.f) +
-                Winding * std::abs(from.curvature - step.curvature) * m_radius +
-                .4f * StepLength * std::max(1.f - (*room - RoadMargin) / shy, 0.f);
+            step.cost = from.cost + rules.step * (backwards ? taste.backwards : 1.f) +
+                rules.winding * std::abs(from.curvature - step.curvature) * m_radius +
+                rules.shy * rules.step * std::max(1.f - (*room - clear) / rules.shy_within, 0.f);
             if (!stands && backwards != from.backwards)
-                step.cost += Taste.change;
+                step.cost += taste.change;
 
             u32 place = u32(m_steps.size());
             if (there == m_step_of.end())
@@ -569,7 +631,7 @@ bool RoadSearch::enter_next(const u32 index)
                     continue;
                 m_steps[place] = step;
             }
-            m_open.push_back({step.cost + RoadGreed * left_from(step.pose, step.node), place});
+            m_open.push_back({step.cost + rules.towards_goal * left_from(step.pose, step.node), place});
             std::ranges::push_heap(m_open, std::ranges::greater{}, &Open::total);
         }
     return known;
@@ -577,12 +639,15 @@ bool RoadSearch::enter_next(const u32 index)
 
 Outcome RoadSearch::shoot(const u32 index)
 {
-    constexpr u32 tried = 4;
+    const RoadShots& rules = *g_road_shots;
+    const TurnsTaste& taste = *g_road_taste;
+    const float step_length = g_road_arcs->step;
     const Step from = m_steps[index];
     const float left = m_left.find(from.node)->second;
     const bool last = is_section_last(), stands = m_sets_out && !index;
     // Farther round than so the search does better.
-    const float dearest = last ? 1.6f * left + 15.f : 1.15f * left + 1.f;
+    const Fvector2& worth = last ? rules.to_goal : rules.on;
+    const float dearest = worth.x * left + worth.y;
 
     AllTurns all;
     turns_between(from.pose, m_target, m_radius, all);
@@ -591,16 +656,16 @@ Outcome RoadSearch::shoot(const u32 index)
     for (u32 i = 0; i < all.size(); ++i)
     {
         const Turns& turns = all[i];
-        costs[i] = cost_of(turns, Taste);
+        costs[i] = cost_of(turns, taste);
         if (!turns.empty() && !stands && (turns.front().length < 0.f) != from.backwards)
-            costs[i] += Taste.change;
+            costs[i] += taste.change;
         // Along the way it goes ahead.
         if (!last && std::ranges::any_of(turns, [](const Turn& turn) { return turn.length < 0.f; }))
             costs[i] = flt_max;
     }
 
     bool known = true;
-    for (u32 i = 0; i < tried && !all.empty(); ++i)
+    for (u32 i = 0; i < rules.tries && !all.empty(); ++i)
     {
         const u32 best = u32(std::min_element(costs.begin(), costs.begin() + all.size()) - costs.begin());
         if (costs[best] > dearest)
@@ -614,7 +679,7 @@ Outcome RoadSearch::shoot(const u32 index)
         bool fits = true;
         for (const Turn& turn : all[best])
         {
-            const u32 pieces = u32(std::ceil(std::abs(turn.length) / StepLength));
+            const u32 pieces = u32(std::ceil(std::abs(turn.length) / step_length));
             const Turn piece{turn.curvature, turn.length / float(pieces)};
             for (u32 k = 0; k < pieces && fits; ++k)
             {
@@ -668,7 +733,7 @@ void RoadSearch::end_line()
     for (size_t i = 1; i < m_line.size(); ++i)
     {
         length += m_line[i].pose.distance_to(m_line[i - 1].pose);
-        if (length > SectionLength - PlannedAgain && !m_line[i].backwards)
+        if (length > g_road_sections->length - g_road_sections->planned_again && !m_line[i].backwards)
         {
             m_line.resize(i + 1);
             break;

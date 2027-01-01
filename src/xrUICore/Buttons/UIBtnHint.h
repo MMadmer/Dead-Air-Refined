@@ -1,5 +1,6 @@
 #pragma once
 #include "xrUICore/Windows/UIFrameWindow.h"
+#include "xrCore/Tuning.h"
 
 class CUIStatic;
 class CUIFrameLineWnd;
@@ -36,6 +37,22 @@ public:
 
     pcstr GetDebugType() override { return "CUIButtonHint"; }
 };
+
+struct ButtonHint
+{
+    u32 after;
+    float lower, wider, width_least, higher;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(after, "after");
+        in(lower, "lower");
+        in(wider, "wider");
+        in(width_least, "width_least");
+        in(higher, "higher");
+    }
+};
+inline const Tuning::Table<ButtonHint> g_button_hint{"engine_button_hint"};
 
 extern CUIButtonHint* g_btnHint;
 extern CUIButtonHint* g_statHint;

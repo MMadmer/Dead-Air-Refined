@@ -1,0 +1,19 @@
+; What the calls level.* of the scripts do beside what they are told.
+
+; level.change_game_time
+[engine_script_clock]
+longest = 366                 ; days of the game the clock may be put on by at once
+
+; The wind: level.environment():wind_source and wind_hold.
+[engine_script_wind]
+widest = 100                  ; metres: the radius of a source at most
+rise_share = 0.25             ; of its time a short source takes to rise, and as much to fall
+rise = 0.3                    ; seconds: the same of a long one, and of one that is held
+
+; level.spawn_phantom
+[engine_script_phantom]
+section = m_phantom           ; what is made there
+
+; level.remove_pp_effector
+[engine_script_postprocess]
+fades_by = 1                  ; of the effect, a second

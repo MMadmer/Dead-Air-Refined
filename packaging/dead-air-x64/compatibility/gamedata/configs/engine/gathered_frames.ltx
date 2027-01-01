@@ -1,0 +1,8 @@
+; The picture gathered out of several frames, each drawn a part of a pixel aside: the anti-aliasing and the upscalers.
+
+[engine_gathered_frames]
+camera_cut = 25           ; metres in one frame: a camera that went farther was put somewhere else, and the gathering starts anew
+samples = 16              ; places within a pixel the anti-aliasing draws at in turn; an upscaler has a number of its own
+mip_bias = -0.5           ; levels of a texture's detail, sharper where negative, under the anti-aliasing
+anisotropy = 8            ; samples of a slanting texture at the least, under the anti-aliasing and the upscalers, so that the
+                          ; sharper ground does not shimmer

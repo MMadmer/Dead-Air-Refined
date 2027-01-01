@@ -1,0 +1,59 @@
+; The pieces of broken things: how they fall, when they rest and when they go. How many there may be is the option of the
+; quality; what a thing breaks into is said by its model.
+
+[engine_debris]
+heaviest_part = 80            ; kg: a heavier part of a broken thing stays an object of the game
+fade_time = 1                 ; seconds
+shadow_distance = 40          ; metres from the eye
+shadow_from = 0.5             ; of the picture of one that fades, above which it still has a shadow
+steps_a_second = 60           ; of the movement
+longest_frame = 0.05          ; seconds: of a longer one the rest is lost, things fall slower and not through the floor
+looks_a_frame = 192           ; bodies that look about, two or three rays each; when more of them move the pieces take turns
+lost_below = 5                ; metres under the level, where nothing falls any further
+
+; A man, as far as he pushes things out of his way.
+[engine_debris_walker]
+radius = 0.3                  ; metres
+height = 1.7                  ; the same
+force = 300                   ; N
+friction = 0.2                ; of what slides along him
+
+[engine_debris_blast]
+man_area = 0.7                ; m2 a man shows to a blast, for whom its impulse is told
+looks_from = 0.3              ; metres over the middle of the blast, from where a wall in between is looked for
+looked_at = 0.1               ; metres over the piece, the same
+ground_reaches = 0.1          ; metres around ground that changed, within which what rests is woken
+
+; What a piece meets while it flies.
+[engine_debris_around]
+same_plane_lean = 0.99        ; the cosine between two hits of one plane
+same_plane_apart = 0.01       ; metres between them along its normal
+friction_least = 0.2          ; of the friction of the material, before it is multiplied by that of a piece
+friction_most = 1.5           ; the same
+reach = 1.5                   ; of the radius of a piece: a corner meets a slope before the ray does
+least_with_ends = 0.15        ; metres: a shorter piece has no ends to look at
+end_reach = 1.05              ; of the way from its middle to an end
+end_reach_more = 0.02         ; metres more
+
+; A piece as a box that falls, tumbles, slides and comes to rest.
+[engine_debris_body]
+gravity = 9.81                ; m/s2
+friction = 0.6                ; of a piece on a material of friction 1
+bounce = 0.3                  ; of the speed of a knock
+bounce_speed = 0.6            ; m/s: a slower knock does not bounce
+touch = 0.002                 ; metres within which it lies on a surface
+fastest = 25                  ; m/s; steps of a frame follow nothing faster
+fastest_spin = 30             ; radians a second
+passes = 4                    ; over its contacts in a step
+thinnest_tumble = 0.25        ; of its longest side: a thinner box tumbles as one so thick
+spin_loss = 2.5               ; of its spin a second, what its edges lose on the ground
+speed_loss = 0.8              ; of its speed a second
+settle_after = 3              ; seconds of sliding or rocking, after which it loses more and more
+settle_growth = 2             ; times more with every second of that
+settle_forgets = 4            ; seconds of touching that a second in the air takes back
+rest_speed = 0.1              ; m/s
+rest_edge_speed = 0.15        ; m/s of its corners
+rest_after = 0.35             ; seconds as slow as that
+of_sphere = 0.8               ; of the radius of a bone that is a sphere, the half of its box
+of_cylinder = 0.9             ; of the radius of one that is a cylinder
+least_half = 0.005            ; metres of a box from its middle to its side

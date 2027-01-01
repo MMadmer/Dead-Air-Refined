@@ -6,6 +6,7 @@
 
 #include "object/Level.h"
 
+#include "xrCore/Tuning.h"
 #include "xrSound/SoundEvent.h"
 
 #include <algorithm>
@@ -17,11 +18,39 @@
 
 namespace
 {
+struct FlightHabits
+{
+    float seat_pace, seat_pace_least, seat_reach, seat_reach_least, seat_turning, seat_levelling;
+    float waiting_round, dodge_time, glide_begins, glide_ends;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(seat_pace, "seat_pace", 1.f);
+        in(seat_pace_least, "seat_pace_least");
+        in(seat_reach, "seat_reach");
+        in(seat_reach_least, "seat_reach_least");
+        in(seat_turning, "seat_turning");
+        in(seat_levelling, "seat_levelling");
+        in(waiting_round, "waiting_round");
+        in(dodge_time, "dodge_time");
+        in(glide_begins, "glide_begins");
+        in(glide_ends, "glide_ends");
+    }
+};
+const Tuning::Table<FlightHabits> g_flight_habits{"engine_flight"};
+
 // The pace it comes to a seat by and leaves it.
-float pace_at_seat(const Nav::FlightModel& model) { return std::max({model.slowest, model.fastest / 4.f, 1.f}); }
+float pace_at_seat(const Nav::FlightModel& model)
+{
+    return std::max({model.slowest, model.fastest / g_flight_habits->seat_pace, g_flight_habits->seat_pace_least});
+}
 
 // Near enough to leave the way and go down: what lies within its turn it may never come to.
-float reach_of_seat(const Nav::FlightModel& model) { return std::max(1.25f * model.turn_radius(pace_at_seat(model)), .5f); }
+float reach_of_seat(const Nav::FlightModel& model)
+{
+    return std::max(
+        g_flight_habits->seat_reach * model.turn_radius(pace_at_seat(model)), g_flight_habits->seat_reach_least);
+}
 
 // Whether something of the level stands before it.
 bool stands_before(const Fvector& from, const Fvector& way, const float range)
@@ -74,7 +103,9 @@ void CFlight::hold(const Fvector& place)
     if (model.slowest <= 0.f)
         go_to({.place = place});
     else
-        circle({.centre = place, .radius = 1.5f * model.turn_radius(model.slowest), .pace = model.slowest});
+        circle({.centre = place,
+            .radius = g_flight_habits->waiting_round * model.turn_radius(model.slowest),
+            .pace = model.slowest});
 }
 
 void CFlight::land_at(const Fvector& seat, const Fvector& air)
@@ -106,7 +137,7 @@ void CFlight::attack(const Nav::Stoop::Plan& plan, const Nav::Stoop::Prey& prey)
 
 void CFlight::dodge(const Fvector& threat)
 {
-    constexpr float time = 1.5f;
+    const float time = g_flight_habits->dodge_time;
     const Nav::FlightState& now = body.now();
     const float distance = std::max(now.speed, body.model.fastest) * time;
     if (m_place != Place::Air || m_dodges > 0.f || attacks())
@@ -185,8 +216,7 @@ void CFlight::move(const float time)
     else if (m_touch)
         touch(time);
 
-    constexpr float begins = .05f, ends = .12f;
-    m_glides = in_air() && effort() < (m_glides ? ends : begins);
+    m_glides = in_air() && effort() < (m_glides ? g_flight_habits->glide_ends : g_flight_habits->glide_begins);
 }
 
 Nav::FlightOrder CFlight::towards(const Nav::FlightState& self, const Goal& goal)
@@ -246,7 +276,7 @@ void CFlight::begin_touch(const Fvector& to, const bool down)
 
 void CFlight::touch(const float time)
 {
-    constexpr float turns = PI, levels = PI_DIV_2; // radians a second
+    const float turns = deg2rad(g_flight_habits->seat_turning), levels = deg2rad(g_flight_habits->seat_levelling);
     if (time <= EPS)
         return;
     m_touch->go(time);

@@ -2,6 +2,9 @@ add_library(xrUICore OBJECT)
 
 target_sources(xrUICore PRIVATE
     pch.hpp
+    ControlDefaults.h
+    StickStep.h
+    TunedColor.h
     ui_base.cpp
     ui_base.h
     ui_debug.cpp

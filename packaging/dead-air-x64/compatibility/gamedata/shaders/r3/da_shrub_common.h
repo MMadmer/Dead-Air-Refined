@@ -48,6 +48,8 @@ uniform float4	da_shrub_up;
 #define SHRUB_SEAS_F4		16
 #define SHRUB_T_PROF		0
 #define SHRUB_T_SEAS		(SHRUB_SPECIES * SHRUB_PROF_F4)
+#define SHRUB_LEAF_LAYERS	256
+#define SHRUB_T_CARDS		(SHRUB_T_SEAS + SHRUB_SPECIES * SHRUB_SEAS_F4)
 
 float4	shrub_t4	(uint f4)	{ return asfloat(DA_LOAD4(da_shrub_tables, f4 * 16u)); }
 
@@ -89,6 +91,20 @@ float	shrub_leaf_layer	(uint s, float h)
 {
 	const float4 T = shrub_prof(s, 5);
 	return T.x + min(floor(frac(h * 5.37f) * (max(T.y - T.x, 0.0f) + 1.0f)), max(T.y - T.x, 0.0f));
+}
+
+// Corner c of the card a leaf of a layer is drawn on (da_veg.cpp fill_cards): a near leaf's four, a far one's three, across
+// the leaf and along it from its base, in the texture's square.
+float2	shrub_leaf_corner	(uint layer, bool distant, uint c)
+{
+	const float4 two = shrub_t4(SHRUB_T_CARDS + min(layer, SHRUB_LEAF_LAYERS - 1) * 4u + (distant ? 2u : 0u) + (c >> 1));
+	return (c & 1u) != 0u ? two.zw : two.xy;
+}
+// What makes that card as large as the leaf on it, drawn whole about its middle; 0 of a layer without one.
+float	shrub_leaf_fits	(uint layer, bool distant)
+{
+	const float4 last = shrub_t4(SHRUB_T_CARDS + min(layer, SHRUB_LEAF_LAYERS - 1) * 4u + 3u);
+	return distant ? last.w : last.z;
 }
 
 // A tangent-space normal from a texture's rg (z positive).

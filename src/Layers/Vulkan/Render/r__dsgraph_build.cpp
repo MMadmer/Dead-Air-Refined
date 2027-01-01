@@ -23,6 +23,22 @@ namespace xray::render
 {
 using namespace R_dsgraph;
 
+namespace
+{
+// configs\engine\far_cards.ltx.
+struct FarBodies
+{
+    float lamp_keeps_off, filled;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(lamp_keeps_off, "lamp_keeps_off");
+        in(filled, "filled");
+    }
+};
+const Tuning::Table<FarBodies> g_far_bodies{"engine_far_cards_bodies"};
+} // namespace
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Scene graph actual insertion and sorting ////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -98,7 +114,7 @@ void R_dsgraph_structure::insert_dynamic(
     if (fade_view() && !(part.flags & ScenePart::Hands))
     {
         // One kept last time stays until it is smaller by the dead band of the level's own (LeafGroup.h).
-        const float limit = pVisual->vis.fade.in ? r_ssaDISCARD / _sqr(LeafGroup::Sticky) : r_ssaDISCARD;
+        const float limit = pVisual->vis.fade.in ? r_ssaDISCARD / _sqr(g_level_leaves->dead_band) : r_ssaDISCARD;
         const float cover = fade_gate(pVisual->vis.fade, SSA > limit);
         if (cover <= 0.f)
             return;
@@ -324,7 +340,7 @@ float R_dsgraph_structure::add_impostor(const ScenePart& part, IRenderable* root
     if (main_view)
         share = fade_view() ? fade_gate(card->fade, card->stands) : float(card->stands);
     // A lamp beside the model would throw the texels of its pictures on the walls.
-    else if (o.view_pos.distance_to_sqr(centre) < _sqr(8.f * card->vis.sphere.R))
+    else if (o.view_pos.distance_to_sqr(centre) < _sqr(g_far_bodies->lamp_keeps_off * card->vis.sphere.R))
         return 0.f;
     if (share > 0.f)
         insert_dynamic(part, root, card, centre, share);
@@ -362,7 +378,7 @@ void R_dsgraph_structure::add_leafs_dynamic(const ScenePart& part, IRenderable* 
             Fvector Tpos;
             float D;
             part.xform.transform_tiny(Tpos, pV->vis.sphere.P);
-            float ssa = CalcSSA(D, Tpos, pV->vis.sphere.R / 2.f); // assume dynamics never consume full sphere
+            float ssa = CalcSSA(D, Tpos, pV->vis.sphere.R * g_far_bodies->filled); // assume dynamics never consume full sphere
             if (ssa < r_ssaLOD_A)
                 _use_lod = TRUE;
         }

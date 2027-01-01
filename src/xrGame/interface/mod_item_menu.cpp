@@ -5,6 +5,7 @@
 #include "interface/mod_item_menu.h"
 
 #include "object/script_game_object.h"
+#include "xrCore/Tuning.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrXms/xms_interface.h"
 
@@ -12,6 +13,13 @@
 
 namespace
 {
+struct ItemMenu
+{
+    u32 rows_most;
+    void Read(const Tuning::Section& in) { in(rows_most, "rows_most"); }
+};
+const Tuning::Table<ItemMenu> g_menu{"engine_item_menu"};
+
 struct Side
 {
     lua_State* state{};
@@ -68,8 +76,7 @@ int strange_kind(lua_State* const L)
 // (id, caption): a row of the thing that is asked about
 int give_row(lua_State* const L)
 {
-    constexpr size_t most = 16;
-    if (s_side.asked && s_side.asked->size() < most)
+    if (s_side.asked && s_side.asked->size() < g_menu->rows_most)
         s_side.asked->push_back({int(luaL_checkinteger(L, 1)), luaL_checkstring(L, 2)});
     return 0;
 }

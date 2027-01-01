@@ -6,7 +6,10 @@
 // trail maps. Not a public header.
 #pragma once
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <initializer_list>
@@ -297,6 +300,26 @@ inline u32 window_strips(int ox, int oz, int nx, int nz, int n, bool valid, Rect
 namespace trails
 {
 constexpr int k_tile = 64; // L0 texels per composite / pool tile
+constexpr int k_pool = 8;  // L0 texels to a texel of L1
+constexpr u32 k_presets = 5;
+
+// configs\engine\tracks.ltx: L0 is the near map, L1 the far one.
+struct Maps
+{
+    std::array<u32, k_presets> near_map, far_map;
+    float far_least_radius;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(near_map, "near_map", 256, 4096);
+        in(far_map, "far_map", 256, 4096);
+        for (auto* const sides : {&near_map, &far_map})
+            for (u32& side : *sides)
+                side -= side % u32(k_tile);
+        in(far_least_radius, "far_least_radius");
+    }
+};
+inline const Tuning::Table<Maps> g_maps{"engine_tracks"};
 
 // A toroidal trail map: the world texel (x, z) lives at (x mod n, z mod n).
 struct Map

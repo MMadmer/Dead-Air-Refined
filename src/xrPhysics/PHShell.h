@@ -47,7 +47,7 @@ public:
     // The world updates the shell from now on, and leaves it alone again.
     void EnableObject();
     void DisableObject();
-    void SetAirResistance(float linear = default_k_l, float angular = default_k_w) override
+    void SetAirResistance(float linear = g_free_bodies->air, float angular = g_free_bodies->turn_air) override
     {
         for (auto& it : elements)
             it->SetAirResistance(linear, angular);
@@ -119,8 +119,9 @@ public:
     void let_go() override;
     void start_moving(
         std::span<const Fmatrix> now, std::span<const Fmatrix> next, const Fvector& way, float seconds) override;
-    void set_DynamicLimits(float l_limit = default_l_limit, float w_limit = default_w_limit) override;
-    void set_DynamicScales(float l_scale = default_l_scale, float w_scale = default_w_scale) override;
+    void set_DynamicLimits(
+        float l_limit = g_free_bodies->fastest, float w_limit = g_free_bodies->fastest_turn) override;
+    void set_DynamicScales(float l_scale = g_free_bodies->slowed, float w_scale = g_free_bodies->turn_slowed) override;
     void set_ContactCallback(ContactCallbackFun* callback) override;
     void SetAnimated(bool v) override;
     void add_ContactEvent(ContactEventFun* listener) override;
@@ -152,7 +153,7 @@ public:
     void set_AngularVel(const Fvector& velocity) override;
     void TransformPosition(const Fmatrix& form) override;
     void SetGlTransformDynamic(const Fmatrix& form) override;
-    void set_ApplyByGravity(bool flag) override;
+    void set_ApplyByGravity(bool flag, const void* by) override;
     bool get_ApplyByGravity() override;
     void SetMaterial(u16 m) override;
     void SetMaterial(LPCSTR m) override;

@@ -1,0 +1,9 @@
+; The fires of the terrains: they burn while somebody keeps them (dead_air_x64_life_day.script near the player,
+; dead_air_x64_life_births.script for a whole terrain).
+
+[engine_kept_fires]
+kept_within = 12              ; metres from a fire to whoever keeps it
+looked_every = 500            ; milliseconds, one terrain at a time
+burns_on = 3600               ; seconds of the game a fire that nobody keeps burns at least
+burns_on_more = 3600          ; seconds of the game more at most, each fire its own
+terrain_every = 12000         ; seconds of the game between two looks at all the fires of a terrain

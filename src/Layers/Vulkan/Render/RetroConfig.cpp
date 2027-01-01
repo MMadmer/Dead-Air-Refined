@@ -14,6 +14,19 @@ namespace
 {
 constexpr pcstr kModels = "eyes_of_models", kTextures = "sheets_of_textures";
 
+// configs\engine\returned_light.ltx.
+struct SheetsInTheDark
+{
+    float strength, spread;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(strength, "strength");
+        in(spread, "spread");
+    }
+};
+const Tuning::Table<SheetsInTheDark> g_sheets_in_the_dark{"engine_returned_light_sheets"};
+
 // The numbers of a list from its item `first` on; how many of them there are, at most `count`.
 u32 numbers(pcstr text, int first, float* out, u32 count)
 {
@@ -69,9 +82,9 @@ Config::Eyes read_eyes(const CInifile& ini, pcstr section)
 {
     Config::Eyes eyes;
     eyes.section = section;
-    eyes.light = light_of(ini, section, 300.f);
-    eyes.width = width_of(ini, section, 2.5f);
-    eyes.radius = std::clamp(number(ini, section, "radius", .008f), .0005f, .5f);
+    eyes.light = light_of(ini, section, g_eyes_in_the_dark->strength);
+    eyes.width = width_of(ini, section, g_eyes_in_the_dark->spread);
+    eyes.radius = std::clamp(number(ini, section, "radius", g_eyes_in_the_dark->radius), .0005f, .5f);
     for (const CInifile::Item& line : ini.r_section(section).Data)
     {
         if (!line.first.size() || !line.second.size() || strncmp(line.first.c_str(), "eye_", 4) != 0)
@@ -104,8 +117,8 @@ Config::Sheet read_sheet(const CInifile& ini, pcstr section)
 {
     Config::Sheet sheet;
     sheet.section = section;
-    sheet.light = light_of(ini, section, 18.f);
-    sheet.width = width_of(ini, section, 1.5f);
+    sheet.light = light_of(ini, section, g_sheets_in_the_dark->strength);
+    sheet.width = width_of(ini, section, g_sheets_in_the_dark->spread);
     sheet.reach = lobe_reach(sheet.width);
     for (const CInifile::Item& line : ini.r_section(section).Data)
     {

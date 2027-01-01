@@ -1,0 +1,12 @@
+; The frames binoculars put around those they see.
+
+[engine_binocular_marks]
+texture = ui\ui_enemy_frame  ; its four corners are the corners of a frame
+texture_size = 32            ; pixels of its side
+corner = 11                  ; pixels of the side of a corner, and the side of the smallest frame
+locked_within = 2            ; pixels from where the frame has to be: as near it has found him and stays with him
+seeking_opacity = 128        ; 0..255, of a frame on its way
+found_opacity = 255          ; 0..255, of one that has found somebody who is no person
+enemy = 255, 0, 0, 128       ; red, green, blue and opacity of one that has found a person, an enemy
+neutral = 255, 255, 128, 128 ; the same, somebody neutral
+friend = 0, 255, 0, 128      ; the same, a friend

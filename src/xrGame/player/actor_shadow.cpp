@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "player/Actor.h"
+#include "player/PlayerData.h"
 #include "item/CustomOutfit.h"
 #include "Include/xrRender/Kinematics.h"
 #include "object/Level.h"
@@ -62,7 +63,7 @@ shared_str CActor::shadow_caster_visual() const
     else if (pSettings->line_exist(cNameSect(), "shadow_visual"))
         name = pSettings->r_string(cNameSect(), "shadow_visual");
     else
-        name = "actors\\stalker_neutral\\stalker_neutral_1";
+        name = g_player->figure;
 
     // Nothing to duplicate when the visible model is the complete one already.
     if (!name.size() || normalized_visual(name) == normalized_visual(cNameVisual()))
@@ -167,11 +168,10 @@ std::span<const ScenePart> CActor::shadow_parts(const Fvector& source, bool carr
     // player walked up to lost his shadow - reported as the shadow from a campfire vanishing on
     // approach. A carried lamp rides the actor's head, about 0.7 m off his centre; a fire he can
     // stand next to is a metre away at the closest its own collision allows.
-    constexpr float k_carried_light_r = 0.8f;
     Fvector center;
     Center(center);
     const auto parts = m_shadow_parts.all();
-    if (parts.empty() || center.distance_to_sqr(source) < k_carried_light_r * k_carried_light_r)
+    if (parts.empty() || center.distance_to_sqr(source) < g_player->carried_light * g_player->carried_light)
         return {};
 
     // A lamp he carries sits among the shadow model's weapon and gear (a glowstick held out, the lighter at the

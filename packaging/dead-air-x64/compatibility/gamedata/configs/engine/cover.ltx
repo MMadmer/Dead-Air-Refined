@@ -1,0 +1,21 @@
+; The covers of a level: which places are ones, and how somebody chooses among them. The worth of a cover is the better the less
+; it is: 0 hides wholly from the enemy, 1 from nothing.
+
+[engine_cover]
+height = 3      ; metres higher or lower a cover may lie, unless the one who looks says otherwise
+kept_radii = 3  ; times the radius of the search, the last cover no farther away is weighed again
+edge_cover = 16 ; of 15: a place at the edge of the ground whose cover that way is less is one; 16: every such place
+
+[engine_cover_choice]
+threat_aside = 30  ; degrees: no cover is taken that the way to leads past the enemy so near
+threat_past = 1.5  ; times that way: an enemy farther on does not matter
+open_way = 10      ; added where one can walk from the cover straight at the enemy
+ambush_moved_m = 5 ; metres the enemy moves until a cover for an ambush is chosen anew
+open_square = 90   ; degrees, the width of a view that is open at once
+open_ways = 360    ; directions tried for the widest view, at least 1
+
+; What a person of the Zone adds to it of his own.
+[engine_npc_cover]
+careless = 0.5                   ; the weight of open ground on the way; his care for covers, 0..1, is added to it
+away_turns = 0, 45, -45, 90, -90 ; degrees from straight away from the enemy, tried in this order
+away_shares = 1, 0.5             ; of the distance to go, tried in this order each time

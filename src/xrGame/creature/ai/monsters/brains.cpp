@@ -149,18 +149,18 @@ std::span<const StateNode> zombie_states()
 }
 
 const BrainKind plain_minds[] = {
-    {"boar", controlled_states, BrainRows::boar, false, BrainRows::round_of_day},
-    {"burer", burer_states, BrainRows::burer, false, BrainRows::round_of_night},
-    {"cat", common_states, BrainRows::cat, false, BrainRows::round_of_night},
-    {"chimera", chimera_states, BrainRows::chimera, true, BrainRows::round_of_night},
+    {"boar", controlled_states, BrainRows::boar},
+    {"burer", burer_states, BrainRows::burer},
+    {"cat", common_states, BrainRows::cat},
+    {"chimera", chimera_states, BrainRows::chimera, true},
     {"controller", controller_states, BrainRows::controller},
-    {"flesh", controlled_states, BrainRows::flesh, false, BrainRows::round_of_day},
+    {"flesh", controlled_states, BrainRows::flesh},
     {"fracture", common_states, BrainRows::fracture},
     {"poltergeist", poltergeist_states, BrainRows::poltergeist},
-    {"pseudodog", common_states, BrainRows::pseudodog, false, BrainRows::round_of_day},
-    {"pseudogigant", controlled_states, BrainRows::boar, false, BrainRows::round_of_day},
-    {"snork", common_states, BrainRows::cat, false, BrainRows::round_of_day},
-    {"tushkano", controlled_states, BrainRows::tushkano, false, BrainRows::round_of_night},
+    {"pseudodog", common_states, BrainRows::pseudodog},
+    {"pseudogigant", controlled_states, BrainRows::boar},
+    {"snork", common_states, BrainRows::cat},
+    {"tushkano", controlled_states, BrainRows::tushkano},
     {"zombie", zombie_states, BrainRows::zombie},
 };
 constexpr std::string_view plainest = "cat";

@@ -7,6 +7,26 @@
 
 namespace RowText
 {
+pcstr Written::keep(std::string_view text)
+{
+    if (text.empty())
+        return "";
+    shared_str& kept = m_kept.emplace_back();
+    kept._set(text);
+    return kept.c_str();
+}
+
+void Written::add(pcstr name, pcstr words)
+{
+    const pcstr own = keep(name);
+    rows.push_back({own, keep(words)});
+}
+
+void Written::Read(const Tuning::Section& in)
+{
+    in.each([this](pcstr name, pcstr words) { add(name, words); });
+}
+
 std::string_view next(std::string_view& text, char separator)
 {
     const size_t end = text.find(separator);

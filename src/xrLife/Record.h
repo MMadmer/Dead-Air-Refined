@@ -14,7 +14,9 @@
 
 namespace life::record
 {
-constexpr u32 version = 1;
+// 2: what a purse, a rank and a relation change by where the first had the figures themselves, what of a relation the game
+// is still to be given, and fact::Gained.
+constexpr u32 version = 2;
 
 struct Bytes
 {

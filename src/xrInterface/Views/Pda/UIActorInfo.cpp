@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Pda/UIActorInfo.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Items/UICharacterInfo.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
@@ -12,6 +13,18 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Windows/UIFrameLineWnd.h"
 #include "xrUICore/Windows/UIFrameWindow.h"
+
+namespace
+{
+// configs\engine\pda_look.ltx
+struct DeedRow
+{
+    float margin;
+
+    void Read(const Tuning::Section& in) { in(margin, "margin"); }
+};
+const Tuning::Table<DeedRow> g_deed_row{"engine_pda_deeds"};
+} // namespace
 
 // ---- a section
 void CUIActorStaticticHeader::Init(CUIXml& xml)
@@ -63,8 +76,7 @@ void CUIActorStaticticDetail::Show(const int number, const ui::DeedView& deed)
     m_count->SetText(deed.count.c_str());
     m_count->SetTextColor(deed.color.value_or(m_color));
     m_points->SetText(deed.points.c_str());
-    constexpr float gap = 3.f;
-    SetHeight(std::max(m_height, m_name->GetWndPos().y + m_name->GetHeight() + gap));
+    SetHeight(std::max(m_height, m_name->GetWndPos().y + m_name->GetHeight() + g_deed_row->margin));
 }
 
 // ---- the page

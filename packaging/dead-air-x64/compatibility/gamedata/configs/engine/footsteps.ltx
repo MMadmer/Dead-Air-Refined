@@ -1,0 +1,15 @@
+; When a foot is heard, and how loudly: of everything that walks.
+
+[engine_footsteps]
+ground_within = 0.5           ; metres above and under the bone of the foot its surface is looked for: water stands over the sole
+whole_power_at = 4            ; m/s of the motion: a step is as hard as it can be (for a motion step_params do not name)
+least_power = 0.2             ; of a step of such a motion
+
+; A step is heard once, whatever motions follow one another.
+[engine_footstep_times]
+soonest = 0.35                ; of a cycle: two steps of one foot are never nearer
+just_missed = 0.25            ; of a cycle before the moment a new motion begins at: that step may have been missed
+missed_after = 0.6, 1.5       ; cycles of silence of the foot, for it to have been missed
+faster_by = 1.5               ; times its rate a motion may go on; beyond that somebody has set its time
+leap = 0.1                    ; seconds more that are let pass
+too_late = 200                ; milliseconds: a step that could not be told for so long is not heard

@@ -22,6 +22,9 @@
 #    include "Layers/Vulkan/Deferred/da_vrs.h"
 #    include "Layers/Vulkan/Deferred/da_rt.h"
 
+#include "ScreenEffects.h"
+#include "Layers/Vulkan/Render/da_cloud_map.h"
+
 #include <algorithm>
 
 // Ripple-field resolution the preset picked (0 = the analytic ring path only): the target pair
@@ -143,10 +146,10 @@ CRenderTarget::CRenderTarget()
     param_noise = 0.f;
     param_duality_h = 0.f;
     param_duality_v = 0.f;
-    param_noise_fps = 25.f;
+    param_noise_fps = g_screen_effects->grain_rate;
     param_noise_scale = 1.f;
 
-    im_noise_time = 1.0f / 100.0f;
+    im_noise_time = g_screen_effects->grain_first;
     im_noise_shift_w = 0;
     im_noise_shift_h = 0;
 
@@ -264,9 +267,8 @@ CRenderTarget::CRenderTarget()
         // sample must not tax everyone else. Full device size on purpose - the UI canvas,
         // the scissors, the font-atlas pick and the glyph emitter are all pinned to
         // Device.dwWidth/dwHeight (see the pda-3d port plan).
-        // The cloud deck field: 512 texels over a 6 km square is ~12 m per texel, which is
-        // finer than any cloud edge the field produces. One megabyte.
-        rt_cloud_map.create(r2_RT_cloud_map, 1024, 1024, gvk::FMT_A8R8G8B8, 1);
+        // The cloud deck field: a texel is finer than any cloud edge the field produces.
+        rt_cloud_map.create(r2_RT_cloud_map, g_cloud_map->texels, g_cloud_map->texels, gvk::FMT_A8R8G8B8, 1);
         // Same format as the base depth so CopyResource works; the passes after the G-buffer
         // read it to tell first-person pixels apart (da_first_person.h).
         rt_depth_copy.create(r2_RT_depth_copy, w, h, HW.Caps.fDepth, 1);

@@ -36,9 +36,9 @@ struct SoundDuck
 {
     xr_string name;
     u32 by{}, of{};                // buses, a bit each
-    float from{ -40.f }, full{ -20.f }; // the loudness at which it begins, and has gone all the way
+    float from{}, full{};          // the loudness at which it begins, and has gone all the way
     float amount{};                // decibels
-    float attack{ .05f }, release{ .5f }; // seconds to 63 % of the way, down and back
+    float attack{}, release{};     // seconds to 63 % of the way, down and back
 };
 
 // What the game may be in for a while - a man is stunned, somebody talks to him - and what every bus sounds like then.
@@ -53,7 +53,7 @@ struct SoundState
     };
 
     xr_string name;
-    float enter{ .3f }, leave{ .6f }; // seconds from nothing to the whole of it, and back
+    float enter{}, leave{}; // seconds from nothing to the whole of it, and back
     xr_vector<Change> changes;
 };
 
@@ -68,7 +68,7 @@ struct SoundLimit
 // How far apart the loudest and the quietest may be, in LUFS and decibels.
 struct SoundRange
 {
-    float ceiling{ -1.f }; // the highest the wave of the whole mix may go
+    float ceiling{}; // the highest the wave of the whole mix may go
     float loud{ 0.f }, loud_ratio{ 1.f };      // what is louder is brought nearer to it by so many times,
     float quiet{ -120.f }, quiet_ratio{ 1.f }; // and so is what is quieter,
     float raise{};                             // but by no more than this
@@ -91,7 +91,7 @@ struct SoundPlace
 {
     xr_string name;
     Fvector at{}; // to the right, up and ahead of the head, in metres
-    float size{ .3f };
+    float size{};
     bool with_view{}; // turns with his eyes, as what he holds does, not with his body
 };
 

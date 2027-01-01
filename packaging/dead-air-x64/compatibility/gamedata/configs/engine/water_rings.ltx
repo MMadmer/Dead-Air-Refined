@@ -1,0 +1,19 @@
+; The rings on water: of what falls into it, of who wades in it and of the rain.
+
+[engine_water_rings]
+rate = 30            ; steps of the water a second
+most_steps = 3       ; steps a frame; under a lower frame rate the rings run slower
+settled_after = 180  ; seconds after the last ring was made the water is smooth
+least_depth = 0.05   ; metres, the least mean depth of a water: over a shallow one the rings run slower
+loss = 0.03          ; share of its height a ring of any length loses a second
+viscosity = 0.00005  ; m2/s, what takes the short rings first
+puddle_keeps = 0.97  ; share of its height a ring in a puddle keeps over a step
+impact_time = 0.1    ; seconds the push of what hits the water is spread over
+
+; The rings of a rain's largest drops, at the highest quality of the rain.
+[engine_water_rings_rain]
+least_rain = 0.05   ; mm/h, a lighter rain makes none
+least_drop = 3      ; mm, a smaller drop leaves none of its own
+fall_speed = 5      ; m/s of such drops
+crater = 0.006      ; metres, the depth a drop leaves
+most_chance = 0.35  ; of a drop in a texel a step; what is over it makes the drops deeper, not more

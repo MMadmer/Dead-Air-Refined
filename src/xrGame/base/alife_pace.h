@@ -6,7 +6,22 @@
 #include <algorithm>
 
 #include "xrCommon/xr_unordered_map.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/clsid.h"
+
+// configs\engine\offline_pace.ltx.
+struct OfflinePace
+{
+    u32 stretch_most;
+    float cost_passes;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(stretch_most, "stretch_most", 1);
+        in(cost_passes, "cost_passes", 1.f);
+    }
+};
+inline const Tuning::Table<OfflinePace> g_offline_pace{"engine_offline_pace"};
 
 // How many offline objects are due. The offline world runs by the clock: as many objects a sixtieth of a second as the
 // configs say, whatever the frame rate is. What a pass had no time for is owed to the next ones, up to one round of all
@@ -40,7 +55,7 @@ public:
     // a share costs more than a pass has, the pace holds all the same; where it costs very much more, the frame does.
     static u32 stretch(u32 due, u32 objects_per_update)
     {
-        return std::clamp(due / std::max(objects_per_update, 1u), 1u, 4u);
+        return std::clamp(due / std::max(objects_per_update, 1u), 1u, g_offline_pace->stretch_most);
     }
 };
 
@@ -60,6 +75,6 @@ public:
     void took(CLASS_ID class_id, float seconds)
     {
         if (const auto [cost, first] = m_costs.try_emplace(class_id, seconds); !first)
-            cost->second += (seconds - cost->second) / 8;
+            cost->second += (seconds - cost->second) / g_offline_pace->cost_passes;
     }
 };

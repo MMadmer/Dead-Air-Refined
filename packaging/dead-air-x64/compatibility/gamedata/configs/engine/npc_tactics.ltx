@@ -1,0 +1,143 @@
+; How people fight by what they know: covers, fire, roles, grenades. The same keys of [ai_tactics] in dead_air_x64_ai.ltx
+; are asked first; these are the answers where that file, or the older copy of it a mod carries, is silent.
+
+[engine_npc_tactics]
+; doctrine: beyond engage_max an NPC closes in only from cover to cover, else it holds and lets the enemy come
+approach_min_gain_m = 5       ; a bound must cut the known distance by this much (no endless re-run)
+approach_aggr_min = 0.35      ; aggression needed to close the distance through covers
+approach_radius_m = 30        ; covers searched for the next bound
+approach_search_ms = 1500     ; re-search of the bound while nothing moved
+approach_moved_m = 2          ; the NPC moved this far: search again
+approach_threat_moved_m = 5   ; the belief moved this far: search again
+approach_cover_max = 0.5      ; cover value a bound or a fall back cover must reach toward the belief
+approach_max_ms = 20000       ; a bound not reached by then is given up where the NPC stands
+fire_on_order_max_s = 8       ; an undetected fire_on_order squad opens up after this without the order
+reload_window_s = 2           ; a heard enemy reload lets an aggressive NPC push or peek this long
+; reaction (identification -> first aimed shot) and aim settle
+react_blink_ms = 400          ; a target out of sight this briefly stays acquired
+react_reacquire_s = 4         ; a target seen again within this time is re-acquired, not identified anew
+react_reacquire_mult = 0.35   ; share of the reaction a re-acquisition takes
+react_dist_ms = 1.5           ; added per metre of known distance
+react_peripheral_deg = 35     ; identified outside this angle from the head direction...
+react_peripheral_ms = 150     ; ...adds this
+react_fear_mult = 0.5         ; reaction x (1 + mult x fear)
+react_fatigue_mult = 0.2      ; reaction x (1 + mult x (1 - stamina))
+alert_memory_s = 10           ; danger or combat this recent: no react_idle_ms
+settle_start_mult = 3.0       ; dispersion right after (re)acquisition and for suppression bursts
+settle_fear_mult = 1.0        ; settle_s x (1 + mult x fear)
+settle_fatigue_mult = 0.3     ; settle_s x (1 + mult x (1 - stamina))
+acc_suppression_mult = 1.0    ; dispersion x (1 + mult x suppression)
+acc_wound_mult = 0.5          ; dispersion x (1 + mult x (1 - health))
+acc_fatigue_mult = 0.3        ; dispersion x (1 + mult x (1 - stamina))
+acc_lateral_mult = 0.5        ; dispersion x (1 + mult x min(1, lateral speed / acc_lateral_ref))
+acc_lateral_ref = 5           ; m/s
+; suppression: bursts at the own last-seen point only, within the profile's supp_window_s
+supp_classes = smg, rifle, mg ; weapons that suppress
+supp_floor_m = 2              ; centre to the last-seen centre: another floor above this close by...
+supp_slope = 0.2              ; ...a height difference up to this x the distance is terrain, not a floor
+supp_order_window_s = 12      ; an ordered cover (suppressor, rearguard) uses its own last sight this long
+supp_precise_m = 2.5          ; the line of fire reaches the point within this
+supp_near_m = 2.5             ; no burst into a wall this close
+; cover choice and path exposure toward the belief
+cover_open_value = 0.6        ; above this toward the belief a spot is exposed
+cover_min_enemy_m = 3         ; no cover closer to the belief (with the weapon's min)
+lof_low_max = 0.4             ; a low wall: low cover below this and high cover open
+short_range_engage_max = 100  ; weapons with engage_max up to this are short-range
+exposure_open_limit_m = 6     ; short guns: open metres to a cover away or across (none out of the open)
+exposure_gap_m = 2            ; toward the enemy: this; the trained under a mate's suppression: the limit
+open_fight_budget_m = 12      ; open metres toward the enemy a short gun crosses in one fight in all
+step_hold_ms = 15000          ; a short gun with no covered way to a search goal watches it this long
+exposure_unknown_share = 0.5  ; share of a straight line blocked by a wall counted as open
+score_line_of_fire = 0.5      ; bonus of a low wall with a clear view over it
+score_band = 2.0              ; per effective range outside the weapon's band
+score_aggr = 1.0              ; aggressive profiles prefer covers closer to the belief
+score_aggr_range_m = 30       ; metres closer that are worth one of it
+score_travel = 0.02           ; per metre to travel
+score_exposure = 0.15         ; per open metre on the way, x (0.5 + cover discipline)
+; fall back to better cover
+at_cover_m = 1.5              ; the NPC holds its cover within this
+no_cover_memory_ms = 3000     ; for so long after a search in vain no cover is looked for
+hit_in_cover_ms = 1500        ; a hit at the cover compromises it for this long
+pressure_ms = 3000            ; a hit this recent puts a worried NPC under pressure
+worried_supp_min = 0.3        ; suppression that does the same
+reload_near_m = 15            ; reloading in the open with the enemy nearer than this
+fallback_cooldown_ms = 8000   ; no new fall back sooner than this after one ended
+fallback_max_ms = 15000       ; a fall back not reached by then ends where the NPC stands
+fallback_radius_m = 30        ; metres, covers searched for a fall back
+fallback_min_gain_m = 3       ; a fall back cover is at least this much farther from the belief
+fallback_min_move_m = 3       ; a fanatic's relocation moves at least this far
+; return fire (profile return_fire_m): seen at close range, in the open or in the cover it has, shoot back first
+return_fire_ms = 2000, 4000   ; how long the exchange lasts before the move to cover
+return_fire_cooldown_ms = 10000; no new exchange this soon after one ended
+; peeking
+peek_hold_ms = 1000, 3000     ; exposure when holding a look-out: trained (peek 1) .. untrained (peek 0)
+peek_avoid_min = 0.5          ; peek discipline from which a look-out spot is not reused
+peek_reuse_m = 2              ; metres from a look-out: this near it is the same one
+danger_cover_ms = 120000      ; a cover a mate reported under fire stays dangerous this long
+danger_cover_m = 3            ; metres around such a cover that are dangerous too
+; squad roles: the leader orders a suppressor and a flanker by message; a role applies on delivery, only to profiles
+; trained for it (profile key roles)
+role_think_ms = 2000          ; the leader reviews his plan this often
+role_hold_s = 20              ; a delivered role lasts this long
+role_renew_s = 12             ; the leader repeats his cover order after this
+flank_role_min = 0.4          ; profile flank needed to be sent around the flank
+flank_short_bonus = 0.2       ; short-range weapons make better flankers once the enemy is within reach
+flank_classes = pistol, smg, shotgun, rifle_old, rifle; weapons a flanker may carry
+flank_exo_mult = 0.5          ; an exo suit is a poor flanker
+flank_repeat_s = 30           ; the leader sends a new flank no sooner than this
+flank_belief_s = 15           ; orders need a belief of the enemy this fresh
+flank_min_enemy_m = 15        ; no flank against an enemy this close
+flank_radius_m = 55           ; covers searched for the flank (reaches 35 deg around at 90 m)
+flank_open_limit_m = 20       ; open metres in all on a flank route (short guns: the stricter limit)
+flank_via_radius_m = 25       ; a two-leg route passes a cover this near the flanker first
+flank_checks = 12             ; open ground checked for this many of the best covers per route search
+flank_agent_checks = 32       ; the best covers by geometry of a route search kept for the agent's checks
+flank_agent_per_update = 8    ; agent's checks (restrictions, mates' covers, known enemies) per update
+flank_walks_per_update = 4    ; open-ground walks per update of the leader's route search
+flank_step_budget_us = 120    ; a route search step goes on to its next tile, check or walk below this
+flank_tile_m = 20             ; a route search's covers are gathered in square tiles of this circle radius
+flank_candidates = 2          ; men whose route the leader looks for before another tactic (at most 4)
+flank_vias = 4                ; covers of a two-leg route's first leg tried per side (at most 4)
+flank_retry_s = 10            ; no covered route: another tactic, the next look this much later
+flank_route_s = 10            ; the leader's route comes with his order while the order is this fresh
+flank_grace_ms = 1500         ; a burst under way when the order comes ends first, within this
+flank_max_ms = 30000          ; a flank not finished by then ends where the flanker stands
+flank_angle_deg = 35, 110     ; the flank cover lies this far off the line from the enemy to the flanker
+supp_role_min = 0.3           ; profile supp needed to be ordered to suppress
+supp_mg_bonus = 0.3           ; a machine gun makes the best suppressor
+supp_order_s = 15             ; the leader's order to suppress holds this long (he renews it)
+cover_fire_msg_s = 6          ; a flanking, cover_me, reloading or fall_back message: cover fire this long
+mate_scan_ms = 500            ; how often an NPC checks for mates it sees moving over open ground
+mate_moving_speed = 1.2       ; m/s
+suppress_burst_ms = 400, 1200 ; one suppression burst
+suppress_pause_ms = 700, 1800 ; the pause after it
+suppress_spread_m = 2         ; bursts go up to this far beside the own last-seen point (cover edges)
+order_range_mult = 1.0        ; the leader springs the ambush when the enemy is inside effective x this
+order_supp_min = 0.05         ; suppression from near misses that counts as being fired on
+bound_min_m = 15              ; bounding overwatch stops closing at this distance
+reload_push_aggr = 0.5        ; aggression needed to push on a heard reload
+; grenades: to flush an enemy who sits still behind cover, is indoors or out of reach; target = an own sighting or
+; hearing, never a report
+gren_think_ms = 4000          ; the profile's gren is rolled this often while a flush target exists
+grenadier_mult = 2            ; x gren for a grenadier
+flush_static_s = 4            ; the belief has not moved for this long
+flush_move_m = 3              ; ...by more than this
+flush_belief_extra_s = 5      ; the belief may be at most flush_static_s + this old
+flush_cover_max = 0.5         ; the believed spot is covered toward the thrower (cover value)
+indoor_cover_max = 0.35       ; all-round high cover of the spot (0 walled in .. 3.14 open): indoors below
+grenade_min_m = 10            ; metres to the target of a throw, at least
+grenade_max_m = 40            ; and at most
+grenade_warn_m = 15           ; a shouted grenade warning makes a hearer this close to it take cover
+grenade_danger_m = 10         ; a warned member's covers keep this far from the grenade...
+grenade_danger_ms = 6000      ; ...for this long
+; counters
+stat_max_dt_ms = 1000         ; ms: a longer frame is no time in the open for the counters
+stat_teleport_m = 20          ; metres in a frame: a longer move is none for the counters
+; What is here alone.
+speed_every = 100             ; milliseconds between two looks at how fast an enemy moves
+speed_share = 0.5             ; of the newest look in what he makes of it
+keeps_suppressor = 1          ; the score of the one who holds the enemy down already, above that of another
+stands_on = 1                 ; metres from a point: any way he looks leads to it
+looks_within = 30             ; degrees of the head off an enemy he may fire at
+hold_spread = 0.75, 1.25      ; of the time he stays exposed, a roll
+suppress_weight = 2           ; of holding the enemy down, when he plans what to do; 1 is the least

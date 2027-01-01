@@ -22,6 +22,7 @@
 #include "Libraries/LuaLibraries.hpp"
 #include "script_protect.hpp"
 #include "xrCore/Hitches.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/XML/ModScript.h"
 #include "xrXms/xms_catalog.h"
 
@@ -971,35 +972,52 @@ void CScriptEngine::collect_all_garbage()
     lua_gc(lua(), LUA_GCCOLLECT, 0);
 }
 
+namespace
+{
+// configs\engine\script_memory.ltx
+struct ScriptMemory
+{
+    u32 frame;
+    Ivector2 headroom, pause;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(frame, "frame", 1, 1000000);
+        in(headroom, "headroom", 1, 4096);
+        in(pause, "pause", 1, 10000);
+    }
+};
+const Tuning::Table<ScriptMemory> g_script_memory{"engine_script_memory"};
+} // namespace
+
 // The collector runs on the scripts' allocations alone: LuaJIT's incremental steps, each paid by the allocation that
 // crossed the threshold, and a cycle once the heap has grown past what the last one left by the headroom. A step forced
 // every frame on top (lua_gcstep 100: 100 KB of debt against the 60 KB the lamp hall's scripts allocate) kept a cycle
 // running all the time - every live object marked over and over, 1.3 ms of the game thread a frame. The headroom is the
-// heap's size, 64 MB at least and 256 MB at most, and never more than half the low arena still free (without LJ_GC64 every
+// heap's size within the limits of the table, and never more than half the low arena still free (without LJ_GC64 every
 // state lives in it). A script that sets its own pause keeps it: the pacing stops for the state.
 //
-// A cycle gets a millisecond of a frame: of the time the frame waits anyway (luaJIT_gcspare), and what that lacks from the
+// A cycle gets its time of every frame: of the time the frame waits anyway (luaJIT_gcspare), and what that lacks from the
 // allocations of the scripts (luaJIT_gcframe). What is left of it goes on in the next frames instead of landing in
 // whichever one the scripts allocated most in.
-constexpr u32 gc_frame_budget_usec = 1000;
-
 u32 CScriptEngine::pace_garbage_collector(u32 spare)
 {
     lua_State* L = lua();
     if (!L)
         return 0;
-    const u32 taken = u32(luaJIT_gcspare(L, int(std::min(spare, gc_frame_budget_usec))));
+    const ScriptMemory& memory = *g_script_memory;
+    const u32 taken = u32(luaJIT_gcspare(L, int(std::min(spare, memory.frame))));
     // A budget of nothing would be no budget: one step is left to the allocations.
-    luaJIT_gcframe(L, int(gc_frame_budget_usec - std::min(taken, gc_frame_budget_usec - 1)));
+    luaJIT_gcframe(L, int(memory.frame - std::min(taken, memory.frame - 1)));
     if (m_gc_pace_off)
         return taken;
     constexpr size_t megabyte = 1024 * 1024;
     const size_t heap = std::max<size_t>(size_t(lua_gc(L, LUA_GCCOUNT, 0)) * 1024, megabyte);
-    size_t headroom = std::clamp(heap, 64 * megabyte, 256 * megabyte);
+    size_t headroom = std::clamp(heap, size_t(memory.headroom.x) * megabyte, size_t(memory.headroom.y) * megabyte);
     luaJIT_LowMem arena;
     if (luaJIT_lowmem(&arena) > 0)
         headroom = std::min(headroom, (arena.reserved > arena.used ? arena.reserved - arena.used : 0) / 2);
-    const int pause = std::clamp(int(100 + headroom * 100 / heap), 110, 1000);
+    const int pause = std::clamp(int(100 + headroom * 100 / heap), memory.pause.x, memory.pause.y);
     const int previous = lua_gc(L, LUA_GCSETPAUSE, pause);
     if (m_gc_pace_set && previous != m_gc_pace_set)
     {

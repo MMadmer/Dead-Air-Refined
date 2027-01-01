@@ -102,9 +102,10 @@ void SetLatencyMode(gvk::SwapChain* chain, bool on, bool boost);
 void LatencySleep(gvk::SwapChain* chain);
 void MarkLatency(gvk::SwapChain* chain, LatencyMarker marker, u64 frame);
 
-// How much longer than the thread that presents the recording thread was at a frame, up to the frame's last submission:
-// the newest frame both are done with, in nanoseconds. For the thread that presents.
-u64 FrameTail(gvk::Device* device);
+// How much longer than the thread that presents, which drew it for `drawn`, the recording thread would have been at the frame
+// before the last one presented, up to the frame's last submission, had the present before it not kept it. In nanoseconds,
+// for the thread that presents.
+u64 FrameTail(gvk::Device* device, u64 drawn);
 } // namespace gvk::impl
 
 namespace gvk

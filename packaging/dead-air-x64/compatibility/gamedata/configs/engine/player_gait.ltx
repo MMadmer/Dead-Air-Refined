@@ -1,0 +1,37 @@
+; How the player goes: what stands in for the keys of an actor's section, the stick, his feet on the ground and in a jump.
+
+; What an actor's section does not say, by the names it has there.
+[engine_player_gait]
+sprint_weight_divisor = 10       ; kilograms in the hands that would take 1 off sprint_koef
+sprint_weight_penalty_max = 0.5  ; off sprint_koef, by what is in the hands
+sprint_gear_penalty_max = 1.5    ; off sprint_koef, by the weapon and the outfit
+sprint_koef_min = 0.3            ; what is left of sprint_koef at least
+overweight_slowdown_rate = 0.0015 ; of the way to the slowest, for a kilogram too many and one he carries freely
+overweight_slowdown_max = 1      ; of the way to the slowest
+overweight_speed_min = 0.3       ; of the speed of a walk: the slowest
+jump_height_stand = 1            ; metres, from a stand
+jump_height_run = 1.1            ; metres, on the run
+jump_height_load_loss = 0.25     ; of the height, for a load of half his own weight
+
+[engine_player_jump]
+written_for = 6.85               ; m/s: the jump_speed the heights belong to, another one makes them more or less
+full_run = 4                     ; m/s: from here on a jump is one on the run
+
+[engine_player_stick]
+runs_from = 0.5                  ; of the way of the stick: from here on a walk is a run
+runs_fully_over = 0.45           ; of its way, after that, to the whole speed of the run
+slowest_walk = 0.4               ; of the walk
+slowest_run = 0.3                ; of the run, where it begins, at least
+crouched = 1.1                   ; of its way is the speed of a crouched one and one on a ladder
+slowest_crouched = 0.3              ; of his speed then, at least
+pedal_from = 0.35                ; of its way: a stick that steers is a pedal from here on
+
+[engine_player_footing]
+soft_landing = 0.1               ; seconds
+hard_landing = 0.3               ; seconds, of one that hurts
+felt_landing = 4                 ; m/s: what is slower is no landing
+jump_rest = 0.3                  ; seconds from one jump to the next
+jump_takeoff = 0.1               ; seconds: still on the feet after it, the jump has come to nothing
+falls_after = 0.2                ; seconds without ground under him
+stands_below = 0.2               ; m/s
+resumes_within = 0.6             ; seconds after a motion he runs on as he did before it

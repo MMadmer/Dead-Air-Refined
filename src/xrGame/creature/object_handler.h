@@ -12,6 +12,7 @@
 #include "xrAICore/Navigation/graph_engine_space.h"
 #include "base/ai_monster_space.h"
 #include "base/alife_space.h"
+#include "creature/weapon_handling.h"
 
 class CGameObject;
 class CInventoryItem;
@@ -73,9 +74,11 @@ public:
     virtual void detach(CInventoryItem* inventory_item);
     CInventoryItem* best_weapon() const;
     void set_goal(MonsterSpace::EObjectAction object_action, CGameObject* game_object = 0, u32 min_queue_size = -1,
-        u32 max_queue_size = -1, u32 min_queue_interval = 300, u32 max_queue_interval = 300);
+        u32 max_queue_size = -1, u32 min_queue_interval = g_weapon_handling->between_bursts,
+        u32 max_queue_interval = g_weapon_handling->between_bursts);
     void set_goal(MonsterSpace::EObjectAction object_action, CInventoryItem* inventory_item, u32 min_queue_size = -1,
-        u32 max_queue_size = -1, u32 min_queue_interval = 300, u32 max_queue_interval = 300);
+        u32 max_queue_size = -1, u32 min_queue_interval = g_weapon_handling->between_bursts,
+        u32 max_queue_interval = g_weapon_handling->between_bursts);
     bool goal_reached();
     IC bool hammer_is_clutched() const;
     IC bool const& infinite_ammo() const;

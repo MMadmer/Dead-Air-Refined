@@ -71,14 +71,15 @@ void CLevelGraph::set_links(xr_vector<LevelGraph::SLink> links)
 // have an end in the air and is nothing to who walks then.
 void CLevelGraph::xms_read_links(pcstr level_name)
 {
-    constexpr float over_floor = 1.f;
     XMS::LevelThings things;
     XMS::ReadLevelThings(level_name, things);
     if (things.links.empty())
         return;
     const auto floor_under = [this](const Fvector& position) {
         const u32 id = valid_vertex_position(position) ? vertex_id(position) : u32(-1);
-        return valid_vertex_id(id) && _abs(vertex_plane_y(id, position.x, position.z) - position.y) < over_floor ? id : u32(-1);
+        const bool on_floor = valid_vertex_id(id) &&
+            _abs(vertex_plane_y(id, position.x, position.z) - position.y) < LevelGraph::g_node_rules->link_height;
+        return on_floor ? id : u32(-1);
     };
     xr_vector<LevelGraph::SLink> links;
     for (const XMS::LevelLink& link : things.links)

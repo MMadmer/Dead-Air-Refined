@@ -6,6 +6,7 @@
 #include "ResourceManager.h"
 #include "da_sky.h"
 
+#include "xrCore/Tuning.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/xrHemisphere.h"
 #include "xrEngine/xr_efflensflare.h"
@@ -300,6 +301,20 @@ void CEnvironmentRender::RenderSky(const env::WeatherFrame& weather, CLensFlare&
     RCache.set_Z(FALSE);
 }
 
+struct CloudLayers
+{
+    float dome_radius, dome_height, first_heading, second_heading;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(dome_radius, "dome_radius", 0.01f);
+        in(dome_height, "dome_height", 0.001f);
+        in(first_heading, "first_heading");
+        in(second_heading, "second_heading");
+    }
+};
+static const Tuning::Table<CloudLayers> g_cloud_layers{"engine_cloud_layers"};
+
 void CEnvironmentRender::RenderClouds(const env::WeatherFrame& weather)
 {
     if (!clouds_sh)
@@ -307,16 +322,17 @@ void CEnvironmentRender::RenderClouds(const env::WeatherFrame& weather)
 
     RImplementation.rmFar(RCache);
 
+    const CloudLayers& tuned = *g_cloud_layers;
     Fmatrix mXFORM, mScale;
-    mScale.scale(10, 0.4f, 10);
+    mScale.scale(tuned.dome_radius, tuned.dome_height, tuned.dome_radius);
     mXFORM.rotateY(weather.clouds_rotation);
     mXFORM.mulB_43(mScale);
     mXFORM.translate_over(Device.vCameraPosition);
 
     Fvector wd0, wd1;
     Fvector4 wind_dir;
-    wd0.setHP(PI_DIV_4, 0);
-    wd1.setHP(PI_DIV_4 + PI_DIV_8, 0);
+    wd0.setHP(deg2rad(tuned.first_heading), 0);
+    wd1.setHP(deg2rad(tuned.second_heading), 0);
     wind_dir.set(wd0.x, wd0.z, wd1.x, wd1.z).mul(0.5f).add(0.5f).mul(255.f);
     u32 i_offset, v_offset;
     // Byte order as the vertex declaration reads it (R8G8B8A8, see RenderSky): the stock

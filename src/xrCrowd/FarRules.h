@@ -6,6 +6,8 @@
 
 #include "FarReport.h"
 
+#include "xrCore/Tuning.h"
+
 namespace crowd::far_life
 {
 // By the quality of the effects, 0 to 3.
@@ -54,8 +56,26 @@ public:
     float seconds_to(const Fvector& there) const;
 };
 
-// The hours of the clock in which people light their torches (sr_light.script).
-constexpr bool is_torch_hour(const float hour) { return hour <= 5 || hour >= 19; }
+// What those who show them ask as well (configs\engine\far_squads.ltx).
+struct FarManners
+{
+    float torches_out, torches_on; // hours of the clock
+    float fire_circle;             // metres
+    float kindling, handover;      // seconds
+
+    void Read(const Tuning::Section& in)
+    {
+        in(torches_out, "torches_out");
+        in(torches_on, "torches_on");
+        in(fire_circle, "fire_circle");
+        in(kindling, "kindling");
+        in(handover, "handover", EPS);
+    }
+};
+inline const Tuning::Table<FarManners> g_far_manners{"engine_far_squads_manners"};
+
+// The hours of the clock in which people light their torches.
+inline bool is_torch_hour(const float hour) { return hour <= g_far_manners->torches_out || hour >= g_far_manners->torches_on; }
 
 // Whether there is a fire to be seen where the simulation has nobody light one: some time after people have sat down round
 // it, and not in the rain unless a roof is over it.
@@ -64,13 +84,15 @@ class FarFire
     float m_warm = 0;
 
 public:
-    static constexpr float circle = 14; // metres round it
     bool burns(bool has_people, bool is_put_out, float dt);
 };
 
 // Two bodies for one: the share of the pixels the real one has, a moment after it has come. The figure keeps the others.
-constexpr float handover_time = 0.3f;
-constexpr float handed_over(const float seconds) { return seconds <= 0 ? 0.f : seconds >= handover_time ? 1.f : seconds / handover_time; }
+inline float handed_over(const float seconds)
+{
+    const float handover = g_far_manners->handover;
+    return seconds <= 0 ? 0.f : seconds >= handover ? 1.f : seconds / handover;
+}
 
 // How bright a torch looks from beside its way, by the cosine to the eye.
 float facing(float cosine);

@@ -4,6 +4,7 @@
 #include "IGame_Persistent.h"
 #include "GameFont.h"
 #include "ILoadingScreen.h"
+#include "Load/LoadingPace.h"
 #include "PerformanceAlert.hpp"
 #include "xrLocalization/StringTable.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -534,10 +535,10 @@ void IGame_Persistent::LoadShown()
 // shader, the bar) keeps moving where the screen has no presenter of its own.
 void IGame_Persistent::LoadPump() const
 {
-    // A frame of the loading screen takes its share of the loading: at most a tenth, at most 30 a second.
+    // A frame of the loading screen takes no more than its share of the loading.
     static u32 cost = 0;
     if (loaded || !ll_dwReference || load_screen_renderer.IsActive() || !m_pLoadingScreen->IsShown() || da_loading_presenter_shown() ||
-        Device.TimeContinualNow() - m_load_drawn < std::max(33u, 9 * cost))
+        Device.TimeContinualNow() - m_load_drawn < std::max(g_loading_pace->draw_every, g_loading_pace->rest * cost))
         return;
     const u32 began = Device.TimeContinualNow();
     LoadDraw();

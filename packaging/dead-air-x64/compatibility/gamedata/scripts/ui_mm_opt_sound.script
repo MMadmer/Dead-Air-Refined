@@ -12,10 +12,11 @@ end
 -- has called opt_menu_on_init; the radio station is the list of xms_radio.script, there when a module brings radio music.
 -- The stock nodes of this page (tab_sound in ui_mm_opt*.xml) stay for addons that ship the stock page script.
 local SOUND_LAYOUT = "dead_air_x64_sound_options.ltx"
+local PAGE = system_ini():r_vector("engine_options_window", "page")
 
 function opt_sound:InitControls(x, y, xml, handler)
 	self:SetWndPos(vector2():set(x,y))
-	self:SetWndSize(vector2():set(738,416))
+	self:SetWndSize(vector2():set(PAGE.x,PAGE.y))
 	self:SetAutoDelete(true)
 
 	self.apart = handler.lays_pages

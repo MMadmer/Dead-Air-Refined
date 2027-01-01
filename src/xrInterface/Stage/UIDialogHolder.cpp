@@ -2,7 +2,7 @@
 #include "xrInterface/Stage/UIDialogHolder.h"
 #include "xrInterface/Stage/Narrator.h"
 
-#include "xrEngine/CustomHUD.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_input.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrInterface/Stage/UIHintStrip.h"
@@ -13,7 +13,6 @@
 recvItem::recvItem(CUIDialogWnd* r)
 {
     m_item = r;
-    m_flags.zero();
 }
 bool operator==(const recvItem& i1, const recvItem& i2) { return i1.m_item == i2.m_item; }
 
@@ -24,29 +23,44 @@ namespace
 // so that windows freed by static destructors never meet a destroyed registry.
 CDialogHolder* g_first_holder = nullptr;
 
+struct StripRows
+{
+    u32 most;
+    xr_vector<EGameActions> order;
+    float height, from_edge;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(most, "most");
+        xr_vector<xr_string> names;
+        in(names, "order");
+        for (const xr_string& name : names)
+            order.push_back(ActionNameToId(name.c_str()));
+        in(height, "height");
+        in(from_edge, "from_edge");
+    }
+};
+const Tuning::Table<StripRows> g_strip_rows{"engine_hint_strip_rows"};
+
 // What the strip says now, of the window's rows and the way back.
 xr_vector<SHint> hints_of(const CUIDialogWnd& window, bool pad)
 {
-    // One order in every window, whatever the rows' own.
-    constexpr EGameActions order[] = { kUI_TAB_PREV, kUI_ACCEPT, kUI_ACTION_1, kUI_ACTION_2, kUI_CLICK_2, kUI_CLICK_1, kUI_MOVE_UP,
-        kUI_MOVE_SECONDARY, kUI_MOVE };
-    constexpr size_t most = 3;
-
     if (!window.SaidInstead().empty())
         return window.SaidInstead();
 
     xr_vector<SHint> hints;
-    size_t shown = 0;
+    u32 shown = 0;
+    const xr_vector<EGameActions>& order = g_strip_rows->order;
     for (const SInputRow& row : window.Input())
     {
         if (row.words.empty() || !row.Can())
             continue;
         const bool page = row.action == kUI_TAB_PREV;
         const int key = pad ? row.action != kNOTBINDED ? GetActionDik(row.action, 2) : 0 : row.key;
-        if (!key || (pad && !CPadStage::IsButton(key) && !CPadStage::IsAxis(key)) || (!page && !row.left && shown++ == most))
+        if (!key || (pad && !CPadStage::IsButton(key) && !CPadStage::IsAxis(key)) || (!page && !row.left && shown++ == g_strip_rows->most))
             continue;
         const auto at = std::ranges::find(order, row.action);
-        hints.push_back({ key, pad && row.with != kNOTBINDED ? GetActionDik(row.with, 2) : 0, row.words, page || row.left, u8(at - order) });
+        hints.push_back({ key, pad && row.with != kNOTBINDED ? GetActionDik(row.with, 2) : 0, row.words, page || row.left, u8(at - order.begin()) });
     }
     // With a mouse the way out is a cross or a button of the window; one that has neither has its strip for it.
     if (const pcstr back = window.BackWords(); back && (pad || !hints.empty() || (window.HintStrip() && !window.HasCross())))
@@ -142,24 +156,14 @@ void CDialogHolder::OnWindowDestroyed(CUIWindow* pWindow)
 // and the cursor is left to the next UpdateCursorVisibility.
 void CDialogHolder::ForgetDialog(CUIDialogWnd* pDialog)
 {
-    // The input stack hands over as StopMenu and SetMainInputReceiver do: the receiver above inherits the saved
-    // HUD state, the top one restores it.
+    // The input stack hands over as SetMainInputReceiver does: what the window hid stays hidden under the one above it.
     for (size_t i = m_input_receivers.size(); i > 0; --i)
     {
         if (m_input_receivers[i - 1].m_item != pDialog)
             continue;
 
-        const Flags8 saved = m_input_receivers[i - 1].m_flags;
-        if (i < m_input_receivers.size())
-        {
-            m_input_receivers[i].m_flags.set(recvItem::eCrosshair, saved.test(recvItem::eCrosshair));
-            m_input_receivers[i].m_flags.set(recvItem::eIndicators, saved.test(recvItem::eIndicators));
-        }
-        else if (UseIndicators())
-        {
-            psHUD_Flags.set(HUD_CROSSHAIR_RT, saved.test(recvItem::eCrosshair));
-            ShowIndicators(saved.test(recvItem::eIndicators));
-        }
+        if (i < m_input_receivers.size() && m_input_receivers[i - 1].m_hides_indicators)
+            m_input_receivers[i].m_hides_indicators = true;
         m_input_receivers.erase(m_input_receivers.begin() + (i - 1));
     }
 
@@ -202,21 +206,8 @@ void CDialogHolder::StartMenu(CUIDialogWnd* pDialog, bool bDoHideIndicators)
 
     AddDialogToRender(pDialog);
     SetMainInputReceiver(pDialog, false);
-
-    if (UseIndicators() && !m_input_receivers.empty()) //Alundaio
-    {
-        bool b = !!psHUD_Flags.test(HUD_CROSSHAIR_RT);
-        m_input_receivers.back().m_flags.set(recvItem::eCrosshair, b);
-
-        b = IndicatorsShown();
-        m_input_receivers.back().m_flags.set(recvItem::eIndicators, b);
-
-        if (bDoHideIndicators)
-        {
-            psHUD_Flags.set(HUD_CROSSHAIR_RT, FALSE);
-            ShowIndicators(false);
-        }
-    }
+    if (bDoHideIndicators)
+        m_input_receivers.back().m_hides_indicators = true;
     pDialog->SetHolder(this);
 
     if (pDialog->NeedCursor())
@@ -236,21 +227,8 @@ void CDialogHolder::FocusHeldDialog(CUIDialogWnd* pDialog, bool bDoHideIndicator
 {
     AddDialogToRender(pDialog);
     SetMainInputReceiver(pDialog, false);
-
-    if (UseIndicators() && !m_input_receivers.empty())
-    {
-        bool b = !!psHUD_Flags.test(HUD_CROSSHAIR_RT);
-        m_input_receivers.back().m_flags.set(recvItem::eCrosshair, b);
-
-        b = IndicatorsShown();
-        m_input_receivers.back().m_flags.set(recvItem::eIndicators, b);
-
-        if (bDoHideIndicators)
-        {
-            psHUD_Flags.set(HUD_CROSSHAIR_RT, FALSE);
-            ShowIndicators(false);
-        }
-    }
+    if (bDoHideIndicators)
+        m_input_receivers.back().m_hides_indicators = true;
     pDialog->SetHolder(this);
 
     if (pDialog->NeedCursor())
@@ -270,16 +248,7 @@ void CDialogHolder::FocusHeldDialog(CUIDialogWnd* pDialog, bool bDoHideIndicator
 void CDialogHolder::UnfocusHeldDialog(CUIDialogWnd* pDialog)
 {
     if (TopInputReceiver() == pDialog)
-    {
-        if (UseIndicators() && !m_input_receivers.empty())
-        {
-            bool b = !!m_input_receivers.back().m_flags.test(recvItem::eCrosshair);
-            psHUD_Flags.set(HUD_CROSSHAIR_RT, b);
-            b = !!m_input_receivers.back().m_flags.test(recvItem::eIndicators);
-            ShowIndicators(b);
-        }
         SetMainInputReceiver(nullptr, false);
-    }
     else
         SetMainInputReceiver(pDialog, true);
 
@@ -294,17 +263,7 @@ void CDialogHolder::StopMenu(CUIDialogWnd* pDialog)
     R_ASSERT(pDialog->IsShown());
 
     if (TopInputReceiver() == pDialog)
-    {
-        if (UseIndicators() && !m_input_receivers.empty()) //Alundaio
-        {
-            bool b = !!m_input_receivers.back().m_flags.test(recvItem::eCrosshair);
-            psHUD_Flags.set(HUD_CROSSHAIR_RT, b);
-            b = !!m_input_receivers.back().m_flags.test(recvItem::eIndicators);
-            ShowIndicators(b);
-        }
-
         SetMainInputReceiver(nullptr, false);
-    }
     else
         SetMainInputReceiver(pDialog, true);
 
@@ -367,15 +326,15 @@ void CDialogHolder::DoRenderDialogs()
     DrawPad();
 }
 
-void CDialogHolder::OnExternalHideIndicators()
+bool CDialogHolder::HidesIndicators() const
 {
-    xr_vector<recvItem>::iterator it = m_input_receivers.begin();
-    xr_vector<recvItem>::iterator it_e = m_input_receivers.end();
-    for (; it != it_e; ++it)
-    {
-        (*it).m_flags.set(recvItem::eIndicators, FALSE);
-        (*it).m_flags.set(recvItem::eCrosshair, FALSE);
-    }
+    return std::ranges::any_of(m_input_receivers, &recvItem::m_hides_indicators);
+}
+
+void CDialogHolder::LetIndicators()
+{
+    for (recvItem& receiver : m_input_receivers)
+        receiver.m_hides_indicators = false;
 }
 
 CUIDialogWnd* CDialogHolder::TopInputReceiver()
@@ -405,10 +364,8 @@ void CDialogHolder::SetMainInputReceiver(CUIDialogWnd* ir, bool _find_remove)
             for (; cnt > 0; --cnt)
                 if (m_input_receivers[cnt - 1].m_item == ir)
                 {
-                    m_input_receivers[cnt].m_flags.set(
-                        recvItem::eCrosshair, m_input_receivers[cnt - 1].m_flags.test(recvItem::eCrosshair));
-                    m_input_receivers[cnt].m_flags.set(
-                        recvItem::eIndicators, m_input_receivers[cnt - 1].m_flags.test(recvItem::eIndicators));
+                    if (m_input_receivers[cnt - 1].m_hides_indicators)
+                        m_input_receivers[cnt].m_hides_indicators = true;
                     xr_vector<recvItem>::iterator it = m_input_receivers.begin();
                     std::advance(it, cnt - 1);
                     m_input_receivers.erase(it);
@@ -733,7 +690,7 @@ void CDialogHolder::ShowHints()
     }
     m_free_strip->Show(std::move(hints));
     m_free_strip->SetVisible(!m_free_strip->Empty());
-    constexpr float height = 28.4f, edge = 10.f;
+    const float height = g_strip_rows->height, edge = g_strip_rows->from_edge;
     const float length = m_free_strip->Length();
     m_free_strip->SetWndRect(Frect().set(UI_BASE_WIDTH - length - edge * UI().get_current_kx(), UI_BASE_HEIGHT - height - edge,
         UI_BASE_WIDTH - edge * UI().get_current_kx(), UI_BASE_HEIGHT - edge));

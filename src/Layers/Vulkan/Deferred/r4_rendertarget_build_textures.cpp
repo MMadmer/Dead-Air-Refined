@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "Layers/Vulkan/Image/gvk_image.h"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
@@ -9,6 +10,34 @@ static gvk::image::Format to_image_format(gvk::Format format)
 {
     return static_cast<gvk::image::Format>(static_cast<u32>(format));
 }
+
+// The table of the materials' light (r2_material): the diffuse light by the angle of the light to the surface, the
+// highlight by that of the half-way vector, each by a power.
+struct SurfaceShine
+{
+    float edge{}; // a highlight goes out toward the grazing light by the root of this degree
+    float rough_diffuse{}, rough_gloss{}, rough_gloss_share{}; // looks like OrenNayar
+    float plain_diffuse{}, plain_gloss{}; // looks like Blinn
+    float smooth_gloss{}, smooth_wider{}; // looks like Phong
+    float metal_gloss{}, metal_ripple{}, metal_ripples{}, metal_edge{};
+
+    void Read(const Tuning::Section& in)
+    {
+        in(edge, "edge", 0.1f);
+        in(rough_diffuse, "rough_diffuse");
+        in(rough_gloss, "rough_gloss");
+        in(rough_gloss_share, "rough_gloss_share");
+        in(plain_diffuse, "plain_diffuse");
+        in(plain_gloss, "plain_gloss");
+        in(smooth_gloss, "smooth_gloss");
+        in(smooth_wider, "smooth_wider");
+        in(metal_gloss, "metal_gloss");
+        in(metal_ripple, "metal_ripple");
+        in(metal_ripples, "metal_ripples");
+        in(metal_edge, "metal_edge", 0.1f);
+    }
+};
+static const Tuning::Table<SurfaceShine> g_surface_shine{"engine_surface_shine"};
 
 static void generate_jitter(u32* dest, u32 elem_count)
 {
@@ -63,6 +92,7 @@ void CRenderTarget::build_textures()
         subData.SysMemPitch = desc.Width * 2;
         subData.SysMemSlicePitch = desc.Height * subData.SysMemPitch;
 
+        const SurfaceShine& shine = *g_surface_shine;
         // Fill it (addr: x=dot(L,N),y=dot(L,H))
         for (u32 slice = 0; slice < TEX_material_Count; slice++)
         {
@@ -74,37 +104,37 @@ void CRenderTarget::build_textures()
                         y * subData.SysMemPitch + x * 2);
                     float ld = float(x) / float(TEX_material_LdotN - 1);
                     float ls = float(y) / float(TEX_material_LdotH - 1) + EPS_S;
-                    ls *= powf(ld, 1 / 32.f);
+                    ls *= powf(ld, 1 / shine.edge);
                     float fd, fs;
 
                     switch (slice)
                     {
                     case 0:
                     { // looks like OrenNayar
-                        fd = powf(ld, 0.75f); // 0.75
-                        fs = powf(ls, 16.f) * .5f;
+                        fd = powf(ld, shine.rough_diffuse);
+                        fs = powf(ls, shine.rough_gloss) * shine.rough_gloss_share;
                     }
                     break;
                     case 1:
                     { // looks like Blinn
-                        fd = powf(ld, 0.90f); // 0.90
-                        fs = powf(ls, 24.f);
+                        fd = powf(ld, shine.plain_diffuse);
+                        fs = powf(ls, shine.plain_gloss);
                     }
                     break;
                     case 2:
                     { // looks like Phong
                         fd = ld; // 1.0
-                        fs = powf(ls * 1.01f, 128.f);
+                        fs = powf(ls * shine.smooth_wider, shine.smooth_gloss);
                     }
                     break;
                     case 3:
                     { // looks like Metal
-                        float s0 = _abs(1 - _abs(0.05f * _sin(33.f * ld) + ld - ls));
-                        float s1 = _abs(1 - _abs(0.05f * _cos(33.f * ld * ls) + ld - ls));
+                        float s0 = _abs(1 - _abs(shine.metal_ripple * _sin(shine.metal_ripples * ld) + ld - ls));
+                        float s1 = _abs(1 - _abs(shine.metal_ripple * _cos(shine.metal_ripples * ld * ls) + ld - ls));
                         float s2 = _abs(1 - _abs(ld - ls));
                         fd = ld; // 1.0
-                        fs = powf(_max(_max(s0, s1), s2), 24.f);
-                        fs *= powf(ld, 1 / 7.f);
+                        fs = powf(_max(_max(s0, s1), s2), shine.metal_gloss);
+                        fs *= powf(ld, 1 / shine.metal_edge);
                     }
                     break;
                     default: fd = fs = 0;

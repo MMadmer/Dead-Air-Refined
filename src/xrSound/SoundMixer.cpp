@@ -14,7 +14,6 @@ constexpr u32 REST = 10; // milliseconds between two ticks when the game has not
 constexpr u32 REST_RESTLESS = 4; // while a voice fades or waits for its samples
 constexpr double FEEDING = .004; // seconds a tick may spend on the streams
 
-constexpr float VOLUME_GLIDE = .3f; // seconds from silence to the whole volume
 constexpr double SOON = .001; // what begins no later than that begins at once
 
 // The device's clock goes from block to block. It is read at any time within one, so where it was farthest ahead of
@@ -213,7 +212,7 @@ u32 SoundMixer::tick()
         place_voices(begun);
 
     const SoundFrame& frame = *m_heard;
-    const float glide = dt / VOLUME_GLIDE;
+    const float glide = dt / g_sound_voices->world_glide;
     m_volume += std::clamp(frame.volume - m_volume, -glide, glide);
     const SoundVoice::Tick step{
         .dt = dt, .clock = m_device.clock(), .volume = m_volume, .effects = frame.effects };
@@ -346,7 +345,7 @@ void SoundMixer::place_voices(double now)
         else if (parting->ended)
             voice->finish();
         else
-            voice->leave(std::max(parting->fade, SoundVoice::FADE), parting->lag);
+            voice->leave(std::max(parting->fade, g_sound_voices->fade), parting->lag);
         m_leaving.push_back(std::exchange(voice, nullptr));
     }
     for (size_t place = 0; place < frame.voices.size(); ++place)

@@ -36,7 +36,7 @@ void CLAItem::Load(IReader& F, u16 version)
 
 void CLAItem::Bake(float fps, u32 frames, const KeyMap& keys)
 {
-    m_fps = fps > 0.f ? fps : 15.f;
+    m_fps = fps > 0.f ? fps : usual_fps;
     m_frames.assign(std::max(frames, 1u), Frame{});
     if (keys.empty())
         return;

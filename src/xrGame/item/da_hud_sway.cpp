@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "item/da_hud_sway.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/Accessibility.h"
 
 #include <numbers>
@@ -10,21 +11,30 @@
 
 namespace
 {
-// A section may say anything of the delay; the springs stay those of hands.
-constexpr float least_speed = 0.5f; // 1/s
-constexpr float least_rate = 4.f, most_rate = 24.f; // radians a second
+struct HandsSway
+{
+    // A section may say anything of the delay; the springs stay those of hands.
+    float least_speed, least_rate, most_rate;
+    float given_back, hang, most_gained;
+    float felt_landing, dip_per_speed, most_dip, nod;
+    float sights_reach;
 
-constexpr float given_back = 0.5f; // the share of what a step does to the eyes that the hands do not go along with
-constexpr float hang = 0.0022f; // metres the hands stay behind for every metre a second gained at once
-constexpr float most_gained = 6.f; // metres a second in a frame: more is no movement of a body
-
-constexpr float felt_landing = 2.f; // metres a second
-constexpr float dip_per_speed = 0.0035f; // metres
-constexpr float most_dip = 0.02f; // metres
-constexpr float nod = 0.5f; // radians for a metre of the dip
-
-// Metres to the farthest front sight: what the sway moves there is less than what it moves in the hands.
-constexpr float sights_reach = 0.9f;
+    void Read(const Tuning::Section& in)
+    {
+        in(least_speed, "least_speed", 0.01f);
+        in(least_rate, "least_rate", 0.1f);
+        in(most_rate, "most_rate", 0.1f);
+        in(given_back, "given_back");
+        in(hang, "hang");
+        in(most_gained, "most_gained", 0.f);
+        in(felt_landing, "felt_landing");
+        in(dip_per_speed, "dip_per_speed");
+        in(most_dip, "most_dip");
+        in(nod, "nod");
+        in(sights_reach, "sights_reach", 0.01f);
+    }
+};
+const Tuning::Table<HandsSway> g_hands_sway{"engine_hands_sway"};
 
 // The speed that takes a spring at rest as far as one metre, or radian, before it comes back.
 float kick_of(const float rate) { return rate * std::numbers::e_v<float>; }
@@ -45,10 +55,11 @@ void hud_move(Fmatrix& hands, const hud_offset& by)
 void hud_sources::take(
     const Fmatrix& view, const hud_body& body, const hud_follow& follow, const float aim, const float seconds)
 {
+    const HandsSway& sway = *g_hands_sway;
     const float sights = clampr(aim, 0.f, 1.f), hip = 1.f - sights;
-    const float speed = _max(follow.speed, least_speed);
+    const float speed = _max(follow.speed, sway.least_speed);
     // Critically damped, it is as late as the share that is made up in a second tells.
-    m_rate = clampr(2.f * speed, least_rate, most_rate);
+    m_rate = clampr(2.f * speed, sway.least_rate, sway.most_rate);
     m_seconds = seconds;
     m_goal = m_push = {};
     m_first = !std::exchange(m_known, true);
@@ -70,19 +81,19 @@ void hud_sources::take(
 
     // The eyes go to the same side in the left-handed mode, whose view is mirrored.
     const float side = Fvector().crossproduct(view.j, view.k).dotproduct(view.i) < 0.f ? -1.f : 1.f;
-    m_goal.place.x += side * given_back * hip * body.stride * _cos(body.step);
-    m_goal.place.y -= given_back * hip * body.stride * _abs(_sin(body.step));
+    m_goal.place.x += side * sway.given_back * hip * body.stride * _cos(body.step);
+    m_goal.place.y -= sway.given_back * hip * body.stride * _abs(_sin(body.step));
 
     Fvector gained = Fvector().sub(body.velocity, went);
-    if (const float much = gained.magnitude(); much > most_gained)
-        gained.mul(most_gained / much);
-    m_push.place.mul(in_view(gained), -hang * hip * kick_of(m_rate));
+    if (const float much = gained.magnitude(); much > sway.most_gained)
+        gained.mul(sway.most_gained / much);
+    m_push.place.mul(in_view(gained), -sway.hang * hip * kick_of(m_rate));
 
-    if (body.landed > felt_landing)
+    if (body.landed > sway.felt_landing)
     {
-        const float dip = _min((body.landed - felt_landing) * dip_per_speed, most_dip) * hip;
+        const float dip = _min((body.landed - sway.felt_landing) * sway.dip_per_speed, sway.most_dip) * hip;
         m_push.place.y -= dip * kick_of(m_rate);
-        m_push.turn.x += dip * nod * kick_of(m_rate);
+        m_push.turn.x += dip * sway.nod * kick_of(m_rate);
     }
 }
 
@@ -116,7 +127,7 @@ hud_offset hud_sway::offset(const float aim) const
     hud_offset moved;
     moved.place.set(place.x * hip, place.y * hip, swung.z + m_rest.place.z * hip);
     moved.turn.mul(turn, hip);
-    moved.turn.x -= swung.y / sights_reach * sights;
-    moved.turn.y += swung.x / sights_reach * sights;
+    moved.turn.x -= swung.y / g_hands_sway->sights_reach * sights;
+    moved.turn.y += swung.x / g_hands_sway->sights_reach * sights;
     return moved;
 }

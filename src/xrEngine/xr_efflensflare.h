@@ -5,6 +5,8 @@
 #include "Include/xrRender/FactoryPtr.h"
 #include "Include/xrRender/LensFlareRender.h"
 
+#include "xrCore/Tuning.h"
+
 class CInifile;
 class CEnvDescriptorMixer;
 class CEnvironment;
@@ -133,3 +135,26 @@ public:
 
     void save(bool soc_style) const;
 };
+
+// configs\engine\sun_flare.ltx
+struct SunFlare
+{
+    float distance, facing;
+    float ray_length, ray_spread;
+    std::array<float, CLensFlare::MAX_RAYS> rays_right, rays_up;
+    float shown_speed;
+    Fvector2 glare;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(distance, "distance", EPS, 1.f);
+        in(facing, "facing", EPS);
+        in(ray_length, "ray_length", EPS);
+        in(ray_spread, "ray_spread");
+        in(rays_right, "rays_right");
+        in(rays_up, "rays_up");
+        in(shown_speed, "shown_speed", 0.f);
+        in(glare, "glare", 0.f, flt_max);
+    }
+};
+inline const Tuning::Table<SunFlare> g_sun_flare{"engine_sun_flare"};

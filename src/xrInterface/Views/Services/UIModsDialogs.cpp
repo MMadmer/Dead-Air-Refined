@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Services/UIModsDialogs.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/Buttons/UIButton.h"
@@ -15,6 +16,17 @@
 
 namespace
 {
+struct ModsDialogsData
+{
+    float line_gap, star_step;
+    void Read(const Tuning::Section& in)
+    {
+        in(line_gap, "line_gap");
+        in(star_step, "star_step");
+    }
+};
+const Tuning::Table<ModsDialogsData> g_mods_dialogs{"engine_mods_dialogs"};
+
 // Printable characters, the way the reader counts them: what the edit box holds, trimmed.
 size_t mods_dialog_length(pcstr text)
 {
@@ -74,7 +86,7 @@ bool CUIModsPrompt::Init(CUIXml& xml)
     if (m_note)
     {
         m_linesTop = m_note->GetWndPos().y;
-        m_lineGap = xml.ReadAttribFlt("prompt:note", 0, "gap", 4.f);
+        m_lineGap = xml.ReadAttribFlt("prompt:note", 0, "gap", g_mods_dialogs->line_gap);
     }
 
     m_text = UIHelper::CreateStatic(xml, "prompt:text", this);
@@ -312,7 +324,7 @@ bool CUIModsReview::Init(CUIXml& xml)
         m_caption->SetEllipsis(true);
     UIHelper::CreateStatic(xml, "review:stars_label", this, false);
     // five stars in a row from one template: the first one's place, then a step
-    const float step = xml.ReadAttribFlt("review:star", 0, "step", 24.f);
+    const float step = xml.ReadAttribFlt("review:star", 0, "step", g_mods_dialogs->star_step);
     for (size_t star = 0; star < std::size(m_stars); ++star)
     {
         m_stars[star] = ServiceParts::CreateButton(xml, "review:star", this);

@@ -1,0 +1,28 @@
+; A crow: it flies round the player, perches, and falls when it is shot.
+
+[engine_crow]
+idle_sound = monsters\crow\idle ; and the same name with a number after it
+; its motions: the name of the crow's own model, then the one of another model that has no such
+struck = death, norm_death      ; as it is shot down
+falls = death_idle, norm_death_idle ; the rest of its fall
+lands = death_drop, norm_death_dead ; on the ground
+flies = fly_fwd, norm_fly_fwd
+glides = fly_idle, norm_idle
+sits = sit_idle, norm_sit_idle
+still_turn = 10               ; times its turn in flight, where it does not move
+full_turn_at = 180            ; degrees left to turn, from which it turns as fast as it can
+turn_time = 0.16              ; seconds it gathers the speed of a turn in
+steepest = 0.8                ; of the way straight up or down
+level_within = 1              ; metres of height from its goal, where it goes level
+level_time = 0.33             ; seconds it levels in
+bank_by_turn = 0.15           ; radians it leans by for a radian a second of a turn
+perch_range = 60              ; metres from the player, where it looks for a perch (perch_range of its section)
+perch_startle_distance = 12   ; metres from the player: nearer he startles it (perch_startle_distance)
+perches_once_in = 3           ; new goals: one of so many is a perch
+perches_for = 30, 90          ; seconds on it
+goal_wavers = -0.5, 0.5       ; of the time to a new goal, by which it comes sooner or later
+falls_until = -0.001          ; m/s down, a slower fall is its end
+hit_lighter = 100             ; times an impulse is weaker for it
+half_height = 0.5             ; of its radius, the half of its height in flight
+fov = 150                     ; degrees
+range = 30                    ; metres it sees

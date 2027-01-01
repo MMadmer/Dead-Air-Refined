@@ -1,0 +1,57 @@
+; The motions of the player as others see him (cycles of his model), and how his body keeps to his look.
+
+; The name of a motion is put together: how he is on his feet, then what he does: norm_run_fwd_0, cr_idle_0.
+[engine_player_motions]
+stands = norm                 ; what the names of his motions begin with when he stands
+crouches = cr                 ; when he crouches
+climbs = cl                   ; when he is on a ladder
+walk = _walk                  ; the name of a gait goes on with it, in a walk
+run = _run                    ; in a run
+ways = _fwd_0, _back_0, _ls_0, _rs_0 ; forward, back, left, right
+idle = _idle_0                ; the legs at rest
+idle_on_ladder = _idle_1      ; the legs at rest on a ladder
+turn = _turn                  ; the legs when he turns on the spot
+death = _death_0              ; the death
+torso_idle = _torso_0_aim_0   ; the torso with nothing in the hands
+jump = _jump_begin            ; he leaves the ground
+flight = _jump_idle           ; he is in the air
+landings = _jump_end, _jump_end_1 ; a landing, a hard one
+hit = _damage_                ; the number of the place he is hit at follows
+head_idle = head_idle_0       ; whole names from here
+kick = norm_kick              ; the whole name: a kick
+low_crouch = cr_idle_1        ; the whole name: the legs at rest in a low crouch
+dead_stop = norm_dead_stop_0  ; the whole name: a dead one who does not fall any farther
+sprint = norm_escape_00, norm_escape_ls_00, norm_escape_rs_00 ; forward, left, right
+sprint_jump = norm_escape_jump_00, norm_escape_ls_jump_00, norm_escape_rs_jump_00 ; whole names: a jump in a sprint, forward, left, right
+
+; The torso with a thing in the hands: norm_torso_2_aim_1. Which of the kinds a thing is, its animation_slot says.
+[engine_player_torso_motions]
+torso = _torso                ; the name of a motion of the torso goes on with it
+kinds = _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13 ; then by what he holds, of the kinds of animation_slot from 1 on
+moves = _aim_1, _aim_2, _aim_3, _escape_0 ; stands, walks, runs, sprints
+aims = _aim_0                 ; down the sights
+puts_away = _holster_0        ; he puts the thing away
+draws = _draw_0               ; he takes it out
+reloads = _reload_0, _reload_1, _reload_2 ; begins (or the whole of it), a round after a round, ends
+drops = _drop_0               ; he drops it
+attacks = _attack_0, _attack_1, _attack_2 ; down the sights, from the hip, the end of a burst
+bare_hands = 5                ; the kind that is shown with nothing in them
+pda = 13                      ; with the PDA
+
+; How much of his look each bone takes: of the turn aside, of the look up and down, of the lean (the names of the
+; bones: [engine_player_bones]).
+[engine_player_look]
+spine = 0, 0, 0.3             ; the lowest bone of the back
+spine1 = 0.4, 0.2, 0.3        ; the one over it
+spine2 = 0.4, 0.7, 0.2        ; the one under the neck
+head = 0.2, 0.1, 0.2          ; the head
+driving_head = 0.75, 0.75, 0.2 ; of who drives, whose head alone turns
+
+; How the legs pass from one motion to another.
+[engine_player_legs]
+fade = 0.25                   ; seconds from one gait to another
+longest_last_step = 0.25      ; seconds a stop waits for a foot to come down
+longest_turn_aside = 0.15     ; seconds the motion of another way waits for the body to go there
+other_way = 0.7               ; the cosine between two ways: under it they are two
+resync_time = 0.25            ; seconds a broken stride is taken up again (legs_cycle_resync_time of [actor_animation])
+starts_at = 0.5               ; of the cycle, from a stand

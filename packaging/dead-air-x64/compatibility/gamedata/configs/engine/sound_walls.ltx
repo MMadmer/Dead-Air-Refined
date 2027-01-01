@@ -1,0 +1,29 @@
+; The level as a sound meets it: its walls, the sky over it and what a scene asks of it. What the materials of the walls let
+; through stands in gamemtl.xr and material_acoustics.ltx. docs/dead-air/SOUND.md.
+
+[engine_sound_walls]
+same_face = 0.002             ; metres between two triangles met at their common edge: they are one face
+sheet = 0.25                  ; metres: a material tells of a sheet so thick, as walls are built
+doubling = 6                  ; decibels more for every doubling of that
+thickest = 24                 ; decibels more at the most
+thin = 0.5                    ; metres: of two faces turned from each other, nearer than this, the matter is between them
+whole = 2.5                   ; of the decibels of snd_occlusion_scale: no more is taken however thick the walls are
+
+; The sky over the level and over a place in it.
+[engine_sound_sky_over]
+places = 256                  ; of its ground a level is asked at
+ground = 0.7                  ; how much a face looks up to be ground, the sine
+over_ground = 0.1             ; metres over it a ray goes up from
+to_the_sky = 500              ; metres the ray goes
+under_the_sky = 0.1           ; of the ground has to be open for the level to have a sky
+leaning = 7                   ; rays that lean, beside the one straight up, which counts as two
+rise = 0.77                   ; the sine of their height: they lean by some forty degrees
+far_up = 80                   ; metres they go
+lift = 0.3                    ; metres over the place they go from
+
+[engine_sound_open_place]
+above = 60                    ; metres over a place that has nothing over it: it is outside
+
+[engine_sound_scene]
+beside = 0.2                  ; metres from a sound: a place so far off it is asked for what the author's sheets leave of it to a creature
+zone_below = 1000             ; metres under the listener the floor of an authored zone is looked for

@@ -8,10 +8,6 @@
 // Which of the sounds that play get a voice.
 namespace SoundSelection
 {
-// A sound that has a voice is worth this much more than one that has none: two that are about as important do not take
-// it from each other over and over.
-constexpr float VOICED = 1.41f;
-
 struct Claim
 {
     float importance{};

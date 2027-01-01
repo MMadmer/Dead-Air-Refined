@@ -80,6 +80,7 @@ constexpr std::string_view world = "life", rank = "life_rank", zone = "life_zone
 }
 
 constexpr std::string_view the_others = "default";
+constexpr pcstr relations_of_game = "game_relations";
 
 xr_string joined(const std::initializer_list<std::string_view> parts)
 {
@@ -380,6 +381,7 @@ class Row
     Keys& m_keys;
     xr_vector<xr_string> m_sections;
     const xr_string* m_from;
+    bool m_all_written{};
 
 public:
     Row(Reader& reader, const std::string_view table, xr_vector<xr_string> sections)
@@ -404,8 +406,12 @@ public:
             if (take(trimmed(value ? value : "")))
                 return true;
         }
+        if (m_all_written)
+            m_reader.fault({"[", m_sections.back(), "] has no ", key});
         return false;
     }
+    // Every key it is asked for has to stand in one of its sections.
+    void all_written() { m_all_written = true; }
 
     std::optional<std::string_view> find(const pcstr key)
     {
@@ -772,12 +778,16 @@ xr_vector<xr_string> with_modules(const std::string_view of_module, const std::s
     return sections;
 }
 
-// The numbers of the systems: [life_fights] and the rest, and [life_fights_<module>] before them.
+// The numbers of the systems: those of configs\engine\life_measures.ltx, before them [life_fights] and the rest, and before
+// these [life_fights_<module>].
 void read_measures(Reader& reader)
 {
     each_measures(reader.rules.measures, [&reader](const std::string_view section, auto& numbers) {
         const xr_string of_module = joined({section, "_"});
-        Row row(reader, section, with_modules(of_module, section));
+        xr_vector<xr_string> sections = with_modules(of_module, section);
+        sections.push_back(engine_section(section));
+        Row row(reader, section, std::move(sections));
+        row.all_written();
         list_measures(row, numbers);
         reader.keys[of_module] = reader.keys[xr_string(section)];
     });
@@ -801,6 +811,10 @@ void read_limits(Reader& reader)
     row.flag("manners", limit.manners);
     row.count("entries_kept", limit.entries_kept, 0, Limits::entries);
     row.count("caravan_people", limit.caravan_people, 1, many);
+    // The border the game itself draws, unless the row has another one.
+    constexpr pcstr border = "attitude_neutal_threshold";
+    if (reader.settings.line_exist(relations_of_game, border))
+        limit.hostile_below = reader.settings.r_s32(relations_of_game, border);
     row.count("hostile_below", limit.hostile_below, -many, many);
 
     const std::pair<pcstr, s32*> shares[]{{"raid_tension", &limit.raid_tension},
@@ -935,8 +949,16 @@ void read_steps(Reader& reader)
     Rules& rules = reader.rules;
     rules.steps.resize(Limits::steps);
     Row row(reader, tables::rank, {xr_string(tables::rank)});
-    const auto rank = [](const std::string_view text) {
-        const auto value = number(text);
+    // A name is the number at which that rank of the game begins.
+    const auto rank = [&reader](const std::string_view text) {
+        std::optional<s64> value = number(text);
+        if (!value)
+        {
+            RelationTable ranks;
+            ranks.read_list(reader.settings, relations_of_game, "rating");
+            if (const int named = ranks.find(xr_string(text).c_str()); named != RelationTable::none)
+                value = ranks.begin_of(named);
+        }
         return value && *value >= 0 && *value <= 0xffff ? value : std::nullopt;
     };
     const auto each = [&](const auto& values, const auto& run) {

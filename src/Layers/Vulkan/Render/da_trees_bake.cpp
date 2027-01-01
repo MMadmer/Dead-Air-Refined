@@ -64,13 +64,50 @@ constexpr u32 kSS = 4, kSSize = 512, kStage = 1024, kLevels = 8;
 constexpr u32 kQuadRec = 48, kMaxQuads = 8192, kMaxCells = 1024, kMaxInst = 64, kKLevels = 16;
 // The bake camera's distance: the shaders' view vectors near parallel (an orthographic view along the facet).
 constexpr float kCamDist = 1000.f;
-// lod.vs's L_SCALE (2 x 1.55): the facets' vertex hemisphere light times this, then r__lod_hemi (lod.ps).
-constexpr float kLodScale = 3.1f;
-// The progressive bakes' GPU time a frame on average (a view whenever the frames since the last have earned its cost);
-// the days the season moves before a changed look is baked again.
-constexpr float kBudgetMs = 0.3f, kDaySteps = 2.f;
-// A jump of the season's GPU time a frame: every stale cell set within a fraction of a second, no frame stalled.
-constexpr float kJumpBudgetMs = 6.f;
+
+struct TreeBillboards
+{
+    // (A view is baked whenever the frames since the last have earned its cost of gpu_time.)
+    float gpu_time, hurry_gpu_time, most_views, hurry_most_views;
+    float season_step, season_settled, season_still;
+    float setting_steps, size_steps, snow_steps, step_hold;
+    u32 textures_wait;
+    xr_string stock_folder;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(gpu_time, "gpu_time", 0.f);
+        in(hurry_gpu_time, "hurry_gpu_time", 0.f);
+        in(most_views, "most_views", 1.f);
+        in(hurry_most_views, "hurry_most_views", 1.f);
+        in(season_step, "season_step", 0.f);
+        in(season_settled, "season_settled", 0.f);
+        in(season_still, "season_still", 0.f);
+        in(setting_steps, "setting_steps");
+        in(size_steps, "size_steps");
+        in(snow_steps, "snow_steps");
+        in(step_hold, "step_hold", 0.5f);
+        in(textures_wait, "textures_wait");
+        in(stock_folder, "stock_folder");
+    }
+};
+const Tuning::Table<TreeBillboards> g_tree_billboards{"engine_tree_billboards"};
+
+struct BillboardMatch
+{
+    int opaque;
+    u32 fewest_texels;
+    Fvector2 gain;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(opaque, "opaque", 0, 255);
+        in(fewest_texels, "fewest_texels");
+        in(gain, "gain", 0.f, 100.f);
+    }
+};
+const Tuning::Table<BillboardMatch> g_billboard_match{"engine_tree_billboards_match"};
+
 // The shader files the bake ships (compiling a missing one is fatal).
 constexpr pcstr kCommonFiles[] = {"da_tree_bake.h", "da_tree_bake_quad.vs", "da_tree_bake_resolve.ps", "da_tree_bake_chain.ps",
     "da_tree_bake_cover.cs"};
@@ -97,10 +134,10 @@ public:
         if (C.iElement > 0)
             return;
         C.r_Pass(m_vs, m_ps, FALSE, m_depth ? TRUE : FALSE, m_depth ? TRUE : FALSE);
-        C.r_Texture("s_shrub_leaf_d", "da\\shrub_leaf_d");
-        C.r_Texture("s_shrub_leaf_n", "da\\shrub_leaf_n");
-        C.r_Texture("s_shrub_bark_d", "da\\shrub_bark_d");
-        C.r_Texture("s_shrub_bark_n", "da\\shrub_bark_n");
+        C.r_Texture("s_shrub_leaf_d", g_plant_textures->leaf.c_str());
+        C.r_Texture("s_shrub_leaf_n", g_plant_textures->leaf_relief.c_str());
+        C.r_Texture("s_shrub_bark_d", g_plant_textures->bark.c_str());
+        C.r_Texture("s_shrub_bark_n", g_plant_textures->bark_relief.c_str());
         C.r_Texture("env_s0", r2_T_envs0);
         C.r_Texture("env_s1", r2_T_envs1);
         C.r_SamplerState("smp_base");
@@ -731,9 +768,9 @@ struct TreeBake
     u32 views_done{};
     // The next bakes all at once (the level's first frame, r__trees_bb_rebake, a jump of the season).
     bool full{true};
-    // The season's day the last frame saw (a jump past kDaySteps from it re-bakes everything at once).
+    // The season's day the last frame saw (a jump past season_step from it re-bakes everything at once).
     float seen_day{-1e9f};
-    // A jump's bake waits until the day stands, then takes every stale set within kJumpBudgetMs a frame.
+    // A jump's bake waits until the day stands, then takes every stale set within hurry_gpu_time a frame.
     bool jumped{}, hurry{};
     u32 hurry_views{};
     // Nothing was stale at this day and look (the scan waits for either to move).
@@ -843,11 +880,13 @@ u64 tree_look(const DaTreeBbAtlas& info)
     g_tb.sun_e = elev;
     g_tb.sun_share = share;
     const float px_R = bake_px_per_m() / std::max(info.R, 1.f);
-    const float v[] = {float(ps_r__aref_quality), ps_r__lod_hemi * 100.f, ps_r__lod_sat * 100.f, ps_r__lod_bright * 100.f,
-        std::log2(std::max(px_R, 1e-3f)) * 20.f, L.snow * 10.f, 0.f, 0.f, float(info.cell)};
+    const TreeBillboards& tuned = *g_tree_billboards;
+    const float v[] = {float(ps_r__aref_quality), ps_r__lod_hemi * tuned.setting_steps, ps_r__lod_sat * tuned.setting_steps,
+        ps_r__lod_bright * tuned.setting_steps, std::log2(std::max(px_R, 1e-3f)) * tuned.size_steps, L.snow * tuned.snow_steps, 0.f,
+        0.f, float(info.cell)};
     static_assert(std::size(v) == kLookParts);
     for (u32 i = 0; i < kLookParts; ++i)
-        if (!g_tb.look_set || std::abs(v[i] - float(g_tb.look_q[i])) > 0.75f)
+        if (!g_tb.look_set || std::abs(v[i] - float(g_tb.look_q[i])) > tuned.step_hold)
         {
             g_tb.presets_moved = g_tb.presets_moved || (g_tb.look_set && i != 4 && i != 5);
             g_tb.look_q[i] = s32(std::lround(v[i]));
@@ -992,7 +1031,7 @@ void tree_finish(CBackend& cmd)
 }
 
 // The stale cell sets, the stalest first: never baked or asked for (the atlas's dirty flag), then the ones the presets,
-// the snow or the sun moved, then the ones whose species' table changed over two days of the season.
+// the snow or the sun moved, then the ones whose species' table changed over a step of the season.
 void tree_stale(const Population& P, xr_vector<u32>& out, float& top)
 {
     out.clear();
@@ -1010,7 +1049,7 @@ void tree_stale(const Population& P, xr_vector<u32>& out, float& top)
             rank = 1000.f;
         else if (s.look != g_tb.look)
             rank = 500.f;
-        else if (const float gap = day_gap(s.day, day); gap >= kDaySteps && s.season != tree_season(tb.species))
+        else if (const float gap = day_gap(s.day, day); gap >= g_tree_billboards->season_step && s.season != tree_season(tb.species))
             rank = gap;
         if (rank >= 0.f)
             ranked.emplace_back(rank, t);
@@ -1044,8 +1083,9 @@ u32 tree_frame(Work& work)
     // all of them in one frame stalled it for a tenth of a second. A switch of the season glides over a second or
     // two: the bake waits until the day stands, the last bake drawn meanwhile - baked on the way, each bake's long
     // frame moved the day far enough for the next, and the forest took eight in a row.)
+    const TreeBillboards& tuned = *g_tree_billboards;
     const float step = g_tb.seen_day > -1e8f ? day_gap(g_tb.seen_day, day) : 0.f;
-    if (step > kDaySteps)
+    if (step > tuned.season_step)
     {
         if (!g_tb.full && !g_tb.hurry)
         {
@@ -1068,7 +1108,7 @@ u32 tree_frame(Work& work)
     g_tb.seen_day = day;
     if (g_tb.jumped)
     {
-        if (step > kDaySteps * 0.125f)
+        if (step > tuned.season_step * tuned.season_settled)
             return 0;
         g_tb.jumped = false;
     }
@@ -1077,7 +1117,7 @@ u32 tree_frame(Work& work)
         g_tb.batch.clear();
         g_tb.views_done = 0;
     }
-    else if (g_tb.batch.empty() && g_tb.idle && g_tb.idle_look == look && day_gap(g_tb.idle_day, day) < 0.01f)
+    else if (g_tb.batch.empty() && g_tb.idle && g_tb.idle_look == look && day_gap(g_tb.idle_day, day) < tuned.season_still)
         return 0;
     const bool full = g_tb.full;
     const bool hurry = !full && g_tb.hurry;
@@ -1085,12 +1125,14 @@ u32 tree_frame(Work& work)
     if (!full && !hurry)
     {
         // (Earned up to one view ahead: a bake that waited meanwhile does not take a burst of views.)
-        g_tb.credit = std::min(g_tb.credit + kBudgetMs, cost + kBudgetMs);
+        g_tb.credit = std::min(g_tb.credit + tuned.gpu_time, cost + tuned.gpu_time);
         if (g_tb.credit < cost)
             return 0;
     }
     g_tb.idle = false;
-    u32 budget = full ? ~0u : hurry ? u32(std::clamp(kJumpBudgetMs / cost, 1.f, 512.f)) : u32(std::clamp(g_tb.credit / cost, 1.f, 64.f));
+    u32 budget = full ? ~0u :
+        hurry         ? u32(std::clamp(tuned.hurry_gpu_time / cost, 1.f, tuned.hurry_most_views)) :
+                        u32(std::clamp(g_tb.credit / cost, 1.f, tuned.most_views));
     const u32 rows = std::min(kStage / info.cell, kMaxInst);
     const u64 t0 = CPU::QPC();
     u32 views = 0;
@@ -1162,7 +1204,8 @@ u32 tree_frame(Work& work)
         {
             g_tb.hurry = false;
             Msg("* [trees] billboards baked (%s): %u views, %u a frame at most (%.1f ms of the GPU a view), day %.1f", g_tb.reason,
-                g_tb.hurry_views, u32(std::clamp(kJumpBudgetMs / std::max(g_tb.view_cost, 1e-3f), 1.f, 512.f)), g_tb.view_cost, day);
+                g_tb.hurry_views, u32(std::clamp(tuned.hurry_gpu_time / std::max(g_tb.view_cost, 1e-3f), 1.f, tuned.hurry_most_views)),
+                g_tb.view_cost, day);
         }
     }
     if (full)
@@ -1256,6 +1299,7 @@ void lods_init()
     Census& C = census();
     std::map<std::pair<const CTexture*, xr_vector<s32>>, std::pair<u32, u32>> sets;
     string_path name;
+    const xr_string& folder = g_tree_billboards->stock_folder;
     for (const Candidate& c : C.candidates)
     {
         const u32 pop = c.taken ? 1u : 0u;
@@ -1267,7 +1311,7 @@ void lods_init()
         for (const u32 pi : c.parts)
         {
             base_texture(C.parts[pi].shader, name);
-            veg = veg || !xr_strnicmp(name, "trees\\", 6);
+            veg = veg || (!xr_strnicmp(name, folder.c_str(), folder.size()) && name[folder.size()] == '\\');
         }
         if (!veg)
             continue;
@@ -1533,7 +1577,7 @@ bool lods_cards_ready(LodsAtlas& A)
                 ready = false;
     if (!A.waiting)
         A.waiting = std::max(Device.dwTimeGlobal, 1u);
-    if (!ready && Device.dwTimeGlobal - A.waiting < 2000)
+    if (!ready && Device.dwTimeGlobal - A.waiting < g_tree_billboards->textures_wait)
         return false;
     A.waiting = 0;
     return true;
@@ -1564,6 +1608,7 @@ void lods_calibrate(CBackend& cmd, LodsAtlas& A, const xr_vector<std::pair<u32, 
     xr_vector<u64> h_mine(kBins, 0), h_da(kBins, 0);
     double sum_mine[3]{}, sum_da[3]{};
     u64 n_gain = 0, n_all = 0;
+    const BillboardMatch& match = *g_billboard_match;
     const auto lin = [](float c) { return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); };
     u32 at = 0;
     xr_vector<LodsSlot> slots;
@@ -1611,8 +1656,7 @@ void lods_calibrate(CBackend& cmd, LodsAtlas& A, const xr_vector<std::pair<u32, 
                     ++h_mine[u32(rm[3]) * (kBins - 1) / 255u];
                     ++h_da[u32(rd[3]) * (kBins - 1) / 255u];
                     ++n_all;
-                    // (Both opaque past 0.6, as the offline bake's.)
-                    if (rm[3] > 153 && rd[3] > 153)
+                    if (rm[3] > match.opaque && rd[3] > match.opaque)
                     {
                         for (u32 k = 0; k < 3; ++k)
                         {
@@ -1658,9 +1702,9 @@ void lods_calibrate(CBackend& cmd, LodsAtlas& A, const xr_vector<std::pair<u32, 
     A.lut_n = u32(ux.size());
     A.lut.assign(ux.begin(), ux.end());
     A.lut.insert(A.lut.end(), uy.begin(), uy.end());
-    if (n_gain >= 200)
+    if (n_gain >= match.fewest_texels)
         for (u32 k = 0; k < 3; ++k)
-            A.gain[k] = std::clamp(float(sum_da[k] / std::max(sum_mine[k], 1e-4)), 0.25f, 2.f);
+            A.gain[k] = std::clamp(float(sum_da[k] / std::max(sum_mine[k], 1e-4)), match.gain.x, match.gain.y);
     Msg("* [lods] %s calibrated against Dead Air's bake: gains %.2f %.2f %.2f over %llu texels, an alpha map of %u points (coverage "
         "%.2f %.2f %.2f -> alpha %.2f %.2f %.2f at 25, 50, 75 %%)",
         A.tex->cName.c_str(), A.gain[0], A.gain[1], A.gain[2], (unsigned long long)n_gain, A.lut_n, xs[25], xs[50], xs[75], ys[25], ys[50],
@@ -2123,7 +2167,7 @@ void da_trees_bake_stats()
             "day); the last for %s; %.3f ms a view on the GPU, a budget of %.2f ms a frame; the GPU's last bake frame %.2f "
             "ms; the look: snow %.2f, the sun at %.0f deg with %.2f of the light; %s",
             g_tb.baked, g_tb.views, g_tb.info.templates, g_tb.full_bakes, g_tb.full_ms, g_tb.steps, g_tb.cause_views[0],
-            g_tb.cause_views[1], g_tb.cause_views[2], g_tb.reason, g_tb.view_cost, kBudgetMs, g_tb.gpu_ms, g_tb.snow, g_tb.sun_e,
+            g_tb.cause_views[1], g_tb.cause_views[2], g_tb.reason, g_tb.view_cost, g_tree_billboards->gpu_time, g_tb.gpu_ms, g_tb.snow, g_tb.sun_e,
             g_tb.sun_share, g_tb.mtl.tex ? "the foliage atlas on" : "no foliage atlas");
     else
         Msg("* [trees] billboard bake: no trees' atlas on this level%s", g_sh.trees ? "" : " (its tree shaders failed)");

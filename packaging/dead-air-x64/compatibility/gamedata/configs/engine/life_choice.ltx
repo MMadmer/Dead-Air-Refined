@@ -1,0 +1,109 @@
+; What the people of the life of the world choose: outings, occupations, seats and posts.
+
+[engine_life_needs]
+pull = 250, 2000              ; thousandths: what somebody does weighs by the need it meets, from none to a pressing one
+
+; What a company does next. The weights and the bounds of their factors are in [life_choice] of dead_air_x64_life.ltx,
+; the outings in [life_outing_...].
+[engine_life_choosing]
+; How many are looked at.
+asked_most = 128              ; of the best are asked of the frame before nothing is found
+weighed = 16                  ; of them that may be done are weighed in full
+drawn = 4                     ; the best of these, of which one is drawn by its weight
+
+; What a place has to offer, thousandths of what the row of the outing says.
+filled = 1600                 ; a field soon after an emission
+fear_part = 2                 ; of the fear of a place: one part in so many draws a patrol to it
+toll_road = 600               ; a road nobody uses
+toll_by_visit = 10            ; more for each who was seen there
+toll_most = 2000              ; however many were seen
+strangers = 700               ; people to sit with who are no friends
+by_tie = 10                   ; more or less for each of the tie to somebody there, or to who is missing
+missing_most = 2000           ; somebody who did not come back
+odds_counted = 2000           ; strength against that of the packs of a lair is counted so far
+game_most = 1500              ; a lair
+
+; What bends the choice, thousandths.
+pressed_part = 2              ; a need is one of the whole company when one in so many of its people feels it pressing
+presses_from = 300            ; an outing that meets a need by so much is one that a pressing need sends out for
+night = 200                   ; where he would come in the night
+night_used = 500              ; the same for a step of rank that is used to the road at night
+by_trait = 5                  ; more or less for each of the trait the outing asks for
+came_from = 500               ; back to where he has just been
+
+; Danger: a choice loses by what is known of the way and the place.
+fear_counts = 4               ; one part in so many of the fear of the place
+minds = 800                   ; thousandths of it somebody without courage minds
+minds_by_courage = 4          ; less for each of his courage
+minds_within = 300, 950       ; thousandths
+
+; When nobody holds a post or a roof is looked for.
+relieved_before = 1           ; hours after he could be there the watch of others may end, and he goes
+no_way = 1                    ; days a way is taken for that is not known
+beside_enemies = 2            ; times as far counts a roof with enemies under it
+
+; How companies go about. The rest is in [life_companies] of dead_air_x64_life.ltx.
+[engine_life_companies]
+; Pauses.
+between = 60, 180             ; minutes between two outings
+found_nothing = 60, 120       ; minutes at home after an outing
+in_vain = 1                   ; hours after nothing was found to do; twice as long every time, up to longest_pause
+unborn = 1                    ; hours from one look for its people to the next, when a squad is known before them
+bound = 1                     ; hours from one look to the next while it is somebody's captive
+unrelieved = 1                ; hours more at a post nobody else has come to
+guide_waits = 1               ; hours where he has brought newcomers
+with_others = 1               ; hours where it goes after another that stays there for good
+sent = 1                      ; hours where a script has sent it without holding it there
+morning = 1                   ; hours after the night within which who has camped sets out again
+
+; When it is missed.
+camps = 4                     ; hours more for a night on the way
+late = 1                      ; days after it should be back
+
+; What it does on its way.
+camp_rest = 700               ; thousandths of the need of rest a night outside meets
+patrol_places = 2, 4          ; places of one patrol: each company has a number of its own
+
+; Who has found a dead one of his goes after the killer, thousandths of chance.
+avenges = 200                 ; of anybody
+avenges_by_loyalty = 4        ; more for each of his loyalty
+avenges_by_courage = 3        ; more for each of his courage
+avenges_within = 50, 800      ; the chance at least and at most
+
+; The day of a person at a place. Occupations and hours are in dead_air_x64_life.ltx, [life_shifts] and the tables of
+; the days.
+[engine_life_days]
+; What he does next: the weight of each occupation is a product of factors, thousandths.
+room = 500, 1000              ; how much is free of the seats it is done on: from nothing to all of them
+no_seats = 500                ; where there are none at all
+on_a_field = 2000             ; work on the field the company came to search
+
+; Where he sits down: the seat that is liked most.
+seat = 1000                   ; any
+by_chance = 200               ; more at most, this much not reached
+own_people = 300              ; more for each of his company at the same fire
+others_part = 2               ; one part in so many of his liking for company for each other man there
+people_within = -300, 600     ; of all the people there together
+same_seat = 250               ; more for the one he has already
+edge = 300                    ; more for an outer post of who keeps watch
+
+; Who takes over a watch.
+asleep = 300                  ; thousandths of the need of rest of who has slept long enough
+rested_over = 100             ; thousandths over the need of rest that the weight begins at
+asleep_part = 4               ; somebody asleep is called one time in so many
+
+; How many posts are kept.
+garrison_least = 2            ; people: a place with fewer has no posts
+posts_part = 2                ; of the posts one in so many is kept while all is quiet
+watch_outpost = 500           ; thousandths of its people on watch at most, at an outpost
+watch_night = 330             ; by night
+watch_day = 250               ; by day
+alarm_part = 4                ; more by one part in so many of the alarm
+
+; How long.
+least = 5                     ; minutes of any occupation
+end_spread = 5                ; minutes after the end of his hours by which one leaves later than another, at most
+out_spread = 15               ; minutes: the same when an emission is over
+idle = 1                      ; hours from one look to the next for who has no day of his own
+told = 1                      ; hours of what a script made somebody do that is no occupation
+buys_after = 1                ; hours at the counter of his own base after which he has bought something at the latest

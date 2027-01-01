@@ -22,12 +22,25 @@
 #include "player/BodyMotion.h"
 #include "player/KnifeKills.h"
 #include "xrEngine/xr_level_controller.h"
+#include "xrCore/Tuning.h"
+#include "object/human_bones.h"
 
 namespace
 {
-constexpr float taken_in = 0.2f, freed_in = 0.3f; // seconds
+// configs\engine\stalker.ltx, seconds
+struct HeldData
+{
+    float taken_in, freed_in;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(taken_in, "taken_in", EPS);
+        in(freed_in, "freed_in", EPS);
+    }
+};
+const Tuning::Table<HeldData> g_hold_times{"engine_stalker_held"};
+
 constexpr u16 nobody = u16(-1);
-constexpr pcstr spine_bone = "bip01_spine", feet_bones[] = {"bip01_l_foot", "bip01_r_foot"};
 constexpr LimbHolds::Limb feet_limbs[] = {LimbHolds::LeftFoot, LimbHolds::RightFoot};
 
 bool hangs_on(IKinematics& skeleton, u16 bone, u16 what)
@@ -49,8 +62,9 @@ void CAI_Stalker::HeldBody::Declare(IKinematics& skeleton)
         const auto found = std::ranges::find(joints, bone, &Joint::bone);
         return bone == BI_NONE || found == joints.end() ? nobody : u16(found - joints.begin());
     };
-    const u16 spine_of_model = skeleton.LL_BoneID(spine_bone);
+    const u16 spine_of_model = skeleton.LL_BoneID(g_human_bones->spine);
     spine = joint_of(spine_of_model);
+    const shared_str feet_bones[]{g_human_bones->left_foot, g_human_bones->right_foot};
     for (size_t side = 0; side < std::size(feet); ++side)
         feet[side] = joint_of(skeleton.LL_BoneID(feet_bones[side]));
     for (Joint& joint : joints)
@@ -152,7 +166,7 @@ void CAI_Stalker::hold(const Grip& grip)
     CPHMovementControl& legs = *character_physics_support()->movement();
     legs.SetVelocity(Fvector{0.f, 0.f, 0.f});
     // Who holds him stands within his box and would push him away.
-    legs.SetNonInteractive(true);
+    legs.DisableCharacter();
     inventory().Action(kWPN_FIRE, CMD_STOP);
     sound().remove_active_sounds(u32(StalkerSpace::eStalkerSoundMaskAnySound));
     DaAi::Comms::hush(*this);
@@ -182,14 +196,11 @@ void CAI_Stalker::let_go()
 {
     if (!held())
         return;
-    character_physics_support()->movement()->SetNonInteractive(false);
-    m_held->leaves = freed_in;
+    m_held->leaves = g_hold_times->freed_in;
 }
 
 void CAI_Stalker::lose_hold()
 {
-    if (held())
-        character_physics_support()->movement()->SetNonInteractive(false);
     m_held.reset();
 }
 
@@ -214,9 +225,9 @@ void CAI_Stalker::pose_held()
     }
     const float time = float(Device.dwTimeGlobal - body.grip.began) * 0.001f;
     if (held())
-        body.weight = motion::rises(time, 0.f, taken_in);
+        body.weight = motion::rises(time, 0.f, g_hold_times->taken_in);
     else if ((body.leaves -= client_update_fdelta()) > 0.f)
-        body.weight = _min(body.weight, motion::rises(body.leaves, 0.f, freed_in));
+        body.weight = _min(body.weight, motion::rises(body.leaves, 0.f, g_hold_times->freed_in));
     else
     {
         body.Leave(skeleton, character_ik_controller());

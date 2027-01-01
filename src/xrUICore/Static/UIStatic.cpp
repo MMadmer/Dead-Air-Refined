@@ -62,25 +62,42 @@ bool g_ui_backdrop_replaced = false;
 
 namespace
 {
+struct MenuBackdrops
+{
+    xr_string numbered, plain;
+    s32 main_most;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(numbered, "numbered");
+        in(main_most, "main_most");
+        in(plain, "plain");
+    }
+};
+const Tuning::Table<MenuBackdrops> g_menu_backdrops{"engine_menu_backdrops"};
+
 // The pictures every window of the menu stands on: the game's `ui\ui_static_mm_back_<n>` (the main menu, the
 // options, a new game, loading and saving, ...) and the 4:3 layouts' `ui\ui_background_new`. A module's screen
 // stands under all of them, so the whole menu shows one screen. 0: none of them; 1: the main menu's own (its
 // base, 00, and its picture, 01); 2: a window's own picture, which carried the dark the window's text is read on.
 int MenuBackdrop(pcstr texture)
 {
-    constexpr char prefix[] = "ui" DELIMITER "ui_static_mm_back_";
-    constexpr size_t length = sizeof(prefix) - 1;
-    if (!xr_strnicmp(texture, prefix, length))
+    constexpr std::string_view folder = "ui" DELIMITER;
+    if (xr_strnicmp(texture, folder.data(), folder.size()))
+        return 0;
+    const pcstr name = texture + folder.size();
+    const MenuBackdrops& menu = *g_menu_backdrops;
+    if (!xr_strnicmp(name, menu.numbered.c_str(), menu.numbered.size()))
     {
-        pcstr n = texture + length;
+        pcstr n = name + menu.numbered.size();
         if (!*n)
             return 0;
         for (pcstr c = n; *c; ++c)
             if (*c < '0' || *c > '9')
                 return 0;
-        return atoi(n) <= 1 ? 1 : 2;
+        return atoi(n) <= menu.main_most ? 1 : 2;
     }
-    return !xr_stricmp(texture, "ui" DELIMITER "ui_background_new") ? 1 : 0;
+    return !xr_stricmp(name, menu.plain.c_str()) ? 1 : 0;
 }
 } // namespace
 
@@ -298,7 +315,7 @@ void CUIStatic::Update()
     }
 
     if (CursorOverWindow() && m_stat_hint_text.size() && g_statHint->Vacant() &&
-        Device.dwTimeContinual > m_dwFocusReceiveTime + 700)
+        Device.dwTimeContinual > m_dwFocusReceiveTime + g_button_hint->after)
     {
         g_statHint->SetHintText(this, m_stat_hint_text.c_str());
 
@@ -317,7 +334,7 @@ void CUIStatic::Update()
             r.add(0.0f, r.height());
 
         if (false == is_in2(vis_rect, r))
-            r.add(r.width(), 45.0f);
+            r.add(r.width(), g_button_hint->lower);
 
         g_statHint->SetWndPos(r.lt);
     }

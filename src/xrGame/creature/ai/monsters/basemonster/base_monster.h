@@ -164,7 +164,6 @@ public:
     void on_before_sell(CInventoryItem* item) override;
     bool unlimited_ammo() override { return false; }
 
-    float GetSatiety() { return 0.5f; }
     void ChangeSatiety(float v) {}
 
     // ---------------------------------------------------------------------------------

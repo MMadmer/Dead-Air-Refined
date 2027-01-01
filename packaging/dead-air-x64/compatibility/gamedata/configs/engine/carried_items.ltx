@@ -1,0 +1,21 @@
+; What an owner has on him, what he trades with, and what his gear and its upgrades are worth.
+
+[engine_carried_items]
+bolt = bolt               ; the section of the bolts everybody has
+pda = device_pda          ; the section of the PDA of one who came without the life of the world
+trade_section = trade     ; the section with the terms of trade of one whose own section names none
+beast_community = monster ; the community of every owner that is a beast
+bare_power_loss = 0.5     ; of the strength a blow takes, from one without an outfit
+
+[engine_trade_shelf]
+delivery_takes = 3000    ; milliseconds until the things of one are all there
+base_within = 150        ; metres to the base whose stores one sells from who is no person of the life
+price_asked_every = 1000 ; milliseconds an answer of a script about the price of rounds serves
+
+; Upgrades that make the turns of the view with a heavy thing slower, where their sums are evened out: what one takes, 1 is
+; the whole speed, is divided by what stands beside it. The first line that fits counts.
+[engine_turn_upgrades]
+strong = 1, 4   ; takes more than this; divided by
+middle = 0.5, 3 ; takes this much or more; divided by
+weak = 0.1, 2   ; the same
+least = 0.1     ; of the speed is left at least

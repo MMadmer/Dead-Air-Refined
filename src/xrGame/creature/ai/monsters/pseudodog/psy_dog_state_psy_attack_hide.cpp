@@ -16,6 +16,7 @@
 #include "object/GameObject.h"
 #include "creature/sound_player.h"
 #include "xrAICore/Navigation/ai_object_location.h"
+#include "creature/ai/monsters/states/monster_ways.h"
 
 void CStatePsyDogHide::initialize()
 {
@@ -48,16 +49,18 @@ bool CStatePsyDogHide::check_completion()
 
 void CStatePsyDogHide::select_target_point()
 {
-    const CCoverPoint* point = object->CoverMan->find_cover(object->EnemyMan.get_enemy_position(), 10.f, 30.f);
-    if (point && (object->Position().distance_to(point->position()) > 2.f))
+    const MonsterWays& ways = *g_monster_ways;
+    const CCoverPoint* point =
+        object->CoverMan->find_cover(object->EnemyMan.get_enemy_position(), ways.hides.x, ways.hides.y);
+    if (point && (object->Position().distance_to(point->position()) > ways.hides_from))
     {
         target.node = point->level_vertex_id();
         target.position = point->position();
     }
     else
     {
-        const CCoverPoint* point = object->CoverMan->find_cover(object->Position(), 10.f, 30.f);
-        if (point && (object->Position().distance_to(point->position()) > 2.f))
+        const CCoverPoint* point = object->CoverMan->find_cover(object->Position(), ways.hides.x, ways.hides.y);
+        if (point && (object->Position().distance_to(point->position()) > ways.hides_from))
         {
             target.node = point->level_vertex_id();
             target.position = point->position();

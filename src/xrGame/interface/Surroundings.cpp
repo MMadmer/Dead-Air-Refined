@@ -18,13 +18,26 @@
 #include "place/CustomZone.h"
 #include "player/Acquaintance.h"
 #include "player/Actor.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_object_list.h"
 #include "xrInterface/Model/Hud.h"
 
 namespace
 {
-constexpr float k_sight = 60.f, k_reach = 10.f; // metres: of who lives, of what lies there
-constexpr size_t k_told = 4;                    // of each
+struct Telling
+{
+    float sight, reach, distance_step, before_it;
+    u32 told_most;
+    void Read(const Tuning::Section& in)
+    {
+        in(sight, "sight");
+        in(reach, "reach");
+        in(told_most, "told_most");
+        in(distance_step, "distance_step", 0.1f);
+        in(before_it, "before_it");
+    }
+};
+const Tuning::Table<Telling> g_telling{"engine_surroundings"};
 
 pcstr words(pcstr id) { return StringTable().translate(id).c_str(); }
 
@@ -38,8 +51,8 @@ xr_string where(const Fvector& place)
     const float turn = std::atan2(place.x - eye.x, place.z - eye.z) - std::atan2(way.x, way.z);
     xr_string told = words(sides[std::lround(turn / PI_DIV_4) & 7]);
 
-    // By steps of five: a voice has no time for more.
-    constexpr float step = 5.f;
+    // By steps: a voice has no time for more.
+    const float step = g_telling->distance_step;
     const float metres = eye.distance_to(place);
     string64 distance;
     xr_sprintf(distance, ", %d %s", int(std::lround(metres / step) * step), words("st_say_metres"));
@@ -50,7 +63,7 @@ bool in_sight(const Fvector& place)
 {
     const Fvector& eye = Device.vCameraPosition;
     Fvector way = Fvector{place}.sub(eye);
-    const float range = way.magnitude() - 0.3f;
+    const float range = way.magnitude() - g_telling->before_it;
     return range <= 0.f || !Level().ObjectSpace.RayTest(eye, way.normalize(), range, collide::rqtStatic, nullptr, nullptr);
 }
 
@@ -86,8 +99,8 @@ struct Sight
 void add(xr_string& told, xr_vector<Sight>& sights)
 {
     std::ranges::sort(sights, {}, &Sight::metres);
-    if (sights.size() > k_told)
-        sights.resize(k_told);
+    if (sights.size() > g_telling->told_most)
+        sights.resize(g_telling->told_most);
     for (const Sight& sight : sights)
         told += " " + sight.name + ", " + where(sight.place) + ".";
 }
@@ -137,13 +150,13 @@ xr_string tell_surroundings()
         if (!object || object == player)
             continue;
         const float metres = Device.vCameraPosition.distance_to(object->Position());
-        if (metres > k_sight)
+        if (metres > g_telling->sight)
             continue;
 
         if (const CCustomZone* const zone = object->cast_custom_zone())
         {
             // One without a sign of its own is not seen by anybody.
-            if (metres <= k_reach && zone->IsEnabled() && pSettings->line_exist(object->cNameSect(), "idle_particles"))
+            if (metres <= g_telling->reach && zone->IsEnabled() && pSettings->line_exist(object->cNameSect(), "idle_particles"))
                 zones.push_back({metres, object->Position(), words("st_say_anomaly")});
             continue;
         }
@@ -153,7 +166,7 @@ xr_string tell_surroundings()
         const bool thing = mark == SceneMark::Thing;
         Fvector middle;
         object->Center(middle);
-        if ((!thing || metres <= k_reach) && in_sight(middle))
+        if ((!thing || metres <= g_telling->reach) && in_sight(middle))
             (thing ? things : living).push_back({metres, middle, name_of(*object, mark)});
     }
 

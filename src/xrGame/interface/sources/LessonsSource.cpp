@@ -22,11 +22,13 @@
 #include "object/frame_systems.h"
 #include "player/Actor.h"
 #include "player/ActorCondition.h"
+#include "player/PlayerData.h"
 #include "player/QuickSlots.h"
 #include "player/hazard_sense.h"
 #include "xrCDB/ISpatial.h"
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/AddedActions.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Render.h"
@@ -42,10 +44,60 @@ extern bool g_bDisableAllInput;
 
 namespace
 {
-constexpr float quiet_after_fight = 20.f; // seconds
-constexpr float held_long = 0.4f;
-constexpr float over_the_edge = 1.2f; // metres
-constexpr float too_dark = 0.06f;
+struct LessonFacts
+{
+    float quiet_after_fight, wound_from, landing_lasts, held_long, too_dark, wounded_health, wounded_bleeding;
+    void Read(const Tuning::Section& in)
+    {
+        in(quiet_after_fight, "quiet_after_fight");
+        in(wound_from, "wound_from");
+        in(landing_lasts, "landing_lasts");
+        in(held_long, "held_long");
+        in(too_dark, "too_dark");
+        in(wounded_health, "wounded_health");
+        in(wounded_bleeding, "wounded_bleeding");
+    }
+};
+const Tuning::Table<LessonFacts> g_facts{"engine_lesson_facts"};
+
+struct LessonDrop
+{
+    float looks_along, chest, over_the_edge;
+    Fvector2 landed_within;
+    void Read(const Tuning::Section& in)
+    {
+        in(looks_along, "looks_along", EPS_L);
+        in(chest, "chest");
+        in(over_the_edge, "over_the_edge");
+        in(landed_within, "landed_within");
+    }
+};
+const Tuning::Table<LessonDrop> g_drop{"engine_lesson_drop"};
+
+struct LessonCorner
+{
+    float looks_along, wall_within, aside, room;
+    void Read(const Tuning::Section& in)
+    {
+        in(looks_along, "looks_along", EPS_L);
+        in(wall_within, "wall_within");
+        in(aside, "aside");
+        in(room, "room");
+    }
+};
+const Tuning::Table<LessonCorner> g_corner{"engine_lesson_corner"};
+
+struct LessonThings
+{
+    float within;
+    u32 many;
+    void Read(const Tuning::Section& in)
+    {
+        in(within, "within");
+        in(many, "many");
+    }
+};
+const Tuning::Table<LessonThings> g_things{"engine_lesson_things"};
 
 CActor* learner()
 {
@@ -97,9 +149,13 @@ public:
             Watch(*actor);
         ui::lessons().Look(Device.fTimeGlobal);
     }
-    bool Calm() const { return Since(m_fight) > quiet_after_fight; }
+    bool Calm() const { return Since(m_fight) > g_facts->quiet_after_fight; }
     // He has just come down hard on his feet; the shock of it has passed.
-    bool HasLandedHard() const { return Since(m_hard_landing) > 0.7f && Since(m_hard_landing) < 10.f; }
+    bool HasLandedHard() const
+    {
+        const Fvector2 within = g_drop->landed_within;
+        return Since(m_hard_landing) > within.x && Since(m_hard_landing) < within.y;
+    }
     void Reset() { *this = {}; }
 
 private:
@@ -113,7 +169,7 @@ private:
         if (actor.IsFallRolling())
             m_hard_landing = never;
         const float health = actor.GetfHealth();
-        if (health < m_health - 0.01f && Since(m_landing) > 1.f)
+        if (health < m_health - g_facts->wound_from && Since(m_landing) > g_facts->landing_lasts)
             m_fight = Device.fTimeGlobal;
         m_health = health;
     }
@@ -131,14 +187,15 @@ ui::LessonFact is_at_drop(CActor& actor)
     if (s_lessons_watch.HasLandedHard())
         return {true};
     const CPHMovementControl& body = *actor.character_physics_support()->movement();
-    if (actor.sitting() || body.Environment() != CPHMovementControl::peOnGround)
+    if (actor.sitting() || body.Environment() != peOnGround)
         return {};
     Fvector ahead = Device.vCameraDirection;
     ahead.y = 0.f;
-    if (ahead.magnitude() < 0.1f)
+    if (ahead.magnitude() < g_drop->looks_along)
         return {};
     ahead.normalize();
-    const Fvector chest = actor.Position() + Fvector{0.f, 1.2f, 0.f};
+    const Fvector chest = actor.Position() + Fvector{0.f, g_drop->chest, 0.f};
+    const float over_the_edge = g_drop->over_the_edge;
     constexpr auto solid = collide::rq_target(collide::rqtStatic | collide::rqtObject | collide::rqtObstacle);
     if (Level().ObjectSpace.RayTest(chest, ahead, over_the_edge, solid, nullptr, &actor))
         return {};
@@ -159,17 +216,17 @@ ui::LessonFact is_at_corner(CActor& actor)
     const Fvector eyes = Device.vCameraPosition;
     Fvector ahead = Device.vCameraDirection;
     ahead.y = 0.f;
-    if (ahead.magnitude() < 0.5f)
+    if (ahead.magnitude() < g_corner->looks_along)
         return {};
     ahead.normalize();
-    if (!is_wall(eyes, ahead, 1.2f))
+    if (!is_wall(eyes, ahead, g_corner->wall_within))
         return {};
     Fvector aside;
     aside.crossproduct(Fvector().set(0.f, 1.f, 0.f), ahead);
-    for (const float side : {-0.8f, 0.8f})
+    for (const float side : {-g_corner->aside, g_corner->aside})
     {
         const Fvector to = Fvector(aside).mul(side);
-        if (!is_wall(eyes, Fvector(to).normalize(), std::abs(side)) && !is_wall(Fvector(eyes).add(to), ahead, 5.f))
+        if (!is_wall(eyes, Fvector(to).normalize(), std::abs(side)) && !is_wall(Fvector(eyes).add(to), ahead, g_corner->room))
             return {true};
     }
     return {};
@@ -187,7 +244,7 @@ ui::LessonFact is_among_things(CActor& actor)
         return {};
     static xr_vector<ISpatial*> near_him;
     near_him.clear();
-    const Fvector within = Fvector().set(2.5f, 2.5f, 2.5f);
+    const Fvector within = Fvector().set(g_things->within, g_things->within, g_things->within);
     g_pGamePersistent->SpatialSpace.q_box(near_him, STYPE_COLLIDEABLE, actor.Position(), within);
     const auto things = std::ranges::count_if(near_him, [](ISpatial* spatial)
     {
@@ -196,7 +253,7 @@ ui::LessonFact is_among_things(CActor& actor)
         return item && !object->H_Parent() && !object->getDestroy() && object->getVisible() && item->Useful() &&
             item->CanTake();
     });
-    return {things >= 3};
+    return {things >= ptrdiff_t(g_things->many)};
 }
 
 ui::LessonFact holds_use(CActor&)
@@ -206,7 +263,7 @@ ui::LessonFact holds_use(CActor&)
         since = -1.f;
     else if (since < 0.f)
         since = Device.fTimeGlobal;
-    return {since >= 0.f && Device.fTimeGlobal - since > held_long};
+    return {since >= 0.f && Device.fTimeGlobal - since > g_facts->held_long};
 }
 
 ui::LessonFact looks_at_burden(CActor& actor)
@@ -217,7 +274,7 @@ ui::LessonFact looks_at_burden(CActor& actor)
         return {};
     const collide::rq_result pointed = actor.focus().Ray();
     const auto* const object = smart_cast<CPhysicsShellHolder*>(pointed.O);
-    return {object && pointed.range <= Interaction::arm_reach && object->CanBeCarried()};
+    return {object && pointed.range <= g_use_key->arm_reach && object->CanBeCarried()};
 }
 
 ui::LessonFact is_sneaking(CActor& actor)
@@ -229,9 +286,10 @@ ui::LessonFact is_sneaking(CActor& actor)
 // Hurt, with a medicine in a quick slot.
 ui::LessonFact is_wounded(CActor& actor)
 {
-    if (actor.GetfHealth() > 0.6f && actor.conditions().BleedingSpeed() < 0.05f)
+    if (actor.GetfHealth() > g_facts->wounded_health && actor.conditions().BleedingSpeed() < g_facts->wounded_bleeding)
         return {};
-    static constexpr pcstr heals[] = {"eat_health", "boost_health_restore", "boost_bleeding_restore"};
+    static constexpr pcstr heals[] = {
+        "eat_health", ef_boosters_section_names[eBoostHpRestore], ef_boosters_section_names[eBoostBleedingRestore]};
     const int action = quick_slot_with(actor, [](const shared_str& section)
     {
         return std::ranges::any_of(heals,
@@ -244,7 +302,7 @@ ui::LessonFact is_wounded(CActor& actor)
 ui::LessonFact has_dosimeter(CActor& actor)
 {
     const int action =
-        quick_slot_with(actor, [](const shared_str& section) { return !xr_strcmp(section.c_str(), dosimeter); });
+        quick_slot_with(actor, [](const shared_str& section) { return section == g_player->dosimeter; });
     return {action >= 0, action};
 }
 
@@ -253,7 +311,7 @@ CTorch* torch_of(CActor& actor) { return smart_cast<CTorch*>(actor.inventory().I
 ui::LessonFact is_in_the_dark(CActor& actor)
 {
     const CTorch* const torch = torch_of(actor);
-    return {torch && !torch->torch_active() && actor.renderable_ROS()->get_luminocity() < too_dark};
+    return {torch && !torch->Shines() && actor.renderable_ROS()->get_luminocity() < g_facts->too_dark};
 }
 
 bool is_wheel_open()
@@ -301,7 +359,7 @@ constexpr SLessonFact lesson_facts[] = {
     {"torch", [](CActor& actor)
         {
             const CTorch* const torch = torch_of(actor);
-            return ui::LessonFact{torch && torch->torch_active()};
+            return ui::LessonFact{torch && torch->Shines()};
         }},
 };
 

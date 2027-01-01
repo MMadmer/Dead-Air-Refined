@@ -6,7 +6,7 @@ class CBaseMonster;
 class CMonsterHitMemory
 {
     CBaseMonster* monster{};
-    TTime time_memory{ 10000 };
+    TTime time_memory{};
 
     MONSTER_HIT_VECTOR m_hits;
 

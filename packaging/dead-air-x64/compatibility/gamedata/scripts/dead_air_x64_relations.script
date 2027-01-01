@@ -1,6 +1,8 @@
 -- The engine holds the relations of factions and people, saves them (REL1 and the relation registry) and answers
 -- relation_registry.*. Dead Air's scripts kept a second copy of some of them in the save of the player and put it over the
--- engine's twice a minute: here the copy of an older save is taken over once, and no other is made.
+-- engine's twice a minute: here the copy of an older save is taken over once, and no other is made. What an enemy and a
+-- friend are in numbers is said by [game_relations] of creatures\game_relations.ltx alone, and what a squad makes of the
+-- player is asked of its people.
 
 local ini = ini_file("dead_air_x64_relations.ltx")
 
@@ -45,8 +47,14 @@ end
 
 -- "enemy", "neutral" or "friend": as the engine judges two people who have nothing but this between them.
 function level_of(value)
-	if value < number(system_ini(), "game_relations", "attitude_neutal_threshold", -999) then return "enemy" end
-	return value < number(system_ini(), "game_relations", "attitude_friend_threshold", 999) and "neutral" or "friend"
+	local kind = relation_registry.relation_type(value)
+	return kind == game_object.enemy and "enemy" or kind == game_object.neutral and "neutral" or "friend"
+end
+
+-- The goodwill that makes somebody an enemy, neutral or a friend, as the engine gives it; nil for any other word.
+local GOODWILL_LINES = { enemy = "goodwill_enemy", neutral = "goodwill_neutal", friend = "goodwill_friend" }
+function goodwill_of(level)
+	return GOODWILL_LINES[level] and number(system_ini(), "game_relations", GOODWILL_LINES[level], 0)
 end
 
 function value_of(level)
@@ -54,21 +62,61 @@ function value_of(level)
 end
 
 -- ---- what they think of each other -----------------------------------------------------------------------------------
+-- What the player's new game began with, in its save: his faction, and of each other one the relation to it and the
+-- goodwill to him. A save made before that has none, and the config says what was usual.
+local function beginning()
+	return alife_storage_manager.get_state().relations_at_first
+end
+
 function relation(from, to)
 	return relation_registry.community_relation(from, to)
 end
 
 function first_relation(from, to)
-	return to == player() and number(ini, "relation_to_player", from) or relation_registry.first_community_relation(from, to)
+	local first = beginning()
+	local told
+	if first then
+		told = to == first.player and first.relation[from]
+	else
+		told = to == player() and number(ini, "relation_to_player", from)
+	end
+	return told or relation_registry.first_community_relation(from, to)
 end
 
 function goodwill(from)
 	return relation_registry.community_goodwill(from, db.actor:id())
 end
 
+-- Each faction the survival mode turns against the player, with what it adds to its goodwill.
+function survival_goodwill()
+	local added = {}
+	for i = 0, ini:line_count("goodwill_to_player_survival") - 1 do
+		local _, faction, value = ini:r_line("goodwill_to_player_survival", i, "", "")
+		added[faction] = tonumber(value)
+	end
+	return added
+end
+
 function first_goodwill(from)
-	local first = number(ini, "goodwill_to_player", from, 0)
-	return IsSurvivalMode() and number(ini, "goodwill_to_player_survival", from, first) or first
+	local first = beginning()
+	if first then return first.goodwill[from] or 0 end
+	local usual = number(ini, "goodwill_to_player", from, 0)
+	return IsSurvivalMode() and survival_goodwill()[from] or usual
+end
+
+-- A new game has begun once every script has had its first update of the player, and the first common one follows.
+local function remember_beginning()
+	UnregisterScriptCallback("actor_on_update", remember_beginning)
+	if not has_alife_info("game_started") then return end
+	local first = { player = player(), relation = {}, goodwill = {} }
+	for _, faction in ipairs(factions()) do
+		first.relation[faction], first.goodwill[faction] = relation(faction, first.player), goodwill(faction)
+	end
+	alife_storage_manager.get_state().relations_at_first = first
+end
+
+local function look_for_beginning()
+	if not has_alife_info("game_started") then RegisterScriptCallback("actor_on_update", remember_beginning) end
 end
 
 function set_goodwill(from, value)
@@ -118,7 +166,90 @@ function reset()
 	squads_again()
 end
 
+-- ---- a squad and the player ------------------------------------------------------------------------------------------
+-- As the first of its people alive takes the player, for it is they who shoot. What its section says is what they began
+-- with: that answers when nobody of it is left. A squad without such a word goes by its faction until one of its people
+-- thinks something of his own of the player.
+local function squad_level(squad)
+	local is_of_beasts = is_squad_monster[squad.player_id]
+	local actor = alife():actor()
+	for member in squad:squad_members() do
+		local person = not is_of_beasts and alife_object(member.id)
+		if person and IsStalker(person, person:clsid()) and person:alive() then
+			local all = relation_registry.get_general_goodwill_between(person.id, actor.id)
+			local faction = person:community()
+			local of_factions = relation_registry.community_goodwill(faction, actor.id) + relation(faction, player())
+			if squad.relationship ~= nil or all ~= of_factions then return level_of(all) end
+			break
+		end
+	end
+	if squad.relationship ~= nil then return squad.relationship end
+	if is_of_beasts then return "enemy" end
+	local between = relation(squad:get_squad_community(), player())
+	return between >= game_relations.FRIENDS and "friend" or between <= game_relations.ENEMIES and "enemy" or "neutral"
+end
+
+local function level_of_squad(squad, asked)
+	if squad then return squad_level(squad) end
+	printf("No such squad %s in board", tostring(asked))
+	return false
+end
+
+-- The sympathy of a squad stands in the squad. Whoever of it comes online takes it from there, by the line of his id in
+-- db.goodwill.sympathy; a line a script has written itself goes before it, for as long as that person exists.
+local function set_squad_sympathy(squad, sympathy)
+	squad.sympathy = sympathy or squad.sympathy
+	if squad.sympathy == nil then return end
+	for member in squad:squad_members() do
+		local npc = db.storage[member.id] and db.storage[member.id].object
+		if npc then game_relations.set_npc_sympathy(npc, squad.sympathy) end
+	end
+end
+
+local function sympathy_of(_, id)
+	local person = alife_object(id)
+	local squad_id = person and person.group_id
+	local squad = squad_id and squad_id ~= 65535 and alife_object(squad_id)
+	return squad and squad.sympathy or nil
+end
+
+local function forget_sympathy_of_removed()
+	local person = se_stalker and se_stalker.se_stalker
+	local on_unregister = person and person.on_unregister
+	if not on_unregister then return end
+	person.on_unregister = function(self)
+		db.goodwill.sympathy[self.id] = nil
+		return on_unregister(self)
+	end
+end
+
+-- The base functions have their own numbers for the three words, and take a number for one as well.
+local function with_numbers(set)
+	return function(who, whom, level) return set(who, whom, goodwill_of(level) or level) end
+end
+
 function on_game_start()
 	game_relations.load_actor_relations = adopt
 	game_relations.save_actor_relations = function() end
+
+	game_relations.FRIENDS = goodwill_of("friend")
+	game_relations.NEUTRALS = goodwill_of("neutral")
+	game_relations.ENEMIES = goodwill_of("enemy")
+	game_relations.set_npcs_relation = with_numbers(game_relations.set_npcs_relation)
+	game_relations.get_squad_goodwill_to_actor = function(name) return level_of_squad(get_story_squad(name), name) end
+	game_relations.get_squad_goodwill_to_actor_by_id = function(id) return level_of_squad(alife_object(id), id) end
+
+	local squad = sim_squad_scripted.sim_squad_scripted
+	local set_squad_relation = squad.set_squad_relation
+	squad.set_squad_relation = function(self, level)
+		if level == nil then level = self.relationship end
+		return set_squad_relation(self, goodwill_of(level) or level)
+	end
+	squad.set_squad_sympathy = set_squad_sympathy
+	db.goodwill.sympathy = setmetatable(db.goodwill.sympathy or {}, { __index = sympathy_of })
+	forget_sympathy_of_removed()
+
+	alun_utils.get_reputation_name = relation_registry.reputation_name
+
+	RegisterScriptCallback("on_game_load", look_for_beginning)
 end

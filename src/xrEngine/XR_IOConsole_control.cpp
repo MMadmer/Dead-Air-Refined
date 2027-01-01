@@ -7,6 +7,7 @@
 
 #include "stdafx.h"
 #include "XR_IOConsole.h"
+#include "ConsoleLists.h"
 
 void CConsole::add_cmd_history(shared_str const& str)
 {
@@ -15,7 +16,7 @@ void CConsole::add_cmd_history(shared_str const& str)
         return;
     }
     m_cmd_history.push_back(str);
-    if (m_cmd_history.size() > m_cmd_history_max)
+    if (m_cmd_history.size() > g_console_lists->history)
     {
         m_cmd_history.erase(m_cmd_history.begin());
     }
@@ -53,7 +54,7 @@ void CConsole::check_next_selected_tip()
         m_select_tip = int(m_tips.size()) - 1;
     }
 
-    int sel_dif = m_select_tip - VIEW_TIPS_COUNT + 1;
+    int sel_dif = m_select_tip - g_console_lists->shown + 1;
     if (sel_dif < 0)
     {
         sel_dif = 0;

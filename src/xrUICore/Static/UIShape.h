@@ -72,6 +72,8 @@ struct SPalette
 };
 const xr_vector<SPalette>& Palettes();
 shared_str Palette();
+// What the player chose, kept while the module that brings it is away; none: the one in use.
+shared_str ChosenPalette();
 void ChoosePalette(pcstr name);
 
 // The seeds of the palette (<seed> of ui_theme.xml): the colours a <color follow="seed"> turns with. The
@@ -106,8 +108,9 @@ class CUIShapeScrollView final : public CUIScrollView
 public:
     SUIShapeStyle track;
     SUIShapeStyle thumb;
-    float barWidth{4.f}; // in 768-line units
+    float barWidth; // in 768-line units
 
+    CUIShapeScrollView();
     void Draw() override;
     // the scroll view's own attributes, then <track/> and <thumb/> and bar_width
     void InitLooks(const CUIXml& xml, pcstr path, size_t index);

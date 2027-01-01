@@ -16,11 +16,73 @@
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/IGame_Level.h"
+#include "xrCore/Tuning.h"
 
 namespace Parts
 {
 namespace
 {
+// configs\engine\restless_artefacts.ltx
+struct RollingData
+{
+    u32 every;
+    Fvector2 push;
+    float rests, way;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(every, "every");
+        in(push, "push");
+        in(rests, "rests");
+        in(way, "way");
+    }
+};
+const Tuning::Table<RollingData> g_rolling{"engine_restless_rolling"};
+
+struct LevitationData
+{
+    float lifts;
+
+    void Read(const Tuning::Section& in) { in(lifts, "lifts"); }
+};
+const Tuning::Table<LevitationData> g_levitation{"engine_restless_levitation"};
+
+struct DischargeData
+{
+    float threshold;
+    shared_str glow;
+    float glow_size;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(threshold, "threshold");
+        in(glow, "glow");
+        in(glow_size, "glow_size");
+    }
+};
+const Tuning::Table<DischargeData> g_discharge{"engine_restless_discharge"};
+
+struct LeapingData
+{
+    float threshold, radius, push, energy_most, energy_loss;
+    u32 looks_again;
+    Fvector2 higher;
+    float flashes;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(threshold, "threshold");
+        in(radius, "radius");
+        in(push, "push");
+        in(energy_most, "energy_most");
+        in(energy_loss, "energy_loss");
+        in(looks_again, "looks_again");
+        in(higher, "higher");
+        in(flashes, "flashes", EPS_L);
+    }
+};
+const Tuning::Table<LeapingData> g_leaping{"engine_restless_leaping"};
+
 void play_once(const shared_str& effect, const CGameObject& place)
 {
     if (!effect.size())
@@ -33,9 +95,9 @@ void play_once(const shared_str& effect, const CGameObject& place)
 
 void Rolling::load(const pcstr section)
 {
-    m_period = pSettings->read_if_exists<u32>(section, "time_to_update", m_period);
-    m_impulse_min = pSettings->read_if_exists<float>(section, "impulse_min", m_impulse_min);
-    m_impulse_max = pSettings->read_if_exists<float>(section, "impulse_max", m_impulse_max);
+    m_period = pSettings->read_if_exists<u32>(section, "time_to_update", g_rolling->every);
+    m_impulse_min = pSettings->read_if_exists<float>(section, "impulse_min", g_rolling->push.x);
+    m_impulse_max = pSettings->read_if_exists<float>(section, "impulse_max", g_rolling->push.y);
 }
 
 void Rolling::frame()
@@ -44,15 +106,16 @@ void Rolling::frame()
     if (!shell || Device.dwTimeGlobal - m_last <= m_period)
         return;
     m_last = Device.dwTimeGlobal;
-    if (::Random.randF(0.f, 1.f) <= 0.6f)
+    if (::Random.randF(0.f, 1.f) <= g_rolling->rests)
         return;
-    const Fvector direction{::Random.randF(-0.5f, 0.5f), 0.f, ::Random.randF(-0.5f, 0.5f)};
+    const float way = g_rolling->way;
+    const Fvector direction{::Random.randF(-way, way), 0.f, ::Random.randF(-way, way)};
     shell->applyImpulse(direction, ::Random.randF(m_impulse_min, m_impulse_max) * Device.fTimeDelta * shell->getMass());
 }
 
 void Levitation::load(const pcstr section)
 {
-    m_height = pSettings->read_if_exists<float>(section, "jump_height", m_height);
+    m_height = pSettings->read_if_exists<float>(section, "jump_height", 0.f);
 }
 
 void Levitation::frame()
@@ -62,16 +125,16 @@ void Levitation::frame()
         return;
     collide::rq_result under;
     if (Level().ObjectSpace.RayPick(object().Position(), {0.f, -1.f, 0.f}, m_height, collide::rqtBoth, under, &object()))
-        shell->applyImpulse({0.f, 1.f, 0.f}, 30.f * Device.fTimeDelta * shell->getMass());
+        shell->applyImpulse({0.f, 1.f, 0.f}, g_levitation->lifts * Device.fTimeDelta * shell->getMass());
 }
 
 Discharge::~Discharge() { CParticlesObject::Destroy(m_glow); }
 
 void Discharge::load(const pcstr section)
 {
-    m_threshold = pSettings->read_if_exists<float>(section, "impulse_threshold", m_threshold);
+    m_threshold = pSettings->read_if_exists<float>(section, "impulse_threshold", g_discharge->threshold);
     m_effect = pSettings->read_if_exists<pcstr>(section, "particle", nullptr);
-    m_glow_name = pSettings->read_if_exists<pcstr>(section, "spawn_particle", "anomaly" DELIMITER "galantine");
+    m_glow_name = pSettings->read_if_exists<pcstr>(section, "spawn_particle", g_discharge->glow.c_str());
 }
 
 void Discharge::spawned()
@@ -79,7 +142,8 @@ void Discharge::spawned()
     if (!m_glow_name.size() || object().H_Parent())
         return;
     Fmatrix place;
-    place.scale(0.7f, 0.7f, 0.7f);
+    const float size = g_discharge->glow_size;
+    place.scale(size, size, size);
     place.translate_over(object().Position());
     m_glow = CParticlesObject::Create(m_glow_name.c_str(), FALSE);
     m_glow->UpdateParent(place, zero_vel);
@@ -106,11 +170,11 @@ void Discharge::hit(SHit& hit)
 
 void Leaping::load(const pcstr section)
 {
-    m_threshold = pSettings->read_if_exists<float>(section, "impulse_threshold", m_threshold);
-    m_radius = pSettings->read_if_exists<float>(section, "radius", m_radius);
-    m_impulse = pSettings->read_if_exists<float>(section, "strike_impulse", m_impulse);
-    m_energy_max = pSettings->read_if_exists<float>(section, "energy_max", m_energy_max);
-    m_energy_loss = pSettings->read_if_exists<float>(section, "energy_decrease_speed", m_energy_loss);
+    m_threshold = pSettings->read_if_exists<float>(section, "impulse_threshold", g_leaping->threshold);
+    m_radius = pSettings->read_if_exists<float>(section, "radius", g_leaping->radius);
+    m_impulse = pSettings->read_if_exists<float>(section, "strike_impulse", g_leaping->push);
+    m_energy_max = pSettings->read_if_exists<float>(section, "energy_max", g_leaping->energy_most);
+    m_energy_loss = pSettings->read_if_exists<float>(section, "energy_decrease_speed", g_leaping->energy_loss);
     m_effect = pSettings->read_if_exists<pcstr>(section, "particle", nullptr);
 }
 
@@ -131,7 +195,7 @@ void Leaping::choose_victim()
     look_around();
     if (m_near.empty())
     {
-        m_next_look = Device.dwTimeGlobal + 250;
+        m_next_look = Device.dwTimeGlobal + g_leaping->looks_again;
         return;
     }
     if (m_near.size() > 1)
@@ -157,7 +221,7 @@ void Leaping::frame()
         Fvector direction;
         victim->Center(direction);
         direction.sub(object().Position());
-        direction.y += ::Random.randF(-0.05f, 0.5f);
+        direction.y += ::Random.randF(g_leaping->higher.x, g_leaping->higher.y);
         shell->applyImpulse(direction, m_impulse * Device.fTimeDelta * shell->getMass());
     }
     else if (victim || m_energy <= m_impulse)
@@ -166,7 +230,7 @@ void Leaping::frame()
         m_charged = false;
     }
 
-    if (m_energy > 0 && ::Random.randF(0.f, 1.f) < m_energy / (m_impulse * 100.f))
+    if (m_energy > 0 && ::Random.randF(0.f, 1.f) < m_energy / (m_impulse * g_leaping->flashes))
         play_once(m_effect, object());
 }
 

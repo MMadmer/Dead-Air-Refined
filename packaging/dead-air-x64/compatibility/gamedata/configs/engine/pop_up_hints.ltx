@@ -1,0 +1,14 @@
+; The hints that come up beside the cursor. Lengths are in units of the interface.
+
+; The hint of a button, of a picture and of a drop-down list.
+[engine_button_hint]
+after = 700                   ; milliseconds the cursor has been on the thing
+lower = 45                    ; than the cursor, where there is room on no side of it
+wider = 30                    ; than the words, a hint of one line with a frame
+width_least = 80              ; of the same
+higher = 20                   ; than the words, a hint of several lines
+
+; The hint of a part of a window that has a window for it.
+[engine_window_hint]
+after = 1000                  ; milliseconds the cursor has been on the thing, unless the layout says
+higher = 20                   ; than the words

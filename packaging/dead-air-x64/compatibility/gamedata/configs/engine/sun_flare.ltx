@@ -1,0 +1,11 @@
+; The disc of the sun, its flare and its glare. Their sizes and textures are the weather's.
+
+[engine_sun_flare]
+distance = 0.75               ; of the way to the far plane, where the disc and the flares are drawn
+facing = 0.01                 ; the cosine between the view and the sun over which there is a flare at all
+ray_length = 1000             ; metres towards the sun in which something may cover it
+ray_spread = 0.02             ; the tangent of the angle between the middle ray and one a whole step aside
+rays_right = 0, 1, -1, 0, 0   ; steps to the right, of each ray
+rays_up = 0, 0, 0, -1, 1      ; steps across that, of the same
+shown_speed = 4               ; of the full flare a second, as it comes and goes behind what covers it
+glare = 0.5, 2.5              ; half screens from the middle: the glare is whole within the first and gone at the second

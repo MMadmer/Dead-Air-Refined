@@ -14,12 +14,12 @@
 class CStalkerAnimationState
 {
 public:
-    using MOVEMENT_ACTIONS = CAniCollection<CAniVector, movement_action_names>;
-    using WEAPON_ACTIONS = CAniCollection<CAniVector, weapon_action_names>;
-    using GLOBAL_ANIMATIONS = CAniCollection<CAniVector, global_names>;
-    using WEAPON_ANIMATIONS = CAniCollection<WEAPON_ACTIONS, weapon_names>;
-    using MOVEMENT_ANIMATIONS = CAniCollection<MOVEMENT_ACTIONS, movement_names>;
-    using IN_PLACE_ANIMATIONS = CAniFVector<in_place_names>;
+    using MOVEMENT_ACTIONS = CAniCollection<CAniVector, &StalkerMotionNames::ways>;
+    using WEAPON_ACTIONS = CAniCollection<CAniVector, &StalkerMotionNames::weapon_actions>;
+    using GLOBAL_ANIMATIONS = CAniCollection<CAniVector, &StalkerMotionNames::global>;
+    using WEAPON_ANIMATIONS = CAniCollection<WEAPON_ACTIONS, &StalkerMotionNames::weapons>;
+    using MOVEMENT_ANIMATIONS = CAniCollection<MOVEMENT_ACTIONS, &StalkerMotionNames::gaits>;
+    using IN_PLACE_ANIMATIONS = CAniFVector<&StalkerMotionNames::in_place>;
 
 public:
     GLOBAL_ANIMATIONS m_global;

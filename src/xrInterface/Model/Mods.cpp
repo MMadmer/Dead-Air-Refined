@@ -6,6 +6,7 @@
 
 #include "xrInterface/Views/Services/ModSearch.h"
 #include "xrCore/Platform/Program.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrXms/xms_catalog.h"
 #include "xrXms/xms_core.h"
@@ -109,6 +110,14 @@ constexpr pcstr OfficialTag = "official";
 // A catalog that did not come is asked for again by itself, less and less often, ms.
 constexpr u32 FirstPatience = 15'000;
 constexpr u32 LongestPatience = 60'000;
+
+struct ModsPace
+{
+    u32 looked_every;
+
+    void Read(const Tuning::Section& in) { in(looked_every, "looked_every"); }
+};
+const Tuning::Table<ModsPace> g_mods_pace{"engine_mods_state"};
 
 xr_string mods_tag_name(const xr_string& tag) { return mods_text(("st_mods_tag_" + tag).c_str()); }
 
@@ -804,9 +813,9 @@ void ModsSource::AskAgain(const bool news)
 
 void ModsSource::Follow()
 {
-    // the services work by themselves; five looks a second are enough for a scale of a hundred steps
+    // the services work by themselves
     const u32 now = Device.dwTimeContinual;
-    if (!m_dirty && now - m_asked < 200)
+    if (!m_dirty && now - m_asked < g_mods_pace->looked_every)
         return;
     m_asked = now;
 

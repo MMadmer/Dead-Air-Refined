@@ -14,8 +14,45 @@ constexpr u32 guard_seats = kind_bit(SeatKind::Post) | kind_bit(SeatKind::Walk) 
 constexpr u32 dozing_seats = kind_bit(SeatKind::Bed) | kind_bit(SeatKind::Bench);
 constexpr u32 camping_seats = kind_bit(SeatKind::Bed) | kind_bit(SeatKind::Fire) | kind_bit(SeatKind::Ground);
 
-constexpr Time shift_step = 5 * minute;
-constexpr size_t side_by_side = 64;     // so many decide out of the frozen state
+// configs\engine\life_choice.ltx
+struct Days
+{
+    Ivector2 room, people_within;
+    s64 no_seats;
+    s32 on_a_field, seat, own_people, others_part, same_seat, edge, asleep, rested_over, asleep_part;
+    u32 by_chance, garrison_least, posts_part, watch_outpost, watch_night, watch_day, alarm_part;
+    Time least, end_spread, out_spread, idle, told, buys_after;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(room, "room", 0, 1000000);
+        in(no_seats, "no_seats", 0);
+        in(on_a_field, "on_a_field", 0);
+        in(seat, "seat", 1);
+        in(by_chance, "by_chance");
+        in(own_people, "own_people");
+        in(others_part, "others_part", 1);
+        in(people_within, "people_within", -100000, 100000);
+        in(same_seat, "same_seat");
+        in(edge, "edge");
+        in(asleep, "asleep", 0);
+        in(rested_over, "rested_over", 0);
+        in(asleep_part, "asleep_part", 1);
+        in(garrison_least, "garrison_least");
+        in(posts_part, "posts_part", 1);
+        in(watch_outpost, "watch_outpost", 0, 1000);
+        in(watch_night, "watch_night", 0, 1000);
+        in(watch_day, "watch_day", 0, 1000);
+        in(alarm_part, "alarm_part", 1);
+        read_time(in, least, "least", minute);
+        read_time(in, end_spread, "end_spread", minute);
+        read_time(in, out_spread, "out_spread", minute);
+        read_time(in, idle, "idle", hour);
+        read_time(in, told, "told", hour);
+        read_time(in, buys_after, "buys_after", hour);
+    }
+};
+const Tuning::Table<Days> g_days{"engine_life_days"};
 
 [[nodiscard]] const ShiftMeasures& measures(const Life& life) { return life.r.measures.shifts; }
 
@@ -92,7 +129,7 @@ const DayTable& table_of(const Life& life, const Person& p)
 
 Hours hours_of(const Life& life, const Person& p)
 {
-    s64 late = s64(p.shift) * shift_step;
+    s64 late = s64(p.shift) * Person::shift_unit;
     if ((p.marks & Marks::NightOwl) && !serves(life, p))
         late += measures(life).owl;
     const s64 second = (s64(second_of_day(life.s.now + measures(life).soon)) - late) % s64(day);
@@ -243,7 +280,7 @@ s64 pull_of_needs(const Life& life, const Person& p, const Activity& a)
         if (a.meets[i] <= 0)
             continue;
         const s64 share = std::min<s64>(s64(a.meets[i]) * a.most / hour, whole);
-        const s64 pull = 250 + s64(1750) * people::need(life, p, Need(i), life.s.now) / whole;
+        const s64 pull = pull_of(people::need(life, p, Need(i), life.s.now));
         factor += (pull - whole) * share / whole;
     }
     return factor;
@@ -272,7 +309,8 @@ s32 weigh(const Life& life, const Index person, const Here& here, const u32 inde
         return 0;
 
     const u32 seats = here.room.all[u32(kind)];
-    const s64 room = seats ? 500 + s64(500) * here.room.left[u32(kind)] / seats : 500;
+    const Ivector2& free = g_days->room;
+    const s64 room = seats ? free.x + s64(free.y - free.x) * here.room.left[u32(kind)] / seats : g_days->no_seats;
     const ChoiceMeasures& bounds = life.r.measures.choice; // LIFE.md, 8
     s64 weight = base;
     for (const s64 factor : {pull_of_needs(life, here.p, a), pull_of_character(here.p, a), calling, room})
@@ -287,7 +325,7 @@ s32 errand(const Life& life, const Company& c, const Activity& a)
         return 0;
     switch (life.r.outings[c.outing].kind)
     {
-    case OutingKind::Search: return (a.seats & kind_bit(SeatKind::Field)) ? 2 * whole : 0;
+    case OutingKind::Search: return (a.seats & kind_bit(SeatKind::Field)) ? g_days->on_a_field : 0;
     case OutingKind::Patrol:
     case OutingKind::Relief:
     case OutingKind::Toll: return a.duty ? whole : 0;
@@ -316,14 +354,14 @@ u32 seat_of(const Life& life, const Here& here, const SeatKind kind, const Activ
     std::array<s32, 256> drawn{}; // to a group
     if (kind == SeatKind::Fire || kind == SeatKind::Bed || kind == SeatKind::Shelter)
     {
-        const s32 of_others = people::trait(here.p, Trait::Company) / 2;
+        const s32 of_others = people::trait(here.p, Trait::Company) / g_days->others_part;
         for (u32 i = 0; i < seats.size(); ++i)
         {
             const Serial has = s.seats[first + i];
             if (seats[i].kind != kind || has == nobody || has == here.p.serial)
                 continue;
             if (const Index who = s.person(has); who != none)
-                drawn[seats[i].group] += s.people[who].company == here.p.company ? 300 : of_others;
+                drawn[seats[i].group] += s.people[who].company == here.p.company ? g_days->own_people : of_others;
         }
     }
 
@@ -334,11 +372,12 @@ u32 seat_of(const Life& life, const Here& here, const SeatKind kind, const Activ
         const Serial has = s.seats[first + i];
         if (seats[i].kind != kind || (has != nobody && has != here.p.serial) || !suits(life, here.p, seats[i]))
             continue;
-        s32 liking = 1000 + s32(dice.below(200)) + std::clamp(drawn[seats[i].group], -300, 600);
+        s32 liking = g_days->seat + s32(dice.below(g_days->by_chance)) +
+            std::clamp(drawn[seats[i].group], g_days->people_within.x, g_days->people_within.y);
         if (has == here.p.serial)
-            liking += 250;
+            liking += g_days->same_seat;
         if (a.duty && seats[i].outer)
-            liking += 300;
+            liking += g_days->edge;
         if (liking <= most)
             continue;
         most = liking;
@@ -371,7 +410,8 @@ void finish(Life& life, const Index person)
         return;
     const Company& c = s.companies[p.company];
     const bool out_to_trade = c.outing < life.r.outings.size() && life.r.outings[c.outing].kind == OutingKind::Trade;
-    if (!out_to_trade && c.place != none && lasted >= std::min(a->least, hour) && goods::store_at(s, c.place) != ~0u)
+    if (!out_to_trade && c.place != none && lasted >= std::min(a->least, g_days->buys_after) &&
+        goods::store_at(s, c.place) != ~0u)
         goods::trade(life, person, c.place);
 }
 
@@ -457,10 +497,11 @@ Next next_for(const Life& life, const Index place, const u32 seat, const Serial 
             const bool sleeps = a && a->show == Show::Sleeps;
             if (sleeps && since(s.now, p.from) < measures(life).woken_after)
                 continue;
-            const s32 rest = sleeps ? 300 : people::need(life, p, Need::Rest, s.now);
+            const s32 rest = sleeps ? g_days->asleep : people::need(life, p, Need::Rest, s.now);
             const u8 activity = rest <= measures(life).tired ? watch_at(life, i, c, post) : none8;
             if (activity != none8)
-                can.push_back({i, activity, p.serial, std::max((whole + 100 - rest) / (sleeps ? 4 : 1), 1)});
+                can.push_back({i, activity, p.serial,
+                    std::max((whole + g_days->rested_over - rest) / (sleeps ? g_days->asleep_part : 1), 1)});
         }
     });
     // Whoever has moved to another company meanwhile is drawn as before.
@@ -516,7 +557,7 @@ u32 posts_wanted(const Life& life, const Index place, const Time at)
     if (place >= s.places.size())
         return 0;
     const PlaceState& state = s.places[place];
-    if (state.owner >= life.r.communities.size() || state.garrison < 2)
+    if (state.owner >= life.r.communities.size() || state.garrison < g_days->garrison_least)
         return 0;
     u32 inner = 0, outer = 0;
     for (const Seat& seat : life.m.seats_at(place))
@@ -525,8 +566,9 @@ u32 posts_wanted(const Life& life, const Index place, const Time at)
 
     // By night the outer posts are doubled, or withdrawn where that is the custom.
     const bool night = measures(life).night(at);
-    const u32 edge = night ? (life.r.communities[state.owner].outer_posts_at_night ? outer : 0) : (outer + 1) / 2;
-    u32 posts = (inner + 1) / 2 + edge;
+    const auto quiet = [one_in = g_days->posts_part](const u32 all) { return (all + one_in - 1) / one_in; };
+    const u32 edge = night ? (life.r.communities[state.owner].outer_posts_at_night ? outer : 0) : quiet(outer);
+    u32 posts = quiet(inner) + edge;
     s32 alarm = read::fear(s, life.r, place, at);
     for (u32 other = 0; other < life.communities(); ++other)
         if (other != state.owner)
@@ -538,7 +580,8 @@ u32 posts_wanted(const Life& life, const Index place, const Time at)
     // Everybody has to sleep and to eat as well.
     const u16 kinds = life.m.places[place].kinds;
     const bool outpost = (kinds & Kinds::Outpost) && !(kinds & Kinds::Base);
-    const u32 share = (outpost ? 500u : night ? 330u : 250u) + u32(alarm) / 4;
+    const u32 share = (outpost ? g_days->watch_outpost : night ? g_days->watch_night : g_days->watch_day) +
+        u32(alarm) / g_days->alarm_part;
     return std::min(posts, (state.garrison * share + u32(whole) - 1) / u32(whole));
 }
 
@@ -547,7 +590,7 @@ Doing occupation(const Life& life, const Index person)
     const State& s = life.s;
     const Rules& r = life.r;
     Doing doing;
-    doing.until = s.now + hour;
+    doing.until = s.now + g_days->idle;
     if (!settled(s, person))
         return doing;
     const Person& p = s.people[person];
@@ -600,7 +643,7 @@ Doing occupation(const Life& life, const Index person)
         doing.seat = seat_of(life, here, kind_to_be_had(here, kinds_for(here, a)), a, dice);
         doing.until = s.now + Time(dice.between(s32(a.least), s32(a.most)));
         if (!a.duty)
-            doing.until = std::min(doing.until, hours.ends + dice.below(shift_step));
+            doing.until = std::min(doing.until, hours.ends + dice.below(g_days->end_spread));
         if (a.ill && p.well > s.now)
             doing.until = std::min(doing.until, p.well);
     }
@@ -609,9 +652,9 @@ Doing occupation(const Life& life, const Index person)
         // They come out one after another.
         const Time over = hazards::over(life, level_of(life, c));
         doing.until = std::clamp(over, s.now + measures(life).soon, s.now + measures(life).shelter_most) +
-            dice.below(3 * shift_step);
+            dice.below(g_days->out_spread);
     }
-    doing.until = std::max(doing.until, s.now + shift_step);
+    doing.until = std::max(doing.until, s.now + g_days->least);
     return doing;
 }
 
@@ -726,7 +769,7 @@ void seated(Life& life, const Index person, u32 seat, u8 activity)
     }
     finish(life, person);
     Dice dice = life.dice(s.people[person]);
-    Time length = hour;
+    Time length = g_days->told;
     if (activity != none8)
         length = Time(dice.between(s32(life.r.activities[activity].least), s32(life.r.activities[activity].most)));
     book(life, person, {activity, seat, s.now + length});

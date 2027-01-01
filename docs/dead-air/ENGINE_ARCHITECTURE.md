@@ -438,7 +438,8 @@ went; what else has to happen (a camera, the hands, a callback) comes back as ne
 `CActor::AnswerMovement`. A key does one thing for one press: a jump key that has ended a slide, or was held over a slide, a
 landing roll or a landing, asks for no jump until it is pressed anew. The machine knows no object of the game, so the native tests go over the whole table. Scripts,
 saves, animations and creatures read the movement as the old bits of `EMoveCommand`, which `Bits()` alone makes: nobody
-sets a bit. How fast a gait is stands in `Gait.h`, the numbers of the roll in `LandingRoll.h`. The body walks, rolls and
+sets a bit. How fast a gait is `Gait.h` works out, from his section and `configs\engine\player_gait.ltx`; the numbers of the roll stand in
+`configs\engine\body_motions.ltx`. The body walks, rolls and
 climbs in the frame `CActor::WalkFrame()` answers, the one place the actor's up is taken from.
 Over an obstacle the body is placed by the parkour (`ActorParkour.cpp`): it neither walks nor falls nor is hurt, and is let go of
 when he dies, takes a seat or is put somewhere else. `ObstacleSearch`
@@ -469,7 +470,7 @@ answer with the same paths. **A flyer, a crawler and a driver are combinations o
 
 What a creature is made of is its `CreatureKind` (`src/xrGame/creature/ai/monsters/creature_kind.h`): rows of words with its
 motions (`motion_set.h`), its leaps and its answers to events (`creature_moves.h`), its senses, habits, mind and parts
-(`creature_traits.h`). A species is a preset, the engine's rows of it (`creature_rows.cpp`), and a config lays its own
+(`creature_traits.h`). A species is a preset, the engine's rows of it (`configs\engine\species.ltx`), and a config lays its own
 over them; the class of a species is what the factory and the scripts name, with no behaviour of its own. A new thing a
 creature can do is a `CreaturePart` (`creature_part.h`): a class of its own that takes its numbers from the section,
 listed in `creature_part.cpp` and given to any creature by a row `part.<name>`. A mind that lives by a part - the
@@ -520,10 +521,10 @@ by it, or falls on its feet.
   The ground of a level is `CGroundSpace` (`ai().ground()`), over the level's graph; another space with nodes is another
   class, and what asks does not change. The air and the surfaces are made as somebody goes there and are asked otherwise
   (below).
-- **No frame waits for a long way.** A creature's way is a `Nav::Search`: it sees `Nav::Search::Slice` nodes in a frame, about
-  two milliseconds of a worker, and goes on in the next one. Meanwhile the creature walks on by what it has, and the way it
-  gets begins where it has come to. Only who needs a short answer at once asks the space itself and says how many nodes that
-  may take.
+- **No frame waits for a long way.** A creature's way is a `Nav::Search`: it sees so many nodes in a frame (`slice` in
+  `configs\engine\ground_ways.ltx`), about two milliseconds of a worker, and goes on in the next one. Meanwhile the
+  creature walks on by what it has, and the way it gets begins where it has come to. Only who needs a short answer at once
+  asks the space itself and says how many nodes that may take.
 - **There is a way over the ground exactly when nodes lead there**, however far. The first slice looks node by node, and most
   ways end there. A farther goal is planned for over the level's pieces (`LevelGraph::CPieces`): the nodes of a cluster of
   32 x 32 cells that reach each other inside of it, with the crossings between them. The plan is cut into legs of clusters a

@@ -1,0 +1,11 @@
+; What keeps the rain off the ground round the camera: a square seen from the sky (engine_sky_maps_rain).
+
+[engine_rain_shelter]
+walk = 8                  ; metres the camera goes before the square is laid round it anew
+climb = 0.5               ; of the height the square is seen from: so much up or down lays it anew too
+refresh = 66              ; milliseconds between two looks at what moves in it
+held = 60000              ; milliseconds it is kept after the last of the rain: a shower that stops and starts makes it once
+least_wet = 0.004         ; the least wetness of the ground that shows, as the shader of the wet ground has it
+
+[engine_rain_shelter_ground]
+lies_on = 0.0003          ; of the depth of the map, 0.3 m of its kilometre: what is no higher keeps nothing dry

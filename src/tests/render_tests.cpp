@@ -301,7 +301,7 @@ TEST(render, a_leaf_is_drawn_within_its_distance)
         const u64 verdict = group.measure(distance);
         for (u32 i = 0; i < LeafGroup::Size; ++i)
         {
-            const float band = group.drawn >> i & 1 ? _sqr(LeafGroup::Sticky) : 1.f;
+            const float band = group.drawn >> i & 1 ? _sqr(g_level_leaves->dead_band) : 1.f;
             const float away = distance.camera.distance_to_sqr({group.x[i], group.y[i], group.z[i]});
             const float worth = away * distance.zoom / band / group.reach[i];
             const float large = away * distance.least / band / group.bulk[i];
@@ -1305,7 +1305,7 @@ TEST(render, a_lamp_goes_out_of_sight_by_three_answers)
         sight.answer(false, eye, ball, frame);
     }
     CHECK(sight.hidden(eye, ball, 104), "three misses in a row");
-    CHECK(!sight.hidden(eye, ball, 102 + LampSight::Frames + 1), "an old answer says nothing");
+    CHECK(!sight.hidden(eye, ball, 102 + g_lamp_sight->holds + 1), "an old answer says nothing");
     CHECK(!sight.hidden({ 1.f, 2.2f, 3.f }, ball, 104), "the eye has moved");
     CHECK(!sight.hidden(eye, { { 10.2f, 0.f, 0.f }, 4.f }, 104), "the lamp has moved");
     CHECK(!sight.hidden(eye, { { 10.f, 0.f, 0.f }, 4.2f }, 104), "the lamp has grown");
@@ -1318,8 +1318,8 @@ TEST(render, a_lamp_goes_out_of_sight_by_three_answers)
     sight.answer(false, eye, ball, 105);
     sight.answer(false, eye, ball, 106);
     CHECK(sight.hidden(eye, ball, 107), "three misses in a row");
-    sight.answer(false, eye, ball, 106 + LampSight::Frames + 1);
-    CHECK(!sight.hidden(eye, ball, 106 + LampSight::Frames + 2), "a lamp that was off the screen begins anew");
+    sight.answer(false, eye, ball, 106 + g_lamp_sight->holds + 1);
+    CHECK(!sight.hidden(eye, ball, 106 + g_lamp_sight->holds + 2), "a lamp that was off the screen begins anew");
 }
 
 namespace frame_memory_tests

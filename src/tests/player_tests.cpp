@@ -817,7 +817,7 @@ TEST(player, a_climb_minds_the_key_of_the_jump)
 
 TEST(player, a_gait_is_a_share_of_the_walk)
 {
-    GaitSpeeds gait;
+    GaitSpeeds gait = GaitSpeeds::Usual();
     gait.walk = 17.f;
     gait.walk_back = 0.8f;
     gait.walk_strafe = 0.9f;
@@ -869,7 +869,7 @@ TEST(player, nobody_runs_with_the_sights_up_while_he_has_ground_under_him)
 // Of the run, less what is in the hands, or by the gear's own factors of the walk.
 TEST(player, a_sprint_goes_by_the_section_of_the_actor)
 {
-    GaitSpeeds gait;
+    GaitSpeeds gait = GaitSpeeds::Usual();
     gait.run = 2.f;
     gait.sprint = 1.5f;
     GaitLoad load{.carried_freely = 50.f, .in_hands = 4.f, .weapon = 4.f, .outfit = 10.f};
@@ -886,7 +886,7 @@ TEST(player, a_sprint_goes_by_the_section_of_the_actor)
 
 TEST(player, a_stick_paces_the_gait_it_makes)
 {
-    GaitSpeeds gait;
+    GaitSpeeds gait = GaitSpeeds::Usual();
     gait.run = 2.f;
     CHECK_NEAR(gait.StickShare(0.f, mcFwd, false), 1.f, 1e-6f);
     CHECK_NEAR(gait.StickShare(0.6f, mcFwd | mcSprint, false), 1.f, 1e-6f);
@@ -902,7 +902,7 @@ TEST(player, a_stick_paces_the_gait_it_makes)
 TEST(player, a_jump_gets_half_way_up_a_fence_and_less_with_a_load)
 {
     constexpr float gravity = 19.62f;
-    GaitSpeeds gait;
+    GaitSpeeds gait = GaitSpeeds::Usual();
     gait.jump = 6.85f;
     const auto height = [&](float pace, float carried) { return _sqr(gait.JumpSpeed(pace, carried, gravity)) / (2.f * gravity); };
     CHECK_NEAR(height(0.f, 0.f), 1.f, 1e-4f);
@@ -918,7 +918,7 @@ TEST(player, a_jump_gets_half_way_up_a_fence_and_less_with_a_load)
 
 TEST(player, a_landing_roll_costs_less_the_more_the_faster)
 {
-    const LandingRoll roll;
+    const LandingRoll& roll = LandingRoll::Usual();
     CHECK_NEAR(roll.HealthLost(14.2f, 13.f, 30.f), 0.f, 1e-6f);
     CHECK_NEAR(roll.HealthLost(17.f, 13.f, 30.f), 0.1235f, 1e-3f);
     CHECK_NEAR(roll.HealthLost(30.f, 13.f, 30.f), 1.f, 1e-6f);

@@ -119,6 +119,9 @@ void forget(CAI_Stalker& npc, u16 id);
 // leaves the vertex invalid for a caller that moves the spot again before it resolves it.
 float source_error(Source source, float distance);
 float report_grid(Source channel);
+// How sure one is of an estimate with such an error, and of any estimate at least.
+float confidence_of(float err);
+float least_confidence();
 Estimate realise(const CAI_Stalker& observer, const CGameObject* target, const Fvector& truth, Source source,
     float err, float clarity = 1.f, const Fvector* anchor = nullptr, bool resolve = true);
 // A spot on the level graph for any position: the vertex containing it, else the nearest one (pos is moved there).

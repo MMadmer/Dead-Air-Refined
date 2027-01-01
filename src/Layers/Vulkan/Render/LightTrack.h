@@ -6,8 +6,6 @@
 
 namespace xray::render
 {
-const float lt_inc = 4.f;
-const float lt_dec = 2.f;
 const int lt_hemisamples = 26;
 
 // The rain as the objects under it take it (da_wet_model.h).

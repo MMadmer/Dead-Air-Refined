@@ -15,6 +15,25 @@
 
 namespace
 {
+// configs\engine\free_bodies.ltx
+struct FreeBodiesWind
+{
+    float heaviest, asks_every, least, least_over, face, air_weight, most, ground_holds;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(heaviest, "heaviest", 0.f);
+        in(asks_every, "asks_every", 0.f);
+        in(least, "least", 0.f);
+        in(least_over, "least_over", 0.001f);
+        in(face, "face", 0.f);
+        in(air_weight, "air_weight", 0.f);
+        in(most, "most", 0.f);
+        in(ground_holds, "ground_holds", 0.f);
+    }
+};
+const Tuning::Table<FreeBodiesWind> g_free_bodies_wind{"engine_free_bodies_wind"};
+
 Solver::World& solver() { return ph_world->Bodies(); }
 
 bool put_in_range(Fvector& v, float range)
@@ -28,7 +47,7 @@ bool put_in_range(Fvector& v, float range)
 } // namespace
 
 CPHElement::CPHElement()
-    : m_material(GMLib.GetMaterialIdx("objects\\small_box"))
+    : m_material(GMLib.GetMaterialIdx(g_free_bodies->material.c_str()))
 {
     m_contacts.level_listener = ph_world->default_contact_shotmark();
     m_contacts.element = this;
@@ -369,32 +388,33 @@ void CPHElement::ApplyWind()
 {
     if (!ph_wind_blows() || !simulated() || motion() != Solver::Motion::free)
         return;
+    const FreeBodiesWind& wind = *g_free_bodies_wind;
     const float mass = m_mass.amount;
-    if (mass <= 0.f || mass > 15.f)
+    if (mass <= 0.f || mass > wind.heaviest)
         return;
 
     const Fvector pos = mass_Center();
     const float now = ph_world->Times().fTimeGlobal;
     // The front of a blast passes in a tenth of a second: near a local source the air is asked at every step.
-    if (m_wind_stamp < 0.f || now - m_wind_stamp > 0.25f || ph_wind_stirs(pos))
+    if (m_wind_stamp < 0.f || now - m_wind_stamp > wind.asks_every || ph_wind_stirs(pos))
     {
         m_wind_stamp = now;
         m_wind_ms = ph_wind_at(pos);
     }
-    if (m_wind_ms.square_magnitude() < 0.25f)
+    if (m_wind_ms.square_magnitude() < _sqr(wind.least))
         return;
 
     // Drag: F = 1/2 rho Cd A |v_rel| v_rel, the frontal area from the volume of a compact body.
     const Fvector v = solver().velocity(m_body);
     const Fvector rel{m_wind_ms.x - v.x, 0.f, m_wind_ms.z - v.z};
     const float rel_mag = rel.magnitude();
-    if (rel_mag < 0.05f)
+    if (rel_mag < wind.least_over)
         return;
-    const float area = 0.8f * powf(std::max(getVolume(), 1e-4f), 2.f / 3.f);
+    const float area = wind.face * powf(std::max(getVolume(), 1e-4f), 2.f / 3.f);
     // The acceleration is capped: nothing of ours gets launched.
-    const float f_mag = std::min(0.5f * 1.2f * area * rel_mag * rel_mag, mass * 12.f);
+    const float f_mag = std::min(0.5f * wind.air_weight * area * rel_mag * rel_mag, mass * wind.most);
     // Friction holds a resting body until the wind out-pulls it.
-    if (!awake() && f_mag < mass * 9.81f * 0.4f)
+    if (!awake() && f_mag < mass * 9.81f * wind.ground_holds)
         return;
     solver().add_force(m_body, Fvector().mul(rel, f_mag / rel_mag));
 }
@@ -621,7 +641,9 @@ void CPHElement::ReleaseFixed()
         return;
     m_flags.set(flFixed, FALSE);
     motion_changed();
-    set_ApplyByGravity(true);
+    m_bearers.clear();
+    if (simulated())
+        solver().set_falls(m_body, true);
 }
 
 void CPHElement::SetAnimated(bool v)
@@ -672,13 +694,14 @@ void CPHElement::carrier_changed()
     m_carrier->FillInterpolation();
 }
 
-void CPHElement::set_ApplyByGravity(bool flag)
+void CPHElement::set_ApplyByGravity(bool flag, const void* by)
 {
-    if (!isActive() || isFixed())
+    // (What is not there to fall is taken by nobody, but whoever has it may let go of it at any time.)
+    if (!flag && (!isActive() || isFixed()))
         return;
-    m_flags.set(flWeightless, !flag);
-    if (simulated())
-        solver().set_falls(m_body, flag);
+    m_bearers.set(by, !flag);
+    if (simulated() && !isFixed())
+        solver().set_falls(m_body, !m_bearers.any());
 }
 
 void CPHElement::set_load(Fvector force, Fvector torque)
@@ -1048,7 +1071,7 @@ void CPHElement::RunSimulation()
     desc.rules = body_rules();
     desc.air = m_air;
     desc.rest = m_rest;
-    desc.falls = !m_flags.test(flWeightless);
+    desc.falls = !m_bearers.any();
     desc.owner = &m_contacts;
     m_body = solver().add(desc);
     if (!simulated() || motion() != Solver::Motion::free)
@@ -1070,7 +1093,7 @@ void CPHElement::start()
     if (m_shapes.empty())
         Fix();
     m_kept = {};
-    m_flags.set(flWeightless, FALSE);
+    m_bearers.clear();
 }
 
 void CPHElement::build(bool)

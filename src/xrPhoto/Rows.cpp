@@ -3,6 +3,8 @@
 #include "stdafx.h"
 #include "Rows.h"
 
+#include "xrCore/Tuning.h"
+
 #include <array>
 
 namespace photo
@@ -10,33 +12,23 @@ namespace photo
 namespace
 {
 constexpr Choice switched[] = {{"st_photo_off", 0.f}, {"st_photo_on", 1.f}};
-constexpr Choice apertures[] = {{"st_photo_off", 0.f}, {"f/1", 1.f}, {"f/1.4", 1.4f}, {"f/2", 2.f}, {"f/2.8", 2.8f}, {"f/4", 4.f},
-    {"f/5.6", 5.6f}, {"f/8", 8.f}, {"f/11", 11.f}, {"f/16", 16.f}};
-constexpr Choice blades[] = {{"st_photo_blades_round", 0.f}, {"st_photo_blades_5", 5.f}, {"st_photo_blades_6", 6.f},
-    {"st_photo_blades_8", 8.f}};
 constexpr Choice films[] = {{"st_photo_film_usual", 0.f}, {"st_photo_film_mono", 1.f}, {"st_photo_film_sepia", 2.f},
     {"st_photo_film_faded", 3.f}, {"st_photo_film_silver", 4.f}, {"st_photo_film_cold", 5.f}, {"st_photo_film_slide", 6.f}};
-constexpr Choice paces[] = {{"st_photo_pace_stands", 0.f}, {"st_photo_pace_tenth", 0.1f}, {"st_photo_pace_quarter", 0.25f},
-    {"st_photo_pace_half", 0.5f}, {"st_photo_pace_usual", 1.f}};
 constexpr Choice lamps[] = {{"1", 0.f}, {"2", 1.f}, {"3", 2.f}};
-constexpr Choice colours[] = {{"st_photo_colour_white", 0.f}, {"st_photo_colour_warm", 1.f}, {"st_photo_colour_fire", 2.f},
-    {"st_photo_colour_cold", 3.f}, {"st_photo_colour_moon", 4.f}, {"st_photo_colour_red", 5.f}, {"st_photo_colour_amber", 6.f},
-    {"st_photo_colour_green", 7.f}, {"st_photo_colour_cyan", 8.f}, {"st_photo_colour_blue", 9.f}, {"st_photo_colour_violet", 10.f}};
-constexpr Choice aspects[] = {{"st_photo_aspect_screen", 0.f}, {"21:9", 21.f / 9.f}, {"2.39:1", 2.39f}, {"16:9", 16.f / 9.f},
-    {"3:2", 1.5f}, {"4:3", 4.f / 3.f}, {"1:1", 1.f}, {"4:5", 0.8f}, {"9:16", 9.f / 16.f}};
 constexpr Choice guides[] = {{"st_photo_off", 0.f}, {"st_photo_guides_thirds", 1.f}, {"st_photo_guides_golden", 2.f},
     {"st_photo_guides_centre", 3.f}};
 
-constexpr RowInfo scale(Page page, pcstr id, float usual, float least, float most, u16 steps, Unit unit, bool even = true)
+// Without ends of its own it has them, and its usual value, in the data.
+constexpr RowInfo scale(Page page, pcstr id, Unit unit, bool even = true, float usual = 0.f, float least = 0.f, float most = 0.f)
 {
-    return {page, id, Kind::Scale, usual, least, most, steps, even, unit};
+    return {page, id, Kind::Scale, usual, least, most, 0, even, unit};
 }
 // -100 to 100 %, as the light and the colours are turned.
-constexpr RowInfo turned(Page page, pcstr id) { return scale(page, id, 0.f, -1.f, 1.f, 40, Unit::Percent); }
-constexpr RowInfo share(Page page, pcstr id, float usual) { return scale(page, id, usual, 0.f, 1.f, 20, Unit::Percent); }
-constexpr RowInfo choice(Page page, pcstr id, std::span<const Choice> choices, float usual = 0.f)
+constexpr RowInfo turned(Page page, pcstr id) { return scale(page, id, Unit::Percent, true, 0.f, -1.f, 1.f); }
+constexpr RowInfo share(Page page, pcstr id, float usual) { return scale(page, id, Unit::Percent, true, usual, 0.f, 1.f); }
+constexpr RowInfo choice(Page page, pcstr id, std::span<const Choice> choices = {})
 {
-    return {page, id, Kind::Choice, usual, 0.f, 0.f, 0, true, Unit::None, choices};
+    return {page, id, Kind::Choice, 0.f, 0.f, 0.f, 0, true, Unit::None, choices};
 }
 constexpr RowInfo toggle(Page page, pcstr id, bool usual)
 {
@@ -44,71 +36,155 @@ constexpr RowInfo toggle(Page page, pcstr id, bool usual)
 }
 constexpr RowInfo act(Page page, pcstr id) { return {page, id, Kind::Act}; }
 
-// As Row has them.
-constexpr RowInfo rows[] = {
-    scale(Page::Camera, "lens", 24.f, 8.f, 300.f, 72, Unit::Millimetres, false),
-    scale(Page::Camera, "roll", 0.f, -180.f, 180.f, 360, Unit::Degrees),
-    scale(Page::Camera, "speed", 3.f, 0.1f, 10.f, 40, Unit::MetresASecond, false),
+// As Row has them; the steps, and the choices that are not here, come from the data.
+constexpr RowInfo plan[] = {
+    scale(Page::Camera, "lens", Unit::Millimetres, false),
+    scale(Page::Camera, "roll", Unit::Degrees, true, 0.f, -180.f, 180.f),
+    scale(Page::Camera, "speed", Unit::MetresASecond, false),
     toggle(Page::Camera, "walls", false),
     act(Page::Camera, "home"),
 
-    choice(Page::Focus, "aperture", apertures),
-    scale(Page::Focus, "focus", 0.f, 0.15f, 500.f, 120, Unit::Metres, false),
-    choice(Page::Focus, "blades", blades),
+    choice(Page::Focus, "aperture"),
+    scale(Page::Focus, "focus", Unit::Metres, false),
+    choice(Page::Focus, "blades"),
     share(Page::Focus, "fringes", 0.f),
 
-    scale(Page::Light, "exposure", 0.f, -4.f, 4.f, 32, Unit::Stops),
+    scale(Page::Light, "exposure", Unit::Stops),
     turned(Page::Light, "contrast"),
     turned(Page::Light, "highlights"),
     turned(Page::Light, "shadows"),
     turned(Page::Light, "saturation"),
     turned(Page::Light, "warmth"),
     turned(Page::Light, "tint"),
-    scale(Page::Light, "bloom", 1.f, 0.f, 3.f, 30, Unit::Percent),
+    scale(Page::Light, "bloom", Unit::Percent),
 
     choice(Page::Film, "film", films),
     share(Page::Film, "film_share", 1.f),
     share(Page::Film, "vignette", 0.f),
     share(Page::Film, "grain", 0.f),
 
-    choice(Page::World, "pace", paces),
+    choice(Page::World, "pace"),
     act(Page::World, "moment"),
-    scale(Page::World, "hour", 0.f, 0.f, 24.f, 144, Unit::Clock),
-    choice(Page::World, "weather", {}),
+    scale(Page::World, "hour", Unit::Clock, true, 0.f, 0.f, 24.f),
+    choice(Page::World, "weather"),
     turned(Page::World, "fog"),
 
     toggle(Page::Scene, "player", true),
     toggle(Page::Scene, "weapon", true),
-    choice(Page::Scene, "pose", {}),
+    choice(Page::Scene, "pose"),
     share(Page::Scene, "pose_moment", 0.f),
-    scale(Page::Scene, "turn", 0.f, -180.f, 180.f, 72, Unit::Degrees),
+    scale(Page::Scene, "turn", Unit::Degrees, true, 0.f, -180.f, 180.f),
     act(Page::Scene, "place"),
     toggle(Page::Scene, "people", true),
     toggle(Page::Scene, "monsters", true),
 
     choice(Page::Lamps, "lamp", lamps),
     toggle(Page::Lamps, "lamp_on", false),
-    scale(Page::Lamps, "lamp_brightness", 1.f, 0.1f, 10.f, 40, Unit::Percent, false),
-    choice(Page::Lamps, "lamp_colour", colours),
-    scale(Page::Lamps, "lamp_range", 12.f, 1.f, 60.f, 40, Unit::Metres, false),
-    scale(Page::Lamps, "lamp_angle", 70.f, 10.f, 160.f, 30, Unit::Degrees),
+    scale(Page::Lamps, "lamp_brightness", Unit::Percent, false),
+    choice(Page::Lamps, "lamp_colour"),
+    scale(Page::Lamps, "lamp_range", Unit::Metres, false),
+    scale(Page::Lamps, "lamp_angle", Unit::Degrees),
     toggle(Page::Lamps, "lamp_shadow", true),
     act(Page::Lamps, "lamp_place"),
 
-    choice(Page::Frame, "aspect", aspects),
+    choice(Page::Frame, "aspect"),
     choice(Page::Frame, "guides", guides),
     act(Page::Frame, "reset"),
 };
-static_assert(std::size(rows) == size_t(Row::Count));
+static_assert(std::size(plan) == size_t(Row::Count));
 
 constexpr pcstr pages[] = {"camera", "focus", "light", "film", "world", "scene", "lamps", "frame"};
 static_assert(std::size(pages) == size_t(Page::Count));
 
 constexpr pcstr units[] = {nullptr, nullptr, "st_photo_unit_stops", "st_photo_unit_degrees", "st_photo_unit_millimetres",
     "st_photo_unit_metres", "st_photo_unit_metres_a_second", nullptr};
+
+// The choices a row has in the data. The words of a Choice are those kept here.
+struct Listed
+{
+    xr_vector<shared_str> words;
+    xr_vector<Choice> choices;
+
+    void Add(const shared_str& text, float value)
+    {
+        words.push_back(text);
+        choices.push_back({text.c_str(), value});
+    }
+    void Read(const Tuning::Section& in, pcstr row)
+    {
+        string64 key;
+        xr_vector<float> values;
+        xr_vector<shared_str> texts;
+        in(values, strconcat(key, row, "_values"));
+        in(texts, strconcat(key, row, "_words"));
+        for (size_t i = 0; i < std::min(values.size(), texts.size()); ++i)
+            Add(texts[i], values[i]);
+    }
+};
+
+struct Panel
+{
+    std::array<RowInfo, std::size(plan)> rows{};
+    Listed apertures, blades, paces, aspects, colours;
+    xr_vector<Fvector> lights; // of the colours
+
+    void Read(const Tuning::Section& in)
+    {
+        std::ranges::copy(plan, rows.begin());
+        u16 turned_steps{1}, share_steps{1};
+        in(turned_steps, "turned_steps", 1);
+        in(share_steps, "share_steps", 1);
+        for (RowInfo& row : rows)
+        {
+            if (row.kind != Kind::Scale)
+                continue;
+            string64 key;
+            if (row.least == row.most)
+            {
+                in(row.usual, row.id);
+                Fvector2 ends{};
+                in(ends, strconcat(key, row.id, "_range"), row.even ? -flt_max : EPS, flt_max);
+                row.least = ends.x;
+                row.most = std::max(ends.y, ends.x + EPS_L);
+            }
+            else if (row.unit == Unit::Percent)
+            {
+                row.steps = row.least < 0.f ? turned_steps : share_steps;
+                continue;
+            }
+            in(row.steps, strconcat(key, row.id, "_steps"), 1);
+        }
+
+        apertures.Read(in, "aperture");
+        blades.Read(in, "blades");
+        paces.Read(in, "pace");
+        aspects.Read(in, "aspect");
+        xr_vector<shared_str> names;
+        in(names, "lamp_colours");
+        const Tuning::Section of_lamps = in.beside("engine_photo_lamp_colours");
+        for (const shared_str& name : names)
+        {
+            string128 words;
+            colours.Add(strconcat(words, "st_photo_colour_", name.c_str()), float(lights.size()));
+            of_lamps(lights.emplace_back(), name.c_str());
+        }
+        const auto offer = [this](Row row, const Listed& listed) { rows[size_t(row)].choices = listed.choices; };
+        offer(Row::Aperture, apertures);
+        offer(Row::Blades, blades);
+        offer(Row::Pace, paces);
+        offer(Row::Aspect, aspects);
+        offer(Row::LampColour, colours);
+    }
+};
+const Tuning::Table<Panel> g_panel{"engine_photo_rows"};
 } // namespace
 
-const RowInfo& info(Row row) { return rows[size_t(row)]; }
+const RowInfo& info(Row row) { return g_panel->rows[size_t(row)]; }
+Fvector lamp_colour(float value)
+{
+    const xr_vector<Fvector>& lights = g_panel->lights;
+    return size_t(value) < lights.size() ? lights[size_t(value)] : Fvector{1.f, 1.f, 1.f};
+}
 pcstr page_id(Page page) { return pages[size_t(page)]; }
 pcstr unit_words(Unit unit) { return units[size_t(unit)]; }
 

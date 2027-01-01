@@ -6,10 +6,12 @@
 #include "script/callback_names.h"
 #include "script/life_wishes.h"
 
+#include "alife/alife_online_offline_group_brain.h"
 #include "alife/life_evidence.h"
 #include "alife/life_facts.h"
 #include "alife/life_view.h"
 #include "xrCore/FTimer.h"
+#include "xrCore/Tuning.h"
 #include "xrXms/xms_core.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -19,6 +21,7 @@
 #include "xrScriptEngine/script_engine.hpp"
 
 #include <cmath>
+#include <format>
 #include <limits>
 
 namespace LifeScript
@@ -31,6 +34,41 @@ using life::none8;
 using life::Serial;
 using life::Time;
 using LifeView::World;
+
+// configs\engine\life_scripts.ltx
+struct Calls
+{
+    u32 people, people_most, incidents, incidents_most, said, told_text;
+    float told_weight;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(people, "people");
+        in(people_most, "people_most", 0, u32(std::numeric_limits<int>::max()));
+        in(incidents, "incidents");
+        in(incidents_most, "incidents_most", 0, u32(std::numeric_limits<int>::max()));
+        in(said, "said");
+        in(told_weight, "told_weight");
+        in(told_text, "told_text");
+    }
+};
+const Tuning::Table<Calls> g_calls{"engine_life_calls"};
+
+struct News
+{
+    s64 frame; // microseconds
+    u32 people, mend_every;
+    Time leap; // minutes of the game
+
+    void Read(const Tuning::Section& in)
+    {
+        in(frame, "frame");
+        in(people, "people", 1);
+        in(leap, "leap", 0, life::never / 2 / life::minute);
+        in(mend_every, "mend_every");
+    }
+};
+const Tuning::Table<News> g_news{"engine_life_news"};
 
 // ---- the book: who said what, so that it can be given back ----------------------------------------------------------
 
@@ -300,7 +338,7 @@ void push_group(lua_State* const L, const World& world, const Index i)
 
     using namespace life;
     put_flag(L, "online", (company.flags & Flags::Online) != 0);
-    put_flag(L, "held", (company.flags & (Flags::Held | Flags::Foreign)) != 0);
+    put_flag(L, "held", company.flags & Flags::Foreign || IsLedByScript(company.object));
     put_flag(L, "protected", (company.flags & Flags::Protected) != 0);
     put_flag(L, "household", (company.flags & Flags::Household) != 0);
     put_flag(L, "newcomers", (company.flags & Flags::Stranger) != 0);
@@ -950,7 +988,7 @@ int people(lua_State* const L)
     const bool of_place = has(L, 1, "place");
     const Index place = of_place ? place_in(L, 1, "place", world) : none;
     const u32 asked = number_in(L, 1, "limit");
-    const int most = int(std::min(asked == no_number ? 64u : asked, 1024u));
+    const int most = int(std::min(asked == no_number ? g_calls->people : asked, g_calls->people_most));
 
     const auto is = [](const xr_string& wanted, const pcstr has_it) { return wanted.empty() || wanted == has_it; };
     lua_newtable(L);
@@ -1082,7 +1120,7 @@ int incidents(lua_State* const L)
     const Index at = of_place ? place_in(L, 1, "place", world) : none;
     const About about = about_in(L, 1, world);
     const u32 asked = number_in(L, 1, "limit");
-    const int most = int(std::min(asked == no_number ? 32u : asked, 1024u));
+    const int most = int(std::min(asked == no_number ? g_calls->incidents : asked, g_calls->incidents_most));
     // A kind of the life, or one a module has told.
     u64 kinds = 0;
     xr_vector<u32> told;
@@ -1239,7 +1277,7 @@ int set_speed(lua_State* const L)
     const double asked = lua_type(L, 1) == LUA_TNUMBER ? lua_tonumber(L, 1) : -1.;
     if (!(asked >= 0.) || !std::isfinite(asked))
         return refused(L, "set_speed", "a speed is a number, 0 or more");
-    const s32 speed = s32(std::lround(std::min(asked * life::whole, double(life::Clock::fastest))));
+    const s32 speed = s32(std::lround(std::min(asked * life::whole, double(life::g_bounds->fastest))));
     if (owner.empty())
     {
         if (!speeds.empty())
@@ -1314,8 +1352,7 @@ int order(lua_State* const L)
     if (!is_name(owner))
         return refused(L, "order", "an order needs an owner, the name it is given back by");
     const Index to = place_in(L, 2, "to", world);
-    const bool led = truth_in(L, 2, "led") ||
-        (company.flags & life::Flags::Held && company.urgency != life::Urgency::Order);
+    const bool led = truth_in(L, 2, "led") || IsLedByScript(company.object);
     if ((to == none && !led) || company.object == 0xffff)
         return 0;
 
@@ -1560,8 +1597,9 @@ int prefer(lua_State* const L)
     wish.weight = lua_type(L, -1) == LUA_TNUMBER ? lua_tonumber(L, -1) : missing;
     push_field(L, 1, "ends");
     wish.ends = lua_type(L, -1) == LUA_TNUMBER ? lua_tonumber(L, -1) : missing;
-    if (const pcstr why = LifeWishes::Enter(s_book.wishes, std::move(wish), seconds_of(world, LifeView::Moment())))
-        return refused(L, "prefer", why);
+    const xr_string why = LifeWishes::Enter(s_book.wishes, std::move(wish), seconds_of(world, LifeView::Moment()));
+    if (!why.empty())
+        return refused(L, "prefer", why.c_str());
     return answered(L, true);
 }
 
@@ -1580,8 +1618,8 @@ int tell(lua_State* const L)
         return refused(L, "tell", "`kind` is a name of the life itself: what it says has happened to it");
     life::fact::Told told;
     told.text = text_in(L, 1, "text");
-    if (told.text.size() > 256)
-        return refused(L, "tell", "`text` has 256 characters at most");
+    if (told.text.size() > g_calls->told_text)
+        return refused(L, "tell", std::format("`text` has {} characters at most", g_calls->told_text).c_str());
     if (has(L, 1, "place"))
     {
         told.place = place_in(L, 1, "place", world);
@@ -1592,7 +1630,7 @@ int tell(lua_State* const L)
     if (!lua_isnil(L, -1))
         told.who = serial_at(L, lua_gettop(L), world);
     lua_pop(L, 1);
-    told.weight = u8(std::clamp(real_in(L, 1, "weight", 50.), 0., 100.));
+    told.weight = u8(std::clamp(real_in(L, 1, "weight", g_calls->told_weight), 0., 100.));
 
     const u32 mark = crc32(kind.c_str(), u32(kind.size()));
     if (!std::ranges::contains(s_book.kinds, mark, &std::pair<u32, xr_string>::first))
@@ -1638,7 +1676,7 @@ int air(lua_State* const L)
     const Time since = has(L, 1, "since") ? moment_of(world, real_in(L, 1, "since", 0.)) : 0;
     const u32 after = number_in(L, 1, "after"), asked = number_in(L, 1, "limit");
     const xr_string channel = text_in(L, 1, "channel");
-    const int most = int(std::min(asked == no_number ? 20u : asked, life::Limits::said));
+    const int most = int(std::min(asked == no_number ? g_calls->said : asked, life::Limits::said));
     lua_newtable(L);
     int count = 0;
     for (auto said = s.said.rbegin(); said != s.said.rend() && count < most; ++said)
@@ -1803,8 +1841,8 @@ int load_book(lua_State* const L)
         row.reason = text_in(L, at, "reason");
         row.place = text_in(L, at, "place");
     });
-    static constexpr double fastest = life::Clock::fastest;
-    each_in(L, 2, "speeds", [L](const int at) {
+    const double fastest = double(life::g_bounds->fastest);
+    each_in(L, 2, "speeds", [L, fastest](const int at) {
         Pace& row = s_book.speeds.emplace_back();
         row.module = text_in(L, at, "module");
         row.owner = text_in(L, at, "owner");
@@ -1816,7 +1854,7 @@ int load_book(lua_State* const L)
     });
     s_book.speed_before = s32(std::clamp(real_in(L, 2, "speed_before", life::whole), 0., fastest));
     each_in(L, 2, "wishes", [L](const int at) {
-        if (s_book.wishes.size() == LifeWishes::of_all)
+        if (s_book.wishes.size() == LifeWishes::g_bounds->of_all)
             return;
         LifeWishes::Wish& row = s_book.wishes.emplace_back();
         row.module = text_in(L, at, "module");
@@ -1826,7 +1864,7 @@ int load_book(lua_State* const L)
         row.company = company == no_number ? 0 : company;
         row.outing = text_in(L, at, "outing");
         row.place = text_in(L, at, "place");
-        row.weight = std::clamp(real_in(L, at, "weight", 1.), LifeWishes::lightest, LifeWishes::heaviest);
+        row.weight = std::clamp(real_in(L, at, "weight", 1.), LifeWishes::lightest(), LifeWishes::heaviest());
         row.ends = real_in(L, at, "ends", 0.);
     });
     return 0;
@@ -1834,7 +1872,6 @@ int load_book(lua_State* const L)
 
 // ---- the book beside the state --------------------------------------------------------------------------------------
 
-constexpr u32 mend_every = 2000; // milliseconds
 u32 s_next_mend = 0;
 
 // What was told at a moment is in the published state when it is so much newer.
@@ -1851,7 +1888,7 @@ void mend_orders(const World& world)
             let_go(given);
         // One that is over is nobody's any more.
         return i == none || is_gone(given) ||
-            (given.led ? !(s.companies[i].flags & life::Flags::Held) : s.companies[i].urgency != life::Urgency::Order);
+            (given.led ? !IsLedByScript(s.companies[i].object) : s.companies[i].urgency != life::Urgency::Order);
     });
 }
 
@@ -1958,10 +1995,6 @@ static_assert(std::size(callbacks) == CallbackCount);
 lua_State* s_lua = nullptr;       // that has the table xms.life
 int s_listeners = LUA_NOREF;      // axr_main's table of names, by its reference in the registry
 u32 s_faulty = 0;                 // a bit for each callback whose fault was said
-
-constexpr s64 budget = 500;       // microseconds of a frame
-constexpr u32 people_a_frame = 4096;
-constexpr Time leap = 10 * life::minute; // in one frame: the clock was put on, by sleep or by a script
 
 struct Happened
 {
@@ -2115,7 +2148,7 @@ void compare_people()
 {
     const World& world = s_seen.looked;
     const auto& now_here = world.state->people;
-    const u32 end = std::min(u32(now_here.size()), s_seen.looked_at + people_a_frame);
+    const u32 end = std::min(u32(now_here.size()), s_seen.looked_at + g_news->people);
     s_seen.people.resize(now_here.size());
     for (; s_seen.looked_at < end; ++s_seen.looked_at)
     {
@@ -2258,7 +2291,7 @@ void watch_the_clock()
     if (moment == life::never)
         return;
     const Time before = std::exchange(s_seen.moment, moment);
-    if (!before || moment <= before + leap)
+    if (!before || moment <= before + g_news->leap * life::minute)
         return;
     if (!s_seen.leap_to)
         s_seen.leap_from = before;
@@ -2334,9 +2367,9 @@ void Tell()
         return;
     if (s_seen.map.lock() != world.map || s_seen.generation != world.state->generation)
         begin(world);
-    if (Device.dwTimeGlobal >= s_next_mend || Device.dwTimeGlobal + 2 * mend_every < s_next_mend)
+    if (Device.dwTimeGlobal >= s_next_mend || Device.dwTimeGlobal + 2 * g_news->mend_every < s_next_mend)
     {
-        s_next_mend = Device.dwTimeGlobal + mend_every;
+        s_next_mend = Device.dwTimeGlobal + g_news->mend_every;
         mend_orders(world);
         mend_held(world);
         mend_claims(world);
@@ -2360,7 +2393,7 @@ void Tell()
 
     CTimer timer;
     timer.Start();
-    const auto spent = [&timer] { return timer.GetElapsed_us() > budget; };
+    const auto spent = [&timer] { return timer.GetElapsed_us() > g_news->frame; };
     luaL_checkstack(s_lua, 40, "life");
     const bool all = tell_journal(s_lua, world, spent);
     tell_said(s_lua, world, spent);

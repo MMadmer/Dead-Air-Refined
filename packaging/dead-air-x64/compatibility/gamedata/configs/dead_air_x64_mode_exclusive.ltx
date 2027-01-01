@@ -26,8 +26,9 @@ check_rev_mode
 
 ; The MODIFIERS of the screen: a ticked one is no game mode, so a game with
 ; hardcore (one life) or easy ticked is still the plain game and every module
-; made for the plain game applies in it. The engine reads this list when a new
-; game starts; a key that is listed nowhere stays a mode, as it always was.
+; made for the plain game applies in it. The engine keeps what is listed here
+; out of the set of modes, in a new game and in a loaded one; a key that is
+; listed nowhere stays a mode, as it always was.
 [modifiers]
 check_hardcore
 check_easy_mode
@@ -39,13 +40,6 @@ check_good_loot
 ; whose layout has no main_dialog:module_band: the strip the base xmlp patch
 ; (patch\dead_air_x64_newgame_band.xmlp) opens there between the loadout section
 ; and the modes/options block. Drawn only when at least one XMS module
-; registered a campaign. 1024x768 virtual units.
+; registered a campaign. 1024x768 virtual units. The numbers and their keys are
+; [engine_mode_bar] of engine\new_game_bars.ltx; a line here goes before its.
 [module_mode_bar]
-cap_x   = 300
-cap_y   = 377
-cap_w   = 145
-cap_h   = 18
-combo_x = 450
-combo_y = 375
-combo_w = 250
-rows    = 6

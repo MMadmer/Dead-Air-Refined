@@ -27,16 +27,16 @@ TEST(barrel, the_way_goes_round_the_short_side)
 TEST(barrel, a_round_is_brought_no_further_than_the_hands_reach)
 {
     const Fvector along = towards(.4f, -.1f);
-    const Fvector close = towards(.4f + still_reach * .5f, -.1f);
-    CHECK_NEAR(between(brought(along, close, still_reach), close), 0.f, 1e-3f);
+    const Fvector close = towards(.4f + g_hold->still_reach * .5f, -.1f);
+    CHECK_NEAR(between(brought(along, close, g_hold->still_reach), close), 0.f, 1e-3f);
 
     const Fvector aside = towards(1.f, .2f);
-    const Fvector made = brought(along, aside, still_reach);
-    CHECK_NEAR(between(along, made), still_reach, 1e-3f);
-    CHECK_NEAR(between(made, aside), between(along, aside) - still_reach, 1e-3f);
+    const Fvector made = brought(along, aside, g_hold->still_reach);
+    CHECK_NEAR(between(along, made), g_hold->still_reach, 1e-3f);
+    CHECK_NEAR(between(made, aside), between(along, aside) - g_hold->still_reach, 1e-3f);
 
     // Behind him there is no way to turn to.
-    CHECK_NEAR(between(brought(along, Fvector(along).invert(), last_reach), along), 0.f, 1e-3f);
+    CHECK_NEAR(between(brought(along, Fvector(along).invert(), g_hold->last_reach), along), 0.f, 1e-3f);
 }
 
 TEST(barrel, what_is_nearer_than_the_muzzle_is_met_from_behind_it)
@@ -79,7 +79,7 @@ TEST(barrel, the_body_does_not_break_its_back_for_the_barrel)
     Laying laying;
     for (int frame = 0; frame < 300; ++frame)
         laying.follow({30.f * degree, 0.f}, .016f);
-    CHECK_NEAR(laying.turn().heading, most_laid, 1e-4f);
+    CHECK_NEAR(laying.turn().heading, g_hold->most_laid, 1e-4f);
 
     // A weapon that hangs down is not held to aim.
     laying.reset();
@@ -97,18 +97,19 @@ TEST(barrel, an_aim_in_vain_ends)
     };
     wait(.9f, false, false);
     CHECK(!patience.lost());
-    CHECK_NEAR(patience.reach(still_reach), still_reach, 1e-6f);
+    CHECK_NEAR(patience.reach(g_hold->still_reach), g_hold->still_reach, 1e-6f);
     wait(1.f, false, false);
     CHECK(patience.lost() && !patience.over());
-    CHECK(patience.reach(still_reach) > still_reach && patience.reach(still_reach) < last_reach);
+    CHECK(patience.reach(g_hold->still_reach) > g_hold->still_reach &&
+        patience.reach(g_hold->still_reach) < g_hold->last_reach);
 
     // What it has come to is kept while it is enough, and forgotten when nothing of it is needed.
-    const float reach = patience.reach(still_reach);
+    const float reach = patience.reach(g_hold->still_reach);
     wait(5.f, false, true);
-    CHECK_NEAR(patience.reach(still_reach), reach, 1e-6f);
+    CHECK_NEAR(patience.reach(g_hold->still_reach), reach, 1e-6f);
     wait(2.f, false, false);
     CHECK(patience.over());
-    CHECK_NEAR(patience.reach(moving_reach), last_reach, 1e-6f);
+    CHECK_NEAR(patience.reach(g_hold->moving_reach), g_hold->last_reach, 1e-6f);
     wait(.02f, true, true);
     CHECK(!patience.lost());
 }
@@ -149,9 +150,9 @@ TEST(barrel, nobody_looks_through_his_back)
 
     for (float heading = -PI; heading <= PI; heading += .05f)
     {
-        const Bend bent = bend({over_shoulder(heading, heading), 0.f}, 1.f, 0.f, {most_laid, 0.f}, {.5f, 0.f});
-        CHECK(std::abs(bent.chest.heading) <= most_chest + 1e-4f, "%.2f", heading);
-        CHECK(std::abs(bent.neck.heading) <= most_neck + 1e-4f, "%.2f", heading);
+        const Bend bent = bend({over_shoulder(heading, heading), 0.f}, 1.f, 0.f, {g_hold->most_laid, 0.f}, {.5f, 0.f});
+        CHECK(std::abs(bent.chest.heading) <= g_hold->most_chest + 1e-4f, "%.2f", heading);
+        CHECK(std::abs(bent.neck.heading) <= g_hold->most_neck + 1e-4f, "%.2f", heading);
     }
     // Over the shoulder he has begun with.
     CHECK(over_shoulder(PI - .1f, -2.f) < 0.f);

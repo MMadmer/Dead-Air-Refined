@@ -1,0 +1,23 @@
+; How the world answers to a body in it: the player, a creature, a vehicle. The grass it lays, the air that pushes it, the
+; water it breaks.
+
+[engine_presence]
+feet_reach = 96               ; metres from the eyes: nobody looks at the feet of what is farther
+grass_reach = 30              ; metres from the eyes: or at the grass under it
+fastest_on_foot = 15          ; metres a second: what goes faster was put there
+fastest_vehicle = 60          ; metres a second, of a vehicle; and of anybody who falls
+silence = 0.5                 ; seconds without a word of a body after which it is met anew
+oblivion = 5                  ; and after which it is forgotten
+smoothing = 20                ; a second, of the velocities: against the steps of a motion, and quick enough for a leg
+; The wind on a body.
+strong_wind = 4               ; metres a second from which it pushes
+chest = 1.2                   ; metres over the ground, the height it is taken at
+drag_of_man = 0.46            ; kilograms a metre: half the density of air by the drag of a man who stands and by his front
+; A leg in water. Its bone rides over the surface for the most of a stride through shin-deep water, so the depth is taken
+; from the sole; in ankle-deep water a leg moves a part of what it moves shin-deep.
+sole_under_bone = 0.10        ; metres
+deep_enough = 0.30            ; metres of water a leg moves the most of it in
+shallowest = 0.02             ; metres of water from which it moves any
+least_wake = 0.15             ; metres a second: a slower foot stands on the bed
+under_sheet = 0.02            ; metres under its surface the water is asked about
+big_splash = 0.5              ; of the way from the slowest fall into water that splashes to the fastest: a big one from here

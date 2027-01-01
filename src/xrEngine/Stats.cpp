@@ -13,6 +13,49 @@
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrPhoto/Look.h"
 
+namespace
+{
+struct FrameCounter
+{
+    shared_str font;
+    u32 colour;
+    float edge;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(font, "font");
+        TunedColour(in, colour, "colour");
+        in(edge, "edge");
+    }
+};
+const Tuning::Table<FrameCounter> g_frame_counter{"engine_frame_counter"};
+
+struct FrameGraph
+{
+    int right, top, width, height;
+    u32 frame_colour, ground_colour, full_colour, middle_colour;
+    float full, middle, highest;
+    u32 kept;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(right, "right");
+        in(top, "top");
+        in(width, "width", 1);
+        in(height, "height", 1);
+        TunedColour(in, frame_colour, "frame_colour");
+        TunedColour(in, ground_colour, "ground_colour");
+        TunedColour(in, full_colour, "full_colour");
+        TunedColour(in, middle_colour, "middle_colour");
+        in(full, "full");
+        in(middle, "middle");
+        in(highest, "highest", EPS);
+        in(kept, "kept", 2);
+    }
+};
+const Tuning::Table<FrameGraph> g_frame_graph{"engine_frame_graph"};
+} // namespace
+
 int g_ErrorLineCount = 15;
 Flags32 g_stats_flags = {};
 
@@ -56,8 +99,6 @@ static void DumpSpatialStatistics(IGameFont& font, const SpatialIndex& index)
 
 static void DumpSoundStatistics(IGameFont& font)
 {
-    constexpr float silent = -70.f; // LUFS: a quieter bus is not worth a line
-
     CSound_stats stats;
     GEnv.Sound->statistic(&stats, nullptr);
     font.OutNext("*** SOUND:    %2.2fms, up to %2.2fms", stats._update, stats._update_longest);
@@ -72,7 +113,7 @@ static void DumpSoundStatistics(IGameFont& font)
     font.OutNext("MIXER:        %2.2fms, up to %2.2fms", stats._mixer, stats._mixer_longest);
     font.OutNext("HELD BACK:    %2.1f dB", stats._held_back);
     for (const CSound_stats::Bus& bus : stats._buses)
-        if (bus.name && bus.loudness > silent)
+        if (bus.name && bus.loudness > g_statistics->quiet)
             font.OutNext("%12s: %3.1f LUFS, %2.1f dB", bus.name, bus.loudness, bus.ducked);
     for (const CSound_stats::State& state : stats._states)
         if (state.name && state.share > 0.f)
@@ -85,7 +126,7 @@ void CStats::Show()
     if (photo::g_look.fine)
         return;
     auto& font = *statsFont;
-    PerformanceAlert alertInstance(font.GetHeight(), {300, 300});
+    PerformanceAlert alertInstance(font.GetHeight(), g_statistics->alert_at);
     auto alertPtr = g_bDisableRedText ? nullptr : &alertInstance;
 
     // Show them
@@ -103,7 +144,7 @@ void CStats::Show()
             g_pGamePersistent->DumpStatistics(font, alertPtr);
             DumpSpatialStatistics(font, g_pGamePersistent->SpatialSpace);
         }
-        font.OutSet(200, 0);
+        font.OutSet(g_statistics->renderer_at, 0);
         GEnv.Render->DumpStatistics(font, alertPtr);
         font.OutSkip();
         DumpSoundStatistics(font);
@@ -114,9 +155,9 @@ void CStats::Show()
     if (psDeviceFlags.test(rsCameraPos))
     {
         float refHeight = font.GetHeight();
-        font.SetHeightI(0.02f);
+        font.SetHeightI(g_statistics->camera_letters);
         font.SetColor(0xffffffff);
-        font.Out(10, 600, "CAMERA POSITION:  [%3.2f,%3.2f,%3.2f]", VPUSH(Device.vCameraPosition));
+        font.Out(g_statistics->camera_at.x, g_statistics->camera_at.y, "CAMERA POSITION:  [%3.2f,%3.2f,%3.2f]", VPUSH(Device.vCameraPosition));
         font.SetHeight(refHeight);
     }
     font.OnRender();
@@ -124,15 +165,15 @@ void CStats::Show()
     if (psDeviceFlags.test(rsShowFPS))
     {
         const auto fps = u32(Device.GetStats().fFPS);
-        const float edge = Device.dwHeight * 0.005f;
+        const float edge = Device.dwHeight * g_frame_counter->edge;
         fpsFont->Out(Device.dwWidth - edge, edge, "%u", fps);
         fpsFont->OnRender();
     }
     if (psDeviceFlags.test(rsShowFPSGraph))
     {
         const auto fps = Device.GetStats().fFPS;
-        const auto fpsMidThr = 30;
-        const auto fpsMaxThr = 60;
+        const auto fpsMidThr = g_frame_graph->middle;
+        const auto fpsMaxThr = g_frame_graph->full;
         fpsGraph->AppendItem(fps, color_xrgb(
             fps <  fpsMaxThr ? 255 : 0,
             fps >= fpsMidThr ? 255 : 0,
@@ -145,19 +186,20 @@ void CStats::OnDeviceCreate()
 {
     g_bDisableRedText = !!strstr(Core.Params, "-xclsx");
 
-    statsFont = xr_new<CGameFont>("stat_font", CGameFont::fsDeviceIndependent);
-    fpsFont = xr_new<CGameFont>("hud_font_di", CGameFont::fsDeviceIndependent);
+    statsFont = xr_new<CGameFont>(g_statistics->font.c_str(), CGameFont::fsDeviceIndependent);
+    fpsFont = xr_new<CGameFont>(g_frame_counter->font.c_str(), CGameFont::fsDeviceIndependent);
     fpsFont->SetAligment(CGameFont::alRight);
-    fpsFont->SetColor(color_rgba(250, 250, 15, 180));
+    fpsFont->SetColor(g_frame_counter->colour);
 
     fpsGraph = xr_make_unique<CStatGraph>(false);
     fpsGraph->SetStyle(CStatGraph::EStyle::stBarLine);
     const int width = int(Device.dwWidth), height = int(Device.dwHeight);
-    fpsGraph->SetRect(width - height * 390 / 1080, height * 10 / 1080 - height, height * 300 / 1080, height * 68 / 1080,
-        color_xrgb(255, 255, 255), color_xrgb(50, 50, 50));
-    fpsGraph->AddMarker(CStatGraph::EStyle::stHor, 60, color_xrgb(128, 128, 128)); // Max
-    fpsGraph->AddMarker(CStatGraph::EStyle::stHor, 30, color_xrgb(70, 70, 70)); // Mid
-    fpsGraph->SetMinMax(0.0f, 100.0f, 500);
+    const FrameGraph& graph = *g_frame_graph;
+    fpsGraph->SetRect(width - height * graph.right / 1080, height * graph.top / 1080 - height, height * graph.width / 1080,
+        height * graph.height / 1080, graph.frame_colour, graph.ground_colour);
+    fpsGraph->AddMarker(CStatGraph::EStyle::stHor, graph.full, graph.full_colour);
+    fpsGraph->AddMarker(CStatGraph::EStyle::stHor, graph.middle, graph.middle_colour);
+    fpsGraph->SetMinMax(0.0f, graph.highest, graph.kept);
 }
 
 void CStats::OnDeviceDestroy()

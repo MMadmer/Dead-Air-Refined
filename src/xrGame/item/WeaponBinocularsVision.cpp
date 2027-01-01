@@ -15,15 +15,38 @@
 #include "xrUICore/ui_defs.h"
 #include "xrUICore/uiabstract.h"
 #include "xrUICore/Windows/UIWindow.h"
+#include "xrCore/Tuning.h"
 
-namespace detail::weapon::binoculars::vision
+namespace
 {
-static constexpr float RECT_SIZE = 11.f;
+struct BinocularMarks
+{
+    shared_str texture;
+    float texture_size, corner; // pixels
+    float locked_within;
+    u32 seeking_opacity, found_opacity;
+    u32 enemy, neutral, friendly;
 
-static constexpr u32 C_ON_ENEMY   = color_rgba(0xff, 0, 0, 0x80);
-static constexpr u32 C_ON_NEUTRAL = color_rgba(0xff, 0xff, 0x80, 0x80);
-static constexpr u32 C_ON_FRIEND  = color_rgba(0, 0xff, 0, 0x80);
-}
+    void Read(const Tuning::Section& in)
+    {
+        const auto color = [&in](u32& value, pcstr key) {
+            std::array<u32, 4> parts{};
+            in(parts, key, 0, 255);
+            value = color_rgba(parts[0], parts[1], parts[2], parts[3]);
+        };
+        in(texture, "texture");
+        in(texture_size, "texture_size", 1.f);
+        in(corner, "corner", 1.f);
+        in(locked_within, "locked_within", EPS_L);
+        in(seeking_opacity, "seeking_opacity", 0, 255);
+        in(found_opacity, "found_opacity", 0, 255);
+        color(enemy, "enemy");
+        color(neutral, "neutral");
+        color(friendly, "friend");
+    }
+};
+const Tuning::Table<BinocularMarks> g_binocular_marks{"engine_binocular_marks"};
+} // namespace
 
 struct FindVisObjByObject
 {
@@ -34,28 +57,29 @@ struct FindVisObjByObject
 
 void SBinocVisibleObj::create_default(u32 color)
 {
-    using namespace ::detail::weapon::binoculars::vision;
+    const BinocularMarks& look = *g_binocular_marks;
+    const float corner = look.corner, size = look.texture_size;
 
-    Frect r = {{0, 0}, {RECT_SIZE, RECT_SIZE}};
-    m_lt.InitTexture("ui" DELIMITER "ui_enemy_frame");
+    Frect r = {{0, 0}, {corner, corner}};
+    m_lt.InitTexture(look.texture.c_str());
     m_lt.SetWndRect(r);
     m_lt.SetAlignment(waCenter);
-    m_lb.InitTexture("ui" DELIMITER "ui_enemy_frame");
+    m_lb.InitTexture(look.texture.c_str());
     m_lb.SetWndRect(r);
     m_lb.SetAlignment(waCenter);
-    m_rt.InitTexture("ui" DELIMITER "ui_enemy_frame");
+    m_rt.InitTexture(look.texture.c_str());
     m_rt.SetWndRect(r);
     m_rt.SetAlignment(waCenter);
-    m_rb.InitTexture("ui" DELIMITER "ui_enemy_frame");
+    m_rb.InitTexture(look.texture.c_str());
     m_rb.SetWndRect(r);
     m_rb.SetAlignment(waCenter);
 
-    m_lt.SetTextureRect(Frect().set(0, 0, RECT_SIZE, RECT_SIZE));
-    m_lb.SetTextureRect(Frect().set(0, 32 - RECT_SIZE, RECT_SIZE, 32));
-    m_rt.SetTextureRect(Frect().set(32 - RECT_SIZE, 0, 32, RECT_SIZE));
-    m_rb.SetTextureRect(Frect().set(32 - RECT_SIZE, 32 - RECT_SIZE, 32, 32));
+    m_lt.SetTextureRect(Frect().set(0, 0, corner, corner));
+    m_lb.SetTextureRect(Frect().set(0, size - corner, corner, size));
+    m_rt.SetTextureRect(Frect().set(size - corner, 0, size, corner));
+    m_rb.SetTextureRect(Frect().set(size - corner, size - corner, size, size));
 
-    u32 clr = subst_alpha(color, 128);
+    u32 clr = subst_alpha(color, look.seeking_opacity);
     m_lt.SetTextureColor(clr);
     m_lb.SetTextureColor(clr);
     m_rt.SetTextureColor(clr);
@@ -79,8 +103,7 @@ void SBinocVisibleObj::Draw()
 
 void SBinocVisibleObj::Update()
 {
-    using namespace ::detail::weapon::binoculars::vision;
-
+    const BinocularMarks& look = *g_binocular_marks;
     m_flags.set(flVisObjNotValid, true);
 
     IGameObject* const object = m_object;
@@ -120,11 +143,11 @@ void SBinocVisibleObj::Update()
     mn.y = (1.f - mn.y) / 2.f * UI_BASE_HEIGHT;
     mx.y = (1.f - mx.y) / 2.f * UI_BASE_HEIGHT;
 
-    if (mx.x - mn.x < RECT_SIZE)
-        mx.x = mn.x + RECT_SIZE;
+    if (mx.x - mn.x < look.corner)
+        mx.x = mn.x + look.corner;
 
-    if (mx.y - mn.y < RECT_SIZE)
-        mx.y = mn.y + RECT_SIZE;
+    if (mx.y - mn.y < look.corner)
+        mx.y = mn.y + look.corner;
 
     if (m_flags.is(flTargetLocked))
     {
@@ -137,11 +160,11 @@ void SBinocVisibleObj::Update()
         cur_rect.lt.y += (mn.y - cur_rect.lt.y) * m_upd_speed * Device.fTimeDelta;
         cur_rect.rb.x += (mx.x - cur_rect.rb.x) * m_upd_speed * Device.fTimeDelta;
         cur_rect.rb.y += (mx.y - cur_rect.rb.y) * m_upd_speed * Device.fTimeDelta;
-        if (mn.similar(cur_rect.lt, 2.f) && mx.similar(cur_rect.rb, 2.f))
+        if (mn.similar(cur_rect.lt, look.locked_within) && mx.similar(cur_rect.rb, look.locked_within))
         {
             // target locked
             m_flags.set(flTargetLocked, true);
-            u32 clr = subst_alpha(m_lt.GetTextureColor(), 255);
+            u32 clr = subst_alpha(m_lt.GetTextureColor(), look.found_opacity);
 
             //-----------------------------------------------------
             IPlayer* const player = the_player();
@@ -157,9 +180,9 @@ void SBinocVisibleObj::Update()
                 {
                     switch (RELATION_REGISTRY().GetRelationType(others_inv_owner, our_inv_owner))
                     {
-                    case ALife::eRelationTypeEnemy: clr = C_ON_ENEMY; break;
-                    case ALife::eRelationTypeNeutral: clr = C_ON_NEUTRAL; break;
-                    case ALife::eRelationTypeFriend: clr = C_ON_FRIEND; break;
+                    case ALife::eRelationTypeEnemy: clr = look.enemy; break;
+                    case ALife::eRelationTypeNeutral: clr = look.neutral; break;
+                    case ALife::eRelationTypeFriend: clr = look.friendly; break;
                     default: break;
                     }
                 }

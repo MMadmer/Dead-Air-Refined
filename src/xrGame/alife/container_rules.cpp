@@ -7,6 +7,7 @@
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects.h"
 #include "alife/xrServer_Objects_ALife_Items.h"
+#include "base/boosters.h"
 #include "base/clsid_game.h"
 #include "base/item_def.h"
 #include "base/xrServer_Space.h"
@@ -194,6 +195,21 @@ pcstr kind_of_entity(const shared_str& section)
     return kind;
 }
 
+// configs\engine\containers.ltx
+struct Medicine
+{
+    float health, boost_radiation, radiation, satiety;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(health, "health");
+        in(boost_radiation, "boost_radiation");
+        in(radiation, "radiation");
+        in(satiety, "satiety");
+    }
+};
+const Tuning::Table<Medicine> g_medicine{"engine_medicine"};
+
 float value_of(const shared_str& section, const pcstr key)
 {
     return pSettings->read_if_exists<float>(section.c_str(), key, 0.f);
@@ -210,12 +226,16 @@ pcstr kind_of_eatable(const shared_str& section)
 
     // Heals, stops bleeding, protects, purges a real dose of radiation or dulls hunger the way drugs do: medicine,
     // whatever food value it has on top.
-    if (above({"wounds_heal_perc", "boost_health_restore", "boost_bleeding_restore", "boost_radiation_protection",
-            "boost_telepat_protection", "boost_chemburn_protection", "boost_burn_immunity", "boost_shock_immunity",
-            "boost_radiation_immunity", "boost_telepat_immunity", "boost_chemburn_immunity", "boost_strike_immunity",
-            "boost_wound_immunity", "boost_explosion_immunity", "boost_fire_wound_immunity"}) ||
-        value_of(section, "eat_health") >= 0.02f || value_of(section, "boost_radiation_restore") >= 0.0002f ||
-        value_of(section, "eat_radiation") <= -0.05f || value_of(section, "eat_satiety") <= -0.03f)
+    constexpr auto& boost = ef_boosters_section_names;
+    if (above({"wounds_heal_perc", boost[eBoostHpRestore], boost[eBoostBleedingRestore], boost[eBoostRadiationProtection],
+            boost[eBoostTelepaticProtection], boost[eBoostChemicalBurnProtection], boost[eBoostBurnImmunity],
+            boost[eBoostShockImmunity], boost[eBoostRadiationImmunity], boost[eBoostTelepaticImmunity],
+            boost[eBoostChemicalBurnImmunity], boost[eBoostStrikeImmunity], boost[eBoostWoundImmunity],
+            boost[eBoostExplImmunity], boost[eBoostFireWoundImmunity]}) ||
+        value_of(section, "eat_health") >= g_medicine->health ||
+        value_of(section, boost[eBoostRadiationRestore]) >= g_medicine->boost_radiation ||
+        value_of(section, "eat_radiation") <= g_medicine->radiation ||
+        value_of(section, "eat_satiety") <= g_medicine->satiety)
     {
         return medicine_kind;
     }
@@ -226,13 +246,13 @@ pcstr kind_of_eatable(const shared_str& section)
 
     // Alcohol and nothing else a drug would do: a drink.
     const bool side_effects = any({"eat_power", "eat_max_power", "eat_psy", "eat_sleepiness", "wounds_heal_perc",
-        "boost_max_weight", "boost_power_restore"});
+        boost[eBoostMaxWeight], boost[eBoostPowerRestore]});
     if (above({"eat_alcohol"}) && !side_effects)
         return food_kind;
 
     // An eatable with no effect at all is a tool some script does the work of.
     return side_effects ||
-            any({"eat_health", "eat_radiation", "eat_alcohol", "eat_satiety", "boost_radiation_restore"}) ?
+            any({"eat_health", "eat_radiation", "eat_alcohol", "eat_satiety", boost[eBoostRadiationRestore]}) ?
         medicine_kind :
         misc_kind;
 }
@@ -312,6 +332,11 @@ public:
         return entry->second;
     }
 
+    [[nodiscard]] bool is_addon(const shared_str& section) const
+    {
+        return m_addons.contains(section) || pSettings->line_exist(section.c_str(), "scope_texture");
+    }
+
     [[nodiscard]] bool looked_into() const { return m_looked_into; }
     [[nodiscard]] u32 revision() const { return m_revision; }
 
@@ -365,8 +390,7 @@ private:
             kind = kind_of_entity(section);
         if (kind == artefact_kind && m_no_artefacts.contains(section))
             kind = misc_kind;
-        if ((kind == misc_kind || kind == eatable_class) &&
-            (m_addons.contains(section) || pSettings->line_exist(section.c_str(), "scope_texture")))
+        if ((kind == misc_kind || kind == eatable_class) && is_addon(section))
             return addon_kind;
         return kind == eatable_class ? kind_of_eatable(section) : kind;
     }
@@ -528,6 +552,8 @@ void enlist(const shared_str& section)
 bool fits(const Rules& container, const shared_str& item_section) { return book().fits(container, item_section); }
 
 pcstr kind_of(const shared_str& section) { return book().kind_of(section); }
+
+bool is_addon(const shared_str& section) { return book().is_addon(section); }
 
 bool split_fused(const pcstr section, shared_str& item, shared_str& container)
 {

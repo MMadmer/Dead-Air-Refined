@@ -9,18 +9,56 @@
 
 #include <atomic>
 #include <chrono>
+#include <string_view>
 
 class CTimer_paused;
 
+// Who holds the clock of the game and its sounds still, or lets them go over whoever holds them, each under a name of his
+// own. Of the clock the last one who has a word about it has the say. Of the sounds those are held that began before
+// somebody took hold of them: what begins later is heard. The main thread alone changes it; anybody may ask.
 class pauseMngr : Noncopyable
 {
+public:
+    enum class Word : u8
+    {
+        None,
+        Stop,
+        Run,
+    };
+
+private:
+    struct Claim
+    {
+        std::string_view who;
+        const void* of;
+        Word clock, sounds;
+        u32 since; // the hold of the sounds, by their count
+    };
+
     xr_vector<CTimer_paused*> m_timers;
-    bool paused;
+    xr_vector<Claim> m_claims; // the last word is the last one
+    // What the claims come to.
+    std::atomic<Word> m_clock{ Word::None };
+    std::atomic<u32> m_holds{}, m_held_before{};
+    std::atomic<bool> m_world_held{};
+
+    void Settle();
 
 public:
     pauseMngr();
-    bool Paused() const { return paused; }
-    void Pause(const bool b);
+    // `who` is a literal, and `of` tells one of a kind from another. None takes back what he has said.
+    void Say(Word word, bool clock, bool sounds, std::string_view who, const void* of = nullptr);
+    // The clock goes on, whoever has stopped it, and with it the sounds he has held.
+    void Resume();
+
+    bool Paused() const { return m_clock == Word::Stop; }
+    bool HoldsSounds() const { return m_held_before != 0; }
+    // Somebody holds the sounds, and nobody has let the clock go on since.
+    bool HoldsWorld() const { return m_world_held; }
+    // A sound keeps the count it began at and asks by it.
+    u32 SoundBegins() const { return m_holds; }
+    bool Holds(u32 begun) const { return begun < m_held_before; }
+
     void Register(CTimer_paused& t);
     void UnRegister(CTimer_paused& t);
 };

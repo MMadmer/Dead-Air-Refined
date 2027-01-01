@@ -6,6 +6,7 @@
 #include "env/RainField.h"
 
 #include "env/Weather.h"
+#include "xrCore/Tuning.h"
 
 // The clouds' cells and the rain's law, one arithmetic with the shaders.
 #include "../../../packaging/dead-air-x64/compatibility/gamedata/shaders/r3/da_rain_field.h"
@@ -14,8 +15,19 @@ namespace env
 {
 namespace
 {
-// The seconds the rain of the country takes from none to the heaviest, and the rain at the eye.
-constexpr float country_seconds = 8.f, eye_seconds = 4.f;
+struct Showers
+{
+    float country_comes, eye_comes, clouds_from, dry, dry_by_rain;
+    void Read(const Tuning::Section& in)
+    {
+        in(country_comes, "country_comes", 0.001f);
+        in(eye_comes, "eye_comes", 0.001f);
+        in(clouds_from, "clouds_from", 0.001f);
+        in(dry, "dry", -1.f, 0.8f);
+        in(dry_by_rain, "dry_by_rain", 0.f);
+    }
+};
+const Tuning::Table<Showers> g_showers{"engine_showers"};
 
 float share_of_sky(float x, float z) { return da_rain_quantile(da_cloud_noise(x / DA_CLOUD_CELL, z / DA_CLOUD_CELL)); }
 } // namespace
@@ -59,7 +71,7 @@ void RainFrame::Ask(float mean)
     asked = mean;
     // The lighter it is, the more of the country stays dry. The top makes the mean of all places the one that was asked for:
     // it is divided by the mean of the law over the shares.
-    dry = 0.55f - 0.8f * std::min(mean / everywhere, 1.f);
+    dry = g_showers->dry - g_showers->dry_by_rain * std::min(mean / everywhere, 1.f);
     float share = 1.f;
     if (dry >= 0.f)
         share = 1.f - dry - 0.5f * DA_RAIN_EDGE;
@@ -79,7 +91,7 @@ float RainFrame::FromClouds(float share) const
 float RainFrame::FromStorm(float x, float z) const
 {
     constexpr float half = 0.5f * float(FrontFrame::rain_places - 1);
-    const float along = ((x - eye.x) * front.way.x + (z - eye.y) * front.way.y) / FrontFrame::reach;
+    const float along = ((x - eye.x) * front.way.x + (z - eye.y) * front.way.y) / FrontFrame::Reach();
     const float at = clampr((along + 1.f) * half, 0.f, 2.f * half);
     const u32 i = std::min(u32(at), FrontFrame::rain_places - 2);
     return front.rain[i] + (front.rain[i + 1] - front.rain[i]) * (at - float(i));
@@ -107,14 +119,14 @@ void RainField::Update(const CEnvDescriptorMixer& weather, const Fvector2& drift
         return at_once ? to : from + clampr(to - from, -most, most);
     };
 
-    m_now.Ask(ease(m_now.asked, clampr(weather.own_rain, 0.f, 1.f), country_seconds));
-    const float opaque = clampr(weather.clouds_color.w / 0.2f, 0.f, 1.f);
+    m_now.Ask(ease(m_now.asked, clampr(weather.own_rain, 0.f, 1.f), g_showers->country_comes));
+    const float opaque = clampr(weather.clouds_color.w / g_showers->clouds_from, 0.f, 1.f);
     m_now.clouds = open ? opaque * opaque * (3.f - 2.f * opaque) : 0.f;
     m_now.drift = drift;
     m_now.eye.set(eye.x, eye.z);
     m_now.front = weather.front;
     // (The front of a storm is as sharp as its timeline says.)
-    m_now.here = std::max(ease(m_now.here, m_now.At(eye), eye_seconds), m_now.FromStorm(eye.x, eye.z));
+    m_now.here = std::max(ease(m_now.here, m_now.At(eye), g_showers->eye_comes), m_now.FromStorm(eye.x, eye.z));
 }
 
 void RainField::Reset() { m_now = {}; }

@@ -5,6 +5,7 @@
 #include "xrInterface/Views/Services/ServiceParts.h"
 
 #include "xrCore/Text/CodePage.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/GameFont.h"
 #include "Include/xrRender/UIShader.h"
 #include "xrInterface/Model/Mods.h"
@@ -19,6 +20,40 @@
 
 namespace
 {
+struct ServicePartsData
+{
+    float sign_stroke, scale_length;
+    u32 scale_step, scale_steps;
+    shared_str scale_colour, scale_failed;
+    void Read(const Tuning::Section& in)
+    {
+        in(sign_stroke, "sign_stroke");
+        in(scale_length, "scale_length");
+        in(scale_step, "scale_step", 1);
+        in(scale_steps, "scale_steps", 1);
+        in(scale_colour, "scale_colour");
+        in(scale_failed, "scale_failed");
+    }
+};
+const Tuning::Table<ServicePartsData> g_service_parts{"engine_service_parts"};
+
+struct ModSignsData
+{
+    shared_str official, installed, update, restart, removal, unfit, blocked, failed;
+    void Read(const Tuning::Section& in)
+    {
+        in(official, "official");
+        in(installed, "installed");
+        in(update, "update");
+        in(restart, "restart");
+        in(removal, "removal");
+        in(unfit, "unfit");
+        in(blocked, "blocked");
+        in(failed, "failed");
+    }
+};
+const Tuning::Table<ModSignsData> g_mod_signs{"engine_mod_signs"};
+
 // A picture keeps its shape and fills its window: what does not fit is cut off, on both sides alike.
 void cut_to_window(CUIStatic& picture)
 {
@@ -56,7 +91,8 @@ void ServiceParts::SetSign(CUIWindow& sign, SUIShapeStyle::Kind kind, u32 color)
     look.kind = kind;
     look.fill = color;
     // a stroke has a width, round a solid sign the same width would glow
-    look.border = kind == SUIShapeStyle::Kind::Check || kind == SUIShapeStyle::Kind::Cross ? 2.f : 0.f;
+    look.border =
+        kind == SUIShapeStyle::Kind::Check || kind == SUIShapeStyle::Kind::Cross ? g_service_parts->sign_stroke : 0.f;
     sign.Stale();
 }
 
@@ -66,17 +102,18 @@ void ServiceParts::SetSign(CUIWindow& sign, ui::ModSign state)
     using ui::ModSign;
     const auto [kind, color] = [state]() -> std::pair<Kind, pcstr>
     {
+        const ModSignsData& colours = *g_mod_signs;
         switch (state)
         {
-        case ModSign::Official: return {Kind::Shield, "good"};
-        case ModSign::Installed: return {Kind::Check, "good"};
-        case ModSign::Update: return {Kind::Upgrade, "accent"};
-        case ModSign::Restart: return {Kind::Again, "accent"};
-        case ModSign::Removal: return {Kind::Bin, "negative"};
-        case ModSign::Unfit: return {Kind::Warning, "warn"};
-        case ModSign::Blocked: return {Kind::Shield, "negative"};
+        case ModSign::Official: return {Kind::Shield, colours.official.c_str()};
+        case ModSign::Installed: return {Kind::Check, colours.installed.c_str()};
+        case ModSign::Update: return {Kind::Upgrade, colours.update.c_str()};
+        case ModSign::Restart: return {Kind::Again, colours.restart.c_str()};
+        case ModSign::Removal: return {Kind::Bin, colours.removal.c_str()};
+        case ModSign::Unfit: return {Kind::Warning, colours.unfit.c_str()};
+        case ModSign::Blocked: return {Kind::Shield, colours.blocked.c_str()};
         case ModSign::Refused:
-        case ModSign::Failed: return {Kind::Cross, "negative"};
+        case ModSign::Failed: return {Kind::Cross, colours.failed.c_str()};
         // a scale shows the one that is loading, the shade over its picture the one that is off
         default: return {};
         }
@@ -224,15 +261,16 @@ float ServiceParts::Flow(std::initializer_list<CUIStatic*> lines, float top, flo
 
 void ServiceParts::RunScale(CUIProgressBar& scale)
 {
-    constexpr u32 step = 40, steps = 48; // of a way of two seconds
-    constexpr float length = 0.18f;
+    const u32 step = g_service_parts->scale_step, steps = g_service_parts->scale_steps;
+    const float length = g_service_parts->scale_length;
     const float at =
         static_cast<float>(Device.dwTimeContinual / step % steps) / static_cast<float>(steps) * (1.f + length);
     SetPart(scale.m_UIProgressItem, std::max(at - length, 0.f), std::min(at, 1.f));
 }
 
-void ServiceParts::SetScaleColor(CUIProgressBar& scale, u32 color)
+void ServiceParts::SetScaleState(CUIProgressBar& scale, const bool failed)
 {
+    const u32 color = Color((failed ? g_service_parts->scale_failed : g_service_parts->scale_colour).c_str());
     SUIShapeSkin* skin = scale.m_UIProgressItem.GetShapeSkin();
     if (!skin || skin->looks[SUIShapeSkin::Normal].fill == color)
         return;

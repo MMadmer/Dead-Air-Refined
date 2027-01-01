@@ -19,6 +19,8 @@
 #include "object/GameObject.h"
 #include "object/PHMovementControl.h"
 #include "xrEngine/ObjectRef.h"
+#include "creature/ai/monsters/states/monster_meal.h"
+#include "creature/ai/monsters/states/monster_ways.h"
 
 void CStateGroupDrag::initialize()
 {
@@ -91,11 +93,12 @@ void CStateGroupDrag::initialize()
         }
         else
             m_cover_position = object->Position();
-        if (m_cover_vertex_id == u32(-1) || object->Position().distance_to(m_cover_position) < 2.f ||
+        if (m_cover_vertex_id == u32(-1) ||
+            object->Position().distance_to(m_cover_position) < g_monster_meal->dragged_within ||
             !object->Home->at_min_home(m_cover_position))
         {
-            const CCoverPoint* point =
-                object->CoverMan->find_cover(object->Home->get_home_point(), 1, object->Home->get_min_radius());
+            const CCoverPoint* point = object->CoverMan->find_cover(
+                object->Home->get_home_point(), g_monster_ways->home_cover_from, object->Home->get_min_radius());
             if (point)
             {
                 m_cover_vertex_id = point->level_vertex_id();
@@ -163,7 +166,7 @@ bool CStateGroupDrag::check_completion()
 
     if (m_cover_vertex_id != u32(-1))
     { // valid vertex so wait path end
-        if (object->Position().distance_to(m_cover_position) < 2.f)
+        if (object->Position().distance_to(m_cover_position) < g_monster_meal->dragged_within)
             return true;
     }
     else

@@ -1,0 +1,82 @@
+; What an object of the simulation has before its record is read: a script that makes one without a record leaves it
+; so.
+
+; A lamp.
+[engine_new_lamp]
+range = 10                    ; m
+colour = 255, 255, 255, 255   ; red, green, blue, alpha
+brightness = 1                ; times
+health = 100                  ; of a hundred
+size = 0.1                    ; m, of the source
+ambient_range = 10            ; m, of the light around it
+ambient_power = 0.1           ; of the brightness, the light around it
+cone = 120                    ; degrees, of one that shines one way
+glow_size = 0.7               ; m
+
+; The light in the air.
+air_quality = 1               ; times
+air_intensity = 1             ; times
+air_distance = 1              ; times the range
+
+; A physical thing.
+[engine_new_thing]
+mass = 10                     ; kg, of a physical thing
+
+; An item.
+[engine_new_item]
+rounds = 90                   ; of a weapon, those at hand for it
+artefact_value = 100          ; of a hundred: the power of an artefact
+
+; A creature.
+[engine_new_creature]
+accuracy = 25                 ; of a hundred
+intelligence = 25             ; of a hundred
+morale = 100                  ; of a hundred
+retreats_at = 0.2             ; of morale, for a section without retreat_threshold
+profile = default             ; the profile of a character, for a section without character_profile
+
+; An anomaly.
+[engine_new_anomaly]
+reach = 30                    ; m, to those who pass far from the player
+artefacts = 32                ; that it can bear
+
+; The small beast of the first games.
+[engine_new_small_beast]
+eye_angle = 120               ; degrees
+eye_range = 10                ; m
+health = 5                    ; of a hundred
+speed_least = 0.5             ; m per second
+speed_most = 1.5              ; m per second
+attack_speed = 4              ; m per second
+pursues = 100                 ; m from where it began
+home = 10                     ; m around its home
+hit_power = 10                ; of a hundred of health
+hit_interval = 1500           ; milliseconds
+hit_distance = 0.7            ; m
+hit_angle = 45                ; degrees
+
+; Its morale.
+[engine_new_small_beast_morale]
+hits = 0.5                    ; chance that a blow lands
+after_success = 20            ; more morale after an attack that succeeded
+after_death = -10             ; after the death of one of its own
+after_fear = -20              ; after a fright
+restored = 10                 ; more at every interval
+restored_every = 3000         ; milliseconds
+within = 0, 100               ; the least and the most
+usual = 66                    ; what it returns to
+
+; The walking dead of the first games.
+[engine_new_dead_man]
+eye_angle = 120               ; degrees
+eye_range = 30                ; m
+health = 200                  ; of a hundred
+speed_least = 1.5             ; m per second
+speed_most = 1.75             ; m per second
+attack_speed = 2              ; m per second
+pursues = 100                 ; m from where it began
+home = 30                     ; m around its home
+hit_power = 20                ; of a hundred of health
+hit_interval = 1000           ; milliseconds
+hit_distance = 1              ; m
+hit_angle = 15                ; degrees

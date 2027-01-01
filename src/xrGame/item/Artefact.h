@@ -66,6 +66,9 @@ public:
     void SetAdditionalInventoryWeight(float value) { SetValue(ArtefactValue::CarryWeight, value); }
     void SetArtefactHitImmunity(ALife::EHitType hitType, float value);
 
+    // What it was born with in place of the number of its section: its entity has it, and one of the above is above it.
+    void SetBirthValue(ArtefactValue place, float value);
+
     // The chunk AFO1 of the extension save: the overrides of every artefact of the world, by their ids.
     [[nodiscard]] static xr_vector<SArtefactOverrideSaveState> CollectOverrideSaveState();
     static void StageOverrideSaveState(const xr_vector<SArtefactOverrideSaveState>& state);
@@ -102,6 +105,7 @@ protected:
 
 private:
     float Value(ArtefactValue place) const;
+    void Take(ArtefactValue place, float value);
     void SetValue(ArtefactValue place, float value);
     SArtefactOverrideSaveState Overrides() const;
 

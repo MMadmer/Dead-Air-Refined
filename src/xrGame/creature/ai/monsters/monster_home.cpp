@@ -16,14 +16,100 @@
 #include "alife/alife_object_registry.h"
 #include "alife/alife_simulator.h"
 #include "alife/xrServer_Objects_ALife_Monsters.h"
+#include "level/da_water_impact.h"
 #include "level/restricted_object.h"
 #include "object/carrion.h"
 #include "object/entity_alive.h"
 #include "object/Level.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 
 #include <algorithm>
 #include <cmath>
+
+namespace
+{
+// configs\engine\monster_home.ltx; the angles are in radians here.
+struct HomeTurn
+{
+    float slight;
+    Fvector2 sharp;
+
+    void read(const Tuning::Section& in, pcstr slight_key, pcstr sharp_key)
+    {
+        in(slight, slight_key, 0.f, 180.f);
+        in(sharp, sharp_key, 0.f, 180.f);
+        slight = deg2rad(slight);
+        sharp.set(deg2rad(sharp.x), deg2rad(sharp.y));
+    }
+};
+
+struct HomeUsual
+{
+    float radius_min, radius_middle, radius_max;
+    u32 move_least, move_most;
+    float from_edge;
+    float place_from, place_ring;
+    u32 node_tries;
+    int slight_turns, more_turns;
+    HomeTurn mid, out, in;
+    Fvector2 astray, astray_near;
+    u32 astray_near_tries;
+
+    void Read(const Tuning::Section& section)
+    {
+        section(radius_min, "radius_min", 0.f);
+        section(radius_middle, "radius_middle", radius_min);
+        section(radius_max, "radius_max", radius_middle);
+        section(move_least, "move_least");
+        section(move_most, "move_most", move_least + 1);
+        section(from_edge, "from_edge");
+        section(place_from, "place_from");
+        section(place_ring, "place_ring");
+        section(node_tries, "node_tries", 1, 1000);
+        section(slight_turns, "slight_turns");
+        section(more_turns, "more_turns", 0, 1000);
+        mid.read(section, "mid_turn", "mid_turn_sharp");
+        out.read(section, "out_turn", "out_turn_sharp");
+        in.read(section, "in_turn", "in_turn_sharp");
+        section(astray, "astray", 0.f, 1000.f);
+        section(astray_near, "astray_near", 0.f, 1000.f);
+        section(astray_near_tries, "astray_near_tries", 1, 1000);
+    }
+};
+const Tuning::Table<HomeUsual> g_home{"engine_beast_home"};
+
+struct HomePlaces
+{
+    float inside;
+    u32 den_tries;
+    float den_roof, den_sky_from;
+    float bank_step, bank_height;
+    float carrion_food;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(inside, "inside");
+        in(den_tries, "den_tries", 0, 1000);
+        in(den_roof, "den_roof");
+        in(den_sky_from, "den_sky_from");
+        in(bank_step, "bank_step", 0.5f);
+        in(bank_height, "bank_height");
+        in(carrion_food, "carrion_food");
+    }
+};
+const Tuning::Table<HomePlaces> g_home_places{"engine_beast_places"};
+
+// A turn from the way it goes: a slight one at first, a sharper one to either side when nothing was found so.
+float turn_from_way(const HomeTurn& by, const int attempt)
+{
+    if (attempt <= g_home->slight_turns)
+        return Random.randF(-by.slight, by.slight);
+    if (Random.randI(2) == 1)
+        return Random.randF(-by.sharp.y, -by.sharp.x);
+    return Random.randF(by.sharp.x, by.sharp.y);
+}
+} // namespace
 
 #define check_path(a, b)
 
@@ -31,11 +117,11 @@ void CMonsterHome::load(LPCSTR line)
 {
     m_path = nullptr;
     m_level_vertex_id = u32(-1);
-    m_radius_min = 20.f;
-    m_radius_middle = 30.f;
-    m_radius_max = 40.f;
-    min_move_dist = u32(7);
-    max_move_dist = u32(10);
+    m_radius_min = g_home->radius_min;
+    m_radius_middle = g_home->radius_middle;
+    m_radius_max = g_home->radius_max;
+    min_move_dist = g_home->move_least;
+    max_move_dist = g_home->move_most;
     m_may_have_round = false;
     forget_places();
 
@@ -75,8 +161,8 @@ void CMonsterHome::load(LPCSTR line)
         }
         if (min_move_dist >= max_move_dist)
         {
-            min_move_dist = u32(7);
-            max_move_dist = u32(10);
+            min_move_dist = g_home->move_least;
+            max_move_dist = g_home->move_most;
         }
     }
 
@@ -139,7 +225,8 @@ u32 CMonsterHome::get_place_in_min_home()
         const CPatrolPath::CVertex* vertex = m_path->vertex(Random.randI(m_path->vertex_count()));
         input_node = vertex->data().level_vertex_id();
     }
-    m_object->control().path_builder().get_node_in_radius(input_node, 1, m_radius_min, 5, result);
+    m_object->control().path_builder().get_node_in_radius(
+        input_node, g_home->place_from, m_radius_min, g_home->node_tries, result);
 
     if (result == u32(-1))
     {
@@ -175,7 +262,8 @@ u32 CMonsterHome::get_place_in_mid_home()
             vertex = m_path->vertex(Random.randI(m_path->vertex_count()));
             input_node = vertex->data().level_vertex_id();
         }
-        m_object->control().path_builder().get_node_in_radius(input_node, m_radius_min, m_radius_middle, 5, result);
+        m_object->control().path_builder().get_node_in_radius(
+            input_node, m_radius_min, m_radius_middle, g_home->node_tries, result);
     }
     else
     {
@@ -186,27 +274,11 @@ u32 CMonsterHome::get_place_in_mid_home()
             i++;
             float m_heading, m_pitch;
             m_object->Direction().getHP(m_heading, m_pitch);
-            float mAngle;
-            if (i > 5)
-            {
-                if (Random.randI(2) == 1)
-                {
-                    mAngle = Random.randF(-PI / 3, -PI / 4);
-                }
-                else
-                {
-                    mAngle = Random.randF(PI / 4, PI / 3);
-                }
-            }
-            else
-            {
-                mAngle = Random.randF(-PI / 4, PI / 4);
-            }
-            m_heading = angle_normalize(m_heading + mAngle);
+            m_heading = angle_normalize(m_heading + turn_from_way(g_home->mid, i));
             m_dest_direction.setHP(m_heading, m_pitch);
             m_dest_direction.mul(m_res_dist);
             m_dest_direction.add(m_object->Position(), m_dest_direction);
-        } while (!ai().level_graph().valid_vertex_position(m_dest_direction) && i <= 10);
+        } while (!ai().level_graph().valid_vertex_position(m_dest_direction) && i <= g_home->more_turns);
         if (ai().level_graph().valid_vertex_position(m_dest_direction))
         {
             result = ai().level_graph().vertex_id(m_dest_direction);
@@ -215,7 +287,8 @@ u32 CMonsterHome::get_place_in_mid_home()
         else
         {
             input_node = m_object->ai_location().level_vertex_id();
-            m_object->control().path_builder().get_node_in_radius(input_node, m_res_dist - 1, m_res_dist, 5, result);
+            m_object->control().path_builder().get_node_in_radius(
+                input_node, m_res_dist - g_home->place_ring, m_res_dist, g_home->node_tries, result);
         }
     }
 
@@ -240,43 +313,27 @@ u32 CMonsterHome::get_place_in_max_home_to_direction(Fvector to_direction)
     u32 input_node = u32(-1);
     u32 result = u32(-1);
     int i = 0;
-    float mAngle;
     Fvector m_dest_direction;
-    float m_res_dist = (m_radius_max + m_radius_middle) / 2 - (m_radius_max - m_radius_middle) / 10;
+    float m_res_dist = (m_radius_max + m_radius_middle) / 2 - (m_radius_max - m_radius_middle) * g_home->from_edge;
     float m_heading, m_pitch;
     do
     {
         i++;
         to_direction.getHP(m_heading, m_pitch);
-        if (i > 5)
-        {
-            if (Random.randI(2) == 1)
-            {
-                mAngle = Random.randF(-PI / 4, -PI / 5);
-            }
-            else
-            {
-                mAngle = Random.randF(PI / 5, PI / 4);
-            }
-        }
-        else
-        {
-            mAngle = Random.randF(-PI / 5, PI / 5);
-        }
-        m_heading = angle_normalize(m_heading + mAngle);
+        m_heading = angle_normalize(m_heading + turn_from_way(g_home->out, i));
         m_dest_direction.setHP(m_heading, m_pitch);
         m_dest_direction.x = m_home_point.x + m_res_dist * m_dest_direction.x;
         m_dest_direction.y = m_home_point.y + m_res_dist * m_dest_direction.y;
         m_dest_direction.z = m_home_point.z + m_res_dist * m_dest_direction.z;
 
-    } while (!ai().level_graph().valid_vertex_position(m_dest_direction) && i <= 10);
+    } while (!ai().level_graph().valid_vertex_position(m_dest_direction) && i <= g_home->more_turns);
 
     if (ai().level_graph().valid_vertex_position(m_dest_direction))
         input_node = ai().level_graph().vertex_id(m_dest_direction);
 
     if (input_node != u32(-1))
         m_object->control().path_builder().get_node_in_radius(
-            input_node, 1, (m_radius_max - m_radius_middle) / 2, 5, result);
+            input_node, g_home->place_from, (m_radius_max - m_radius_middle) / 2, g_home->node_tries, result);
 
     if (result == u32(-1))
     {
@@ -286,41 +343,27 @@ u32 CMonsterHome::get_place_in_max_home_to_direction(Fvector to_direction)
         }
         else
         {
-            m_res_dist = m_radius_min + (m_radius_middle - m_radius_min) / 2 - (m_radius_middle - m_radius_min) / 10;
+            m_res_dist = m_radius_min + (m_radius_middle - m_radius_min) / 2 -
+                (m_radius_middle - m_radius_min) * g_home->from_edge;
             i = 0;
             input_node = u32(-1);
             do
             {
                 i++;
                 to_direction.getHP(m_heading, m_pitch);
-                if (i > 5)
-                {
-                    if (Random.randI(2) == 1)
-                    {
-                        mAngle = Random.randF(-PI / 3, -PI / 5);
-                    }
-                    else
-                    {
-                        mAngle = Random.randF(PI / 5, PI / 3);
-                    }
-                }
-                else
-                {
-                    mAngle = Random.randF(-PI / 3, PI / 3);
-                }
-                m_heading = angle_normalize(m_heading + mAngle);
+                m_heading = angle_normalize(m_heading + turn_from_way(g_home->in, i));
                 m_dest_direction.setHP(m_heading, m_pitch);
                 m_dest_direction.x = m_home_point.x + m_res_dist * m_dest_direction.x;
                 m_dest_direction.y = m_home_point.y + m_res_dist * m_dest_direction.y;
                 m_dest_direction.z = m_home_point.z + m_res_dist * m_dest_direction.z;
-            } while (!ai().level_graph().valid_vertex_position(m_dest_direction) && i <= 10);
+            } while (!ai().level_graph().valid_vertex_position(m_dest_direction) && i <= g_home->more_turns);
 
             if (ai().level_graph().valid_vertex_position(m_dest_direction))
                 input_node = ai().level_graph().vertex_id(m_dest_direction);
 
             if (input_node != u32(-1))
                 m_object->control().path_builder().get_node_in_radius(
-                    input_node, 1, (m_radius_max - m_radius_middle) / 2, 5, result);
+                    input_node, g_home->place_from, (m_radius_max - m_radius_middle) / 2, g_home->node_tries, result);
 
             if (result == u32(-1))
             {
@@ -360,7 +403,8 @@ u32 CMonsterHome::get_place_in_max_home()
         const CPatrolPath::CVertex* vertex = m_path->vertex(Random.randI(m_path->vertex_count()));
         input_node = vertex->data().level_vertex_id();
     }
-    m_object->control().path_builder().get_node_in_radius(input_node, m_radius_min, m_radius_max, 5, result);
+    m_object->control().path_builder().get_node_in_radius(
+        input_node, m_radius_min, m_radius_max, g_home->node_tries, result);
 
     if (result == u32(-1))
     {
@@ -381,16 +425,17 @@ u32 CMonsterHome::get_place()
     {
         if (ai().level_graph().valid_vertex_id(m_level_vertex_id))
             m_object->control().path_builder().get_node_in_radius(
-                m_level_vertex_id, m_radius_min, (m_radius_max + m_radius_min) / 2, 5, result);
+                m_level_vertex_id, m_radius_min, (m_radius_max + m_radius_min) / 2, g_home->node_tries, result);
 
         if (result == u32(-1))
         {
-            m_object->control().path_builder().get_node_in_radius(
-                m_object->ai_location().level_vertex_id(), 5, 15, 5, result);
+            m_object->control().path_builder().get_node_in_radius(m_object->ai_location().level_vertex_id(),
+                g_home->astray.x, g_home->astray.y, g_home->node_tries, result);
             if (result == u32(-1))
             {
                 m_object->control().path_builder().get_node_in_radius(
-                    m_object->ai_location().level_vertex_id(), 2, 3, 10, result);
+                    m_object->ai_location().level_vertex_id(), g_home->astray_near.x,
+                    g_home->astray_near.y, g_home->astray_near_tries, result);
                 if (result == u32(-1))
                     return m_object->ai_location().level_vertex_id();
             }
@@ -405,7 +450,7 @@ u32 CMonsterHome::get_place()
 
         // get_random node
         m_object->control().path_builder().get_node_in_radius(vertex->data().level_vertex_id(), m_radius_min,
-            (m_radius_max + m_radius_min) / 2, 5, result);
+            (m_radius_max + m_radius_min) / 2, g_home->node_tries, result);
         if (result == u32(-1))
         {
             // TODO: find more acceptable decision, than return its level_vertex_id, if !accessible
@@ -541,6 +586,8 @@ bool CMonsterHome::belongs_to_a_free_squad() const
     return !squad || !pSettings->line_exist(squad->s_name.c_str(), "story_id");
 }
 
+float CMonsterHome::place_radius() const { return m_radius_middle - g_home_places->inside; }
+
 bool CMonsterHome::may_go_to(const u32 node) const
 {
     const CLevelGraph& graph = ai().level_graph();
@@ -572,7 +619,7 @@ std::optional<CMonsterHome::Spot> CMonsterHome::find_place(const HomePlace kind)
         return {};
     const Spot& spot = Random.pick(*known);
     // Under ice there is nothing to drink; it may have thawed by the next trip.
-    if (kind == HomePlace::Water && env::frame().water.map->IceAt(spot.face) > 0.5f)
+    if (kind == HomePlace::Water && env::frame().water.map->IceAt(spot.face) > g_water_response->ice)
         return {};
     return spot;
 }
@@ -580,21 +627,19 @@ std::optional<CMonsterHome::Spot> CMonsterHome::find_place(const HomePlace kind)
 // The most closed in of some places near the middle of the home, a roof before all.
 CMonsterHome::Spots CMonsterHome::find_dens() const
 {
-    constexpr u32 tries = 24;
-    constexpr float roof_is_worth = 0.3f;
-
     const CLevelGraph& graph = ai().level_graph();
     Spot best;
     float least = flt_max;
-    for (u32 i = 0; i < tries; ++i)
+    for (u32 i = 0; i < g_home_places->den_tries; ++i)
     {
         u32 node = u32(-1);
-        if (!m_object->control().path_builder().get_node_in_radius(m_level_vertex_id, 0.f, m_radius_min, 5, node) ||
+        if (!m_object->control().path_builder().get_node_in_radius(
+                m_level_vertex_id, 0.f, m_radius_min, g_home->node_tries, node) ||
             !may_go_to(node))
             continue;
         const Fvector place = graph.vertex_position(node);
-        const bool roofed = !env::frame().UnderSky(Fvector{place.x, place.y + 1.f, place.z});
-        const float openness = graph.vertex_high_cover(node) - (roofed ? roof_is_worth : 0.f);
+        const bool roofed = !env::frame().UnderSky(Fvector{place.x, place.y + g_home_places->den_sky_from, place.z});
+        const float openness = graph.vertex_high_cover(node) - (roofed ? g_home_places->den_roof : 0.f);
         if (openness < least)
         {
             least = openness;
@@ -611,8 +656,8 @@ CMonsterHome::Spots CMonsterHome::find_banks() const
     if (!water.HasWater())
         return {};
 
-    constexpr float step = 3.f; // m
-    constexpr float above_water = 1.2f; // m, the greatest height of a bank to drink from
+    const float step = g_home_places->bank_step;
+    const float above_water = g_home_places->bank_height;
     constexpr u32 sides = 6;
     constexpr s32 ways[][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
@@ -667,8 +712,8 @@ std::optional<CMonsterHome::Spot> CMonsterHome::find_carrion() const
     Level().m_Carrion.each([&](CEntityAlive& body) {
         const float distance = body.Position().distance_to(m_object->Position());
         const u32 node = body.ai_location().level_vertex_id();
-        if (distance >= nearest || body.m_fFood < 1.f || body.is_locked_corpse() || !may_go_to(node) ||
-            std::ranges::contains(m_struck_off, node))
+        if (distance >= nearest || body.m_fFood < g_home_places->carrion_food || body.is_locked_corpse() ||
+            !may_go_to(node) || std::ranges::contains(m_struck_off, node))
             return;
         nearest = distance;
         best = Spot{node, body.Position()};

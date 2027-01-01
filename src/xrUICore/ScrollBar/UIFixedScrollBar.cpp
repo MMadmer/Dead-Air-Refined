@@ -5,6 +5,7 @@
 #include "UIScrollBox.h"
 #include "XML/UIXmlInitBase.h"
 #include "Cursor/UICursor.h"
+#include "ControlDefaults.h"
 
 CUIFixedScrollBar::CUIFixedScrollBar()
     : m_ScrollBox(xr_new<CUI3tButton>())
@@ -19,11 +20,12 @@ bool CUIFixedScrollBar::InitScrollBar(Fvector2 pos, bool horizontal, cpcstr prof
     CUIXml xml_doc;
     xml_doc.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "scroll_bar.xml");
 
-    const float width = xml_doc.ReadAttribFlt(profile, 0, "width", 17.0f);
-    const float height = xml_doc.ReadAttribFlt(profile, 0, "height", 17.0f);
-    const float width_v = xml_doc.ReadAttribFlt(profile, 0, "width_v", 17.0f);
-    const float height_v = xml_doc.ReadAttribFlt(profile, 0, "height_v", 17.0f);
-    m_hold_delay = xml_doc.ReadAttribFlt(profile, 0, "hold_delay", 50.0f);
+    const float side = ui::g_control_defaults->scroll_bar_thumb;
+    const float width = xml_doc.ReadAttribFlt(profile, 0, "width", side);
+    const float height = xml_doc.ReadAttribFlt(profile, 0, "height", side);
+    const float width_v = xml_doc.ReadAttribFlt(profile, 0, "width_v", side);
+    const float height_v = xml_doc.ReadAttribFlt(profile, 0, "height_v", side);
+    m_hold_delay = xml_doc.ReadAttribFlt(profile, 0, "hold_delay", ui::g_control_defaults->scroll_hold);
     m_ScrollBoxOffset.x = xml_doc.ReadAttribInt(profile, 0, "scroll_box_offset_x", 0);
     m_ScrollBoxOffset.y = xml_doc.ReadAttribInt(profile, 0, "scroll_box_offset_y", 0);
 

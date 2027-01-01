@@ -19,15 +19,15 @@ enum EDaIce : u8
 
 struct SDaIceCfg
 {
-    shared_str material{"materials\\ice"};
-    float safe = 0.07f;       // m of sound ice that carries a man (DSNS: 7 cm of clear ice for one person)
-    float hold = 0.03f;       // m under which it carries nothing
-    float crack_min = 0.25f;  // s a man stands on ice just over `hold` before it gives way ...
-    float crack_max = 4.f;    // ... and on ice just under `safe`
-    float hole_radius = 0.9f; // m of a hole a man breaks
-    float trail_radius = 0.6f; // m of the channel a man wading through thin ice opens
-    float bullet_radius = 0.06f;
-    float refreeze_hours = 8.f; // game hours a hole needs to skin over again in frost
+    shared_str material;
+    float safe;         // m of sound ice that carries a man
+    float hold;         // m under which it carries nothing
+    float crack_min;    // s a man stands on ice just over `hold` before it gives way ...
+    float crack_max;    // ... and on ice just under `safe`
+    float hole_radius;  // m of a hole a man breaks
+    float trail_radius; // m of the channel a man wading through thin ice opens
+    float bullet_radius;
+    float refreeze_hours; // game hours a hole needs to skin over again in frost
     shared_str snd_crack, snd_break, snd_bullet_thin;
     shared_str ps_break, ps_splash, ps_bullet_thin;
 };

@@ -4,6 +4,7 @@
 #include "object/HudSound.h"
 #include "xrSound/SoundTypes.h"
 
+#include <optional>
 #include <span>
 #include "base/combat/WeaponMount.h"
 #include "object/item_brief.h"
@@ -11,10 +12,34 @@
 #include "base/inventory_space.h"
 
 class CMotionDef;
+class CSE_Abstract;
 
 //размер очереди считается бесконечность
 //заканчиваем стрельбу, только, если кончились патроны
 #define WEAPON_ININITE_QUEUE -1
+
+// Which of its modes of fire a weapon is set to: the field of the entity is 0 for the first one and for none chosen yet.
+class ChosenFireMode final : public SaveComponents::State
+{
+public:
+    ChosenFireMode(int& mode, const WeaponFit& fit) : m_mode(mode), m_fit(fit) {}
+
+    void save_state(SaveComponents::Writer& record) const override
+    {
+        if (m_mode + 1 < int(m_fit.fire_modes.size()))
+            record.write(u8(m_mode));
+    }
+    void load_state(SaveComponents::Reader& record, u16 /*version*/) override
+    {
+        const u8 mode = record.read<u8>();
+        if (record.good() && mode < m_fit.fire_modes.size())
+            m_mode = mode;
+    }
+
+private:
+    int& m_mode;
+    const WeaponFit& m_fit;
+};
 
 class CWeaponMagazined : public CWeapon
 {
@@ -92,6 +117,7 @@ public:
     virtual void Reload() override;
 
     virtual void UpdateCL() override;
+    virtual bool net_Spawn(CSE_Abstract* DC) override;
     virtual void net_Destroy() override;
     virtual void net_Export(NET_Packet& P) override;
 
@@ -114,29 +140,30 @@ public:
     ItemBrief::Kinds CarriedOf(const xr_vector<shared_str>& ammunition) const;
 
 public:
-    virtual bool SwitchMode();
-    virtual bool SingleShotMode() { return 1 == m_iQueueSize; }
+    // For those who fire as many rounds as they decide themselves, whatever the mode is.
     virtual void SetQueueSize(int size);
-    IC int GetQueueSize() const { return m_iQueueSize; };
+    // The most rounds of one pull of the trigger.
+    int GetQueueSize() const { return m_asked_queue.value_or(GetCurrentFireMode()); }
     virtual bool StopedAfterQueueFired() { return m_bStopedAfterQueueFired; }
     virtual void StopedAfterQueueFired(bool value) { m_bStopedAfterQueueFired = value; }
     virtual float GetFireDispersion(float cartridge_k, bool for_crosshair = false) override;
 
 protected:
-    //максимальный размер очереди, которой можно стрельнуть
-    int m_iQueueSize;
     //количество реально выстреляных патронов
     int m_iShotNum;
     // The line of the first shot of the queue.
     combat::Line m_first_line;
     //флаг того, что мы остановились после того как выстреляли
-    //ровно столько патронов, сколько было задано в m_iQueueSize
+    //ровно столько патронов, сколько было задано в GetQueueSize()
     bool m_bStopedAfterQueueFired;
     //флаг того, что хотя бы один выстрел мы должны сделать
     //(даже если очень быстро нажали на курок и вызвалось FireEnd)
     bool m_bFireSingleShot;
     // Of the modes of the fit.
     int m_iCurFireMode{};
+    ChosenFireMode m_kept_fire_mode{m_iCurFireMode, m_fit};
+    // The queue asked for in place of the one of the mode.
+    std::optional<int> m_asked_queue;
     // The magazine is being filled up with the rounds it already holds.
     bool m_ammo_type_locked{};
 
@@ -150,7 +177,7 @@ public:
     void OnPrevFireMode();
     bool HasFireModes() const { return m_fit.fire_modes.size() > 1; }
 
-    int GetCurrentFireMode() override
+    int GetCurrentFireMode() const override
     {
         //AVO: fixed crash due to original GSC assumption that CWeaponMagazined will always have firemodes specified in configs.
         if (!m_fit.fire_modes.empty())

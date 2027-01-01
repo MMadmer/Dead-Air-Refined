@@ -41,6 +41,7 @@
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/IGame_Level.h"
+#include "creature/smart_cover_data.h"
 
 namespace smart_cover
 {
@@ -122,8 +123,8 @@ float stalker_movement_manager_smart_cover::exit_path_weight(u32 const& source_n
 
 bool stalker_movement_manager_smart_cover::test_pick(Fvector source, Fvector destination) const
 {
-    source.y += 2.f;
-    destination.y += 2.f;
+    source.y += g_smart_cover->checked_above;
+    destination.y += g_smart_cover->checked_above;
     Fvector direction = Fvector(destination).sub(source);
     float const distance = direction.magnitude();
     if (distance > EPS_L)
@@ -210,7 +211,7 @@ stalker_movement_manager_smart_cover::transition_action const* stalker_movement_
                     continue;
 
                 float const y = ai().level_graph().vertex_plane_y(vertex_id, action_position.x, action_position.z);
-                if (!fsimilar(y, action_position.y, 2.f))
+                if (!fsimilar(y, action_position.y, g_smart_cover->enters_on_level))
                     continue;
 
                 if (!test_pick(object().Position(), action_position))

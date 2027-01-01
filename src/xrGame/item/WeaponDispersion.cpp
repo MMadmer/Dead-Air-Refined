@@ -25,17 +25,7 @@ float CWeapon::GetFireDispersion(bool with_cartridge, bool for_crosshair)
 
 float CWeapon::GetBaseDispersion(float cartridge_k)
 {
-    float condition_penalty = 0.f;
-    if (m_condition_type & 0x40)
-        condition_penalty += 0.025f;
-    if (m_condition_type & 0x80)
-        condition_penalty += 0.025f;
-    if (m_condition_type & 0x400)
-        condition_penalty += 0.025f;
-    if (m_condition_type & 0x800)
-        condition_penalty += 0.05f;
-    if (m_condition_type & 0x1000)
-        condition_penalty += 0.1f;
+    const float condition_penalty = g_worn_parts_spread->added_to(0.f, m_condition_type);
 
     return m_stats.dispersion * m_silencing.dispersion * cartridge_k + condition_penalty;
 }

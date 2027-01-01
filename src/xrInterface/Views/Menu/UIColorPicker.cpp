@@ -4,7 +4,9 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Menu/UIColorPicker.h"
 
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_input.h"
+#include "xrUICore/StickStep.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/EditBox/UIEditBox.h"
@@ -17,6 +19,38 @@
 
 namespace
 {
+// configs\engine\interface_colours.ltx
+struct PickerLook
+{
+    float tick_every, tick, tick_margin, runner;
+    Fvector2 step, grey;
+    float pad_step;
+    float rim, rim_lit;
+    float mark, mark_taken, mark_dark, mark_light;
+    u32 mark_dark_alpha;
+    float wrong;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(tick_every, "tick_every", EPS);
+        in(tick, "tick");
+        in(tick_margin, "tick_margin");
+        in(runner, "runner");
+        in(step, "step");
+        in(grey, "grey");
+        in(pad_step, "pad_step");
+        in(rim, "rim");
+        in(rim_lit, "rim_lit");
+        in(mark, "mark");
+        in(mark_taken, "mark_taken");
+        in(mark_dark, "mark_dark");
+        in(mark_light, "mark_light");
+        in(mark_dark_alpha, "mark_dark_alpha", 0, 255);
+        in(wrong, "wrong");
+    }
+};
+const Tuning::Table<PickerLook> g_picker_look{"engine_interface_colours_picker"};
+
 float to_linear(float c) { return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); }
 float to_srgb(float c) { return c <= 0.0031308f ? c * 12.92f : 1.055f * std::pow(c, 1.f / 2.4f) - 0.055f; }
 
@@ -137,7 +171,7 @@ bool CUIColorScale::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 bool CUIColorScale::OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action)
 {
     if (controller_action == WINDOW_KEY_PRESSED && CursorOverWindow() && IsBinded(kUI_MOVE, axis, EKeyContext::UI) &&
-        std::abs(state.x) > 0.5f && std::abs(state.y) < 0.2f)
+        std::abs(state.x) > ui::g_stick_step->along && std::abs(state.y) < ui::g_stick_step->across)
     {
         Move(m_at + (state.x < 0.f ? -step : step));
         return true;
@@ -150,7 +184,7 @@ void CUIColorScale::Draw()
     Frect rect;
     GetAbsoluteRect(rect);
     const float kx = UI().get_current_kx();
-    constexpr float every = 4.25f, wide = 2.15f;
+    const float every = g_picker_look->tick_every, wide = g_picker_look->tick, margin = g_picker_look->tick_margin;
     const int ticks = _max(2, iFloor(rect.width() / (every * kx)));
     const float room = rect.width() / float(ticks);
     for (int i = 0; i < ticks && colour; ++i)
@@ -159,11 +193,11 @@ void CUIColorScale::Draw()
         tick.fill = colour(float(i) / float(ticks - 1));
         tick.grain = 0.f;
         const float from = rect.lt.x + room * float(i);
-        UIShape::Draw(Frect().set(from, rect.lt.y + 3.f, from + wide * kx, rect.rb.y - 3.f), tick);
+        UIShape::Draw(Frect().set(from, rect.lt.y + margin, from + wide * kx, rect.rb.y - margin), tick);
     }
     if (const SUIShapeSkin* skin = UITheme::Skin("slider_runner"))
     {
-        const float half = rect.height() * 0.25f * kx;
+        const float half = rect.height() * g_picker_look->runner * kx;
         const float x = rect.lt.x + half + m_at * (rect.width() - half * 2.f);
         UIShape::Draw(Frect().set(x - half, rect.lt.y, x + half, rect.rb.y),
             skin->looks[m_bCursorOverWindow ? SUIShapeSkin::Highlight : SUIShapeSkin::Normal]);
@@ -273,7 +307,10 @@ bool CUIColorWheel::OnControllerAction(int axis, const ControllerAxisState& stat
     if (!m_taken)
         return false;
     if (controller_action == WINDOW_KEY_PRESSED && IsBinded(kUI_MOVE, axis, EKeyContext::UI))
-        Point({ m_mark.x + state.x * 0.04f, m_mark.y + state.y * 0.04f });
+    {
+        const float step = g_picker_look->pad_step;
+        Point({ m_mark.x + state.x * step, m_mark.y + state.y * step });
+    }
     else if (controller_action == WINDOW_KEY_HOLD && IsBinded(kUI_MOVE_SECONDARY, axis, EKeyContext::UI))
         Point({ m_mark.x + state.x * Device.fTimeDeltaUnscaled, m_mark.y + state.y * Device.fTimeDeltaUnscaled });
     return true;
@@ -291,15 +328,16 @@ void CUIColorWheel::Draw()
 
     SUIShapeStyle rim;
     rim.radius = rect.height() * 0.5f;
-    rim.border = m_taken || m_bCursorOverWindow ? 1.6f : 0.8f;
+    rim.border = m_taken || m_bCursorOverWindow ? g_picker_look->rim_lit : g_picker_look->rim;
     UITheme::Color(m_taken ? "accent" : m_bCursorOverWindow ? "text" : "panel_edge", rim.line);
     UIShape::Draw(rect, rim);
 
     // A light ring in a dark one is seen on any colour.
-    const float half = m_taken ? 6.f : 4.5f, kx = UI().get_current_kx();
+    const float half = m_taken ? g_picker_look->mark_taken : g_picker_look->mark, kx = UI().get_current_kx();
     const Fvector2 at{ (rect.lt.x + rect.rb.x + m_mark.x * rect.width()) * 0.5f, (rect.lt.y + rect.rb.y + m_mark.y * rect.height()) * 0.5f };
     const Frect ring = Frect().set(at.x - half * kx, at.y - half, at.x + half * kx, at.y + half);
-    for (const auto& [line, border] : { std::pair{ color_rgba(0, 0, 0, 200), 2.4f }, std::pair{ color_rgba(255, 255, 255, 255), 1.2f } })
+    for (const auto& [line, border] : { std::pair{ color_rgba(0, 0, 0, g_picker_look->mark_dark_alpha), g_picker_look->mark_dark },
+             std::pair{ color_rgba(255, 255, 255, 255), g_picker_look->mark_light } })
     {
         SUIShapeStyle mark;
         mark.radius = half;
@@ -340,7 +378,7 @@ void CUIColorPicker::InitPicker(CUIXml& xml, pcstr path)
         scale->SetAutoDelete(true);
         AttachChild(scale);
         CUIXmlInit::InitWindow(xml, strconcat(node, row, ":track"), 0, scale);
-        scale->step = 1.f / color_rows[i].most * (i < RowR ? 1.f : 3.f);
+        scale->step = 1.f / color_rows[i].most * (i < RowR ? g_picker_look->step.x : g_picker_look->step.y);
         scale->colour = [this, i](float along) { return With(i, along); };
         scale->moved = [this, i](float along)
         {
@@ -364,7 +402,7 @@ u32 CUIColorPicker::With(u8 row, float at) const
     switch (row)
     {
     // the hue of a grey is seen too
-    case RowH: return hsv_of(_min(at, 0.9999f), _max(m_s, 0.55f), _max(m_v, 0.6f));
+    case RowH: return hsv_of(_min(at, 0.9999f), _max(m_s, g_picker_look->grey.x), _max(m_v, g_picker_look->grey.y));
     case RowS: return hsv_of(m_h, at, m_v);
     case RowV: return hsv_of(m_h, m_s, at);
     case RowR: return rgb_of(at, color_get_G(color) / 255.f, color_get_B(color) / 255.f);
@@ -549,7 +587,7 @@ void CUIColorPicker::Draw()
         return;
     SUIShapeStyle outline;
     UITheme::Color("bad", outline.line);
-    outline.border = 1.4f;
+    outline.border = g_picker_look->wrong;
     Frect rect;
     m_wrong->GetAbsoluteRect(rect);
     UIShape::Draw(rect, outline);

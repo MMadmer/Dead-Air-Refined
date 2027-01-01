@@ -47,6 +47,7 @@
 #include "xrEngine/xr_object_list.h"
 #include "base/inventory_space.h"
 #include "creature/ai/stalker/ai_stalker_impl.h"
+#include "xrCore/Tuning.h"
 
 namespace DaAi::Search
 {
@@ -54,52 +55,65 @@ namespace
 {
 // Plan builds under way at once, at most (the slots of [ai_search] plan_builders).
 constexpr u32 plan_builders_max = 4;
+constexpr pcstr config_section = "ai_search";
 
-// [ai_search] of dead_air_x64_ai.ltx, read at the first use on a level.
+struct SearchPlaces
+{
+    float ground_from, same_spot;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(ground_from, "ground_from");
+        in(same_spot, "same_spot");
+    }
+};
+const Tuning::Table<SearchPlaces> g_search_places{"engine_npc_search"};
+
+// [ai_search] of dead_air_x64_ai.ltx, read at the first use on a level; where it is silent, [engine_npc_search] holds.
 struct Config
 {
-    float spot_radius{30.f};
-    float spot_radius_max{60.f};
-    float widen_mult{1.6f};
-    u32 widen_max{2};
-    u32 spots_max{10};
-    float spot_min_gap{6.f};
-    float spot_max_dy{3.f};
-    float hidden_max{.5f};
-    u32 ring_samples{12};
-    float escape_weight{1.f};
-    float distance_weight{.5f};
-    float travel_weight{.5f};
-    float escape_speed_min{.5f};
-    float clear_reach{2.5f};
-    float clear_view{25.f};
-    float clear_height{.9f};
-    u32 clear_rays{2};
-    float replan_dist{10.f};
-    u32 assign_timeout_ms{25000};
-    u32 assign_tries{2};
-    u32 assign_wait_ms{5000};
-    u32 task_max_ms{40000};
-    float pair_max_gap{30.f};
-    float overwatch_dist{8.f};
-    u32 overwatch_max_ms{30000};
-    u32 takeover_ms{4000};
-    u32 unselected_drop_ms{20000};
-    float sworn_mult{1.3f};
-    u32 bark_pause_lo_ms{8000};
-    u32 bark_pause_hi_ms{15000};
-    float sneak_dist{8.f};
-    float investigate_same_m{10.f};
-    float investigate_reach_m{100.f};
-    u32 investigate_told_ms{30000};
-    u32 investigate_max_ms{45000};
-    u32 torch_check_ms{1000};
-    u32 plan_builds_per_frame{1};
-    float plan_tile_m{15.f};
-    u32 plan_pops_per_step{256};
-    float plan_step_budget_us{120.f};
-    u32 plan_builders{4};
-    u32 plan_build_stale_ms{2000};
+    float spot_radius{};
+    float spot_radius_max{};
+    float widen_mult{};
+    u32 widen_max{};
+    u32 spots_max{};
+    float spot_min_gap{};
+    float spot_max_dy{};
+    float hidden_max{};
+    u32 ring_samples{};
+    float escape_weight{};
+    float distance_weight{};
+    float travel_weight{};
+    float escape_speed_min{};
+    float clear_reach{};
+    float clear_view{};
+    float clear_height{};
+    u32 clear_rays{};
+    float replan_dist{};
+    u32 assign_timeout_ms{};
+    u32 assign_tries{};
+    u32 assign_wait_ms{};
+    u32 task_max_ms{};
+    float pair_max_gap{};
+    float overwatch_dist{};
+    u32 overwatch_max_ms{};
+    u32 takeover_ms{};
+    u32 unselected_drop_ms{};
+    float sworn_mult{};
+    u32 bark_pause_lo_ms{};
+    u32 bark_pause_hi_ms{};
+    float sneak_dist{};
+    float investigate_same_m{};
+    float investigate_reach_m{};
+    u32 investigate_told_ms{};
+    u32 investigate_max_ms{};
+    u32 torch_check_ms{};
+    u32 plan_builds_per_frame{};
+    float plan_tile_m{};
+    u32 plan_pops_per_step{};
+    float plan_step_budget_us{};
+    u32 plan_builders{};
+    u32 plan_build_stale_ms{};
     xr_vector<std::pair<shared_str, shared_str>> sworn; // symmetric community pairs
     bool loaded{};
 };
@@ -137,50 +151,100 @@ shared_str alias(pcstr community)
     return READ_IF_EXISTS(pSettings, r_string, "ai_community_alias", community, community);
 }
 
+// The keys of [ai_search] that hold an amount of their own.
+template <typename F>
+void each_key(Config& c, F&& f)
+{
+    f("spot_radius", c.spot_radius);
+    f("spot_radius_max", c.spot_radius_max);
+    f("widen_mult", c.widen_mult);
+    f("widen_max", c.widen_max);
+    f("spots_max", c.spots_max);
+    f("spot_min_gap", c.spot_min_gap);
+    f("spot_max_dy", c.spot_max_dy);
+    f("hidden_max", c.hidden_max);
+    f("ring_samples", c.ring_samples);
+    f("escape_weight", c.escape_weight);
+    f("distance_weight", c.distance_weight);
+    f("travel_weight", c.travel_weight);
+    f("escape_speed_min", c.escape_speed_min);
+    f("clear_reach", c.clear_reach);
+    f("clear_view", c.clear_view);
+    f("clear_height", c.clear_height);
+    f("clear_rays", c.clear_rays);
+    f("replan_dist", c.replan_dist);
+    f("assign_tries", c.assign_tries);
+    f("pair_max_gap", c.pair_max_gap);
+    f("overwatch_dist", c.overwatch_dist);
+    f("sworn_mult", c.sworn_mult);
+    f("sneak_dist", c.sneak_dist);
+    f("investigate_same_m", c.investigate_same_m);
+    f("investigate_reach_m", c.investigate_reach_m);
+    f("plan_builds_per_frame", c.plan_builds_per_frame);
+    f("plan_tile_m", c.plan_tile_m);
+    f("plan_pops_per_step", c.plan_pops_per_step);
+    f("plan_step_budget_us", c.plan_step_budget_us);
+    f("plan_builders", c.plan_builders);
+}
+
+// The same of times: seconds in the file, milliseconds here.
+template <typename F>
+void each_time(Config& c, F&& f)
+{
+    f("assign_timeout_s", c.assign_timeout_ms);
+    f("assign_wait_s", c.assign_wait_ms);
+    f("task_max_s", c.task_max_ms);
+    f("overwatch_max_s", c.overwatch_max_ms);
+    f("takeover_s", c.takeover_ms);
+    f("unselected_drop_s", c.unselected_drop_ms);
+    f("investigate_told_s", c.investigate_told_ms);
+    f("investigate_max_s", c.investigate_max_ms);
+    f("torch_check_s", c.torch_check_ms);
+    f("plan_build_stale_s", c.plan_build_stale_ms);
+}
+
+struct Defaults : Config
+{
+    void Read(const Tuning::Section& in)
+    {
+        each_key(*this, [&](pcstr key, auto& value) { in(value, key); });
+        each_time(*this, [&](pcstr key, u32& value) {
+            float seconds{};
+            in(seconds, key);
+            value = to_ms(seconds);
+        });
+        Fvector2 pause{};
+        in(pause, "bark_pause_s");
+        bark_pause_lo_ms = to_ms(pause.x);
+        bark_pause_hi_ms = to_ms(pause.y);
+    }
+};
+const Tuning::Table<Defaults> g_defaults{"engine_npc_search"};
+
+void read(pcstr key, float& value) { value = READ_IF_EXISTS(pSettings, r_float, config_section, key, value); }
+void read(pcstr key, u32& value) { value = READ_IF_EXISTS(pSettings, r_u32, config_section, key, value); }
+
 void load_config()
 {
-    constexpr pcstr section = "ai_search";
-    Config cfg;
-    const auto read = [](pcstr key, float value) {
-        return READ_IF_EXISTS(pSettings, r_float, section, key, value);
-    };
-    const auto read_u32 = [](pcstr key, u32 value) {
-        return READ_IF_EXISTS(pSettings, r_u32, section, key, value);
-    };
-    const auto read_ms = [](pcstr key, u32 value) {
-        return to_ms(READ_IF_EXISTS(pSettings, r_float, section, key, float(value) / 1000.f));
-    };
-
-    cfg.spot_radius = _max(1.f, read("spot_radius", cfg.spot_radius));
-    cfg.spot_radius_max = _max(cfg.spot_radius, read("spot_radius_max", cfg.spot_radius_max));
-    cfg.widen_mult = _max(1.f, read("widen_mult", cfg.widen_mult));
-    cfg.widen_max = read_u32("widen_max", cfg.widen_max);
+    Config cfg = *g_defaults;
+    each_key(cfg, [](pcstr key, auto& value) { read(key, value); });
+    each_time(cfg, [](pcstr key, u32& value) {
+        value = to_ms(READ_IF_EXISTS(pSettings, r_float, config_section, key, float(value) / 1000.f));
+    });
+    cfg.spot_radius = _max(1.f, cfg.spot_radius);
+    cfg.spot_radius_max = _max(cfg.spot_radius, cfg.spot_radius_max);
+    cfg.widen_mult = _max(1.f, cfg.widen_mult);
     // a spot index travels in 8 bits of a message
-    cfg.spots_max = std::clamp(read_u32("spots_max", cfg.spots_max), 1u, 64u);
-    cfg.spot_min_gap = _max(0.f, read("spot_min_gap", cfg.spot_min_gap));
-    cfg.spot_max_dy = read("spot_max_dy", cfg.spot_max_dy);
-    cfg.hidden_max = read("hidden_max", cfg.hidden_max);
-    cfg.ring_samples = _min(read_u32("ring_samples", cfg.ring_samples), 64u);
-    cfg.escape_weight = read("escape_weight", cfg.escape_weight);
-    cfg.distance_weight = read("distance_weight", cfg.distance_weight);
-    cfg.travel_weight = read("travel_weight", cfg.travel_weight);
-    cfg.escape_speed_min = read("escape_speed_min", cfg.escape_speed_min);
-    cfg.clear_reach = read("clear_reach", cfg.clear_reach);
-    cfg.clear_view = read("clear_view", cfg.clear_view);
-    cfg.clear_height = read("clear_height", cfg.clear_height);
-    cfg.clear_rays = read_u32("clear_rays", cfg.clear_rays);
-    cfg.replan_dist = read("replan_dist", cfg.replan_dist);
-    cfg.assign_timeout_ms = read_ms("assign_timeout_s", cfg.assign_timeout_ms);
-    cfg.assign_tries = _max(1u, read_u32("assign_tries", cfg.assign_tries));
-    cfg.assign_wait_ms = read_ms("assign_wait_s", cfg.assign_wait_ms);
-    cfg.task_max_ms = read_ms("task_max_s", cfg.task_max_ms);
-    cfg.pair_max_gap = read("pair_max_gap", cfg.pair_max_gap);
-    cfg.overwatch_dist = read("overwatch_dist", cfg.overwatch_dist);
-    cfg.overwatch_max_ms = read_ms("overwatch_max_s", cfg.overwatch_max_ms);
-    cfg.takeover_ms = read_ms("takeover_s", cfg.takeover_ms);
-    cfg.unselected_drop_ms = read_ms("unselected_drop_s", cfg.unselected_drop_ms);
-    cfg.sworn_mult = read("sworn_mult", cfg.sworn_mult);
-    if (pcstr pause = READ_IF_EXISTS(pSettings, r_string, section, "bark_pause_s", nullptr); pause && pause[0])
+    cfg.spots_max = std::clamp(cfg.spots_max, 1u, 64u);
+    cfg.spot_min_gap = _max(0.f, cfg.spot_min_gap);
+    cfg.ring_samples = _min(cfg.ring_samples, 64u);
+    cfg.assign_tries = _max(1u, cfg.assign_tries);
+    cfg.plan_builds_per_frame = _max(1u, cfg.plan_builds_per_frame);
+    cfg.plan_tile_m = _max(1.f, cfg.plan_tile_m);
+    cfg.plan_pops_per_step = _max(1u, cfg.plan_pops_per_step);
+    cfg.plan_step_budget_us = _max(1.f, cfg.plan_step_budget_us);
+    cfg.plan_builders = std::clamp(cfg.plan_builders, 1u, plan_builders_max);
+    if (pcstr pause = READ_IF_EXISTS(pSettings, r_string, config_section, "bark_pause_s", nullptr); pause && pause[0])
     {
         string64 item;
         const float lo = float(atof(_GetItem(pause, 0, item)));
@@ -188,18 +252,6 @@ void load_config()
         cfg.bark_pause_lo_ms = to_ms(_min(lo, hi));
         cfg.bark_pause_hi_ms = to_ms(_max(lo, hi));
     }
-    cfg.sneak_dist = read("sneak_dist", cfg.sneak_dist);
-    cfg.investigate_same_m = read("investigate_same_m", cfg.investigate_same_m);
-    cfg.investigate_reach_m = read("investigate_reach_m", cfg.investigate_reach_m);
-    cfg.investigate_told_ms = read_ms("investigate_told_s", cfg.investigate_told_ms);
-    cfg.investigate_max_ms = read_ms("investigate_max_s", cfg.investigate_max_ms);
-    cfg.torch_check_ms = read_ms("torch_check_s", cfg.torch_check_ms);
-    cfg.plan_builds_per_frame = _max(1u, read_u32("plan_builds_per_frame", cfg.plan_builds_per_frame));
-    cfg.plan_tile_m = _max(1.f, read("plan_tile_m", cfg.plan_tile_m));
-    cfg.plan_pops_per_step = _max(1u, read_u32("plan_pops_per_step", cfg.plan_pops_per_step));
-    cfg.plan_step_budget_us = _max(1.f, read("plan_step_budget_us", cfg.plan_step_budget_us));
-    cfg.plan_builders = std::clamp(read_u32("plan_builders", cfg.plan_builders), 1u, plan_builders_max);
-    cfg.plan_build_stale_ms = read_ms("plan_build_stale_s", cfg.plan_build_stale_ms);
 
     constexpr pcstr sworn = "ai_sworn_enemies";
     if (pSettings->section_exist(sworn))
@@ -387,7 +439,7 @@ bool torch_lit(const CAI_Stalker& npc, u32& t_check)
     const auto& items = npc.inventory().m_all;
     return std::any_of(items.begin(), items.end(), [](PIItem item) {
         const CTorch* torch = smart_cast<CTorch*>(item);
-        return torch && torch->torch_active();
+        return torch && torch->Shines();
     });
 }
 
@@ -485,8 +537,8 @@ void plan_heap(PlanBuild& build)
             {
                 // the outer ring is rotated by half a step so the two rings do not line up
                 const float angle = PI_MUL_2 * (float(index) + .5f * float(ring)) / float(cfg.ring_samples);
-                const Fvector sample = Fvector().set(build.lkp.x + radii[ring] * _cos(angle), build.lkp.y + 1.f,
-                    build.lkp.z + radii[ring] * _sin(angle));
+                const Fvector sample = Fvector().set(build.lkp.x + radii[ring] * _cos(angle),
+                    build.lkp.y + g_search_places->ground_from, build.lkp.z + radii[ring] * _sin(angle));
                 if (const u32 vertex = vertex_at(sample); vertex != u32(-1))
                     plan_consider(build, level.vertex_position(vertex), vertex);
             }
@@ -683,7 +735,7 @@ void place_post(const CAI_Stalker& npc, SearchTask& task)
                         .div(distance)
                         .mul(cfg.overwatch_dist)
                         .add(task.pos);
-    point.y = _max(task.pos.y, from.y) + 1.f;
+    point.y = _max(task.pos.y, from.y) + g_search_places->ground_from;
     const u32 vertex = vertex_at(point);
     if (vertex == u32(-1) || !npc.movement().accessible(vertex))
         return;
@@ -1253,7 +1305,7 @@ Investigation* follow(CAI_Stalker& npc, SearchState& state)
             inv.torch_counted = previous.torch_counted;
         }
     }
-    if (inv.vertex == u32(-1) || inv.spot.distance_to_sqr(position) > .25f)
+    if (inv.vertex == u32(-1) || inv.spot.distance_to_sqr(position) > g_search_places->same_spot)
     {
         inv.spot = position;
         inv.vertex = nearest_vertex(position, npc.Position());

@@ -6,6 +6,7 @@
 #include "env/GroundPrints.h"
 
 #include "xrCore/Text/Scan.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/xr_ini.h"
 
 #include <algorithm>
@@ -18,37 +19,49 @@ namespace env::ground
 namespace
 {
 constexpr pcstr section = "ground_prints";
-constexpr size_t prints_max = 2048;
 
-// A man of 80 kg on a sole of 29 by 10 cm: the pressure the table is given for, kg/m2.
-constexpr float mans_pressure = 2750.f;
-// Ground carries more the more it is packed: the depth grows slower than the pressure.
-constexpr float packing = 0.6f;
-constexpr float press_least = 0.15f, press_most = 2.f;
-// Wet ground stands in steep walls.
-constexpr float wet_wall = 0.3f;
-constexpr float deepest = 0.5f;
-
-struct Default
+std::optional<Softness> softness_of(pcstr words, float slump, float deepest)
 {
-    pcstr material;
-    Softness softness;
+    Softness softness{0.f, 0.f, slump};
+    if (!xr_stricmp(words, "none"))
+        return softness;
+    if (scan(words, softness.dry, " ,", softness.soaked, " ,", softness.slump) < 2)
+        return {};
+    softness.dry = clampr(softness.dry, 0.f, deepest);
+    softness.soaked = clampr(softness.soaked, 0.f, deepest);
+    softness.slump = clampr(softness.slump, 0.f, 1.f);
+    return softness;
+}
+
+struct GivingGround
+{
+    size_t most;
+    float mans_pressure, packs, slump, slump_wet, deepest, frozen_at;
+    Fvector2 press;
+    xr_vector<std::pair<xr_string, Softness>> soils;
+    void Read(const Tuning::Section& in)
+    {
+        u32 prints{};
+        in(prints, "most", 1u, 1000000u);
+        most = prints;
+        in(mans_pressure, "mans_pressure", 1.f);
+        in(packs, "packs", 0.01f);
+        in(press, "press", 0.f, 100.f);
+        in(slump, "slump", 0.f, 1.f);
+        in(slump_wet, "slump_wet", 0.f, 1.f);
+        in(deepest, "deepest", 0.f);
+        in(frozen_at, "frozen_at", -100.f, -0.001f);
+        const Tuning::Section materials = in.beside("engine_ground_prints_soils");
+        materials.each([&](const pcstr material, const pcstr words)
+        {
+            if (const std::optional<Softness> softness = softness_of(words, slump, deepest))
+                return void(soils.emplace_back(material, *softness));
+            std::array<float, 2> depths{}; // names the line
+            materials(depths, material);
+        });
+    }
 };
-// Dry earth takes next to nothing, dry sand a soft dent, grass holds its soil together. (Mud, swamp, clay and silt are in
-// no stock level: names for the levels of mods.)
-constexpr Default defaults[]{
-    {"default", {0.0015f, 0.035f}},
-    {"dirt", {0.0015f, 0.04f}},
-    {"earth", {0.0015f, 0.035f}},
-    {"earth_death", {0.0015f, 0.035f}},
-    {"earth_slide", {0.0015f, 0.035f}},
-    {"grass", {0.f, 0.02f, 0.5f}},
-    {"sand", {0.018f, 0.014f, 0.8f}},
-    {"clay", {0.004f, 0.045f}},
-    {"silt", {0.01f, 0.05f}},
-    {"mud", {0.02f, 0.06f}},
-    {"swamp", {0.035f, 0.06f}},
-};
+const Tuning::Table<GivingGround> g_giving_ground{"engine_ground_prints"};
 
 std::string_view leaf_of(pcstr material)
 {
@@ -66,23 +79,17 @@ std::mutex lock;
 xr_vector<Print> told, published;
 } // namespace
 
+float usual_slump() { return g_giving_ground->slump; }
+
 std::optional<Softness> Softness::read(pcstr words)
 {
-    if (!xr_stricmp(words, "none"))
-        return Softness{};
-    Softness softness;
-    if (scan(words, softness.dry, " ,", softness.soaked, " ,", softness.slump) < 2)
-        return {};
-    softness.dry = clampr(softness.dry, 0.f, deepest);
-    softness.soaked = clampr(softness.soaked, 0.f, deepest);
-    softness.slump = clampr(softness.slump, 0.f, 1.f);
-    return softness;
+    return softness_of(words, usual_slump(), g_giving_ground->deepest);
 }
 
 Softnesses::Softnesses()
 {
-    for (const auto& [material, softness] : defaults)
-        m_rows.push_back({material, softness});
+    for (const auto& [material, softness] : g_giving_ground->soils)
+        m_rows.push_back({material.c_str(), softness});
 }
 
 void Softnesses::set(pcstr material, const Softness& softness)
@@ -119,21 +126,26 @@ Softness Softnesses::of(pcstr material) const
 
 float press_of(float mass, float area)
 {
+    const GivingGround& law = *g_giving_ground;
     if (mass <= 0.f || area <= 0.f)
-        return press_least;
-    return clampr(std::pow(mass / (area * mans_pressure), packing), press_least, press_most);
+        return law.press.x;
+    return clampr(std::pow(mass / (area * law.mans_pressure), law.packs), law.press.x, law.press.y);
 }
 
-float thawed(float celsius) { return clampr((celsius + 3.f) / 3.f, 0.f, 1.f); }
+float thawed(float celsius)
+{
+    const float frozen_at = g_giving_ground->frozen_at;
+    return clampr((celsius - frozen_at) / -frozen_at, 0.f, 1.f);
+}
 
 float Print::depth(float soak, float thaw) const { return (dry + (soaked - dry) * clampr(soak, 0.f, 1.f)) * thaw; }
 
-float Print::wall(float soak) const { return slump + (wet_wall - slump) * clampr(soak, 0.f, 1.f); }
+float Print::wall(float soak) const { return slump + (g_giving_ground->slump_wet - slump) * clampr(soak, 0.f, 1.f); }
 
 bool add(const Print& print)
 {
     std::lock_guard held(lock);
-    if (told.size() >= prints_max)
+    if (told.size() >= g_giving_ground->most)
         return false;
     told.push_back(print);
     return true;

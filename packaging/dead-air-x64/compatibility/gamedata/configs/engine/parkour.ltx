@@ -1,0 +1,91 @@
+; The parkour beside what [parkour] and its motions say: what stands in for their keys, what a man dares, what is heard.
+
+; What [parkour] does not say.
+[engine_parkour_usual]
+run_from = 3.5                ; m/s
+walk_from = 0.5               ; m/s
+holds_on_from = 0.45          ; metres over his feet: the lowest edge he takes hold of in the air
+down_most = 2.5               ; metres under his feet the ground behind an obstacle may be
+slide_friction = 3.1          ; m/s lost in a second
+slide_ends = 2                ; m/s
+slide_longest = 2.6           ; seconds
+look = 30, 60                 ; degrees he may look aside, and up and down, in a motion
+
+[engine_parkour]
+near_enough = 1.15            ; of the distance a motion is written for
+steps_up = 0.35               ; metres one who does not run goes to an obstacle before he begins
+pace = 0.8, 1.25              ; of the pace of a motion: the slowest, the fastest
+shallowest_top = 0.3          ; metres: he stays on nothing thinner
+eyes = 1.656, 1.38, 1.1       ; metres over the feet: of one who stands, crouches, crouches low
+breath_left = 0.02            ; of the stamina: nobody spends the last of it
+looks_every = 0.08            ; seconds between two looks for a step he takes without the key
+looks_for_edge_every = 0.05   ; seconds between two looks for an edge in the air
+looks_at_way_every = 0.1      ; seconds between two looks at the way of a motion
+falls_too_fast = 6            ; m/s: nobody takes hold of an edge at such a speed
+bears_still = 0.1             ; m/s: from what goes faster he begins nothing
+begins_in = 0.14              ; seconds until the pose is that of the motion alone
+leaves_in = 0.2               ; and until there is nothing of it
+momentum = 0.75               ; of the speed of a sprint that is left behind an obstacle
+falls_on_at = 2.5             ; m/s down, where the ground is deeper than the motion goes
+
+[engine_parkour_slide]
+steady_after = 0.2            ; seconds it gathers its speed
+fastest = 9                   ; m/s
+cloth = 0.6                   ; the volume of the cloth as it begins
+
+; What he sees in a motion.
+[engine_parkour_view]
+settles_in = 0.18             ; seconds the eye comes from where it was to where the motion has it
+back_in = 0.1                 ; seconds for half of the way, when he looks farther aside than the motion lets him
+ahead_in = 0.18               ; seconds for half of the way his look up or down comes to the way he goes
+kill_frees_look = 0.3, 0.9    ; seconds of a kill: his eyes are on the man until the first, and free from the second
+steepest = 80                 ; degrees up and down
+neck_behind = 0.28            ; metres: where his own neck is kept, so that it does not come before his eye
+neck_aside = 0.12             ; metres to either side
+
+; What an obstacle is, and what of it he takes.
+[engine_parkour_search]
+half_width = 0.17             ; metres: a little less than that of the body, which stands close to walls
+heights = 1.8, 1.5, 1.2       ; metres of one who stands, crouches, crouches low
+opening = 0.9                 ; metres: the lowest he gets through
+opens_by = 0.35               ; metres: over an edge the way is free so much farther than under it
+head = 1.55                   ; metres over the ground: from here up there must be room as he rises
+level_top = 0.75              ; the normal of a top, of 1: some forty degrees
+steep_front = 0.85            ; of its height a front may lie back, no more
+across_most = 0.87            ; radians from the look to the face of it
+aslant = 35                   ; degrees from straight on he may go over it
+same_top = 0.2                ; metres: the top goes on while it is no lower
+walks_up = 0.35               ; metres the ground may rise from one place behind it to the next
+deepest = 1.2                 ; metres of its top are looked at
+pale = 0.2                    ; metres: an edge as thin as that is held on to though its top is steep,
+pale_falls = 0.03             ; when what is behind it is no higher than so, metres
+stands_on = 0.24              ; metres of depth a top has at least for him to stand on it
+stands_in = 0.35              ; metres from its edge at most, and no farther than its middle,
+foot = 0.12                   ; metres of half of his stand there,
+foot_steepest = 0.8           ; and how steep it may be between its ends: rise over run
+
+; How a motion is fitted to an obstacle.
+[engine_parkour_fit]
+ankle = 0.1                   ; metres over the sole
+on_ground = 0.03              ; metres over it a foot still stands
+goes_along = 0.1              ; seconds after it left the ground a foot goes with the body
+lands_behind = 0.3            ; metres behind the far edge the nearest a foot comes down
+hand_holds = 0.06, 0.35       ; metres off the top: a hand keeps to it until the first, and goes with the body from the second
+under_ceiling = 0.16          ; metres the eye stays under what is over the obstacle
+stays_low = 0.55              ; of the time: from here on the way he gets up is shortened
+left_out = 0.12               ; of the time at most, at the beginning
+shortest = 0.9                ; of the time of the motion at least, over what is lower
+farther = 0.5                 ; of its time more when he comes from twice as far
+from_far_edge = 0.1           ; metres: no nearer to the end of the top he stays on it
+down_from_top = 2.7           ; metres under the top the motion takes him down; the rest is a fall
+down_from_feet = 0.4          ; metres under where he stood it takes him in any case
+
+; The sounds: one of the list each time.
+[engine_parkour_sounds]
+palm = dead_air_x64\parkour\palm_1, dead_air_x64\parkour\palm_2, dead_air_x64\parkour\palm_3, dead_air_x64\parkour\palm_4 ; a hand on the obstacle
+cloth = dead_air_x64\parkour\cloth_1, dead_air_x64\parkour\cloth_2, dead_air_x64\parkour\cloth_3, dead_air_x64\parkour\cloth_4 ; his clothes
+effort_soft = dead_air_x64\parkour\effort_soft_1, dead_air_x64\parkour\effort_soft_2, dead_air_x64\parkour\effort_soft_3, dead_air_x64\parkour\effort_soft_4 ; his voice, in an easy motion
+effort_medium = dead_air_x64\parkour\effort_medium_1, dead_air_x64\parkour\effort_medium_2, dead_air_x64\parkour\effort_medium_3, dead_air_x64\parkour\effort_medium_4, dead_air_x64\parkour\effort_medium_5 ; in a harder one
+effort_hard = dead_air_x64\parkour\effort_hard_1, dead_air_x64\parkour\effort_hard_2, dead_air_x64\parkour\effort_hard_3 ; in the hardest
+breath = dead_air_x64\parkour\breath_1, dead_air_x64\parkour\breath_2 ; his breath behind it
+slide = dead_air_x64\parkour\slide_1, dead_air_x64\parkour\slide_2, dead_air_x64\parkour\slide_3 ; a slide, from its beginning

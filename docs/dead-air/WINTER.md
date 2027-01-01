@@ -45,7 +45,7 @@ is open with its slope taking the snow off):
   winter wind (`wind_from`, Tabler shape: full to `lee_flat` x height, gone at `lee_end` x), the windward toe,
   hollows, yards near buildings and fences.
 
-Accumulation `A = SlopeF * DriftF(lee) * DepressionF * (1 - canopy_shield T)`, melt
+Accumulation A = the slope's share x the drift's (by the lee) x the low ground's x (1 - `canopy_shield` T), melt
 `M = 1 + a dot(N, noon sun) + b tree_well - c lee - d road` (clamped to `floor`..2; `tree_well` a smooth bump of T over its band, the lee fading out under crowns from `canopy_lee` to a wood, so neither draws a hard outline), a two-octave value
 noise. Depth of a class at a texel, the formula the renderer evaluates as well:
 
@@ -272,9 +272,10 @@ the last 512 places of the list, which the creatures updating after the actor ne
 What did not fit is laid by the next scan, half a second later.
 
 A body its drive says is in the air presses nothing, nor do the copies of a psy dog and poltergeists (their row `snow`
-is `none`). Radii, belly heights, reach and pack per creature class are built in from the deformer audit and can be
-set per class id in `[snow_deformers]` (reach and pack are optional; a line without them keeps the class's built-in
-ones). A monster section may say its own with the row `snow` of its creature (MODDING.md, "What a mutant is made of"):
+is `none`). Radii, belly heights, reach and pack per creature class stand in `[engine_snow_creatures]` of
+`configs\engine\snow_prints.ltx`, from the deformer audit, and can be set per class id in `[snow_deformers]` (reach and pack
+are optional; a line without them keeps those of the class). A monster section may say its own with the row `snow` of its
+creature (MODDING.md, "What a mutant is made of"):
 
 ```ini
 [snow_deformers]          ; <class id> = foot radius, body radius, belly height [, reach [, pack]] (m, kg/m3) | none

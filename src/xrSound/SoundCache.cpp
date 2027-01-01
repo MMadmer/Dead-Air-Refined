@@ -7,12 +7,26 @@
 #include "SoundFile.h"
 #include "SoundRender_Source.h"
 
+#include "xrCore/Tuning.h"
+
 #include <array>
 #include <emmintrin.h>
 
 namespace
 {
-constexpr float SEAM = .01f; // of the full scale: a smaller step where a loop begins again is not heard
+// configs\engine\sound_recordings.ltx
+struct SoundSamplesData
+{
+    float longest, longest_shared, loop_step;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(longest, "longest");
+        in(longest_shared, "longest_shared");
+        in(loop_step, "loop_step");
+    }
+};
+const Tuning::Table<SoundSamplesData> g_sound_samples{"engine_sound_samples"};
 
 // Sixteen bits hide their steps behind a noise of one step (a triangular dither): half the memory of floats, and what
 // is left of the error is a hiss at -93 dB instead of a rasp on every tail. Any noise will do: a sample comes out within
@@ -69,14 +83,16 @@ void measure(std::span<const float> samples, const SoundHeader& header, SoundSam
 }
 } // namespace
 
+float SoundCache::longest() { return g_sound_samples->longest; }
+
 bool SoundCache::takes(const CSoundRender_Source& source, bool looped, bool shared)
 {
-    if (shared && source.length_sec() <= LONGEST_SHARED)
+    if (shared && source.length_sec() <= g_sound_samples->longest_shared)
         return true;
-    if (source.length_sec() > LONGEST)
+    if (source.length_sec() > longest())
         return false;
     const SoundFindings* found = source.findings();
-    return !looped || (found && found->ends <= SEAM);
+    return !looped || (found && found->ends <= g_sound_samples->loop_step);
 }
 
 void SoundCache::acquire(CSoundRender_Source& source)

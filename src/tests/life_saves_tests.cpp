@@ -212,6 +212,7 @@ State full()
     s.campaigns[0] = {.attacker = 0, .defender = last, .stage = life::WarStage::March, .tries = 2, .stake = 2,
         .base = 0, .began = s.now, .next = s.now + day, .sent = 3, .alive = 9};
     s.truces.push_back({first, second, s.now + day});
+    s.relations.back().untold = -3;
     life::Fight& fight = s.fights.emplace_back();
     fight.key = s.next_fight++;
     fight.sides[0][0] = ours;

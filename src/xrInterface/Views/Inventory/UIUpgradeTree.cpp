@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Inventory/UIUpgradeTree.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/Static/UIShape.h"
@@ -13,6 +14,21 @@
 #include <limits>
 #include <numeric>
 #include <ranges>
+
+namespace
+{
+struct BenchTreeLook
+{
+    float least, groups_apart, lane;
+    void Read(const Tuning::Section& in)
+    {
+        in(least, "least", 0.01f, 1.f);
+        in(groups_apart, "groups_apart");
+        in(lane, "lane");
+    }
+};
+const Tuning::Table<BenchTreeLook> g_bench_tree_look{"engine_bench_tree"};
+} // namespace
 
 void CUIUpgradeTree::Init(CUIXml& xml, pcstr path)
 {
@@ -169,7 +185,7 @@ float CUIUpgradeTree::Pack(float gap)
     {
         // Of one group closer than of two.
         const auto between = [&](size_t above, size_t below)
-        { return m_nodes[above]->upgrade().group == m_nodes[below]->upgrade().group ? m_pair : m_pair * 2.f; };
+        { return m_nodes[above]->upgrade().group == m_nodes[below]->upgrade().group ? m_pair : m_pair * g_bench_tree_look->groups_apart; };
         xr_vector<float> heights(m_columns, 0.f);
         for (size_t n = 0; n < branch.nodes.size(); ++n)
         {
@@ -197,7 +213,7 @@ float CUIUpgradeTree::Arrange(float height, float least, float most, float under
     const float width = GetWidth() / UICore::get_current_kx();
     const float full = m_looks.size.x / UICore::get_current_kx();
     const float columns = float(_max(m_columns, size_t(1)));
-    m_scale = clampr((width - m_side * 2.f - m_room * (columns - 1.f)) / (columns * full), .4f, 1.f);
+    m_scale = clampr((width - m_side * 2.f - m_room * (columns - 1.f)) / (columns * full), g_bench_tree_look->least, 1.f);
     m_width = full * m_scale;
     m_height = m_looks.size.y * m_scale;
 
@@ -274,7 +290,7 @@ void CUIUpgradeTree::Route()
             });
             if (!taken)
                 break;
-            const float aside = m_link_width * 1.5f * float((lane + 1) / 2) * (lane & 1 ? -1.f : 1.f);
+            const float aside = m_link_width * g_bench_tree_look->lane * float((lane + 1) / 2) * (lane & 1 ? -1.f : 1.f);
             bus.x = clampr(middle + aside, left + half, right - half);
         }
 

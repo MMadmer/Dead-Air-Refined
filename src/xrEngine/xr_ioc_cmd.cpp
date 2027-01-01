@@ -509,32 +509,31 @@ public:
 // Rain look. The old sizes were hardcoded 2007 numbers for 800x600: a drop FIVE METRES
 // long and thirty centimetres wide - streaks across the screen, not drops. Proper length
 // follows exposure: a drop covers 0.7-1.3 m in a 60 fps frame at 40-80 m/s.
-// (Read by the renderer's sheet, da_rain_sheet.cpp.)
-float ps_r__rain_len = 2.0f;
-float ps_r__rain_width = 0.20f; // 0.08 does not read on screen
+// (Read by the renderer's sheet, da_rain_sheet.cpp; the values are the look's, configs\engine\quality_presets.ltx.)
+float ps_r__rain_len{};
+float ps_r__rain_width{};
 // Drop colour multiplier: weather configs paint drops dark grey-brown; real rain catches
 // skylight and reads lighter than the background. Splashes get their own dimmer value -
 // shared colour turned them into white grit ("hail") on dark ground.
-float ps_r__rain_bright = 2.2f;
-float ps_r__rain_splash_bright = 0.9f;
+float ps_r__rain_bright{};
+float ps_r__rain_splash_bright{};
 // Drops in the air around the player and their radius. Thinner drops need more of them.
 // A drop costs the graphics card a few reads of the rain's map of the sky (da_rain_sheet.cs).
-int ps_r__rain_drops = 6000;
-float ps_r__rain_radius = 14.0f;
+int ps_r__rain_drops{};
+float ps_r__rain_radius{};
 // Ground splash share per landed drop and splash life.
-float ps_r__rain_splash = 1.0f;
+float ps_r__rain_splash{};
 // Crown lifetime. The sheet clamps this into the physical crown envelope [0.06, 0.18] s, so the
 // registered range below is that envelope and nothing wider: a real crown peaks at 3 ms and is
-// gone by 100 ms, and the old 0.30 default sat at the top of the envelope pretending to be a
-// third of a second.
-float ps_r__rain_splash_time = 0.10f;
+// gone by 100 ms.
+float ps_r__rain_splash_time{};
 
 // QA diagnostic: log one average-FPS line every N seconds (0 = off). See device.cpp.
 int ps_r__fps_log = 0;
 // Spent cartridge cases lying about at once (xrGame da_shells); the quality preset sets it.
-int ps_shells_max = 128;
+int ps_shells_max{};
 // Pieces of broken things, the same (xrGame, debris.h).
-int ps_debris_max = 160;
+int ps_debris_max{};
 
 // Exported: the renderer's final combine applies the curve.
 float ps_gamma = 1.f, ps_brightness = 1.f, ps_contrast = 1.f;
@@ -645,8 +644,11 @@ public:
 };
 
 float g_fov = 75.f;
-float psHUD_FOV = 0.375f;
+// The setting hud_fov, and the field of view of the hands in this frame, a share of the camera's: the setting or the item's
+// own, made anew by CActor::cam_Update alone.
 float psHUD_FOV_def = 0.375f;
+float psHUD_FOV = psHUD_FOV_def;
+float g_scene_hud_fov = 0.f;
 int g_pause_in_background = 0;
 
 extern int rsDVB_Size;
@@ -680,16 +682,16 @@ float g_hud_mirror = 1.f;
 // follows the BACKGROUND and smears the display. Empty when min > max.
 Fvector4 g_pda_taa_bbox = {1.f, 1.f, 0.f, 0.f};
 // How many of the eight wave rows the water shader is allowed to evaluate. Rides the quality
-// preset (xrRender_console.cpp) and is read back by the water service (env/Water.cpp), so it
+// preset (configs\engine\quality_presets.ltx) and is read back by the water service (env/Water.cpp), so it
 // has to live where both the render DLL and the engine can reach it.
-int ps_r__water_waves = 8;
+int ps_r__water_waves{};
 // The rest of the water ladder. All of these are read on BOTH sides of the DLL boundary - the
 // render targets and the shaders on one, the field solver and the rain service on the other -
 // so they live here with the wave count rather than in xrRender_console.cpp.
 // Ripple field resolution in texels; 0 means the field is not created at all and the surface
 // falls back to the eight analytic ring slots. Read at renderer create.
-int ps_r__water_ripple = 512;
-int ps_r__visor_drops = 512;
+int ps_r__water_ripple{};
+int ps_r__visor_drops{};
 int ps_r__visor_drops_active = 0;
 // What the renderer ACTUALLY created, published back by r2_rendertarget once the pair exists
 // (0 when there is none). The wish above changes live on every preset sync while the targets
@@ -697,13 +699,13 @@ int ps_r__visor_drops_active = 0;
 // otherwise the Laplacian taps land at half a texel and the field stops propagating.
 int ps_r__water_ripple_active = 0;
 // What the camera under a water surface gets: 1 tint, 2 +fog, 3 +warp, 4 full.
-int ps_r__water_underwater = 3;
+int ps_r__water_underwater{};
 // Sun caustics under the water field, as a modulation of the sun term in the accum passes.
-int ps_r__water_caustics = 0;
+int ps_r__water_caustics{};
 // 1 = puddles are placed from the rain occlusion pass's fill map instead of value noise.
-int ps_r__puddle_fill = 1;
+int ps_r__puddle_fill{};
 // Rain ladder: the drops' count, 3 +streak lighting, 4 +rain into the ripple field.
-int ps_r__rain_quality = 2;
+int ps_r__rain_quality{};
 
 extern int ps_fps_limit;
 
@@ -810,31 +812,6 @@ public:
     void Save(IWriter*) override {}
 };
 
-// Session overrides, the engine-side twins of xrRender_console.cpp's pair: the value is
-// never written to user.ltx, so the authored default (or the preset) is the single source
-// of truth and a knob tweaked mid-session dies with the session.
-class CCC_RuntimeInteger final : public CCC_Integer
-{
-public:
-    CCC_RuntimeInteger(pcstr name, int* target, int minimum, int maximum)
-        : CCC_Integer(name, target, minimum, maximum)
-    {
-    }
-
-    void Save(IWriter*) override {}
-};
-
-class CCC_RuntimeFloat final : public CCC_Float
-{
-public:
-    CCC_RuntimeFloat(pcstr name, float* target, float minimum, float maximum)
-        : CCC_Float(name, target, minimum, maximum)
-    {
-    }
-
-    void Save(IWriter*) override {}
-};
-
 // A size whose range has moved since players' files were written: a line with a number outside it gives the nearest bound.
 class CCC_ClampedInteger final : public CCC_Integer
 {
@@ -865,8 +842,8 @@ void CCC_Register()
     CMD1(CCC_SaveCFG, "cfg_save");
     CMD1(CCC_LoadCFG, "cfg_load");
     CMD4(CCC_Float, "animation_blend_min_time", &AnimationBlend::g_min_time, 0.f, 10.f);
-    CMD4(CCC_Integer, "r__shells", &ps_shells_max, 0, 1024);
-    CMD4(CCC_Integer, "r__debris", &ps_debris_max, 0, 1024);
+    CMD4(CCC_RuntimeInteger, "r__shells", &ps_shells_max, 0, 1024);
+    CMD4(CCC_RuntimeInteger, "r__debris", &ps_debris_max, 0, 1024);
     // The hang watchdog (da_watchdog.h): a report and the main thread's stack after 15 s without a frame.
     CMD4(CCC_Integer, "dar_watchdog", &g_dar_watchdog, 0, 1);
     // A frame in play that takes longer is told in the log with what it did; 0 tells none.

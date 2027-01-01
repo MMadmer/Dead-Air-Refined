@@ -40,8 +40,6 @@ CPHWorld::~CPHWorld() = default;
 
 void CPHWorld::Create(CObjectSpace* os, IPhysicsObjects* objects, const FrameTimes& times)
 {
-    constexpr float fall_depth = 30.f; // under the level, before a thing is taken to be lost
-
     LoadParams();
     m_object_space = os;
     m_objects = objects;
@@ -50,7 +48,7 @@ void CPHWorld::Create(CObjectSpace* os, IPhysicsObjects* objects, const FrameTim
     m_bodies = std::make_unique<Solver::World>(*os->GetStaticModel());
     m_bodies->set_gravity(Gravity());
     phBoundaries.set(os->GetBoundingVolume());
-    phBoundaries.vMin.y -= fall_depth;
+    phBoundaries.vMin.y -= g_free_bodies->lost_under;
     forget_groups();
     SetStep(ph_console::ph_step_time);
 }

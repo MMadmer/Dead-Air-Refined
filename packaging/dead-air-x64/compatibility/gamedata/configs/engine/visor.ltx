@@ -1,0 +1,34 @@
+; The glass of a mask: the water that runs down it and the hand that wipes it off.
+
+; The water that runs down it.
+[engine_visor_water]
+width = 0.12      ; metres of the glass the screen shows from edge to edge; wider, and the drops are smaller
+fastest = 95      ; millimetres a second, the fastest the water runs; the step of the picture follows from it
+most_steps = 24   ; steps a frame; under a lower frame rate the water runs slower
+air_settles = 3   ; how fast the push of the air follows the wind and the head, 1 over seconds
+air_weight = 6.5  ; m/s of air along the glass that push a drop as hard as its weight pulls it
+most_air = 0.6    ; of the weight, the most the air pushes
+most_pull = 1.2   ; of the weight, the most the two together pull
+
+; The hand across it, which takes the water off.
+[engine_visor_wipe]
+lasts = 0.55                  ; seconds, when whoever asks for it (visor_wipe) does not say
+
+; The way of that hand.
+[engine_visor_hand]
+direction = 1                 ; 1 or -1, across the glass: it follows the animation, which goes one way every time
+takes = 0.05, 4               ; seconds to cross, the least and the most
+waits = 4                     ; seconds until it reaches the glass, the most
+
+; The cleaning as the scripts play it (dead_air_x64_visor.script).
+[engine_visor_cleaning]
+item = animation_clean_mask   ; the thing the animation of the cleaning is played with
+begins = 0.35                 ; seconds from the moment it is in the hands until the hand reaches the glass
+hands_back = 300              ; milliseconds after the wipe until what was in the hands comes back
+
+; The rain on the glass as the scripts tell of it.
+[engine_visor_rain]
+wet_from = 0.2                ; of the heaviest rain, what reaches the glass: from there on it is wet
+told_by = 0.01                ; the change of the rain the renderer is told of
+told_every = 1000             ; milliseconds after which it is told of the same rain again
+wet_for = 6000                ; milliseconds the glass is wet before the lesson about it

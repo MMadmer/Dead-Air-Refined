@@ -14,6 +14,8 @@
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 #include "base/ai_space.h"
 #include "xrAICore/Navigation/game_graph.h"
+#include "xrCore/Tuning.h"
+#include "xrLife/Amounts.h"
 #include "xrScriptEngine/script_function.hpp"
 
 #include <algorithm>
@@ -23,8 +25,22 @@ namespace LifeDeath
 {
 namespace
 {
-constexpr u32 looked_at_a_call = 512, released_a_call = 4;
-constexpr life::Time same_death = 5 * life::minute; // between an entry of the journal and the clock of the body
+// configs\engine\life_bodies.ltx
+struct Bodies
+{
+    u32 looked_at, released;
+    life::Time same_death;
+    float apart;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(looked_at, "looked_at", 1);
+        in(released, "released", 1);
+        life::read_time(in, same_death, "same_death", life::minute);
+        in(apart, "apart", 0);
+    }
+};
+const Tuning::Table<Bodies> g_bodies{"engine_life_bodies"};
 
 // ---- dying ----------------------------------------------------------------------------------------------------------
 
@@ -38,7 +54,8 @@ void lay_apart(CSE_ALifeCreatureAbstract& dead, CALifeSimulator& simulator)
             [&](const auto& entry)
             {
                 const auto* const other = smart_cast<const CSE_ALifeCreatureAbstract*>(entry.second);
-                return other && other != &dead && !other->g_Alive() && other->o_Position.distance_to_sqr(at) < 1.f;
+                return other && other != &dead && !other->g_Alive() &&
+                    other->o_Position.distance_to_sqr(at) < g_bodies->apart * g_bodies->apart;
             });
     };
     if (!taken(dead.o_Position))
@@ -73,7 +90,8 @@ bool speaks_of_death(const life::Entry& entry)
 
 bool speaks_of(const life::Entry& entry, const life::Index vertex, const life::Time moment)
 {
-    return entry.vertex == vertex && (entry.time > moment ? entry.time - moment : moment - entry.time) <= same_death;
+    return entry.vertex == vertex && (entry.time > moment ? entry.time - moment : moment - entry.time) <=
+        g_bodies->same_death;
 }
 
 struct Body
@@ -121,7 +139,7 @@ bool find_bodies(Look& look, const CALifeSimulator& simulator, const life::Map& 
 {
     const auto& objects = std::as_const(simulator).objects().objects();
     auto it = objects.upper_bound(look.after);
-    for (u32 looked = 0; it != objects.end() && looked < looked_at_a_call; ++it, ++looked)
+    for (u32 looked = 0; it != objects.end() && looked < g_bodies->looked_at; ++it, ++looked)
     {
         look.after = it->first;
         const CSE_ALifeCreatureAbstract* const body = far_body(it->second);
@@ -171,7 +189,7 @@ void choose(Look& look, const life::Limit& limit, const life::State& state)
 
 void let_go(Look& look, CALifeSimulator& simulator)
 {
-    for (u32 released = 0; !look.bodies.empty() && released < released_a_call;)
+    for (u32 released = 0; !look.bodies.empty() && released < g_bodies->released;)
     {
         const Body gone = look.bodies.back();
         look.bodies.pop_back();

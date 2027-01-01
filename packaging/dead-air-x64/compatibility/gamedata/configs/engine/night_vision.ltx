@@ -1,0 +1,15 @@
+; A night vision device: how it comes and goes. What each device looks like stands in dead_air_x64_night_vision.ltx.
+
+[engine_night_vision]
+on = 0.35                     ; seconds the picture takes to come
+off = 0.15                    ; seconds it takes to go
+disturbed = 0.3               ; seconds an emission or a psi field takes to shake it, and to let it be
+lowest = 0.004                ; of the full picture: a fainter one is none
+
+; What a device looks like where its own section is silent.
+[engine_night_vision_silent]
+gain = 4                      ; times the light of the scene, before the tone curve
+limit = 0.8                   ; the brightest the phosphor gets, before the tone curve
+noise = 0.5                   ; the strength of the grain
+vignette = 0.4                ; how dark the edges are
+halo = 0.5                    ; the share of the bloom round bright light

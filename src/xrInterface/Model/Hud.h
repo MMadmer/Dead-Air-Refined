@@ -130,7 +130,7 @@ struct HudTip
     shared_str text; // ready to show; none: there is nothing to do
     HudAct act{};
     bool refused{}; // it cannot be done
-    bool drag{};    // what lies there may be dragged away as well
+    int drag_key{}; // the key that with the one of use drags away what lies there; 0: it stays where it is
 
     bool operator==(const HudTip&) const = default;
 };
@@ -332,6 +332,8 @@ struct Hud final : Model
 
     // A save is being written.
     Query<bool> saving;
+    // The game, a window or the eyes of a creature keep the crosshair away.
+    Query<bool> crosshair_hidden;
 
 private:
     struct Watcher

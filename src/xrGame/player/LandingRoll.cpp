@@ -4,9 +4,26 @@
 
 #include "player/LandingRoll.h"
 
+namespace
+{
+const Tuning::Table<LandingRoll> g_landing_roll{"engine_landing_roll"};
+}
+
+const LandingRoll& LandingRoll::Usual() { return *g_landing_roll; }
+
+void LandingRoll::Read(const Tuning::Section& in)
+{
+    in(time, "time");
+    in(damage_reduction, "damage_reduction");
+    in(threshold_raise, "threshold_raise");
+    in(speed_start, "speed_start");
+    in(speed_end, "speed_end");
+    in(yaw_sensitivity, "yaw_sensitivity");
+}
+
 void LandingRoll::Load(pcstr section)
 {
-    *this = {};
+    *this = Usual();
     const auto read = [section](float& value, pcstr key) { value = READ_IF_EXISTS(pSettings, r_float, section, key, value); };
     read(time, "fall_roll_time");
     read(damage_reduction, "fall_roll_damage_reduction");

@@ -1,0 +1,14 @@
+; The main menu: the count of the saves, its message, and the world a screen of a module shows behind it.
+
+[engine_menu_saves]
+counted_every = 1000          ; milliseconds: a save made or deleted outside the game is noticed so soon
+
+; What a script tells the player over the menu (main_menu:SetMsg).
+[engine_menu_message]
+top = 80                      ; units of the interface from the upper edge of the screen, 768 to its height
+updates = 100                 ; of the menu, for every unit of the time a message is asked for
+
+; Of a level no camera of which is named: it stands at the top of the level, over its middle.
+[engine_menu_world]
+look = 0, -0.5, 1             ; the way it looks, x, y, z
+fov = 55                      ; degrees

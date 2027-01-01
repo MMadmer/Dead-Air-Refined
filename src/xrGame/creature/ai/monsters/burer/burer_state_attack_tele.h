@@ -13,8 +13,6 @@ class CStateBurerAttackTele : public CBurerState
 {
     using inherited = CBurerState;
 
-    static constexpr u32 MAX_TIME_CHECK_FAILURE = 6000;
-
 private:
     // Nothing for a creature without it: it never comes to this state.
     TelekinesisPart* const m_tele;

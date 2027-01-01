@@ -15,6 +15,33 @@
 #include "base/ai_space.h"
 #include "object/GameObject.h"
 #include "xrAICore/Navigation/ai_object_location.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct PackAttackRun
+{
+    Ivector2 first_aside, aside;
+    float aside_share;
+    Ivector2 encircles, encircles_again;
+    u32 measured_every;
+    float fastest, farthest_ahead, ahead_share, fastest_way_from;
+    void Read(const Tuning::Section& in)
+    {
+        in(first_aside, "first_aside", 0, 10000000);
+        in(aside, "aside", 0, 10000000);
+        in(aside_share, "aside_share");
+        in(encircles, "encircles", 0, 10000000);
+        in(encircles_again, "encircles_again", 0, 10000000);
+        in(measured_every, "measured_every");
+        in(fastest, "fastest");
+        in(farthest_ahead, "farthest_ahead");
+        in(ahead_share, "ahead_share");
+        in(fastest_way_from, "fastest_way_from");
+    }
+};
+const Tuning::Table<PackAttackRun> g_pack_attack_run{"engine_pack_attack_run"};
+} // namespace
 
 void CStateGroupAttackRun::initialize()
 {
@@ -30,7 +57,7 @@ void CStateGroupAttackRun::initialize()
         m_intercept.set(0.f, 0.f, 1.f);
     }
 
-    m_intercept_length = Random.randI(3000, 7000);
+    m_intercept_length = Random.randI(g_pack_attack_run->first_aside.x, g_pack_attack_run->first_aside.y);
 
     // prediction
     m_memorized_tick = Device.dwTimeGlobal;
@@ -40,8 +67,9 @@ void CStateGroupAttackRun::initialize()
     // encirclement
     if (Device.dwTimeGlobal > m_next_encircle_tick)
     {
-        m_encircle_time = Random.randI(2000, 6000);
-        m_next_encircle_tick = Device.dwTimeGlobal + Random.randI(8000, 16000);
+        m_encircle_time = Random.randI(g_pack_attack_run->encircles.x, g_pack_attack_run->encircles.y);
+        const Ivector2& again = g_pack_attack_run->encircles_again;
+        m_next_encircle_tick = Device.dwTimeGlobal + Random.randI(again.x, again.y);
     }
     else
     {
@@ -70,7 +98,7 @@ void CStateGroupAttackRun::execute()
     if (Device.dwTimeGlobal > m_intercept_tick + m_intercept_length)
     {
         m_intercept_tick = Device.dwTimeGlobal;
-        m_intercept_length = Random.randI(2000, 6000);
+        m_intercept_length = Random.randI(g_pack_attack_run->aside.x, g_pack_attack_run->aside.y);
         m_intercept.setHP(::Random.randF(M_PI * 2.f), 0);
         m_intercept.normalize_safe();
         if (!magnitude(m_intercept))
@@ -80,12 +108,12 @@ void CStateGroupAttackRun::execute()
     }
 
     const Fvector enemy_pos = object->EnemyMan.known_position();
-    const int memory_update_ms = 250;
 
-    if (Device.dwTimeGlobal > m_memorized_tick + memory_update_ms)
+    const PackAttackRun& rules = *g_pack_attack_run;
+    if (Device.dwTimeGlobal > m_memorized_tick + rules.measured_every)
     {
         m_predicted_vel = (enemy_pos - m_memorized_pos) * (1000.f / (Device.dwTimeGlobal - m_memorized_tick));
-        m_predicted_vel.clamp(Fvector().set(10, 10, 10));
+        m_predicted_vel.clamp(Fvector().set(rules.fastest, rules.fastest, rules.fastest));
 
         m_memorized_tick = Device.dwTimeGlobal;
         m_memorized_pos = enemy_pos;
@@ -105,10 +133,9 @@ void CStateGroupAttackRun::execute()
     if (self_vel > epsilon)
     {
         prediction_time = self2enemy_dist / self_vel;
-        const int max_prediction_time = 5000;
-        if (prediction_time > max_prediction_time)
+        if (prediction_time > rules.farthest_ahead)
         {
-            prediction_time = max_prediction_time;
+            prediction_time = rules.farthest_ahead;
         }
     }
 
@@ -120,14 +147,15 @@ void CStateGroupAttackRun::execute()
     float h_angle, p_angle;
     self2enemy.getHP(h_angle, p_angle);
 
-    const float angle =
-        self2enemy_dist > epsilon ? 0.5f * prediction_time * magnitude(m_predicted_vel) / self2enemy_dist : 0;
+    const float angle = self2enemy_dist > epsilon ?
+        rules.ahead_share * prediction_time * magnitude(m_predicted_vel) / self2enemy_dist :
+        0;
 
     h_angle = angle_normalize(h_angle + (predicted_left ? +1 : -1) * angle);
 
     const Fvector radial_prediction = self_pos + Fvector().setHP(h_angle, p_angle).normalize_safe() * self2enemy_dist;
 
-    Fvector target = radial_prediction + m_intercept * self2enemy_dist * 0.5f;
+    Fvector target = radial_prediction + m_intercept * self2enemy_dist * rules.aside_share;
 
     const u32 old_vertex = object->ai_location().level_vertex_id();
 
@@ -150,7 +178,7 @@ void CStateGroupAttackRun::execute()
 
     object->path().extrapolate_path(true);
 
-    object->path().set_try_min_time(self2enemy_dist >= 5.f);
+    object->path().set_try_min_time(self2enemy_dist >= rules.fastest_way_from);
 
     const bool enemy_at_home = object->Home->at_home(enemy_pos);
 

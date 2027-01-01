@@ -10,6 +10,7 @@
 #include "xrCore/Animation/BoneTree.h"
 #include "xrCore/Animation/PosePhase.h"
 #include "xrCore/Animation/PoseStamp.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/Threading/Lock.hpp"
 #include "Include/xrRender/Kinematics.h"
 
@@ -25,6 +26,21 @@ namespace xray::render
 class CKinematics;
 class CSkeletonX;
 class ImpostorCard;
+
+// configs\engine\body_surface.ltx.
+struct BodySurface
+{
+    u32 points, levels;
+    float placed;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(points, "points", 1);
+        in(levels, "levels", 1, 8);
+        in(placed, "placed");
+    }
+};
+inline const Tuning::Table<BodySurface> g_body_surface{"engine_body_surface"};
 
 //////////////////////////////////////////////////////////////////
 

@@ -6,6 +6,7 @@
 #include "creature/da_ai_npc.h"
 #include "creature/da_ai_profile.h"
 #include "creature/da_ai_tactics.h"
+#include "xrCore/Tuning.h"
 
 #include "player/Actor.h"
 #include "creature/ai/stalker/ai_stalker.h"
@@ -37,7 +38,17 @@ namespace DaAi::Sense
 {
 namespace
 {
-constexpr size_t repeat_slots = 8;
+struct Ear
+{
+    float best;
+    u32 bursts_kept;
+    void Read(const Tuning::Section& in)
+    {
+        in(best, "best");
+        in(bursts_kept, "bursts_kept", 1);
+    }
+};
+const Tuning::Table<Ear> g_ear{"engine_npc_ear"};
 
 bool is_type(u32 type, u32 mask) { return (type & mask) == mask; }
 
@@ -138,7 +149,7 @@ void remember_repeat(SenseState& state, u16 source, Noise kind, const Fvector& p
         [source, kind](const SenseState::Repeat& entry) { return entry.source == source && entry.kind == kind; });
     if (slot == state.repeats.end())
     {
-        if (state.repeats.size() < repeat_slots)
+        if (state.repeats.size() < g_ear->bursts_kept)
             slot = state.repeats.emplace(state.repeats.end());
         else
         {
@@ -182,7 +193,7 @@ float heard_error(const CAI_Stalker& hearer, Noise kind, float distance, bool si
     float err = error_model(kind).at(distance);
     if (silenced)
         err *= c.heard_silenced_mult;
-    return err * _max(c.heard_skill_base - profile(hearer).hear_skill, .1f);
+    return err * _max(c.heard_skill_base - profile(hearer).hear_skill, g_ear->best);
 }
 
 Estimate heard_estimate(const CAI_Stalker& hearer, const CGameObject* who, Noise kind, const Fvector& position,
@@ -190,7 +201,7 @@ Estimate heard_estimate(const CAI_Stalker& hearer, const CGameObject* who, Noise
 {
     const float err = heard_error(hearer, kind, hearer.Position().distance_to(position), silenced);
     stat_add(Stat::s_heard_err, err, hearer.da_ai()->community);
-    return make_estimate(hearer, who, position, err, source_of(kind), clampr(1.f - err / 60.f, .1f, 1.f));
+    return make_estimate(hearer, who, position, err, source_of(kind), Know::confidence_of(err));
 }
 } // namespace
 

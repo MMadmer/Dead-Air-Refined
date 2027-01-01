@@ -15,6 +15,7 @@
 #include "Common/world/ControlIntent.h"
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrNav/Avoidance.h"
 #include "xrNav/Floor.h"
@@ -25,27 +26,48 @@
 
 namespace
 {
-constexpr Nav::Patience NoRoadRests{.failures = 1, .rest = 5000, .of_the_question = true};
-constexpr u32 LookAgainForRoad = 2000; // ms
-constexpr u32 WaitsForOthers = 3000;
-constexpr u32 PushesFor = 4000; // what does not let it go
+struct DriverHabits
+{
+    u32 no_road_rest, look_again, waits_for_others, pushes_for;
+    float off_line, next_section_at, sees_standing, sees_over, stands_still;
+    u32 most_standing, most_stuck, most_unseen;
+    float got_on, unseen_size, sees_through;
+    float looks_ahead, looks_least, gap, stops_before, slowest;
+    float looks_apart, looks_over;
+    u32 looks_most;
 
-constexpr float OffLine = 1.f; // metres
-constexpr float NextSectionAt = 25.f; // from the end of the line
-constexpr float SeesStanding = 80.f;
-constexpr float SeesOver = 6.f; // and under the place it is at
-constexpr float StandsStill = .2f; // metres a second
-// The search looks at each of them wherever it looks for room.
-constexpr size_t MostStanding = 48;
-// Stuck so many times about one place it takes the way for closed.
-constexpr u32 MostStuck = 4;
-constexpr float GotOn = 15.f; // metres from there
-constexpr size_t MostUnseen = 8;
+    void Read(const Tuning::Section& in)
+    {
+        in(no_road_rest, "no_road_rest");
+        in(look_again, "look_again");
+        in(waits_for_others, "waits_for_others");
+        in(pushes_for, "pushes_for");
+        in(off_line, "off_line");
+        in(next_section_at, "next_section_at");
+        in(sees_standing, "sees_standing");
+        in(sees_over, "sees_over");
+        in(stands_still, "stands_still");
+        in(most_standing, "most_standing");
+        in(most_stuck, "most_stuck");
+        in(got_on, "got_on");
+        in(most_unseen, "most_unseen", 1);
+        in(unseen_size, "unseen_size");
+        in(sees_through, "sees_through");
+        in(looks_ahead, "looks_ahead");
+        in(looks_least, "looks_least");
+        in(gap, "gap");
+        in(stops_before, "stops_before");
+        in(slowest, "slowest", EPS_L);
+        in(looks_apart, "looks_apart", EPS_L);
+        in(looks_over, "looks_over");
+        in(looks_most, "looks_most");
+    }
+};
+const Tuning::Table<DriverHabits> g_driver_habits{"engine_vehicle_drivers"};
 
 // Leaves, glass and wire hide as much of the ground as their materials say.
 bool sees_ground(const Fvector& eyes, const Fvector& place)
 {
-    constexpr float least = .3f;
     Fvector way = Fvector(place).sub(eyes);
     const float range = way.magnitude();
     if (range < EPS_L)
@@ -53,19 +75,19 @@ bool sees_ground(const Fvector& eyes, const Fvector& place)
     const auto dims = [](collide::rq_result& met, void* const clear) {
         float& left = *static_cast<float*>(clear);
         left *= Perception::transparency(met.O, met.element);
-        return left > least;
+        return left > g_driver_habits->sees_through;
     };
     static collide::rq_results met;
     float clear = 1.f;
     Level().ObjectSpace.RayQuery(
         met, collide::ray_defs(eyes, way.div(range), range, CDB::OPT_CULL, collide::rqtStatic), dims, &clear, nullptr, nullptr);
-    return clear > least;
+    return clear > g_driver_habits->sees_through;
 }
 } // namespace
 
 CDriveRoute::CDriveRoute(const CGameObject& body, const CRestrictedObject* restrictions, const Nav::Vehicle& vehicle)
-    : Agent(GameFrame::paths, NoRoadRests), m_body(body), m_restrictions(restrictions), m_vehicle(vehicle),
-      m_balls(balls_of(vehicle)), m_goals(LookAgainForRoad)
+    : Agent(GameFrame::paths, {.failures = 1, .rest = g_driver_habits->no_road_rest, .of_the_question = true}), m_body(body),
+      m_restrictions(restrictions), m_vehicle(vehicle), m_balls(balls_of(vehicle)), m_goals(g_driver_habits->look_again)
 {
 }
 
@@ -81,7 +103,7 @@ void CDriveRoute::go(const CGameObject& driver, const Place& place, const std::s
         return;
     if (look != Holds)
         m_asks = Asks::Way;
-    else if (left_on_line() > NextSectionAt)
+    else if (left_on_line() > g_driver_habits->next_section_at)
         return;
     else if (!m_whole)
         m_asks = Asks::Section;
@@ -101,13 +123,13 @@ void CDriveRoute::go(const CGameObject& driver, const Place& place, const std::s
         }
         else if (is_stuck())
         {
-            if (m_unseen.size() == MostUnseen)
+            if (m_unseen.size() >= g_driver_habits->most_unseen)
                 m_unseen.erase(m_unseen.begin());
             m_unseen.push_back(m_stuck_by);
             ++m_stuck_times;
         }
         m_stuck_since.reset();
-        if (m_stuck_times >= MostStuck)
+        if (m_stuck_times >= g_driver_habits->most_stuck)
         {
             // It rests as after a search in vain, and then looks for a way as if nothing had stood there.
             m_line.clear();
@@ -146,16 +168,19 @@ void CDriveRoute::see_standing(const Fvector& place)
 {
     Fbox around;
     around.set(place, place);
-    bodies_in(around.grow({SeesStanding, SeesOver, SeesStanding}), m_body, m_vehicle.body.step, m_others);
+    const DriverHabits& habits = *g_driver_habits;
+    bodies_in(around.grow({habits.sees_standing, habits.sees_over, habits.sees_standing}), m_body, m_vehicle.body.step,
+        m_others);
     m_standing = m_unseen;
     for (const Nav::Traveller& other : m_others)
-        if (other.velocity.square_magnitude() < _sqr(StandsStill))
+        if (other.velocity.square_magnitude() < _sqr(habits.stands_still))
             m_standing.push_back({other.position, other.radius});
-    if (m_standing.size() <= MostStanding)
+    // The search looks at each of them wherever it looks for room.
+    if (m_standing.size() <= habits.most_standing)
         return;
-    std::ranges::nth_element(m_standing, m_standing.begin() + MostStanding, {},
+    std::ranges::nth_element(m_standing, m_standing.begin() + habits.most_standing, {},
         [&](const Nav::RoadObstacle& standing) { return standing.place.distance_to_sqr(place); });
-    m_standing.resize(MostStanding);
+    m_standing.resize(habits.most_standing);
 }
 
 bool CDriveRoute::holds()
@@ -169,21 +194,28 @@ bool CDriveRoute::holds()
         }
         return true;
     };
-    return !m_line.empty() && !m_ends_here && std::abs(m_aside) < OffLine && (m_whole || size_t(m_point) + 1 < m_line.size()) &&
+    return !m_line.empty() && !m_ends_here && std::abs(m_aside) < g_driver_habits->off_line &&
+        (m_whole || size_t(m_point) + 1 < m_line.size()) &&
         Nav::still_holds(m_space->changes(), m_since, are_same);
 }
 
-bool CDriveRoute::waits_too_long() const { return m_waits_since && Device.dwTimeGlobal - *m_waits_since > WaitsForOthers; }
+bool CDriveRoute::waits_too_long() const
+{
+    return m_waits_since && Device.dwTimeGlobal - *m_waits_since > g_driver_habits->waits_for_others;
+}
 
-bool CDriveRoute::is_stuck() const { return m_stuck_since && Device.dwTimeGlobal - *m_stuck_since > PushesFor; }
+bool CDriveRoute::is_stuck() const
+{
+    return m_stuck_since && Device.dwTimeGlobal - *m_stuck_since > g_driver_habits->pushes_for;
+}
 
 void CDriveRoute::mind_stuck(const Place& place, const float speed, const float wanted)
 {
-    constexpr float size = .4f; // of what it may be
-    if (wanted == 0.f || std::abs(speed) > StandsStill)
+    const float size = g_driver_habits->unseen_size;
+    if (wanted == 0.f || std::abs(speed) > g_driver_habits->stands_still)
     {
         m_stuck_since.reset();
-        if (m_stuck_times && place.position.distance_to(m_stuck_at) > GotOn)
+        if (m_stuck_times && place.position.distance_to(m_stuck_at) > g_driver_habits->got_on)
             m_stuck_times = 0;
         return;
     }
@@ -214,12 +246,12 @@ void CDriveRoute::appear(const Place& place, const float speed)
 
 float CDriveRoute::pace_among_others(const Place& place, const float pace)
 {
-    constexpr float looks_ahead = 3.f, gap = .3f; // seconds, metres
-    constexpr float least = 6.f; // metres it looks along its line at least
+    const DriverHabits& habits = *g_driver_habits;
+    const float looks_ahead = habits.looks_ahead, gap = habits.gap;
     if (m_line.empty())
         return pace;
     const float brakes = 2.f * m_vehicle.slows_down;
-    const float sees = std::max(pace * looks_ahead, least);
+    const float sees = std::max(pace * looks_ahead, habits.looks_least);
     Fbox line;
     line.set(place.position, place.position);
     float seen = 0.f;
@@ -261,10 +293,10 @@ float CDriveRoute::pace_among_others(const Place& place, const float pace)
             break;
         const Nav::RoadPoint& point = m_line[i];
         gone += point.pose.distance_to(m_line[i - 1].pose);
-        if (meets(point, std::min(gone / std::max(pace, 1.f), looks_ahead)))
+        if (meets(point, std::min(gone / std::max(pace, habits.slowest), looks_ahead)))
         {
-            const float allowed = std::sqrt(brakes * std::max(gone - 1.f, 0.f));
-            return allowed < 1.f ? 0.f : std::min(pace, allowed);
+            const float allowed = std::sqrt(brakes * std::max(gone - habits.stops_before, 0.f));
+            return allowed < habits.slowest ? 0.f : std::min(pace, allowed);
         }
     }
     return pace;
@@ -272,9 +304,8 @@ float CDriveRoute::pace_among_others(const Place& place, const float pace)
 
 float CDriveRoute::pace_by_sight(const Place& place, const Sight& sight, const float pace)
 {
-    constexpr float apart = 3.f; // metres from one place he looks at to the next
-    constexpr float low = .6f; // over the ground: what lies lower stops no vehicle
-    constexpr u32 most = 8; // looks in a frame
+    const float apart = g_driver_habits->looks_apart, low = g_driver_habits->looks_over;
+    const u32 most = g_driver_habits->looks_most;
     // Backwards it goes slowly enough.
     if (size_t(m_point) + 1 >= m_line.size() || m_line[m_point + 1].backwards)
         return pace;

@@ -1,0 +1,50 @@
+; What hangs on a body and swings with it: a pouch, a hose, the ears of a dog. The bones are told by their names and by
+; where they stand; a model that says more has a section [dangling] of its own.
+
+[engine_dangling_parts]
+least_lever = 0.04            ; metres from the joint to the middle of the bone: a shorter one is an eye or a lid
+least_hanging = 0.03          ; metres, the same for a word that says it is loose
+hangs_down_from = 0.5         ; of its length, how much of it goes down
+as_mirrored = 0.04            ; metres, what two bones on the two sides of a body may differ by
+off_the_middle = 0.02         ; metres from the middle of it at least
+aside_from = 0.01             ; metres from the middle of the bone of the body, from which it is pushed away from it
+limb_reaches = 0.35           ; of the skeleton: the chain of a leg that no name tells is so long
+limb_bones = 3                ; in such a chain
+hose_bones = 3                ; in a chain that hangs on a head
+swings_of_metre = 0.95        ; a second, of a rod a metre long that hangs by its end
+slowest = 1.5                 ; swings a second
+fastest = 5                   ; the same
+stiffer_single = 1.25         ; times more swings of a bone alone
+stiffer_ear = 1.8             ; of an ear
+damping_single = 0.3          ; of the critical one
+damping_chain = 0.4           ; the same
+most_single = 16              ; degrees a bone alone swings out
+most_chain = 20               ; the bones of a chain
+
+; The names of bones. A word stands anywhere in a name, an ending only where a run of letters ends: "leg" is not in "legend".
+[engine_dangling_words]
+limb_words = thigh, calf, horselink, foot, clavicle, shoulder, upperarm, forearm, hand, finger, thumb, upleg, twist, knee, elbow ; the bones of an arm or a leg, and what hangs on them
+limb_endings = arm, leg, toe, index, middle, pink, pinky, ring ; the same, where a run of letters ends so
+trunk_words = pelvis, spine, neck ; the bones of the body
+trunk_endings = root, hip, chest ; the same, where a run of letters ends so
+head_endings = head           ; the head, where a run of letters ends so
+face_words = eye, jaw, brow, cheek, tongue, teeth, tooth, snout, mouth ; these do not hang
+face_endings = lid, lip, nose, click ; the same, where a run of letters ends so
+weapon_words = wpn, weapon    ; what is held: nothing of it hangs
+weapon_endings = gun          ; the same, where a run of letters ends so
+loose_words = cloak, cape, strap, hose, pouch ; these hang wherever they are
+ear_runs = ear                ; a whole run of letters
+
+; How such a part swings with the weight and the speed of whoever wears it.
+[engine_swinging_parts]
+longest_step = 1.5            ; metres in one frame: a body that went farther was put there
+longest_frame = 0.25          ; seconds: what was not seen for longer hangs still when it is seen again
+speed_follows = 25            ; of what is left, a second: the speed of the body is smoothed, since between two keys of a
+                              ; motion it is even and changes at the key
+most_acceleration = 25        ; metres a second in a second that pull at a part
+least_arm = 0.06              ; metres from the joint to the middle of a part, lest one without an arm turn without end
+taken_freely = 0.6            ; of the angle a part may take: it is given the rest ever harder
+towards_the_body = 0.25       ; of that angle, what is left to it towards the body
+moved_by_motion = 15          ; degrees from where a part is bound, from which the motion is held to move it by itself
+share_over_motion = 0.45      ; of its swing, what such a part is still given
+unseen = 2e-4                 ; radians: a smaller change is not shown

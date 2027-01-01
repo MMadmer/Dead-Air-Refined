@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 
 #include "object/interactive_animation.h"
+#include "object/motion_collision.h"
 
 #include "xrPhysics/PhysicsShell.h"
 
@@ -12,7 +13,7 @@ interactive_animation::interactive_animation(CPhysicsShellHolder* O, const Blend
 {
 }
 
-bool interactive_animation::collide() const { return physics_shell->sunk() > 0.05f; }
+bool interactive_animation::collide() const { return physics_shell->sunk() > g_motion_collision->stops_from; }
 
 bool interactive_animation::update(const Fmatrix& xrorm)
 {
@@ -28,7 +29,7 @@ bool interactive_animation::update(const Fmatrix& xrorm)
         // Whoever heard of it may have ended the motion.
         if (blend)
         {
-            blend->blendPower *= 0.5f;
+            blend->blendPower *= g_motion_collision->stops_power;
             blend->playing = false;
         }
     }

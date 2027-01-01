@@ -1,0 +1,79 @@
+; A stalker in a fight: when he fires, how he looks out and holds, how he comes near and how he finishes a wounded enemy.
+
+[engine_stalker_combat]
+lasts_after = 3000            ; milliseconds: he thinks he is still in a fight so long after the last enemy
+danger_after = 3000           ; milliseconds after a fight in which what was dangerous before it is forgotten
+fresh_contact = 5000          ; milliseconds: a contact is told of by who has seen the enemy himself as lately
+holds = 1000, 3000            ; milliseconds he holds his cover before he goes on, the least and the most of a roll
+wounded_reached = 3           ; metres to a wounded enemy: he has come up to him
+looks_out_from = 3            ; metres he sees before him: no cover is in the way of his eyes
+
+; Firing.
+[engine_stalker_aim]
+fires_within = 22.5           ; degrees from his eyes to the target
+chest = 1.2                   ; metres over the ground, where he fires at what he does not see
+tries_again = 1500            ; milliseconds he takes to rise or to step before it shows whether that was enough
+
+; A step from where a round hits what is right before him.
+[engine_stalker_step_aside]
+aside = 0.8, -0.8, 1.4, -1.4, 0.8, -0.8, 0 ; metres to the right of the way to the target, in the order they are tried
+back = 0, 0, 0, 0, 0.8, 0.8, 1 ; metres back, as many as above
+muzzle_below_eyes = 0.2       ; metres
+clear_for = 2.5               ; metres before the muzzle have to be free
+enemy_from = 1                ; metres: nobody steps aside for one who is nearer
+
+; What he does in a fight by turns.
+[engine_stalker_fight]
+watches_way = 3000            ; milliseconds he looks where he goes, on his way to a weapon
+watches_enemy = 3000          ; milliseconds he looks at the enemy then
+flees_to = 300                ; metres from the enemy, the farthest cover he runs to in panic
+flees_around = 30             ; metres from himself he looks for it
+flees_farther_around = 50     ; the same when there is none so near
+flees_cost = 100              ; of the plan: the higher, the more another way out of the fight is preferred
+walks_from = 2                ; metres left to his cover: he walks and looks about from there on
+stands_over = -10             ; metres left to his cover: he goes upright while it is farther
+at_cover = 1                  ; metres to his cover: he is in it
+covers_mate_within = 10       ; metres to the enemy: he says that he covers a mate
+other_posture_after = 5000    ; milliseconds: he may look out standing instead of crouching, or the other way round, after it
+looks_out_for = 1000          ; milliseconds he takes at least to look out
+sees_ahead = 10               ; metres before his eyes that are looked through for what hides him
+sees_all = 100                ; metres he is said to see when nothing is there
+looks_along_within = 5        ; metres to where the enemy was: he looks where he goes there, and at the place from farther off
+waits_in_smart_cover = 30000  ; milliseconds he waits in a smart cover for an enemy he does not see
+
+; An enemy on another floor whom he does not see: he looks straight before him and not at the floor or the ceiling.
+[engine_stalker_other_floor]
+unseen_for = 3000             ; milliseconds
+apart = 3.5                   ; metres of height between them
+looks_at = 1                  ; metres over his own feet
+
+; An attack by surprise, by metres to the enemy.
+[engine_stalker_sneak]
+runs_from = 15                ; he runs while he is farther
+walks_from = 8                ; he walks while he is farther, and runs crouched from here on
+fires_within = 4              ; he stops and fires when he sees the enemy
+
+; A wounded enemy is finished.
+[engine_stalker_finish]
+rounds = 0, 1                 ; of a burst, the least and the most
+pause = 1000, 1500            ; milliseconds between bursts, the same
+stops_at = 3                  ; metres to him
+aims_for = 1000               ; milliseconds he aims at least
+tries_for = 3000              ; milliseconds he fires before the blow is taken for done
+stands_after = 1000           ; milliseconds he stands over the dead man
+
+; The search for an enemy he has lost.
+[engine_stalker_search]
+looks_at = 0.5                ; metres over the place where the enemy was
+waits_in_ambush = 15000       ; milliseconds
+forgets_after = 60000         ; milliseconds since anybody has seen the enemy
+
+; He keeps away from his enemy.
+[engine_stalker_get_distance]
+waits = 1000, 3000            ; milliseconds he waits in his cover, the least and the most of a roll
+
+; Whether the group takes a fight or flees from it.
+[engine_stalker_courage]
+decided_for = 2000            ; milliseconds a decision of the group lasts
+group_within = 300            ; metres: who counts as near him
+in_the_way = 2                ; metres of his way the player stands on

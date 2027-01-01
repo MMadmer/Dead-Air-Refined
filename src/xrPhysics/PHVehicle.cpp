@@ -13,8 +13,19 @@
 
 namespace
 {
-constexpr float guard_share = 0.9f; // of the wheel: the guard keeps off what the wheel itself stands on
-constexpr float least_guard_rise = 0.5f; // of the radius, over where the wheel hangs free
+// configs\engine\wheels.ltx
+struct WheelGuards
+{
+    float size, over_gives, over_least;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(size, "size", 0.01f);
+        in(over_gives, "over_gives", 0.f);
+        in(over_least, "over_least", 0.f, 1.f);
+    }
+};
+const Tuning::Table<WheelGuards> g_wheel_guards{"engine_wheels_guards"};
 
 Fvector turned_back(const Fmatrix& place, const Fvector& way)
 {
@@ -53,12 +64,13 @@ CPHVehicle::CPHVehicle(CPHShell& shell, const Fmatrix& object, std::span<const S
             continue;
         const Solver::WheelDesc& own = hung[wheel.number];
         const float gives = mass * ph_world->Gravity() / (float(hung.size()) * std::max(own.spring.stiffness, EPS_L));
-        const float rise = std::clamp(2.f * gives, least_guard_rise * own.radius, own.radius);
+        const float rise =
+            std::clamp(g_wheel_guards->over_gives * gives, g_wheel_guards->over_least * own.radius, own.radius);
         Fcylinder form;
         form.m_center.mad(own.hub, desc.up, rise);
         form.m_direction = own.axle;
-        form.m_height = guard_share * own.width;
-        form.m_radius = guard_share * own.radius;
+        form.m_height = g_wheel_guards->size * own.width;
+        form.m_radius = g_wheel_guards->size * own.radius;
         // The wheel's own body tells of what it meets.
         m_chassis.carry(*wheel.element, own.rest, {form, own.material, wheel.element->m_SelfID, false});
         wheel.joint->set_holding(false);

@@ -1,0 +1,13 @@
+; A squad of monsters.
+
+[engine_beast_squad]
+group_distance = 20           ; metres from the leader to each of the four groups of a squad on the march
+group_spread = 10, 15         ; metres from the middle of a group to one of it
+home_danger = 8000            ; ms the home is in danger after a hit or a dangerous sound
+
+; How one led by a script keeps near the leader of its squad. Every monster rolls a place of its own beside him.
+; script_move_min_offset_from_leader and script_move_max_offset_from_leader of the section monsters_common go before offset.
+[engine_monster_follow]
+offset = 3, 9                 ; metres from the leader, the least and the most
+changes_every = 5000          ; milliseconds it keeps one place beside him
+tries = 3                     ; places tried for one it can reach, before it goes to where he stands

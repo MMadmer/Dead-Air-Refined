@@ -3,6 +3,8 @@
 
 #include "stdafx.h"
 #include "XR_IOConsole.h"
+#include "ConsoleLists.h"
+#include "TunedColour.h"
 
 #include "IGame_Level.h"
 #include "IGame_Persistent.h"
@@ -17,15 +19,102 @@
 
 #include <imgui_internal.h>
 
-static u32 const cmd_history_max = 64;
-
 CConsole* Console = nullptr;
 int g_dar_debug_menu = 0;
 
 CConsole::Look CConsole::look;
 
-extern char const* const ioc_prompt;
-char const* const ioc_prompt = ">>>";
+namespace
+{
+// Places and sizes are in lines of a screen of 1080, as the whole interface is designed.
+struct ConsoleWindow
+{
+    shared_str font, bold_font, prompt;
+    float height, frame, scrollbar, scrollbar_tint, selected_tint;
+    Fvector2 line, log_at, log_margin;
+    float log_letters, log_gap;
+    float input_up, prompt_at, input_at, input_margin, input_letters;
+    float count_letters, count_margin, count_down;
+    Fvector2 list_at;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(font, "font");
+        in(bold_font, "bold_font");
+        in(prompt, "prompt");
+        in(height, "height", 1.f);
+        in(frame, "frame");
+        in(scrollbar, "scrollbar", 1.f);
+        in(scrollbar_tint, "scrollbar_tint");
+        in(selected_tint, "selected_tint");
+        in(line, "line");
+        in(log_at, "log_at");
+        in(log_margin, "log_margin");
+        in(log_letters, "log_letters", 1.f);
+        in(log_gap, "log_gap");
+        in(input_up, "input_up");
+        in(prompt_at, "prompt_at");
+        in(input_at, "input_at");
+        in(input_margin, "input_margin");
+        in(input_letters, "input_letters", 1.f);
+        in(count_letters, "count_letters", 1.f);
+        in(count_margin, "count_margin");
+        in(count_down, "count_down");
+        in(list_at, "list_at");
+    }
+};
+const Tuning::Table<ConsoleWindow> g_console_window{"engine_console_window"};
+
+struct ConsoleList
+{
+    float width, row, inside, letters, small_letters;
+    float name_at, value_end, limits_end, value_gap, limits_down;
+    float chosen_tint, pointed_tint, chosen_frame;
+    float found_tint, found_side;
+    Fvector2 found;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(width, "width", 1.f);
+        in(row, "row", 1.f);
+        in(inside, "inside");
+        in(letters, "letters", 1.f);
+        in(small_letters, "small_letters", 1.f);
+        in(name_at, "name_at");
+        in(value_end, "value_end");
+        in(limits_end, "limits_end");
+        in(value_gap, "value_gap");
+        in(limits_down, "limits_down");
+        in(chosen_tint, "chosen_tint");
+        in(pointed_tint, "pointed_tint");
+        in(chosen_frame, "chosen_frame");
+        in(found_tint, "found_tint");
+        in(found_side, "found_side");
+        in(found, "found");
+    }
+};
+const Tuning::Table<ConsoleList> g_console_list{"engine_console_list"};
+
+struct ConsoleColours
+{
+    CConsole::Look look;
+
+    void Read(const Tuning::Section& in)
+    {
+        TunedColour(in, look.panel, "panel");
+        TunedColour(in, look.edge, "edge");
+        TunedColour(in, look.tips, "tips");
+        TunedColour(in, look.text, "text");
+        TunedColour(in, look.text_dim, "text_dim");
+        TunedColour(in, look.text_muted, "text_muted");
+        TunedColour(in, look.accent, "accent");
+        TunedColour(in, look.good, "good");
+        TunedColour(in, look.warn, "warn");
+        TunedColour(in, look.negative, "negative");
+    }
+};
+const Tuning::Table<ConsoleColours> g_console_colours{"engine_console_colours"};
+} // namespace
 
 u32 CConsole::get_mark_color(Console_mark type)
 {
@@ -72,8 +161,8 @@ ImFont* load_face(pcstr file)
 
 struct ConsoleFaces
 {
-    ImFont* text = load_face("fonts" DELIMITER "letterica.ttf");
-    ImFont* bold = load_face("fonts" DELIMITER "letterica_bold.ttf");
+    ImFont* text = load_face(g_console_window->font.c_str());
+    ImFont* bold = load_face(g_console_window->bold_font.c_str());
 };
 
 const ConsoleFaces& faces()
@@ -114,19 +203,20 @@ void read_command(IConsole_Command* command, string256& value, string256& limits
 
 CConsole::CConsole()
 {
-    m_cmd_history_max = cmd_history_max;
     m_disable_tips = false;
 }
 
 void CConsole::Initialize()
 {
-    m_cmd_history.reserve(m_cmd_history_max + 2);
+    look = g_console_colours->look;
+
+    m_cmd_history.reserve(g_console_lists->history + 2);
     m_cmd_history.clear();
     reset_cmd_history_idx();
 
-    m_tips.reserve(MAX_TIPS_COUNT + 1);
+    m_tips.reserve(g_console_lists->longest + 1);
     m_tips.clear();
-    m_temp_tips.reserve(MAX_TIPS_COUNT + 1);
+    m_temp_tips.reserve(g_console_lists->longest + 1);
     m_temp_tips.clear();
 
     reset_selected_tip();
@@ -161,7 +251,7 @@ void CConsole::RemoveCommand(IConsole_Command* cc)
 
 void CConsole::OnFrame()
 {
-    if (Device.dwFrame % 10 == 0)
+    if (Device.dwFrame % g_console_lists->looked_every == 0)
     {
         update_tips();
     }
@@ -183,11 +273,11 @@ void CConsole::OnFrame()
         bGame = true;
     }
 
+    const ConsoleWindow& window = *g_console_window;
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    // Places and sizes are in lines of a screen of 1080, as the whole interface is designed.
     const float unit = viewport->WorkSize.y / 1080.f;
     const float width = viewport->WorkSize.x / unit;
-    const float height = bGame ? 546.f : 1080.f;
+    const float height = bGame ? window.height : 1080.f;
     const auto at = [unit, origin = viewport->WorkPos](float x, float y) { return origin + ImVec2(x, y) * unit; };
     const ConsoleFaces& face = faces();
 
@@ -197,7 +287,7 @@ void CConsole::OnFrame()
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2());
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.f);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2());
-    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, 10.f * unit);
+    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, window.scrollbar * unit);
     ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarRounding, 0.f);
     constexpr int style_vars = 8;
 
@@ -205,12 +295,12 @@ void CConsole::OnFrame()
     ImGui::PushStyleColor(ImGuiCol_ChildBg, {});
     ImGui::PushStyleColor(ImGuiCol_FrameBg, {});
     ImGui::PushStyleColor(ImGuiCol_NavCursor, {});
-    ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, shade(look.edge, 0.4f));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, shade(look.edge, window.scrollbar_tint));
     ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, shade(look.text_muted));
     ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, shade(look.text_dim));
     ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, shade(look.text));
     ImGui::PushStyleColor(ImGuiCol_InputTextCursor, shade(look.accent));
-    ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, shade(look.accent, 0.35f));
+    ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, shade(look.accent, window.selected_tint));
     constexpr int style_colors = 10;
 
     // Console window
@@ -224,19 +314,19 @@ void CConsole::OnFrame()
     {
         ImDrawList* draw = ImGui::GetWindowDrawList();
         const ImU32 edge = ImGui::GetColorU32(shade(look.edge));
-        draw->AddRectFilled(at(0.f, 0.f), at(14.f, height), edge);
-        draw->AddRectFilled(at(width - 14.f, 0.f), at(width, height), edge);
-        draw->AddRectFilled(at(0.f, height - 14.f), at(width, height), edge);
-        draw->AddRectFilled(at(14.f, height - 76.f), at(width - 14.f, height - 68.f), edge);
+        draw->AddRectFilled(at(0.f, 0.f), at(window.frame, height), edge);
+        draw->AddRectFilled(at(width - window.frame, 0.f), at(width, height), edge);
+        draw->AddRectFilled(at(0.f, height - window.frame), at(width, height), edge);
+        draw->AddRectFilled(at(window.frame, height - window.line.x), at(width - window.frame, height - window.line.y), edge);
 
         const size_t amount = LogLineCount();
         static float prev_scroll_max = 0.f;
 
         // Log subwindow
-        ImGui::PushFont(face.text, 20.f * unit);
-        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.f, 13.f * unit});
-        ImGui::SetCursorScreenPos(at(24.f, 16.f));
-        if (ImGui::BeginChild("Log", {(width - 42.f) * unit, (height - 92.f) * unit}))
+        ImGui::PushFont(face.text, window.log_letters * unit);
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.f, window.log_gap * unit});
+        ImGui::SetCursorScreenPos(at(window.log_at.x, window.log_at.y));
+        if (ImGui::BeginChild("Log", {(width - window.log_margin.x) * unit, (height - window.log_margin.y) * unit}))
         {
             ImGuiListClipper clipper;
             clipper.Begin(static_cast<int>(amount));
@@ -265,13 +355,14 @@ void CConsole::OnFrame()
         ImGui::PopFont();
 
         // Command input
-        const float input_y = height - 53.f;
-        draw->AddText(face.bold, 22.f * unit, at(28.f, input_y), ImGui::GetColorU32(shade(look.accent)), ioc_prompt);
+        const float input_y = height - window.input_up;
+        draw->AddText(face.bold, window.input_letters * unit, at(window.prompt_at, input_y),
+            ImGui::GetColorU32(shade(look.accent)), window.prompt.c_str());
 
-        ImGui::PushFont(face.text, 22.f * unit);
+        ImGui::PushFont(face.text, window.input_letters * unit);
         ImGui::PushStyleColor(ImGuiCol_Text, shade(look.text));
-        ImGui::SetCursorScreenPos(at(84.f, input_y));
-        ImGui::SetNextItemWidth((width - 250.f) * unit);
+        ImGui::SetCursorScreenPos(at(window.input_at, input_y));
+        ImGui::SetNextItemWidth((width - window.input_margin) * unit);
 
         constexpr ImGuiInputTextFlags input_text_flags =
             ImGuiInputTextFlags_CallbackCompletion | ImGuiInputTextFlags_CallbackHistory |
@@ -311,14 +402,15 @@ void CConsole::OnFrame()
         // Amount of log lines
         string32 count;
         xr_sprintf(count, "%zu", amount);
-        const float count_width = face.text->CalcTextSizeA(19.f * unit, FLT_MAX, 0.f, count).x;
-        draw->AddText(face.text, 19.f * unit, at(width - 38.f, input_y + 1.f) - ImVec2(count_width, 0.f),
+        const float count_width = face.text->CalcTextSizeA(window.count_letters * unit, FLT_MAX, 0.f, count).x;
+        draw->AddText(face.text, window.count_letters * unit,
+            at(width - window.count_margin, input_y + window.count_down) - ImVec2(count_width, 0.f),
             ImGui::GetColorU32(shade(look.text_muted)), count);
     }
     ImGui::End();
 
     if (bGame && !m_disable_tips && !m_tips.empty())
-        draw_tips(at(70.f, height + 6.f), unit);
+        draw_tips(at(window.list_at.x, height + window.list_at.y), unit);
 
     ImGui::PopStyleColor(style_colors);
     ImGui::PopStyleVar(style_vars);
@@ -326,7 +418,8 @@ void CConsole::OnFrame()
 
 void CConsole::draw_tips(const ImVec2& corner, float unit)
 {
-    constexpr float width = 620.f, row = 40.f, inside = 6.f;
+    const ConsoleList& list = *g_console_list;
+    const float row = list.row, inside = list.inside;
     constexpr ImGuiWindowFlags tips_window_flags =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings |
@@ -339,12 +432,12 @@ void CConsole::draw_tips(const ImVec2& corner, float unit)
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(inside, inside) * unit);
     ImGui::SetNextWindowPos(corner);
     ImGui::SetNextWindowViewport(ImGui::GetMainViewport()->ID);
-    ImGui::SetNextWindowSize(ImVec2(width, std::min<int>(total, VIEW_TIPS_COUNT) * row + 2.f * inside) * unit);
+    ImGui::SetNextWindowSize(ImVec2(list.width, std::min<int>(total, g_console_lists->shown) * row + 2.f * inside) * unit);
     if (ImGui::Begin("##tooltip", nullptr, tips_window_flags))
     {
         ImDrawList* draw = ImGui::GetWindowDrawList();
         ImFont* const face = faces().text;
-        const float letters = 20.f * unit, small_letters = 18.f * unit;
+        const float letters = list.letters * unit, small_letters = list.small_letters * unit;
         const auto tint = [](u32 color, float alpha = 1.f) { return ImGui::GetColorU32(shade(color, alpha)); };
 
         // The chosen one comes into view once, and the wheel may take it away.
@@ -367,9 +460,9 @@ void CConsole::draw_tips(const ImVec2& corner, float unit)
                 ImGui::PopID();
                 const bool chosen = i == m_select_tip;
                 if (chosen || ImGui::IsItemHovered())
-                    draw->AddRectFilled(from, to, tint(look.accent, chosen ? 0.14f : 0.08f));
+                    draw->AddRectFilled(from, to, tint(look.accent, chosen ? list.chosen_tint : list.pointed_tint));
                 if (chosen)
-                    draw->AddRect(from, to, tint(look.text), 0.f, 2.f * unit);
+                    draw->AddRect(from, to, tint(look.text), 0.f, list.chosen_frame * unit);
                 if (chosen && itm_scroll_to != m_select_tip)
                 {
                     ImGui::SetScrollHereY();
@@ -379,13 +472,14 @@ void CConsole::draw_tips(const ImVec2& corner, float unit)
                     continue;
 
                 const std::string_view text = tip.text.c_str();
-                const ImVec2 words = from + ImVec2(19.f, (row - 20.f) / 2.f) * unit;
+                const ImVec2 words = from + ImVec2(list.name_at, (row - list.letters) / 2.f) * unit;
                 if (tip.HL_start >= 0 && tip.HL_start < tip.HL_finish && tip.HL_finish <= static_cast<int>(text.size()))
                 {
                     const float before = width_of(face, letters, PageToUtf8(text.substr(0, tip.HL_start)));
                     const float after = width_of(face, letters, PageToUtf8(text.substr(0, tip.HL_finish)));
-                    draw->AddRectFilled({words.x + before - 3.f * unit, from.y + 7.f * unit},
-                        {words.x + after + 3.f * unit, from.y + 33.f * unit}, tint(look.accent, 0.2f));
+                    draw->AddRectFilled({words.x + before - list.found_side * unit, from.y + list.found.x * unit},
+                        {words.x + after + list.found_side * unit, from.y + list.found.y * unit},
+                        tint(look.accent, list.found_tint));
                 }
                 const xr_string name = PageToUtf8(text);
                 draw->AddText(face, letters, words, tint(chosen ? look.text : look.text_dim),
@@ -398,8 +492,8 @@ void CConsole::draw_tips(const ImVec2& corner, float unit)
 
                     // The value ends at the column of the limits; a longer one is cut there.
                     const xr_string shown = PageToUtf8(value);
-                    const float name_end = words.x + width_of(face, letters, name) + 16.f * unit;
-                    const float value_end = from.x + (limits[0] ? 430.f : 584.f) * unit;
+                    const float name_end = words.x + width_of(face, letters, name) + list.value_gap * unit;
+                    const float value_end = from.x + (limits[0] ? list.value_end : list.limits_end) * unit;
                     const float value_start = std::max(name_end, value_end - width_of(face, letters, shown));
                     if (value_start < value_end)
                     {
@@ -408,7 +502,8 @@ void CConsole::draw_tips(const ImVec2& corner, float unit)
                             shown.data(), shown.data() + shown.size(), 0.f, &room);
                     }
                     const float limits_width = face->CalcTextSizeA(small_letters, FLT_MAX, 0.f, limits).x;
-                    draw->AddText(face, small_letters, {from.x + 584.f * unit - limits_width, words.y + unit},
+                    draw->AddText(face, small_letters,
+                        {from.x + list.limits_end * unit - limits_width, words.y + list.limits_down * unit},
                         tint(look.text_muted), limits);
                 }
 
@@ -633,7 +728,7 @@ IConsole_Command* CConsole::find_next_cmd(pcstr in_str, shared_str& out_str)
 
 bool CConsole::add_internal_cmds(pcstr in_str, vecTipsEx& out_v)
 {
-    if (out_v.size() >= MAX_TIPS_COUNT)
+    if (out_v.size() >= g_console_lists->longest)
     {
         return false;
     }
@@ -661,7 +756,7 @@ bool CConsole::add_internal_cmds(pcstr in_str, vecTipsEx& out_v)
             }
         }
 
-        if (out_v.size() >= MAX_TIPS_COUNT)
+        if (out_v.size() >= g_console_lists->longest)
         {
             return res;
         }
@@ -682,7 +777,7 @@ bool CConsole::add_internal_cmds(pcstr in_str, vecTipsEx& out_v)
                 res = true;
             }
         }
-        if (out_v.size() >= MAX_TIPS_COUNT)
+        if (out_v.size() >= g_console_lists->longest)
         {
             return res;
         }

@@ -62,6 +62,7 @@ void CTelekinesis::clear_deactivate()
     //
     for (u32 i = 0; i < objects.size(); i++)
     {
+        objects[i]->set_weight(true);
         objects[i]->switch_state(TS_None);
         xr_delete(objects[i]);
     }

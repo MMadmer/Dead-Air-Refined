@@ -7,6 +7,8 @@
 #ifndef DOORS_H_INCLUDED
 #define DOORS_H_INCLUDED
 
+#include "xrCore/Tuning.h"
+
 namespace doors
 {
 class door;
@@ -18,14 +20,22 @@ enum door_state : int
     door_state_closed,
 }; // enum door_state
 
-// The least that is reckoned with: a door is asked for this many seconds before it is reached, and from no nearer.
-constexpr float g_door_length = 1.1f;
-constexpr float g_door_open_time = 1.4f;
-// Nobody asks for a slow gate sooner than this: who comes earlier than it is open waits for it.
-constexpr float g_door_longest_open_time = 4.f;
-// What almost every door keeps within. A wider or a slower one is looked for on its own.
-constexpr float g_door_common_length = 2.f;
-constexpr float g_door_common_open_time = 2.f;
+struct Habits
+{
+    float least_reach, least_open_time, longest_open_time, common_reach, common_open_time, coming_body, leaving_body;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(least_reach, "least_reach");
+        in(least_open_time, "least_open_time");
+        in(longest_open_time, "longest_open_time", least_open_time);
+        in(common_reach, "common_reach");
+        in(common_open_time, "common_open_time");
+        in(coming_body, "coming_body");
+        in(leaving_body, "leaving_body");
+    }
+};
+inline const Tuning::Table<Habits> g_habits{"engine_doors"};
 
 } // namespace doors
 

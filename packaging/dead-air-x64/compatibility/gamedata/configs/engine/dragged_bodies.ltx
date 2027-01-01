@@ -1,0 +1,17 @@
+; How somebody drags a body he has taken hold of. A creature has the numbers with a key in brackets in [capture] of its
+; model; these are a man's, for a player whose model says nothing.
+
+[engine_dragging]
+reach = 1.4                   ; metres from his hand to the middle of the body, at most (pull_distance)
+in_hand = 0.3                 ; metres, where it is in his hand (distance)
+hold = 20500                  ; N, past which it is torn out of his hand (capture_force)
+time = 3                      ; seconds he pulls it to his hand (time_limit)
+pull = 8000                   ; N he pulls it with, at most (pull_force)
+slowed = 0.022                ; of the usual limits of a body, how fast it goes and turns while he pulls it (velocity_scale)
+pull_weights = 4              ; times its weight, he pulls it with
+turn_hold = 0.2               ; N m by the N of the hold: what is held turns in the hand, but not freely
+hand_follows = 0.2            ; of its way in a step, the hand of the physics behind that of the model
+strain_follows = 0.1          ; of its way in a step, the strain behind what the hand holds: a knock does not tear out of it what
+                              ; a pull does
+felt_from = 2.2               ; parts of the hold, one of which is the least pull he feels
+felt = 15                     ; parts of the hold, one of which takes him back then

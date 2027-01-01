@@ -1,0 +1,52 @@
+; The bushes that stand where a level's stock ones stood (docs/dead-air/SHRUBS.md). Their species, and which stock model is
+; what, stand in dead_air_x64_shrubs.ltx.
+
+; A line of a module in [shrub_policy] of that file goes before the key of its name here.
+[engine_bushes]
+max_top = 8.5, 8.5, 10.5, 4.7 ; metres: a taller stock BUSH, BUSH_GROUP, THICKET, CONIFER_BUSH stays as it is
+min_scale = 0.05              ; a stock bush smaller than that stays too
+spacing = 2.6                 ; metres between the bushes a group or a thicket is filled with
+dry_dead = 0.12               ; of the dry stock stands dead
+grows = 0.75, 1.25            ; times the heights of its species, what a bush may be asked for
+width = 0.8, 1.25             ; times as broad as its height gives its model, after the stock bush
+vertex_light = 0.7            ; the light in the vertices of a stock bush or tree at the middle of its height, of the whole
+stock_hemi = 1.4              ; times the light of the sky those models had
+
+; What a stock bush of one clump leaves to the one that takes its place.
+[engine_bushes_single]
+height = 0.96                 ; of its top
+width = 0.86                  ; of its breadth
+ground_from = 0.6             ; metres over its root the ground is looked for from: the root may hang over it or lie under
+ground_reach = 2              ; metres, how far down
+
+; A clump of a group or of a thicket, filled with bushes on a spiral.
+[engine_bushes_clump]
+most = 14                     ; bushes in one
+spread = 0.8                  ; of the clump's radius
+turn = 0.8                    ; radians at most off the spiral
+height = 0.6, 0.35            ; of the clump's top: the lowest, and what the roll adds
+width = 1.3                   ; times an even share of the clump
+widest = 1.6                  ; times as broad as tall
+ground_reach = 4              ; metres under the clump's foot the ground is looked for
+
+; How a bush is drawn by its height on the picture.
+[engine_bushes_detail]
+billboard = 0.5               ; of the height a tree becomes its billboard at
+mesh_least = 25               ; metres it stands as its mesh in any case
+gone_px = 5                   ; pixels: a lower one is not drawn
+fades_from = 0.8              ; of the distance it is gone at
+bend_px = 60                  ; pixels: its stems bend from there on, its limbs at twice that, its twigs at four times; at a half
+                              ; of it nothing does
+
+; How a stem, a limb or a twig gives way to the wind, by its length and its radius. The paces are of the stems, the limbs off
+; them and the twigs after those.
+[engine_bushes_bend]
+pace = 0.9, 1.5, 2.3, 3.1     ; how fast each swings, against the bush
+pace_length = 0.6             ; metres long a stem has that pace: a longer one is slower by the root of its length
+pace_between = 0.7, 1.5       ; times it, at least and at most
+thinnest = 0.0015             ; metres, the least radius it is counted with
+flex = 0.35                   ; of its length, what a long one of that radius gives way by
+flex_length = 0.5             ; metres, the length half of that is reached at
+flex_radius = 0.004           ; metres
+flex_power = 0.8              ; how much stiffer the thicker one
+flex_between = 0.03, 0.6      ; of its length, at least and at most

@@ -29,9 +29,6 @@ class BlastRumble
     float m_next{};
 
 public:
-    static constexpr float every = 0.2f; // seconds from stroke to stroke
-    static constexpr float stroke = 0.3f;
-
     // The first stroke of it.
     PadShake begin(const PadShake& blast, float now);
     // The next one, when its time has come.

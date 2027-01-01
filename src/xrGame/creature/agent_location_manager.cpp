@@ -21,8 +21,6 @@
 #include "base/memory_space.h"
 #include "xrEngine/ObjectRef.h"
 
-const float MIN_SUITABLE_ENEMY_DISTANCE = 3.f; // 10.f;
-
 struct CRemoveOldDangerCover
 {
     using MEMBER_STORAGE = CAgentMemberManager::MEMBER_STORAGE;
@@ -88,20 +86,20 @@ bool CAgentLocationManager::suitable(CAI_Stalker* object, const CCoverPoint* loc
             if (this->object().member().registered_in_combat(&(*I)->object()))
                 continue;
 
-            if ((*I)->object().Position().distance_to_sqr(location->position()) <= _sqr(5.f))
+            if ((*I)->object().Position().distance_to_sqr(location->position()) <= _sqr(g_squad_rules->covers_apart_m))
                 return (false);
 
             continue;
         }
 
         // check if member cover is too close
-        if ((*I)->cover()->m_position.distance_to_sqr(location->position()) <= _sqr(5.f))
+        if ((*I)->cover()->m_position.distance_to_sqr(location->position()) <= _sqr(g_squad_rules->covers_apart_m))
             // so member cover is too close
             //			if ((*I)->object().Position().distance_to_sqr(location->position()) <=
             // object->Position().distance_to_sqr(location->position()))
             // check if member to its cover is more close than we to our cover
             if ((*I)->object().Position().distance_to_sqr((*I)->cover()->m_position) <=
-                object->Position().distance_to_sqr(location->position()) + 2.f)
+                object->Position().distance_to_sqr(location->position()) + g_squad_rules->cover_claim_sqr_m)
                 return (false);
     }
 
@@ -118,7 +116,7 @@ bool CAgentLocationManager::suitable(CAI_Stalker* object, const CCoverPoint* loc
             if (bool known{}; DaAi::Tactics::cover_enemy_position(*object, (*I).m_object, known, enemy_position) &&
                 !known)
                 continue;
-            if (enemy_position.distance_to_sqr(location->position()) < _sqr(MIN_SUITABLE_ENEMY_DISTANCE))
+            if (enemy_position.distance_to_sqr(location->position()) < _sqr(g_squad_rules->enemy_apart_m))
                 return (false);
         }
     }
@@ -144,7 +142,7 @@ void CAgentLocationManager::make_suitable(CAI_Stalker* object, const CCoverPoint
             continue;
 
         // check if member cover is too close
-        if ((*I)->cover()->m_position.distance_to_sqr(location->position()) <= _sqr(5.f))
+        if ((*I)->cover()->m_position.distance_to_sqr(location->position()) <= _sqr(g_squad_rules->covers_apart_m))
         {
             //			Msg						("%6d : object [%s] disabled cover for object
             //[%s]",Device.dwFrame,*object->cName(),*(*I)->object().cName());

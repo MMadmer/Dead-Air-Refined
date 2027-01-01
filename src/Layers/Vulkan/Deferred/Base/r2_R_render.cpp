@@ -37,6 +37,7 @@
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
+#include "LampShadows.h"
 
 namespace xray::render
 {
@@ -446,7 +447,7 @@ void CRender::Render()
             // The budget goes to the nearest sources, measured to the edge of the lit area
             // (distance - radius): a lamp the camera stands inside scores negative and wins.
             // One-sided hysteresis in the same units - a face that held a slot last frame
-            // keeps a 1.5 m (or 15% of range) advantage - so near-equal lamps do not swap
+            // keeps an advantage - so near-equal lamps do not swap
             // shadows on every small camera move. Pointers are compared, never dereferenced,
             // so a source deleted between frames is safe.
             static xr_vector<const light*> s_prev_shadowed;
@@ -458,7 +459,7 @@ void CRender::Render()
             const auto score = [&](const light* L) // lower is more important
             {
                 const float base = L->position.distance_to(eye) - L->range;
-                return kept_last_frame(L) ? base - _max(1.5f, L->range * 0.15f) : base;
+                return kept_last_frame(L) ? base - _max(g_lamp_shadows->keeps, L->range * g_lamp_shadows->keeps_range) : base;
             };
 
             const bool over_budget = LP.v_shadowed.size() > budget;

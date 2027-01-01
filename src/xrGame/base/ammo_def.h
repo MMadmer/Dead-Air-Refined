@@ -5,9 +5,20 @@
 #pragma once
 
 #include "base/Cartridge.h"
+#include "xrCore/Tuning.h"
 
-// The material a bullet strikes with.
-constexpr pcstr bullet_material = "objects" DELIMITER "bullet";
+// configs\engine\weapons.ltx: the materials a strike is made with.
+struct StrikeMaterials
+{
+    shared_str bullet, blade;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(bullet, "bullet");
+        in(blade, "blade");
+    }
+};
+inline const Tuning::Table<StrikeMaterials> g_strike_materials{"engine_strike_materials"};
 
 class AmmoDef
 {

@@ -13,15 +13,14 @@
 
 namespace
 {
-constexpr float thinner = 1.f / 1.2f; // the trunk and the head by the foot
 constexpr float least_trunk = 0.01f;
-constexpr u64 impulse_steps = 30;
 
 // Of a body that stands on its own feet: it does not turn, and it rests when it no longer goes anywhere.
 SAllDDOParams rest_limits()
 {
-    const SOneDDOParams still{.velocity = 0.0001f, .acceleration = 0.001f};
-    return {.translational = still, .rotational = still, .L2frames = worldDisablingParams.objects_params.L2frames};
+    const Fvector2 limits = g_on_feet->still;
+    const SOneDDOParams still{.velocity = limits.x, .acceleration = limits.y};
+    return {.translational = still, .rotational = still, .L2frames = g_free_bodies_rest->usual.L2frames};
 }
 } // namespace
 
@@ -52,9 +51,7 @@ void CPHCharacter::Create(const Fvector& sizes)
     m_height = sizes.y;
     m_object_radius = m_radius;
     if (IsActor())
-        m_slide_material = GMLib.GetMaterialIdx("materials" DELIMITER "earth_slide");
-    else
-        m_forced_control = false;
+        m_slide_material = GMLib.GetMaterialIdx(g_on_feet->slippery.c_str());
 
     const auto parts = Parts(m_trunk);
     Solver::BodyDesc desc;
@@ -135,6 +132,12 @@ void CPHCharacter::SetPhysicsRefObject(IPhysicsShellHolder* ref_object)
     SetRules();
 }
 
+bool CPHCharacter::IsLed() const
+{
+    const IPhysicsShellHolder* const owner = PhysicsRefObject();
+    return owner && owner->ObjectIsLed();
+}
+
 void CPHCharacter::SetRules()
 {
     if (Exists())
@@ -156,7 +159,7 @@ void CPHCharacter::SetGhost(bool ghost)
 
 bool CPHCharacter::Overlaps(Solver::BodyId body) const { return Exists() && Bodies().overlap(m_presence, body); }
 
-float CPHCharacter::TrunkRadius() const { return m_radius * thinner; }
+float CPHCharacter::TrunkRadius() const { return m_radius * g_on_feet->trunk; }
 
 void CPHCharacter::SetSizes(const Fvector& sizes)
 {
@@ -170,7 +173,7 @@ void CPHCharacter::SetSizes(const Fvector& sizes)
 // The trunk begins inside the foot, where the two are as wide.
 std::array<Solver::Part, 3> CPHCharacter::Parts(float trunk_height) const
 {
-    const float down = m_radius * _sqrt(1.f - thinner * thinner) / 2.f;
+    const float down = m_radius * _sqrt(1.f - _sqr(g_on_feet->trunk)) / 2.f;
     const Fvector axis{0.f, 1.f, 0.f};
     const auto at = [this](float height) { return Fvector{0.f, m_radius + height, 0.f}; };
     Fsphere foot, head;
@@ -232,7 +235,7 @@ bool CPHCharacter::TryBox(const Fvector& sizes, float deepest)
 std::optional<CPHCharacter::WayOver> CPHCharacter::FindWayOver(
     const Fvector& from, const Fvector& ahead, float least) const
 {
-    constexpr float highest = 1.4f, drop = 0.5f; // what is higher is a ledge to climb onto
+    const float highest = g_on_feet_steps->over_highest, drop = g_on_feet_steps->over_drop;
     const auto way = [&](float height, std::span<const Solver::Part> parts) -> std::optional<WayOver> {
         const auto over = m_walker->over(from, ahead, least, highest, drop, parts);
         return over ? std::optional(WayOver{over->rise, over->ahead, height}) : std::nullopt;
@@ -316,7 +319,7 @@ void CPHCharacter::DeathPosition(Fvector& deathPos) const
 
 bool CPHCharacter::TryPosition(const Fvector& pos)
 {
-    if (!Exists() || m_forced_control || JumpState())
+    if (!Exists() || ForcedPhysicsControl() || JumpState())
         return false;
     // What bears it carries it, and what it is in lets it out, by the steps of the world alone.
     Solver::World& bodies = Bodies();
@@ -338,10 +341,22 @@ bool CPHCharacter::TryPosition(const Fvector& pos)
     SetPosition(all ? pos : Fvector().add(from, free));
     m_last_move.sub(m_frame.position, from).mul(1.f / seconds);
     if (all)
-        Disable();
+        Rest();
     else
         Enable();
     return all;
+}
+
+void CPHCharacter::LeadTo(const Fvector& pos)
+{
+    SetPosition(pos);
+    Rest();
+}
+
+void CPHCharacter::Rest()
+{
+    Disable();
+    m_frame.support = SupportKind::None;
 }
 
 Fvector CPHCharacter::FreeWay(const Fvector& way)
@@ -360,9 +375,25 @@ void CPHCharacter::SetVelocity(Fvector vel)
 {
     if (!Exists())
         return;
-    if (const float speed = vel.magnitude(); speed > default_l_limit)
-        vel.mul(default_l_limit / speed);
+    if (const float speed = vel.magnitude(); speed > g_free_bodies->fastest)
+        vel.mul(g_free_bodies->fastest / speed);
     m_frame.velocity = vel;
+}
+
+void CPHCharacter::StartAnew(const Fvector& vel)
+{
+    SetVelocity(vel);
+    if (!Exists())
+        m_frame.velocity = vel;
+    m_safe_velocity = m_frame.velocity;
+    m_last_move = Borne(m_frame.velocity);
+}
+
+Fvector CPHCharacter::OwnVelocity() const
+{
+    if (!m_active)
+        return Borne(m_frame.velocity);
+    return IsActor() ? Borne(m_safe_velocity) : m_last_move;
 }
 
 void CPHCharacter::ApplyImpulse(const Fvector& dir, float P)
@@ -374,7 +405,7 @@ void CPHCharacter::ApplyImpulse(const Fvector& dir, float P)
         m_impulse.invert(m_frame.up);
     Enable();
     m_lost_control = m_external_impulse = true;
-    m_impulse_end = ph_world->StepsNum() + impulse_steps;
+    m_impulse_end = ph_world->StepsNum() + g_on_feet->blow_steps;
     m_frame.velocity = {};
     m_force.mul(m_impulse, P / fixed_step);
 }
@@ -394,9 +425,11 @@ void CPHCharacter::SetAcceleration(Fvector accel)
     // The hand of a player trembles.
     if (IsActor())
     {
+        const Fvector2 trembles = g_on_feet->trembles;
         const float had = m_acceleration.magnitude(), has = accel.magnitude();
-        if (Fvector().set(m_acceleration).normalize_safe().similar(Fvector().set(accel).normalize_safe(), 0.05f) &&
-            fis_zero(has - had, 0.5f))
+        if (Fvector().set(m_acceleration).normalize_safe().similar(
+                Fvector().set(accel).normalize_safe(), trembles.x) &&
+            fis_zero(has - had, trembles.y))
             return;
     }
     if (!fis_zero(accel.square_magnitude()))
@@ -423,21 +456,20 @@ void CPHCharacter::Jump(const Fvector& jump_velocity)
     }
 
     const bool climbs = m_ladder.ClimbingState();
-    if (m_lost_control || Slips() || (!climbs && m_frame.height(m_ground_normal) <= 0.5f))
+    if (m_lost_control || Slips() || (!climbs && m_frame.height(m_ground_normal) <= g_on_feet_slopes->jumps))
         return;
     m_jump = true;
     if (climbs)
     {
-        constexpr float off_ladder = 3.f;
         m_ladder.GetJumpDir(m_acceleration, m_jump_velocity);
-        m_jump_velocity.mul(off_ladder);
+        m_jump_velocity.mul(g_on_feet_jump->off_ladder);
     }
     else
     {
-        constexpr float run_up = 1.2f, will = 0.2f;
         const Fvector goes = Fvector().sub(m_frame.velocity, m_support.velocity);
-        m_jump_velocity.mul(m_frame.flat(goes), run_up);
-        m_jump_velocity.mad(m_frame.flat(m_acceleration), will / std::max(m_acceleration.magnitude(), 1.f));
+        m_jump_velocity.mul(m_frame.flat(goes), g_on_feet_jump->run_up);
+        m_jump_velocity.mad(
+            m_frame.flat(m_acceleration), g_on_feet_jump->will / std::max(m_acceleration.magnitude(), 1.f));
         m_jump_velocity.mad(m_frame.up, m_jump_up_velocity);
     }
     Enable();
@@ -446,6 +478,11 @@ void CPHCharacter::Jump(const Fvector& jump_velocity)
 EEnvironment CPHCharacter::CheckInvironment() const
 {
     return m_lost_control ? peInAir : m_ladder.ClimbingState() ? peAtWall : peOnGround;
+}
+
+SupportKind CPHCharacter::Bearing() const
+{
+    return m_frame.support == SupportKind::None && !m_lost_control ? SupportKind::Ground : m_frame.support;
 }
 
 void CPHCharacter::GroundNormal(Fvector& norm) const
@@ -499,7 +536,7 @@ const Fmatrix& CPHCharacter::XFORM() const { return PhysicsRefObject()->ObjectXF
 
 void CPHCharacter::get_Box(Fvector& sz, Fvector& c) const
 {
-    const float down = m_radius * _sqrt(1.f - thinner * thinner) / 2.f;
+    const float down = m_radius * _sqrt(1.f - _sqr(g_on_feet->trunk)) / 2.f;
     const float wide = 2.f * TrunkRadius();
     sz.set(wide, wide + m_trunk + down, wide);
     c.mad(m_center, m_frame.up, m_trunk / 2.f - down);

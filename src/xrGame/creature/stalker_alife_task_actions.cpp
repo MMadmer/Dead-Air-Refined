@@ -44,6 +44,7 @@
 #include "creature/stalker_movement_manager_base.h"
 #include "alife/alife_monster_brain.h"
 #include "alife/xrServer_Objects_ALife.h"
+#include "creature/stalker_data.h"
 
 using namespace StalkerSpace;
 using namespace StalkerDecisionSpace;
@@ -64,7 +65,8 @@ void CStalkerActionSolveZonePuzzle::initialize()
     m_stop_weapon_handling_time = Device.dwTimeGlobal;
     if (object().inventory().ActiveItem() && object().best_weapon() &&
         (object().inventory().ActiveItem()->object().ID() == object().best_weapon()->object().ID()))
-        m_stop_weapon_handling_time += Random.randI(30000) + 30000;
+        m_stop_weapon_handling_time +=
+            Random.randI(g_stalker_idle->weapon_ready_for.x, g_stalker_idle->weapon_ready_for.y);
 
     object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeGamePath);
@@ -105,7 +107,7 @@ void CStalkerActionSolveZonePuzzle::execute()
 CStalkerActionSmartTerrain::CStalkerActionSmartTerrain(CAI_Stalker* object, LPCSTR action_name)
     : inherited(object, action_name)
 {
-    set_inertia_time(30000);
+    set_inertia_time(g_stalker_idle->keeps_task);
 }
 
 void CStalkerActionSmartTerrain::initialize()
@@ -147,7 +149,8 @@ void CStalkerActionSmartTerrain::execute()
     if (completed())
         object().CObjectHandler::set_goal(eObjectActionStrapped, object().best_weapon());
 
-    object().sound().play(eStalkerSoundHumming, 60000, 10000);
+    object().sound().play(
+        eStalkerSoundHumming, g_stalker_pauses->before_humming.most, g_stalker_pauses->before_humming.least);
 
     CSE_ALifeHumanAbstract* stalker =
         smart_cast<CSE_ALifeHumanAbstract*>(ai().alife().objects().object(m_object->ID()));

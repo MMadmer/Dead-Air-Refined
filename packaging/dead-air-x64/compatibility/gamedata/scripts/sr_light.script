@@ -1,5 +1,9 @@
 local light_zones = {}
 
+-- the hours torches are lit from and up to
+local TORCHES_OUT = system_ini():r_float("engine_far_squads_manners", "torches_out")
+local TORCHES_ON = system_ini():r_float("engine_far_squads_manners", "torches_on")
+
 local indoor_levels = {
 	jupiter_underground 	= true,
 
@@ -138,7 +142,7 @@ function check_light(stalker)
 	if not forced then
 		-- The sky's hour (level.sky_hours): a torch comes on at the season's dusk, not at the clock's.
 		local htime = level.sky_hours and level.sky_hours() or level.get_time_hours()
-		if (htime <= 5 or htime >= 19) 
+		if (htime <= TORCHES_OUT or htime >= TORCHES_ON) 
 		or (indoor_levels[level.name()] == true)
 		--or (level_weathers.get_weather_manager():get_curr_weather() == "veryfoggy")
 		then

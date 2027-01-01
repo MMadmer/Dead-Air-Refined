@@ -53,7 +53,7 @@ public:
 
     pcstr GetDebugType() override { return "CUIItemInfo"; }
 
-    u32 delay{500}; // how long the cursor stands on a cell before the card comes, in milliseconds
+    u32 delay; // how long the cursor stands on a cell before the card comes, in milliseconds
 
 private:
     void Ask();

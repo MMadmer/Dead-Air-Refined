@@ -236,7 +236,7 @@ TEST(effects_library, functions_know_their_answers)
 // The gusts as the video card works them out are those of the weather's own field.
 TEST(effects_library, gusts_are_the_weathers)
 {
-    env::WindFrame air;
+    env::WindFrame air = env::StillAir();
     air.dir = 0.8f;
     air.norm = 0.6f;
     air.field_ofs = {123.4f, -45.6f};

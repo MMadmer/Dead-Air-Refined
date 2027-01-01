@@ -29,12 +29,18 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrEngine/xr_object_list.h"
+#include "xrCore/Tuning.h"
 
 // A creature in a seat: it is carried, does what it was told, drives, and aims what the seat has at its enemy.
 
 namespace
 {
-constexpr float remembered_middle = 1.f; // of somebody whose feet alone are remembered
+struct SeatedCreatures
+{
+    float remembered_middle;
+    void Read(const Tuning::Section& in) { in(remembered_middle, "remembered_middle"); }
+};
+const Tuning::Table<SeatedCreatures> g_seated_creatures{"engine_creatures_seated"};
 
 // Who sits moves with what he sits on.
 Fvector velocity_of(CEntityAlive& body, const Fvector& middle)
@@ -131,7 +137,7 @@ bool CCustomMonster::seat_target(SeatTarget& target) const
     if (!known.m_object)
         return false;
     target.point = known.m_object_params.m_position;
-    target.point.y += remembered_middle;
+    target.point.y += g_seated_creatures->remembered_middle;
     return true;
 }
 

@@ -23,6 +23,26 @@
 #include <algorithm>
 #include <functional>
 
+namespace
+{
+// configs\engine\beast_blows.ltx
+struct Judging
+{
+    float run_up, into_victim;
+    float breast;
+    float asked_before;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(run_up, "run_up");
+        in(into_victim, "into_victim");
+        in(breast, "breast");
+        in(asked_before, "asked_before");
+    }
+};
+const Tuning::Table<Judging> g_judging{"engine_beast_blow"};
+} // namespace
+
 void StrikeFollower::begin(const std::span<const strike::Strike> known)
 {
     m_count = 0;
@@ -87,7 +107,7 @@ void StrikeFollower::judge(Lasting& lasting, const strike::Strike& stroke, const
             const float gap = strike::gap(Fvector().lerp(before, place, open->first),
                 Fvector().lerp(before, place, open->second), end.thickness, *body);
             lasting.nearest = std::min(lasting.nearest, gap);
-            touches |= gap <= strike::tolerance;
+            touches |= gap <= strike::measure->tolerance;
         }
         touches = touches && lands(stroke, *victim);
     }
@@ -123,8 +143,6 @@ void StrikeFollower::look(const BlendRef& playing, const std::span<const strike:
         return;
     }
 
-    // A frame or two before a strike its poses are asked for.
-    constexpr float lead = .25f; // s of the clip
     const float now = m_blend->timeCurrent;
     const bool turned = now < m_seen;
     const float to = turned ? m_blend->last() : now;
@@ -137,7 +155,7 @@ void StrikeFollower::look(const BlendRef& playing, const std::span<const strike:
     for (u32 n = 0; n < m_count; ++n)
     {
         const strike::Strike& stroke = known[m_lasting[n].index];
-        if (m_lasting[n].swing.over() || to + lead < stroke.window.opens)
+        if (m_lasting[n].swing.over() || to + g_judging->asked_before < stroke.window.opens)
             continue;
         lasts = true;
         judge(m_lasting[n], stroke, to, beast, victim, body);
@@ -157,7 +175,6 @@ void StrikeFollower::look(const BlendRef& playing, const std::span<const strike:
 float FlyingFront::comes(
     const CGameObject& beast, const std::span<const strike::End> ends, const CEntityAlive& victim)
 {
-    constexpr float breast = .2f; // m across
     IKinematics* const model = smart_cast<IKinematics*>(beast.Visual());
     if (!model)
         return flt_max;
@@ -176,7 +193,7 @@ float FlyingFront::comes(
     {
         Fvector place;
         bool front = true;
-        float thickness = breast;
+        float thickness = g_judging->breast;
         if (n + 1 == count)
             beast.Center(place);
         else
@@ -251,7 +268,6 @@ float StrikeJudge::lands_within(const MotionID motion) const
 
 std::optional<StrikeJudge::Over> StrikeJudge::passes_over(const CEntityAlive& victim) const
 {
-    constexpr float runs_up = 1.5f; // m
     if (m_leaps || !followed())
         return {};
     const MotionID motion = followed()->motionID;
@@ -260,10 +276,10 @@ std::optional<StrikeJudge::Over> StrikeJudge::passes_over(const CEntityAlive& vi
         if (stroke.row.motion == motion && stroke.plain() && (!lowest || stroke.low < lowest->low))
             lowest = &stroke;
     if (!lowest || lowest->low == flt_max ||
-        victim.Position().distance_to(m_object->Position()) > lowest->touches() + runs_up)
+        victim.Position().distance_to(m_object->Position()) > lowest->touches() + g_judging->run_up)
         return {};
-    constexpr float into = .2f; // m below the highest of him
-    const float top = strike::Body(victim).top() - into + victim.Position().y - m_object->Position().y;
+    const float top =
+        strike::Body(victim).top() - g_judging->into_victim + victim.Position().y - m_object->Position().y;
     if (lowest->low <= top)
         return {};
     return Over{.ahead = lowest->reach, .height = lowest->low, .wanted = top};

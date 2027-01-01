@@ -1,0 +1,18 @@
+; What moves on a level by itself or by a hand: doors, gates, lifts, platforms.
+
+[engine_moving_things]
+leaf = door                   ; the bone of a leaf on a hinge or a slide
+slowest = 0.02                ; of the way a second: a leaf that trembles in its joint does not move
+at_end = 0.05                 ; of the way
+told_every = 0.1              ; of the way: so often the creatures are told of it
+comes_off = 0.3               ; metres from the place its joint holds it at: it is broken out of its frame
+unboxed_width = 1.1           ; metres, of a leaf whose model says no shape
+unboxed_half_height = 1       ; metres, the same
+unboxed_half_depth = 0.03     ; metres, the same
+; The way of a body led by an animation is learnt by its poses.
+poses_a_second = 8            ; of the motion
+poses = 8, 128                ; of the whole of it, the least and the most
+stirs = 0.01                  ; metres, or of the way of an axis: a body that goes less than that stands
+
+[engine_moving_things_ahead]
+looks_ahead = 1.5             ; seconds of his way a creature minds what moves over it

@@ -5,9 +5,6 @@ class CStateMonsterHittedMoveOut : public CState
 {
     using inherited = CState;
 
-    static constexpr float DIST_TO_PATH_END = 1.5f;
-    static constexpr float DIST_TO_HIT_POINT = 3.f;
-
 private:
     struct
     {

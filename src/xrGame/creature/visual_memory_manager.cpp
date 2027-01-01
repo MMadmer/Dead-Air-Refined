@@ -41,6 +41,19 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrEngine/xr_object_list.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\creature_senses.ltx
+struct SeenData
+{
+    u32 things_kept;
+
+    void Read(const Tuning::Section& in) { in(things_kept, "things_kept", 1); }
+};
+const Tuning::Table<SeenData> g_seen{"engine_sight"};
+} // namespace
 
 void SetActorVisibility(u16 who, float value);
 
@@ -92,7 +105,7 @@ CVisualMemoryManager::CVisualMemoryManager(vision_client* client)
 
 void CVisualMemoryManager::initialize()
 {
-    m_max_object_count = 128;
+    m_max_object_count = g_seen->things_kept;
     m_enabled = true;
     m_objects = nullptr;
 }

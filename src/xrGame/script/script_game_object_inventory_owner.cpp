@@ -1238,6 +1238,18 @@ void CScriptGameObject::torch2_set_offset_z(float value)
         torch->SetTorch2OffsetZ(value);
 }
 
+void CScriptGameObject::torch2_set_dark(bool value)
+{
+    if (CTorch* torch = get_torch(*this, "torch2_set_dark"))
+        torch->SetHeadlampDark(value);
+}
+
+bool CScriptGameObject::torch2_enabled()
+{
+    const CTorch* torch = get_torch(*this, "torch2_enabled");
+    return torch && torch->HeadlampOn();
+}
+
 bool CScriptGameObject::torch_enabled() const
 {
     CTorch* torch = smart_cast<CTorch*>(&object());
@@ -1429,6 +1441,15 @@ CScriptGameObject* CScriptGameObject::active_detector() const
         return (detector->IsWorking() ? result->object().lua_game_object() : nullptr);
     }
     return (nullptr);
+}
+
+u32 CScriptGameObject::last_slot() const
+{
+    const CInventoryOwner* const owner = smart_cast<CInventoryOwner*>(&object());
+    if (owner)
+        return owner->inventory().LastSlot();
+    GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CInventoryOwner : cannot access class member last_slot!");
+    return 0;
 }
 
 CScriptGameObject* CScriptGameObject::item_in_slot(u32 slot_id) const
@@ -2157,7 +2178,7 @@ float CScriptGameObject::GetActorMaxWeight() const
                                         "CActor : cannot access class member GetActorMaxWeight!");
         return false;
     }
-    return pActor->inventory().GetMaxWeight();
+    return pActor->conditions().Boosted(eBoostMaxWeight, pActor->inventory().GetMaxWeight());
 }
 
 void CScriptGameObject::SetActorMaxWeight(float max_weight)
@@ -2169,7 +2190,7 @@ void CScriptGameObject::SetActorMaxWeight(float max_weight)
                                         "CActor : cannot access class member SetActorMaxWeight!");
         return;
     }
-    pActor->inventory().SetMaxWeight(max_weight);
+    pActor->inventory().SetMaxWeight(max_weight - pActor->conditions().Boosted(eBoostMaxWeight));
 }
 
 void CScriptGameObject::SetRadiationDetector(bool enabled)
@@ -2260,7 +2281,7 @@ float CScriptGameObject::GetActorMaxWalkWeight() const
                                         "CActor : cannot access class member GetActorMaxWalkWeight!");
         return false;
     }
-    return pActor->conditions().m_MaxWalkWeight;
+    return pActor->conditions().MaxWalkWeight();
 }
 
 void CScriptGameObject::SetActorMaxWalkWeight(float max_walk_weight)
@@ -2272,7 +2293,7 @@ void CScriptGameObject::SetActorMaxWalkWeight(float max_walk_weight)
                                         "CActor : cannot access class member SetActorMaxWalkWeight!");
         return;
     }
-    pActor->conditions().m_MaxWalkWeight = max_walk_weight;
+    pActor->conditions().SetMaxWalkWeight(max_walk_weight);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -2316,9 +2337,9 @@ float CScriptGameObject::GetAdditionalMaxWalkWeight() const
     }
 
     if (outfit)
-        return outfit->m_additional_weight2;
+        return outfit->m_additional_weight;
 
-    return backpack->m_additional_weight2;
+    return backpack->m_additional_weight;
 }
 
 void CScriptGameObject::SetAdditionalMaxWeight(float add_max_weight)

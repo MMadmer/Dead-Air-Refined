@@ -11,8 +11,11 @@
 
 local SKIP_FACTION_SELECTION = false -- TRUE to disable faction selection menu and start normally
 
+local MESSAGE_TOP = system_ini():r_float("engine_menu_message", "top")
+local MESSAGE_UPDATES = system_ini():r_u32("engine_menu_message", "updates")
+
 function only_campfire_saves()
-	return axr_main.config:r_value("mm_options","enable_only_campfire",1,false) == true
+	return axr_main.config:r_value("mm_options","enable_only_campfire",1) == true
 end
 
 class "main_menu" (CUIScriptWnd)
@@ -143,7 +146,7 @@ end
 
 function main_menu:OnButton_last_save()
 	--[[
-	if (axr_main.config:r_value("mm_options","enable_only_campfire",1,false) == true) and (db.actor) then
+	if (axr_main.config:r_value("mm_options","enable_only_campfire",1) == true) and (db.actor) then
 		if (db.actor.health > 0) then
 			self.message_box:InitMessageBox("message_box_error")
 			self.message_box:SetText("st_only_campfire_load")
@@ -189,7 +192,7 @@ end
 
 function main_menu:OnButton_disconnect_clicked()
 	--[[
-	if (axr_main.config:r_value("mm_options","enable_only_campfire",1,false) == true) and (db.actor) then
+	if (axr_main.config:r_value("mm_options","enable_only_campfire",1) == true) and (db.actor) then
 		if (db.actor.health > 0) then
 			self.message_box:InitMessageBox("message_box_error")
 			self.message_box:SetText("st_only_campfire_quit")
@@ -338,7 +341,7 @@ end
 -- End AtmosFear options dialog
 function main_menu:OnButton_load_clicked()
 	--[[
-	if (axr_main.config:r_value("mm_options","enable_only_campfire",1,false) == true) and (db.actor) then
+	if (axr_main.config:r_value("mm_options","enable_only_campfire",1) == true) and (db.actor) then
 		if (db.actor.health > 0) then
 			self.message_box:InitMessageBox("message_box_error")
 			self.message_box:SetText("st_only_campfire_load")
@@ -445,7 +448,7 @@ function main_menu:SetMsg(text,tmr)
 	-- in the middle, as high as its words
 	local edge = self.msg_wnd_text:GetWndPos().y
 	self.msg_wnd:SetHeight(self.msg_wnd_text:GetHeight() + 2 * edge)
-	self.msg_wnd:SetWndPos(vector2():set((1024 - self.msg_wnd:GetWidth()) / 2, 80))
+	self.msg_wnd:SetWndPos(vector2():set((1024 - self.msg_wnd:GetWidth()) / 2, MESSAGE_TOP))
 
-	self.msg_wnd_timer = 100*tmr
+	self.msg_wnd_timer = MESSAGE_UPDATES*tmr
 end

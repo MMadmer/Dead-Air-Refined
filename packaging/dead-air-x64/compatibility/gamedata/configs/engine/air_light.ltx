@@ -1,0 +1,43 @@
+; The light the air shows: the shafts of the sun, the beams of the lamps and of the player's torch.
+
+; The cells the air in front of the camera is divided into. Low, medium, high of r2_sun_shafts in the first three.
+[engine_air_light_grid]
+tile = 16, 12, 8        ; pixels of the picture, the side of a cell
+slices = 64, 64, 96     ; cells from the camera to the farthest air
+lamp_tile = 16, 12, 12  ; pixels of the picture, the side of a cell of the lamps' light
+nearest = 0.1           ; metres, where the cells begin
+farthest = 200          ; metres, where they end
+
+; What the air is made of.
+[engine_air_light]
+path = 40           ; metres of air at the height of the eyes that leave 1/e of a light
+level = 4           ; of the weather's strength of the shafts, where a long lit path levels off
+thinning = 60       ; metres up at which the air holds 1/e as much
+eyes = 1.7          ; metres over the ground, where the air is as dense as `path` says
+ground_radius = 32  ; metres around the camera the ground's height is the mean of
+wisp = 14           ; metres, the size of the wisps
+wisp_share = 0.6    ; share of the density the wisps move
+drift = 0.6         ; of the wind's speed the wisps drift by
+stir_walk = 2.5     ; seconds a wisp is followed where a local wind stirs the air
+stir_breaks = 3     ; m/s of a local wind that breaks the wisps up into small ones
+history = 0.9       ; share of the frame before
+
+; The beams of the lamps and of the torch.
+[engine_air_light_lamps]
+history = 0.9           ; share of the frame before
+history_changed = 0.5   ; the same in the reach of a lamp that moved, turned or flickered
+history_traced = 0.81   ; the same with traced shadows, which take every other frame
+beam_gain = 0.93307495  ; light a beam's air shows a metre of depth, of the lamp's, for a sphere of one metre about it
+torch_search = 10       ; metres around the camera the player's torch is looked for
+torch_edge = 0.6        ; from the edge of the torch's cone to its axis, where the beam has its whole light
+
+; How much of a lamp's light the weather's haze shows, over r__froxel_torch: the sum of the fog's and the rain's.
+[engine_air_haze]
+fog = 15      ; metres over the distance of the fog: a fog of 1000 m shows 1.5 %
+rain = 0.12   ; in a full rain
+least = 0.03  ; under it, in clear air, there is none
+most = 0.3    ; the most of the sum
+
+; Smoke, dust, steam and mist, which take the sun's shadow out of the same cells.
+[engine_lit_particles]
+kept = 120  ; frames after the last such particle in view the cells are still filled

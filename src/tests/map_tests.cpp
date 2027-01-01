@@ -7,6 +7,7 @@
 
 #include "xrCore/XML/XMLDocument.hpp"
 #include "xrGame/alife/map_location_list.h"
+#include "xrGame/level/map_manager.h"
 #include "xrGame/level/map_spot_style.h"
 
 #include "check.h"
@@ -186,6 +187,25 @@ TEST(map, a_save_keeps_its_layout)
     const CMapLocation* scout = list->Find("ui_pda2_scout_location", 12);
     CHECK(scout && !scout->SpotEnabled() && !scout->HintEnabled() && scout->IsUserDefined());
     CHECK(list->Find("secondary_task_location", 517)->OwnerTask() == "find_the_case");
+}
+
+// The kinds the player put away hide their marks and leave each of them as it is.
+TEST(map, a_kind_is_put_away_in_one_place)
+{
+    const CMapLocation stash("treasure_unique", 1), medic("ui_pda2_medic_location", 2), task("secondary_task_location", 3),
+        place("primary_object", 4), story("storyline_task_location", 5);
+    CMapLocation hidden("treasure", 6);
+    hidden.DisableSpot();
+    KindsOfMarks kinds;
+    CHECK(kinds.Show(stash) && kinds.Show(medic) && kinds.Show(task) && kinds.Show(place) && kinds.Show(story));
+    CHECK(!kinds.Show(hidden), "one that is put away by itself");
+
+    kinds.treasures = false;
+    CHECK(!kinds.Show(stash) && stash.SpotEnabled() && kinds.Show(medic) && kinds.Show(task) && kinds.Show(place));
+    kinds = {.treasures = true, .quest_people = false, .secondary_tasks = false, .primary_objects = false};
+    CHECK(kinds.Show(stash) && !kinds.Show(hidden), "a kind that is back does not bring back what was away");
+    CHECK(!kinds.Show(medic) && !kinds.Show(task) && !kinds.Show(place));
+    CHECK(kinds.Show(story), "a kind nobody puts away");
 }
 
 namespace

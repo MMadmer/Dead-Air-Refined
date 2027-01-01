@@ -29,8 +29,7 @@
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
 #include "creature/member_enemy.h"
-
-extern const float wounded_enemy_reached_distance;
+#include "creature/stalker_data.h"
 
 namespace
 {
@@ -492,7 +491,7 @@ void CAgentEnemyManager::assign_wounded()
                 continue;
 
             CAgentMemberManager::iterator i = object().member().member(mask);
-            if (member_distance_sqr((*i)->object(), *wounded) > _sqr(wounded_enemy_reached_distance))
+            if (member_distance_sqr((*i)->object(), *wounded) > _sqr(g_stalker_combat->wounded_reached))
                 continue;
 
             if (wounded_processor((*J).m_object) != ALife::_OBJECT_ID(-1))

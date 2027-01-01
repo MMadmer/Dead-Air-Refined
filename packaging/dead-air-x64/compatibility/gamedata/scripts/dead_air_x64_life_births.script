@@ -8,8 +8,13 @@
 -- and no terrain has a clock of its own for it any more.
 
 local DAY = 86400				-- seconds
-local PERIOD_OF_FIRES = 12000	-- seconds of the game between two looks at the fires of a terrain
-local FLAGS_A_CALL = 8
+local PERIOD_OF_FIRES = system_ini():r_float("engine_kept_fires", "terrain_every")
+local FLAGS_A_CALL = system_ini():r_u32("engine_terrain_turn", "flags_a_call")
+local VISITED_WITHIN = system_ini():r_float("engine_terrain_turn", "visited_within")
+local TURN = system_ini():r_float("engine_terrain_turn", "every")
+local FARTHER_LEAST = system_ini():r_float("engine_terrain_turn", "farther_least")
+-- As text: a number of the settings has the precision of a float.
+local A_METRE = tonumber(system_ini():r_string("engine_terrain_turn", "a_metre"))
 
 local said = {}
 
@@ -187,7 +192,7 @@ function bear_uncounted(id)
 	local terrain = terrain_of(id)
 	if (terrain == nil or terrain.disabled or terrain.respawn_params == nil) then return end
 	local level_name = level_of(terrain)
-	local machines = axr_main.config:r_value("mm_options", "enable_heli_spawn", 1, true)
+	local machines = axr_main.config:r_value("mm_options", "enable_heli_spawn", 1) ~= false
 	if (machines and xms_world and xms_world.keep) then
 		machines = xms_world.keep("random_stalkers", level_name) or xms_world.keep("mutants", level_name)
 	end
@@ -295,7 +300,7 @@ local function look_at_player(terrain)
 	if (before and terrain.dist_to_actor >= before.position:distance_to(alife():actor().position)) then return end
 	nearest.id = terrain.id
 	nearest.dist = terrain.dist_to_actor
-	if (terrain.dist_to_actor <= 50) then xr_statistic.smart_terrain_mark_visited(terrain) end
+	if (terrain.dist_to_actor <= VISITED_WITHIN) then xr_statistic.smart_terrain_mark_visited(terrain) end
 end
 
 local function turn(terrain)
@@ -313,7 +318,7 @@ local function turn(terrain)
 		terrain.last_respawn_update = game.get_game_time()
 		terrain:try_respawn()
 	end
-	terrain.__check_time = now + 500 + math.max(500, 0.025 * terrain.dist_to_actor)
+	terrain.__check_time = now + TURN + math.max(FARTHER_LEAST, A_METRE * terrain.dist_to_actor)
 
 	if (terrain.online) then
 		look_at_player(terrain)

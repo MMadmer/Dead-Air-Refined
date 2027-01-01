@@ -17,9 +17,19 @@
 #include "base/inventory_space.h"
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_ALife.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
+// configs\engine\player_condition.ltx
+struct PlayerHelmetData
+{
+    float filters_hold_from;
+
+    void Read(const Tuning::Section& in) { in(filters_hold_from, "filters_hold_from"); }
+};
+const Tuning::Table<PlayerHelmetData> g_player_helmet{"engine_player_helmet"};
+
 struct HelmetFilterRuntimeState
 {
     CSE_Abstract* serverEntity{};
@@ -218,7 +228,7 @@ float CHelmet::GetDefHitTypeProtection(ALife::EHitType hit_type) const
     float condition = GetCondition();
     if (UseFilters() &&
         (hit_type == ALife::eHitTypeChemicalBurn || hit_type == ALife::eHitTypeRadiation) &&
-        (condition < 0.25f || !GetFiltersElapsed()))
+        (condition < g_player_helmet->filters_hold_from || !GetFiltersElapsed()))
     {
         condition = 0.0f;
     }

@@ -16,12 +16,26 @@ constexpr pcstr sign_names[]{"left_foot", "right_foot", "left_palm", "right_palm
     "effort_hard", "breath"};
 static_assert(std::size(sign_names) == size_t(ParkourMove::Sign::Count));
 
-constexpr float near_enough = 1.15f; // of the distance the motion is written for
-constexpr float steps_up_to_it = 0.35f; // metres who does not run goes to it before it begins
-constexpr float slowest = 0.8f, fastest = 1.25f; // of the pace of the rows
-constexpr float shallowest_top = 0.3f; // metres: he stays on nothing thinner
-constexpr float eye_of[]{1.656f, 1.38f, 1.1f}; // of a man of each stance
-constexpr float breath_left = 0.02f; // of the stamina: nobody spends the last of it
+// configs\engine\parkour.ltx
+struct ParkourUsualData
+{
+    float run_from, walk_from, holds_on_from, down_most;
+    float slide_friction, slide_ends, slide_longest;
+    Fvector2 look;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(run_from, "run_from");
+        in(walk_from, "walk_from", EPS);
+        in(holds_on_from, "holds_on_from");
+        in(down_most, "down_most");
+        in(slide_friction, "slide_friction");
+        in(slide_ends, "slide_ends");
+        in(slide_longest, "slide_longest");
+        in(look, "look");
+    }
+};
+const Tuning::Table<ParkourUsualData> g_parkour_usual{"engine_parkour_usual"};
 
 constexpr u32 bit(Parkour::Approach approach) { return 1u << u32(approach); }
 
@@ -47,8 +61,8 @@ Fvector2 read_pair(const CInifile& settings, pcstr section, pcstr line)
 
 LookLimit read_look(const CInifile& settings, pcstr section)
 {
-    constexpr Fvector2 otherwise{30.f, 60.f}; // degrees
-    const Fvector2 most = settings.line_exist(section, "look") ? read_pair(settings, section, "look") : otherwise;
+    const Fvector2 most =
+        settings.line_exist(section, "look") ? read_pair(settings, section, "look") : g_parkour_usual->look;
     return {deg2rad(clampr(most.x, 0.f, 180.f)), deg2rad(clampr(most.y, 0.f, 90.f))};
 }
 
@@ -130,15 +144,16 @@ void Parkour::Load(const CInifile& settings)
         m_moves.push_back(std::move(move));
     }
     hands = shared_str(settings.read_if_exists<pcstr>(main_section, "hands", ""));
-    m_run_from = number("run_from", m_run_from);
-    m_walk_from = number("walk_from", m_walk_from);
+    const ParkourUsualData& usual = *g_parkour_usual;
+    m_run_from = number("run_from", usual.run_from);
+    m_walk_from = number("walk_from", usual.walk_from);
     m_waits = number("waits", m_waits);
     const Fvector2 steps = read_pair(settings, main_section, "steps_by_itself");
     m_step_from = steps.x;
     m_step_to = steps.y;
     m_step_stamina = number("steps_stamina", m_step_stamina);
-    holds_on_from = number("holds_on_from", holds_on_from);
-    down_most = number("down_most", down_most);
+    holds_on_from = number("holds_on_from", usual.holds_on_from);
+    down_most = number("down_most", usual.down_most);
     m_heavy_slower = number("heavy_slower", m_heavy_slower);
     m_tired_slower = number("tired_slower", m_tired_slower);
 
@@ -151,9 +166,9 @@ void Parkour::Load(const CInifile& settings)
     m_slide.look = read_look(settings, slide.c_str());
     m_slide.from = number("slide_from", m_slide.from);
     m_slide.push = number("slide_push", m_slide.push);
-    m_slide.friction = number("slide_friction", m_slide.friction);
-    m_slide.ends = number("slide_ends", m_slide.ends);
-    m_slide.longest = number("slide_longest", m_slide.longest);
+    m_slide.friction = number("slide_friction", usual.slide_friction);
+    m_slide.ends = number("slide_ends", usual.slide_ends);
+    m_slide.longest = number("slide_longest", usual.slide_longest);
 }
 
 Parkour::Approach Parkour::ApproachAt(float speed) const
@@ -170,18 +185,19 @@ float Parkour::Reach(float speed, bool by_itself) const
         if ((move.approaches & bit(approach)) && (!by_itself || !move.hands.size()))
             farthest = _max(farthest, move.motion.Distance());
     }
-    const float waits = approach == Approach::Stand ? 0.f : speed * (by_itself ? looks_every : m_waits);
+    const float waits = approach == Approach::Stand ? 0.f : speed * (by_itself ? g_parkour->looks_every : m_waits);
     if (approach == Approach::Run)
-        return farthest * near_enough + waits;
-    return farthest + waits + (by_itself ? 0.f : steps_up_to_it);
+        return farthest * g_parkour->near_enough + waits;
+    return farthest + waits + (by_itself ? 0.f : g_parkour->steps_up);
 }
 
 std::optional<Parkour::Choice> Parkour::Fit(const ParkourMove& move, const Obstacle& obstacle, const Asker& asker) const
 {
+    const ParkourData& data = *g_parkour;
     const bool over = move.motion.GoesOver();
     if (obstacle.top < move.lowest || obstacle.top > move.highest || (asker.by_itself && move.hands.size()))
         return {};
-    if (over ? !obstacle.ends || obstacle.depth > move.deepest : !obstacle.on_top || obstacle.depth < shallowest_top)
+    if (over ? !obstacle.ends || obstacle.depth > move.deepest : !obstacle.on_top || obstacle.depth < data.shallowest_top)
         return {};
     const std::optional<Obstacle::Spot> down = obstacle.Behind(over ? move.motion.Behind(obstacle.depth) : 0.f);
     if (over && !down)
@@ -194,11 +210,11 @@ std::optional<Parkour::Choice> Parkour::Fit(const ParkourMove& move, const Obsta
     choice.move = &move;
     choice.way = obstacle.way;
     choice.stamina = (move.stamina + move.stamina_by_weight * asker.weight) * (asker.by_itself ? m_step_stamina : 1.f);
-    if (asker.stamina < choice.stamina * asker.costs + breath_left)
+    if (asker.stamina < choice.stamina * asker.costs + data.breath_left)
         return {};
 
     const float written = move.motion.Distance();
-    const float farthest = move.speed > 0.f ? written * near_enough : written + steps_up_to_it;
+    const float farthest = move.speed > 0.f ? written * data.near_enough : written + data.steps_up;
     if (obstacle.distance > farthest)
     {
         if (asker.speed < m_walk_from)
@@ -212,13 +228,13 @@ std::optional<Parkour::Choice> Parkour::Fit(const ParkourMove& move, const Obsta
     choice.place = {
         .distance = obstacle.distance,
         .top = obstacle.top,
-        .depth = over ? obstacle.depth : _min(obstacle.depth, obstacle.holds + ObstacleMotion::from_far_edge),
+        .depth = over ? obstacle.depth : _min(obstacle.depth, obstacle.holds + g_obstacle_fit->from_far_edge),
         .beyond = over ? ObstacleMotion::DownTo(down->floor, obstacle.top) : 0.f,
         .headroom = obstacle.headroom,
-        .ends_at = eye_of[u32(choice.ends)],
+        .ends_at = data.eyes[u32(choice.ends)],
         .entered = move.speed > 0.f ? move.motion.Enters(obstacle.distance) : 0.f,
     };
-    const float pace = move.speed > 0.f ? clampr(asker.speed / move.speed, slowest, fastest) : 1.f;
+    const float pace = move.speed > 0.f ? clampr(asker.speed / move.speed, data.pace.x, data.pace.y) : 1.f;
     ObstacleMotion::Place begins = choice.place;
     begins.distance = _min(begins.distance, farthest);
     choice.seconds = move.motion.Seconds(begins) / pace * (1.f + m_heavy_slower * _min(asker.weight, 1.f)) *

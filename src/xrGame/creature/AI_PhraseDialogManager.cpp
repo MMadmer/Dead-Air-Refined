@@ -9,6 +9,17 @@
 #include "object/dialog_definitions.h"
 #include "object/Screen.h"
 #include "base/character_info_defs.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct NpcTalk
+{
+    shared_str everybody_offers;
+    void Read(const Tuning::Section& in) { in(everybody_offers, "everybody_offers"); }
+};
+const Tuning::Table<NpcTalk> g_npc_talk{"engine_npc_talk"};
+} // namespace
 
 void CAI_PhraseDialogManager::ReceivePhrase(DIALOG_SHARED_PTR& dialog)
 {
@@ -39,7 +50,7 @@ void CAI_PhraseDialogManager::UpdateAvailableDialogs(CPhraseDialogManager* partn
 
     if (m_start_dialog.size())
         AddAvailableDialog(m_start_dialog, partner);
-    AddAvailableDialog("hello_dialog", partner);
+    AddAvailableDialog(g_npc_talk->everybody_offers, partner);
 
     CPhraseDialogManager::UpdateAvailableDialogs(partner);
 }

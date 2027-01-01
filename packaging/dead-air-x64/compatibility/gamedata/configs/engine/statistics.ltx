@@ -1,0 +1,34 @@
+; What is drawn over the picture to tell how the game runs. Colours are red, green, blue, opacity.
+
+; The counters of the engine (rs_stats) and the place of the camera (rs_cam_pos).
+[engine_statistics]
+font = stat_font              ; section of the fonts
+renderer_at = 200             ; units of the font's screen: the column of the renderer, the sound and the input
+camera_letters = 0.02         ; of the height of the screen, the letters of the place of the camera
+camera_at = 10, 600           ; units of the font's screen, the line of that place
+quiet = -70                   ; LUFS: a quieter bus of the sound has no line
+alert_over = 3                ; milliseconds of a frame for one matter, above which it is told of in large letters
+alert_size = 2                ; times the height of the other letters
+alert_at = 300, 300           ; units of the font's screen, where the first of these stands
+alert_colour = 255, 16, 16, 255
+
+; The number of frames a second (rs_fps).
+[engine_frame_counter]
+font = hud_font_di            ; section of the fonts
+colour = 250, 250, 15, 180
+edge = 0.005                  ; of the height of the screen, from the corner at the right and above
+
+; The same as a graph (rs_fps_graph). Lengths are lines of a screen of 1080.
+[engine_frame_graph]
+right = 390                   ; from the right edge of the screen to the left one of the graph
+top = 10
+width = 300
+height = 68
+full = 60                     ; frames a second: under it the graph is yellow
+middle = 30                   ; the same: under it the graph is red
+highest = 100                 ; frames a second at the top of the graph
+kept = 500                    ; frames it shows
+frame_colour = 255, 255, 255, 255
+ground_colour = 50, 50, 50, 255
+full_colour = 128, 128, 128, 255 ; the line of `full`
+middle_colour = 70, 70, 70, 255 ; the line of `middle`

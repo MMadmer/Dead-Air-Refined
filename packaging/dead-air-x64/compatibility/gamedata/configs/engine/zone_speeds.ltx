@@ -1,0 +1,15 @@
+; The zone of the life in the scripts (dead_air_x64_life_zone.script).
+
+[engine_zone_speeds]
+offered = 0, 250, 500, 1000, 2000, 4000 ; thousandths of the usual speed, in the order of the captions ui_mm_zone_speed_<n>
+
+[engine_zone_hazards]
+held_back = 600               ; seconds an hour is over while nothing began: the story holds it back
+pack_hurt = 0.02              ; of health lost: a pack that ran from a hazard defends itself
+
+; The share of a task's reward that is given in goods.
+[engine_zone_reward]
+whole_week = 10               ; from this week in the Zone on all of it is goods
+easy = 3                      ; times as much in an easy game
+rounded = 500                 ; roubles the money is rounded up to
+least = 1000                  ; roubles, when nothing of it is left in money

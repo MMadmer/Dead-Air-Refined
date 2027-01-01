@@ -20,6 +20,26 @@
 #include "creature/ai/monsters/states/state_data.h"
 #include "object/GameObject.h"
 #include "creature/movement_manager.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct SquadRest
+{
+    Ivector2 lies;
+    Fvector2 near_leader;
+    u32 attempts;
+    float there_within;
+    void Read(const Tuning::Section& in)
+    {
+        in(lies, "lies", 0, 10000000);
+        in(near_leader, "near_leader", 0.f, 10000.f);
+        in(attempts, "attempts");
+        in(there_within, "there_within");
+    }
+};
+const Tuning::Table<SquadRest> g_squad_rest{"engine_monster_rest_squad"};
+} // namespace
 
 std::span<const StateNode> CStateMonsterSquadRest::tree()
 {
@@ -45,7 +65,7 @@ void CStateMonsterSquadRest::setup_substates()
         data.action = ACT_REST;
         data.sound_type = MonsterSound::eMonsterSoundIdle;
         data.sound_delay = object->db().m_dwIdleSndDelay;
-        data.time_out = Random.randI(MIN_TIME_IDLE, MAX_TIME_IDLE);
+        data.time_out = Random.randI(g_squad_rest->lies.x, g_squad_rest->lies.y);
 
         state->configure(data);
 
@@ -57,14 +77,15 @@ void CStateMonsterSquadRest::setup_substates()
         SStateDataMoveToPoint data;
         CMonsterSquad* squad = monster_squad().get_squad(object);
 
+        const Fvector2& near_leader = g_squad_rest->near_leader;
         if (object->control().path_builder().get_node_in_radius(squad->GetLeader()->ai_location().level_vertex_id(),
-                8.f, LEADER_RADIUS, FIND_POINT_ATTEMPTS, data.vertex))
+                near_leader.x, near_leader.y, g_squad_rest->attempts, data.vertex))
         {
             data.point = ai().level_graph().vertex_position(data.vertex);
         }
         else
         {
-            Fvector dest_pos = random_position(squad->GetLeader()->Position(), LEADER_RADIUS);
+            Fvector dest_pos = random_position(squad->GetLeader()->Position(), near_leader.y);
             if (!object->control().path_builder().restrictions().accessible(dest_pos))
             {
                 data.vertex = object->control().path_builder().restrictions().accessible_nearest(dest_pos, data.point);
@@ -80,7 +101,7 @@ void CStateMonsterSquadRest::setup_substates()
         data.accelerated = true;
         data.braking = false;
         data.accel_type = eAT_Calm;
-        data.completion_dist = 2.f;
+        data.completion_dist = g_squad_rest->there_within;
         data.action.sound_type = MonsterSound::eMonsterSoundIdle;
         data.action.sound_delay = object->db().m_dwIdleSndDelay;
 

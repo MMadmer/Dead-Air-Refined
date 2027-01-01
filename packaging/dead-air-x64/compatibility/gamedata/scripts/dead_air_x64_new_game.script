@@ -1,0 +1,19 @@
+-- The order of a new game. What its screen asks for (ui_mm_faction_select, the screens of mods, the pages of the modules)
+-- stands in [character_creation] new_game_* of axr_options.ltx until the game it was given for has begun and each script
+-- has taken its own keys. The answers of a game are in its save, in the state of alife_storage_manager. An order whose
+-- game never came up, because the start failed or was given up, ends with the next load: no save takes it.
+
+-- The engine calls it before anything of a game begins; `new` is false for a save and for the way to another level.
+function begin(new)
+	local config = not new and axr_main and axr_main.config
+	if not config then return end
+
+	local dropped = false
+	for key, value in pairs(config:collect_section("character_creation")) do
+		if key:sub(1, 9) == "new_game_" and value and value ~= "" then
+			config:w_value("character_creation", key)
+			dropped = true
+		end
+	end
+	if dropped then config:save() end
+end

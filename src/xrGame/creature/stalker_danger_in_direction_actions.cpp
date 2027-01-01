@@ -40,6 +40,7 @@
 #include "creature/stalker_base_action.h"
 #include "creature/stalker_movement_manager_base.h"
 #include "xrEngine/ObjectRef.h"
+#include "creature/stalker_data.h"
 
 using namespace StalkerDecisionSpace;
 
@@ -89,14 +90,17 @@ void CStalkerActionDangerInDirectionTakeCover::execute()
 
     object().sight().setup(CSightAction(SightManager::eSightTypePosition, position, true));
 
-    object().m_ce_best->setup(position, 10.f, 170.f, 10.f);
+    object().m_ce_best->setup(
+        position, g_stalker_cover->enemy_nearest, g_stalker_cover->enemy_farthest, g_stalker_cover->enemy_nearest);
     const CCoverPoint* point = ai().cover_manager().best_cover(
-        object().Position(), 10.f, *object().m_ce_best, CStalkerMovementRestrictor(m_object, true));
+        object().Position(), g_stalker_cover->around, *object().m_ce_best, CStalkerMovementRestrictor(m_object, true));
     if (!point)
     {
-        object().m_ce_best->setup(position, 10.f, 170.f, 10.f);
+        object().m_ce_best->setup(
+            position, g_stalker_cover->enemy_nearest, g_stalker_cover->enemy_farthest, g_stalker_cover->enemy_nearest);
         point = ai().cover_manager().best_cover(
-            object().Position(), 30.f, *object().m_ce_best, CStalkerMovementRestrictor(m_object, true));
+            object().Position(), g_stalker_cover->farther_around, *object().m_ce_best,
+            CStalkerMovementRestrictor(m_object, true));
     }
 
     if (point)
@@ -147,7 +151,7 @@ void CStalkerActionDangerInDirectionLookOut::initialize()
     object().CObjectHandler::set_goal(eObjectActionAimReady1, object().best_weapon(), min_queue_size, max_queue_size,
         min_queue_interval, max_queue_interval);
 
-    set_inertia_time(1000);
+    set_inertia_time(g_stalker_danger->looks_out_for);
 }
 
 void CStalkerActionDangerInDirectionLookOut::execute()
@@ -169,21 +173,25 @@ void CStalkerActionDangerInDirectionLookOut::execute()
 
     object().sight().setup(CSightAction(SightManager::eSightTypePosition, position, true));
 
-    if (current_cover(m_object) >= 3.f)
+    if (current_cover(m_object) >= g_stalker_combat->looks_out_from)
     {
         object().movement().set_nearest_accessible_position();
         m_storage->set_property(eWorldPropertyLookedOut, true);
         return;
     }
 
-    object().m_ce_close->setup(position, 10.f, 170.f, 10.f);
+    object().m_ce_close->setup(
+        position, g_stalker_cover->enemy_nearest, g_stalker_cover->enemy_farthest, g_stalker_cover->enemy_nearest);
     const CCoverPoint* point = ai().cover_manager().best_cover(
-        object().Position(), 10.f, *object().m_ce_close, CStalkerMovementRestrictor(m_object, true, false));
+        object().Position(), g_stalker_cover->around, *object().m_ce_close,
+        CStalkerMovementRestrictor(m_object, true, false));
     if (!point || (point->position().similar(object().Position()) && object().movement().path_completed()))
     {
-        object().m_ce_close->setup(position, 10.f, 170.f, 10.f);
+        object().m_ce_close->setup(
+            position, g_stalker_cover->enemy_nearest, g_stalker_cover->enemy_farthest, g_stalker_cover->enemy_nearest);
         point = ai().cover_manager().best_cover(
-            object().Position(), 30.f, *object().m_ce_close, CStalkerMovementRestrictor(m_object, true, false));
+            object().Position(), g_stalker_cover->farther_around, *object().m_ce_close,
+            CStalkerMovementRestrictor(m_object, true, false));
     }
 
     if (point)
@@ -194,7 +202,8 @@ void CStalkerActionDangerInDirectionLookOut::execute()
     else
         object().movement().set_nearest_accessible_position();
 
-    if (point && point->position().similar(object().Position(), .5f) && object().movement().path_completed())
+    if (point && point->position().similar(object().Position(), g_stalker_danger->at_cover) &&
+        object().movement().path_completed())
     {
         m_storage->set_property(eWorldPropertyLookedOut, true);
         object().movement().set_nearest_accessible_position();
@@ -231,7 +240,7 @@ void CStalkerActionDangerInDirectionHoldPosition::initialize()
     object().CObjectHandler::set_goal(eObjectActionAimReady1, object().best_weapon(), min_queue_size, max_queue_size,
         min_queue_interval, max_queue_interval);
 
-    set_inertia_time(5000 + Random.randI(5000));
+    set_inertia_time(Random.randI(g_stalker_danger->holds.x, g_stalker_danger->holds.y));
 }
 
 void CStalkerActionDangerInDirectionHoldPosition::execute()
@@ -245,7 +254,7 @@ void CStalkerActionDangerInDirectionHoldPosition::execute()
 
     Fvector position = object().memory().danger().selected()->position();
 
-    if (current_cover(m_object) < 3.f)
+    if (current_cover(m_object) < g_stalker_combat->looks_out_from)
         m_storage->set_property(eWorldPropertyLookedOut, false);
 
     object().sight().setup(CSightAction(SightManager::eSightTypePosition, position, true));
@@ -319,15 +328,18 @@ void CStalkerActionDangerInDirectionDetour::execute()
 
     if (object().movement().path_completed())
     {
-        object().m_ce_angle->setup(position, 10.f, object().ffGetRange(), mem_object.m_object_params.m_level_vertex_id);
+        object().m_ce_angle->setup(position, g_stalker_cover->enemy_nearest, object().ffGetRange(),
+            mem_object.m_object_params.m_level_vertex_id);
         const CCoverPoint* point = ai().cover_manager().best_cover(
-            object().Position(), 10.f, *object().m_ce_angle, CStalkerMovementRestrictor(m_object, true));
+            object().Position(), g_stalker_cover->around, *object().m_ce_angle,
+            CStalkerMovementRestrictor(m_object, true));
         if (!point)
         {
-            object().m_ce_angle->setup(
-                position, 10.f, object().ffGetRange(), mem_object.m_object_params.m_level_vertex_id);
+            object().m_ce_angle->setup(position, g_stalker_cover->enemy_nearest, object().ffGetRange(),
+                mem_object.m_object_params.m_level_vertex_id);
             point = ai().cover_manager().best_cover(
-                object().Position(), 30.f, *object().m_ce_angle, CStalkerMovementRestrictor(m_object, true));
+                object().Position(), g_stalker_cover->farther_around, *object().m_ce_angle,
+                CStalkerMovementRestrictor(m_object, true));
         }
 
         if (point)
@@ -403,7 +415,8 @@ void CStalkerActionDangerInDirectionSearch::execute()
         movement.set_mental_state(eMentalStateDanger);
         movement.set_body_state(DaAi::Search::sneak(object(), spot) ? eBodyStateCrouch : eBodyStateStand);
         object().sight().setup(
-            CSightAction(SightManager::eSightTypePosition, Fvector().set(spot.x, spot.y + 1.f, spot.z), true));
+            CSightAction(SightManager::eSightTypePosition,
+                Fvector().set(spot.x, spot.y + g_stalker_danger->searches_at, spot.z), true));
         return;
     }
 
@@ -419,14 +432,15 @@ void CStalkerActionDangerInDirectionSearch::execute()
 
     if (object().movement().path_completed())
     {
-        object().m_ce_ambush->setup(position, mem_object.m_self_params.m_position, 10.f);
+        object().m_ce_ambush->setup(position, mem_object.m_self_params.m_position, g_stalker_cover->enemy_nearest);
         const CCoverPoint* point = ai().cover_manager().best_cover(
-            position, 10.f, *object().m_ce_ambush, CStalkerMovementRestrictor(m_object, true));
+            position, g_stalker_cover->around, *object().m_ce_ambush, CStalkerMovementRestrictor(m_object, true));
         if (!point)
         {
-            object().m_ce_ambush->setup(position, mem_object.m_self_params.m_position, 10.f);
+            object().m_ce_ambush->setup(position, mem_object.m_self_params.m_position, g_stalker_cover->enemy_nearest);
             point = ai().cover_manager().best_cover(
-                position, 30.f, *object().m_ce_ambush, CStalkerMovementRestrictor(m_object, true));
+                position, g_stalker_cover->farther_around, *object().m_ce_ambush,
+                CStalkerMovementRestrictor(m_object, true));
         }
 
         if (point)

@@ -1,0 +1,11 @@
+; Which weapons a person keeps when he looks over what he has. A kind is the ef_weapon_type of a weapon.
+
+[engine_weapon_choice]
+knife_kinds = 1                    ; what goes into the slot of the knife
+secondary_kinds = 5                ; what goes into the slot of a pistol
+primary_kinds = 6, 7, 8, 9, 11, 12 ; what hangs on his back
+grenade_kinds = 4                  ; what he throws
+in_slot_bonus = 10                 ; added to the worth of one that is in his slot already
+boxes_taken = 1                    ; boxes of cartridges he takes with a weapon, at least one is
+boxes_enough = 1                   ; boxes with which a weapon counts as one with cartridges
+same_condition = 0.05              ; of the condition, 0..1: two weapons no farther apart are told by their kind, price and rank

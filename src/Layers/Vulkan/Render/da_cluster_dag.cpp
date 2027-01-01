@@ -11,6 +11,7 @@
 #include <cstring>
 #include <mutex>
 #include <numeric>
+#include <optional>
 
 #include <parallel_hashmap/phmap.h>
 
@@ -188,6 +189,7 @@ void locality_links(const std::vector<float>& centers, DisjointSet& islands, std
 struct Work
 {
     std::vector<u32> tris; // input vertex ids, three a triangle
+    std::vector<SurfacePoint> points; // of the mesh itself, where this cluster stands for it; gone once it has parents
     float box_min[3]{}, box_max[3]{};
     Sphere lod_sphere;
     float lod_error{};
@@ -211,6 +213,12 @@ private:
     std::vector<float> pos;
     std::vector<Work> clusters;
     std::mutex mutex;
+    std::optional<Surface> mesh;
+
+    Surface surface(const std::vector<u32>& tris) const
+    {
+        return Surface({in.positions, in.attributes, in.attr_count, in.attr_kinds, tris.data(), u32(tris.size() / 3)});
+    }
 
     const float* P(u32 v) const { return &pos[size_t(pos_of[v]) * 3]; }
     void weld();
@@ -218,6 +226,9 @@ private:
     void split_by_verts(const std::vector<u32>& tris, std::vector<u32>& part, std::vector<std::vector<u32>>& parts);
     Work make_cluster(std::vector<u32> tris) const;
     std::vector<std::vector<u32>> group(const std::vector<u32>& level);
+    void take_points();
+    float deviation(const std::vector<u32>& children, const std::vector<std::vector<u32>>& cut, float most,
+        std::vector<std::vector<SurfacePoint>>& points);
     void reduce(const std::vector<u32>& children, u32 group_id, const std::vector<uint8_t>& level_locked,
         std::vector<Work>& parents, bool& stuck);
 };
@@ -435,6 +446,49 @@ std::vector<std::vector<u32>> Builder::group(const std::vector<u32>& level)
     return groups;
 }
 
+// The points of the mesh, each with the finest cluster that holds its triangle.
+void Builder::take_points()
+{
+    std::vector<u32> tris, owner;
+    for (u32 c = 0; c < clusters.size(); ++c)
+    {
+        tris.insert(tris.end(), clusters[c].tris.begin(), clusters[c].tris.end());
+        owner.resize(tris.size() / 3, c);
+    }
+    std::vector<SurfacePoint> points;
+    std::vector<u32> of;
+    Surface(surface(tris)).sample(points, of);
+    for (size_t i = 0; i < points.size(); ++i)
+        clusters[owner[of[i]]].points.push_back(points[i]);
+}
+
+// How far the parents a group was cut into are from the mesh itself, never less than `most`, and the points of the mesh
+// each of them stands for from now on: every second of its children's, as it has half their triangles.
+float Builder::deviation(const std::vector<u32>& children, const std::vector<std::vector<u32>>& cut, float most,
+    std::vector<std::vector<SurfacePoint>>& points)
+{
+    std::vector<u32> tris, owner;
+    for (u32 i = 0; i < cut.size(); ++i)
+    {
+        tris.insert(tris.end(), cut[i].begin(), cut[i].end());
+        owner.resize(tris.size() / 3, i);
+    }
+    const Surface made = surface(tris);
+    points.resize(cut.size());
+    u32 turn = 0;
+    for (u32 c : children)
+    {
+        for (const SurfacePoint& point : clusters[c].points)
+        {
+            u32 nearest;
+            most = std::max(most, made.distance(point, most, &nearest));
+            if (nearest != ~0u && turn++ % 2 == 0)
+                points[owner[nearest]].push_back(point);
+        }
+    }
+    return std::max(most, made.strays_from(*mesh, most));
+}
+
 // One group: its triangles simplified with the level's locked positions held, cut into its parents.
 void Builder::reduce(const std::vector<u32>& children, u32 group_id, const std::vector<uint8_t>& level_locked,
     std::vector<Work>& parents, bool& stuck)
@@ -473,8 +527,8 @@ void Builder::reduce(const std::vector<u32>& children, u32 group_id, const std::
     for (size_t i = 0; i < merged.size(); ++i)
         lidx[i] = local[merged[i]];
 
-    // The weights: the texture sets by their mean triangle in texture space over the group; the UV mirroring of each set
-    // a seam (a triangle's winding in texture space in its id).
+    // The weights: a picture moved over the surface costs half of what the surface moved as far does, as in the measure of
+    // what was lost (a mean triangle is a quarter of a unit across in both spaces); the UV mirroring of each set a seam (a triangle's winding in texture space in its id).
     std::vector<float> weights(na, 0.f);
     std::vector<u32> tri_ids(tri_count, 0);
     u32 uv_set = 0;
@@ -501,7 +555,7 @@ void Builder::reduce(const std::vector<u32>& children, u32 group_id, const std::
                     tri_ids[t] |= 1u << (24 + std::min(uv_set, 7u));
             }
             const float size = std::max(float(std::sqrt(area / std::max(tri_count, 1u))), 1.f / 1024.f);
-            weights[j] = weights[j + 1] = 1.f / (128.f * size);
+            weights[j] = weights[j + 1] = 1.f / (8.f * size);
             ++uv_set;
             ++j;
             break;
@@ -522,16 +576,13 @@ void Builder::reduce(const std::vector<u32>& children, u32 group_id, const std::
     u32 parent_count = (tri_count + kClusterTris * 2 - 1) / (kClusterTris * 2);
     u32 target_size = kParentTarget;
     std::vector<std::vector<u32>> cut;
-    float deviation = 0.f;
     u32 result_tris = tri_count;
     for (;;)
     {
         std::vector<u32> idx = lidx;
         SimplifyOptions so;
         so.target_tris = parent_count * target_size;
-        const SimplifyResult r = simplify(si, idx, so);
-        deviation = r.deviation;
-        result_tris = r.tris;
+        result_tris = simplify(si, idx, so);
         if (float(result_tris) > kStuckShare * tri_count)
             break;
         for (u32& v : idx)
@@ -549,18 +600,21 @@ void Builder::reduce(const std::vector<u32>& children, u32 group_id, const std::
         return;
     }
 
-    const float error = std::max(child_error, deviation);
+    std::vector<std::vector<SurfacePoint>> points;
+    const float error = deviation(children, cut, child_error, points);
     const Sphere bounds = bound_spheres(child_spheres.data(), child_spheres.size());
     for (u32 c : children)
     {
         clusters[c].parent_sphere = bounds;
         clusters[c].parent_error = error;
         clusters[c].has_parent = true;
+        clusters[c].points = {};
     }
     const u32 level = clusters[children[0]].level + 1;
-    for (std::vector<u32>& tris : cut)
+    for (size_t i = 0; i < cut.size(); ++i)
     {
-        Work w = make_cluster(std::move(tris));
+        Work w = make_cluster(std::move(cut[i]));
+        w.points = std::move(points[i]);
         w.lod_sphere = bounds;
         w.lod_error = error;
         w.level = level;
@@ -583,6 +637,8 @@ void Builder::run()
     }
     for (std::vector<u32>& part : clusterize(tris))
         clusters.push_back(make_cluster(std::move(part)));
+    mesh.emplace(SurfaceInput{in.positions, in.attributes, in.attr_count, in.attr_kinds, in.indices, in.tri_count});
+    take_points();
 
     std::vector<u32> level(clusters.size());
     std::iota(level.begin(), level.end(), 0u);

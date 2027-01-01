@@ -1,0 +1,24 @@
+; What a flying bullet shows of itself: its tracer, and the plants that shiver where it has passed.
+
+; The first three stand for lines [bullet_manager] does not have. The places in the texture are pixels from its upper left
+; corner.
+[engine_tracers]
+shader = effects\bullet_tracer ; (tracer_shader)
+texture = fx\fx_tracer_weapons ; (tracer_texture)
+flash_size = 2                 ; times the width of the tracer, the disc the player sees at the end of his own (fire_circle_k)
+flash_speed = 1000             ; metres a second of a bullet whose disc is of that size
+sheet = 64, 512                ; of the texture, across and down
+flash_from = 32, 0             ; the corner of the disc
+flash_to = 64, 32              ; the corner across from it
+streak_from = 0, 512           ; the corner of the streak at its head
+streak_to = 16, 0              ; the corner across from it, at its tail
+tracer_every = 5               ; of a belt with tracers among plain rounds one shot in so many is seen
+; A tracer near the eyes.
+thinner_within = 1             ; square metres of distance, within which it is drawn thinner the nearer it is
+thinnest_within = 0.09         ; square metres, within which it gets no thinner
+ends_before_eyes = 0.3         ; metres a tracer the eyes look along ends before them
+
+[engine_bullet_wake]
+shivers = 25          ; metres of its way the plants beside it shiver at the most
+shiver_within = 50    ; metres from the eyes: plants shiver from a shot no farther off
+shiver_strength = 0.5 ; of the wake of a shot, 0 to 1

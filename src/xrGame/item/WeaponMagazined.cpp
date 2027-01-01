@@ -44,7 +44,6 @@ CWeaponMagazined::CWeaponMagazined(ESoundTypes eSoundType)
 
     m_bFireSingleShot = false;
     m_iShotNum = 0;
-    m_iQueueSize = 1;
 }
 
 CWeaponMagazined::~CWeaponMagazined()
@@ -52,7 +51,18 @@ CWeaponMagazined::~CWeaponMagazined()
     // sounds
 }
 
-void CWeaponMagazined::net_Destroy() { inherited::net_Destroy(); }
+bool CWeaponMagazined::net_Spawn(CSE_Abstract* DC)
+{
+    const bool spawned = inherited::net_Spawn(DC);
+    SaveComponents::attach(SaveComponents::FireMode, ID(), cNameSect().c_str(), m_kept_fire_mode);
+    return spawned;
+}
+
+void CWeaponMagazined::net_Destroy()
+{
+    SaveComponents::detach(m_kept_fire_mode);
+    inherited::net_Destroy();
+}
 
 bool CWeaponMagazined::ReadSounds(const std::span<const SoundLine> lines, const shared_str& section, const bool test)
 {
@@ -124,7 +134,7 @@ void CWeaponMagazined::Load(LPCSTR section)
 
 void CWeaponMagazined::FireStart()
 {
-    if (HasConditionType(eWeaponConditionChamberCycle) && iAmmoElapsed)
+    if (HasConditionType(eWeaponConditionChamberCycle) && !m_magazine.empty())
     {
         bMisfire = true;
         SwitchState(eReload);
@@ -148,7 +158,7 @@ void CWeaponMagazined::FireStart()
 
                 inherited::FireStart();
 
-                if (iAmmoElapsed == 0)
+                if (m_magazine.empty())
                     OnMagazineEmpty();
                 else
                 {
@@ -210,7 +220,7 @@ bool CWeaponMagazined::TryReload()
 
         CWeaponAmmo* ammo = GetAmmoForReload(m_ammoTypes[m_ammoType]);
 
-        if (IsMisfire() && iAmmoElapsed)
+        if (IsMisfire() && !m_magazine.empty())
         {
             SetPending(true);
             SwitchState(eReload);
@@ -300,11 +310,8 @@ void CWeaponMagazined::UnloadMagazine(bool spawn_ammo)
         if (l_it == l_ammo.end())
             l_ammo[l_cartridge.m_ammoSect.c_str()] = 1;
         m_magazine.pop_back();
-        --iAmmoElapsed;
     }
     WeightChanged();
-
-    VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
     if (ParentIsActor())
     {
@@ -352,9 +359,7 @@ void CWeaponMagazined::ReloadMagazine()
             !HasConditionType(eWeaponConditionChamberCycle) && !m_magazine.empty())
         {
             m_magazine.pop_back();
-            --iAmmoElapsed;
             WeightChanged();
-            VERIFY((u32)iAmmoElapsed == m_magazine.size());
         }
 
         SetConditionType(GetConditionType() & ~u32(eWeaponConditionChamberCycle));
@@ -367,7 +372,7 @@ void CWeaponMagazined::ReloadMagazine()
 
     if (m_set_next_ammoType_on_reload != undefined_ammo_type)
     {
-        m_ammoType = m_set_next_ammoType_on_reload;
+        SetAmmoType(m_set_next_ammoType_on_reload);
         m_set_next_ammoType_on_reload = undefined_ammo_type;
     }
 
@@ -393,7 +398,7 @@ void CWeaponMagazined::ReloadMagazine()
                 ammo = GetAmmoForReload(m_ammoTypes[i]);
                 if (ammo)
                 {
-                    m_ammoType = i;
+                    SetAmmoType(i);
                     break;
                 }
             }
@@ -414,39 +419,30 @@ void CWeaponMagazined::ReloadMagazine()
         (!ammo || xr_strcmp(ammo->cNameSect(), m_magazine.back().m_ammoSect.c_str())))
         UnloadMagazine();
 
-    VERIFY((u32)iAmmoElapsed == m_magazine.size());
-
-    if (m_DefaultCartridge.m_LocalAmmoType != m_ammoType)
-        m_DefaultCartridge.Load(m_ammoTypes[m_ammoType], m_ammoType);
     CCartridge l_cartridge = m_DefaultCartridge;
-    while (iAmmoElapsed < GetAmmoMagSize())
+    while (GetAmmoElapsed() < GetAmmoMagSize())
     {
         if (!unlimited_ammo())
         {
             if (!ammo->Get(l_cartridge))
                 break;
         }
-        ++iAmmoElapsed;
         l_cartridge.m_LocalAmmoType = m_ammoType;
         m_magazine.push_back(l_cartridge);
     }
     WeightChanged();
-
-    VERIFY((u32)iAmmoElapsed == m_magazine.size());
     SetConditionType(GetConditionType() & ~eWeaponConditionMagazineRemoved);
 
     //выкинуть коробку патронов, если она пустая
     if (ammo && !ammo->m_boxCurr)
         ammo->SetDropManual(true);
 
-    if (GetAmmoMagSize() > iAmmoElapsed)
+    if (GetAmmoMagSize() > GetAmmoElapsed())
     {
         m_ammo_type_locked = true;
         ReloadMagazine();
         m_ammo_type_locked = false;
     }
-
-    VERIFY((u32)iAmmoElapsed == m_magazine.size());
 }
 
 void CWeaponMagazined::OnStateSwitch(u32 S, u32 oldState)
@@ -521,17 +517,20 @@ float CWeaponMagazined::IntervalAfterShot()
     else if (ParentIsActor())
         interval = m_stats.actor_interval;
 
-    return combat::worn_interval(interval, mode == 1, m_condition_type, ::Random.randF(0.5f, 2.5f));
+    const Fvector2& range = g_weapon_in_hands->springs_luck;
+    const float luck = ::Random.randF(range.x, range.y);
+    return combat::worn_interval(interval, mode == 1, m_condition_type, luck);
 }
 
 void CWeaponMagazined::state_Fire(float dt)
 {
     const auto fires = [this] {
-        return (IsWorking() || m_bFireSingleShot) && (m_iQueueSize < 0 || m_iShotNum < m_iQueueSize);
+        const int queue = GetQueueSize();
+        return (IsWorking() || m_bFireSingleShot) && (queue < 0 || m_iShotNum < queue);
     };
     m_core.advance(dt, fires());
 
-    if (iAmmoElapsed > 0)
+    if (!m_magazine.empty())
     {
         VERIFY(m_stats.interval > 0.f);
 
@@ -591,13 +590,13 @@ void CWeaponMagazined::state_Fire(float dt)
             return;
         }
 
-        if (m_iShotNum == m_iQueueSize)
+        if (m_iShotNum == GetQueueSize())
             m_bStopedAfterQueueFired = true;
     }
 
     if (m_core.due())
     {
-        if (iAmmoElapsed == 0)
+        if (m_magazine.empty())
             OnMagazineEmpty();
 
         if (!m_timeline.left())
@@ -607,13 +606,21 @@ void CWeaponMagazined::state_Fire(float dt)
 
 namespace
 {
-// The fouling interval is drawn once per cleaning cycle, with this much play either way: a
-// threshold, not a lottery. The two biases are the additive terms of the stock d2 and d3
-// divisors; with them the expected rounds to a deformation and to a breakage stay stock.
-constexpr float kFaultFoulingJitter = 0.15f;
-constexpr float kFaultDeformBias = 20.f;
-constexpr float kFaultBreakBias = 5.f;
-constexpr u32 kFaultCandidateLimit = 16;
+// The faults of which one comes; those past the last place are left out.
+class FaultCandidates
+{
+    std::array<u32, 64> m_ids;
+    u32 m_count{};
+
+public:
+    void add(u32 id)
+    {
+        if (m_count < m_ids.size())
+            m_ids[m_count++] = id;
+    }
+    [[nodiscard]]
+    u32 pick() const { return m_count ? m_ids[::Random.randI(m_count)] : 0; }
+};
 }
 
 extern int g_wpn_fault_dbg;
@@ -637,7 +644,7 @@ bool CWeaponMagazined::FaultCandidate(u32 conditionId) const
 bool CWeaponMagazined::FoulingPossible() const
 {
     // A weapon whose section allows no dirty fault does not foul: nothing to count toward.
-    for (u32 id : kWeaponFoulingFaultIds)
+    for (const u32 id : g_worn_parts->fouling)
     {
         if (m_weapon_def->faults.possible & (1u << id))
             return true;
@@ -653,24 +660,22 @@ float CWeaponMagazined::FoulingInterval() const
 
 u32 CWeaponMagazined::PickFoulingFault() const
 {
-    u32 candidates[kFaultCandidateLimit];
-    u32 count = 0;
-    for (u32 id : kWeaponFoulingFaultIds)
+    FaultCandidates candidates;
+    for (const u32 id : g_worn_parts->fouling)
     {
         if (FaultCandidate(id))
-            candidates[count++] = id;
+            candidates.add(id);
     }
-    return count ? candidates[::Random.randI(count)] : 0;
+    return candidates.pick();
 }
 
 u32 CWeaponMagazined::PickDeformationFault() const
 {
-    u32 candidates[kFaultCandidateLimit];
-    u32 count = 0;
-    for (u32 id : kWeaponDeformFaultIds)
+    FaultCandidates candidates;
+    for (const u32 id : g_worn_parts->deformation)
     {
         if (FaultCandidate(id))
-            candidates[count++] = id;
+            candidates.add(id);
     }
     // The selector and the mounts only on a weapon that has them - the same gates the loot roll
     // in items_condition.get_break applies.
@@ -683,21 +688,21 @@ u32 CWeaponMagazined::PickDeformationFault() const
     for (size_t i = 0; i < std::size(kWeaponMountFaultIds); ++i)
     {
         if (mounts[i] && FaultCandidate(kWeaponMountFaultIds[i]))
-            candidates[count++] = kWeaponMountFaultIds[i];
+            candidates.add(kWeaponMountFaultIds[i]);
     }
-    return count ? candidates[::Random.randI(count)] : 0;
+    return candidates.pick();
 }
 
 u32 CWeaponMagazined::PickBreakageFault(u32 breakableMask) const
 {
-    u32 candidates[kFaultCandidateLimit];
-    u32 count = 0;
-    for (const SWeaponFaultBreakage& breakage : kWeaponFaultBreakages)
+    FaultCandidates candidates;
+    const auto& into = g_worn_parts_break->into;
+    for (u32 id = 1; id < into.size(); ++id)
     {
-        if (breakableMask & weapon_fault_bit(breakage.deformedId))
-            candidates[count++] = breakage.brokenId;
+        if (breakableMask & weapon_fault_bit(id))
+            candidates.add(into[id]);
     }
-    return count ? candidates[::Random.randI(count)] : 0;
+    return candidates.pick();
 }
 
 // Faults come from use and neglect, not from a per-shot lottery. Three accumulators, one per
@@ -720,8 +725,9 @@ void CWeaponMagazined::TryAddConditionFailure()
     {
         if (m_foulingTarget <= 0.f)
         {
-            m_foulingTarget =
-                FoulingInterval() * ::Random.randF(1.f - kFaultFoulingJitter, 1.f + kFaultFoulingJitter);
+            // Drawn once a cleaning cycle: a threshold, not a lottery.
+            const float play = g_worn_parts->fouling_play;
+            m_foulingTarget = FoulingInterval() * ::Random.randF(1.f - play, 1.f + play);
         }
         if (m_fouling < u16(-1))
             ++m_fouling;
@@ -751,7 +757,8 @@ void CWeaponMagazined::TryAddConditionFailure()
     if (gate > 0.f)
     {
         const float d2 = _max(1.f,
-            m_weapon_def->faults.deformation * m_weapon_def->faults.quality * _max(condition, 0.01f) / scaled + kFaultDeformBias);
+            m_weapon_def->faults.deformation * m_weapon_def->faults.quality * _max(condition, 0.01f) / scaled +
+                g_worn_parts->deformation_rounds);
         m_wearProgress += gate * (1.f + GetFoulingRatio()) / d2;
         if (m_wearProgress >= 1.f)
         {
@@ -769,7 +776,8 @@ void CWeaponMagazined::TryAddConditionFailure()
     {
         m_stress = u16(_min(u32(u16(-1)), u32(m_stress) + u32(std::popcount(breakable))));
         const float t3 = _max(1.f,
-            m_weapon_def->faults.breakage * m_weapon_def->faults.quality * _max(condition, 0.01f) / scaled + kFaultBreakBias);
+            m_weapon_def->faults.breakage * m_weapon_def->faults.quality * _max(condition, 0.01f) / scaled +
+                g_worn_parts->breakage_rounds);
         if (float(m_stress) >= t3)
         {
             const u32 id = PickBreakageFault(breakable);
@@ -821,7 +829,8 @@ void CWeaponMagazined::OnShot()
     casing.shooter = smart_cast<CGameObject*>(H_Parent());
     casing.weapon = cNameSect();
     casing.particles = m_weapon_def->shell_particles;
-    casing.ammo = m_ammoTypes.size() > m_ammoType ? m_ammoTypes[m_ammoType] : shared_str();
+    const u8 ammo = LoadedAmmoType();
+    casing.ammo = m_ammoTypes.size() > ammo ? m_ammoTypes[ammo] : shared_str();
     casing.position = get_LastSP();
     casing.forward = get_LastFD();
     // A held weapon has no physics of its own: the case leaves with the speed of whoever carries it.
@@ -953,7 +962,7 @@ void CWeaponMagazined::PlayReloadSound()
         }
         else
         {
-            if (iAmmoElapsed == 0 || HasConditionType(eWeaponConditionChamberCycle))
+            if (m_magazine.empty() || HasConditionType(eWeaponConditionChamberCycle))
             {
                 if (m_sounds.FindSoundItem("sndReloadEmpty", false))
                     PlaySound("sndReloadEmpty", get_LastFP());
@@ -1019,7 +1028,7 @@ bool CWeaponMagazined::Action(u16 cmd, u32 flags)
     case kWPN_RELOAD:
     {
         if (flags & CMD_START)
-            if (iAmmoElapsed < GetAmmoMagSize() || IsMisfire() ||
+            if (GetAmmoElapsed() < GetAmmoMagSize() || IsMisfire() ||
                 HasConditionType(eWeaponConditionChamberCycle) ||
                 HasConditionType(eWeaponConditionMagazineRemoved))
                 Reload();
@@ -1206,7 +1215,7 @@ void CWeaponMagazined::PlayAnimReload()
     else
     {
         if (cpcstr anim_name =
-                iAmmoElapsed == 0 || HasConditionType(eWeaponConditionChamberCycle) ?
+                m_magazine.empty() || HasConditionType(eWeaponConditionChamberCycle) ?
             WhichHUDAnimationExist("anm_reload_empty", "anim_reload_empty") :
             nullptr)
             PlayHUDMotion(anim_name, true, this, state);
@@ -1278,22 +1287,6 @@ void CWeaponMagazined::OnZoomOut()
         player->StopAimSway();
 }
 
-//переключение режимов стрельбы одиночными и очередями
-bool CWeaponMagazined::SwitchMode()
-{
-    if (eIdle != GetState() || IsPending())
-        return false;
-
-    if (SingleShotMode())
-        m_iQueueSize = WEAPON_ININITE_QUEUE;
-    else
-        m_iQueueSize = 1;
-
-    PlaySound("sndEmptyClick", get_LastFP());
-
-    return true;
-}
-
 void CWeaponMagazined::OnNextFireMode()
 {
     if (!HasFireModes())
@@ -1303,7 +1296,7 @@ void CWeaponMagazined::OnNextFireMode()
     if (HasConditionType(eWeaponConditionFireMode))
         return;
     m_iCurFireMode = (m_iCurFireMode + 1) % int(m_fit.fire_modes.size());
-    SetQueueSize(GetCurrentFireMode());
+    m_asked_queue.reset();
     OnFireModeChanged();
 };
 
@@ -1317,7 +1310,7 @@ void CWeaponMagazined::OnPrevFireMode()
         return;
     const int modes = int(m_fit.fire_modes.size());
     m_iCurFireMode = (m_iCurFireMode - 1 + modes) % modes;
-    SetQueueSize(GetCurrentFireMode());
+    m_asked_queue.reset();
     OnFireModeChanged();
 };
 
@@ -1336,11 +1329,13 @@ void CWeaponMagazined::OnFireModeChanged()
 void CWeaponMagazined::OnH_A_Chield()
 {
     // Whoever is not the player says himself how many rounds he fires.
-    SetQueueSize(HasFireModes() && !player_of(H_Parent()) ? WEAPON_ININITE_QUEUE : GetCurrentFireMode());
+    m_asked_queue.reset();
+    if (HasFireModes() && !player_of(H_Parent()))
+        SetQueueSize(WEAPON_ININITE_QUEUE);
     inherited::OnH_A_Chield();
 }
 
-void CWeaponMagazined::SetQueueSize(int size) { m_iQueueSize = size; };
+void CWeaponMagazined::SetQueueSize(int size) { m_asked_queue = size; }
 float CWeaponMagazined::GetWeaponDeterioration()
 {
     // Floored for the same reason as the base class: stacked reliability upgrades can sum
@@ -1351,7 +1346,8 @@ float CWeaponMagazined::GetWeaponDeterioration()
 void CWeaponMagazined::save(NET_Packet& output_packet)
 {
     inherited::save(output_packet);
-    save_data(m_iQueueSize, output_packet);
+    const int queue = GetQueueSize();
+    save_data(queue, output_packet);
     save_data(m_iShotNum, output_packet);
     save_data(m_iCurFireMode, output_packet);
 }
@@ -1359,8 +1355,9 @@ void CWeaponMagazined::save(NET_Packet& output_packet)
 void CWeaponMagazined::load(IReader& input_packet)
 {
     inherited::load(input_packet);
-    load_data(m_iQueueSize, input_packet);
-    SetQueueSize(m_iQueueSize);
+    // Whoever holds the weapon decides about the queue anew, see OnH_A_Chield.
+    int queue{};
+    load_data(queue, input_packet);
     load_data(m_iShotNum, input_packet);
     load_data(m_iCurFireMode, input_packet);
     clamp(m_iCurFireMode, 0, std::max(int(m_fit.fire_modes.size()) - 1, 0));
@@ -1381,13 +1378,13 @@ ItemBrief CWeaponMagazined::Brief() const
         return brief;
 
     brief.rounds = GetAmmoElapsed();
-    brief.icon = m_ammoTypes[brief.rounds && !m_magazine.empty() ? m_magazine.back().m_LocalAmmoType : m_ammoType];
+    brief.icon = m_ammoTypes[LoadedAmmoType()];
     brief.total = unlimited_ammo() ? ItemBrief::UNLIMITED : GetSuitableAmmoTotal() - brief.rounds;
     brief.kinds = CarriedOf(m_ammoTypes);
-    brief.kind = m_ammoType;
+    brief.kind = LoadedAmmoType();
 
     if (HasFireModes())
-        brief.burst = m_iQueueSize == WEAPON_ININITE_QUEUE ? ItemBrief::UNLIMITED : m_iQueueSize;
+        brief.burst = GetQueueSize() == WEAPON_ININITE_QUEUE ? ItemBrief::UNLIMITED : GetQueueSize();
     brief.jammed = HasConditionType(eWeaponConditionChamberCycle) || bMisfire;
     return brief;
 }

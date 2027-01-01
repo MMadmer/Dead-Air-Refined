@@ -44,9 +44,9 @@ bool moving_objects::collided_static(const Fvector& position, const float& radiu
 bool moving_objects::collided_static(moving_object* object, const Fvector& dest_position)
 {
     float radius = object->radius() + ai().level_graph().header().cell_size() * .5f;
-    float linear_velocity = dest_position.distance_to(object->position()) / time_to_check;
-    float distance_to_check = time_to_check * linear_velocity;
-    u32 step_count = iFloor(distance_to_check / step_to_check + .5f);
+    float linear_velocity = dest_position.distance_to(object->position()) / g_giving_way->ahead;
+    float distance_to_check = g_giving_way->ahead * linear_velocity;
+    u32 step_count = iFloor(distance_to_check / g_giving_way->step + .5f);
     for (u32 i = 0; i < step_count; ++i)
     {
         if (!i)
@@ -65,7 +65,7 @@ bool moving_objects::collided_static(moving_object* object, const Fvector& dest_
             continue;
         }
 
-        if (collided_static(object->predict_position(i * step_to_check), radius))
+        if (collided_static(object->predict_position(i * g_giving_way->step), radius))
             return (true);
     }
 
@@ -126,7 +126,7 @@ void moving_objects::query_action_static(
     if (!collided_static(object, dest_position))
         return;
 
-    fill_nearest_list(start_position, dest_position.distance_to(start_position) + additional_radius + EPS, object);
+    fill_nearest_list(start_position, dest_position.distance_to(start_position) + g_giving_way->near_end + EPS, object);
 
     fill_static(object->static_query());
     //	fill_all_static			(object,dest_position);
@@ -134,5 +134,5 @@ void moving_objects::query_action_static(
 
 void moving_objects::query_action_static(moving_object* object)
 {
-    query_action_static(object, object->position(), object->predict_position(time_to_check));
+    query_action_static(object, object->position(), object->predict_position(g_giving_way->ahead));
 }

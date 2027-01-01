@@ -1,0 +1,170 @@
+; The climate of the Zone (docs/dead-air/WEATHER.md): what the sky does, what falls, what it leaves on the ground and on
+; the water, and how that looks. The temperatures and the snow of a year are the season's: dead_air_x64_seasons.ltx.
+
+[engine_climate]
+; The weather cycle of each sky, af3_<night>_<name>: clear, partly clouded, overcast, fog, rain, rainstorm, thunder, snow,
+; blizzard.
+skies = clear_steady, partly, cloudy_no_sun, foggy, rain_steady, storm, thunder, snow, blizzard
+anomaly_days = 2.5, 1.1       ; days a warm or a cold spell lasts, and the swing within it
+wetness = 0.6, 0.8            ; how far the wet hours follow the clouds, and a course of their own
+windiness = 0.45, 0.89        ; how far the wind follows the wet hours, and a course of its own
+least_wind = 0.5              ; m/s, the least mean wind of a month
+sky_memory = 12               ; hours back from which a clear or an overcast sky holds on
+; The fog forms before the dawn and burns off by the afternoon.
+fog_morning = 6, 2.2          ; the hour it is likeliest at, and how many hours about it
+fog_afternoon = 15, 3         ; the same of the hour it is least likely at
+fog_weights = 1.1, 0.8        ; what the morning adds and the afternoon takes, standard deviations
+fog_least = 0.35              ; 0..1, how thick the fog begins
+fog_growth = 0.8              ; thicker for every standard deviation past that
+foggy_overcast = 0.5          ; of the hours with fog counts as overcast
+foggy_clear = 0.2             ; of the hours with fog counts as clear
+; Thunder.
+thunder_hours = 12, 21        ; the hours of the day it gathers in
+thunder_night = 0.4           ; its weight in the other hours; in these it is thunder_day of the climate's keys
+thunder_episode = 2           ; hours a thunderstorm is drawn for at once
+; How much of the sky the clouds cover; an overcast or a wet one is covered whole.
+cloud_foggy = 0.9
+cloud_partly = 0.45
+cloud_clear = 0.1
+; What falls in a wet hour and how the wind blows in a storm.
+least_precip = 0.02           ; 0..1, the lightest rain or snow there is
+wet_edge = 0.35               ; of an hour: how softly it begins after a dry one and ends before one
+storm_gusts = 4               ; m/s for every standard deviation past the threshold of a storm
+; The swing of the air between night and day, a share of the month's.
+swing = 1.25                  ; under an open sky
+swing_cloud = 0.6             ; less under a covered one
+swing_precip = 0.3            ; less in the heaviest rain or snow
+swing_bounds = 0.2, 1.3       ; the least and the most of it
+; A load makes the snow and the ice anew out of the weather of the days before it.
+history_days = 150            ; days: the ice of a February begins in October
+history_step = 2              ; hours
+history_water = 10            ; C, the water on the first of those days
+history_again = 3             ; days of a jump of the time that are made so too
+season_jump = 1               ; days the season may have moved against the weather before the history is made anew
+
+; What falls and the air it falls through, for the climate's weather and for any other.
+[engine_climate_precipitation]
+rain_full = 25                ; mm/h of water at a rain density of 1
+snow_full = 2.5               ; the same of snow
+sleet_liquid = 0.5            ; of the sleet is water
+fresh_density = 120           ; kg/m3 of the snow that has just fallen
+glaze_air = -0.5              ; C, the air is no warmer while the rain freezes where it falls
+snow_air = 0.5                ; C, nor while it snows
+rain_air = 0.5                ; C, the air is no colder while it rains
+sleet_air = -1, 2.5           ; C, between these it is sleet; colder is snow and warmer is rain
+phase_holds = 6               ; hours what falls stays snow, sleet or rain before it is drawn anew
+phase_eases = 6               ; seconds of the change from the streaks of rain to the flakes of snow
+blowing_haze = 10             ; 1/km of haze in a snow that the wind lifts off the ground
+warmest_hour = 15             ; of the day
+swing_flattens = 0.6          ; of the day's swing goes in the heaviest rain when the climate does not drive the weather
+
+; The snowpack of open ground.
+[engine_climate_snowpack]
+new_density = 50, 200         ; kg/m3 of a fresh fall: in a hard frost, in a thaw
+packing_wind = 12             ; kg/m3 denser for every m/s over the wind that lifts the snow
+packed_density = 300          ; kg/m3, no denser by that
+density = 50, 550             ; kg/m3 of the whole pack
+melt_by_sky = 0.6, 0.8        ; of the melt under a covered sky, and what an open one adds; of the ice too
+melting_density = 80          ; kg/m3, the least density the loose top melts away at
+covers_thaw = 5               ; mm of water in a fall that covers the patches of a thaw to a third
+drift_depth = 0.005           ; metres of snow there must be for the wind to lift any
+drift_loose = 0.03            ; metres of loose snow for the whole of a drift
+drift_frost = -0.5            ; C, warmer snow lies
+drift_full = 6                ; m/s over the wind that lifts the snow for the whole of a drift
+
+; The ice of the ponds and the rivers.
+[engine_climate_water_ice]
+skin = 0.002                  ; metres of the ice that the water begins with
+frost_heals = 10              ; C days of frost that leave a third of the rot of a thaw
+water_after = 0.5             ; C of the water when the last ice has gone
+holds_snow = 0.04             ; metres of ice that hold the snow
+wind_sweeps = 0.03            ; of the snow an hour for every m/s over the wind that lifts it
+snow_most = 1.2               ; of the depth on the ground
+snow_density = 100            ; kg/m3, the least density that snow melts away at
+rotten_loss = 0.5             ; of what the ice carries is lost when a thaw has made it all rotten
+
+; What the climate's snowpack looks like: the picture of a day of the season whose snow is as deep.
+[engine_climate_snow_picture]
+fullest_day = 45.5            ; day of the year: before it a winter that comes, after it a spring that melts
+first_day = 304               ; day of the year, the first snow of a winter
+bare_day = 135                ; day of the year, the last of a spring
+melting_until = 150           ; day of the year, a snow up to here lies as one of the spring
+whole_cover = 0.6, 0.9        ; the month's cover of open ground from which the snow lies as the month's own
+thaw = 0.15, 0.6              ; of the pack melted since it lay down: from no patches of a spring to all of them
+fresh_share = 1, 0.7, 0.8, 1  ; of a fresh fall stays on open ground, under trees, on a road, in a drift
+fresh_whitens = 0.02          ; metres of a fresh fall that leave a third of the bare patches
+soaking_melt = 0.5            ; mm/h of melt that soak the snow through
+blizzard_fills = 0.04         ; metres an hour a blizzard carries into the trails
+held_by_ice = 0.02            ; metres of snow that cover the ice whole
+drift_mean = 0.8              ; the mean depth of the drifts, of the depth the season gives for them
+renewed_by = 0.02             ; metres of a fall that make the surface fresh again
+ages_in = 7                   ; days to the age of the month
+crust_lasts = 3               ; days after a freezing rain
+soaking_rain = 0.25           ; of what falls must be water to soak the snow
+soak_dries = 2                ; of the whole soaking goes in a day
+longest_skip = 3              ; days of a sleep or a skip of the time that change the surface, the frost and the dew
+
+; Hoarfrost and dew on what grows.
+[engine_climate_frost]
+night = 21, 6                 ; the hours it lasts from and to
+day = 9.5, 18                 ; the hours of no night at all
+frost_from = 0.5              ; C, the air the frost begins under
+frost_full = 3                ; C colder than that for the whole of it
+dew_full = 2                  ; C of the air for the whole of the dew
+frost_forms = 1.5             ; hours
+frost_goes = 0.75             ; hours
+dew_forms = 1                 ; hours, and as many to go
+
+; The sun over the Zone, and the day that the stock weather cycles were drawn for.
+[engine_climate_sun]
+latitude = 51.27              ; degrees north: Chornobyl
+longitude = 30.22             ; degrees east
+summer_time = 86, 300         ; days of the year, from and to
+time_zone = 2, 3              ; hours before Greenwich in winter and in summer
+drawn_day = 6.25, 19.92       ; hours of the sun's rise and set in the cycles
+drawn_twilight = 1.5          ; hours before the one and after the other
+drawn_declination = 8.83      ; degrees of the sun on a day of that length
+
+; The weather of a year: a value for the 15th of every month from January on, and what does not go by the month. A line of a
+; module in [weather_keys] or [climate] of dead_air_x64_seasons.ltx goes before the key of its name here.
+[engine_climate_keys]
+p_clear = 0.15, 0.17, 0.17, 0.17, 0.18, 0.17, 0.20, 0.25, 0.22, 0.15, 0.08, 0.08 ; of the hours under a clear sky
+p_overcast = 0.62, 0.55, 0.48, 0.38, 0.30, 0.28, 0.25, 0.22, 0.32, 0.45, 0.66, 0.68 ; under an overcast one, the wet ones too
+p_wet = 0.21, 0.21, 0.15, 0.10, 0.083, 0.092, 0.083, 0.066, 0.086, 0.093, 0.17, 0.20 ; of the hours with rain or snow
+precip_mm = 34, 37, 36, 40, 61, 73, 80, 55, 56, 42, 48, 43 ; mm of water in the month
+p_fog = 0.039, 0.044, 0.031, 0.018, 0.0087, 0.0063, 0.0057, 0.01, 0.023, 0.044, 0.059, 0.057 ; of the hours with fog
+wind_ms = 2.9, 2.9, 3, 2.7, 2.4, 2.3, 2.2, 2, 2.2, 2.3, 2.6, 2.7 ; m/s, the mean at 10 m
+p_blizzard = 0.10, 0.12, 0.08, 0.03, 0, 0, 0, 0, 0, 0.02, 0.07, 0.08 ; of the hours with snow
+p_storm = 0.05, 0.05, 0.05, 0.06, 0.08, 0.1, 0.1, 0.1, 0.08, 0.07, 0.06, 0.05 ; of the hours with rain
+p_thunder = 0, 0, 0.005, 0.034, 0.145, 0.21, 0.23, 0.16, 0.05, 0.008, 0, 0 ; of the hours with rain
+cloud_t_corr = 0.5, 0.45, 0.25, 0, -0.2, -0.3, -0.35, -0.3, -0.15, 0.15, 0.4, 0.5 ; how far clouds come with warm air
+fog_dawn = 0.3, 0.35, 0.6, 0.8, 1, 1, 1, 1, 0.9, 0.7, 0.4, 0.3 ; how far the fog keeps to the dawn
+ddf = 0.7, 1, 2.8, 4.5, 5, 5, 5, 5, 5, 4, 1.3, 0.7 ; mm of water melted in a day for every C over zero
+tau_cloud = 1.3               ; days the clouds hold
+tau_wet = 0.28                ; days of a wet spell
+tau_wind = 0.45               ; days of a wind
+tau_fog = 0.6                 ; days of a fog
+wind_sigma = 0.55             ; the spread of the hourly wind about the month's mean, of its logarithm
+blizzard_ms = 9               ; m/s, the least wind of a blizzard or a rainstorm
+fog_wind_max = 4              ; m/s, a stronger wind has no fog
+hysteresis = 0.15             ; standard deviations a sky holds on past its threshold
+thunder_day = 1.8             ; the weight of a thunderstorm in the hours it gathers in
+rho_max_dry = 260             ; kg/m3 a dry pack settles towards
+rho_max_wet = 450             ; the same of a wet one
+tau_dry = 240                 ; hours of that in frost
+tau_wet_h = 30                ; the same in a thaw
+fresh_tau = 30                ; hours a fresh fall stays loose
+drift_ms = 6                  ; m/s, the wind that lifts dry loose snow
+ice_alpha = 0.024             ; metres for the root of a C day of frost
+ice_snow_ins = 3              ; 1/m, how much slower the ice grows under snow
+ice_melt = 0.006              ; metres for a C day of thaw
+water_tau_still = 4           ; days standing water takes to follow the air
+water_tau_flow = 9            ; the same of running water
+flow_growth = 0.8             ; the ice of running water grows so much slower
+flow_melt = 1.3               ; and melts so much faster
+ice_cover_still = 0.03        ; metres of ice that close standing water over
+ice_cover_flow = 0.12         ; the same of running water
+rot_full = 15                 ; C days of thaw that make the ice all rotten
+rate_shape = 1.5              ; how steeply the rain grows with the wetness
+phase_bias = -1               ; C, the hours of rain and snow are colder than the day
+phase_sigma = 1               ; of the day-to-day spread of the temperature in them

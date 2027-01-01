@@ -15,20 +15,34 @@ namespace Nav
 {
 namespace
 {
-// In cells: how far around a tile surfels are looked for, that their links may lead there, and how far over a surfel is
-// looked whether it lies inside of something.
+// In cells: how far around a tile surfels are looked for, that their links may lead there.
 constexpr s32 Apron = 2;
-constexpr s32 CoverReach = 2;
 constexpr s32 Wide = SurfaceTile::Side + 2 * Apron;
-// The part of the body that has to be free: it rides on what is never quite even.
-constexpr float Firm = .8f;
-// By the cosine between two normals.
+// By the cosine between two normals: the planes meet nowhere.
 constexpr float AboutParallel = .9995f;
-constexpr float AboutFlat = .9f;
-constexpr float AboutOpposite = -.9f;
 // Metres off a surface at which a ray away from it begins, and two surfaces that near are one.
 constexpr float Skin = 2e-3f;
 constexpr u32 Halvings = 5;
+
+// configs\engine\climb_surfaces.ltx.
+struct SurfaceJoining
+{
+    float flat, sheet, longest, edge_farthest, slack, edge_over, bears_within, gap_within, step_least;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(flat, "flat", -1.f, 1.f);
+        in(sheet, "sheet", -1.f, 1.f);
+        in(longest, "longest");
+        in(edge_farthest, "edge_farthest");
+        in(slack, "slack");
+        in(edge_over, "edge_over");
+        in(bears_within, "bears_within");
+        in(gap_within, "gap_within");
+        in(step_least, "step_least");
+    }
+};
+const Tuning::Table<SurfaceJoining> g_surface_joining{"engine_climb_surfaces_links"};
 
 u32 main_axis(const Fvector& normal)
 {
@@ -255,7 +269,10 @@ private:
     std::optional<Way> way_over_step(const Place& one, const Place& other);
     std::optional<Fvector> edge_between(const Place& one, const Place& other, float alike) const;
     bool goes_over(const Place& one, const Place& other, const Fvector& edge);
-    bool is_free(const Fvector& from, const Fvector& to) { return !m_level.touches(from, to, Firm * m_grid.radius); }
+    bool is_free(const Fvector& from, const Fvector& to)
+    {
+        return !m_level.touches(from, to, g_surface_making->firm * m_grid.radius);
+    }
     bool bears(const Fvector& place, const Fvector& normal, float above, float below);
     bool bears_to(const Place& place, const Fvector& edge);
     bool bears_between(const Place& one, const Place& other);
@@ -439,8 +456,8 @@ bool TileMaker::has_room(const Fvector& position, const Fvector& normal)
         return false;
     // The first face over a place inside of something shows its back.
     const std::optional<FaceCubes::Meeting> over =
-        m_level.first_on(position + normal * Skin, normal * (float(CoverReach) * m_grid.cell));
-    return !over || (over->front && over->distance > (1.f - Firm) * m_grid.radius);
+        m_level.first_on(position + normal * Skin, normal * (float(g_surface_making->inside_within) * m_grid.cell));
+    return !over || (over->front && over->distance > (1.f - g_surface_making->firm) * m_grid.radius);
 }
 
 float TileMaker::fall_from(const Place& place)
@@ -450,9 +467,9 @@ float TileMaker::fall_from(const Place& place)
     if (place.facing == Surfel::Up)
         return none;
     const Fvector middle = middle_of(place);
-    const std::optional<FaceCubes::Meeting> below = m_level.first_on(middle, {0.f, -FallReach, 0.f});
+    const std::optional<FaceCubes::Meeting> below = m_level.first_on(middle, {0.f, -g_surface_making->falls_deepest, 0.f});
     // As near to the ground as this it climbs down.
-    if (!below || !below->front || below->distance < 2.f * m_grid.radius)
+    if (!below || !below->front || below->distance < g_surface_making->falls_least * m_grid.radius)
         return none;
     const float free = below->distance - m_grid.radius;
     return is_free(middle, {middle.x, middle.y - free, middle.z}) ? below->distance : none;
@@ -500,23 +517,23 @@ void TileMaker::join()
 
 std::optional<TileMaker::Way> TileMaker::way_between(const Place& one, const Place& other)
 {
-    constexpr float longest = 2.5f; // cells
+    const SurfaceJoining& rules = *g_surface_joining;
     const Fvector across = other.position - one.position;
-    if (across.square_magnitude() > _sqr(longest * m_grid.cell))
+    if (across.square_magnitude() > _sqr(rules.longest * m_grid.cell))
         return std::nullopt;
     const float alike = one.normal.dotproduct(other.normal);
-    if (alike < AboutOpposite)
+    if (alike < rules.sheet)
         return way_round_sheet(one, other);
 
     // How far each lies in front of the surface of the other: in a corner of a room both do, over an edge none.
     const float before_one = across.dotproduct(one.normal), before_other = -across.dotproduct(other.normal);
-    const float slack = .05f * m_grid.radius;
+    const float slack = rules.slack * m_grid.radius;
     const std::optional<Fvector> edge = alike < AboutParallel ? edge_between(one, other, alike) : std::nullopt;
     const bool borne = edge && bears_to(one, *edge) && bears_to(other, *edge);
-    const bool straight = alike > AboutFlat ? bears_between(one, other) : borne && before_one > -slack && before_other > -slack;
+    const bool straight = alike > rules.flat ? bears_between(one, other) : borne && before_one > -slack && before_other > -slack;
     if (straight && is_free(middle_of(one), middle_of(other)))
         return Way{};
-    if (alike > AboutFlat)
+    if (alike > rules.flat)
         if (const std::optional<Way> way = way_over_step(one, other))
             return way;
     if (borne && before_one < slack && before_other < slack && goes_over(one, other, *edge))
@@ -527,13 +544,12 @@ std::optional<TileMaker::Way> TileMaker::way_between(const Place& one, const Pla
 // Where the planes of the two meet, nearest to both.
 std::optional<Fvector> TileMaker::edge_between(const Place& one, const Place& other, const float alike) const
 {
-    constexpr float longest = 1.6f; // cells
     const Fvector middle = (one.position + other.position) * .5f;
     const float to_one = one.normal.dotproduct(one.position - middle), to_other = other.normal.dotproduct(other.position - middle);
     const float square = 1.f - alike * alike;
     const Fvector edge = middle + one.normal * ((to_one - alike * to_other) / square) + other.normal * ((to_other - alike * to_one) / square);
     const float farthest = std::max(edge.distance_to_sqr(one.position), edge.distance_to_sqr(other.position));
-    return farthest < _sqr(longest * m_grid.cell) ? std::optional(edge) : std::nullopt;
+    return farthest < _sqr(g_surface_joining->edge_farthest * m_grid.cell) ? std::optional(edge) : std::nullopt;
 }
 
 bool TileMaker::bears(const Fvector& place, const Fvector& normal, const float above, const float below)
@@ -544,7 +560,8 @@ bool TileMaker::bears(const Fvector& place, const Fvector& normal, const float a
 
 bool TileMaker::bears_to(const Place& place, const Fvector& edge)
 {
-    return bears((place.position + edge) * .5f, place.normal, .5f * m_grid.radius, .3f * m_grid.radius);
+    return bears((place.position + edge) * .5f, place.normal, g_surface_joining->edge_over * m_grid.radius,
+        g_surface_joining->bears_within * m_grid.radius);
 }
 
 // A gap the body goes over is no wider than its half.
@@ -557,7 +574,7 @@ bool TileMaker::bears_between(const Place& one, const Place& other)
     {
         const float part = float(i) / float(pieces);
         const Fvector normal = Fvector().lerp(one.normal, other.normal, part).normalize();
-        if (!bears(Fvector().lerp(from, to, part) - normal * radius, normal, radius, .6f * radius))
+        if (!bears(Fvector().lerp(from, to, part) - normal * radius, normal, radius, g_surface_joining->gap_within * radius))
             return false;
     }
     return true;
@@ -590,7 +607,7 @@ std::optional<TileMaker::Way> TileMaker::way_round_sheet(const Place& one, const
     if (across.dotproduct(normal) > Skin || thickness > m_grid.radius || (across + normal * thickness).magnitude() > m_grid.cell)
         return std::nullopt;
 
-    const float reach = m_grid.radius + thickness / 2.f, near = .3f * m_grid.radius;
+    const float reach = m_grid.radius + thickness / 2.f, near = g_surface_joining->bears_within * m_grid.radius;
     for (const u32 turn : {1, 2})
         for (const float side : {1.f, -1.f})
         {
@@ -625,10 +642,10 @@ std::optional<TileMaker::Way> TileMaker::way_round_sheet(const Place& one, const
 // From a surface onto one that lies before it like a step, a ledge or a box on the ground.
 std::optional<TileMaker::Way> TileMaker::way_over_step(const Place& one, const Place& other)
 {
-    const float radius = m_grid.radius, near = .3f * radius;
+    const float radius = m_grid.radius, near = g_surface_joining->bears_within * radius;
     const Fvector up = (one.normal + other.normal).normalize();
     const float before = up.dotproduct(other.position - one.position), rise = std::abs(before);
-    if (rise < .4f * radius || rise > m_grid.cell)
+    if (rise < g_surface_joining->step_least * radius || rise > m_grid.cell)
         return std::nullopt;
     const Place &low = before > 0.f ? one : other, &high = before > 0.f ? other : one;
     const Fvector lift = up * rise;
@@ -764,14 +781,14 @@ size_t SurfaceTile::memory() const
 
 Fbox surface_tile_box(const SurfaceGrid& grid, const SurfaceCell& first)
 {
-    constexpr s32 around = Apron + CoverReach;
+    const s32 around = Apron + g_surface_making->inside_within;
     Fbox box;
     for (u32 axis = 0; axis < 3; ++axis)
     {
         box.vMin[axis] = grid.corner[axis] + float(first[axis] - around) * grid.cell;
         box.vMax[axis] = grid.corner[axis] + float(first[axis] + SurfaceTile::Side + around) * grid.cell;
     }
-    box.vMin.y -= FallReach;
+    box.vMin.y -= g_surface_making->falls_deepest;
     return box;
 }
 

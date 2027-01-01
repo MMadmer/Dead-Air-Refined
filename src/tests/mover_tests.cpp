@@ -216,10 +216,10 @@ TEST(mover, patience_ends_and_comes_back_only_with_a_free_way)
         return stood;
     };
     MoverPatience patience;
-    CHECK_NEAR(stands(patience, true, 20.f), MoverPatience::longest, 2 * frame);
+    CHECK_NEAR(stands(patience, true, 20.f), g_mover_rules->waits, 2 * frame);
     // A gap between two platforms gives no new patience.
     stands(patience, false, 0.5f);
     CHECK(stands(patience, true, 5.f) == 0.f);
-    stands(patience, false, MoverPatience::free_for_good + frame);
-    CHECK_NEAR(stands(patience, true, 20.f), MoverPatience::longest, 2 * frame);
+    stands(patience, false, g_mover_rules->free_for_good + frame);
+    CHECK_NEAR(stands(patience, true, 20.f), g_mover_rules->waits, 2 * frame);
 }

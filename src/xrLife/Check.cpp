@@ -16,7 +16,6 @@ namespace life::checks
 namespace
 {
 constexpr size_t most_lines = 1000;
-constexpr u32 purse_most = 0x7fffffff;
 constexpr Time answered_in = 3 * day; // whoever is to be born
 
 template <typename... Values>
@@ -228,7 +227,7 @@ class Checking
         within("successor", !past.successor || past.successor < s.text.size());
         if (std::ranges::any_of(past.memories, [&](const Memory& of) { return of.entry >= s.next_entry; }))
             say(m_faults, "person %u remembers what is not written yet", p.serial);
-        if (p.purse > purse_most)
+        if (p.purse > most_money)
             say(m_faults, "person %u: his purse of %u is less than nothing", p.serial, p.purse);
 
         if (p.until > s.now && !m_person_dated[row])

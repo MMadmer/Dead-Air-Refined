@@ -21,8 +21,6 @@
 #include "xrInterface/Views/Inventory/UIActorMenu.h"
 #include "xrSound/SoundTypes.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
-#include "xrInterface/Views/Pda/UIPdaWnd.h"
-#include "xrInterface/Views/Pda/UITaskWnd.h"
 #include "creature/ai/monsters/creature_moves.h"
 #include "item/Grenade.h"
 #include "item/inventory_holder.h"
@@ -32,16 +30,29 @@
 #include "item/inventory_item.h"
 #include "xrInterface/Stage/UIDialogHolder.h"
 #include "xrCDB/xr_collide_defs.h"
+#include "xrCore/Tuning.h"
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrInterface/Views/Hud/UIDangers.h"
 
 namespace
 {
-CUITaskWnd* tasks()
+struct CrosshairSpread
 {
-    CGameUI* const ui = CurrentGameUI();
-    return ui ? ui->GetPdaMenu().pUITaskWnd : nullptr;
-}
+    float still_spread, spread_step;
+    void Read(const Tuning::Section& in)
+    {
+        in(still_spread, "still_spread");
+        in(spread_step, "spread_step", 0.000001f);
+    }
+};
+const Tuning::Table<CrosshairSpread> g_crosshair{"engine_hud_crosshair"};
+
+struct SoundSigns
+{
+    float bullet_within;
+    void Read(const Tuning::Section& in) { in(bullet_within, "bullet_within"); }
+};
+const Tuning::Table<SoundSigns> g_sound_signs{"engine_hud_sounds"};
 } // namespace
 
 namespace screen
@@ -67,9 +78,9 @@ void show_crosshair(const bool shown)
 
 void spread_crosshair(const float dispersion)
 {
-    constexpr float steady = 0.02f, step = 0.0001f; // radians
+    const float step = g_crosshair->spread_step;
     ui::HudCrosshair crosshair = ui::hud().crosshair;
-    crosshair.spread = psHUD_Flags.test(HUD_CROSSHAIR_DYNAMIC) ? std::round(dispersion / step) * step : steady;
+    crosshair.spread = psHUD_Flags.test(HUD_CROSSHAIR_DYNAMIC) ? std::round(dispersion / step) * step : g_crosshair->still_spread;
     ui::hud().crosshair = crosshair;
 }
 
@@ -78,6 +89,12 @@ void close_crosshair()
     ui::HudCrosshair crosshair = ui::hud().crosshair;
     crosshair.spread = 0.f;
     ui::hud().crosshair = crosshair;
+}
+
+void lend_eyes(const u16 creature, const bool lent)
+{
+    if (CGameUI* const ui = CurrentGameUI())
+        ui->LendEyes(creature, lent);
 }
 
 bool shows_damage() { return g_dar_damage_indicator; }
@@ -113,8 +130,7 @@ void mark_sound(const u32 type, const Fvector& place, const float range, const I
     else
         return;
     // A bullet that strikes far away threatens nobody.
-    constexpr float close = 12.f;
-    if (kind == ui::HudSoundKind::Bullet && metres > close)
+    if (kind == ui::HudSoundKind::Bullet && metres > g_sound_signs->bullet_within)
         return;
     if (g_accessibility.sounds < u32(AccessibilityOptions::Sounds::All) && kind > ui::HudSoundKind::LastDangerous)
         return;
@@ -222,25 +238,5 @@ void show_contacts(const bool with_sound)
     ui::hud().contact_came = ui::hud().contact_came + 1;
     if (with_sound)
         sources::sound_contact();
-}
-
-TaskMarks task_marks()
-{
-    const CUITaskWnd* const wnd = tasks();
-    if (!wnd)
-        return {};
-    return {wnd->IsTreasuresEnabled(), wnd->IsQuestNpcsEnabled(), wnd->IsSecondaryTasksEnabled(),
-        wnd->IsPrimaryObjectsEnabled()};
-}
-
-void set_task_marks(const TaskMarks& marks)
-{
-    CUITaskWnd* const wnd = tasks();
-    if (!wnd)
-        return;
-    wnd->TreasuresEnabled(marks.treasures);
-    wnd->QuestNpcsEnabled(marks.quest_people);
-    wnd->SecondaryTasksEnabled(marks.secondary_tasks);
-    wnd->PrimaryObjectsEnabled(marks.primary_objects);
 }
 } // namespace screen

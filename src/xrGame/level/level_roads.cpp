@@ -18,11 +18,9 @@ namespace LevelRoads
 {
 namespace
 {
-// The nodes of a tile are read on the game thread, a few thousand each: digging moves them.
-constexpr u32 TilesInFrame = 4;
+CLevelTiles<Nav::RoadSpace> spaces(LevelFaces::Water::LetsThrough);
 
-CLevelTiles<Nav::RoadSpace> spaces(LevelFaces::Water::LetsThrough, TilesInFrame);
-
+// Read on the game thread: digging moves the nodes.
 xr_vector<Nav::RoadNode> nodes_in(const Fbox& box)
 {
     const CLevelGraph& graph = ai().level_graph();
@@ -54,7 +52,7 @@ void changed(const Fbox2& box) { spaces.changed(box); }
 
 void update()
 {
-    spaces.update([](const Nav::RoadSpace& space, const u32 tile) {
+    spaces.update(g_level_ways->road_tiles, [](const Nav::RoadSpace& space, const u32 tile) {
         return [&space, tile, nodes = nodes_in(space.box_of(tile))](const auto& faces) { return space.make(tile, nodes, faces); };
     });
 }

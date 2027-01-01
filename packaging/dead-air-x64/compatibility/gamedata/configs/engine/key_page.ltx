@@ -1,0 +1,28 @@
+; The list of the actions and of the keys they are on.
+
+; The groups and their actions come from ui_keybinding.xml. What that file has no row for joins the group it belongs to.
+[engine_key_page]
+column_gap = 3                ; units of the interface between the columns of the keys
+own_groups = kb_grp_aiming, kb_grp_driving ; groups that file has not
+own_groups_after = kb_grp_weapons ; the group they stand after
+; The actions a gamepad alone has:
+pad_only = move_around, look_around, aim_lean_left, aim_lean_right, aim_zoom_in, aim_zoom_out, aim_firemode, aim_wpn_func, aim_wpn_next, vehicle_throttle, vehicle_brake, vehicle_gear_up, vehicle_gear_down, vehicle_engine, vehicle_camera
+
+; The actions that join a group, by the name of the group. The caption of an action is the string kb_<action>. The key of
+; debug_menu works once the options turn the menu on.
+[engine_key_page_rows]
+kb_grp_movement = crouch_toggle, auto_walk, move_around, look_around
+kb_grp_weapons = weapon_wheel
+kb_grp_inventory = map
+kb_grp_common = tell_around, photo_mode, debug_menu
+kb_grp_aiming = aim_lean_left, aim_lean_right, aim_zoom_in, aim_zoom_out, aim_firemode, aim_wpn_func, aim_wpn_next
+kb_grp_driving = vehicle_throttle, vehicle_brake, vehicle_gear_up, vehicle_gear_down, vehicle_engine, vehicle_camera, vehicle_next_seat
+
+; The field of a key.
+[engine_key_page_field]
+font = letterica18
+font_size = 14.93
+backs = ui_listline2, ui_options_string, ui_options_string_back ; a theme without the skin of a field: the first of these pictures there is
+cross = 0.22                  ; of the height of the field: half the cross of a key that was taken by another action
+cross_line = 1.6              ; units: the width of its lines
+sign = 0.8                    ; of the height of the field: the sign of a button of a gamepad

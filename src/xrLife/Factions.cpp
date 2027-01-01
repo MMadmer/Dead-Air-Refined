@@ -28,6 +28,77 @@ constexpr u16 inhabited = Kinds::Base | Kinds::Camp | Kinds::Outpost;
         [&](const Person& person) { return person.alive() && person.community == community; }));
 }
 
+// configs\engine\life_factions.ltx
+struct Wars
+{
+    s32 drift_days, drift_part, base, outpost, camp, with_source, was_theirs, danger_most, content, march,
+        march_least, beaten, losses_part, spirit_least;
+    Ivector2 land, storm, raid;
+    u32 rings, way_halves, near_part, evening_from, evening;
+    Time after_choice, after_defeat, musters, waits, kept_for;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(drift_days, "drift_days", 1);
+        in(drift_part, "drift_part", 1);
+        in(base, "base", 0);
+        in(outpost, "outpost", 0);
+        in(camp, "camp", 0);
+        in(with_source, "with_source", 0);
+        in(was_theirs, "was_theirs", 0);
+        in(land, "land", 0, 1000000);
+        in(rings, "rings", 1, 100);
+        in(way_halves, "way_halves", 1, 1000);
+        in(danger_most, "danger_most", 0, 1000);
+        in(content, "content", 1);
+        in(march, "march", 0, 1000);
+        in(march_least, "march_least", 0);
+        in(near_part, "near_part", 1);
+        in(storm, "storm", 0, 1000);
+        in(raid, "raid", 0, 1000);
+        in(evening_from, "evening_from", 0, 23);
+        in(evening, "evening", 0, 23);
+        read_time(in, after_choice, "after_choice", hour);
+        read_time(in, after_defeat, "after_defeat", hour);
+        read_time(in, musters, "musters", hour);
+        read_time(in, waits, "waits", hour);
+        read_time(in, kept_for, "kept_for", hour);
+        in(beaten, "beaten", 0);
+        in(losses_part, "losses_part", 1);
+        in(spirit_least, "spirit_least");
+    }
+};
+const Tuning::Table<Wars> g_wars{"engine_life_wars"};
+
+struct Posts
+{
+    u8 settlers;
+    Time left_alone, guide_waits;
+    s32 fear_most, theirs_weight, outpost_weight, to_own_empty, to_own, parties_few, times_fewest, due_most;
+    u32 way_counted, kept_part;
+    s64 for_each, people_counted;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(settlers, "settlers", 0);
+        read_time(in, left_alone, "left_alone", day);
+        in(fear_most, "fear_most");
+        in(theirs_weight, "theirs_weight", 0, 1000);
+        in(outpost_weight, "outpost_weight", 0, 1000);
+        in(way_counted, "way_counted", 0, 1000000);
+        in(for_each, "for_each", 0);
+        in(people_counted, "people_counted", 0);
+        in(kept_part, "kept_part", 1);
+        read_time(in, guide_waits, "guide_waits", hour);
+        in(to_own_empty, "to_own_empty", 0, 1000);
+        in(to_own, "to_own", 0, 1000);
+        in(parties_few, "parties_few", 0, 1000);
+        in(times_fewest, "times_fewest", 0, 1000);
+        in(due_most, "due_most", 0);
+    }
+};
+const Tuning::Table<Posts> g_posts{"engine_life_posts"};
+
 // Who speaks for a community: one who leads by his calling, else the highest in rank.
 [[nodiscard]] Serial head(const Life& life, const u8 community)
 {
@@ -54,7 +125,7 @@ constexpr u16 inhabited = Kinds::Base | Kinds::Camp | Kinds::Outpost;
 
 [[nodiscard]] u32 reach_of_march(const Life& life)
 {
-    return u32(std::max(part(10 * hour, life.r.limit.pace), 1000));
+    return u32(std::max(part(g_wars->march * hour, life.r.limit.pace), g_wars->march_least));
 }
 
 struct Near
@@ -176,12 +247,13 @@ void rehome(Life& life, const Index company, const Index place)
     const xr_vector<u16> live = homes(life, community);
     const Roster roster(life);
     Index best = none;
-    u32 least = reach_of_march(life) / 2;
+    u32 least = reach_of_march(life) / g_wars->near_part;
     for (size_t i = 0; i < life.s.companies.size(); ++i)
     {
         const Company& company = life.s.companies[i];
-        if (company.community != community || !idle(life, company) || company.count < 2 || company.home == place ||
-            !roster.spares(company) || life.r.steps[std::min(u32(company.step), Limits::steps - 1)].alone < hardness ||
+        if (company.community != community || !idle(life, company) || company.count < g_posts->settlers ||
+            company.home == place || !roster.spares(company) ||
+            life.r.steps[std::min(u32(company.step), Limits::steps - 1)].alone < hardness ||
             (company.home < live.size() && life.s.places[company.home].owner == community && live[company.home] < 2))
             continue;
         if (const u32 metres = life.m.metres(company.place, place); metres < least)
@@ -219,23 +291,26 @@ void shift(Life& life, const u8 from, const u8 to, const s32 change)
     const Pair& bounds = life.r.pair(from, to);
     Relation& pair = row(life.s, life.communities(), from, to);
     const u16 today = u16(day_of(life.s.now));
-    const s32 passed = today > pair.drifted_on ? std::min(today - pair.drifted_on, 10) : 0;
-    const s32 bound = measures(life).drift_bound, falls = passed * (bound / 10);
+    const s32 passed = today > pair.drifted_on ? std::min(today - pair.drifted_on, g_wars->drift_days) : 0;
+    const s32 bound = measures(life).drift_bound, falls = passed * (bound / g_wars->drift_days);
     const s32 lately = pair.lately > 0 ? std::max(pair.lately - falls, 0) : std::min(pair.lately + falls, 0);
 
     // What stands outside of the bounds by the data or a script goes no farther out.
-    const s32 before = pair.value, step = std::clamp(lately + change, -bound, bound) - lately;
+    const s32 before = pair.value + pair.untold, step = std::clamp(lately + change, -bound, bound) - lately;
     s32 value = std::clamp(before + step, std::min<s32>(bounds.least, before), std::max<s32>(bounds.most, before));
     if (const s32 border = life.r.limit.hostile_below; !bounds.may_cross)
-        value = before < border ? std::min(value, border - 1) : std::max(value, border);
+        value = pair.value < border ? std::min(value, border - 1) : std::max(value, border);
 
     const s32 told = pair.drifted / measures(life).drift_told;
-    pair.value = s16(value);
+    pair.untold = s16(std::clamp(value - pair.value, -0x7fff, 0x7fff));
     pair.drifted = s16(std::clamp(pair.drifted + value - before, -0x7fff, 0x7fff));
     pair.lately = s16(lately + value - before);
     pair.drifted_on = today;
-    if (pair.drifted / measures(life).drift_told != told)
-        life.intend(intent::Relate{from, to, pair.value});
+    if (pair.drifted / measures(life).drift_told != told && pair.untold)
+    {
+        life.intend(intent::Relate{from, to, pair.untold});
+        pair.value = s16(pair.value + std::exchange(pair.untold, s16(0)));
+    }
 }
 
 [[nodiscard]] bool drifts(const Life& life, const u8 a, const u8 b)
@@ -273,7 +348,7 @@ void make_peace(Life& life, const u8 a, const u8 b, const Index place)
         pair.truce = s.now + limit.truce;
         pair.peak = 0;
     }
-    journal::write(life, {.kind = EntryKind::TruceMade, .weight = 60, .place = place,
+    journal::write(life, {.kind = EntryKind::TruceMade, .weight = g_weights->truce_made, .place = place,
         .vertex = place < life.m.places.size() ? life.m.places[place].vertex : none, .who = head(life, a),
         .whom = head(life, b), .about = b, .flags = EntryFlags::Community, .amount = s32(limit.truce / day)});
 }
@@ -346,7 +421,7 @@ using Angers = std::array<s32, Limits::communities>;
 
 struct Force
 {
-    u32 least = 2, most = 4; // companies
+    u32 least = 0, most = 0; // companies
     s32 aim = 0, enough = 0;
 };
 
@@ -354,10 +429,11 @@ struct Force
 {
     const FactionMeasures& m = measures(life);
     if (storm)
-        return {.aim = m.gathers, .enough = m.gathers_least};
+        return {u32(g_wars->storm.x), u32(g_wars->storm.y), m.gathers, m.gathers_least};
     // Whoever has no faction behind him takes on the weak alone.
     const bool alone = life.r.communities[community].council == Council::Base;
-    return {1, 2, alone ? m.weaker_neighbour : m.gathers, alone ? m.weaker_neighbour : m.gathers_least};
+    return {u32(g_wars->raid.x), u32(g_wars->raid.y), alone ? m.weaker_neighbour : m.gathers,
+        alone ? m.weaker_neighbour : m.gathers_least};
 }
 
 // Who goes: their own first, the nearest, then those who fight for pay. Nobody when they would be too few.
@@ -381,7 +457,7 @@ struct Force
             frame::hostile(life, community, company.community) || !frame::hostile(life, company.community, defender)))
             continue;
         const u32 metres = life.m.metres(company.place, base);
-        if (metres <= reach_of_march(life) / 2 && frame::may(life, Index(i), outing, stake))
+        if (metres <= reach_of_march(life) / g_wars->near_part && frame::may(life, Index(i), outing, stake))
             candidates.emplace_back(hired, metres, company.key, Index(i));
     }
     std::ranges::sort(candidates);
@@ -411,7 +487,7 @@ struct Force
     return nearest_own(life, community, stake, inhabited, Kinds::Neutral);
 }
 
-// How much of the land round a place is theirs: three rings, the inner the most.
+// How much of the land round a place is theirs, in rings, the inner the most.
 [[nodiscard]] s32 influence(const Life& life, const u8 community, const Index place)
 {
     s32 sum = 0;
@@ -419,8 +495,8 @@ struct Force
     {
         if (life.s.places[i].owner != community || Index(i) == place || !(life.m.places[i].kinds & inhabited))
             continue;
-        if (const u32 metres = life.m.metres(Index(i), place); metres < 3 * measures(life).ring)
-            sum += 3 - s32(metres / measures(life).ring);
+        if (const u32 metres = life.m.metres(Index(i), place); metres < g_wars->rings * measures(life).ring)
+            sum += s32(g_wars->rings - metres / measures(life).ring);
     }
     return sum;
 }
@@ -462,14 +538,16 @@ struct Target
         if (base.place == none || base.metres > within)
             continue;
 
-        s64 weight = ground.kinds & Kinds::Base ? 3 * whole : ground.kinds & Kinds::Outpost ? 2 * whole : 3 * whole / 2;
-        weight += ground.kinds & (Kinds::Field | Kinds::Source) ? whole / 2 : 0;
+        s64 weight = ground.kinds & Kinds::Base ? g_wars->base :
+            ground.kinds & Kinds::Outpost ? g_wars->outpost : g_wars->camp;
+        weight += ground.kinds & (Kinds::Field | Kinds::Source) ? g_wars->with_source : 0;
         if (s.places[i].first_owner == community)
-            weight += whole; // it was theirs
+            weight += g_wars->was_theirs;
         weight = weight * std::clamp(ratio(1 + influence(life, community, stake), 1 + influence(life, owner, stake)),
-            whole / 4, 3 * whole) / whole;
+            g_wars->land.x, g_wars->land.y) / whole;
         weight = weight * anger[owner] / whole;
-        weight = weight * 2 * measures(life).ring / (2 * measures(life).ring + base.metres);
+        const u32 half = g_wars->way_halves * measures(life).ring;
+        weight = weight * half / (half + base.metres);
 
         Index informed = none;
         places::each_at(s, life.m, base.place, [&](const Index at, const Company& company) {
@@ -479,7 +557,7 @@ struct Target
         if (informed != none)
         {
             const s32 danger = roads::danger(life, s.known[informed], ground.level, stake);
-            weight = weight * (whole - std::clamp(danger, 0, 900)) / whole;
+            weight = weight * (whole - std::clamp(danger, 0, g_wars->danger_most)) / whole;
         }
         targets.push_back({stake, base.place});
         weights.push_back(s32(std::clamp<s64>(weight, 1, 1'000'000)));
@@ -508,9 +586,9 @@ struct Target
 {
     const u8 outing = life.r.outing(OutingKind::Raid);
     const u32 hours = outing == none8 ? 0 : life.r.outings[outing].hours & 0xffffff;
-    u32 first = 19;
+    u32 first = g_wars->evening;
     if (hours != 0xffffff)
-        for (u32 i = 12; i < 24; ++i)
+        for (u32 i = g_wars->evening_from; i < 24; ++i)
             if (hours >> i & 1)
             {
                 first = i;
@@ -552,7 +630,7 @@ bool plan_war(Life& life, const u8 community)
         }
     const s32 share = ratio(held, all);
     Dice dice = life.dice(u32(EventKind::Council) | 0x200, community);
-    if (share >= limit.largest_share || !dice.chance(whole - ratio(share, 2 * limit.largest_share)))
+    if (share >= limit.largest_share || !dice.chance(whole - ratio(share, g_wars->content * limit.largest_share)))
         return false;
 
     for (const bool storm : {true, false})
@@ -567,11 +645,11 @@ bool plan_war(Life& life, const u8 community)
         s.campaigns[community] = {.attacker = community, .defender = defender,
             .stage = storm ? WarStage::Muster : WarStage::None, .stake = target.stake, .base = target.base,
             .began = s.now};
-        step_at(life, community, evening_after(life, s.now + hour));
+        step_at(life, community, evening_after(life, s.now + g_wars->after_choice));
         if (storm)
-            journal::write(life, {.kind = EntryKind::CampaignBegan, .weight = 70, .place = target.base,
-                .vertex = life.m.places[target.base].vertex, .who = head(life, community), .whom = head(life, defender),
-                .about = defender, .flags = EntryFlags::Community});
+            journal::write(life, {.kind = EntryKind::CampaignBegan, .weight = g_weights->campaign_began,
+                .place = target.base, .vertex = life.m.places[target.base].vertex, .who = head(life, community),
+                .whom = head(life, defender), .about = defender, .flags = EntryFlags::Community});
         return true;
     }
     return false;
@@ -617,9 +695,10 @@ void finish(Life& life, const u8 attacker, const bool won)
     }
     s.campaigns[attacker].stage = WarStage::Rest;
     step_at(life, attacker, s.now + life.r.limit.truce);
-    journal::write(life, {.kind = EntryKind::CampaignOver, .weight = 80, .place = war.stake,
-        .vertex = life.m.places[war.stake].vertex, .who = head(life, attacker), .whom = head(life, war.defender),
-        .about = war.defender, .flags = EntryFlags::Community, .amount = won ? 1 : 0});
+    journal::write(life, {.kind = EntryKind::CampaignOver, .weight = g_weights->campaign_over,
+        .place = war.stake, .vertex = life.m.places[war.stake].vertex, .who = head(life, attacker),
+        .whom = head(life, war.defender), .about = war.defender, .flags = EntryFlags::Community,
+        .amount = won ? 1 : 0});
     if (life.r.pair(attacker, war.defender).kind != PairKind::Blood && living(life, war.defender))
         make_peace(life, attacker, war.defender, war.stake);
 }
@@ -645,7 +724,7 @@ void take_stake(Life& life, const u8 attacker, const xr_vector<Index>& there)
         rehome(life, comes, stake);
         companies::go_home(life, comes);
     }
-    const u32 least = std::max(places::least_garrison(life, stake), 2u);
+    const u32 least = places::to_hold(life, stake);
     u32 stay = 0;
     for (const Index i : own)
     {
@@ -653,7 +732,7 @@ void take_stake(Life& life, const u8 attacker, const xr_vector<Index>& there)
             break;
         stay += s.companies[i].count;
         rehome(life, i, stake);
-        companies::stay(life, i, stake, s.now + day / 2);
+        companies::stay(life, i, stake, s.now + g_wars->kept_for);
     }
 
     xr_vector<Index> homeless;
@@ -673,8 +752,8 @@ void beaten_off(Life& life, const u8 attacker)
     ++war.tries;
     const s32 alive = s32(count_living(life, attacker));
     const s32 lost = std::clamp(ratio(std::max(s32(war.alive) - alive, 0), std::max<s32>(war.sent, 1)), 0, whole);
-    war.morale -= whole / 4 + lost / 2;
-    if (war.stage == WarStage::None || war.tries >= measures(life).most_tries || war.morale < whole / 3 ||
+    war.morale -= g_wars->beaten + lost / g_wars->losses_part;
+    if (war.stage == WarStage::None || war.tries >= measures(life).most_tries || war.morale < g_wars->spirit_least ||
         since(s.now, war.began) >= measures(life).longest_campaign)
     {
         finish(life, attacker, false);
@@ -682,7 +761,7 @@ void beaten_off(Life& life, const u8 attacker)
     }
     recall(life, raiders(life, war));
     war.stage = WarStage::Muster;
-    step_at(life, attacker, evening_after(life, s.now + 6 * hour));
+    step_at(life, attacker, evening_after(life, s.now + g_wars->after_defeat));
 }
 
 // Nobody could be gathered, or nobody came: another evening, as long as the campaign has time.
@@ -695,7 +774,7 @@ void put_off(Life& life, const u8 attacker)
         return;
     }
     war.stage = WarStage::Muster;
-    step_at(life, attacker, evening_after(life, life.s.now + 6 * hour));
+    step_at(life, attacker, evening_after(life, life.s.now + g_wars->after_defeat));
 }
 
 [[nodiscard]] Time way_to(const Life& life, const Index company, const Index from, const Index to)
@@ -714,10 +793,10 @@ void muster(Life& life, const u8 attacker)
     Time longest = 0;
     for (const Index i : chosen)
         longest = std::max(longest, way_to(life, i, war.base, war.stake));
-    const Time march = std::max(s.now + 3 * hour, since(next_at(s.now, measures(life).dawn), longest));
+    const Time march = std::max(s.now + g_wars->musters, since(next_at(s.now, measures(life).dawn), longest));
     u32 gathered = 0;
     for (const Index i : chosen)
-        gathered += send(life, i, war.base, outing, Urgency::Order, march + 2 * hour - s.now, war.stake) ? 1 : 0;
+        gathered += send(life, i, war.base, outing, Urgency::Order, march + g_wars->waits - s.now, war.stake) ? 1 : 0;
     if (!gathered)
     {
         put_off(life, attacker);
@@ -798,7 +877,7 @@ void raid(Life& life, const u8 attacker)
     const Campaign war = life.s.campaigns[attacker];
     const Index leads = companies::leader(life.s, life.s.companies[chosen[0]]);
     life.s.campaigns[attacker].tries = 1; // it is under way
-    journal::write(life, {.kind = EntryKind::Ordered, .weight = 30, .place = war.base,
+    journal::write(life, {.kind = EntryKind::Ordered, .weight = g_weights->raid_ordered, .place = war.base,
         .vertex = life.m.places[war.base].vertex, .who = leads == none ? nobody : life.s.people[leads].serial,
         .about = war.defender, .flags = EntryFlags::Community});
     set_forth(life, attacker, chosen);
@@ -859,7 +938,8 @@ void relieve(Life& life, const u8 community, u32& orders)
         const bool awaited = std::ranges::any_of(s.companies, [&](const Company& company) {
             return company.way == Way::Walks && company.goal == place && company.community == community;
         });
-        const Index company = awaited ? none : nearest_free(life, community, outing, place, reach_of_march(life) / 2);
+        const Index company = awaited ? none :
+            nearest_free(life, community, outing, place, reach_of_march(life) / g_wars->near_part);
         if (company != none && send(life, company, place, outing, Urgency::Rota, measures(life).watch, place))
             --orders;
     }
@@ -892,7 +972,9 @@ void relieve(Life& life, const u8 community, u32& orders)
             (state.changed && since(s.now, state.changed) < measures(life).changed_lately))
             continue;
         const Near base = nearest_own(life, community, Index(i), Kinds::Base);
-        const s64 weight = 1 + s64(std::min(base.metres, 20'000u)) + 20'000 - 500 * std::min<s64>(people_of[i], 30);
+        const Posts& m = *g_posts;
+        const s64 weight = 1 + s64(std::min(base.metres, m.way_counted)) + m.way_counted -
+            m.for_each * std::min<s64>(people_of[i], m.people_counted);
         if (weight <= most)
             continue;
         most = weight;
@@ -956,18 +1038,18 @@ bool settle(Life& life, const u8 community)
         if (state.owner != none8 || !(ground.kinds & (Kinds::Outpost | Kinds::Camp)) || ground.kinds & Kinds::Neutral ||
             ground.told || ground.vertex == none || live[i] || state.stay || state.beasts || !ground.room ||
             state.flags & (PlaceFlags::Told | PlaceFlags::Closed | PlaceFlags::Homes | PlaceFlags::Claimed) ||
-            (state.changed && since(s.now, state.changed) < day) || Index(i) == s.player.place ||
-            read::fear(s, life.r, Index(i), s.now) >= 300)
+            (state.changed && since(s.now, state.changed) < g_posts->left_alone) || Index(i) == s.player.place ||
+            read::fear(s, life.r, Index(i), s.now) >= g_posts->fear_most)
             continue;
         const bool was_theirs = state.first_owner == community;
         if (!was_theirs && !frame::at_home(life, community, ground.level))
             continue;
         const Near own = nearest_own(life, community, Index(i));
-        if (own.place == none || own.metres > (was_theirs ? reach_of_march(life) : 3 * measures(life).ring))
+        if (own.place == none || own.metres > (was_theirs ? reach_of_march(life) : g_wars->rings * measures(life).ring))
             continue;
         empty.push_back(Index(i));
-        weights.push_back(
-            (was_theirs ? 4 : outpost(ground) ? 2 : 1) * s32(1'000'000 / (measures(life).ring + own.metres)));
+        weights.push_back((was_theirs ? g_posts->theirs_weight : outpost(ground) ? g_posts->outpost_weight : 1) *
+            s32(1'000'000 / (measures(life).ring + own.metres)));
     }
     Dice dice = life.dice(u32(EventKind::Council) | 0x400, community);
     const u32 drawn = dice.among(weights);
@@ -1006,7 +1088,7 @@ void hold_posts(Life& life, const u8 community, u32& orders)
     const s32 share = std::clamp(life.r.communities[community].outposts(zone::age(life)), 0, whole);
     const auto keeps = [&](const u32 of) { return u32((s64(of) * share + whole - 1) / whole); };
     // Most are lost in a fight; what is given up is only what nobody came for.
-    const u32 for_nothing = (posts + 9) / 10;
+    const u32 for_nothing = (posts + g_posts->kept_part - 1) / g_posts->kept_part;
     if (kept > keeps(posts) + for_nothing ? give_up(life, community) :
                                             held < keeps(camps + posts) && settle(life, community))
         --orders;
@@ -1084,7 +1166,7 @@ void ask_dreams(Life& life, const u8 community)
         if (left <= 0 || ground.vertex == none || state.flags & PlaceFlags::Closed || Index(i) == s.player.place ||
             all[i] > std::max<u32>(ground.room, 1) || frame::hostile(life, community, state.owner))
             continue;
-        weights[i] = left * (own && !kin[i] ? 4 : own ? 2 : 1);
+        weights[i] = left * (own && !kin[i] ? g_posts->to_own_empty : own ? g_posts->to_own : 1);
     }
     if (!brought)
         return none;
@@ -1100,7 +1182,7 @@ void send_guide(Life& life, const u8 community, const Index source, const Index 
         return;
     if (const Index guide = nearest_free(life, community, outing, source, measures(life).meets_them);
         guide != none && frame::may_lead(life, guide, outing, place))
-        send(life, guide, source, outing, Urgency::Role, hour, place);
+        send(life, guide, source, outing, Urgency::Role, g_posts->guide_waits, place);
 }
 } // namespace
 
@@ -1219,10 +1301,10 @@ void arrivals(Life& life, const u8 community)
         population.due = 0;
         return;
     }
-    s32 parties = there * whole < wanted * limit.two_parties_below ? 2 : 1;
+    s32 parties = there * whole < wanted * limit.two_parties_below ? g_posts->parties_few : 1;
     if (there < limit.least_faction)
-        parties *= 2;
-    population.due = std::clamp(std::max(population.due, 0) + parties * faction.newcomers, 0, 4 * whole);
+        parties *= g_posts->times_fewest;
+    population.due = std::clamp(std::max(population.due, 0) + parties * faction.newcomers, 0, g_posts->due_most);
 
     Dice dice = life.dice(u32(EventKind::Arrivals) | 0x200, community);
     while (population.due >= whole && missing > 0)
@@ -1286,7 +1368,7 @@ void tension(Life& life, const u8 a, const u8 b, const s32 change)
     agitate(life, a, b, step);
     agitate(life, b, a, step);
     if (step > 0)
-        drift(life, a, b, -step / 8);
+        drift(life, a, b, -step / g_wars->drift_part);
 }
 
 s32 tension(const Life& life, const u8 a, const u8 b)

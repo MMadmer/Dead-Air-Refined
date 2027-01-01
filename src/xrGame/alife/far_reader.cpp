@@ -6,6 +6,7 @@
 #include "alife/alife_graph_registry.h"
 #include "alife/alife_group_registry.h"
 #include "alife/alife_object_registry.h"
+#include "alife/alife_online_offline_group_brain.h"
 #include "alife/alife_schedule_registry.h"
 #include "alife/alife_simulator.h"
 #include "alife/alife_time_manager.h"
@@ -21,6 +22,7 @@
 #include "xrAICore/Navigation/PatrolPath/patrol_point.h"
 #include "xrAICore/Navigation/game_graph.h"
 #include "xrAICore/Navigation/level_graph.h"
+#include "xrCore/Tuning.h"
 
 namespace FarReading
 {
@@ -58,6 +60,18 @@ const CSE_ALifeMonsterAbstract* living(const CSE_ALifeDynamicObject* const objec
     return creature && creature->g_Alive() && !std::ranges::contains(unseen, creature->m_tClassID) ? creature : nullptr;
 }
 
+// configs\engine\life_terrains.ltx
+struct Walks
+{
+    u32 seconds_a_point;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(seconds_a_point, "seconds_a_point", 1);
+    }
+};
+const Tuning::Table<Walks> g_walks{"engine_life_walks"};
+
 // Metres from one point of the graph to the next; none when they are no neighbours.
 float length_between(const GameGraph::_GRAPH_ID from, const GameGraph::_GRAPH_ID to)
 {
@@ -76,17 +90,12 @@ float first_number(const shared_str& section, const pcstr line)
 
 // ---- where a squad is -----------------------------------------------------------------------------------------------
 
-// The row of a squad the life leads; none of one that goes by a script's order, and as long as there is no life. One
-// that was given an order through the life is led by the life.
-life::Index led_by_life(const u16 squad)
+// The row of a squad the life leads; none of one a script leads, and as long as there is no life. One that was given an
+// order through the life is led by the life.
+life::Index led_by_life(const CSE_ALifeOnlineOfflineGroup& squad)
 {
     const LifeView::World& world = LifeView::Now();
-    const life::Index row = world ? world.state->company_of(squad) : life::none;
-    if (row == life::none)
-        return life::none;
-    const life::Company& company = world.state->companies[row];
-    const bool has_script = company.flags & life::Flags::Held && company.urgency != life::Urgency::Order;
-    return has_script ? life::none : row;
+    return world && !IsLedByScript(squad.ID) ? world.state->company_of(squad.ID) : life::none;
 }
 
 void put_at(const CSE_ALifeDynamicObject& object, Fvector& place, u32& node)
@@ -229,7 +238,7 @@ bool FarReader::read(const u16 id, crowd::far_life::Report& report) const
         return false;
 
     report = {};
-    if (const life::Index row = squad ? led_by_life(id) : life::none; row != life::none)
+    if (const life::Index row = squad ? led_by_life(*squad) : life::none; row != life::none)
     {
         if (!leg_of_life(m_alife, *squad, row, report.leg))
             return false;
@@ -273,7 +282,7 @@ u32 FarReader::members(const u16 id, const std::span<crowd::far_life::Member> fo
     const auto* const squad = dynamic_cast<const CSE_ALifeOnlineOfflineGroup*>(object);
     const LifeView::World& world = LifeView::Now();
     const life::Company* const company = squad ? LifeView::Squad(id) : nullptr;
-    const bool is_led = squad && led_by_life(id) != life::none;
+    const bool is_led = squad && led_by_life(*squad) != life::none;
     const bool has_place = company && company->way == life::Way::Stays && company->place != life::none &&
         report.leg.rests() && is_here(*world.map, world.map->places[company->place].level);
     // The simulation is a few frames behind the life as a squad comes to another point.
@@ -346,7 +355,6 @@ void FarReader::sit_down(crowd::far_life::Member& member, const life::Index plac
 // Whoever walks a way has gone on along it: dead_air_x64_life_day.script counts the points by the same time.
 u32 FarReader::node_by_now(const life::Seat& seat, const u32 since) const
 {
-    constexpr u32 seconds_a_point = 25;
     if (seat.kind == life::SeatKind::Bed)
         return seat.node;
     const auto known = std::ranges::lower_bound(m_ways, seat.name, {}, &std::pair<u32, shared_str>::first);
@@ -355,7 +363,7 @@ u32 FarReader::node_by_now(const life::Seat& seat, const u32 since) const
         return seat.node;
     const CPatrolPath* const way = ways->path(known->second, true);
     const u32 points = way ? way->vertex_count() : 0;
-    const auto* const point = points ? way->vertex(since / seconds_a_point % points) : nullptr;
+    const auto* const point = points ? way->vertex(since / FarReading::g_walks->seconds_a_point % points) : nullptr;
     return point ? point->data().level_vertex_id() : seat.node;
 }
 

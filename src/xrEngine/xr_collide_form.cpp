@@ -11,6 +11,18 @@
 #include "xrCore/Animation/Bone.hpp"
 #include "xrCore/Animation/PosePhase.h"
 #include "xrCore/Threading/ScopeLock.hpp"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct BodyBounds
+{
+    float stands_off;
+
+    void Read(const Tuning::Section& in) { in(stands_off, "stands_off", 0.f); }
+};
+const Tuning::Table<BodyBounds> g_body_bounds{"engine_body_bounds"};
+} // namespace
 
 using namespace collide;
 
@@ -125,9 +137,9 @@ void CCF_Skeleton::TakeBounds()
         return;
     }
     const vis_data& vis = K->getVisData();
-    // The box answers how near something comes to the body, and stands off it by a hand.
+    // The box answers how near something comes to the body, and stands somewhat off it.
     bv_box.set(vis.box);
-    bv_box.grow(0.1f);
+    bv_box.grow(g_body_bounds->stands_off);
     bv_sphere = vis.sphere;
     VERIFY(_valid(bv_sphere));
 }

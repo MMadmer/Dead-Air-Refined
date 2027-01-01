@@ -1,0 +1,42 @@
+; The windows of the bag, of trade, of loot and of a container. Lengths are units of the interface, 768 to the height of the
+; screen; a colour named by a word is one of ui_theme.xml.
+
+[engine_bag_window]
+sounds_apart = 60             ; milliseconds: a command of the window and the deed it was done by make one sound
+card_push = 200               ; milliseconds: a push of the wheel or the stick that began in the card of a thing stays in it
+card_edge = 10                ; between the card of a thing and the edge of the screen
+menu = 300, 300               ; the room of the menu of a thing before its lines are in it
+trash_sign = 29, 36           ; the sign beside a thing that will be dropped, in a layout that does not describe it
+trash_picture = ui_inGame2_inv_trash ; its picture there
+
+; The row of buttons over the bag. Asked of "inventory_tools" of actor_menu_tools.xml first, by the names of its attributes.
+[engine_bag_tools]
+size = 26                     ; the side of a button
+spacing = 3                   ; between two
+gap = 12                      ; between the button that sorts and the filters
+margin = 2                    ; over the row
+sort_mode_width = 96          ; of the list of the orders, "width" of its own node
+lift = 8                      ; from the grid up to the row
+gap_below = 4                 ; from the row to the grid
+glyph_inset = 0.14            ; of the side of a button: what is free round its sign
+arrow = 1.5                   ; the thickness of the arrow of the list
+button_picture = ui_inGame2_inventory_button ; of a button, in a theme that has no look for it
+
+; The list of the keys. The first seven are asked of "hotkeys_panel" of actor_menu_hotkeys.xml first: two of them together are
+; its "chip_height".
+[engine_bag_keys]
+row_height = 20
+chip_inside = 6               ; how much lower than the row a key is
+chip_least = 10               ; the height of a key at least
+keys_width = 120              ; the room for the keys before the words
+chip_gap = 3                  ; between two keys
+chip_padding = 5              ; between the edge of a key and its name
+plus_width = 8                ; of the sign between two keys pressed together
+words_right = 8               ; free at the right of the words
+words_least = 20              ; the width of the words at least
+words_under = 4               ; free under them
+rule = 1                      ; the height of the line between two rows
+cross = 0.5                   ; the size of the cross of the button that closes the list, of its height
+cross_line = 1.5              ; the thickness of its strokes
+cross_color = $text_dim       ; its colour, as "cross" of the button gives it
+hover_still = 0.5             ; how far the cursor may move while it counts as standing still

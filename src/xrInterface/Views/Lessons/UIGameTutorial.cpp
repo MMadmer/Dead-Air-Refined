@@ -6,6 +6,7 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "Common/object_broker.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -17,6 +18,25 @@
 #include "xrUICore/XML/UIXmlInitBase.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 
+namespace
+{
+// configs\engine\tutorials.ltx
+struct TutorialLook
+{
+    float way_back_for, way_back_height, way_back_margin;
+    u32 gray, gray_wide;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(way_back_for, "way_back_for");
+        in(way_back_height, "way_back_height");
+        in(way_back_margin, "way_back_margin");
+        in(gray, "gray", 0, 255);
+        in(gray_wide, "gray_wide", 0, 255);
+    }
+};
+const Tuning::Table<TutorialLook> g_tutorial_look{"engine_tutorials"};
+} // namespace
 
 void CallFunction(shared_str const& func)
 {
@@ -106,6 +126,10 @@ CUISequencer::CUISequencer()
 
 CUISequencer::~CUISequencer() = default;
 
+CUISequenceItem::~CUISequenceItem() { leave_the_clock(); }
+
+void CUISequenceItem::leave_the_clock() const { Device.Pause(false, true, true, "tutorial item", this); }
+
 bool CUISequencer::Plays(const CUISequenceItem* item)
 {
     return IsActive() && !m_sequencer_items.empty() && m_sequencer_items.front() == item;
@@ -113,7 +137,7 @@ bool CUISequencer::Plays(const CUISequenceItem* item)
 
 void CUISequencer::HintWayBack()
 {
-    constexpr float shown = 3.f, height = 28.4f, edge = 24.f;
+    const float height = g_tutorial_look->way_back_height, edge = g_tutorial_look->way_back_margin;
     if (!m_hint)
         m_hint = std::make_unique<CUIHintStrip>();
     SHint hint;
@@ -122,7 +146,7 @@ void CUISequencer::HintWayBack()
     m_hint->Show({std::move(hint)});
     const float right = UI_BASE_WIDTH - edge * UI().get_current_kx(), bottom = UI_BASE_HEIGHT - edge;
     m_hint->SetWndRect(Frect().set(right - m_hint->Length(), bottom - height, right, bottom));
-    m_hint_until = Device.ContinualSeconds() + shown;
+    m_hint_until = Device.ContinualSeconds() + g_tutorial_look->way_back_for;
 }
 
 bool CUISequencer::Start(LPCSTR tutor_name)
@@ -153,12 +177,14 @@ bool CUISequencer::Start(LPCSTR tutor_name)
 
     if (UI().is_widescreen() && uiXml.NavigateToNode("global_wnd_16", 0))
     {
-        CUIXmlInit::AssignColor("tut_gray", color_rgba(255, 255, 255, 255));
+        const u32 gray = g_tutorial_look->gray_wide;
+        CUIXmlInit::AssignColor("tut_gray", color_rgba(gray, gray, gray, 255));
         CUIXmlInit::InitWindow(uiXml, "global_wnd_16", 0, m_UIWindow);
     }
     else
     {
-        CUIXmlInit::AssignColor("tut_gray", color_rgba(100, 100, 100, 255));
+        const u32 gray = g_tutorial_look->gray;
+        CUIXmlInit::AssignColor("tut_gray", color_rgba(gray, gray, gray, 255));
         CUIXmlInit::InitWindow(uiXml, "global_wnd", 0, m_UIWindow);
     }
 
@@ -203,13 +229,13 @@ bool CUISequencer::Start(LPCSTR tutor_name)
     IR_Capture();
 
     m_flags.set(etsActive, TRUE);
-    m_flags.set(etsStoredPauseState, Device.Paused());
 
-    if (m_flags.test(etsNeedPauseOn) && !m_flags.test(etsStoredPauseState))
-        Device.Pause(TRUE, TRUE, TRUE, "tutorial_start");
+    const bool stands = Device.Paused();
+    if (m_flags.test(etsNeedPauseOn) && !stands)
+        Device.Pause(true, true, true, "tutorial", this);
 
-    if (m_flags.test(etsNeedPauseOff) && m_flags.test(etsStoredPauseState))
-        Device.Pause(FALSE, TRUE, FALSE, "tutorial_start");
+    if (m_flags.test(etsNeedPauseOff) && stands)
+        Device.Run(true, false, "tutorial", this);
 
     if (m_global_sound._handle())
         m_global_sound.play(nullptr, sm_2D);
@@ -258,6 +284,7 @@ extern CUISequencer* g_tutorial2;
 
 void CUISequencer::Destroy()
 {
+    Device.Pause(false, true, true, "tutorial", this);
     m_name = nullptr;
 
     if (m_stop_lua_function.size())
@@ -304,13 +331,6 @@ void CUISequencer::Stop()
             CUISequenceItem* pCurrItem = m_sequencer_items.front();
             pCurrItem->Stop(true);
         }
-    }
-    {
-        if (m_flags.test(etsNeedPauseOn) && !m_flags.test(etsStoredPauseState))
-            Device.Pause(FALSE, TRUE, TRUE, "tutorial_stop");
-
-        if (m_flags.test(etsNeedPauseOff) && m_flags.test(etsStoredPauseState))
-            Device.Pause(TRUE, TRUE, FALSE, "tutorial_stop");
     }
     Destroy();
 }

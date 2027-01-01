@@ -5,10 +5,29 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/MathUtils.h"
 #include "object/GameObject.h"
+#include "xrCore/Tuning.h"
 
-#define KEEP_IMPULSE_UPDATE 200
-#define FIRE_TIME 3000
-#define RAISE_MAX_TIME 5000
+namespace
+{
+// configs\engine\flying_things.ltx
+struct Lifting
+{
+    u32 lifted_for, thrown_for; // ms
+    float spin, hover, hover_pull, thrown, dropped;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(lifted_for, "lifted_for");
+        in(thrown_for, "thrown_for");
+        in(spin, "spin");
+        in(hover, "hover");
+        in(hover_pull, "hover_pull");
+        in(thrown, "throw");
+        in(dropped, "dropped");
+    }
+};
+const Tuning::Table<Lifting> g_lifting{"engine_telekinesis"};
+} // namespace
 
 CTelekineticObject::CTelekineticObject()
 {
@@ -26,6 +45,7 @@ bool CTelekineticObject::init(CTelekinesis* tele, CPhysicsShellHolder* obj, floa
 
     switch_state(TS_Raise);
     object = obj;
+    telekinesis = tele;
 
     target_height = obj->Position().y + h;
 
@@ -39,10 +59,15 @@ bool CTelekineticObject::init(CTelekinesis* tele, CPhysicsShellHolder* obj, floa
 
     m_rotate = rot;
 
-    if (object->m_pPhysicsShell)
-        object->m_pPhysicsShell->set_ApplyByGravity(FALSE);
+    set_weight(false);
 
     return true;
+}
+
+void CTelekineticObject::set_weight(const bool weighs)
+{
+    if (object && object->m_pPhysicsShell)
+        object->m_pPhysicsShell->set_ApplyByGravity(weighs, telekinesis);
 }
 
 void CTelekineticObject::set_sound(const ref_sound& snd_hold, const ref_sound& snd_throw)
@@ -128,16 +153,13 @@ bool CTelekineticObject::time_keep_elapsed()
 
 bool CTelekineticObject::time_fire_elapsed()
 {
-    if (time_fire_started + FIRE_TIME < Device.dwTimeGlobal)
+    if (time_fire_started + g_lifting->thrown_for < Device.dwTimeGlobal)
         return true;
     return false;
 }
 
 void CTelekineticObject::keep()
 {
-    // проверить время последнего обновления
-    // if (time_keep_updated + KEEP_IMPULSE_UPDATE > Device.dwTimeGlobal) return;
-
     if (!object || !object->m_pPhysicsShell || !object->m_pPhysicsShell->isActive())
         return;
 
@@ -146,9 +168,9 @@ void CTelekineticObject::keep()
 
     // установить dir в соответствие с текущей высотой
     Fvector dir;
-    if (cur_h > target_height + 0.6f)
+    if (cur_h > target_height + g_lifting->hover)
         dir.set(0.f, -1.0f, 0.f);
-    else if (cur_h < target_height + 0.6f)
+    else if (cur_h < target_height + g_lifting->hover)
         dir.set(0.f, 1.0f, 0.f);
     else
     {
@@ -156,7 +178,7 @@ void CTelekineticObject::keep()
         dir.normalize_safe();
     }
 
-    dir.mul(5.0f);
+    dir.mul(g_lifting->hover_pull);
 
     (object->m_pPhysicsShell->get_ElementByStoreOrder(0))->applyGravityAccel(dir);
 
@@ -175,9 +197,9 @@ void CTelekineticObject::release()
     dir_inv.set(0.f, -1.0f, 0.f);
 
     // включить гравитацию
-    object->m_pPhysicsShell->set_ApplyByGravity(TRUE);
+    set_weight(true);
     // приложить небольшую силу для того, чтобы объект начал падать
-    object->m_pPhysicsShell->applyImpulse(dir_inv, 0.5f * object->m_pPhysicsShell->getMass());
+    object->m_pPhysicsShell->applyImpulse(dir_inv, g_lifting->dropped * object->m_pPhysicsShell->getMass());
     switch_state(TS_None);
 }
 
@@ -189,7 +211,7 @@ void CTelekineticObject::fire_t(const Fvector& target, float time)
         return;
 
     // включить гравитацию
-    object->m_pPhysicsShell->set_ApplyByGravity(TRUE);
+    set_weight(true);
 
     Fvector transference;
     transference.sub(target, object->Position());
@@ -215,12 +237,13 @@ void CTelekineticObject::fire(const Fvector& target, float power)
     dir.normalize();
 
     // включить гравитацию
-    object->m_pPhysicsShell->set_ApplyByGravity(TRUE);
+    set_weight(true);
 
     // выполнить бросок
     for (u32 i = 0; i < object->m_pPhysicsShell->get_ElementsNumber(); i++)
         object->m_pPhysicsShell->get_ElementByStoreOrder(u16(i))->applyImpulse(
-            dir, power * 20.f * object->m_pPhysicsShell->getMass() / object->m_pPhysicsShell->get_ElementsNumber());;
+            dir, power * g_lifting->thrown * object->m_pPhysicsShell->getMass() /
+                object->m_pPhysicsShell->get_ElementsNumber());
 };
 
 bool CTelekineticObject::check_height()
@@ -232,7 +255,7 @@ bool CTelekineticObject::check_height()
 }
 bool CTelekineticObject::check_raise_time_out()
 {
-    if (time_raise_started + RAISE_MAX_TIME < Device.dwTimeGlobal)
+    if (time_raise_started + g_lifting->lifted_for < Device.dwTimeGlobal)
         return true;
 
     return false;
@@ -254,7 +277,7 @@ void CTelekineticObject::rotate()
     dir.random_dir();
     dir.normalize();
 
-    object->m_pPhysicsShell->applyImpulse(dir, 2.5f * object->m_pPhysicsShell->getMass());
+    object->m_pPhysicsShell->applyImpulse(dir, g_lifting->spin * object->m_pPhysicsShell->getMass());
 }
 
 bool CTelekineticObject::can_activate(CPhysicsShellHolder* obj) { return (obj && obj->m_pPhysicsShell); }

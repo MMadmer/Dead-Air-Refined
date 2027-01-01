@@ -2,8 +2,22 @@
 
 #include "base/alife_space.h"
 #include "Common/object_interfaces.h"
+#include "xrCore/Tuning.h"
 
-#define DEFAULT_NEWS_SHOW_TIME 5000
+// configs\engine\news.ltx
+struct NewsKept
+{
+    s32 shown;
+    u32 kept, spare;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(shown, "shown");
+        in(kept, "kept", 1, 1000000);
+        in(spare, "spare", 0, 1000000);
+    }
+};
+inline const Tuning::Table<NewsKept> g_news_log{"engine_news"};
 
 struct GAME_NEWS_DATA : public ISerializable
 {
@@ -16,7 +30,7 @@ struct GAME_NEWS_DATA : public ISerializable
     virtual void load(IReader&);
     virtual void save(IWriter&);
 
-    int show_time{ DEFAULT_NEWS_SHOW_TIME };
+    int show_time{ g_news_log->shown };
     shared_str news_caption;
     shared_str news_text;
     shared_str texture_name;
@@ -33,13 +47,10 @@ struct GAME_NEWS_DATA : public ISerializable
 class NewsLog final : public ISerializable
 {
 public:
-    // The log would grow for as long as a game is played, and every save holds the whole of it.
-    static constexpr size_t Kept = 1000;
-    static constexpr size_t Spare = 100; // over that; they are forgotten together
-
     void Add(GAME_NEWS_DATA news);
     void Clear();
-    // Forgets all but the newest `Kept`; answers how many.
+    // Forgets all but the newest (`kept`) and answers how many: the log would grow for as long as a game is played, and
+    // every save holds the whole of it.
     size_t Trim();
 
     size_t Size() const { return m_news.size(); }

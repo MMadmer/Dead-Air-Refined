@@ -10,9 +10,11 @@ class SchedulerData
 public:
     static constexpr u32 no_slot = u32(-1);
 
-    u32 t_min{20}; // the shortest time between two turns, ms
-    u32 t_max{1000}; // half of it and half a second are the longest one
+    u32 t_min; // the shortest time between two turns, ms
+    u32 t_max; // the longest one is the mean of it and of what the table of the turns adds
     u32 slot{no_slot}; // the scheduler's own
+
+    SchedulerData();
 
     // The time to the next turn: the scale leads from the shortest one, 0, to the longest one, 1.
     [[nodiscard]] u32 Period(float scale) const;

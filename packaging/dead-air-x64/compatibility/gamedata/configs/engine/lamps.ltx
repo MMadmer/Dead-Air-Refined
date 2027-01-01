@@ -1,0 +1,14 @@
+; The lamps: what one is whose owner says nothing of it, and when it counts as out of sight. Their shadows are in
+; lamp_shadows.ltx.
+
+[engine_lamps]
+range = 8                     ; metres
+cone = 60                     ; degrees
+range_step = 0.1              ; of the range: a change no greater than that is passed over
+
+; A lamp is out of sight when the depth of the frames hid all it lights.
+[engine_lamps_sight]
+misses = 3                    ; answers in a row; one alone is jitter, a sliver of the volume in a doorway
+holds = 5                     ; frames an answer holds
+still = 0.1                   ; metres the eye and the volume may move meanwhile
+grow = 0.25                   ; metres the volume is asked about grown by: what its far corners move when its ball does so

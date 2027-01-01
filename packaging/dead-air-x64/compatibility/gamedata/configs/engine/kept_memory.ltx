@@ -1,0 +1,19 @@
+; What is made once and kept for the next time it is needed.
+
+[engine_kept_memory_windows]
+after = 60000                 ; milliseconds a window of the interface is not shown before its drawing is let go
+
+[engine_kept_memory_bodies]
+after = 120                   ; frames the room of skinned bodies stands empty before it is let go
+
+; The models and the motions.
+[engine_kept_models]
+model_room = 1024             ; megabytes all the models may take, used or not, before the unused ones go
+motion_room = 512             ; megabytes, the same of the motions
+unused = 60000                ; milliseconds one stays unused before it goes
+period = 2000                 ; milliseconds between two looks for them
+instances = 4                 ; of one model nobody uses, kept for the next who asks
+
+; The target the pictures of the interface are drawn into once each (a portrait, an item of the inventory).
+[engine_kept_pictures]
+after = 600                   ; frames without a new picture before its memory is let go

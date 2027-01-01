@@ -8,6 +8,7 @@
 
 #include "xrCommon/xr_vector.h"
 #include "xrCore/Threading/ParallelFor.hpp"
+#include "xrCore/Tuning.h"
 #include "xrCore/_vector2.h"
 
 #include <span>
@@ -63,16 +64,30 @@ struct SkyView
     std::span<const u8> links;          // Links
 };
 
-// Lengths in metres.
+// configs\engine\snow_field.ltx. Lengths in metres.
 struct GroundNumbers
 {
-    float slope = 1.2f;        // the steepest ground, a metre of the way; the slopes of both texels say so too
-    float agree = 0.25f;       // and the step between them lies no farther off what they say
-    float kerb = 0.45f;        // a step the ground takes whatever they say
-    float object_area = 60.f;  // m2; smaller than that and standing over what is round it: an object
-    float terrace = 1.f;       // larger and no higher over it: a terrace
-    float room = 1.8f;         // a floor this far under a surface: it is over a room or a passage
+    float slope, agree, kerb, object_area, terrace, room;
+    float told_within, told_exactly, told_beneath;
+    u32 roof_edge, roof_falls, evened;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(slope, "slope");
+        in(agree, "agree");
+        in(kerb, "kerb");
+        in(object_area, "object_area");
+        in(terrace, "terrace");
+        in(room, "room");
+        in(told_within, "told_within");
+        in(told_exactly, "told_exactly", 0.f);
+        in(told_beneath, "told_beneath");
+        in(roof_edge, "roof_edge", 0, 16);
+        in(roof_falls, "roof_falls", 1, 1000);
+        in(evened, "evened", 0, 1024);
+    }
 };
+inline const Tuning::Table<GroundNumbers> g_ground_numbers{"engine_snow_land"};
 
 struct Ground
 {

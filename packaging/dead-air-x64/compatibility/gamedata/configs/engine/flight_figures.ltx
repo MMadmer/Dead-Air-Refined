@@ -1,0 +1,19 @@
+; How a body in the air keeps its speed, and the figures it flies besides the straight way.
+
+[engine_flight_body]
+effort_time = 0.25        ; seconds over which is told how hard it works
+brakes_early = 0.95       ; of the way left to its end, by which it brakes: a little early sooner than a little past
+
+[engine_flight_figures]
+round_widest = 1          ; radians of a circle it steers ahead at once
+aside_away = 0.5          ; of the way aside from a threat leads away from it
+
+; An attack out of a dive.
+[engine_flight_attack]
+height_from = 0.8         ; of the height it dives from: when it has so much, it may begin
+run_from = 0.7, 2         ; of the way a dive takes over the ground, how far from the prey it may begin
+turned_within = 0.3       ; radians from the prey, before it goes down
+leads_most = 2            ; seconds of the prey's way it aims ahead
+aims_ahead = 2            ; times the way it needs to come out of its dive, how far ahead it steers
+breaks_off_up = 0.5       ; of the height it dives from, how high it comes up when the prey is gone
+comes_up_within = 1       ; metres under the height it comes up to

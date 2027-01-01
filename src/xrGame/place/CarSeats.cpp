@@ -23,14 +23,33 @@
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/IGame_Level.h"
+#include "xrCore/Tuning.h"
 
 // Who sits in the car, how he gets in and out, and what his controls reach.
 
 namespace
 {
-// So far a door of the car is in reach of a hand.
-constexpr float door_reach = 3.f;
-constexpr u16 driver_motions = 3;
+// configs\engine\car_body.ltx
+struct CarSeat
+{
+    float door_reach;
+    shared_str hands;
+    u32 hands_motions;
+    shared_str first_eye, look_at, free_look;
+    float camera_height;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(door_reach, "door_reach");
+        in(hands, "hands");
+        in(hands_motions, "hands_motions", 1, 100);
+        in(first_eye, "first_eye");
+        in(look_at, "look_at");
+        in(free_look, "free_look");
+        in.beside("engine_car")(camera_height, "camera_height");
+    }
+};
+const Tuning::Table<CarSeat> g_car_seat{"engine_car_seat"};
 } // namespace
 
 void CCar::describe_seat(SeatDef& seat, const u16 index) const
@@ -41,13 +60,13 @@ void CCar::describe_seat(SeatDef& seat, const u16 index) const
     seat.placed = true;
     seat.hands_in_view = true;
     seat.view_lags = true;
-    seat.cameras[SeatDef::First] = "car_firsteye_cam";
-    seat.cameras[SeatDef::Chase] = "car_look_cam";
-    seat.cameras[SeatDef::Free] = "car_free_cam";
+    seat.cameras[SeatDef::First] = g_car_seat->first_eye;
+    seat.cameras[SeatDef::Chase] = g_car_seat->look_at;
+    seat.cameras[SeatDef::Free] = g_car_seat->free_look;
     // Of a car that does not say it: over the middle, where the windows of a cabin are.
     const Fbox& box = BoundingBox();
     Fvector cabin = Fvector().add(box.vMin, box.vMax).mul(0.5f);
-    cabin.y = std::lerp(box.vMin.y, box.vMax.y, 0.75f);
+    cabin.y = std::lerp(box.vMin.y, box.vMax.y, g_car_seat->camera_height);
     seat.camera_pos = said.read("camera_pos", cabin);
     if (index)
         return;
@@ -57,15 +76,16 @@ void CCar::describe_seat(SeatDef& seat, const u16 index) const
     seat.shown = place;
     seat.bone = place ? place : model->LL_BoneName_dbg(model->LL_GetBoneRoot());
 
+    const pcstr hands = g_car_seat->hands.c_str();
     string64 name;
-    for (u16 i = 0; i < driver_motions; ++i)
+    for (u32 i = 0; i < g_car_seat->hands_motions; ++i)
     {
-        xr_sprintf(name, "steering_idle_%u_%u", m_driver_anim_type, i);
+        xr_sprintf(name, "%s_%u_%u", hands, m_driver_anim_type, i);
         seat.poses[SeatDef::Straight].emplace_back(name);
     }
-    xr_sprintf(name, "steering_idle_%u_ls", m_driver_anim_type);
+    xr_sprintf(name, "%s_%u_ls", hands, m_driver_anim_type);
     seat.poses[SeatDef::Left].emplace_back(name);
-    xr_sprintf(name, "steering_idle_%u_rs", m_driver_anim_type);
+    xr_sprintf(name, "%s_%u_rs", hands, m_driver_anim_type);
     seat.poses[SeatDef::Right].emplace_back(name);
 }
 
@@ -82,7 +102,7 @@ bool CCar::holds_together() const { return !CPHDestroyable::Destroyed(); }
 
 bool CCar::use_door(const SeatLook& look, const bool from_outside)
 {
-    collide::ray_defs ray(look.eyes, look.direction, door_reach, CDB::OPT_CULL, collide::rqtObject);
+    collide::ray_defs ray(look.eyes, look.direction, g_car_seat->door_reach, CDB::OPT_CULL, collide::rqtObject);
     RQR.r_clear();
     if (!Level().ObjectSpace.RayQuery(RQR, CForm, ray))
         return false;
@@ -99,7 +119,7 @@ bool CCar::use_door(const SeatLook& look, const bool from_outside)
     return false;
 }
 
-float CCar::reach() const { return door_reach; }
+float CCar::reach() const { return g_car_seat->door_reach; }
 
 bool CCar::opens(const SeatLook& look)
 {

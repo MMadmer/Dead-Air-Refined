@@ -11,9 +11,11 @@
 #include "da_grass_blades.h"
 #include "da_grass_data.h"
 #include "DetailManager.h"
+#include "FarCards.h"
 #include "FLOD.h"
 #include "FHierrarhyVisual.h"
 #include "r__dsgraph_structure.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrCDB/xr_area.h"
@@ -47,6 +49,31 @@ struct State
 };
 State s;
 
+// configs\engine\reed_beds.ltx
+struct ReedBeds
+{
+    float footprint, emerge, least_radius, bed_from, bed_under;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(footprint, "footprint");
+        in(emerge, "emerge");
+        in(least_radius, "least_radius", 0.01f);
+        in(bed_from, "bed_from");
+        in(bed_under, "bed_under");
+    }
+};
+const Tuning::Table<ReedBeds> g_reed_beds{"engine_reed_beds"};
+
+// Where the last blades begin to go (configs\engine\grass.ltx).
+struct BladesEnd
+{
+    float fade_from;
+
+    void Read(const Tuning::Section& in) { in(fade_from, "fade_from"); }
+};
+const Tuning::Table<BladesEnd> g_blades_end{"engine_grass_reach"};
+
 // dead_air_x64_reeds.ltx: [reed_cards] a stock card (its level shader's base texture) -> the grass community grown
 // where a model of it stands; [reed_beds] footprint (a bed's radius against the model's mean half width), emerge (how
 // far the culms rise per metre of water over their roots).
@@ -54,7 +81,7 @@ struct Data
 {
     bool file{};
     xr_vector<std::pair<shared_str, s32>> cards;
-    float footprint{0.85f}, emerge{1.f};
+    float footprint{g_reed_beds->footprint}, emerge{g_reed_beds->emerge};
 };
 
 Data read_data()
@@ -186,10 +213,11 @@ void da_reeds_level_load()
         DaReedBed b;
         b.x = centre.x;
         b.z = centre.z;
-        b.r = std::max(0.25f * ((box.vMax.x - box.vMin.x) + (box.vMax.z - box.vMin.z)) * D.footprint, 0.4f);
+        b.r = std::max(0.25f * ((box.vMax.x - box.vMin.x) + (box.vMax.z - box.vMin.z)) * D.footprint, g_reed_beds->least_radius);
         // The bed: the static ground under the model, past the water (passable).
-        b.y_bed = ground_at(centre.x, centre.z, box.vMax.y + 0.5f, box.vMax.y - box.vMin.y + 6.f, box.vMin.y);
-        if (const float depth = water_over(centre.x, centre.z, box.vMax.y + 0.5f, b.y_bed); depth > 0.f)
+        b.y_bed = ground_at(centre.x, centre.z, box.vMax.y + g_reed_beds->bed_from,
+            box.vMax.y - box.vMin.y + g_reed_beds->bed_under, box.vMin.y);
+        if (const float depth = water_over(centre.x, centre.z, box.vMax.y + g_reed_beds->bed_from, b.y_bed); depth > 0.f)
         {
             b.depth = depth * D.emerge;
             ++in_water;
@@ -238,13 +266,13 @@ void da_reeds_frame(R_dsgraph_structure& dsgraph)
 {
     if (!s.detached || s.reeds.empty())
         return;
-    // Inside the blades' radius the blades are the reeds; over its last 15 %, where the blades fade out, the billboard
-    // fades in. Without the blades (details off) the billboards stand everywhere.
+    // Inside the blades' radius the blades are the reeds; over the last part of it, where the blades fade out, the
+    // billboard fades in. Without the blades (details off) the billboards stand everywhere.
     const bool blades = da_grass_active();
     const float R = da_grass_reach();
-    const float cut_in = blades ? 0.85f * R : 0.f, cut_out = blades ? R : 0.f;
+    const float cut_in = blades ? g_blades_end->fade_from * R : 0.f, cut_out = blades ? R : 0.f;
     const Fvector& cam = Device.vCameraPosition;
-    const float span = r_ssaVEG_DISCARD * 3.f;
+    const float span = r_ssaVEG_DISCARD * g_far_cards->thins_over;
     for (Reed& r : s.reeds)
     {
         FLOD* L = static_cast<FLOD*>(r.flod);

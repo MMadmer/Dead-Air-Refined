@@ -8,11 +8,34 @@
 #pragma once
 
 #include "da_veg_internal.h"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
 namespace da_veg
 {
+// configs\engine\bushes.ltx
+struct Bushes
+{
+    std::array<float, 4> max_top; // by the stock classes, the first after none
+    float min_scale, spacing, dry_dead;
+    Fvector2 grows, width;
+    float vertex_light, stock_hemi;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(max_top, "max_top");
+        in(min_scale, "min_scale");
+        in(spacing, "spacing", 0.1f);
+        in(dry_dead, "dry_dead");
+        in(grows, "grows", 0.01f, 100.f);
+        in(width, "width", 0.01f, 100.f);
+        in(vertex_light, "vertex_light");
+        in(stock_hemi, "stock_hemi");
+    }
+};
+inline const Tuning::Table<Bushes> g_bushes{"engine_bushes"};
+
 // Where a bush stands instead of a stock one: its stock FLOD (a group's or a thicket's gives several bushes), its root on
 // the ground, its height and breadth (m), the static light of the spot, its species' row (-1: the stock bush stays).
 struct BushSite
@@ -35,5 +58,12 @@ bool shrubs_read(Species* species, xr_vector<shared_str>* models);
 void shrubs_drop();
 // The bushes of the level with their species; a species' name pins them all (QA; null or empty: the data decides).
 void shrubs_sites(xr_vector<BushSite>& out, pcstr pinned);
+
+// The static lighting the stock tree shader gives a vertex at mid height.
+struct StockLight
+{
+    float hemi, sun;
+};
+StockLight stock_light(const FTreeVisual& part);
 } // namespace da_veg
 } // namespace xray::render

@@ -9,6 +9,7 @@
 #include "light.h"
 
 #include "Layers/Vulkan/Backend/GpuTimers.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/EffectStage.h"
 
 #include <algorithm>
@@ -37,7 +38,44 @@ Fvector4 with(const Fvector& v, const float w) { return {v.x, v.y, v.z, w}; }
 
 constexpr pcstr shadow_name = "$user$da_smoke", smoke_name = "$user$da_smoke_air";
 constexpr gvk::Format shadow_format = gvk::FORMAT_R16G16B16A16_FLOAT;
-constexpr u32 frames_kept = 600;      // what the volumes cast goes back so long after the last of them
+
+struct VolumeLook
+{
+    shared_str detail_texture;
+    float detail_size, lobe, edges;
+    std::array<float, 4> ray_step;
+    std::array<u32, 4> all_rays_below;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(detail_texture, "detail_texture");
+        in(detail_size, "detail_size");
+        in(lobe, "lobe");
+        in(edges, "edges");
+        in(ray_step, "ray_step", 0.05f, 100.f);
+        in(all_rays_below, "all_rays_below");
+    }
+};
+const Tuning::Table<VolumeLook> g_volume_look{"engine_effect_volumes"};
+
+struct VolumeShadow
+{
+    std::array<u32, 4> casters;
+    std::array<float, 4> least_size;
+    std::array<u32, 4> map_side;
+    u32 kept;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(casters, "casters");
+        in(least_size, "least_size", 1e-4f, 1000.f);
+        in(map_side, "map_side", 1, 4096);
+        in(kept, "kept", 1);
+    }
+};
+const Tuning::Table<VolumeShadow> g_volume_shadow{"engine_effect_volumes_shadow"};
+
+u32 quality_of_effects() { return u32(std::clamp(ps_effects_quality, 0, 3)); }
 
 // What the volumes of a frame have cast, for all who read it.
 struct Cast
@@ -226,7 +264,7 @@ bool EffectVolumes::Create()
         return pass->make();
     };
     const bool made = make(m_fill, "da_effect_volume_fill", {}) && make(m_light, "da_effect_volume_light", lights) && make(m_mix, "da_effect_volume_mix", {}) &&
-        make(m_march, "da_effect_volume_march", {{"s_position", r2_RT_P}, {"s_cloud_detail", "da\\da_cloud_detail"}}) &&
+        make(m_march, "da_effect_volume_march", {{"s_position", r2_RT_P}, {"s_cloud_detail", g_volume_look->detail_texture.c_str()}}) &&
         make(m_shade, "da_effect_volume_shade", {}) && make(m_air, "da_effect_volume_air", {}) && make(m_weave, "da_effect_sheet", {});
     if (made)
     {
@@ -454,9 +492,9 @@ void EffectVolumes::Take(const effects::Show& show, const EffectCard* const card
         it.in_hand = of.in_hand;
         it.records = *records;
         it.fade = std::min(of.fade, 1.f);
-        const float tile = std::max(settings.number("detail_size", 0.3f), 0.01f);
-        it.media = {std::clamp(settings.number("lobe", 0.5f), -0.95f, 0.95f), std::max(settings.number("surface", 0), 0.f),
-            std::max(settings.number("edges", 3), 0.f), std::max(settings.number("brightest", 0), 0.f)};
+        const float tile = std::max(settings.number("detail_size", g_volume_look->detail_size), 0.01f);
+        it.media = {std::clamp(settings.number("lobe", g_volume_look->lobe), -0.95f, 0.95f), std::max(settings.number("surface", 0), 0.f),
+            std::max(settings.number("edges", g_volume_look->edges), 0.f), std::max(settings.number("brightest", 0), 0.f)};
         it.detail = {std::max(settings.number("detail", 0), 0.f), 1 / tile, std::fmod(Device.fTimeGlobal * settings.number("detail_rise", 1) / tile, 64.f),
             settings.number("warms", 0)};
         it.crisp = std::clamp(settings.number("crisp", 1), 1.f, 8.f);
@@ -556,30 +594,23 @@ void EffectVolumes::find_casters(const smoke::LightSpace& space, const float lea
             continue;
         const Fsphere& ball = it.vis.sphere;
         const float size = 2 * ball.R * m_show->size_at_one() / std::max(m_show->eye().distance_to(ball.P), 0.1f);
-        if (size > least && smoke::in_sight(ball.P, ball.R, space.along, effects::shadow_reach, view.planes, view.p_count))
+        if (size > least && smoke::in_sight(ball.P, ball.R, space.along, effects::g_effect_sight->shadow_reach, view.planes, view.p_count))
             m_casters.push_back({i, size, it.metres(), smoke::range_of(it.box, space)});
     }
 }
 
 void EffectVolumes::cast(CBackend& cmd_list)
 {
-    // By quality: how many cast, how great in the picture's height one has to be, the side of the map.
-    struct Tier
-    {
-        u32 most;
-        float least;
-        u32 side;
-    };
-    constexpr Tier tiers[]{{0, 1, 1}, {4, 0.06f, 256}, {8, 0.04f, 384}, {16, 0.025f, 512}};
-    const Tier& tier = tiers[std::clamp(ps_effects_quality, 0, 3)];
+    const u32 quality = quality_of_effects(), side = g_volume_shadow->map_side[quality];
+    const float least = g_volume_shadow->least_size[quality];
 
     const light* const sun = static_cast<const light*>(RImplementation.Lights.sun._get());
     const smoke::LightSpace space(sun ? sun->direction : Fvector{0, -1, 0});
-    find_casters(space, tier.least);
-    smoke::choose(m_casters, tier.most, smoke::Map::widest(tier.side));
+    find_casters(space, least);
+    smoke::choose(m_casters, g_volume_shadow->casters[quality], smoke::Map::widest(side));
     if (m_casters.empty())
     {
-        if (++m_idle == frames_kept)
+        if (++m_idle == g_volume_shadow->kept)
         {
             if (m_shadow.live())
                 m_shadow.placeholder(shadow_name, shadow_format);
@@ -598,7 +629,7 @@ void EffectVolumes::cast(CBackend& cmd_list)
             finest = std::min(finest, it.metres);
         }
     const bool is_day = sun && std::max({sun->color.r, sun->color.g, sun->color.b}) > 1e-4f;
-    const bool on_map = is_day && finest < flt_max && reserve_shadow(tier.side);
+    const bool on_map = is_day && finest < flt_max && reserve_shadow(side);
     const u32 width = (Device.dwRenderWidth + smoke::Air::tile - 1) / smoke::Air::tile, height = (Device.dwRenderHeight + smoke::Air::tile - 1) / smoke::Air::tile;
     std::optional<DaAirSpan> span = da_air_span();
     if (span && !reserve_smoke(width, height))
@@ -614,11 +645,11 @@ void EffectVolumes::cast(CBackend& cmd_list)
     if (span)
         context->ClearUnorderedAccessViewFloat(m_smoke.write, nothing);
     // A texel of m_dense is two cells wide.
-    const smoke::Map map(on_map ? covered : smoke::Range{{}, {}}, finest * 2, tier.side);
+    const smoke::Map map(on_map ? covered : smoke::Range{{}, {}}, finest * 2, side);
     for (const smoke::Caster& it : m_casters)
     {
         const Volume& volume = *m_volumes[it.volume];
-        const float shown = volume.fade * smoke::share_of(it.size, tier.least);
+        const float shown = volume.fade * smoke::share_of(it.size, least);
         if (on_map && it.on_map)
         {
             fill(cmd_list, volume);
@@ -691,20 +722,18 @@ void EffectVolumes::draw(CBackend& cmd_list, const Volume& volume)
     const u32 width = Device.dwRenderWidth, height = Device.dwRenderHeight;
     const Irect rect = volume.rect(cmd_list.xforms.m_vp, width, height);
     // As many rays as pixels while it is small in the picture, one for four when it is not.
-    constexpr u32 small[]{0, 60'000, 150'000, 350'000};
-    constexpr float strides[]{1.6f, 1.25f, 1.f, 0.8f};
-    const u32 quality = u32(std::clamp(ps_effects_quality, 0, 3));
-    const u32 finest = small[quality] ? 1 : 2;
+    const u32 quality = quality_of_effects(), small = g_volume_look->all_rays_below[quality];
+    const u32 finest = small ? 1 : 2;
     if (!m_is_ready || rect.width() <= 0 || rect.height() <= 0 ||
         !reserve_picture((width + finest - 1) / finest, (height + finest - 1) / finest))
         return;
     CGpuTimerScope gpu(CGpuTimers::EffectVolumes);
-    const u32 side = u32(rect.width() * rect.height()) <= small[quality] ? 1 : 2;
+    const u32 side = u32(rect.width() * rect.height()) <= small ? 1 : 2;
 
     const float frame = std::fmod(float(da_dither_frame()) * 0.61803399f, 1.f);
     const auto constants = [&] {
         tell(cmd_list, volume, volume.fade);
-        cmd_list.set_c("da_volume_step", strides[quality], float(side), float(width), float(height));
+        cmd_list.set_c("da_volume_step", g_volume_look->ray_step[quality], float(side), float(width), float(height));
         cmd_list.set_c("da_volume_frame", frame, 0.f, 0.f, 0.f);
     };
     gvk::ShaderResourceView* const records = volume.on_card ? m_card->Records().read : m_fields.srv;

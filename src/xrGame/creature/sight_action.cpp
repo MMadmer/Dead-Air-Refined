@@ -24,6 +24,44 @@
 #include "creature/movement_manager.h"
 #include "creature/stalker_movement_manager_base.h"
 #include "xrAICore/Navigation/ai_object_location_impl.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\stalker_sight.ltx
+struct LookOverData
+{
+    float pitch, aside, speed; // radians, and a second
+    u32 rests;                 // ms
+
+    void Read(const Tuning::Section& in)
+    {
+        in(pitch, "pitch");
+        in(rests, "rests");
+        in(aside, "aside", 0.f);
+        in(speed, "speed");
+        pitch = deg2rad(pitch);
+        aside = deg2rad(aside);
+        speed = deg2rad(speed);
+    }
+};
+const Tuning::Table<LookOverData> g_look_over{"engine_stalker_look_over"};
+
+struct FireLookData
+{
+    u32 moves_within, rests_for; // ms
+    float nearest, moved_by;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(moves_within, "moves_within");
+        in(nearest, "near");
+        in(rests_for, "rests_for");
+        in(moved_by, "moved_by");
+    }
+};
+const Tuning::Table<FireLookData> g_fire_look{"engine_stalker_fire_look"};
+} // namespace
 
 CSightAction::CSightAction(const CGameObject* object_to_look, bool torso_look, bool fire_object, bool no_pitch)
     : m_sight_type(fire_object ? SightManager::eSightTypeFireObject : SightManager::eSightTypeObject),
@@ -207,14 +245,14 @@ void CSightAction::execute_search()
         object().sight().SetLessCoverLook(m_object->ai_location().level_vertex(), PI, m_path);
     else
         object().sight().SetLessCoverLook(m_object->ai_location().level_vertex(), m_path);
-    object().movement().m_head.target.pitch = PI_DIV_4;
+    object().movement().m_head.target.pitch = g_look_over->pitch;
 }
 
 void CSightAction::initialize_cover_look_over()
 {
     m_internal_state = 2;
     m_start_state_time = Device.dwTimeGlobal;
-    m_stop_state_time = 3500;
+    m_stop_state_time = g_look_over->rests;
     execute_cover();
     m_cover_yaw = object().movement().m_head.target.yaw;
 }
@@ -229,9 +267,10 @@ void CSightAction::execute_cover_look_over()
         if ((m_start_state_time + m_stop_state_time < Device.dwTimeGlobal) && target_reached())
         {
             m_start_state_time = Device.dwTimeGlobal;
-            m_stop_state_time = 3500;
+            m_stop_state_time = g_look_over->rests;
             m_internal_state = 1;
-            object().movement().m_head.target.yaw = m_cover_yaw + ::Random.randF(-PI_DIV_8, PI_DIV_8);
+            object().movement().m_head.target.yaw = m_cover_yaw + ::Random.randF(-g_look_over->aside,
+                g_look_over->aside);
         }
         break;
     }
@@ -262,7 +301,7 @@ bool CSightAction::change_head_speed() const
 float CSightAction::head_speed() const
 {
     VERIFY(SightManager::eSightTypeCoverLookOver == m_sight_type);
-    return (PI_DIV_8 * .5f);
+    return (g_look_over->speed);
 }
 
 void CSightAction::initialize_fire_object()
@@ -333,7 +372,7 @@ void CSightAction::predict_object_position(bool use_exact_position)
         for (int i = 3; (current_position.dwTime == previous_position.dwTime) && (i <= (int)count); ++i)
             previous_position = m_object_to_look->ps_Element(count - i);
 
-        if (Device.dwTimeGlobal - previous_position.dwTime < 300)
+        if (Device.dwTimeGlobal - previous_position.dwTime < g_fire_look->moves_within)
         {
             if (current_position.dwTime > previous_position.dwTime)
             {
@@ -370,7 +409,8 @@ void CSightAction::execute_fire_object()
         if (m_object->can_kill_enemy() && !m_object->can_kill_member())
             break;
 
-        if (DaAi::Know::known_position(*m_object, *m_object_to_look).distance_to_sqr(m_object->Position()) < _sqr(5.f))
+        if (DaAi::Know::known_position(*m_object, *m_object_to_look).distance_to_sqr(m_object->Position()) <
+            _sqr(g_fire_look->nearest))
             break;
 
         //			Msg							("%6d switch to mode 1", Device.dwTimeGlobal);
@@ -382,12 +422,12 @@ void CSightAction::execute_fire_object()
     }
     case 1:
     {
-        if (Device.dwTimeGlobal >= m_state_fire_switch_time + 1500)
+        if (Device.dwTimeGlobal >= m_state_fire_switch_time + g_fire_look->rests_for)
         {
             const Fvector object_position = DaAi::Know::known_position(*m_object, *m_object_to_look);
-            if (object_position.distance_to_sqr(m_object->Position()) > _sqr(5.f))
+            if (object_position.distance_to_sqr(m_object->Position()) > _sqr(g_fire_look->nearest))
             {
-                if (!m_holder_start_position.similar(m_object->Position(), .05f))
+                if (!m_holder_start_position.similar(m_object->Position(), g_fire_look->moved_by))
                 {
                     m_vector3d = m_object->sight().object_position();
                     m_already_switched = false;
@@ -398,7 +438,7 @@ void CSightAction::execute_fire_object()
                     break;
                 }
 
-                if (!m_object_start_position.similar(object_position, .05f))
+                if (!m_object_start_position.similar(object_position, g_fire_look->moved_by))
                 {
                     m_vector3d = m_object->sight().object_position();
                     //						Msg					("%6d switch to mode 0 (reson: object position

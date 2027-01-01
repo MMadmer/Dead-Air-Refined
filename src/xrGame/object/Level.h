@@ -278,7 +278,6 @@ public:
 
     float GetGameTimeFactor();
     void SetGameTimeFactor(const float fTimeFactor);
-    void SetGameTimeFactor(ALife::_TIME_ID GameTime, const float fTimeFactor);
 
     float GetEnvironmentTimeFactor() const override;
     void SetEnvironmentTimeFactor(const float fTimeFactor) override;
@@ -301,6 +300,8 @@ public:
     void OnAlifeSimulatorLoaded();
     void OnAlifeSimulatorUnLoaded() override;
     void ForgetMarksOf(u16 object_id) override;
+    void TellItem(u16 object_id) override;
+    void TellPerson(const CSE_ALifeTraderAbstract& person, bool joined) override;
 
 protected:
     CBulletManager* m_pBulletManager;

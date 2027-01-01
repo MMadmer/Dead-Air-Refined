@@ -1,0 +1,9 @@
+; The step of a giant shakes the view of the player. How long and how much stands in the section of the monster
+; (step_effector_*).
+
+[engine_heavy_step]
+felt_within = 60              ; metres
+weaker = 1.2                  ; the strength beside the giant is one over this
+weakens = 10                  ; how many times the shake is less at its end than the amplitude
+sway = 0.5, 1, 0.25           ; of the amplitude, about each axis of the camera
+pace = 1, 0.5, 0.25           ; of the turns, the same

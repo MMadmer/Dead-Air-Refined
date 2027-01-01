@@ -42,6 +42,9 @@ public:
     [[nodiscard]] float GetGameTimeFactor() const;
     void SetGameTimeFactor(float time_factor);
     void SetGameTimeFactor(ALife::_TIME_ID game_time, float time_factor);
+    void SetGameTime(ALife::_TIME_ID game_time);
+    // The pace of the clock while nobody holds another (CALifeTimeManager).
+    void SetUsualTimeFactor(float time_factor);
     // A level's clock starts at the configured pace, whatever the saved game or a script made of it before.
     void StartClock();
 

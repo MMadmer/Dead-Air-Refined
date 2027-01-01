@@ -17,8 +17,27 @@
 #include "creature/flight.h"
 #include "object/GameObject.h"
 #include "creature/movement_manager.h"
+#include "xrCore/Tuning.h"
 
-void Wings::load(pcstr section) { m_from = pSettings->read_if_exists<float>(section, "wings_from", 25.f); }
+namespace
+{
+struct WingsRules
+{
+    float from, lands_within, shot_from;
+    void Read(const Tuning::Section& in)
+    {
+        in(from, "from");
+        in(lands_within, "lands_within");
+        in(shot_from, "shot_from");
+    }
+};
+const Tuning::Table<WingsRules> g_wings{"engine_wings"};
+} // namespace
+
+void Wings::load(pcstr section)
+{
+    m_from = pSettings->read_if_exists<float>(section, "wings_from", g_wings->from);
+}
 
 void Wings::reinit()
 {
@@ -55,14 +74,13 @@ void Wings::update()
     else if (m_fly->landed())
         body.move_by(*m_walk);
     else if (!m_fly->flight()->attacks())
-        m_fly->come_down(way_left() < m_from / 2.f);
+        m_fly->come_down(way_left() < m_from * g_wings->lands_within);
 }
 
 void Wings::on_hit(const SHit& hit)
 {
-    constexpr float line = 10.f; // m
     if (flies() && hit.hit_type == ALife::eHitTypeFireWound)
-        m_fly->flyer().dodge(Fvector().mad(body.Position(), hit.direction(), -line));
+        m_fly->flyer().dodge(Fvector().mad(body.Position(), hit.direction(), -g_wings->shot_from));
 }
 
 // A leap begins with the feet on the ground.

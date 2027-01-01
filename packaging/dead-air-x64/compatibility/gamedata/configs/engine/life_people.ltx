@@ -1,0 +1,67 @@
+; The people of the life of the world.
+
+; A person of the life: how he begins, what he feels and what becomes of him. The other measures are in [life_people]
+; of dead_air_x64_life.ltx.
+[engine_life_people]
+; The past of somebody the life meets for the first time.
+days_here = 1, 30, 10, 90, 60, 200, 120, 300 ; days in the Zone, at least and at most, for each step of rank
+shift = -15, 15                              ; his day is later or earlier, in units of five minutes
+dressings = 1, 2                             ; on him
+meals = 1, 3                                 ; on him
+rounds = 30, 60                              ; on him
+needs_met = 700                              ; thousandths of the period of each need: met at some time within it
+needs_met_new = 200                          ; the same of one who has just come
+
+; His character, each trait from -100 to 100.
+profile = -50, 50                            ; the first roll
+differs = -40, 40                            ; the second roll
+name_part = 40                               ; points of reputation for one of his name
+name_most = 25                               ; of his name, either way: as much less greed, as much more loyalty
+courage_by_step = 8                          ; more for each step of rank
+courage_by_panic = 2                         ; fifths less for each of the panic of his profile
+people_even = 350                            ; thousandths of losses at which his people leave a fight: neither brave nor afraid
+people_part = 10                             ; of them for one of courage
+people_within = -15, 25                      ; of courage his people give him
+loyalty_by_step = 4                          ; more for each step of rank
+diligence = -6                               ; of the lowest step
+diligence_by_step = 6                        ; more for each step of rank
+
+; Needs.
+wounded_supplies = 2                         ; times sooner he needs supplies when he is wounded
+pay_by_greed = 4                             ; thousandths sooner he needs pay for each of his greed
+no_dressing = -250                           ; thousandths of the need of supplies met by a wound without a dressing
+
+; Wounds, of a hundred of health.
+hurt_again = 10, 20                          ; less, for one who is wounded already
+hurt = 30, 60                                ; what is left to anybody else at most
+hurt_least = 10                              ; however often
+
+; Death.
+fear = 100                                   ; thousandths of fear at the place
+kill_rank = 1, 4                             ; points of rank for whoever did it, far from the player
+robs_from = 40                               ; of greed: whoever has more may take the money of a dead man of his company
+robs_by_greed = 6                            ; thousandths of chance for each of it
+
+; What he hears.
+fresh = 10                                   ; minutes: who hears of it so soon and is there was there when it happened
+saw = 700                                    ; thousandths of the weight of an entry for one who saw it
+heard = 400                                  ; the same for one who was told
+tie_part = 4                                 ; of his tie to those it is about: one part in so many is added
+hates_part = 2                               ; of his tie to a friend who was killed: one part in so many is added to hatred
+
+; Who sets out after the murderer of a friend.
+avenges_from = 30                            ; of the tie to the dead
+avenges_by_loyalty = 5                       ; thousandths of chance for each of his loyalty
+avenges_by_courage = 2                       ; more for each of his courage
+afraid_steps = 2                             ; steps of rank the player is above him: then he goes only with others
+afraid_people = 3                            ; people
+
+; What he came for.
+centre = 50                                  ; thousandths of the way from the centre to the edge: a level so near is the centre
+dream_changes = 300                          ; thousandths of chance at every look that he wants something else
+dream_within = 100, 500                      ; thousandths; each of diligence and loyalty takes one away
+
+; When he has had enough of the Zone.
+wounds_most = 6                              ; wounds
+wounds_tired = 3                             ; wounds, for one who is here long enough
+tired_after = 365                            ; days

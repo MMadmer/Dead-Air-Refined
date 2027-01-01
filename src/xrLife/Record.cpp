@@ -432,6 +432,7 @@ class In
     const u8* m_at;
     const u8* m_end;
     xr_vector<char>* m_pool; // given: names of people are written out and go in here
+    u32 m_version = version;
     bool m_raw;              // without names
     bool m_good = true;
 
@@ -443,6 +444,14 @@ public:
     {
     }
 
+    // False when it is none this build reads.
+    bool dated(u32& is)
+    {
+        number(is);
+        m_version = is;
+        return m_good && is && is <= version;
+    }
+    [[nodiscard]] bool is_first() const { return m_version == 1; }
     [[nodiscard]] bool good() const { return m_good; }
     [[nodiscard]] size_t left() const { return size_t(m_end - m_at); }
     void refuse()
@@ -828,7 +837,7 @@ struct Slept
 // Whoever adds a field to a row of the state meets its line here: it belongs into `fields`, too.
 static_assert(sizeof(Past) == 180 && sizeof(Known) == 32 && sizeof(Departed) == 12 && sizeof(PlaceState) == 96);
 static_assert(sizeof(RegionState) == 12 && sizeof(Account) == 24 && sizeof(Population) == 12 && sizeof(Campaign) == 24);
-static_assert(sizeof(Relation) == 20 && sizeof(Truce) == 12 && sizeof(Fight) == 32 && sizeof(Store) == 56);
+static_assert(sizeof(Relation) == 24 && sizeof(Truce) == 12 && sizeof(Fight) == 32 && sizeof(Store) == 56);
 static_assert(sizeof(HazardState) == 28 && sizeof(Vacancy) == 24 && sizeof(Birth) == 16 && sizeof(Pursuit) == 12);
 static_assert(sizeof(Offer) == 28 && sizeof(Said) == 56 && sizeof(Talk) == 80 && sizeof(Player) == 10);
 
@@ -854,6 +863,27 @@ void rows(A& a, xr_vector<Row>& table, const u32 most = ~0u)
     else
         for (Row& row : table)
             one(row);
+}
+
+// Whether these are the bytes of a save of the first version.
+template <class A>
+bool is_first([[maybe_unused]] const A& a)
+{
+    if constexpr (A::reads)
+        return a.is_first();
+    else
+        return false;
+}
+
+// What the game owns and the life changes: the first version said the figure itself.
+template <class A, typename T>
+void change(A& a, T& value, bool& outright)
+{
+    a.number(value);
+    if (is_first(a))
+        outright = true;
+    else
+        a.number(outright);
 }
 
 template <class Any, size_t... I>
@@ -893,6 +923,8 @@ void fields(A& a, RelationRow& row)
     Relation& state = row.state;
     a.numbers(state.value, state.tension, state.at, state.truce);
     a.numbers(state.drifted, state.lately, state.peak, state.drifted_on);
+    if (!is_first(a))
+        a.number(state.untold);
 }
 
 template <class A>
@@ -1231,7 +1263,19 @@ void fields(A& a, fact::Chose& f)
 template <class A>
 void fields(A& a, fact::Body& f)
 {
-    a.numbers(f.object, f.health, f.rank, f.purse);
+    a.numbers(f.object, f.health);
+    if (is_first(a))
+    {
+        u16 rank = 0;
+        u32 purse = 0;
+        a.numbers(rank, purse);
+    }
+}
+
+template <class A>
+void fields(A& a, fact::Gained& f)
+{
+    a.numbers(f.object, f.money, f.rank);
 }
 
 template <class A>
@@ -1489,13 +1533,22 @@ void fields(A& a, intent::Join& i)
 template <class A>
 void fields(A& a, intent::Rise& i)
 {
-    a.numbers(i.rank, i.kit);
+    if (is_first(a))
+    {
+        u16 rank = 0;
+        a.number(rank);
+        i.rank = rank;
+        i.outright = true;
+    }
+    else
+        a.numbers(i.rank, i.outright);
+    a.number(i.kit);
 }
 
 template <class A>
 void fields(A& a, intent::Purse& i)
 {
-    a.number(i.money);
+    change(a, i.money, i.outright);
 }
 
 template <class A>
@@ -1539,7 +1592,8 @@ void fields(A& a, intent::AskLines& i)
 template <class A>
 void fields(A& a, intent::Relate& i)
 {
-    a.must(Of::Community, i.a), a.must(Of::Community, i.b), a.number(i.value);
+    a.must(Of::Community, i.a), a.must(Of::Community, i.b);
+    change(a, i.value, i.outright);
 }
 
 template <class A>
@@ -1855,12 +1909,11 @@ Opened unseal(const std::span<const u8> bytes, Saved& book, Chunk& chunk, u32& i
     if (bytes.size() > most_bytes)
         return Opened::Damaged;
     In in{bytes, pool};
-    in.number(is);
-    if (in.good() && is > version)
-        return Opened::Newer;
+    if (!in.dated(is))
+        return in.good() && is > version ? Opened::Newer : Opened::Damaged;
     tell_names(in, book.keys);
     fields(in, chunk);
-    return in.good() && !in.left() && is == version ? Opened::Good : Opened::Damaged;
+    return in.good() && !in.left() ? Opened::Good : Opened::Damaged;
 }
 
 template <typename T>
@@ -2644,11 +2697,11 @@ bool read(const std::span<const u8> bytes, xr_vector<Fact>& facts)
 {
     In in{bytes, nullptr, true};
     u32 is = 0;
-    in.number(is);
     xr_vector<Fact> all;
-    if (is == version)
+    const bool dated = in.dated(is);
+    if (dated)
         rows(in, all);
-    if (is != version || !in.good() || in.left())
+    if (!dated || !in.good() || in.left())
         return false;
     facts = std::move(all);
     return true;

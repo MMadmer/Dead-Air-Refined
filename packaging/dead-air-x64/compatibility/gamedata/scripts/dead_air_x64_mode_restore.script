@@ -13,7 +13,8 @@
 --
 -- The derivation is generic - any true `enable_<x>_mode` key becomes mode
 -- <x> - so it knows no mode by name and works for whatever campaign set the
--- installed game ships.
+-- installed game ships. The engine owns the set and knows which keys are mere
+-- modifiers of the screen (easy): it leaves them out of what it is handed.
 
 local function derive_modes()
 	local out = {}
@@ -31,6 +32,15 @@ local function derive_modes()
 	return out
 end
 
+-- The engine's set was changed in the middle of a game: the flags of the state
+-- follow it, which IsSurvivalMode and its like of the game and of mods answer by.
+function modes_changed(before, after)
+	local st = alife_storage_manager and alife_storage_manager.get_state()
+	if (type(st) ~= "table") then return end
+	for id in string.gmatch(before, "[^,%s]+") do st["enable_" .. id .. "_mode"] = nil end
+	for id in string.gmatch(after, "[^,%s]+") do st["enable_" .. id .. "_mode"] = true end
+end
+
 local fired = false
 local function try_restore()
 	if (fired) then return end
@@ -43,8 +53,9 @@ local function try_restore()
 		local modes = derive_modes()
 		if (#modes == 0) then return end				-- genuinely modeless game
 
-		local csv = table.concat(modes, ",")
-		xms.set_modes(csv)
+		xms.set_modes(table.concat(modes, ","))
+		local csv = xms.active_modes()
+		if (csv == "") then return end					-- modifiers alone: the plain game
 		local created = xms_native_recompose_spawns()
 		printf("* dead_air_x64: legacy save healed - modes [%s] restored from game state, late spawn +%s",
 			csv, tostring(created))

@@ -1,12 +1,13 @@
 #include "pch.hpp"
 #include "UIScrollBox.h"
+#include "UIScrollBar.h"
 #include "Cursor/UICursor.h"
 
 bool CUIScrollBox::OnMouseAction(float x, float y, EUIMessages mouse_action)
 {
     Fvector2 border;
-    border.x = 512.0f; // :)
-    border.y = 512.0f;
+    border.x = g_scroll_bar->held_within;
+    border.y = g_scroll_bar->held_within;
 
     bool over_x = (x >= -border.x && x < (GetWidth() + border.x));
     bool over_y = (y >= -border.y && y < (GetHeight() + border.y));

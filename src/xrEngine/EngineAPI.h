@@ -64,8 +64,8 @@ public:
     // The world is gone, a level's or the menu's: so are its water, its snow and its openness, for everybody.
     virtual void ForgetWorld() = 0;
     virtual void OnFrame() = 0;
-    // The weather goes by this cycle at once; answers the one it went by.
-    virtual shared_str SwitchCycle(const shared_str& cycle) = 0;
+    // The sky goes by this cycle at once, laid over the weather's own, which comes back with an empty name.
+    virtual void LayCycle(const shared_str& cycle) = 0;
     // What effects ask of the world, and the wind at a point.
     virtual const effects::World& EffectsWorld() const = 0;
     virtual Fvector BreezeAt(const Fvector& point) const = 0;

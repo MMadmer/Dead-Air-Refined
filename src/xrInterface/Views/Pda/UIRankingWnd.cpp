@@ -9,6 +9,7 @@
 #include "xrInterface/Views/Items/UIItemPicture.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
+#include "xrInterface/Views/Pda/PdaRanksData.h"
 #include "xrInterface/Views/Pda/UIAchievements.h"
 #include "xrInterface/Views/Pda/UIRankFaction.h"
 #include "xrInterface/Views/Pda/UIRankingsCoC.h"
@@ -159,9 +160,9 @@ void CUIRankingWnd::InitPlayer()
     m_money = UIHelper::CreateStatic(m_xml, "money_value", this, false);
     if (caption && m_money)
     {
-        constexpr float gap = 10.f;
         caption->AdjustWidthToText();
-        m_money->SetWndPos({caption->GetWndPos().x + caption->GetWidth() + gap, caption->GetWndPos().y});
+        m_money->SetWndPos(
+            {caption->GetWndPos().x + caption->GetWidth() + g_pda_ranks->money_gap, caption->GetWndPos().y});
     }
 }
 
@@ -183,10 +184,10 @@ void CUIRankingWnd::InitDeeds()
             value = UIHelper::CreateStatic(m_xml, "stat_value", i, this, false);
         else
         {
-            constexpr float gap = 5.f;
             value = UIHelper::CreateStatic(m_xml, "stat", i, this);
             caption->AdjustWidthToText();
-            value->SetWndPos({caption->GetWndPos().x + caption->GetWidth() + gap, caption->GetWndPos().y});
+            value->SetWndPos(
+                {caption->GetWndPos().x + caption->GetWidth() + g_pda_ranks->deed_gap, caption->GetWndPos().y});
             value->SetTextColor(color);
         }
         if (value)

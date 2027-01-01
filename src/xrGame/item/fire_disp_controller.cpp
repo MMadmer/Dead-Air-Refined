@@ -7,8 +7,6 @@
 #include "object/IPlayer.h"
 #include "xrEngine/IGame_Level.h"
 
-float const CFireDispertionController::default_inertion = 5.91f; // time to pass value of dispertion = 1
-
 CFireDispertionController::CFireDispertionController()
 {
     start_disp = 0.f;
@@ -31,7 +29,7 @@ void CFireDispertionController::SetDispertion(float const new_disp)
 float CFireDispertionController::GetCurrentDispertion() const { return current_disp; }
 void CFireDispertionController::Update()
 {
-    float tmp_inertion = default_inertion;
+    float tmp_inertion = g_usual_weapon->crosshair_inertion;
     if (IPlayer* const player = player_of(Level().CurrentEntity()))
     {
         CWeapon* tmp_weapon = smart_cast<CWeapon*>(player->carrier().inventory().ActiveItem());

@@ -1,0 +1,56 @@
+; The way of a sound to the listener: through what stands between them, round it, and by the rooms between. Each sound looks
+; for its own, a little at a time; the ways through the rooms are one tree for all. docs/dead-air/SOUND.md.
+
+; How many sounds look at an update.
+[engine_sound_looks]
+most = 40                     ; looks of one update
+kept = 16                     ; of them stay for the sounds that have looked before when many begin at once
+thorough = 24                 ; new sounds of one update, the loudest, try many ways
+zone_period = 0.2             ; seconds between two looks at the authored zone the listener is in
+
+; One look.
+[engine_sound_path]
+tries = 6                     ; ways round that it tries
+first_tries = 48              ; and the first look of a sound
+settling = 0.12               ; seconds to 63 % of a change of what was found
+lifted = 0.25                 ; metres nearer to the listener than the source: what a sound lies on does not muffle it
+small = 0.3                   ; metres, the radius: a smaller source is a point
+first_points = 4              ; of a large source that the first look asks, every other one asks one
+points_within = 0.9           ; of the way from the middle of a source to what it stands on: farther off there is no point of it
+remembered = 0.65             ; the share the looks before have in what is let through
+aside = 0.4, 14               ; metres from the straight line a way round is looked for at
+clearance = 0.15              ; metres between a corner of the way and the wall
+shorter = 0.97                ; of the way there is another has to be to be tried
+wider = 1, 1.15, 1.5          ; times as far from the line: so a way that has come to graze a wall is tried again
+first_draws = 8               ; times a new way is drawn tighter, one at every other look
+past_the_corner = 0.25        ; of a piece of the way, past its corner: a draw that falls there leaves the corner out
+level_share = 0.7             ; of the tries: doors, windows and corners lie at the sides more than above
+level_tilt = 0.35             ; radians those lean up or down at the most
+easy = 12                     ; decibels of the middle band: a way round that takes no more needs no better one by the rooms
+highest = 60                  ; metres over the ground: the wind has no say in so high a way for more than a kilometre
+
+; The tree of the ways through the rooms round the listener: points that see one another.
+[engine_sound_routes]
+points = 256                  ; at the most
+farthest = 80                 ; metres of way from the listener
+longest_step = 12             ; metres from one point to the next
+shortest_step = 1             ; metres
+off_the_wall = 0.4            ; metres between a point and the wall it was stopped by
+spacing = 1.2                 ; metres between two points
+spacing_grows = 0.06          ; metres more with every metre of way: the farther, the thinner they are
+level_rise = 0.3              ; the sine of the steepest usual step: rooms lie beside each other more than over
+steep_rise = 0.9              ; and of the steepest of all
+steep_one_in = 4              ; one step in so many may be so steep
+grows = 6                     ; new points tried in an update at most
+grows_changed = 32            ; and after a change of the walls
+checks = 8                    ; points looked at again in an update at most
+checks_changed = 48           ; and after a change of the walls
+updates_a_second = 62.5       ; so often as many as that; a faster game takes fewer at a time
+quiet_after = 3               ; seconds without a change after which fewer are tried
+quiet_share = 0.25            ; of the usual number, then
+unknown = 1200                ; tries to go on after a change: of three rooms in a row they find the last one
+candidates = 6                ; points of which the one least was tried from is gone on from
+metres_a_try = 6              ; metres of way that count as a try: sooner from a near one
+step = 1                      ; metres the listener goes between two places he is known at
+jump = 4                      ; metres: he was put there, nothing is known
+further_bends = 0.3           ; of what the bends take beside the sharpest: the rooms between carry a sound on

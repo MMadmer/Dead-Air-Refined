@@ -25,6 +25,7 @@
 #include "da_st9.h"
 #include "da_grass_data.h"
 #include "da_temporal.h"
+#include "FarCards.h"
 #include "FTreeVisual.h"
 #include "FHierrarhyVisual.h"
 #include "FLOD.h"
@@ -36,6 +37,7 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrCore/Memory/Scratch.h"
 #include "xrCore/Threading/ParallelFor.hpp"
+#include "xrCore/Tuning.h"
 #include "xrAssets/Cooked.h"
 #include "xrAssets/Lane.h"
 #include "xrCommon/xr_hash_map.h"
@@ -61,59 +63,293 @@ namespace
 using namespace da_veg;
 
 constexpr u32 kCommunities = 64;
-// A SpeedTree model fitted to a stock model of another height: scaled by their heights' ratio within these.
-constexpr float kFitScale[2] = {0.6f, 1.4f};
-// A tree stands in a grove when trees of kStandPeer of its height or more are around it, within kStandReach of its height
-// (m, kept between kStandNear): in kStandSides of the six sides or more. One with fewer has its light and grew in the open.
-constexpr float kStandPeer = 0.55f, kStandReach = 0.75f, kStandNear[2] = {4.f, 17.f};
-constexpr u32 kStandSides = 3;
-// What a model of the other growth (a grove's for a tree in the open, an open one's in a grove) costs against its height's
-// distance (a logarithm): one of the right growth is taken up to near twice as tall.
-constexpr float kOtherGrowth = 0.6f;
-// A tree's own height over its stock tree's and its crown's width over what that height gives its model.
-constexpr float kOwnHeight[2] = {0.84f, 1.1f}, kOwnWidth[2] = {0.92f, 1.1f};
-// A bush's breadth follows its stock bush's, within these of what its height gives its model.
-constexpr float kBushWidth[2] = {0.8f, 1.25f};
-// A bush stands as its billboard from kBushBb of the height on the render a tree does, from kBushNear (m) on at the
-// soonest, and is gone under kBushGone pixels.
-constexpr float kBushBb = 0.5f, kBushNear = 25.f, kBushGone = 5.f;
-// A bush bends the finer the taller it stands on the render: its stems from kBendPx pixels (half of it: not at all), its
-// limbs from twice that, its twigs from four times.
-constexpr float kBendPx = 60.f;
-// A SpeedTree model's levels of detail by the tree's height on the render (px): its finest from kStPx of the preset on,
-// each next one from kStStep of the one before; the last on to the trees' far distance. At most kStLevels a model.
-constexpr float kStPx[5] = {1200.f, 900.f, 700.f, 600.f, 520.f};
-constexpr float kStStep = 0.45f;
+// A SpeedTree model's levels of detail by the tree's height on the render (px): its finest from `finest_px` of the preset
+// on, each next one from `next_level` of the one before; the last on to the trees' far distance. At most kStLevels a model.
 constexpr u32 kStLevels = 8;
 // A SpeedTree model's foliage is the file's finest level on every level of its wood, thinned tree by tree by the size
-// of a leaf on the render: while a leaf is kStLeafPx long and longer the tree wears every leaf as the file has it; past
-// that the first leaves by their rank stay, each grown about its middle by s = (kStLeafPx over the leaf's length in
-// px) ^ kStLeafThin, and 1 / s^2 of them, so the foliage's area stays and no leaf on the screen is ever much larger
+// of a leaf on the render: while a leaf is `leaf_px` long and longer the tree wears every leaf as the file has it; past
+// that the first leaves by their rank stay, each grown about its middle by s = (`leaf_px` over the leaf's length in
+// px) ^ `leaf_grows`, and 1 / s^2 of them, so the foliage's area stays and no leaf on the screen is ever much larger
 // than a leaf near the eye. A tree's place in that is z (item_word): its height on the render under kStZTop levels
 // over the finest one's threshold, in the logarithm, 1 at the last level's end.
 // The last leaves a tree wears shrink into their middles over kStThinEdge of the leaves it wears whole
 // (r3\da_tree_mesh_leaf_vs.h TREE_MESH_THIN_EDGE).
-constexpr float kStLeafPx = 11.f;
-constexpr float kStLeafThin = 1.f;
 constexpr float kStThinEdge = 0.2f;
 constexpr u32 kStZTop = 2;
 // A level's trees are drawn in kStParts parts by their z, each part the leaves its nearest tree wears: the vertex
 // shader drops the rest of a farther tree's, and a level in one part ran it for twice the leaves it kept.
 constexpr u32 kStParts = 4;
-// A part whose nearest tree's leaf is under kStTriPx long on the render draws each leaf as one triangle over its
+// A part whose nearest tree's leaf is under `triangle_px` long on the render draws each leaf as one triangle over its
 // texture's square (three vertices a leaf for four: the foliage's cost is its vertices), the pixel shader cutting what
-// reaches past the square.
-constexpr float kStTriPx = 16.f;
-// A mesh's flowers and fruits, and its catkins (r3\da_tree_mesh_bloom.vs): at most kStMostSites a model of each; past the
-// distance a flower or a fruit group is under kStBloomPx long on the render its sites thin as the leaves do.
-constexpr u32 kStMostSites = 6000;
-constexpr float kStBloomPx = 2.5f;
+// reaches past the square. A mesh's flowers and fruits, and its catkins (r3\da_tree_mesh_bloom.vs), thin as the leaves do
+// past the distance a flower or a fruit group is under `flower_px` long on the render.
 // The billboards' atlas: its width and its cell (px), the cell halved when the level's templates do not fit 4096 lines.
 constexpr u32 kBbWidth = 4096, kBbCell = 128;
 // The cards an instance of the billboards' draw holds (r3\da_tree_lod.vs).
 constexpr u32 kBbDrawCards = 64;
 // The atlas pair's names (the facet shader's s_base and s_hemi) and the bake's foliage atlas's (its s_tree_mtl).
 constexpr pcstr kBbAlbedo = "$user$da_tree_bb", kBbNormal = "$user$da_tree_bb_nm", kBbMaterial = "$user$da_tree_bb_mtl";
+
+// configs\engine\trees.ltx
+struct TreeChoice
+{
+    float min_scale, young_h[2], young_lead;
+    float keeps_species, group, grouped, conifer_other;
+    Fvector2 reach;
+    float tallest;
+    // A SpeedTree model fitted to a stock model of another height: scaled by their heights' ratio within `fit`.
+    Fvector2 fit, own_height, own_width, young_spring;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(min_scale, "min_scale");
+        in(young_h[0], "young_h0");
+        in(young_h[1], "young_h1");
+        young_h[1] = std::max(young_h[1], young_h[0] + 0.5f);
+        in(young_lead, "young_lead");
+        in(keeps_species, "keeps_species");
+        in(group, "group", 1.f);
+        in(grouped, "grouped");
+        in(conifer_other, "conifer_other");
+        in(reach, "reach");
+        in(tallest, "tallest");
+        in(fit, "fit", 0.01f, 100.f);
+        in(own_height, "own_height", 0.01f, 100.f);
+        in(own_width, "own_width", 0.01f, 100.f);
+        in(young_spring, "young_spring");
+    }
+};
+const Tuning::Table<TreeChoice> g_tree_choice{"engine_trees"};
+
+struct TreeModel
+{
+    float crown_base, breadth, other_growth, alike;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(crown_base, "crown_base");
+        in(breadth, "breadth");
+        in(other_growth, "other_growth");
+        in(alike, "alike", 0.f);
+    }
+};
+const Tuning::Table<TreeModel> g_tree_model{"engine_trees_model"};
+
+// One with fewer neighbours has its light and grew in the open.
+struct TreeStand
+{
+    float height, reach;
+    Fvector2 reach_between;
+    float one_root;
+    int sides;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(height, "height");
+        in(reach, "reach");
+        in(reach_between, "reach_between");
+        in(one_root, "one_root");
+        in(sides, "sides", 0, 7);
+    }
+};
+const Tuning::Table<TreeStand> g_tree_stand{"engine_trees_stand"};
+
+struct TreeGround
+{
+    float deepest, bush_deepest;
+    std::array<float, 2> under, search; // a tree's, a bush's
+    float around, around_search;
+    Fvector2 around_between;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(deepest, "deepest");
+        in(bush_deepest, "bush_deepest", 0.01f);
+        in(under, "under");
+        in(search, "search");
+        in(around, "around");
+        in(around_search, "around_search");
+        in(around_between, "around_between", -1000.f, 1000.f);
+    }
+};
+const Tuning::Table<TreeGround> g_tree_ground{"engine_trees_ground"};
+
+// The columns of a preset: the billboard's height on the screen (render pixels: a tree of `billboard_tree` metres becomes
+// its billboard at that height - the atlas's cells are 128 px), the sun cascades, the share of a SpeedTree model's leaves
+// that is drawn and held on the card (`st_leaves`), each leaf grown by its inverse square root: the foliage's area stays.
+struct PresetColumns
+{
+    float bb_px;
+    u32 cascades;
+    float st_leaves;
+};
+constexpr u32 kPlantPresets = 5;
+struct TreeDetail
+{
+    std::array<float, kPlantPresets> billboard_px, finest_px, leaves;
+    std::array<u32, kPlantPresets> sun_maps;
+    float billboard_tree, next_level, morphs_over;
+    float leaf_px, leaf_grows, flower_px, triangle_px;
+    // Of next_level: the height kStZTop levels over the finest one's threshold, over that threshold, and the logarithm of
+    // the heights a tree's z spans.
+    float over_finest, z_range;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(billboard_px, "billboard_px", 1.f, 100000.f);
+        in(finest_px, "finest_px", 1.f, 100000.f);
+        in(leaves, "leaves", 0.01f, 1.f);
+        in(sun_maps, "sun_maps", 0, kCascades);
+        in(billboard_tree, "billboard_tree", 0.1f);
+        in(next_level, "next_level", 0.05f, 0.95f);
+        in(morphs_over, "morphs_over", 0.001f, 1.f);
+        in(leaf_px, "leaf_px", 0.1f);
+        in(leaf_grows, "leaf_grows");
+        in(flower_px, "flower_px", 0.1f);
+        in(triangle_px, "triangle_px");
+        over_finest = std::pow(next_level, -float(kStZTop));
+        z_range = -std::log(next_level) * float(kStLevels + kStZTop);
+    }
+
+    PresetColumns columns(u32 preset) const { return {billboard_px[preset], sun_maps[preset], leaves[preset]}; }
+};
+const Tuning::Table<TreeDetail> g_tree_detail{"engine_trees_detail"};
+
+struct TreeShadows
+{
+    float leaf_texels;
+    Fvector2 leaf_hold;
+    u32 lamp_hold;
+    float lamp_leaf_texels, card_texels, card_zenith, card_turn, card_day;
+    u32 cards;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(leaf_texels, "leaf_texels");
+        in(leaf_hold, "leaf_hold");
+        in(lamp_hold, "lamp_hold");
+        in(lamp_leaf_texels, "lamp_leaf_texels", 0.01f);
+        in(card_texels, "card_texels");
+        in(card_zenith, "card_zenith", 0.f, 0.999f);
+        in(card_turn, "card_turn");
+        in(card_day, "card_day");
+        in(cards, "cards", 0, 256); // (the atlas's lines: stamps_create)
+    }
+};
+const Tuning::Table<TreeShadows> g_tree_shadows{"engine_trees_shadows"};
+
+struct TreeWood
+{
+    // The floors of the wood that collides, and the limbs of a tree that do, the largest by their wood's volume.
+    float trunk_radius, limb_radius;
+    u32 limbs;
+    float solid, round_from;
+    std::array<u32, 2> sides;
+    float stock_margin, stock_trunk, ground_from, ground_reach;
+    shared_str material, trunk_material;
+    float foot;
+    // The share of a part's skin that is slimmer than where its bark has its true size: the bole, not the tapering top.
+    float bark_girth;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(trunk_radius, "trunk_radius");
+        in(limb_radius, "limb_radius");
+        in(limbs, "limbs");
+        in(solid, "solid");
+        in(round_from, "round_from");
+        in(sides, "sides", 3, 64);
+        in(stock_margin, "stock_margin");
+        in(stock_trunk, "stock_trunk");
+        in(ground_from, "ground_from");
+        in(ground_reach, "ground_reach");
+        in(material, "material");
+        in(trunk_material, "trunk_material");
+        in(foot, "foot");
+        in(bark_girth, "bark_girth", 0.f, 1.f);
+    }
+};
+const Tuning::Table<TreeWood> g_tree_wood{"engine_trees_wood"};
+
+struct TreeFoliage
+{
+    float open_last;
+    std::array<float, 2> spring;
+    u32 flowers;
+    std::array<float, 2> flowers_at_tips;
+    float flowers_most;
+    std::array<float, 2> flower_size;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(open_last, "open_last");
+        in(spring, "spring");
+        in(flowers, "flowers", 0, 100000);
+        in(flowers_at_tips, "flowers_at_tips");
+        in(flowers_most, "flowers_most");
+        in(flower_size, "flower_size");
+    }
+};
+const Tuning::Table<TreeFoliage> g_tree_foliage{"engine_trees_foliage"};
+
+// configs\engine\bushes.ltx. A bush bends the finer the taller it stands on the render.
+struct BushDetail
+{
+    float billboard, mesh_least, gone_px, fades_from, bend_px;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(billboard, "billboard", 0.01f);
+        in(mesh_least, "mesh_least");
+        in(gone_px, "gone_px", 0.1f);
+        in(fades_from, "fades_from", 0.f, 0.999f);
+        in(bend_px, "bend_px", 1.f);
+    }
+};
+const Tuning::Table<BushDetail> g_bush_detail{"engine_bushes_detail"};
+
+struct BushBend
+{
+    std::array<float, 4> pace;
+    float pace_length;
+    Fvector2 pace_between;
+    float thinnest, flex, flex_length, flex_radius, flex_power;
+    Fvector2 flex_between;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(pace, "pace");
+        in(pace_length, "pace_length", 0.001f);
+        in(pace_between, "pace_between");
+        in(thinnest, "thinnest", 0.0001f);
+        in(flex, "flex");
+        in(flex_length, "flex_length", 0.001f);
+        in(flex_radius, "flex_radius");
+        in(flex_power, "flex_power");
+        in(flex_between, "flex_between");
+    }
+};
+const Tuning::Table<BushBend> g_bush_bend{"engine_bushes_bend"};
+
+// What a plant's mesh and measures are made by, in the recipe of its piece of the store.
+void add_rules(Assets::Recipe& recipe)
+{
+    const TreeWood& wood = *g_tree_wood;
+    for (const float value : {wood.trunk_radius, wood.limb_radius, wood.foot, wood.bark_girth})
+        recipe.add(value);
+    recipe.add(wood.limbs);
+    const TreeFoliage& foliage = *g_tree_foliage;
+    recipe.add(foliage.open_last);
+    recipe.add(foliage.flowers);
+    recipe.add(foliage.flowers_most);
+    for (const std::array<float, 2>& pair : {foliage.spring, foliage.flowers_at_tips, foliage.flower_size})
+        recipe.add_bytes(pair.data(), sizeof(pair));
+    const BushBend& bend = *g_bush_bend;
+    recipe.add_bytes(bend.pace.data(), sizeof(bend.pace));
+    for (const float value : {bend.pace_length, bend.pace_between.x, bend.pace_between.y, bend.thinnest, bend.flex, bend.flex_length,
+             bend.flex_radius, bend.flex_power, bend.flex_between.x, bend.flex_between.y})
+        recipe.add(value);
+}
 
 // The stock classes of [tree_kinds].
 enum TreeClass : u8
@@ -178,8 +414,8 @@ struct Data
     // [tree_policy]: the smallest scale; a tree's youth by its height (young_h0: a sapling up to it, young_h1: grown from
     // it), the days a sapling's spring leads the old trees' by; the grass communities of wet ground, the species that seek
     // it and how many times their share they take there.
-    float min_scale{0.05f}, young_lead{8.f};
-    float young_h[2]{4.f, 10.f};
+    float min_scale{}, young_lead{};
+    float young_h[2]{};
     u32 wet_ground{};
     bool wet_species[kSpecies]{};
     float wet_pull{1.f};
@@ -202,6 +438,9 @@ void data_reload()
     g_data.~Data();
     new (&g_data) Data();
     std::fill(std::begin(g_data.dead_of), std::end(g_data.dead_of), s16(-1));
+    g_data.min_scale = g_tree_choice->min_scale;
+    g_data.young_lead = g_tree_choice->young_lead;
+    std::copy(std::begin(g_tree_choice->young_h), std::end(g_tree_choice->young_h), g_data.young_h);
     shrubs_read(g_data.species, g_data.st_models);
     if (!FS.exist("$game_config$", "dead_air_x64_trees.ltx"))
         return;
@@ -397,21 +636,6 @@ void data_reload()
         u32(g_data.kinds.size()), u32(g_data.families.size()));
 }
 
-// The columns of preset 0..4 (minimum..extreme): the billboard's height on the screen (render pixels: a tree of 20 m
-// becomes its billboard at that height - the atlas's cells are 128 px), the sun cascades, the share of a SpeedTree
-// model's leaves that is drawn and held on the card (`st_leaves`), each leaf grown by its inverse square root: the
-// foliage's area stays.
-struct PresetColumns
-{
-    float bb_px;
-    u32 cascades;
-    float st_leaves;
-};
-constexpr PresetColumns kPresets[5] = {
-    {130.f, 2, 0.4f}, {105.f, 3, 0.55f}, {90.f, 3, 0.7f}, {80.f, 3, 0.85f}, {72.f, 3, 1.f}};
-// The billboard's reference tree (m).
-constexpr float kBbTreeHeight = 20.f;
-
 // A plant's placement. A stock tree's: its FLOD, its exact transform, its wind root, its light, its kind, its species. A
 // bush's: the FLOD it stands for with the others of it, its root upright on the ground, its height (top) and its breadth.
 struct Placement
@@ -433,7 +657,7 @@ struct Placement
     float top{};
     s32 species{-1};
     bool dead{}, red{};
-    // It stands in a grove (kStandSides).
+    // It stands in a grove (find_stands).
     bool stand{};
     float youth{};
     u32 tmpl{~0u};
@@ -448,10 +672,6 @@ struct Hull
     xr_vector<u32> chains; // the first ring of each chain, then the end
     xr_vector<Fvector> foot; // the rim of the wood's base: it stands in the ground all round
 };
-// The floors (m): a trunk's wood collides down to 3 cm, a limb's from 5 cm; at most kHullLimbs limbs a tree, the
-// largest by their wood's volume.
-constexpr float kHullTrunkR = 0.03f, kHullLimbR = 0.05f;
-constexpr u32 kHullLimbs = 16;
 
 // A SpeedTree model's collision: its collision objects, each
 // capsule a chain of two rings (the lowest first - the trunk -, a sphere a capsule of its radius upright); a model without
@@ -525,7 +745,7 @@ void make_hull(const da_st9::Model& M, Hull& out)
         if (parent[k] == ~0u && (root == ~0u || M.bones[k].radius > M.bones[root].radius))
             root = k;
     xr_vector<u32> trunk;
-    follow(root, kHullTrunkR, trunk);
+    follow(root, g_tree_wood->trunk_radius, trunk);
     xr_vector<u8> on_trunk(n, 0);
     for (const u32 b : trunk)
         on_trunk[b] = 1;
@@ -534,13 +754,13 @@ void make_hull(const da_st9::Model& M, Hull& out)
         if (!on_trunk[k] && parent[k] != ~0u && on_trunk[parent[k]])
         {
             xr_vector<u32> chain;
-            follow(k, kHullLimbR, chain);
+            follow(k, g_tree_wood->limb_radius, chain);
             if (!chain.empty())
                 limbs.emplace_back(volume(chain), std::move(chain));
         }
     std::stable_sort(limbs.begin(), limbs.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
-    if (limbs.size() > kHullLimbs)
-        limbs.resize(kHullLimbs);
+    if (limbs.size() > g_tree_wood->limbs)
+        limbs.resize(g_tree_wood->limbs);
     const auto add = [&](const xr_vector<u32>& chain) {
         if (chain.empty())
             return;
@@ -591,7 +811,7 @@ bool same_look(u32 a, u32 b) { return a == b || look_of(a) == look_of(b); }
 // The version of a plant's mesh and measures in the store of cooked data (docs/dead-air/ASSETS.md): it rises with every
 // change of what they are made by - da_st9.cpp, make_hull, Trees::shape and Trees::pack with their constants - and of
 // their layout.
-constexpr u32 kPlantVersion = 1;
+constexpr u32 kPlantVersion = 2;
 
 // A view of a template's billboard, one of eight round the tree: its rect in the module's atlas (u0 v0 u1 v1, its cell
 // inset by the gutter), its quad in the template's space over the model's outline (round from the top left as it is
@@ -770,6 +990,7 @@ public:
         // The inverse of a leaf card's mean area in its texture's square: the quads' (the file's leaves) and the
         // triangles' (the far parts').
         float card_quad{1.f}, card_tri{1.f};
+        bool cards{}; // every leaf on the whole square of its texture (card_leaf): the view picks them one by one (plan_picks)
         // The species whose look it has. The flowers', fruits' and catkins' sites: the species' season decides which of
         // them show; the first record, the catkins' count and after them the flowers', by their rank; the length of the
         // larger of its flower and fruit; the thinning's a (z's b is the leaves').
@@ -779,7 +1000,7 @@ public:
         // scale s = max(1, u), u = thin_a * exp(thin_b * z), and the preset's growth of every leaf.
         float thin_n{}, thin_a{}, thin_b{}, thin_w{1.f};
         // z's range (the logarithm of the heights it spans) and a level's z where the level begins.
-        static float z_range() { return -std::log(kStStep) * float(kStLevels + kStZTop); }
+        static float z_range() { return g_tree_detail->z_range; }
         static float level_z(u32 e) { return e ? float(e - 1 + kStZTop) / float(kStLevels + kStZTop) : 0.f; }
         // A level's part's z where it begins, and the part of a tree at z on the level.
         static float part_z(u32 e, u32 p) { return level_z(e) + (level_z(e + 1) - level_z(e)) * float(p) / float(kStParts); }
@@ -803,11 +1024,12 @@ public:
         {
             thin_n = share * float(leaf_n);
             thin_w = 1.f / std::sqrt(share);
-            // (A leaf's length on the render of a tree at z 0 - px0 - over kStLeafPx.)
-            const float px0 = leaf_len / std::max(height, 0.1f) * top_px * std::pow(kStStep, -float(kStZTop));
-            thin_a = std::pow(std::max(px0 / kStLeafPx, 1e-3f), -kStLeafThin);
-            thin_b = kStLeafThin * z_range();
-            bloom_a = std::pow(std::max(bloom_len / std::max(height, 0.1f) * top_px * std::pow(kStStep, -float(kStZTop)) / kStBloomPx, 1e-3f), -kStLeafThin);
+            const TreeDetail& law = *g_tree_detail;
+            // (A leaf's length on the render of a tree at z 0 - px0 - over `leaf_px`.)
+            const float px0 = leaf_len / std::max(height, 0.1f) * top_px * law.over_finest;
+            thin_a = std::pow(std::max(px0 / law.leaf_px, 1e-3f), -law.leaf_grows);
+            thin_b = law.leaf_grows * z_range();
+            bloom_a = std::pow(std::max(bloom_len / std::max(height, 0.1f) * top_px * law.over_finest / law.flower_px, 1e-3f), -law.leaf_grows);
             for (u32 e = 0; e < levels; ++e)
             {
                 MeshLevel& L = lv[e];
@@ -817,7 +1039,7 @@ public:
                     const float u = thin_a * std::exp(thin_b * part_z(e, p));
                     const float worn = std::min(thin_n, thin_n * (1.f + kStThinEdge) / (u * u * (1.f + kStThinEdge / 3.f)));
                     const u32 n = leaf_held ? std::clamp(u32(std::ceil(worn)), 1u, leaf_held) : 0u;
-                    const bool tri = px0 * std::exp(-z_range() * part_z(e, p)) < kStTriPx;
+                    const bool tri = px0 * std::exp(-z_range() * part_z(e, p)) < law.triangle_px;
                     L.leaf_first[p] = tri ? tri_first : quad_first;
                     L.leaf_i[p] = leaf_idx.empty() ? 0u : tri ? n * 3 : leaf_idx[n];
                     if (!p)
@@ -876,6 +1098,7 @@ public:
         MeshLevel lv[kStLevels];
         u32 levels{}, tris[kStLevels]{}, leaf_n{}, max_v{}, quad_first{}, tri_first{};
         float leaf_len{}, card_quad{1.f}, card_tri{1.f};
+        u32 cards{}; // whether each of its leaves is one (card_leaf)
     };
     struct Packed : PackedNumbers
     {
@@ -918,7 +1141,7 @@ public:
     float mesh_thin[2]{};
     void mesh_thinning()
     {
-        const float want[2] = {cols.st_leaves, kStPx[preset] / std::max(lod, 0.05f)};
+        const float want[2] = {cols.st_leaves, g_tree_detail->finest_px[preset] / std::max(lod, 0.05f)};
         if (std::equal(want, want + 2, mesh_thin))
             return;
         std::copy(want, want + 2, mesh_thin);
@@ -931,6 +1154,7 @@ public:
     // The wood's vertices (36 bytes each), the foliage's (32 bytes each), the leaves', flowers', items' and lights' records.
     GpuBuffer mesh_v_b, mesh_lv_b, mesh_leaf_b, mesh_bloom_b, mesh_item_b, mesh_light_b;
     u32 bloom_first{}; // the sites' quads in the index buffer, six indices each, from a model's first site
+    u32 leaf_squares{}; // and the picked leaves' (kPickDraw of them)
     VertexStagingBuffer mesh_vb;
     IndexStagingBuffer mesh_ib;
     ref_geom mesh_geom;
@@ -982,14 +1206,17 @@ public:
     // How far a plant stands as its mesh: a tree to R, a bush by its own height.
     float mesh_reach(const Instance& I) const
     {
-        return I.bush ? std::clamp(R * I.tree_h / (kBbTreeHeight * kBushBb), std::min(kBushNear * lod, R), R) : R;
+        if (!I.bush)
+            return R;
+        const BushDetail& bush = *g_bush_detail;
+        return std::clamp(R * I.tree_h / (g_tree_detail->billboard_tree * bush.billboard), std::min(bush.mesh_least * lod, R), R);
     }
     // (Past that a plant with a billboard is its billboard alone: no record.)
     bool needs_record(u32 i, float d) const override { return d < mesh_reach(instances[i]) || !has_bb(i); }
     float bend_detail(u32 i, float d) const override
     {
         const float px = instances[i].tree_h * latch().px_per_m / std::max(d, 1.f);
-        return std::clamp(1.f + std::log2(std::max(px, 1.f) / kBendPx), 0.f, float(Template::kAxisLevels));
+        return std::clamp(1.f + std::log2(std::max(px, 1.f) / g_bush_detail->bend_px), 0.f, float(Template::kAxisLevels));
     }
     // (A template's billboard once the bake has drawn its cells: until then its plants keep their mesh's last level.)
     bool has_bb(u32 i) const
@@ -1007,19 +1234,16 @@ public:
     }
     u32 frame_cascades() const override { return cols.cascades; }
     bool wanted() const override { return ps_r__trees != 0; }
-    void apply_preset(u32 p) override { preset = std::min(p, 4u); }
+    void apply_preset(u32 p) override { preset = std::min(p, kPlantPresets - 1); }
 
     void frame_begin() override
     {
-        for (xr_vector<u8>& h : depth_held)
-            if (h.size() != instances.size())
-                h.assign(instances.size(), 0);
-        cols = kPresets[preset];
+        cols = g_tree_detail->columns(preset);
         lod = ps_r__trees_lod_scale;
         mesh_thinning();
         // The billboard's distance: where the reference tree stands the preset's pixels tall on the render (the
         // upscaler's input).
-        R = kBbTreeHeight * latch().px_per_m / cols.bb_px * lod;
+        R = g_tree_detail->billboard_tree * latch().px_per_m / cols.bb_px * lod;
         bb_frame.clear();
         bb_cards.clear();
         mesh_frame.clear();
@@ -1044,6 +1268,7 @@ public:
             fill_profile(g_data.species[s], &tables[s * kProfF4]);
             fill_season(g_data.species[s], day, &tables[kTabSeas + s * kSeasF4], s < kShrubSpecies ? 0.f : g_data.young_lead);
         }
+        fill_cards(&tables[kTabCards]);
     }
 
     void rays(DaVegRays& out) const override
@@ -1259,6 +1484,7 @@ public:
         FS.update_path(path, "$game_meshes$", file);
         Assets::Recipe source("plant", kPlantVersion);
         source.add_file(path);
+        add_rules(source);
         xr_vector<u32> missing;
         for (const u32 s : species)
             if (!take_cooked(recipe_of(source, s), s, e))
@@ -1314,7 +1540,7 @@ public:
         for (const da_st9::Vertex& v : L.wood_v)
             base = std::min(base, v.pos.y);
         for (const da_st9::Vertex& v : L.wood_v)
-            if (v.pos.y < base + 0.05f)
+            if (v.pos.y < base + g_tree_wood->foot)
                 e.hull.foot.push_back(Fvector{v.pos.x, v.pos.y, v.pos.z});
         for (u32 f = 0; f < 8; ++f)
         {
@@ -1345,10 +1571,11 @@ public:
 
     // The SpeedTree model that stands for a kind in a species: of the species' models the one nearest the kind in height (h,
     // model space) and in its crown's form - the share of its height the crown starts at, its span over its height - (of
-    // two as near, the tree's own pick by its salt), its height the kind's within kFitScale of the model's. A grove's tree
+    // two as near, the tree's own pick by its salt), its height the kind's within `fit` of the model's. A grove's tree
     // (`stand`) takes the species' trees of a closed stand, one in the open the others.
     bool pick_model(const Kind& K, u64 salt, u32 species, float h, bool stand, u32& variant, float& height)
     {
+        const TreeModel& law = *g_tree_model;
         float best = 1e9f;
         xr_vector<std::pair<float, u32>> fit;
         const xr_vector<shared_str>& models = g_data.st_models[species];
@@ -1357,11 +1584,11 @@ public:
             {
                 float d = std::abs(std::log(h / H));
                 if (K.crown_base > 0.f && K.h > 0.5f)
-                    d += 0.6f * std::abs(K.crown_base / K.h - base / H);
+                    d += law.crown_base * std::abs(K.crown_base / K.h - base / H);
                 if (K.span > 0.f && K.h > 0.5f && radius > 0.05f)
-                    d += 0.3f * std::abs(std::log(0.5f * K.span / K.h / (radius / H)));
+                    d += law.breadth * std::abs(std::log(0.5f * K.span / K.h / (radius / H)));
                 if ((g_data.st_stand[species] >> v & 1u) != u32(stand))
-                    d += kOtherGrowth;
+                    d += law.other_growth;
                 fit.emplace_back(d, v);
                 best = std::min(best, d);
             }
@@ -1369,17 +1596,17 @@ public:
             return false;
         xr_vector<u32> alike;
         for (const auto& [d, v] : fit)
-            if (d <= best + 0.22f)
+            if (d <= best + law.alike)
                 alike.push_back(v);
         variant = alike[u32(salt ^ (salt >> 29)) * 2654435761u % alike.size()];
         float H, base, radius;
         measures(species, models[variant], H, base, radius);
-        height = std::clamp(h, H * kFitScale[0], H * kFitScale[1]);
+        height = std::clamp(h, H * g_tree_choice->fit.x, H * g_tree_choice->fit.y);
         return true;
     }
 
     // The model a bush wears: of its species' models the one nearest the stock bush in height and in its breadth over its
-    // height (of two as near, the bush's own pick by its salt), its height within kFitScale of the model's.
+    // height (of two as near, the bush's own pick by its salt), its height within `fit` of the model's.
     bool pick_bush(u32 species, u64 salt, float h, float breadth, u32& variant, float& height)
     {
         const xr_vector<shared_str>& models = g_data.st_models[species];
@@ -1387,7 +1614,7 @@ public:
             float H, base, radius;
             if (!measures(species, models[v], H, base, radius))
                 return flt_max;
-            return std::abs(std::log(h / H)) + 0.3f * std::abs(std::log(std::max(breadth, 0.05f) / std::max(2.f * radius / H, 0.05f)));
+            return std::abs(std::log(h / H)) + g_tree_model->breadth * std::abs(std::log(std::max(breadth, 0.05f) / std::max(2.f * radius / H, 0.05f)));
         };
         float best = flt_max;
         for (u32 v = 0; v < models.size(); ++v)
@@ -1396,12 +1623,12 @@ public:
             return false;
         xr_vector<u32> alike;
         for (u32 v = 0; v < models.size(); ++v)
-            if (away(v) <= best + 0.22f)
+            if (away(v) <= best + g_tree_model->alike)
                 alike.push_back(v);
         variant = alike[u32(salt ^ (salt >> 29)) * 2654435761u % alike.size()];
         float H, base, radius;
         measures(species, models[variant], H, base, radius);
-        height = std::clamp(h, H * kFitScale[0], H * kFitScale[1]);
+        height = std::clamp(h, H * g_tree_choice->fit.x, H * g_tree_choice->fit.y);
         return true;
     }
 
@@ -1440,7 +1667,6 @@ public:
         Census& C = census();
         const size_t bushes = placements.size();
         u32 known = 0, stock = 0, lying = 0, tiny = 0;
-        const float sbc = ps_r__Tree_SBC * 1.3333f;
         for (u32 ci = 0; ci < C.candidates.size(); ++ci)
         {
             const Candidate& c = C.candidates[ci];
@@ -1482,10 +1708,9 @@ public:
             P.xf = xf;
             P.wind = first;
             P.top = std::max(first->wind_height(), 1.f);
-            // The static lighting the stock tree shader gives a vertex at mid height (hemi x H_MODELS), as the bushes'.
-            const FTreeVisualColors col = P.wind->colors();
-            P.hemi = std::clamp(sbc * (col.scale.w * 0.7f + col.bias.w) * 1.4f, 0.f, 1.f);
-            P.sun = std::clamp(sbc * (col.sun_scale * 0.7f + col.sun_bias), 0.f, 1.f);
+            const StockLight baked = stock_light(*first);
+            P.hemi = baked.hemi;
+            P.sun = baked.sun;
             // A dead tree stands bare and grey; the Red Forest's dead pines keep their rust-red needles all year. A sapling
             // (a YOUNG model, a sapling kind) is wholly young; a tree by its height between the policy's young heights.
             P.red = k.dead && k.red;
@@ -1499,9 +1724,11 @@ public:
             u32(C.candidates.size()), known, u32(placements.size() - bushes), stock, lying, tiny);
     }
 
-    // Which trees stand in a grove: the six sides of each looked at for trees of its storey (kStandSides).
+    // Which trees stand in a grove: the six sides of each looked at for trees of its storey.
     void find_stands()
     {
+        const TreeStand& law = *g_tree_stand;
+        const float one_root = law.one_root * law.one_root;
         xr_vector<u32> row;
         for (u32 i = 0; i < placements.size(); ++i)
             if (!placements[i].bush)
@@ -1511,25 +1738,25 @@ public:
         for (size_t at = 0; at < row.size(); ++at)
         {
             Placement& P = placements[row[at]];
-            const float reach = std::clamp(kStandReach * P.top, kStandNear[0], kStandNear[1]);
+            const float reach = std::clamp(law.reach * P.top, law.reach_between.x, law.reach_between.y);
             u32 sides = 0;
             const auto look = [&](const Placement& N) {
                 const float x = N.xf.c.x - P.xf.c.x, z = N.xf.c.z - P.xf.c.z, far2 = x * x + z * z;
                 // (Two trunks of one root are no neighbours.)
-                if (N.top >= kStandPeer * P.top && far2 <= reach * reach && far2 > 0.09f)
+                if (N.top >= law.height * P.top && far2 <= reach * reach && far2 > one_root)
                     sides |= 1u << std::min(u32((std::atan2(x, z) + PI) / (PI / 3.f)), 5u);
             };
             for (size_t i = at; i-- > 0 && P.xf.c.x - placements[row[i]].xf.c.x <= reach;)
                 look(placements[row[i]]);
             for (size_t i = at + 1; i < row.size() && placements[row[i]].xf.c.x - P.xf.c.x <= reach; ++i)
                 look(placements[row[i]]);
-            P.stand = std::popcount(sides) >= int(kStandSides);
+            P.stand = std::popcount(sides) >= law.sides;
             grown += P.stand;
         }
         Msg("* [trees] %u of %u trees stand in groves", grown, u32(row.size()));
     }
 
-    // A species' heights in the world (m): its shortest model's within kFitScale to its tallest's and a sixth more (a box
+    // A species' heights in the world (m): its shortest model's within `fit` to its tallest's and a little more (a box
     // elder or an apple does not grow to thirty metres).
     std::pair<float, float> species_heights(u32 species)
     {
@@ -1537,17 +1764,17 @@ public:
         for (const shared_str& name : g_data.st_models[species])
             if (float H, base, radius; measures(species, name, H, base, radius))
             {
-                lo = std::min(lo, H * kFitScale[0]);
-                hi = std::max(hi, H * 1.15f);
+                lo = std::min(lo, H * g_tree_choice->fit.x);
+                hi = std::max(hi, H * g_tree_choice->tallest);
             }
         return {lo, hi};
     }
-    // Whether a species may stand for a stock tree of a height (m): one its models reach, a tenth under allowed, or up to
+    // Whether a species may stand for a stock tree of a height (m): one its models reach, a little under allowed, or up to
     // twice its own - an apple stands where the orchard's stock trees are fifteen metres tall, and stays an apple's height.
     bool reaches(u32 species, float h)
     {
         const auto [lo, hi] = species_heights(species);
-        return hi > 0.f && h >= lo * 0.9f && h <= hi * 2.f;
+        return hi > 0.f && h >= lo * g_tree_choice->reach.x && h <= hi * g_tree_choice->reach.y;
     }
     // The community the level's habitat trees take ([tree_levels]; -1 none).
     s32 level_community()
@@ -1570,6 +1797,7 @@ public:
     // of their kind: near two in five take the draw of their spot, some thirty metres across.
     void pick_species()
     {
+        const TreeChoice& law = *g_tree_choice;
         const s32 pinned = pinned_species();
         if (species_pin[0] && pinned < 0)
             Msg("! [trees] species pin: no species '%s'", species_pin);
@@ -1587,7 +1815,7 @@ public:
             const u32 h = pos_hash(P.xf.c);
             const Community* grown = level >= 0 ? &g_data.communities[level] : nullptr;
             const bool own = grown && k.species >= 0 && !k.dead && !k.red &&
-                (hash01(h ^ 0x2545f491u) > 0.66f || std::find(grown->species, grown->species + grown->count, u8(k.species)) == grown->species + grown->count);
+                (hash01(h ^ 0x2545f491u) > law.keeps_species || std::find(grown->species, grown->species + grown->count, u8(k.species)) == grown->species + grown->count);
             P.species = -1;
             if (k.species >= 0 && !(k.habitat && grown) && !own)
                 P.species = k.species;
@@ -1599,14 +1827,14 @@ public:
                 const Community& C = g_data.communities[comm];
                 const s32 ground = da_grass_community_at(P.xf.c.x, P.xf.c.z);
                 const bool wet = ground >= 0 && ground < 32 && (g_data.wet_ground >> ground & 1u);
-                const u32 spot = hash32(u32(iFloor(P.xf.c.x / 31.f)) * 73856093u ^ u32(iFloor(P.xf.c.z / 31.f)) * 19349663u);
-                float x = hash01(hash01(h ^ 0x6c078965u) < 0.4f ? spot : h);
+                const u32 spot = hash32(u32(iFloor(P.xf.c.x / law.group)) * 73856093u ^ u32(iFloor(P.xf.c.z / law.group)) * 19349663u);
+                float x = hash01(hash01(h ^ 0x6c078965u) < law.grouped ? spot : h);
                 for (u32 pass = 0; pass < 2 && P.species < 0; ++pass)
                 {
                     float w[16]{}, total = 0.f;
                     for (u32 i = 0; i < C.count; ++i)
                         if (const u32 sp = C.species[i]; pass || reaches(sp, P.top))
-                            total += w[i] = C.share[i] * (k.conifer && !conifer_species(g_data.species[sp]) ? 0.25f : 1.f) *
+                            total += w[i] = C.share[i] * (k.conifer && !conifer_species(g_data.species[sp]) ? law.conifer_other : 1.f) *
                                 (wet && g_data.wet_species[sp] ? g_data.wet_pull : 1.f);
                     float at = x * total;
                     for (u32 i = 0; i < C.count; ++i)
@@ -1630,6 +1858,8 @@ public:
         if (!growing)
             return;
         meshes.clear();
+        const TreeChoice& law = *g_tree_choice;
+        const auto between = [](const Fvector2& pair, float at) { return pair.x + (pair.y - pair.x) * at; };
         std::map<std::pair<u32, u32>, u32> tmpl_of;
         struct Job
         {
@@ -1647,13 +1877,13 @@ public:
             if (P.bush)
             {
                 const float* range = g_data.species[species].height;
-                if (!pick_bush(species, h, std::clamp(P.top, range[0] * 0.75f, range[1] * 1.25f), P.width / std::max(P.top, 0.1f), variant, height))
+                if (!pick_bush(species, h, std::clamp(P.top, range[0] * g_bushes->grows.x, range[1] * g_bushes->grows.y), P.width / std::max(P.top, 0.1f), variant, height))
                     continue;
             }
             else
             {
                 // The tree's height: the stock tree's, its own share over and under it, within its species'.
-                const float tall = std::min(P.top * (kOwnHeight[0] + (kOwnHeight[1] - kOwnHeight[0]) * hash01(h ^ 0x3c6ef372u)), species_heights(species).second);
+                const float tall = std::min(P.top * between(law.own_height, hash01(h ^ 0x3c6ef372u)), species_heights(species).second);
                 if (!pick_model(*P.k, h, species, tall, P.stand, variant, height))
                     continue;
             }
@@ -1665,8 +1895,8 @@ public:
             // Its place: on the stock tree's root and along its trunk, turned about it any way, one in two mirrored, its
             // crown a little wider or narrower than its height asks: no two trees of a model look alike.
             const float turn = 2.f * PI * hash01(h ^ 0x1f83d9abu), up = height / st->height;
-            const float across = up * (P.bush ? std::clamp(P.width * height / (std::max(P.top, 0.1f) * std::max(2.f * st->crown_r * up, 0.1f)), kBushWidth[0], kBushWidth[1])
-                                              : kOwnWidth[0] + (kOwnWidth[1] - kOwnWidth[0]) * hash01(h ^ 0x5be0cd19u));
+            const float across = up * (P.bush ? std::clamp(P.width * height / (std::max(P.top, 0.1f) * std::max(2.f * st->crown_r * up, 0.1f)), g_bushes->width.x, g_bushes->width.y)
+                                              : between(law.own_width, hash01(h ^ 0x5be0cd19u)));
             Fvector j = P.xf.j, i, k;
             j.normalize_safe();
             i.crossproduct(j, Fvector{std::sin(turn), 0.f, std::cos(turn)});
@@ -1730,8 +1960,8 @@ public:
             std::copy(std::begin(M.axes), std::end(M.axes), templates[i].axes);
         }
         // The instances: the stock placement's transform, lowered where the ground falls away under the plant's base (a
-        // tree by kSunkMax at the most, a bush by a third of its height, its root on the ground already).
-        constexpr float kSunkMax = 1.5f;
+        // bush's root stands on the ground already).
+        const TreeGround& land = *g_tree_ground;
         instances.clear();
         max_height[0] = max_height[1] = 0.f;
         for (u32 pi = 0; pi < placements.size(); ++pi)
@@ -1741,7 +1971,7 @@ public:
                 continue;
             const Template& T = templates[P.tmpl];
             const u32 hp = pos_hash(P.xf.c);
-            const float above = P.bush ? 0.6f : 3.f, under = P.bush ? 0.03f : 0.08f;
+            const float above = land.search[P.bush ? 1 : 0], under = land.under[P.bush ? 1 : 0];
             P.sunk = 0.f;
             for (const Fvector& f : hulls[P.tmpl].foot)
             {
@@ -1750,7 +1980,7 @@ public:
                 if (const float y = ground_at(w.x, w.z, P.xf.c.y + above, 2.f * above, flt_max, true); y < flt_max)
                     P.sunk = std::max(P.sunk, w.y - y + under);
             }
-            P.sunk = std::min(P.sunk, P.bush ? P.top / 3.f : kSunkMax);
+            P.sunk = std::min(P.sunk, P.bush ? P.top / land.bush_deepest : land.deepest);
             P.xf.c.y -= P.sunk;
             Instance I;
             I.tmpl = P.tmpl;
@@ -1770,26 +2000,26 @@ public:
             I.red = P.red;
             // A young tree's spring lead: its youth's share of the policy's days, each tree its own share of it.
             I.youth = P.youth;
-            I.lead = u8(std::lround(255.f * P.youth * (0.6f + 0.4f * hash01(hp ^ 0x68e31da4u))));
+            I.lead = u8(std::lround(255.f * P.youth * (law.young_spring.x + law.young_spring.y * hash01(hp ^ 0x68e31da4u))));
             I.wind = P.wind;
             I.tree_h = P.top;
             I.climb_top = T.climb_top > 0.f ? T.climb_top * m.j.y : 0.f;
-            // The ground round the trunk: the median of the level's static ground at four points a hand past its widest
-            // ring, within three metres of its root, past the trees' own collision (a low limb's over the ground).
+            // The ground round the trunk: the median of the level's static ground at four points past its widest
+            // ring, not far over or under its root, past the trees' own collision (a low limb's over the ground).
             if (!I.bush)
             {
-                const float rr = T.trunk_r * sc + 0.3f;
+                const float rr = T.trunk_r * sc + land.around;
                 float hit[4];
                 u32 hits = 0;
                 for (u32 k = 0; k < 4; ++k)
                 {
                     const float a = 1.5707963f * float(k) + 0.785398f;
-                    if (const float y = ground_at(m.c.x + rr * std::cos(a), m.c.z + rr * std::sin(a), m.c.y + 3.f, 6.f, flt_max, true); y < flt_max)
+                    if (const float y = ground_at(m.c.x + rr * std::cos(a), m.c.z + rr * std::sin(a), m.c.y + land.around_search, 2.f * land.around_search, flt_max, true); y < flt_max)
                         hit[hits++] = y;
                 }
                 std::sort(hit, hit + hits);
                 const float mid = hits ? 0.5f * (hit[(hits - 1) / 2] + hit[hits / 2]) : m.c.y;
-                I.ground = std::clamp(mid - m.c.y, -2.f, 3.f);
+                I.ground = std::clamp(mid - m.c.y, land.around_between.x, land.around_between.y);
             }
             // The world box of the template's box.
             I.box.invalidate();
@@ -1825,9 +2055,26 @@ public:
                                   oct(n), oct(vec::normalize(b)), bark, w8});
     }
     // A foliage vertex (32 bytes, r3\da_tree_mesh_vs.h tree_mesh_leaf_load): the position, the occlusion and the flags (1
-    // the file's binormal mirrored, 2 a triangle's first vertex: build_meshes), the normal, the texture's +u (octahedral),
-    // the texture's coordinates and the leaf (its record).
+    // the file's binormal mirrored, 2 a triangle's first vertex, 4 of a flat leaf on the whole square of its texture, whose
+    // corners its layer's card moves: build_meshes), the normal, the texture's +u (octahedral), the texture's coordinates and
+    // the leaf (its record).
     static constexpr u32 kLeafVertexWords = 8, kLeafFlagsWord = 3, kLeafRecordWord = 7;
+    static constexpr u32 kLeafLead = 2u << 24, kLeafCard = 4u << 24;
+    // The corner of the texture's square a vertex stands on, round it from the first; 4 none.
+    static u32 square_corner(const da_st9::Vertex& v)
+    {
+        const bool right = v.u > 0.5f, up = v.v > 0.5f;
+        if (!fsimilar(v.u, right ? 1.f : 0.f, EPS_L) || !fsimilar(v.v, up ? 1.f : 0.f, EPS_L))
+            return 4;
+        return up ? (right ? 2 : 3) : (right ? 1 : 0);
+    }
+    static bool card_leaf(const da_st9::Lod& L, const da_st9::Leaf& leaf)
+    {
+        u32 corners = 0;
+        for (u32 k = leaf.first; k < leaf.first + leaf.count; ++k)
+            corners |= 1u << square_corner(L.leaf_v[k]);
+        return leaf.count == 4 && corners == 15u;
+    }
     static void pack_leaf_vertex(xr_vector<u32>& out, const da_st9::Vertex& v, u32 leaf)
     {
         out.insert(out.end(), {std::bit_cast<u32>(v.pos.x), std::bit_cast<u32>(v.pos.y), std::bit_cast<u32>(v.pos.z),
@@ -1882,15 +2129,17 @@ public:
                 for (u32 l = level[order[a]]; l < Template::kAxisLevels; ++l)
                     ++upto[l];
             }
-            static constexpr float kLevelFreq[4] = {0.9f, 1.5f, 2.3f, 3.1f};
+            const BushBend& law = *g_bush_bend;
             for (u32 a = 0; a < n; ++a)
             {
                 const u32 k = order[a], up = parent(k), l = level[k];
                 const u32 p = up != ~0u ? of.find(M.bones[up].id)->second : 0xFFFFu;
                 const Axis& A = axis[a];
-                const float r = std::max(M.bones[k].radius, 0.0015f);
-                const float flex = std::clamp(0.35f * A.len / (A.len + 0.5f) * std::pow(0.004f / r, 0.8f), 0.03f, 0.6f);
-                const float freq = kLevelFreq[std::min(l, 3u)] * std::clamp(1.f / std::sqrt(std::max(A.len, 0.05f) / 0.6f), 0.7f, 1.5f);
+                const float r = std::max(M.bones[k].radius, law.thinnest);
+                const float flex = std::clamp(law.flex * A.len / (A.len + law.flex_length) * std::pow(law.flex_radius / r, law.flex_power),
+                    law.flex_between.x, law.flex_between.y);
+                const float freq = law.pace[std::min(l, 3u)] *
+                    std::clamp(1.f / std::sqrt(std::max(A.len, 0.05f) / law.pace_length), law.pace_between.x, law.pace_between.y);
                 rec.insert(rec.end(), {std::bit_cast<u32>(A.base.x), std::bit_cast<u32>(A.base.y), std::bit_cast<u32>(A.base.z),
                                           p | (p != 0xFFFFu ? share(p, A.base) << 16 : 0u), oct(A.dir), h2(A.len, flex),
                                           f16(freq) | (hash32(a * 2654435761u) & 0xFFFF0000u), l});
@@ -1933,8 +2182,6 @@ public:
     {
         float u0{}, turns{1.f}, girth{}; // its first u, the units of u in a turn, the way round it (model metres)
     };
-    // The share of a part's skin that is slimmer than where its bark has its true size: the bole, not the tapering top.
-    static constexpr double kBarkGirthAt = 0.75;
     // Each wood vertex's part. A coarser level's takes its girth from the finest level's part of the same bone (`girths`),
     // so the count of tiles round it is the same at every level.
     static void bark_parts(const da_st9::Lod& L, bool finest, xr_map<u32, float>& girths, xr_vector<BarkPart>& parts, xr_vector<u32>& part_of)
@@ -2007,7 +2254,7 @@ public:
             for (; e < skin.size() && skin[e].part == skin[i].part; ++e)
                 total += skin[e].area;
             size_t at = i;
-            while (at + 1 < e && (run += skin[at].area) < kBarkGirthAt * total)
+            while (at + 1 < e && (run += skin[at].area) < double(g_tree_wood->bark_girth) * total)
                 ++at;
             parts[skin[i].part].girth = skin[at].unit * parts[skin[i].part].turns;
             i = e;
@@ -2039,6 +2286,7 @@ public:
         const u64 t_build = CPU::QPC();
         out.species = species;
         const Species& A = g_data.species[species];
+        const TreeFoliage& law = *g_tree_foliage;
         const float hw = std::clamp(A.autumn_order[0], 0.f, 0.9f), sw = std::clamp(A.autumn_order[1], -0.9f, 0.9f);
         const float own = std::max(1.f - hw - std::abs(sw), 0.1f);
         const float crown_h = std::max(M.hi.y - M.crown_base, 0.5f);
@@ -2090,7 +2338,7 @@ public:
                 pack_vertex(out.verts, L.wood_v[v], bark_word(L.wood_v[v], parts[part_of[v]]), motion(L.wood_v[v], L.wood_v[v].pos));
         }
         // The foliage: the finest level's leaves, one run for every level, ordered by their rank - FNV-1a of
-        // the anchor's bytes as a share of 2^32 times 1.5 less the leaf's exposure (its occlusion's mean), the
+        // the anchor's bytes as a share of 2^32 times `open_last` less the leaf's exposure (its occlusion's mean), the
         // hash breaking ties - so a level's leaves are a prefix of it (leaf_idx: the indices of the first k).
         struct Rank
         {
@@ -2101,7 +2349,7 @@ public:
         for (u32 f = 0; f < n; ++f)
         {
             const da_st9::Leaf& lf = F.leaves[f];
-            order[f] = {double(lf.fnv) / 4294967296.0 * (1.5 - double(lf.ao)), lf.fnv, f};
+            order[f] = {double(lf.fnv) / 4294967296.0 * (double(law.open_last) - double(lf.ao)), lf.fnv, f};
         }
         std::sort(order.begin(), order.end(), [](const Rank& a, const Rank& b) { return a.rank != b.rank ? a.rank < b.rank : a.h < b.h; });
         // Each leaf's triangles (a triangle is its first vertex's leaf's).
@@ -2133,18 +2381,21 @@ public:
             tips += std::pow(std::clamp(lf.ao, 0.f, 1.f), 3.f);
         u32 written = 0;
         double leaf_len = 0., card_quad = 0., card_tri = 0.;
+        bool whole_cards = n != 0;
         xr_vector<da_st9::Vertex> tri_v;
         tri_v.reserve(size_t(n) * 3);
+        xr_vector<u32> tri_card;
+        tri_card.reserve(size_t(n) * 3);
         const auto sub = [](const da_st9::V3& a, const da_st9::V3& b) { return vec::v3(a.x - b.x, a.y - b.y, a.z - b.z); };
         for (u32 j = 0; j < n; ++j)
         {
             const u32 f = order[j].leaf;
             const da_st9::Leaf& lf = F.leaves[f];
             float len = 0.f, v_lo = 1e9f, v_hi = -1e9f;
+            const u32 card = card_leaf(F, lf) ? kLeafCard : 0u;
+            whole_cards &= card != 0;
             for (u32 k = lf.first; k < lf.first + lf.count; ++k)
             {
-                remap[k] = written++;
-                pack_leaf_vertex(out.lverts, F.leaf_v[k], j);
                 len = std::max(len, vec::length(sub(F.leaf_v[k].pos, lf.anchor)));
                 v_lo = std::min(v_lo, F.leaf_v[k].v);
                 v_hi = std::max(v_hi, F.leaf_v[k].v);
@@ -2176,6 +2427,17 @@ public:
                     lead = lf.first + k;
                     lead_n = uses[k];
                 }
+            // (A card's round its square from the lead: its triangles are the corners 0 1 2 and 0 2 3, leaf_squares.)
+            xr_vector<u32>& ring = uses;
+            ring.resize(lf.count);
+            for (u32 k = 0; k < lf.count; ++k)
+                ring[card ? (square_corner(F.leaf_v[lf.first + k]) + 4 - square_corner(F.leaf_v[lead])) % 4 : k] = lf.first + k;
+            for (const u32 k : ring)
+            {
+                remap[k] = written++;
+                pack_leaf_vertex(out.lverts, F.leaf_v[k], j);
+                out.lverts[out.lverts.size() - kLeafVertexWords + kLeafFlagsWord] |= card;
+            }
             for (u32 t = tri_at[f]; t < tri_at[f + 1]; ++t)
             {
                 u32 c0 = 0;
@@ -2183,7 +2445,7 @@ public:
                     if (F.leaf_i[tris[t] + c] == lead)
                         c0 = c;
                 const u32 first = remap[F.leaf_i[tris[t] + c0]];
-                out.lverts[(size_t(foliage.vbase[1]) + first) * kLeafVertexWords + kLeafFlagsWord] |= 2u << 24;
+                out.lverts[(size_t(foliage.vbase[1]) + first) * kLeafVertexWords + kLeafFlagsWord] |= kLeafLead;
                 for (u32 c = 0; c < 3; ++c)
                     out.indices.push_back(remap[F.leaf_i[tris[t] + (c0 + c) % 3]]);
             }
@@ -2230,6 +2492,7 @@ public:
                         v.v = kCorner[c][1];
                     }
                     tri_v.push_back(v);
+                    tri_card.push_back(flat ? card : 0u);
                 }
             }
             // Its middle: halfway from its base (the texture's v = 1 side) to its tip (v = 0); its length
@@ -2271,7 +2534,7 @@ public:
             const float shade = sw >= 0.f ? sw * lit : -sw * (1.f - lit);
             const u32 id = hash32(lf.fnv ^ 0x9e3779b9u);
             const u32 moves = lf.count ? motion(F.leaf_v[lf.first], lf.anchor) : 0u;
-            const float rank = std::clamp(0.9f * hash01(id) + 0.1f * upper, 0.f, 1.f);
+            const float rank = std::clamp(law.spring[0] * hash01(id) + law.spring[1] * upper, 0.f, 1.f);
             const float fall = std::clamp(own * hash01(id ^ 0x68e31da4u) + hw * (1.f - upper) + shade, 0.f, 1.f);
             out.leaves.insert(out.leaves.end(), {std::bit_cast<u32>(lf.anchor.x), std::bit_cast<u32>(lf.anchor.y),
                                                     std::bit_cast<u32>(lf.anchor.z), moves,
@@ -2281,13 +2544,13 @@ public:
             // by the species' droop; those at the shoots' tips more where the crown is lit.
             for (u32 k = 0; k < 2; ++k)
             {
-                const float most = n ? float(kStMostSites) / float(n) : 0.f;
+                const float most = n ? float(law.flowers) / float(n) : 0.f;
                 const float size = k ? A.catkin_len : std::max(A.bloom_size, A.fruit_size), droop = k ? A.catkin_droop : A.bloom_droop;
                 const float m2 = k ? A.catkin_m2 : A.bloom_m2;
                 float share = m2 > 0.f ? m2 * crown_m2 / float(std::max(n, 1u)) : k ? A.catkin_share : A.bloom_share;
                 if (!k && A.bloom_tip)
-                    share *= m2 > 0.f ? lit * lit * lit * float(double(n) / std::max(tips, 1e-3)) : 0.4f + 1.2f * lit;
-                share = std::min(share, m2 > 0.f ? 4.f * most : most);
+                    share *= m2 > 0.f ? lit * lit * lit * float(double(n) / std::max(tips, 1e-3)) : law.flowers_at_tips[0] + law.flowers_at_tips[1] * lit;
+                share = std::min(share, m2 > 0.f ? law.flowers_most * most : most);
                 if (!k && A.bloom_from > 0.f)
                     share = upper > A.bloom_from ? share : 0.f;
                 const u32 hs = hash32(id ^ (k ? 0xb5297a4du : 0x1b56c4e9u));
@@ -2299,7 +2562,7 @@ public:
                 const float rank = hash01(hash32(hs ^ 0x68e31da4u));
                 sites[k].push_back({rank, {std::bit_cast<u32>(lf.anchor.x), std::bit_cast<u32>(lf.anchor.y), std::bit_cast<u32>(lf.anchor.z),
                                               moves, oct(d),
-                                              h2(size * (0.8f + 0.4f * hash01(hash32(hs ^ 0x2c1b3c6du))), 0.f),
+                                              h2(size * (law.flower_size[0] + law.flower_size[1] * hash01(hash32(hs ^ 0x2c1b3c6du))), 0.f),
                                               u32(rank * 65535.f) | (u8f(lit) << 16) | (k << 24), hash32(hs ^ 0x9e3779b9u)}});
             }
         }
@@ -2319,12 +2582,12 @@ public:
         for (u32 k = 0; k < n * 3; ++k)
         {
             pack_leaf_vertex(out.lverts, tri_v[k], k / 3);
-            if (k % 3 == 0)
-                out.lverts[out.lverts.size() - kLeafVertexWords + kLeafFlagsWord] |= 2u << 24;
+            out.lverts[out.lverts.size() - kLeafVertexWords + kLeafFlagsWord] |= tri_card[k] | (k % 3 ? 0u : kLeafLead);
             out.indices.push_back(written + k);
         }
         out.leaf_n = n;
         out.leaf_len = n ? float(leaf_len / double(n)) : 0.f;
+        out.cards = whole_cards ? 1 : 0;
         // (Its leaves' cards' mean area in the texture's square, as its inverse: the leaf texture's coverage
         // of the square times it is a card's.)
         out.card_quad = card_quad > 1e-6 ? float(double(n) / card_quad) : 1.f;
@@ -2342,7 +2605,7 @@ public:
     // way to the GPU.
     bool build_meshes()
     {
-        const float share = kPresets[preset].st_leaves;
+        const float share = g_tree_detail->leaves[preset];
         held_leaves = share;
         xr_vector<Packed*> packed(meshes.size());
         xr_vector<u32> blooms, axes;
@@ -2377,6 +2640,7 @@ public:
             M.leaf_len = p.leaf_len;
             M.card_quad = p.card_quad;
             M.card_tri = p.card_tri;
+            M.cards = p.cards != 0;
             M.leaf_idx = std::move(p.leaf_idx);
             M.quad_first = p.quad_first + i0;
             M.tri_first = p.tri_first + i0;
@@ -2390,7 +2654,7 @@ public:
             max_sites = std::max(max_sites, M.bloom_n + M.catkin_n);
             const StModel& D = S;
             M.height = D.height;
-            M.leaf_levels(share, kStPx[preset] / std::max(ps_r__trees_lod_scale, 0.05f));
+            M.leaf_levels(share, g_tree_detail->finest_px[preset] / std::max(ps_r__trees_lod_scale, 0.05f));
             M.crown = Fvector{0.5f * (D.lo.x + D.hi.x), D.crown_base + 0.5f * (D.hi.y - D.crown_base), 0.5f * (D.lo.z + D.hi.z)};
             M.bound_c = Fvector{0.5f * (D.lo.x + D.hi.x), 0.5f * (D.lo.y + D.hi.y), 0.5f * (D.lo.z + D.hi.z)};
             M.bound_r = 0.5f * Fvector{D.hi.x - D.lo.x, D.hi.y - D.lo.y, D.hi.z - D.lo.z}.magnitude();
@@ -2448,7 +2712,9 @@ public:
                 "trees st9 flowers") ||
             !make_buffer(axes_b, u32(std::max<size_t>(axes.size(), 8) * 4), axes.empty() ? nullptr : axes.data(), false, true, 0, "bushes axes"))
             return false;
+        max_sites = std::max(max_sites, kPickDraw);
         bloom_first = u32(indices);
+        leaf_squares = bloom_first + max_sites * 6;
         max_v = std::max(max_v, max_sites * 4);
         // The indexed draws' streams: the indices (32-bit, from a run's first vertex) and a placeholder vertex stream as
         // long as the longest run (the vertex shaders read the vertex buffer by the vertex's index).
@@ -2456,7 +2722,7 @@ public:
         mesh_vb.Create(max_v * sizeof(float));
         memset(mesh_vb.Map(), 0, max_v * sizeof(float));
         mesh_vb.Unmap(true);
-        mesh_ib.Create((indices + size_t(max_sites) * 6) * sizeof(u32));
+        mesh_ib.Create((indices + (size_t(max_sites) + kPickDraw) * 6) * sizeof(u32));
         u32* index = static_cast<u32*>(static_cast<void*>(mesh_ib.Map()));
         for (u32 m = 0; m < meshes.size(); ++m)
         {
@@ -2467,6 +2733,9 @@ public:
         for (u32 site = 0; site < max_sites; ++site)
             for (const u32 c : {0u, 1u, 2u, 2u, 1u, 3u})
                 *index++ = site * 4 + c;
+        for (u32 leaf = 0; leaf < kPickDraw; ++leaf)
+            for (const u32 c : {0u, 1u, 2u, 0u, 2u, 3u})
+                *index++ = leaf * 4 + c;
         mesh_ib.Unmap(true);
         mesh_geom.create(decl, mesh_vb, mesh_ib);
         Msg("* [trees] st9: %u meshes, %u KB of vertices (%u KB of them the foliage's), %u KB of leaf records, %u KB of indices, %u KB of the "
@@ -2672,7 +2941,10 @@ public:
             dir.div(std::max(dist, EPS_S));
             float alpha = item.alpha;
             if (L.far_plane > 1.f)
-                alpha *= std::clamp((L.far_plane * 0.97f - dist) / (L.far_plane * 0.12f), 0.f, 1.f);
+            {
+                alpha *= std::clamp(
+                    (L.far_plane * g_far_cards->gone_at - dist) / (L.far_plane * g_far_cards->dissolves_over), 0.f, 1.f);
+            }
             // The eight views as the plant stands: the two nearest the way it is looked at.
             const Fvector* N = bb_normals(I.placement);
             u32 best = 0, next = 1;
@@ -2711,8 +2983,8 @@ public:
             BbCard card;
             card.across.sub(corner[1], corner[0]);
             card.down.sub(corner[3], corner[0]);
-            card.corner.mad(corner[0], dir, -0.5f * I.bound.R);
-            card.hemi = P.bb_hemi * 3.1f; // (lod.vs's L_SCALE)
+            card.corner.mad(corner[0], dir, -g_far_cards->nearer * I.bound.R);
+            card.hemi = P.bb_hemi * kLodScale;
             card.cells = (I.tmpl * 8 + next) | ((I.tmpl * 8 + best) << 16);
             card.alpha_factor = share(alpha) | (share(factor) << 16);
             bb_cards.push_back(card);
@@ -2879,14 +3151,16 @@ public:
         const u32 n_tris = u32(model->get_tris_count());
         // The tree materials by their names (ground_at's rule); the wood a tree without a stock trunk is given: a
         // trunk's, else any solid tree material.
+        const TreeWood& law = *g_tree_wood;
+        const pcstr of_tree = law.material.c_str(), of_trunk = law.trunk_material.c_str();
         xr_vector<u8> tree_mtl;
         u16 wood = u16(-1);
         for (auto I = GMLib.FirstMaterial(); I != GMLib.LastMaterial(); ++I)
         {
             const pcstr name = (*I)->m_Name.c_str();
-            const bool tree = name && strstr(name, "tree");
+            const bool tree = name && strstr(name, of_tree);
             const bool solid = tree && !(*I)->Flags.test(SGameMtl::flPassable);
-            if (solid && (wood == u16(-1) || (strstr(name, "trunk") && !strstr(GMLib.GetMaterialByIdx(wood)->m_Name.c_str(), "trunk"))))
+            if (solid && (wood == u16(-1) || (strstr(name, of_trunk) && !strstr(GMLib.GetMaterialByIdx(wood)->m_Name.c_str(), of_trunk))))
                 wood = u16(tree_mtl.size());
             tree_mtl.push_back(tree ? 1 : 0);
         }
@@ -2915,7 +3189,7 @@ public:
                 owners[placements[pi].candidate].inst = inst_of[pi];
                 owners[placements[pi].candidate].k = placements[pi].k;
             }
-        constexpr float kCell = 8.f, kMargin = 0.5f;
+        constexpr float kCell = 8.f;
         const auto cell_key = [](int x, int z) { return (u64(u32(x)) << 32) | u64(u32(z)); };
         xr_flat_hash_map<u64, xr_vector<u32>> grid;
         for (u32 ci = 0; ci < C.candidates.size(); ++ci)
@@ -2930,7 +3204,7 @@ public:
             o.box.invalidate();
             for (const u32 p : c.parts)
                 o.box.merge(C.parts[p].box);
-            o.box.grow(kMargin / o.scale);
+            o.box.grow(law.stock_margin / o.scale);
             Fbox wb;
             wb.xform(o.box, xf);
             for (int x = iFloor(wb.vMin.x / kCell); x <= iFloor(wb.vMax.x / kCell); ++x)
@@ -2984,7 +3258,7 @@ public:
                     {
                         const float d = past_trunk(o, m);
                         // (On a replaced tree's trunk it is that tree's, whatever else stands there.)
-                        if (d < 0.1f && (!on_trunk || d < best))
+                        if (d < law.stock_trunk && (!on_trunk || d < best))
                         {
                             on_trunk = true;
                             best = d;
@@ -3034,7 +3308,7 @@ public:
             if (!L.known && solid_mtl(T.face.material))
                 L = {u16(T.face.material), u16(T.face.sector), true};
         }
-        // The models' wood: rings around each chain (8 sides a chain from 15 cm, else 6), every face turned outward, the
+        // The models' wood: rings around each chain, every face turned outward, the
         // chain's thin end closed.
         xr_vector<Fvector> add_verts;
         xr_vector<CDB::TRI> add_tris;
@@ -3052,12 +3326,12 @@ public:
             {
                 // (A stock tree that stood without collision takes it only for a trunk a player cannot walk through:
                 // a sapling grove stays open.)
-                if (wood == u16(-1) || H.rings[0].w * scale < 0.08f)
+                if (wood == u16(-1) || H.rings[0].w * scale < law.solid)
                     continue;
                 // (The sector of the ground under the trunk.)
                 Fvector base;
-                P.xf.transform_tiny(base, Fvector{H.rings[0].x, H.rings[0].y + 1.5f, H.rings[0].z});
-                ray.ray_query(CDB::OPT_ONLYNEAREST, model, base, Fvector{0.f, -1.f, 0.f}, 20.f);
+                P.xf.transform_tiny(base, Fvector{H.rings[0].x, H.rings[0].y + law.ground_from, H.rings[0].z});
+                ray.ray_query(CDB::OPT_ONLYNEAREST, model, base, Fvector{0.f, -1.f, 0.f}, law.ground_reach);
                 L = {wood, ray.r_count() ? u16(tris[ray.r_begin()->id].face.sector) : u16(0), true};
             }
             const SGameMtl* M = GMLib.GetMaterialByIdx(L.material);
@@ -3089,7 +3363,7 @@ public:
                     P.xf.transform_tiny(c[j - r0], Fvector{H.rings[j].x, H.rings[j].y, H.rings[j].z});
                     rad[j - r0] = H.rings[j].w * scale;
                 }
-                const u32 n = u32(c.size()), sides = rad[0] >= 0.15f ? 8 : 6;
+                const u32 n = u32(c.size()), sides = law.sides[rad[0] >= law.round_from ? 0 : 1];
                 Fvector u{};
                 const u32 first = u32(add_verts.size());
                 for (u32 j = 0; j < n; ++j)
@@ -3198,7 +3472,7 @@ public:
     }
 
     // Another preset: the card holds another share of the leaves.
-    bool outdated() const override { return !meshes.empty() && held_leaves != kPresets[preset].st_leaves; }
+    bool outdated() const override { return !meshes.empty() && held_leaves != g_tree_detail->leaves[preset]; }
     void refit() override
     {
         xr_vector<ModelFile> files;
@@ -3217,7 +3491,7 @@ public:
             file.model->ok = false;
         }
         read_files(files);
-        held_leaves = kPresets[preset].st_leaves;
+        held_leaves = g_tree_detail->leaves[preset];
         if (!std::all_of(files.begin(), files.end(), [](const ModelFile& file) { return file.model->ok; }))
         {
             Msg("! [trees] the models could not be read again: the leaves of the preset before stay");
@@ -3246,8 +3520,6 @@ public:
         bb_cards.clear();
         bb_frame.clear();
         bb_frames.clear();
-        for (xr_vector<u8>& h : depth_held)
-            h.clear();
         lamp_held.clear();
         lamp_hold = nullptr;
         bb_ready = false;
@@ -3256,6 +3528,8 @@ public:
         mesh_item_b.release();
         mesh_light_b.release();
         mesh_cut_table_b.release();
+        for (GpuBuffer* b : {&mesh_pick_jobs_b, &mesh_pick_b, &mesh_pick_tally_b})
+            b->release();
         for (u32 s = 0; s < kCutSlots; ++s)
         {
             mesh_cut_items_b[s].release();
@@ -3340,8 +3614,8 @@ public:
                (u32(std::lround(std::clamp(fade, 0.f, 1.f) * 4095.f)) << 20);
     }
 
-    // A tree's level by its height on the render (render pixels): the finest from the preset's kStPx (over
-    // r__trees_lod_scale) on, each next from kStStep of the one before, the last on; over the last quarter of a level's
+    // A tree's level by its height on the render (render pixels): the finest from the preset's `finest_px` (over
+    // r__trees_lod_scale) on, each next from `next_level` of the one before, the last on; over the last of a level's
     // distances its wood morphs into the next one (morph 0 .. 1). z: its foliage's place (kStZTop).
     // r__trees_st_lod (QA) holds every tree on one level, as the level begins.
     u32 mesh_level(const Instance& I, float d, float& morph, float& z) const
@@ -3355,20 +3629,22 @@ public:
         }
         const float h = (I.box.vMax.y - I.box.vMin.y) * latch().px_per_m;
         d = std::max(d, 0.1f);
-        float t = kStPx[preset] / std::max(lod, 0.05f);
-        z = std::clamp(std::log(std::max(t * std::pow(kStStep, -float(kStZTop)) * d / std::max(h, 1e-3f), 1.f)) / Mesh::z_range(), 0.f, 1.f);
+        const TreeDetail& law = *g_tree_detail;
+        const float next = law.next_level;
+        float t = law.finest_px[preset] / std::max(lod, 0.05f);
+        z = std::clamp(std::log(std::max(t * law.over_finest * d / std::max(h, 1e-3f), 1.f)) / law.z_range, 0.f, 1.f);
         // (As the item's word carries it: the part a tree is drawn in is its z's there.)
         z = std::round(z * 4095.f) / 4095.f;
         u32 k = 0;
         while (k < last && h < t * d)
         {
-            t *= kStStep;
+            t *= next;
             ++k;
         }
         if (k < last)
         {
-            const float d_end = h / t, d_start = k ? h / (t / kStStep) : 0.f;
-            morph = smoothstep(d_end - 0.25f * (d_end - d_start), d_end, d);
+            const float d_end = h / t, d_start = k ? h / (t / next) : 0.f;
+            morph = smoothstep(d_end - law.morphs_over * (d_end - d_start), d_end, d);
         }
         return k;
     }
@@ -3376,11 +3652,12 @@ public:
     u32 height_level(const Instance& I, float h_px) const
     {
         const u32 last = meshes[tmpl_mesh[I.tmpl]].levels - 1;
-        float t = kStPx[preset] / std::max(lod, 0.05f);
+        const float next = g_tree_detail->next_level;
+        float t = g_tree_detail->finest_px[preset] / std::max(lod, 0.05f);
         u32 k = 0;
         while (k < last && h_px < t)
         {
-            t *= kStStep;
+            t *= next;
             ++k;
         }
         return k;
@@ -3495,6 +3772,7 @@ public:
         u8 sh;
         bool cw;
         u32 first, count;
+        bool picked{}; // its pieces are the picked ones (plan_picks)
     };
     struct DrawPlan
     {
@@ -3508,22 +3786,55 @@ public:
     GpuBuffer mesh_args_b[kPasses], mesh_rec_b, mesh_light_args_b, mesh_light_rec_b;
     // Counts of the last frame for r__trees_stats: indirect calls by pass (the lights' together), and the items drawn
     // depth-only of each map's.
-    u32 draw_calls[kPasses + 1]{}, last_calls[kPasses + 1]{}, depth_items[kPasses + 1]{}, map_items[kPasses + 1]{};
+    u32 draw_calls[kPasses + 1]{}, last_calls[kPasses + 1]{};
 
     // A run's draw of a kind (0 wood, 1 foliage, 2 flowers) into a plan's arrays: its arguments and its record.
-    void plan_draw(const MeshRange& r, u32 kind, IndexRun ir, bool view, xr_vector<u32>& args, xr_vector<u32>& recs) const
+    // (pick: the first of its picked pieces + 1, 0 none.)
+    void plan_draw(const MeshRange& r, u32 kind, IndexRun ir, bool view, xr_vector<u32>& args, xr_vector<u32>& recs, u32 pick = 0) const
     {
         const Mesh& M = meshes[list_mesh(r.list)];
         const u32 level = list_level(r.list);
         const MeshLevel& lv = M.lv[level];
         const MeshLevel& pl = M.lv[view ? level : M.pass_level(level)];
         const float card = pl.leaf_first[0] == M.tri_first ? M.card_tri : M.card_quad;
-        args.insert(args.end(), {ir.count, r.count, ir.first, 0u, 0u});
+        args.insert(args.end(), {pick ? 0u : ir.count, pick ? 1u : r.count, ir.first, 0u, 0u});
         const auto f = [](float v) { return std::bit_cast<u32>(v); };
-        recs.insert(recs.end(), {kind == 0 ? lv.vbase[0] : (kind == 1 ? lv.vbase[1] : 0u), r.first, kind == 2 ? M.bloom0 : M.leaf0, 0u,
+        recs.insert(recs.end(), {kind == 0 ? lv.vbase[0] : (kind == 1 ? lv.vbase[1] : 0u), r.first, kind == 2 ? M.bloom0 : M.leaf0, pick,
                                     f(M.crown.x), f(M.crown.y), f(M.crown.z), f(M.height),
                                     kind == 2 ? 0u : f(M.thin_n), f(kind == 2 ? M.bloom_a : M.thin_a), f(M.thin_b), kind == 2 ? f(1.f) : f(M.thin_w),
                                     f(card), 0u, 0u, 0u});
+    }
+    // The view's leaves and flowers picked one by one (r3\da_tree_mesh_pick.cs; docs/dead-air/TREES.md, "The leaves that are
+    // seen"). A run's leaves, where each is a square of four vertices, and its flowers' sites go through the card's pick: the
+    // run takes room for every one of them in the list of picked pieces, as many draws of up to kPickDraw squares as that
+    // needs - their counts written by the pick - and a job a plant and kPickJob of its pieces. A job's words: da_tree_mesh_pick.cs.
+    static constexpr u32 kPickDraw = 16384, kPickJob = 2048, kPickPlants = 1 << 12, kPickPieces = 1 << 20, kPickMost = 1 << 23;
+    static constexpr u32 kPickJobWords = 12;
+    xr_vector<u32> pick_jobs;
+    u32 pick_room{}, pick_runs{}, pick_frame{~0u};
+    GpuBuffer mesh_pick_jobs_b, mesh_pick_b, mesh_pick_tally_b;
+    // The pieces of a run's kind (1 foliage, 2 flowers) for the pick: the first and the count, none where it is drawn whole.
+    IndexRun picks_of(const MeshRange& r, u32 kind) const
+    {
+        const Mesh& M = meshes[list_mesh(r.list)];
+        IndexRun of = kind == 2 ? M.bloom_sites() : IndexRun{};
+        if (kind == 1 && M.cards)
+            if (const IndexRun ir = M.leaf_run(list_level(r.list), list_part(r.list), true); ir.first == M.quad_first)
+                of = {0, ir.count / 6};
+        return r.count <= kPickPlants && of.first + of.count <= kPickPieces ? of : IndexRun{};
+    }
+    void plan_picks(const MeshRange& r, u32 kind, IndexRun of, u32 arg_base, xr_vector<u32>& args, xr_vector<u32>& recs)
+    {
+        const Mesh& M = meshes[list_mesh(r.list)];
+        const auto f = [](float v) { return std::bit_cast<u32>(v); };
+        const u32 draw = u32(args.size() / kArgWords), tally = pick_runs++ | (kind == 2 ? 1u << 31 : 0u), most = of.count * r.count;
+        for (u32 at = 0; at < most; at += kPickDraw)
+            plan_draw(r, kind, {kind == 2 ? bloom_first : leaf_squares, 0}, true, args, recs, pick_room + at + 1);
+        pick_room += most;
+        for (u32 plant = 0; plant < r.count; ++plant)
+            for (u32 at = 0; at < of.count; at += kPickJob)
+                pick_jobs.insert(pick_jobs.end(), {draw, draw - arg_base, tally, plant, of.first + at, std::min(of.count - at, kPickJob), 0u, 0u,
+                                                      f(M.bound_c.x), f(M.bound_c.y), f(M.bound_c.z), f(M.bound_r)});
     }
     // The plan of slot `slot`'s runs of `ranges` [from, to) drawn in pass `pass`; slots: each run's three draws' places
     // among the pass's arguments (~0u none), by the run's index.
@@ -3538,6 +3849,7 @@ public:
         // what a nearer run hides.)
         const ScratchScope scratch;
         ScratchVector<u32> runs(scratch);
+        ScratchVector<std::pair<u32, u32>> taken(scratch); // (the runs' kinds that the pick took)
         for (u32 k = from; k < to; ++k)
             if (list_slot(ranges[k].list) == slot)
                 runs.push_back(k);
@@ -3549,13 +3861,33 @@ public:
                 const MeshRange& r = ranges[k];
                 u32 kind = 0;
                 IndexRun ir{0, 0};
-                if (!pick(r, kind, ir) || !ir.count)
+                if (!pick(r, kind, ir) || !ir.count || std::ranges::find(taken, std::pair(k, kind)) != taken.end())
                     continue;
                 if (slots)
                     (*slots)[k][kind] = u32(args.size() / kArgWords) - arg_base;
                 plan_draw(r, kind, ir, view, args, recs);
                 ++g.count;
             }
+            if (g.count)
+                plan.groups.push_back(g);
+        };
+        // A run's pieces of a kind go through the pick.
+        const bool picks = view && slots && mesh_cut_ready(s_mesh);
+        const auto picked = [&](const MeshRange& r, u32 kind) {
+            const IndexRun of = picks ? picks_of(r, kind) : IndexRun{};
+            const u64 jobs = pick_jobs.size() / kPickJobWords + u64(r.count) * (of.count / kPickJob + 1);
+            return of.count && pick_room + u64(of.count) * r.count <= kPickMost && jobs < 65536 ? of : IndexRun{};
+        };
+        const auto pick_group = [&](u8 sh, u32 kind, auto test) {
+            DrawGroup g{sh, false, u32(args.size() / kArgWords) - arg_base, 0, true};
+            for (const u32 k : runs)
+                if (test(ranges[k]))
+                    if (const IndexRun of = picked(ranges[k], kind); of.count)
+                    {
+                        plan_picks(ranges[k], kind, of, arg_base, args, recs);
+                        taken.push_back({k, kind});
+                    }
+            g.count = u32(args.size() / kArgWords) - arg_base - g.first;
             if (g.count)
                 plan.groups.push_back(g);
         };
@@ -3588,8 +3920,16 @@ public:
                 group(dsWood, cw != 0, wood(cw, near_bark));
             for (const int cw : {0, 1})
                 group(dsWoodFar, cw != 0, wood(cw, far_bark));
-            group(dsLeaf, false, leaf(true, false));
-            group(dsLeafFar, false, leaf(false, false));
+            for (const bool close : {true, false})
+            {
+                const u8 sh = close ? dsLeaf : dsLeafFar;
+                pick_group(sh, 1, [far_leaf, close](const MeshRange& r) {
+                    return !(r.list & kListBare) && (list_level(r.list) < far_leaf) == close;
+                });
+                group(sh, false, leaf(close, false));
+            }
+            if (mesh_bloom_b.srv)
+                pick_group(dsBloom, 2, [](const MeshRange&) { return true; });
             if (mesh_bloom_b.srv)
                 group(dsBloom, false, [this](const MeshRange& r, u32& kind, IndexRun& ir) {
                     const IndexRun sites = meshes[list_mesh(r.list)].bloom_sites();
@@ -3625,6 +3965,8 @@ public:
     {
         draw_args.clear();
         draw_recs.clear();
+        pick_jobs.clear();
+        pick_room = pick_runs = 0;
         cut_rows.clear();
         cut_table.clear();
         std::fill(std::begin(cut_rows_n), std::end(cut_rows_n), 0u);
@@ -3647,10 +3989,14 @@ public:
                     HW.get_context(cmd.context_id)->UpdateSubresource(mesh_args_b[s].buf, 0, &box, draw_args.data() + size_t(arg_from[s]) * kArgWords, 0, 0);
                 }
             }
+        ok = ok && upload_items(cmd, mesh_pick_jobs_b, pick_jobs, "trees st9 pick jobs") &&
+            (pick_jobs.empty() || (room(mesh_pick_b, pick_room * 4, true, true, 0, "trees st9 picks") &&
+                room(mesh_pick_tally_b, pick_runs * 4, true, false, 0, "trees st9 pick tallies")));
         if (!ok)
         {
             for (DrawPlan& p : plans)
                 p.groups.clear();
+            pick_jobs.clear();
             return;
         }
         if (!mesh_cut_ready(s_mesh))
@@ -3689,8 +4035,6 @@ public:
             p.groups.clear();
         std::copy(std::begin(draw_calls), std::end(draw_calls), std::begin(last_calls));
         std::fill(std::begin(draw_calls), std::end(draw_calls), 0u);
-        std::fill(std::begin(depth_items), std::end(depth_items), 0u);
-        std::fill(std::begin(map_items), std::end(map_items), 0u);
         mesh_ranges.clear();
         mesh_words.clear();
         cut_rows.clear();
@@ -3719,11 +4063,6 @@ public:
             {
                 if (slot <= kCascades)
                     mesh_cascade_tris[slot - 1] += range_tris(r, false);
-                if (!(r.list & kListBare))
-                {
-                    map_items[slot] += r.count;
-                    depth_items[slot] += r.list & kListDepth ? r.count : 0u;
-                }
             }
         plans_upload(cmd);
     }
@@ -3760,7 +4099,8 @@ public:
             mesh_begin(cmd, *s, pass, sun, texel);
             cmd.set_Resource(gvk::Stage::VS, 7, kind == 1 ? mesh_lv_b.srv : mesh_v_b.srv);
             cmd.set_Resource(gvk::Stage::VS, 8, kind == 2 ? mesh_bloom_b.srv : mesh_leaf_b.srv);
-            cmd.set_Resource(gvk::Stage::VS, 9, items.srv);
+            cmd.set_Resource(gvk::Stage::VS, 9, g.picked ? mesh_item_b.srv : items.srv);
+            cmd.set_Resource(gvk::Stage::VS, 11, g.picked ? mesh_pick_b.srv : nullptr);
             cmd.set_Resource(gvk::Stage::VS, 10, recs.srv);
             cmd.set_CullMode(view && kind == 0 ? (g.cw ? CULL_CW : CULL_CCW) : CULL_NONE);
             // (w: the group's first record + 1 - the vertex shaders read each draw's own: r3\da_tree_mesh_vs.h.)
@@ -3772,6 +4112,12 @@ public:
         }
         cmd.set_CullMode(CULL_CCW);
     }
+    void pick(CBackend& cmd)
+    {
+        if (!pick_jobs.empty() && std::exchange(pick_frame, Device.dwFrame) != Device.dwFrame)
+            mesh_pick(cmd, s_mesh, {mesh_item_b, mesh_rec_b, mesh_pick_jobs_b, mesh_leaf_b, mesh_bloom_b, mesh_pick_b, mesh_args_b[0], mesh_pick_tally_b},
+                u32(pick_jobs.size() / kPickJobWords));
+    }
     void render(CBackend& cmd, u32 pass, const Fvector& sun, float texel) override
     {
         if (pass >= kPasses)
@@ -3779,6 +4125,7 @@ public:
         if (pass < kCutSlots && cut_rows_n[pass] && cut_frame[pass] != Device.dwFrame && pass == 0)
         {
             CGpuTimerScope gpu(CGpuTimers::VegCut);
+            pick(cmd);
             if (mesh_cut(cmd, s_mesh, mesh_item_b, mesh_cut_table_b, mesh_cut_items_b[0], mesh_args_b[0], 0, cut_rows_n[0]))
                 cut_frame[0] = Device.dwFrame;
         }
@@ -3793,6 +4140,8 @@ public:
         if (pass >= kCutSlots || !cut_rows_n[pass])
             return;
         CGpuTimerScope gpu(CGpuTimers::VegCut, !pass);
+        if (!pass)
+            pick(cmd);
         if (mesh_cut(cmd, s_mesh, mesh_item_b, mesh_cut_table_b, mesh_cut_items_b[pass], mesh_args_b[pass], cut_row0[pass],
                 cut_rows_n[pass], planes, false))
             cut_frame[pass] = Device.dwFrame;
@@ -3816,7 +4165,7 @@ public:
             mesh_light_tris = 0;
             std::fill(std::begin(mesh_light_seen), std::end(mesh_light_seen), 0u);
             std::fill(std::begin(mesh_light_level_tris), std::end(mesh_light_level_tris), 0u);
-            std::erase_if(lamp_held, [](const auto& h) { return Device.dwFrame - h.second.frame > kLampHoldFrames; });
+            std::erase_if(lamp_held, [](const auto& h) { return Device.dwFrame - h.second.frame > g_tree_shadows->lamp_hold; });
         }
         light_from = u32(light_items.size());
         mesh_lights.push_back(key);
@@ -3875,16 +4224,16 @@ public:
     void view(u32 i, float d) override
     {
         const Instance& I = instances[i];
-        const float gone = I.bush ? I.tree_h * latch().px_per_m / kBushGone * lod : flt_max;
+        const float gone = I.bush ? I.tree_h * latch().px_per_m / g_bush_detail->gone_px * lod : flt_max;
         if (d >= gone)
             return;
         // The billboard's alpha rises over the band the plant dissolves in (a template the atlas has no picture of keeps
         // its mesh's last level out to the far plane).
-        const float edge = mesh_reach(I), fbb = has_bb(i) ? smoothstep(edge * (1.f - kBand), edge, d) : 0.f;
+        const float edge = mesh_reach(I), fbb = has_bb(i) ? smoothstep(edge * (1.f - g_plant_sight->fade_band), edge, d) : 0.f;
         if (fbb > 0.f)
         {
             const u32 run = frame_run();
-            (run != ~0u ? bb_sink[run] : bb_frame).push_back(BbItem{d, i, I.bush ? fbb * (1.f - smoothstep(0.8f * gone, gone, d)) : fbb});
+            (run != ~0u ? bb_sink[run] : bb_frame).push_back(BbItem{d, i, I.bush ? fbb * (1.f - smoothstep(g_bush_detail->fades_from * gone, gone, d)) : fbb});
         }
         if (fbb >= 1.f)
             return;
@@ -3895,7 +4244,9 @@ public:
     }
 
     // One plant in sun cascade c: a card where the cascade's texels cannot tell it from the mesh; else a tree c + 1 coarser
-    // than its finest, a bush - smaller on the map - c; in the farthest cascade their last.
+    // than its finest, a bush - smaller on the map - c; in the farthest cascade their last. The foliage depth-only
+    // (leaf_depth): the sun's own breadth blurs what a leaf's edge would add, and a crown near the eye launched tens of
+    // millions of pixels for it.
     void cascade(u32 c, u32 i, float share) override
     {
         const Instance& I = instances[i];
@@ -3905,19 +4256,17 @@ public:
             return;
         }
         const u32 level = c + 1 >= cols.cascades ? meshes[tmpl_mesh[I.tmpl]].levels - 1 : mesh_caster_level(I, I.bush ? c : 1 + c);
-        mesh_push(1 + c, i, level, pass_word(I, level, share), leaf_depth(I, level, cascade_texel(c), depth_held[c], i));
+        mesh_push(1 + c, i, level, pass_word(I, level, share), kListDepth);
     }
 
     // ---- Shadows as cards (docs/dead-air/TREES.md) ----------------------------------------------------------------
     // A plant's shadow in a cascade as a card (r3\da_tree_stamp.vs) with a picture of the shadow: the template's mesh as the
     // farthest cascade draws it, carried along the sun onto the upright plane through its trunk that faces the sun's side,
     // from DA_STAMP_VIEWS sides (da_tree_stamps.h). One depth atlas holds them all for one height of the sun and one day of
-    // the season; it is baked again whole, before the cascade's list runs, once the sun has climbed or sunk by kStampTurn
+    // the season; it is baked again whole, before the cascade's list runs, once the sun has climbed or sunk by `card_turn`
     // or the look has moved - so a card never waits for its picture. A plant takes the card where a texel of its picture is
-    // at most kStampTexels of the cascade's, and only where it wears its template's look.
+    // at most `card_texels` of the cascade's, and only where it wears its template's look.
     // (Near the zenith a shadow is a view from above: the plane's picture would be all smear, the meshes cast.)
-    static constexpr float kStampTurn = 0.0175f, kStampZenith = 0.94f, kStampTexels = 1.5f, kStampDay = 0.5f;
-    static constexpr u32 kStampSets = 128;
     struct Stamp
     {
         u32 tile{~0u}; // its first tile, ~0u none
@@ -3948,7 +4297,7 @@ public:
         if (!bb_ready || instances.empty() || !da_trees_bake_available())
             return;
         stamps.assign(templates.size(), Stamp{});
-        for (u32 t = 0; t < stamps.size() && stamp_sets < kStampSets; ++t)
+        for (u32 t = 0; t < stamps.size() && stamp_sets < g_tree_shadows->cards; ++t)
             if (bb[t].placement)
                 stamps[t].tile = stamp_sets++ * DA_STAMP_VIEWS;
         xr_vector<std::pair<float, u32>> width(stamps.size(), {0.f, 0u});
@@ -4012,12 +4361,13 @@ public:
         const auto* light_of_sun = static_cast<const xray::render::light*>(RImplementation.Lights.sun._get());
         if (!stamp_srv || !light_of_sun)
             return;
+        const TreeShadows& law = *g_tree_shadows;
         const float up = -light_of_sun->direction.y;
-        if (up <= 0.01f || up >= kStampZenith)
+        if (up <= 0.01f || up >= law.card_zenith)
             return;
         stamps_on = true;
         const float sun = std::asin(up), day = da_season_day(), days = std::abs(day - stamp_day);
-        if (stamps_made && std::abs(sun - stamp_sun) < kStampTurn && std::min(days, 365.f - days) < kStampDay &&
+        if (stamps_made && std::abs(sun - stamp_sun) < law.card_turn && std::min(days, 365.f - days) < law.card_day &&
             std::equal(mesh_thin, mesh_thin + 2, stamp_thin))
             return;
         stamp_sun = sun;
@@ -4046,7 +4396,7 @@ public:
         if (S.tile == ~0u || I.dead != B.dead || I.red != B.red)
             return false;
         const float across = 2.f * S.box.reach / float(DA_STAMP_W), down = (S.box.high - S.box.low) / float(DA_STAMP_H) * std::cos(stamp_sun);
-        return std::max(across, down) * I.scale <= kStampTexels * texel;
+        return std::max(across, down) * I.scale <= g_tree_shadows->card_texels * texel;
     }
 
     void stamp_push(u32 pass, u32 i, float share)
@@ -4118,11 +4468,6 @@ public:
         cmd.set_xform_world(Fidentity);
         cmd.set_xform_view(Fidentity);
         cmd.set_xform_project(Fidentity);
-        // (The foliage depth-only or cut out by its texture as a map of the tile's texels would have it: leaf_depth.)
-        const auto depth_only = [this](u32 t) {
-            const Mesh& M = meshes[tmpl_mesh[t]];
-            return M.leaf_len * M.lv[M.levels - 1].scale < kDepthTexels * 2.f * stamps[t].box.reach / float(DA_STAMP_W);
-        };
         const auto leaves = [this](u32 t) { return !bb[t].dead && (bb[t].red || leafy(templates[t].species)); };
         const auto draw = [&](const ref_shader& shader, u32 kind, auto wanted) {
             bool begun = false;
@@ -4153,8 +4498,7 @@ public:
             }
         };
         draw(s_mesh.wood_shadow, 0, [](u32) { return true; });
-        draw(s_mesh.leaf_far_depth, 1, [&](u32 t) { return leaves(t) && depth_only(t); });
-        draw(s_mesh.leaf_far_shadow, 1, [&](u32 t) { return leaves(t) && !depth_only(t); });
+        draw(s_mesh.leaf_far_depth, 1, leaves);
     }
 
     void stamps_draw(CBackend& cmd, u32 pass, const Fvector& sun, float texel)
@@ -4173,30 +4517,27 @@ public:
         cmd.set_CullMode(CULL_CCW);
     }
 
-    // A map's foliage depth-only (kListDepth) where a leaf spans fewer than kDepthTexels of the map's texels (`texel`, m):
-    // there the alpha test resolves nothing the shadow filter keeps, so each leaf's card, shrunk about its middle to the
-    // leaf texture's coverage of it (its area kept: the crown lets the same share of light through), is drawn with no
-    // pixel shader. `held` the plant's last choice in that map: the threshold a tenth either side of it, so a plant at
-    // the edge does not flip each frame. A cascade's holds, and each shadowed lamp's by the light (light_begin's key),
-    // dropped once the light has cast no plant for kLampHoldFrames frames.
-    static constexpr float kDepthTexels = 2.5f;
-    static constexpr u32 kLampHoldFrames = 600;
+    // A map's foliage depth-only (kListDepth): each leaf's card, shrunk about its middle to the leaf texture's coverage of it
+    // (its area kept: the crown lets the same share of light through), is drawn with no pixel shader. The sun's always; a
+    // lamp's, whose shadows are sharp, where a leaf spans fewer than `leaf_texels` of the map's texels (`texel`, m).
+    // `held` the plant's last choice in that map: the threshold `leaf_hold` either side of it, so a plant at the edge does
+    // not flip each frame. Each lamp's holds by the light (light_begin's key), dropped once the light has cast no plant for
+    // `lamp_hold` frames.
     struct LampHold
     {
         xr_vector<u8> held;
         u32 frame{};
     };
-    xr_vector<u8> depth_held[kCascades];
     xr_map<const void*, LampHold> lamp_held;
     xr_vector<u8>* lamp_hold{};
     u32 leaf_depth(const Instance& I, u32 level, float texel, xr_vector<u8>& last, u32 i) const
     {
-        if (texel <= 0.f || i >= last.size())
+        if (i >= last.size())
             return 0u;
         u8& held = last[i];
         const Mesh& M = meshes[tmpl_mesh[I.tmpl]];
         const float leaf = M.leaf_len * I.scale * M.lv[M.pass_level(level)].scale;
-        const bool depth = leaf < kDepthTexels * texel * (held ? 1.1f : 0.9f);
+        const bool depth = leaf < g_tree_shadows->leaf_texels * texel * (held ? g_tree_shadows->leaf_hold.y : g_tree_shadows->leaf_hold.x);
         held = depth ? 1 : 0;
         return depth ? kListDepth : 0u;
     }
@@ -4213,10 +4554,9 @@ public:
     }
 
     // A shadowed local light: by the light's map texel at the plant - the level the view would pick for the plant as tall
-    // in the map's texels, its leaves held to kLampLeafTexels there where the view holds them to kStLeafPx pixels -, never
+    // in the map's texels, its leaves held to `lamp_leaf_texels` there where the view holds them to `leaf_px` pixels -, never
     // finer than the view would pick for a camera at the light, nor than one level coarser than a tree's finest (a
     // bush's finest).
-    static constexpr float kLampLeafTexels = 1.5f;
     void light(u32 i, float px_m, const Fvector& at, float share) override
     {
         const Instance& I = instances[i];
@@ -4226,7 +4566,7 @@ public:
         if (ps_r__trees_st_lod < 0)
         {
             const float d = std::max(I.bound.P.distance_to(at), 0.5f), h = I.box.vMax.y - I.box.vMin.y;
-            level = std::max({level, height_level(I, h * px_m / d * (kStLeafPx / kLampLeafTexels)), height_level(I, h * latch().px_per_m / d)});
+            level = std::max({level, height_level(I, h * px_m / d * (g_tree_detail->leaf_px / g_tree_shadows->lamp_leaf_texels)), height_level(I, h * latch().px_per_m / d)});
         }
         // (A texel at the plant: its distance over the map's pixels a metre at one metre.)
         const float texel = std::max(I.bound.P.distance_to(at), 0.5f) / std::max(px_m, 1e-3f);
@@ -4269,7 +4609,7 @@ void da_trees_stats()
         da_trees_bake_stats();
         return;
     }
-    const PresetColumns& c = kPresets[P.preset];
+    const PresetColumns c = g_tree_detail->columns(P.preset);
     Msg("* [trees] preset %u: billboards from %.0f m (this frame: %.0f px), a model's leaves at %.0f %%, %u cascades; %s", P.preset,
         P.R, c.bb_px, c.st_leaves * 100.f, c.cascades, P.detached ? "standing" : "the stock trees and bushes stand (r__trees 0)");
     u32 per_species[kSpecies]{}, dead = 0, red = 0, saplings = 0, growing = 0, bushes = 0;
@@ -4311,11 +4651,10 @@ void da_trees_stats()
             lamp_items += r.count;
             lamp_depth += r.list & P.kListDepth ? r.count : 0u;
         }
-    Msg("* [trees]   draws (indirect calls a frame): view %u, cascades %u / %u / %u, rain %u, lights %u; foliage depth-only "
-        "(a leaf under %.1f texels): cascades %u / %u / %u of %u / %u / %u, lights %u of %u",
+    Msg("* [trees]   draws (indirect calls a frame): view %u, cascades %u / %u / %u, rain %u, lights %u; the lamps' foliage "
+        "depth-only (a leaf under %.1f texels): %u of %u",
         P.last_calls[0], P.last_calls[1], P.last_calls[2], P.last_calls[3], P.last_calls[kRainPass], P.last_calls[kPasses],
-        P.kDepthTexels, P.depth_items[1], P.depth_items[2], P.depth_items[3], P.map_items[1], P.map_items[2], P.map_items[3], lamp_depth,
-        lamp_items);
+        g_tree_shadows->leaf_texels, lamp_depth, lamp_items);
     string512 lamps;
     lamps[0] = 0;
     for (u32 l = 0; l < kStLevels; ++l)
@@ -4332,7 +4671,7 @@ void da_trees_stats()
         P.stamp_n[0], P.stamp_n[1], P.stamp_n[2], P.stamp_sets, P.stamp_w, P.stamp_h, P.stamp_bakes, rad2deg(P.stamp_sun));
     Msg("* [trees]   %u shadowed local lights cast the plants this frame (%u offered, %u within %.0f m), %u sun cascades asked before "
         "their frame was built",
-        lights_cast(), lights_offered(), lights_near(), kLightReach, stale_passes());
+        lights_cast(), lights_offered(), lights_near(), g_plant_sight->lamp_reach, stale_passes());
     da_trees_bake_stats();
 }
 
@@ -4602,8 +4941,9 @@ void da_trees_rest_record(const DaTreeBbTemplate& tb, const float (&rows)[12], x
     u32 rec[kInstRec / 4]{};
     memcpy(rec, rows, sizeof(rows));
     const u32 flags = (tb.dead ? kInstDead : 0u) | (tb.bush ? 0u : kInstTree) | (tb.red ? kInstRed : 0u);
-    // (A young tree's spring lead is 0.6 .. 1 of its youth's share, da_trees.cpp build: their mean.)
-    rec[12] = (tb.species & 0xFFu) | (flags << 8) | (u8f(tb.youth * 0.8f) << 24);
+    // (A young tree's spring lead is a roll of its youth's share, Plants::grow: the mean of it.)
+    const Fvector2& lead = g_tree_choice->young_spring;
+    rec[12] = (tb.species & 0xFFu) | (flags << 8) | (u8f(tb.youth * (lead.x + 0.5f * lead.y)) << 24);
     rec[14] = u8f(1.f) | (u8f(1.f) << 8);
     rec[15] = f16(1.f) | (0x5bd1u << 16);
     rec[16] = rec[18] = h2(1.f, 0.f);

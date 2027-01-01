@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "place/WeaponStatMgun.h"
+#include "place/mounted_guns.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "Common/object_broker.h"
@@ -19,6 +20,33 @@
 #include "base/inventory_space.h"
 #include "alife/xrServer_Object_Base.h"
 
+namespace
+{
+// configs\engine\mounted_guns.ltx
+struct StandingGun
+{
+    float far_off;
+    shared_str view;
+    Fvector2 view_speed;
+    float view_far;
+    float heats, cools, hottest;
+    shared_str smoke;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(far_off, "far_off");
+        in(view, "view");
+        in(view_speed, "view_speed");
+        in(view_far, "view_far", EPS);
+        in(heats, "heats");
+        in(cools, "cools");
+        in(hottest, "hottest", 0.f);
+        in(smoke, "smoke");
+    }
+};
+const Tuning::Table<StandingGun> g_standing_gun{"engine_standing_gun"};
+} // namespace
+
 CWeaponStatMgun::CWeaponStatMgun() : SeatHost(*part<Parts::Seats>()) {}
 
 void CWeaponStatMgun::Load(cpcstr section)
@@ -32,10 +60,11 @@ void CWeaponStatMgun::Load(cpcstr section)
     camRelaxSpeed = _abs(deg2rad(camRelaxSpeed));
 
     m_overheat_enabled = pSettings->read_if_exists<bool>(section, "overheat_enabled", false);
-    m_overheat_time_quant = pSettings->read_if_exists<float>(section, "overheat_time_quant", 0.025f);
-    m_overheat_decr_quant = pSettings->read_if_exists<float>(section, "overheat_decr_quant", 0.002f);
-    m_overheat_threshold = pSettings->read_if_exists<float>(section, "overheat_threshold", 110.f);
-    m_overheat_particles = pSettings->read_if_exists<pcstr>(section, "overheat_particles", "damage_fx\\burn_creatures00");
+    m_overheat_time_quant = pSettings->read_if_exists<float>(section, "overheat_time_quant", g_standing_gun->heats);
+    m_overheat_decr_quant = pSettings->read_if_exists<float>(section, "overheat_decr_quant", g_standing_gun->cools);
+    m_overheat_threshold = pSettings->read_if_exists<float>(section, "overheat_threshold", g_standing_gun->hottest);
+    m_overheat_particles =
+        pSettings->read_if_exists<pcstr>(section, "overheat_particles", g_standing_gun->smoke.c_str());
 
     VERIFY(!fis_zero(camMaxAngle));
     VERIFY(!fis_zero(camRelaxSpeed));
@@ -58,7 +87,9 @@ bool CWeaponStatMgun::net_Spawn(CSE_Abstract* DC)
     PPhysicsShell() = P_build_Shell(this, false, fixed_bones);
 
     m_mount.attach(*this, {bone("rotate_x_bone"), bone("rotate_y_bone"), bone("fire_bone")},
-        {.slowest = 0.5f, .fastest = 3.5f, .slack = PI_DIV_6});
+        {.slowest = g_mounted_guns->slowest,
+            .fastest = g_mounted_guns->fastest,
+            .slack = deg2rad(g_standing_gun->far_off)});
     m_destEnemyDir = m_mount.aim().direction;
 
     if (m_gun_def->flashes)
@@ -101,7 +132,7 @@ void CWeaponStatMgun::describe_seat(SeatDef& seat, const u16 index) const
     if (index)
         return;
     seat.role = SeatRole::Gunner;
-    seat.cameras[SeatDef::First] = "mounted_weapon_cam";
+    seat.cameras[SeatDef::First] = g_standing_gun->view;
     seat.camera_bone = PKinematics(Visual())->LL_UserData()->r_string("mounted_weapon_definition", "camera_bone");
 }
 
@@ -119,8 +150,10 @@ void CWeaponStatMgun::lead_view(Seat& seat, CCameraBase& view)
     Fvector2 ahead;
     K->LL_GetTransform(bone).k.getHP(ahead.x, ahead.y);
     ahead.mul(-1.0f);
-    view.yaw = angle_inertion_var(view.yaw, ahead.x, 0.5f, 7.5f, PI_DIV_6, Device.fTimeDelta);
-    view.pitch = angle_inertion_var(view.pitch, ahead.y, 0.5f, 7.5f, PI_DIV_6, Device.fTimeDelta);
+    const Fvector2& speed = g_standing_gun->view_speed;
+    const float far_off = deg2rad(g_standing_gun->view_far);
+    view.yaw = angle_inertion_var(view.yaw, ahead.x, speed.x, speed.y, far_off, Device.fTimeDelta);
+    view.pitch = angle_inertion_var(view.pitch, ahead.y, speed.x, speed.y, far_off, Device.fTimeDelta);
 }
 
 bool CWeaponStatMgun::gun(const Seat& seat, SeatGun& gun) const

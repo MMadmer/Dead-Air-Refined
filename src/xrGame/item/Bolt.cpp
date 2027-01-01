@@ -19,6 +19,8 @@
 #include "xrEngine/ObjectRef.h"
 #include "base/xrMessages.h"
 #include "object/entity_alive.h"
+#include "item/carried_data.h"
+#include "item/thrown_data.h"
 
 namespace
 {
@@ -63,8 +65,8 @@ void EnsureInfiniteBoltRestock(IPlayer& player)
         }
     }
 
-    const pcstr section = lastConsumedBoltSection.size() ? lastConsumedBoltSection.c_str() : "bolt";
-    Level().spawn_item(section, actor.Position(),
+    const shared_str& section = lastConsumedBoltSection.size() ? lastConsumedBoltSection : g_carried_items->bolt;
+    Level().spawn_item(section.c_str(), actor.Position(),
         actor.ai_location().level_vertex_id(), actor.ID());
     infiniteBoltRestockRequested = false;
 }
@@ -163,7 +165,7 @@ bool CBolt::Action(u16 cmd, u32 flags)
 void CBolt::activate_physic_shell()
 {
     inherited::activate_physic_shell();
-    m_pPhysicsShell->SetAirResistance(.0001f);
+    m_pPhysicsShell->SetAirResistance(g_thrown_things->bolt_air_resistance);
 }
 
 void CBolt::SetInitiator(u16 id) { m_thrower_id = id; }

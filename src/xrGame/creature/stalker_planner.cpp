@@ -22,6 +22,7 @@
 #include "base/ai_debug.h"
 #include "creature/stalker_base_action.h"
 #include "xrAICore/Components/problem_solver.h"
+#include "creature/stalker_data.h"
 
 using namespace StalkerDecisionSpace;
 
@@ -79,7 +80,7 @@ void CStalkerPlanner::add_evaluators()
     add_evaluator(eWorldPropertyPuzzleSolved, xr_new<CStalkerPropertyEvaluatorConst>(false, "is_zone_puzzle_solved"));
     add_evaluator(eWorldPropertyAlive, xr_new<CStalkerPropertyEvaluatorAlive>(m_object, "is_alive"));
     add_evaluator(eWorldPropertyEnemy, xr_new<CStalkerPropertyEvaluatorEnemies>(m_object, "is_there_enemies",
-                                           CStalkerCombatPlanner::POST_COMBAT_WAIT_INTERVAL));
+                                           g_stalker_combat->lasts_after));
     add_evaluator(eWorldPropertyDanger, xr_new<CStalkerPropertyEvaluatorDangers>(m_object, "is_there_danger"));
     add_evaluator(eWorldPropertyAnomaly, xr_new<CStalkerPropertyEvaluatorAnomaly>(m_object, "is_there_anomalies"));
     add_evaluator(eWorldPropertyItems, xr_new<CStalkerPropertyEvaluatorItems>(m_object, "is_there_items_to_pick_up"));

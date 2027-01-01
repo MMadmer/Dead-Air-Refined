@@ -11,22 +11,59 @@ da_mod_compat.install()
 local ini_eff = {}
 enable_animations = true
 enable_item_anims = true
--- The harvest scene hooks the point where Dead Air opens its loot window (ui_mutant_loot.loot_ui),
--- so the stock knife, condition and decay checks run FIRST and the scene never starts where
--- skinning is refused anyway.
+-- A carcass is opened by the knife once, and then its parts are cut out: both are the skinning scene (skin). The first
+-- is hooked where Dead Air opens its loot window (ui_mutant_loot.loot_ui), so the stock knife, condition and decay checks
+-- run FIRST and the scene never starts where skinning is refused anyway; the second is asked for by that window.
 mutant_loot_mod = true
 local ea_debug = false
 ini_eff = ini_file("items\\items\\animations_settings.ltx")
-local anim_exist_tm, wpn, item_usage_snd, monster_usage_snd, item, anim_use_time, obj_m, used_monster = nil
+local anim_exist_tm, wpn, item_usage_snd, monster_usage_snd, item, anim_use_time, obj_m = nil
 local anim_section = nil
-active_slot = nil
 det_active = nil
 used_item = nil
-fake_monster = nil
-ea_flag = nil
+used_monster = nil
+local after_skinning = nil -- what comes of the skinning once it has been played whole
+local skinning_since = 0
 local tmr = nil
 -- The ticket of the scene this module put on the hands (game.hud_scene_id): it stops only that one.
 local ea_scene = 0
+-- The scene of an item, and what the skinning shares with it (configs\engine\item_scenes.ltx).
+local scenes = {
+	hands_fov = system_ini():r_float("engine_item_scenes", "hands_fov"),
+	used_at = system_ini():r_float("engine_item_scenes", "used_at"),
+	weapon_wait = system_ini():r_float("engine_item_scenes", "weapon_wait"),
+	weapon_wait_count = system_ini():r_float("engine_item_scenes", "weapon_wait_count"),
+	device_back_after = system_ini():r_float("engine_item_scenes", "device_back_after"),
+	acts_again_after = system_ini():r_float("engine_item_scenes", "acts_again_after"),
+	ladder_notice = system_ini():r_float("engine_item_scenes", "ladder_notice"),
+}
+-- What the skinning is made of (configs\engine\skinning.ltx).
+local function list_of(key)
+	local list = {}
+	for word in string.gmatch(system_ini():r_string("engine_skinning", key), "[^,%s]+") do
+		list[#list + 1] = word
+	end
+	return list
+end
+local skinning = {
+	knife = system_ini():r_string("engine_skinning", "knife"),
+	camera = list_of("camera"),
+	look_bone = system_ini():r_string("engine_skinning", "look_bone"),
+	look_height = system_ini():r_float("engine_skinning", "look_height"),
+	blood_moments = list_of("blood_moments"),
+	blood_bones = list_of("blood_bones"),
+	blood_height = system_ini():r_float("engine_skinning", "blood_height"),
+	scene = system_ini():r_string("engine_skinning", "scene"),
+	knife_scenes = system_ini():r_string("engine_skinning", "knife_scenes"),
+	device_back_after = system_ini():r_float("engine_skinning", "device_back_after"),
+	heeds_after = system_ini():r_float("engine_skinning", "heeds_after"),
+	cut_short_by = {},
+}
+for _, name in ipairs(list_of("cut_short_by")) do
+	skinning.cut_short_by[key_bindings[name]] = true
+end
+local first_skinning_camera = 8558 -- the effectors of the camera are numbered from it
+
 -- What the scene took from the player and has to give back. Kept as a record rather than read
 -- back from the engine, because these are not the scene's alone: the ladder, a car, the death
 -- effector and a bloodsucker's grab all block the same slots, and the input gate is a plain
@@ -82,11 +119,10 @@ function anim_prepare()
 	game.only_allow_movekeys(true)
 	held.movekeys = true
 	hide_det()
-	active_slot = db.actor:active_slot()
 	anim_exist_tm = nil
 	-- The weapon is put away by BLOCKING the slots (hide_weapon), not by switching to the empty
 	-- slot: the switch goes through a net event and does not always finish here. restore_weapon
-	-- in ea_restore_actor is its symmetric half.
+	-- in ea_restore_actor is its symmetric half, and the engine raises what the block lowered.
 	db.actor:hide_weapon()
 	held.slots = true
 	RegisterScriptCallback("actor_on_update", actor_on_update)
@@ -103,33 +139,41 @@ function use_item(obj)
 	anim_prepare()
 end
 
-function monster_on_actor_use(obj)
-	if (not mutant_loot_mod) or (not enable_animations) then
-		used_monster = nil
-		anim_exist_tm = nil
-		return
+local function is_knife(thing)
+	return thing ~= nil and thing:clsid() == clsid.wpn_knife_s
+end
+
+-- The skinning of a carcass: done(obj) comes at its end, and never if the player cuts the scene short. False: there is no
+-- scene for it now.
+function skin(obj, done)
+	if not (mutant_loot_mod and enable_animations) or used_item or used_monster then
+		return false
 	end
-	wpn = db.actor:active_item()
-	if wpn then
-		wpn = wpn:clsid() == clsid.wpn_knife_s and wpn:section() or "wpn_knife5"
-		wpn = string.gsub(wpn, "-", "_")
-	end
+	local knife = db.actor:active_item()
+	if not is_knife(knife) then knife = db.actor:item_in_slot(1) end
+	wpn = is_knife(knife) and string.gsub(knife:section(), "-", "_") or skinning.knife
 	-- Knife wear is charged by the loot window itself (ui_mutant_loot), not here.
 	used_monster = obj
+	after_skinning = done
+	skinning_since = time_global()
+	-- the device of the last scene may be on its way back to the left hand still
+	RemoveTimeEvent("ea_slot_returner", "call_my_slot_back")
 	game.only_allow_movekeys(true)
 	-- The camera is turned onto the carcass (recalc_actor_campos) and stays there: the
 	-- look-at keeps steering back until the view reaches the point, so a player who walks
 	-- or turns during the scene only fights it. The item scenes keep movement; this one
-	-- takes the whole input (pause stays), enable_input in ea_restore_actor lifts it.
+	-- takes the whole input (pause stays), enable_input in ea_restore_actor lifts it. Whoever
+	-- wants to do something else meanwhile cuts the scene short (da_before_refused_press).
 	level.disable_input()
 	held.input = true
 	anim_prepare()
 	recalc_actor_campos()
+	return true
 end
 
 function start_anim(anim_section_hud)
 	UnregisterScriptCallback("actor_on_update", actor_on_update)
-	fov_anim_manager.change_fov(0.45)
+	fov_anim_manager.change_fov(scenes.hands_fov)
 	local speed = ini_eff:r_float_ex(used_item or "nothing", "speed", 1)
 	-- The sixth argument is the scene length: a longer cycle is hurried to fit it, a shorter one
 	-- plays at its own pace and the hands leave with its end (stretched, medicine played slow).
@@ -154,9 +198,9 @@ function anim_manager_item(anim_section_hud)
 	end
 	tmr = ini_eff:r_float_ex(used_item, "tm")
 	anim_exist_tm = tmr * 0.001
-	anim_use_time = anim_exist_tm * 0.367
+	anim_use_time = anim_exist_tm * scenes.used_at
 	CreateTimeEvent("ea_object_eater", "eat_my_obj", anim_use_time, eat_my_obj)
-	CreateTimeEvent("ea_slot_returner", "call_my_slot_back", (anim_exist_tm + 0.1), call_my_slot_back)
+	CreateTimeEvent("ea_slot_returner", "call_my_slot_back", (anim_exist_tm + scenes.device_back_after), call_my_slot_back)
 	if ciga_effects and ini_eff:line_exist(used_item, "smoke") then
 		ciga_effects.ciga_start(used_item)
 	end
@@ -165,40 +209,40 @@ function anim_manager_item(anim_section_hud)
 end
 
 function anim_manager_monster()
-	monster_usage_snd = sound_object(ini_eff:r_string_ex("item_ea_harv_wpn_knife", "anim_sound"))
+	monster_usage_snd = sound_object(ini_eff:r_string_ex(skinning.scene, "anim_sound"))
 	monster_usage_snd:play(db.actor, 0, sound_object.s2d)
-	level.add_cam_effector("itemuse_anm_effects\\harvest_skin_use.anm", 8558, false, "")
-	level.add_cam_effector("itemuse_anm_effects\\test.anm", 8559, false, "")
-	tmr = ini_eff:r_float_ex("item_ea_harv_wpn_knife", "anim_length")
+	for i, motion in ipairs(skinning.camera) do
+		level.add_cam_effector(motion, first_skinning_camera + i - 1, false, "")
+	end
+	tmr = ini_eff:r_float_ex(skinning.scene, "anim_length")
 	anim_exist_tm = tmr * 0.001
-	CreateTimeEvent("ea_slot_returner", "call_my_slot_back", (anim_exist_tm + 0.5), call_my_slot_back)
-	CreateTimeEvent("ea_blood_fx", "blood_fx", (1), blood_fx)
-	CreateTimeEvent("ea_blood_fx2", "blood_fx2", (1.6), blood_fx)
-	CreateTimeEvent("ea_blood_fx3", "blood_fx3", (2.1), blood_fx)
-	CreateTimeEvent("ea_blood_fx4", "blood_fx4", (2.2), blood_fx)
+	CreateTimeEvent("ea_slot_returner", "call_my_slot_back", (anim_exist_tm + skinning.device_back_after), call_my_slot_back)
+	for i, moment in ipairs(skinning.blood_moments) do
+		CreateTimeEvent("ea_blood_fx", "blood_fx" .. i, tonumber(moment), blood_fx)
+	end
 	CreateTimeEvent("ea_anim_stoper", "stop_my_monster_anim", anim_exist_tm, stop_my_monster_anim)
 end
 
 local failure_timer = 0
 function actor_on_update()
-	failure_timer = failure_timer + (device().time_delta / 17)
+	failure_timer = failure_timer + (device().time_delta / scenes.weapon_wait_count)
 	-- Someone else's scene still on the hands - the backpack being put away after the item was used
 	-- from the open inventory - is waited out too: started over it, one scene cut the other short.
 	local foreign = game.scene_active() and game.hud_scene_id() ~= ea_scene
-	if (db.actor:active_slot() ~= 0 or db.actor:active_detector() or foreign) and (failure_timer < 100) then
+	if (db.actor:active_slot() ~= 0 or db.actor:active_detector() or foreign) and (failure_timer < scenes.weapon_wait) then
 		return
-	elseif (failure_timer >= 100) then
+	elseif (failure_timer >= scenes.weapon_wait) then
 		-- The scene starts with the weapon still up; said out loud, it is an inventory problem.
 		printf("![da_anims] the weapon did not hide in time, slot=%s, detector=%s",
 			tostring(db.actor:active_slot()), tostring(db.actor:active_detector() ~= nil))
 	end
 	local anim_section_hud = nil
 	if used_monster then
-		anim_section_hud = "item_ea_harv_" .. (wpn or "wpn_knife5") .. "_hud"
+		anim_section_hud = skinning.knife_scenes .. (wpn or skinning.knife) .. "_hud"
 		-- A knife from another addon has no hud section of its own: fall back to the base knife
 		-- instead of hitting the model pool with a section without item_visual.
 		if (not system_ini():section_exist(anim_section_hud)) then
-			anim_section_hud = "item_ea_harv_wpn_knife_hud"
+			anim_section_hud = skinning.scene .. "_hud"
 		end
 		start_anim(anim_section_hud)
 		anim_manager_monster()
@@ -271,7 +315,7 @@ function actor_effects.use_weapon(f)
 		return
 	end
 	if f == 1 then
-		CreateTimeEvent("ea_def_use", "def_use_end", 0.5, def_use_end)
+		CreateTimeEvent("ea_def_use", "def_use_end", scenes.acts_again_after, def_use_end)
 	end
 	if f == 0 then
 		hide_hud_inventory()
@@ -293,7 +337,7 @@ function da_on_before_item_use(npc, obj, flags)
 
 	local item = obj:section()
 	if IsMoveState("mcClimb") then
-		SetHudMsg(game.translate_string("st_EA_ladder_item_not_allowed"), 3)
+		SetHudMsg(game.translate_string("st_EA_ladder_item_not_allowed"), scenes.ladder_notice)
 		flags.ret_value = false
 		return
 	end
@@ -304,44 +348,36 @@ function da_on_before_item_use(npc, obj, flags)
 	end
 end
 
--- The harvest: hooked where Dead Air opens the loot window, after its own checks. The scene
--- plays instead of the window and opens it itself at the end (ea_flag lifts the hook for that
--- one call).
+-- The opening of a carcass: hooked where Dead Air opens the loot window, after its own checks. The scene plays instead of
+-- the window and brings it up at its end; a carcass that has been opened before shows its window at once.
 if ui_mutant_loot and ui_mutant_loot.loot_ui then
-	local original_loot_ui = ui_mutant_loot.loot_ui
-	ea_open_loot_ui = original_loot_ui
+	local window = ui_mutant_loot.loot_ui
 	ui_mutant_loot.loot_ui = function(hud, obj)
-		if (not ea_flag) and enable_animations and mutant_loot_mod and obj then
-			monster_on_actor_use(obj)
-			return
-		end
-		return original_loot_ui(hud, obj)
+		if used_monster then return end
+		local opened = ui_mutant_loot.is_opened and ui_mutant_loot.is_opened(obj)
+		if not opened and skin(obj, function(carcass) window(get_hud(), carcass) end) then return end
+		return window(hud, obj)
 	end
+end
+
+-- The engine asks it before a press that a scene keeps from the player is thrown away. The skinning gives way to whatever
+-- else he wants to do - an attack above all - and the same press does it; Escape only ends the scene.
+_G.da_before_refused_press = function(action)
+	if not used_monster or not skinning.cut_short_by[action]
+	or time_global() - skinning_since < skinning.heeds_after * 1000 then
+		return true
+	end
+	cancel_scene()
+	return action ~= key_bindings.kQUIT
 end
 -- Monkey patches >--
 
 --< Time Events
 function call_my_slot_back()
-	game.only_allow_movekeys(false)
-	if take_item_anim and fake_monster then
-		return true
-	end
-	-- Slot 0 is "put everything away", not "as it was": the engine restores the previous slot
-	-- itself, and repeating a remembered 0 drew the weapon only to hide it again.
-	if active_slot and active_slot ~= 0 then
-		db.actor:activate_slot(active_slot)
-	end
 	if det_active then det_active:switch_state(1) end
+	det_active = nil
 	return true
 end
-
-local bone_list = {
-	[1] = "bip01_spine1",
-	[2] = "bip01_spine2",
-	[3] = "bip01_spine",
-	[4] = "bip01_pelvis",
-	[5] = "bip01_head",
-}
 
 -- Blood on the carcass during the skinning. The particle names come from the config: an
 -- unknown particle name is fatal in the engine, so nothing is hard-coded here.
@@ -360,8 +396,8 @@ end
 
 function blood_fx()
 	if not used_monster or used_monster:id() == 65535 then return true end
-	local fx_pos = used_monster:bone_position(bone_list[math.random(1, 5)])
-	fx_pos.y = fx_pos.y + 0.1
+	local fx_pos = used_monster:bone_position(skinning.blood_bones[math.random(#skinning.blood_bones)])
+	fx_pos.y = fx_pos.y + skinning.blood_height
 	for _, name in ipairs(blood_particle_names()) do
 		local fx = particles_object(name)
 		fx:play_at_pos(fx_pos)
@@ -401,28 +437,12 @@ function stop_my_monster_anim()
 	game.stop_hud_scene(ea_scene)
 	ea_scene = 0
 	ea_restore_actor()
+	local carcass, done = used_monster, after_skinning
+	used_monster, after_skinning = nil, nil
 	-- No carcass (a load in the middle of the scene brought the persisted event back with
-	-- nothing behind it) or a dead actor: the scene is over, the window does not open.
-	if not used_monster or not (db.actor and db.actor:alive()) then
-		used_monster = nil
-		return true
-	end
-	if used_monster:id() == 65535 or (not take_item_anim) then
-		used_monster = nil
-		return true
-	end
-	fake_monster = used_monster
-	used_monster = nil
-
-	-- Open the stock window; ea_flag keeps the hook above from starting the scene again.
-	ea_flag = true
-	local hud = get_hud()
-	local window = hud and ea_open_loot_ui and ea_open_loot_ui(hud, fake_monster)
-	ea_flag = nil
-	-- An empty carcass opens no window. Left marked, it played the trophy scene for whatever the player took next:
-	-- the PDA's hand item as well.
-	if not (window and window:IsShown()) then
-		fake_monster = nil
+	-- nothing behind it) or a dead actor: the scene is over, and nothing comes of it.
+	if carcass and done and carcass:id() ~= 65535 and db.actor and db.actor:alive() then
+		done(carcass)
 	end
 	return true
 end
@@ -438,17 +458,24 @@ local function remove_scene_events()
 	RemoveTimeEvent("ea_slot_returner", "call_my_slot_back")
 	RemoveTimeEvent("ea_anim_stoper", "stop_my_item_anim")
 	RemoveTimeEvent("ea_anim_stoper", "stop_my_monster_anim")
-	RemoveTimeEvent("ea_blood_fx", "blood_fx")
-	RemoveTimeEvent("ea_blood_fx2", "blood_fx2")
-	RemoveTimeEvent("ea_blood_fx3", "blood_fx3")
-	RemoveTimeEvent("ea_blood_fx4", "blood_fx4")
+	for i = 1, #skinning.blood_moments do
+		RemoveTimeEvent("ea_blood_fx", "blood_fx" .. i)
+	end
 end
 
--- A scene cut short: nothing of it runs later - no bite, no loot window, no slot juggling
--- on a corpse. The engine-side state (input, slots, hands) is released at once.
+-- A scene cut short: nothing of it runs later - no bite, no loot window, no part of a carcass.
+-- The engine-side state (input, slots, hands, the view) is released at once.
 function cancel_scene()
 	if not (used_item or used_monster) then return end
 	remove_scene_events()
+	if used_monster then
+		for i = 1, #skinning.camera do
+			level.remove_cam_effector(first_skinning_camera + i - 1)
+		end
+		-- a look at a point goes on until it gets there: it is there now
+		local ahead = vector():set(device().cam_pos)
+		db.actor:actor_look_at_point(ahead:add(device().cam_dir))
+	end
 	UnregisterScriptCallback("actor_on_update", actor_on_update)
 	game.stop_hud_scene(ea_scene)
 	ea_scene = 0
@@ -457,17 +484,19 @@ function cancel_scene()
 	ea_restore_actor()
 	used_item = nil
 	used_monster = nil
+	after_skinning = nil
 	obj_m = nil
-	det_active = nil
 	anim_section = nil
 	anim_exist_tm = nil
 	failure_timer = 0
+	CreateTimeEvent("ea_slot_returner", "call_my_slot_back", scenes.device_back_after, call_my_slot_back)
 end
 
 -- Death during a scene: the scene is cancelled here; the loot window of a skinning cut
 -- short would otherwise open over the death screen from the persisted time event.
 function actor_on_before_death(whoID, flags)
 	cancel_scene()
+	det_active = nil
 end
 -- Time Events >--
 
@@ -499,8 +528,8 @@ function ea_restore_actor()
 end
 
 function hide_det()
-	det_active = db.actor:active_detector() or nil
-	if det_active then det_active:switch_state(2) end
+	det_active = db.actor:active_detector() or det_active
+	if db.actor:active_detector() then det_active:switch_state(2) end
 end
 
 -- A load in the middle of a scene keeps the engine-side state (input gate, blocked slots, the
@@ -516,9 +545,9 @@ function actor_on_first_update()
 	UnregisterScriptCallback("actor_on_update", actor_on_update)
 	used_item = nil
 	used_monster = nil
+	after_skinning = nil
 	obj_m = nil
-	fake_monster = nil
-	ea_flag = nil
+	det_active = nil
 	anim_exist_tm = nil
 	db.actor:unblock_all_slots()
 	level.enable_input()
@@ -534,8 +563,8 @@ end
 
 -- Look at the carcass during the skinning.
 function recalc_actor_campos()
-	local pm = used_monster:bone_position("bip01_spine1")
-	pm.y = pm.y + 0.8
+	local pm = used_monster:bone_position(skinning.look_bone)
+	pm.y = pm.y + skinning.look_height
 	db.actor:actor_look_at_point(pm)
 end
 

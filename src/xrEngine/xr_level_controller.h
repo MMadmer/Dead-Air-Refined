@@ -246,7 +246,7 @@ struct keyboard_key
 {
     pcstr key_name;
     int dik;
-    xr_string key_local_name;
+    pcstr english_name; // where neither the layout of the keyboard nor the texts name it
 };
 
 struct game_action
@@ -278,6 +278,8 @@ pcstr DikToKeyname(int dik);
 int KeynameToDik(pcstr name, bool silent = false);
 keyboard_key* KeynameToPtr(pcstr name, bool silent = false);
 keyboard_key* DikToPtr(int dik, bool silent);
+// What the player knows the key by: made of the layout of his keyboard, the gamepad in use and the texts as they are now.
+pcstr KeyLocalName(const keyboard_key& key);
 
 bool IsBinded(EGameActions action_id, int dik, EKeyContext context = EKeyContext::Undefined);
 int GetActionDik(EGameActions action_id, int idx = -1);

@@ -3,8 +3,20 @@
 #pragma once
 
 #include "creature/ai/monsters/creature_part.h"
+#include "xrCore/Tuning.h"
 
 class CEntity;
+
+struct ThrowingBlows
+{
+    float chance, stronger;
+    void Read(const Tuning::Section& in)
+    {
+        in(chance, "chance");
+        in(stronger, "stronger");
+    }
+};
+inline const Tuning::Table<ThrowingBlows> g_throwing_blows{"engine_special_blows_throwing"};
 
 // Now and then a blow of the creature throws who it strikes.
 class CriticalBlows final : public CreaturePart
@@ -16,13 +28,12 @@ public:
 
     void load(pcstr section) override
     {
-        m_chance = pSettings->read_if_exists<float>(section, "critical_hit_chance", 0.25f);
+        m_chance = pSettings->read_if_exists<float>(section, "critical_hit_chance", g_throwing_blows->chance);
     }
 
     void on_blow(const CEntity* /*struck*/, float& impulse) override
     {
-        constexpr float stronger = 10.f;
         if (Random.randF() < m_chance)
-            impulse *= stronger;
+            impulse *= g_throwing_blows->stronger;
     }
 };

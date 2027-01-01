@@ -216,16 +216,16 @@ void CUISequenceSimpleItem::Start()
 {
     m_time_start = -3.0f;
     inherited::Start();
-    m_flags.set(etiStoredPauseState, Device.Paused());
 
-    if (m_flags.test(etiNeedPauseOn) && !m_flags.test(etiStoredPauseState))
-        Device.Pause(TRUE, TRUE, FALSE, "simpleitem_start");
+    const bool stands = Device.Paused();
+    if (m_flags.test(etiNeedPauseOn) && !stands)
+        Device.Pause(true, true, false, "tutorial item", this);
 
-    if (m_flags.test(etiNeedPauseOff) && m_flags.test(etiStoredPauseState))
-        Device.Pause(FALSE, TRUE, FALSE, "simpleitem_start");
+    if (m_flags.test(etiNeedPauseOff) && stands)
+        Device.Run(true, false, "tutorial item", this);
 
     if (m_flags.test(etiNeedPauseSound))
-        Device.Pause(TRUE, FALSE, TRUE, "simpleitem_start");
+        Device.Pause(true, false, true, "tutorial item", this);
 
     if (m_desired_cursor_pos.x && m_desired_cursor_pos.y)
         GetUICursor().SetUICursorPosition(m_desired_cursor_pos);
@@ -248,14 +248,7 @@ bool CUISequenceSimpleItem::Stop(bool bForce)
 
     m_sound.stop();
 
-    if (m_flags.test(etiNeedPauseOn) && !m_flags.test(etiStoredPauseState))
-        Device.Pause(FALSE, TRUE, FALSE, "simpleitem_stop");
-
-    if (m_flags.test(etiNeedPauseOff) && m_flags.test(etiStoredPauseState))
-        Device.Pause(TRUE, TRUE, FALSE, "simpleitem_stop");
-
-    if (m_flags.test(etiNeedPauseSound))
-        Device.Pause(FALSE, FALSE, TRUE, "simpleitem_stop");
+    leave_the_clock();
 
     ui::tutorials().close_pda();
     inherited::Stop();

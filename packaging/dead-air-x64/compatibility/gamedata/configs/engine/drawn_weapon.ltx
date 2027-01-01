@@ -1,0 +1,59 @@
+; People and the weapon in the hands of the player: how they move, look and speak (dead_air_x64_ai_social.script). Who takes
+; part and the pauses between words are in [ai_social_script] of dead_air_x64_ai.ltx, the ladder itself is the engine's.
+
+[engine_drawn_weapon]
+looks_every = 0.1             ; seconds from one look at everybody to the next
+word_again = 0.5              ; seconds until a phrase that could not begin is tried again
+life_waited = 10              ; seconds the life is asked who somebody new is, before he is taken as he stands
+remarker_sought = 6           ; seconds between two searches for somebody near enough for a remark
+glance = 2                    ; seconds he looks at the player as he speaks
+walks_for = 8                 ; seconds a walk may take: after that he stays where he is
+starts_for = 1.2              ; seconds he starts up at a shot before he aims
+demands_for = 2               ; seconds of the pose of a demand
+stands_after = 1, 2           ; seconds more after he stood ready for a danger, everybody his own time in the range
+parting_word_after = 1        ; seconds from the end of it all to a last word
+shove = 5.5                   ; the blow a follower is given, of the 5 at which a man strikes (xr_abuse.script)
+pressing = first, second, leave, fear ; words of [ai_social_voice] that are said before every pause
+recordings = 64               ; of a kind of words in a voice at most
+voice_priority = 2            ; of these words against whatever else he says
+
+; Places to walk to; turns are in degrees off the straight way from the player, tried in their order.
+[engine_drawn_weapon_ways]
+aside = 2                     ; metres out of the line of the weapon, and from the leader he walks to
+retreat = 6                   ; metres backwards, his eyes on the player
+retreat_turns = 0, 40, -40, 80, -80 ; the same turns are used by who leaves without a leader to go to
+leave = 20                    ; metres from the player
+walk_off = 15                 ; metres from a player who follows him
+walk_off_turns = 90, -90, 60, -60, 120, -120 ; of the way off a player who follows him
+room = 0.7                    ; of the metres wanted: a turn with so much room is taken at once
+shortest = 1                  ; metres: a shorter way is none
+arrived = 0.5                 ; square metres to the place: he is there
+guard_near = 10               ; metres to the one who called him: a guard no longer runs
+shove_within = 2              ; metres to the player
+return_within = 60            ; metres to the player: farther off nobody is seen to come back from a danger
+
+; States of the body (state_lib.script), and the motion of the one that is made here.
+[engine_drawn_weapon_poses]
+aims = threat_na              ; at the player
+warns = threat                ; a guard with his first warning
+yields = hands_up             ; a frightened one, a trader
+ducks = hide_na, hide_no_wpn  ; a trader who is shot at: with a weapon, without one
+leaves = run                  ; he goes away from the player
+comes = rush, raid            ; a guard who was called: from afar, near
+demands = claim, backoff      ; to be left alone: with a weapon in the hands, without one
+ready = guard                 ; he stands ready after a danger
+starts = ispug_0              ; the motion of a start at a shot
+
+; A trader who stands on motions of his own (Sidorovich), while a weapon is aimed at him.
+[engine_drawn_weapon_trader]
+angry = talk_angry_0          ; the motion of his body
+wonders = wonder              ; the one that takes turns with it
+talks = talk_                 ; the motion of his head as he speaks, its number follows
+talk_numbers = 1, 3           ; the least and the most of it
+says = trader_wait            ; the set of his words (mob_sound.script)
+
+; A story at a fire that was broken off.
+[engine_broken_story]
+looks_every = 0.5             ; seconds from one look whether the circle is quiet to the next
+circle_talks = 2000           ; milliseconds no other story begins after a look, for every second of looks_every
+told_for = 10000              ; milliseconds the circle listens at least once the story goes on

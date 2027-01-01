@@ -2,118 +2,56 @@
 -- Faction Select for Call of Chernobyl
 -- alundaio
 
-local loadout_cost =
-{
-	30, --1
-	50, --2
-	20, --3
-	40, --4
-	30, --5
-	60, --6
-	40, --7
-	--perks
-	20, --8
-	20, --9
-	20, --10
-	20, --11
-	30, --12	
-	30, --13
-	30, --14
-	30, --15
-	30, --16
-	
-}
+-- The sets the window offers, by their numbers from 1: what each costs; the first ones give things, every one after them a perk.
+local SET_THINGS = "engine_new_game_set_things"
 
+local function words_of(section, key)
+	local words = {}
+	for word in string.gmatch(system_ini():r_string(section, key), "[^,%s]+") do
+		words[#words + 1] = word
+	end
+	return words
+end
+
+local loadout_cost = {}
+for i, points in ipairs(words_of("engine_new_game_sets", "points")) do
+	loadout_cost[i] = tonumber(points)
+end
+
+-- A row of things is section[:count], a|b is one of them at random.
+local function create_things(row)
+	local names, count = string.match(row, "^(.-):(%d+)$")
+	local ways = {}
+	for name in string.gmatch(names or row, "[^|]+") do
+		ways[#ways + 1] = name
+	end
+	local section = #ways > 1 and ways[math.ceil((101 - math.random(100)) * #ways / 100)] or ways[1]
+	for i = 1, tonumber(count) or 1 do
+		alife():create(section,db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
+	end
+end
 
 local function create_loadout(number)
-
-	if (number == 1) then
-	
-		if (math.random(100) > 50) then
-			alife():create("wpn_toz34_obrez",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		else
-			alife():create("wpn_bm16",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
+	local with_things = system_ini():line_count(SET_THINGS)
+	if (number > with_things) then
+		local perk = words_of("engine_start_kit", "perks")[number - with_things]
+		if (perk) then
+			give_info(perk)
 		end
-		alife():create("ammo_12x70_buck",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("novice_outfit",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("helm_cloth_mask",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("device_flashlight",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("cigarettes_russian_2",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-	elseif (number == 2) then
-		alife():create("wpn_knife3",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("wpn_ak74u",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("ammo_5.45x39_ap",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("ammo_5.45x39_ap",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("grenade_f1",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("grenade_f1",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("grenade_f1",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-	elseif (number == 3) then
-		alife():create("tushonka",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("tushonka",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("medkit",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("bandage",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("bandage",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("bandage",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("antirad",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("drug_charcoal_5",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("bottle_metal_3",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-	elseif (number == 4) then
-		alife():create("helm_respirator",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("geiger",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("detector_simple",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("lead_box",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("backpack_heavy",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-	elseif (number == 5) then
-		alife():create("itm_repairkit_tier_1",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("tarpaulin",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("textolite",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("capacitors",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("transistors",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("colophony",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("copper_coil",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("rope",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("swiss",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("textile_patch_b",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("wpn_hand_hammer",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("wpn_addon_scope_pu",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-	elseif (number == 6) then
-		alife():create("stalker_outfit",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("device_torch_dummy",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-	elseif (number == 7) then
-		alife():create("merc_outfit",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("device_lighter",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("wpn_sil_9mm",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("batteries_dead",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("grooming",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("picture_woman",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("cards",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("flashlight_broken",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-		alife():create("mirror",db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),0)
-	
-	elseif (number == 8) then
-		give_info("perk_knife_master")
-	elseif (number == 9) then
-		give_info("perk_craft")
-	elseif (number == 10) then
-		give_info("perk_strong_stomach")
-	elseif (number == 11) then
-		give_info("perk_lead_backpack")
-	elseif (number == 12) then
-		give_info("perk_steady_hands")
-	elseif (number == 13) then
-		give_info("perk_butcher")
-	elseif (number == 14) then
-		give_info("perk_authority")
-	elseif (number == 15) then
-		give_info("perk_thoroughness")
-	elseif (number == 16) then
-		give_info("perk_geologist")
+		return
 	end
-	
+	for _, row in ipairs(words_of(SET_THINGS, tostring(number))) do
+		create_things(row)
+	end
 end
 ------------------
 -- on_game_load()
 ------------------
+local START_PLACE = system_ini():r_string("engine_new_game_start", "place")
+local LASTSTAND_PLACE = system_ini():r_string("engine_new_game_start", "last_stand_place")
+local LASTSTAND_FACTION = system_ini():r_string("engine_new_game_start", "last_stand_faction")
+local OWN_VERTEX = system_ini():r_u32("engine_new_game_start", "own_vertex")
+local START_AFTER = system_ini():r_u32("engine_new_game_start", "start_after")
 local spawn_path, start_pos
 local function on_game_load(binder)
 	local config = axr_main.config
@@ -269,8 +207,9 @@ local function actor_on_first_update(binder,delta)
 
 	-- Survival mode
 	if (IsSurvivalMode()) then
-		game_relations.change_factions_community_num("zombied",0,-5000)
-		game_relations.change_factions_community_num("monolith",0,-5000)
+		for turned, goodwill in pairs(dead_air_x64_relations.survival_goodwill()) do
+			game_relations.change_factions_community_num(turned,0,goodwill)
+		end
 		--[[ Survival squad
 		local faction = character_community(db.actor):sub(7)
 		if (system_ini():section_exist("survival_squad_"..faction) and start_pos) then
@@ -297,14 +236,14 @@ local function actor_on_first_update(binder,delta)
 
 	
 	if (start_pos and #start_pos == 3) then		
-		if (start_pos[2] ~= 5303) then
+		if (start_pos[2] ~= OWN_VERTEX) then
 			ChangeLevel(start_pos[3],start_pos[1],start_pos[2],vector():set(0,0,0))
 		end
 	end
 end
 
 local function actor_on_update()
-	if (not xr_actor.first_update_time) or (xr_actor.first_update_time+500 > time_global()) then
+	if (not xr_actor.first_update_time) or (xr_actor.first_update_time+START_AFTER > time_global()) then
 		return
 	end
 	actor_on_first_update()
@@ -372,7 +311,14 @@ options = {
 	{"ck_good_loot",	"check_good_loot"},
 }
 
-local all_points = 100
+local all_points = system_ini():r_u32("engine_new_game_window", "points")
+local sum_gap = system_ini():r_float("engine_new_game_window", "sum_gap")
+local hint_margin = system_ini():r_float("engine_new_game_window", "hint_margin")
+local dear_sign = system_ini():r_u32("engine_new_game_window", "dear_sign")
+local row_words = system_ini():r_vector("engine_new_game_window", "row_words")
+local row_colour = system_ini():r_vector("engine_new_game_window", "row_colour")
+local list_font = system_ini():r_string("engine_window_lists", "font")
+local name_size = system_ini():r_float("engine_window_lists", "name_size")
 local set_xml -- the layout the rows of the sets are made by
 
 local function place_of(xml, path)
@@ -392,7 +338,7 @@ function faction_ui:__init(owner) super()
 
 	self.ini = ini_file("plugins\\faction_loadouts.ltx")
 	
-	if (axr_main.config:r_value("mm_options","enable_debug_hud",1,false) == true) and DEV_DEBUG_DEV then
+	if (axr_main.config:r_value("mm_options","enable_debug_hud",1) == true) and DEV_DEBUG_DEV then
 		self.ini = ini_file("plugins\\faction_loadouts_debug.ltx")
 	end
 	
@@ -516,7 +462,7 @@ function faction_ui:InitLoadout(xml)
 			local caption = self["caption_loadout"..i]
 			caption:AdjustWidthToText()
 			local sum = xml:InitStatic(node..":sum",self.dialog)
-			sum:SetWndPos(vector2():set(caption:GetWndPos().x + caption:GetWidth() + 6, sum:GetWndPos().y))
+			sum:SetWndPos(vector2():set(caption:GetWndPos().x + caption:GetWidth() + sum_gap, sum:GetWndPos().y))
 			self["sum_loadout"..i] = sum
 		end
 
@@ -628,7 +574,7 @@ function faction_ui:SetHint(text,pos,beside)
 		local rect = Frect()
 		beside:GetAbsoluteRect(rect)
 		local high = self.hint_wnd:GetHeight()
-		local top = math.max(math.min((rect.y1 + rect.y2 - high) / 2, 768 - high - 8), 8)
+		local top = math.max(math.min((rect.y1 + rect.y2 - high) / 2, 768 - high - hint_margin), hint_margin)
 		self.hint_wnd:SetWndPos(vector2():set(self.hint_place:GetWndPos().x, top))
 		return
 	end
@@ -1011,13 +957,12 @@ function faction_ui:OnStartGame()
 	
 	if not DEV_DEBUG_DEV then
 		if (self.ck_laststand and self.ck_laststand:GetCheck() and true or nil) then
-			self.start_location = "military_base"
-			self.start_list:SetText(game.translate_string("ui_st_military_base"))
-			self.selected_faction = "freedom"
+			self.start_location = LASTSTAND_PLACE
+			self.selected_faction = LASTSTAND_FACTION
 		else
-			self.start_location = "_rookie_village"
-			self.start_list:SetText(game.translate_string("ui_st_rookie_village"))	
+			self.start_location = START_PLACE
 		end
+		self.start_list:SetText(game.translate_string("ui_st_"..string.gsub(self.start_location, "^_", "")))
 	end
 
 	axr_main.config:w_value("character_creation","new_game_hardcore_mode",self.ck_hardcore and self.ck_hardcore:GetCheck() and true or nil)
@@ -1049,7 +994,7 @@ function faction_ui:OnStartGame()
 end
 
 class "set_list_text" (CUIListBoxItem)
-function set_list_text:__init(idx, points) super(22)
+function set_list_text:__init(idx, points) super(row_words.y)
 	self.idx					= idx
 	self.points					= points
 	self.string 				= "loadout_"..idx
@@ -1059,8 +1004,8 @@ function set_list_text:__init(idx, points) super(22)
 
 	local node = "main_dialog:loadout_set"
 	if not (set_xml and set_xml:NodeExist(node)) then
-		self.text:SetWndRect	(Frect():set(0,0,400,22))
-		self:SetTextColor		(GetARGB(255, 130, 128, 120))
+		self.text:SetWndRect	(Frect():set(0,0,row_words.x,row_words.y))
+		self:SetTextColor		(GetARGB(255, row_colour.x, row_colour.y, row_colour.z))
 		self.text:SetFont		(GetFontLetterica16Russian())
 		return
 	end
@@ -1068,7 +1013,7 @@ function set_list_text:__init(idx, points) super(22)
 	local place = place_of(set_xml, node..":name")
 	self.text:SetWndPos			(place:GetWndPos())
 	self.text:SetWndSize		(place:GetWndSize())
-	self.text:SetFont			(GetFontOfSize("letterica18", 14.93))
+	self.text:SetFont			(GetFontOfSize(list_font, name_size))
 	self.price					= set_xml:InitStatic(node..":price", self)
 	self.price:SetText			(tostring(points))
 
@@ -1097,6 +1042,6 @@ function set_list_text:SetDear(dear)
 	self.text:Show				(not dear)
 	self.price:Show				(not dear)
 	if self.sign then
-		self.sign:SetTextureColor(GetARGB(dear and 120 or 255, 255, 255, 255))
+		self.sign:SetTextureColor(GetARGB(dear and dear_sign or 255, 255, 255, 255))
 	end
 end

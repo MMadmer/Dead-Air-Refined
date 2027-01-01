@@ -1,0 +1,60 @@
+; What the wind and the walkers make the plants sound like. The recordings are level to a peak of -8 dB, as the sounds of the
+; game are: another one has to be so too, or the volumes here mean something else.
+
+; A list is of the grass, a bush, a tree.
+[engine_rustle]
+volume = 0.26, 0.50, 0.78
+pitch = 1.05, 1.00, 0.94
+near = 1, 2, 4                ; metres: no quieter than this near
+far = 22, 40, 90              ; metres: not heard from farther
+size = 0.5, 0.8, 3            ; metres, the radius of what rustles
+grass = dead_air_x64\grass_rustle
+leaves = dead_air_x64\leaves_rustle
+; A bush sounds as the material whose name holds the first word does in the one whose name holds one of the others; so does
+; what has no sound of its own.
+bush_walker = actor
+bush_plants = bush, grass
+faintest = 0.10               ; strength of the wind at a place, below it nothing rustles there
+most_heard = 5                ; at once, of all kinds
+silent_at = 0.08              ; strength of the wind
+full_over = 0.72              ; as much more, and it is as loud as it gets
+curve = 1.4                   ; the power of the way between the two
+pitch_spread = 0.92, 1.08
+unknown_length = 1            ; seconds of a recording that does not tell its own
+every = 0.25                  ; seconds between two looks about
+shaken = 0.3                  ; strength of a local source a plant answers at once, though it has just rustled
+
+[engine_rustle_trees]
+within = 70                   ; metres
+most = 24                     ; the nearest of them
+look_every = 2                ; seconds between two searches for the nearest
+chance = 0.35                 ; of a tree the wind has reached, in a calm
+chance_by_wind = 0.65         ; as much more at a gale
+crown = 4                     ; metres over the root
+rests = 4, 9                  ; seconds
+
+; The grass and the bushes round the listener, one place in each eighth of the way round.
+[engine_rustle_ground]
+least_green = 0.10            ; of what is about is green at least, 0..1
+aside = 0.2                   ; radians from the middle of the eighth, either way
+distance = 6, 16              ; metres
+height = 0.4                  ; metres over the listener
+chance = 0.30                 ; of a place the wind has reached, in a calm
+chance_by_wind = 0.70         ; as much more at a gale
+bushes = 0.6                  ; of the places are a bush's, the others the grass's
+rests = 3, 7                  ; seconds
+
+; The steps of whoever walks in the grass: heard in a calm too.
+[engine_rustle_steps]
+slowest = 0.6                 ; m/s
+full_over = 4.4               ; m/s more, and it is as loud as it gets
+within = 20                   ; metres
+height = 0.25                 ; metres over the feet
+volume = 0.075
+volume_by_speed = 0.10
+pitch = 1.10
+pitch_spread = 0.94, 1.06
+range = 1, 12                 ; metres: no quieter than this near, not heard from farther
+unknown_length = 0.6          ; seconds of a recording that does not tell its own
+overlap = 0.55                ; of a recording, then the voice is free for the next step
+every = 0.28, 0.45            ; seconds between the steps of one walker

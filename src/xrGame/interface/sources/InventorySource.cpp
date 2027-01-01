@@ -18,6 +18,7 @@
 #include "interface/GameUI.h"
 #include "interface/mod_item_menu.h"
 #include "interface/sources/InventoryToolsSource.h"
+#include "interface/sources/SourceData.h"
 #include "interface/ui/UIInventoryUtilities.h"
 #include "interface/window_events.h"
 #include "item/ActorBackpack.h"
@@ -44,6 +45,7 @@
 #include "object/script_game_object.h"
 #include "player/Actor.h"
 #include "player/QuickSlots.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrLocalization/StringTable.h"
 #include "xrEngine/xr_object_list.h"
@@ -116,6 +118,45 @@ struct Session
 };
 static Session s;
 
+namespace
+{
+struct InventoryWindow
+{
+    u32 deeds_kept, written_every;
+    float weight_parts, reach;
+    xr_vector<shared_str> drunk, eaten;
+    void Read(const Tuning::Section& in)
+    {
+        in(deeds_kept, "deeds_kept", 1);
+        in(written_every, "written_every");
+        in(weight_parts, "weight_parts", 1.f);
+        in(reach, "reach");
+        in(drunk, "drunk");
+        in(eaten, "eaten");
+    }
+};
+const Tuning::Table<InventoryWindow> g_window{"engine_inventory_window"};
+
+struct AddonMounts
+{
+    float worst_condition;
+    Fvector2 breaks_over;
+    void Read(const Tuning::Section& in)
+    {
+        in(worst_condition, "worst_condition");
+        in(breaks_over, "breaks_over");
+    }
+};
+const Tuning::Table<AddonMounts> g_mounts{"engine_addon_mounts"};
+} // namespace
+
+// As the windows show it.
+static float rounded_weight(const float weight)
+{
+    const float parts = g_window->weight_parts;
+    return std::round(weight * parts) / parts;
+}
+
 static void expire()
 {
     s.stale = true;
@@ -125,8 +166,7 @@ static void expire()
 
 static void done(const ui::Deed deed)
 {
-    constexpr size_t kept = 4;
-    if (s.deeds.size() == kept)
+    if (s.deeds.size() >= g_window->deeds_kept)
         s.deeds.erase(s.deeds.begin());
     s.deeds.push_back({++s.deed, deed});
     xr_vector<ui::DoneView> last = s.deeds;
@@ -701,7 +741,7 @@ static xr_vector<ui::ItemAct> acts(const xr_vector<u16>& stack)
 
     if (s.mode == mmUpgrade)
     {
-        const bool worn_out = item->GetCondition() < 0.99f;
+        const bool worn_out = item->GetCondition() < sources::g_item_windows->as_new;
         if (worn_out && (smart_cast<CCustomOutfit*>(item) || smart_cast<CWeapon*>(item) || smart_cast<CHelmet*>(item)))
             add(INVENTORY_REPAIR, "ui_inv_repair");
         return rows;
@@ -757,15 +797,14 @@ static xr_vector<ui::ItemAct> acts(const xr_vector<u16>& stack)
     pcstr use_words = pSettings->read_if_exists<pcstr>(section, "default_use_text", nullptr);
     if (!use_words)
     {
-        const auto is = [&section](const auto... names) { return ((xr_strcmp(section, names) == 0) || ...); };
         if (smart_cast<CMedkit*>(item) || smart_cast<CAntirad*>(item))
             use_words = "st_use";
         else if (smart_cast<CBottleItem*>(item))
             use_words = "st_drink";
         else if (smart_cast<CEatableItem*>(item))
-            use_words = is("vodka", "energy_drink")  ? "st_drink" :
-                is("bread", "kolbasa", "conserva") ? "st_eat" :
-                                                     "st_use";
+            use_words = std::ranges::contains(g_window->drunk, section) ? "st_drink" :
+                std::ranges::contains(g_window->eaten, section)        ? "st_eat" :
+                                                                         "st_use";
     }
     if (use_words)
         add(INVENTORY_EAT_ACTION, use_words);
@@ -826,8 +865,8 @@ static bool detach(CWeapon& weapon, const int act)
     if (!weapon.Detach(name.c_str(), true))
         return false;
     // What holds the addon of a worn weapon may break as it comes off.
-    const float condition = std::max(weapon.GetCondition(), 0.2f);
-    if (::Random.randF(0.f, 0.9f) > condition)
+    const float condition = std::max(weapon.GetCondition(), g_mounts->worst_condition);
+    if (::Random.randF(g_mounts->breaks_over.x, g_mounts->breaks_over.y) > condition)
         weapon.SetConditionType(weapon.GetConditionType() | u32(mount));
     return true;
 }
@@ -1298,15 +1337,13 @@ static bool too_far()
         return true;
     if (s.anywhere || (s.partner && s.partner->NeedOsoznanieMode()))
         return false;
-    constexpr float reach = 3.f;
-    return player->Position().distance_to(other->Position()) > reach;
+    return player->Position().distance_to(other->Position()) > g_window->reach;
 }
 
 static bool arrived(const Moving& moving)
 {
-    constexpr u32 patience = 1000;
     const CInventoryItem* item = item_of(moving.id);
-    return !item || lies_in(*item) == moving.to || Device.dwTimeContinual - moving.since > patience;
+    return !item || lies_in(*item) == moving.to || Device.dwTimeContinual - moving.since > sources::g_item_windows->hand_patience;
 }
 
 static ui::ItemView view_of(CInventoryItem& item)
@@ -1495,7 +1532,7 @@ static void write_theirs(ui::Inventory& model)
     }
     else
         load.weight = weight;
-    load.weight = std::round(load.weight * 10.f) / 10.f;
+    load.weight = rounded_weight(load.weight);
     model.their_load.Set(load);
 }
 
@@ -1534,7 +1571,7 @@ static void write_tables(ui::Inventory& model)
             buy.affordable = s.actor->get_money() >= buy.sum;
         }
         for (ui::DealView* deal : {&sell, &buy})
-            deal->weight = std::round(deal->weight * 10.f) / 10.f;
+            deal->weight = rounded_weight(deal->weight);
     }
     model.sell.Set(sell);
     model.buy.Set(buy);
@@ -1543,7 +1580,7 @@ static void write_tables(ui::Inventory& model)
 static void write_load(ui::Inventory& model)
 {
     ui::LoadView load;
-    load.weight = std::round(own().TotalWeight() * 10.f) / 10.f;
+    load.weight = rounded_weight(own().TotalWeight());
     load.most = load.walk = load.over = s.actor->MaxCarryWeight();
     if (const CActor* actor = smart_cast<CActor*>(s.actor.get()))
         load.over = actor->MaxWalkWeight();
@@ -1609,8 +1646,7 @@ static void write()
     if (own().Revision() != s.own_revision || revision() != s.their_revision)
         s.stale = true;
     // What does not raise a revision: the wear, the addons, the prices.
-    constexpr u32 breath = 300;
-    if (!s.stale && Device.dwTimeContinual - s.written < breath)
+    if (!s.stale && Device.dwTimeContinual - s.written < g_window->written_every)
         return;
 
     if (s.stale)

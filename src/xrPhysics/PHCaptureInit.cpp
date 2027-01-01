@@ -118,22 +118,22 @@ void CPHCapture::Init()
     const auto number = [ini](const pcstr key, const float mans) { return ini ? ini->r_float("capture", key) : mans; };
 
     if (Fvector at; !m_character->PhysicsRefObject()->ObjectHands(at, m_pull_distance))
-        m_pull_distance = number("pull_distance", 1.4f);
+        m_pull_distance = number("pull_distance", g_dragging->reach);
     if (HandPosition().distance_to(m_taget_element->mass_Center()) > m_pull_distance)
         return;
 
-    float pool_force_factor = 4.f;
-    m_capture_distance = number("distance", 0.3f);
-    m_capture_force = number("capture_force", 20500.f);
-    m_capture_time = u32(number("time_limit", 3.f) * 1000.f);
+    m_capture_distance = number("distance", g_dragging->in_hand);
+    m_capture_force = number("capture_force", g_dragging->hold);
+    m_capture_time = u32(number("time_limit", g_dragging->time) * 1000.f);
     m_time_start = ph_world->Times().dwTimeGlobal;
-    float max_pull_force = number("pull_force", 8000.f);
-    m_pull_force = pool_force_factor * ph_world->Gravity() * m_taget_element->PhysicsShell()->getMass();
+    float max_pull_force = number("pull_force", g_dragging->pull);
+    m_pull_force = g_dragging->pull_weights * ph_world->Gravity() * m_taget_element->PhysicsShell()->getMass();
     if (m_pull_force > max_pull_force)
         m_pull_force = max_pull_force;
-    float pulling_vel_scale = number("velocity_scale", 0.022f);
+    float pulling_vel_scale = number("velocity_scale", g_dragging->slowed);
 
-    m_taget_element->set_DynamicLimits(default_l_limit * pulling_vel_scale, default_w_limit * pulling_vel_scale);
+    m_taget_element->set_DynamicLimits(
+        g_free_bodies->fastest * pulling_vel_scale, g_free_bodies->fastest_turn * pulling_vel_scale);
     m_character->PassThrough(m_taget_object);
     IPhysicsShellHolder* A = m_character->PhysicsRefObject();
     if (A->IsActor())

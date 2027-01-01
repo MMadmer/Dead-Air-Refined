@@ -8,6 +8,24 @@
 #include "SoundRender_Emitter.h"
 #include "SoundRender_Source.h"
 
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\sound_walls.ltx
+struct SoundSceneData
+{
+    float beside, zone_below;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(beside, "beside");
+        in(zone_below, "zone_below");
+    }
+};
+const Tuning::Table<SoundSceneData> g_sound_scene{"engine_sound_scene"};
+} // namespace
+
 CSoundRender_Scene::~CSoundRender_Scene()
 {
     stop_emitters();
@@ -29,17 +47,6 @@ void CSoundRender_Scene::stop_emitters() const
 {
     for (const auto& emit : s_emitters)
         emit->end();
-}
-
-int CSoundRender_Scene::pause_emitters(bool pauseState)
-{
-    m_iPauseCounter += pauseState ? +1 : -1;
-    VERIFY(m_iPauseCounter >= 0);
-
-    for (const auto& emit : s_emitters)
-        emit->pause(pauseState, pauseState ? m_iPauseCounter : m_iPauseCounter + 1);
-
-    return m_iPauseCounter;
 }
 
 void CSoundRender_Scene::set_handler(sound_event* E) { sound_event_handler = E; }
@@ -203,10 +210,10 @@ CSoundRender_Emitter* CSoundRender_Scene::i_play(ref_sound& S, const CSound_sour
     return s_emitters.emplace_back(E);
 }
 
-float CSoundRender_Scene::get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt, float dispersion)
+float CSoundRender_Scene::get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt)
 {
     Fvector way;
-    way.random_dir().mul(dispersion).add(snd_pt).sub(hear_pt);
+    way.random_dir().mul(g_sound_scene->beside).add(snd_pt).sub(hear_pt);
     const float length = way.magnitude();
     return length > EPS_L ? m_geometry.veiled(hear_pt, way.div(length), length) : 1.f;
 }
@@ -215,7 +222,7 @@ const CSoundRender_Environment* CSoundRender_Scene::authored_environment(const F
 {
     constexpr Fvector down = { 0, -1, 0 };
     CDB::RAY_HIT hit;
-    if (!geom_ENV || !sound_mesh::nearest(*geom_ENV, P, down, 1000.f, nullptr, nullptr, hit))
+    if (!geom_ENV || !sound_mesh::nearest(*geom_ENV, P, down, g_sound_scene->zone_below, nullptr, nullptr, hit))
         return nullptr;
     Fvector normal;
     normal.mknormal(hit.verts[0], hit.verts[1], hit.verts[2]);

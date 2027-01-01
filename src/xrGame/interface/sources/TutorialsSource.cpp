@@ -15,8 +15,6 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/XR_IOConsole.h"
 
-#include <optional>
-
 namespace
 {
 CGameUI* scene_game() { return g_pGameLevel ? CurrentGameUI() : nullptr; }
@@ -33,9 +31,6 @@ constexpr STutorialPage tutorial_pages[] = {
     {"pda_ranking", "eptRanking"},
     {"pda_logs", "eptLogs"},
 };
-
-// Whether time went slower with the PDA open before a scene took it.
-std::optional<bool> s_scene_dilation;
 
 pcstr open_scene_pda(pcstr section)
 {
@@ -58,8 +53,7 @@ pcstr open_scene_pda(pcstr section)
 
     if (pda.IsShown() != open)
     {
-        s_scene_dilation = TimeDilator()->GetModeEnability(UITimeDilator::Pda);
-        TimeDilator()->SetModeEnability(UITimeDilator::Pda, false);
+        TimeDilator()->LetScene(true);
         pda.ShowOrHideDialog(true);
     }
     return nullptr;
@@ -70,9 +64,7 @@ pcstr close_scene_pda()
     CGameUI* const game = scene_game();
     if (game && game->GetPdaMenu().IsShown())
         game->GetPdaMenu().HideDialog();
-    if (s_scene_dilation)
-        TimeDilator()->SetModeEnability(UITimeDilator::Pda, *s_scene_dilation);
-    s_scene_dilation.reset();
+    TimeDilator()->LetScene(false);
     return nullptr;
 }
 

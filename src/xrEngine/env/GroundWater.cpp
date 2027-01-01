@@ -14,6 +14,7 @@
 #include "env/Wind.h"
 
 #include "xrCore/Threading/TaskManager.hpp"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <atomic>
@@ -24,19 +25,83 @@ GroundSettings ground_settings;
 
 namespace
 {
-// The clocks were set in a game whose time goes ten times as fast as the player's.
-constexpr float game_rate = 10.f;
-// Less than this wets nothing.
-constexpr float rain_least = 0.02f;
-// The seconds between two steps while the ground changes, and while it does not.
-constexpr float step_seconds = 0.1f, still_seconds = 0.5f;
-// More seconds than these at once have a weather of their own: the last hour is worked by the minute, what was before it
-// as one stretch.
-constexpr float replay_least = 2.f, replay_length = 3600.f, replay_step = 60.f;
-// A level whose ground no save holds begins as the last half an hour left it.
-constexpr float unknown_seconds = 1800.f;
-// The part of the rows whose wind and sun are asked anew with every step.
-constexpr int expose_part = 32;
+struct WetGround
+{
+    float game_rate, least_rain, step_every, still_every, look_unknown, dry_under;
+    int exposed_part;
+    void Read(const Tuning::Section& in)
+    {
+        in(game_rate, "game_rate", 0.001f);
+        in(least_rain, "least_rain", 0.f);
+        in(step_every, "step_every", 0.f);
+        in(still_every, "still_every", 0.f);
+        in(exposed_part, "exposed_part", 1, 4096);
+        in(look_unknown, "look_unknown", 0.f, 1.f);
+        in(dry_under, "dry_under");
+    }
+};
+const Tuning::Table<WetGround> g_wet_ground{"engine_wet_ground"};
+
+struct WetGroundPast
+{
+    float from, by_step, step, unknown;
+    void Read(const Tuning::Section& in)
+    {
+        in(from, "from", 0.001f);
+        in(by_step, "by_step", 1.f, 86400.f);
+        in(step, "step", 1.f);
+        in(unknown, "unknown", 0.f);
+    }
+};
+const Tuning::Table<WetGroundPast> g_wet_ground_past{"engine_wet_ground_past"};
+
+// (A save takes no more than 256 cells a side, of 1 to 64 m.)
+struct WetGroundCells
+{
+    float across;
+    Fvector2 size;
+    int most;
+    void Read(const Tuning::Section& in)
+    {
+        in(across, "across", 1.f);
+        in(size, "size", 1.f, 64.f);
+        in(most, "most", 1, 256);
+    }
+};
+const Tuning::Table<WetGroundCells> g_wet_ground_cells{"engine_wet_ground_cells"};
+
+struct WetGroundWets
+{
+    float least, by_rain, film, pool;
+    void Read(const Tuning::Section& in)
+    {
+        in(least, "least");
+        in(by_rain, "by_rain");
+        in(film, "film");
+        in(pool, "pool");
+    }
+};
+const Tuning::Table<WetGroundWets> g_wet_ground_wets{"engine_wet_ground_wets"};
+
+struct WetGroundDries
+{
+    float mild, doubles_by, still, by_wind, wind_most, film, pool, look;
+    Fvector2 warmth;
+    void Read(const Tuning::Section& in)
+    {
+        in(mild, "mild");
+        in(doubles_by, "doubles_by", 0.001f);
+        in(warmth, "warmth", 0.f, 1000.f);
+        in(still, "still");
+        in(by_wind, "by_wind");
+        in(wind_most, "wind_most");
+        in(film, "film");
+        in(pool, "pool");
+        in(look, "look", 0.001f);
+    }
+};
+const Tuning::Table<WetGroundDries> g_wet_ground_dries{"engine_wet_ground_dries"};
+
 constexpr float day_seconds = 86400.f;
 
 float unpack(u32 word, u32 shift) { return float((word >> shift) & 255u) * (1.f / 255.f); }
@@ -122,10 +187,11 @@ GroundPlan GroundPlan::Over(const OpennessMap* map)
         return plan;
     const float side_x = float(map->width) * map->texel, side_z = float(map->depth) * map->texel;
     const float most = std::max(side_x, side_z);
+    const WetGroundCells& law = *g_wet_ground_cells;
     plan.corner = map->corner;
-    plan.cell = std::max(clampr(most / 128.f, 8.f, 16.f), most / 256.f);
-    plan.width = clampr(iCeil(side_x / plan.cell), 1, 256);
-    plan.depth = clampr(iCeil(side_z / plan.cell), 1, 256);
+    plan.cell = std::max(clampr(most / law.across, law.size.x, law.size.y), most / float(law.most));
+    plan.width = clampr(iCeil(side_x / plan.cell), 1, law.most);
+    plan.depth = clampr(iCeil(side_z / plan.cell), 1, law.most);
     return plan;
 }
 
@@ -217,12 +283,13 @@ void GroundGrid::Expose(const OpennessFrame& open, const GroundStep& step, int f
 
 void GroundGrid::Pass(const GroundStep& step, const RainMap* map, const GroundSettings& settings)
 {
-    // A heavy rain makes the surfaces shine in an eighteenth of the time it soaks the ground in, and fills the hollows in
-    // twice that time; the hollows take five thirds of the time the ground does to dry, the surfaces a sixth of it.
+    const WetGroundWets wet_by = *g_wet_ground_wets;
+    const WetGroundDries dry_by = *g_wet_ground_dries;
+    const float least_rain = g_wet_ground->least_rain;
     const float soaks = std::max(settings.buildup, EPS_S);
     const float dries = soaks * std::max(settings.dry, EPS_S);
-    // Twice as fast for every twenty degrees; a mild day with a light wind and no sun is the measure of all of it.
-    const float warmth = clampr(powf(2.f, (step.temperature - 15.f) / 20.f), 0.5f, 2.f);
+    // A mild day with a light wind and no sun is the measure of all of it.
+    const float warmth = clampr(powf(2.f, (step.temperature - dry_by.mild) / dry_by.doubles_by), dry_by.warmth.x, dry_by.warmth.y);
     const float sun = std::max(step.to_sun.y, 0.f) * step.clear;
     const bool frozen = step.temperature < 0.f;
     const float seconds = step.seconds;
@@ -236,19 +303,20 @@ void GroundGrid::Pass(const GroundStep& step, const RainMap* map, const GroundSe
             GroundWet& wet = cell.wet;
             const float x = m_plan.corner.x + (float(column) + 0.5f) * m_plan.cell;
             wet.rain = step.liquid * (map ? step.rain.At(x, z, *map) : std::max(step.rain.asked, step.rain.FromStorm(x, z)));
-            if (wet.rain > rain_least)
+            if (wet.rain > least_rain)
             {
-                const float wets = seconds * (0.25f + 0.75f * wet.rain);
-                wet.film = std::min(wet.film + wets * 18.f / soaks, 1.f);
+                const float wets = seconds * (wet_by.least + wet_by.by_rain * wet.rain);
+                wet.film = std::min(wet.film + wets * wet_by.film / soaks, 1.f);
                 wet.soak = std::min(wet.soak + wets / soaks, 1.f);
-                wet.pool = std::min(wet.pool + seconds * wet.rain * 0.5f / soaks, 1.f);
+                wet.pool = std::min(wet.pool + seconds * wet.rain * wet_by.pool / soaks, 1.f);
             }
             else if (!frozen)
             {
-                const float dried = seconds * warmth * (0.4f + 0.2f * std::min(step.wind_ms * cell.wind, 10.f) + sun * cell.sun);
-                wet.film = std::max(wet.film - dried * 6.f / dries, 0.f);
+                const float dried =
+                    seconds * warmth * (dry_by.still + dry_by.by_wind * std::min(step.wind_ms * cell.wind, dry_by.wind_most) + sun * cell.sun);
+                wet.film = std::max(wet.film - dried * dry_by.film / dries, 0.f);
                 wet.soak = std::max(wet.soak - dried / dries, 0.f);
-                wet.pool = std::max(wet.pool - dried * 0.6f / dries, 0.f);
+                wet.pool = std::max(wet.pool - dried * dry_by.pool / dries, 0.f);
             }
         }
     }
@@ -323,7 +391,8 @@ void GroundWater::Work::Run()
         grid.Expose(open, steps[(steps.size() - 1) / 2], 0, plan.depth);
     else
     {
-        const int rows = std::min((plan.depth + expose_part - 1) / expose_part, plan.depth - row);
+        const int part = g_wet_ground->exposed_part;
+        const int rows = std::min((plan.depth + part - 1) / part, plan.depth - row);
         grid.Expose(open, now, row, rows);
         row = row + rows < plan.depth ? row + rows : 0;
     }
@@ -381,7 +450,7 @@ float look_after(const float look, const float target, const bool falls, const f
 {
     if (!falls && temperature >= 0.f)
         return look;
-    const float fades = std::max(settings.buildup * settings.dry, EPS_S) * (10.f / 3.f);
+    const float fades = std::max(settings.buildup * settings.dry, EPS_S) * g_wet_ground_dries->look;
     return std::max(falls ? target : 0.f, look - std::max(seconds, 0.f) / fades);
 }
 
@@ -406,7 +475,7 @@ void GroundWater::Take()
     m_ground = m_work->ground;
     m_ground.look = look;
     m_dries = m_work->dries;
-    m_interval = m_work->changed ? step_seconds : still_seconds;
+    m_interval = m_work->changed ? g_wet_ground->step_every : g_wet_ground->still_every;
 }
 
 void GroundWater::Reset()
@@ -434,6 +503,7 @@ void GroundWater::Replay(const GroundStep& now, float seconds, float target, con
     const Fvector2 deck_way{_sin(wind.dir_aloft), _cos(wind.dir_aloft)};
     const float day = da_season_day();
     const double game_s = double(m_game_ms) * 0.001;
+    const float game_rate = g_wet_ground->game_rate, least_rain = g_wet_ground->least_rain;
     const auto add = [&](float length, float ago)
     {
         GroundStep& step = m_work->steps.emplace_back(now);
@@ -456,13 +526,14 @@ void GroundWater::Replay(const GroundStep& now, float seconds, float target, con
         step.wind_ms = air.wind_ms;
         step.clear = 1.f - clampr(air.cloud, 0.f, 1.f);
         const float wets = heaviest(step.rain) * step.liquid;
-        m_ground.look = look_after(m_ground.look, std::min(wets, 1.f), wets > rain_least, step.temperature, length, ground_settings);
+        m_ground.look = look_after(m_ground.look, std::min(wets, 1.f), wets > least_rain, step.temperature, length, ground_settings);
     };
 
-    if (const float before = seconds - replay_length; before > 0.f)
-        add(before, replay_length + 0.5f * before);
-    const float last = std::min(seconds, replay_length);
-    const int count = iCeil(last / replay_step);
+    const float by_step = g_wet_ground_past->by_step;
+    if (const float before = seconds - by_step; before > 0.f)
+        add(before, by_step + 0.5f * before);
+    const float last = std::min(seconds, by_step);
+    const int count = iCeil(last / g_wet_ground_past->step);
     const float each = last / float(count);
     for (int i = count; i > 0; --i)
         add(each, (float(i) - 0.5f) * each);
@@ -476,10 +547,11 @@ void GroundWater::Update(
 
     const GroundPlan plan = GroundPlan::Over(open.map);
     const bool begins = !m_begun || (!m_busy && m_work->plan != plan);
+    const WetGround& law = *g_wet_ground;
     // (A clock that was set back has gone no farther than the frame.)
-    const auto since = [game_ms](u64 then) { return float(double(s64(game_ms - then)) * 0.001 / double(game_rate)); };
+    const auto since = [&](u64 then) { return float(double(s64(game_ms - then)) * 0.001 / double(law.game_rate)); };
     if (begins)
-        m_waiting = m_saved ? std::max(since(m_saved->game_ms), 0.f) : unknown_seconds;
+        m_waiting = m_saved ? std::max(since(m_saved->game_ms), 0.f) : g_wet_ground_past->unknown;
     else
         m_waiting += std::max(delta, since(m_game_ms));
     m_game_ms = game_ms;
@@ -489,13 +561,13 @@ void GroundWater::Update(
     now.rain = rain;
     now.liquid = clampr(da_precip().liquid, 0.f, 1.f);
     const float falling = std::max(heaviest(rain), *std::max_element(rain.front.rain.begin(), rain.front.rain.end())) * now.liquid;
-    const bool falls = falling > rain_least;
+    const bool falls = falling > law.least_rain;
 
     float target = 0.f;
     if (falls)
         target = std::min(weather.now.wetness * now.liquid * (rain.HasGaps() ? rain.top / rain.asked : 1.f), 1.f);
     if (begins)
-        m_ground.look = m_saved ? m_saved->look : climate ? 0.f : falls ? target : 0.5f;
+        m_ground.look = m_saved ? m_saved->look : climate ? 0.f : falls ? target : law.look_unknown;
     else
         m_ground.look = look_after(m_ground.look, target, falls, da_precip().air_temp, delta, ground_settings);
 
@@ -504,7 +576,7 @@ void GroundWater::Update(
         const Fvector2 corner = RainMap::CornerAbout(rain.eye, rain.drift);
         return !m_ground.rain_map || m_ground.rain_map->corner.x != corner.x || m_ground.rain_map->corner.y != corner.y;
     };
-    const bool leaps = m_waiting > replay_least;
+    const bool leaps = m_waiting > g_wet_ground_past->from;
     if (!begins && !leaps && !falls && !m_dries && m_ground.most.rain <= 0.f)
         m_waiting = 0.f; // Nothing is wet and nothing falls.
     if (!m_busy && (begins || leaps || (m_waiting > 0.f && m_waiting >= m_interval) || (rain.HasGaps() && map_is_old())))
@@ -539,7 +611,7 @@ void GroundWater::Update(
             Finish();
     }
 
-    if (std::max({m_ground.most.film, m_ground.most.soak, m_ground.most.pool}) < 0.01f && !falls && !m_busy)
+    if (std::max({m_ground.most.film, m_ground.most.soak, m_ground.most.pool}) < law.dry_under && !falls && !m_busy)
         m_ground.look = 0.f;
     m_now = m_ground;
     if (const float force = ground_settings.force; force > 0.f)

@@ -9,6 +9,7 @@
 #include "da_ui_picture.h"
 #include "PictureRows.h"
 #include "UIRender.h"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
@@ -39,6 +40,14 @@ struct PictureTargets
 PictureTargets targets;
 u32 idle_frames{}; // since a picture was drawn
 
+struct KeptPictures
+{
+    u32 after;
+
+    void Read(const Tuning::Section& in) { in(after, "after"); }
+};
+const Tuning::Table<KeptPictures> g_kept_pictures{"engine_kept_pictures"};
+
 bool make(u32 w, u32 h, bool stage, gvk::Texture2D*& out)
 {
     gvk::Texture2DDesc desc{};
@@ -63,7 +72,7 @@ void da_ui_picture_destroy()
 
 void da_ui_picture_frame()
 {
-    if (targets.target && ++idle_frames > 600)
+    if (targets.target && ++idle_frames > g_kept_pictures->after)
         da_ui_picture_destroy();
 }
 

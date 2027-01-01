@@ -4,7 +4,7 @@
 // The regional climate (docs/dead-air/WEATHER.md). Five smooth random processes of game time - the temperature
 // anomaly, the cloud, the wetness, the wind and the fog - are read through thresholds calibrated so that every
 // month gets the share of clear, overcast, wet, foggy and stormy hours and the amount of precipitation the
-// Chornobyl records give it ([weather_keys] of dead_air_x64_seasons.ltx). The snowpack and the ice integrate
+// Chornobyl records give it (configs\engine\climate.ltx). The snowpack and the ice integrate
 // that same weather from five months back, so a load recomputes exactly what the weather left.
 
 #include "stdafx.h"
@@ -17,19 +17,105 @@
 #include "XR_IOConsole.h"
 #include "xr_ioc_cmd.h"
 
+#include <array>
 #include <atomic>
 #include <limits>
 
 namespace
 {
-constexpr pcstr sky_names[da_sky_count] = {
-    "clear_steady", "partly", "cloudy_no_sun", "foggy", "rain_steady", "storm", "thunder", "snow", "blizzard"};
+// The weather's processes and the skies they make (configs\engine\climate.ltx).
+struct Climate
+{
+    std::array<shared_str, da_sky_count> skies;
+    std::array<double, 2> anomaly_days;
+    Fvector2 wetness, windiness, fog_morning, fog_afternoon, fog_weights;
+    float least_wind, foggy_overcast, foggy_clear;
+    Fvector2 thunder_hours;
+    float thunder_night, thunder_episode, fog_least, fog_growth;
+    int sky_memory;
+    float cloud_foggy, cloud_partly, cloud_clear, least_precip, wet_edge, storm_gusts;
+    float swing, swing_cloud, swing_precip;
+    Fvector2 swing_bounds;
+    float history_days, history_step, history_water, history_again, season_jump;
 
-// What a weather density of 1 drops, mm/h of water: a downpour of rain, a heavy snowfall's water equivalent.
-constexpr float rain_mm_full = 25.f;
-constexpr float snow_mm_full = 2.5f;
-// How far back a load integrates the weather (game days): the ice of a February starts in October.
-constexpr double history_days = 150.0;
+    void Read(const Tuning::Section& in)
+    {
+        in(skies, "skies");
+        in(anomaly_days, "anomaly_days", 0.01, 1000.);
+        in(wetness, "wetness");
+        in(windiness, "windiness");
+        in(fog_morning, "fog_morning");
+        in(fog_afternoon, "fog_afternoon");
+        in(fog_weights, "fog_weights");
+        in(least_wind, "least_wind", EPS);
+        in(foggy_overcast, "foggy_overcast");
+        in(foggy_clear, "foggy_clear");
+        in(thunder_hours, "thunder_hours", 0.f, 24.f);
+        in(thunder_night, "thunder_night", EPS);
+        in(thunder_episode, "thunder_episode", 1.f);
+        in(fog_least, "fog_least");
+        in(fog_growth, "fog_growth");
+        in(sky_memory, "sky_memory", 0, 240);
+        in(cloud_foggy, "cloud_foggy", 0.f, 1.f);
+        in(cloud_partly, "cloud_partly", 0.f, 1.f);
+        in(cloud_clear, "cloud_clear", 0.f, 1.f);
+        in(least_precip, "least_precip", 0.f, 1.f);
+        in(wet_edge, "wet_edge", EPS);
+        in(storm_gusts, "storm_gusts");
+        in(swing, "swing");
+        in(swing_cloud, "swing_cloud");
+        in(swing_precip, "swing_precip");
+        in(swing_bounds, "swing_bounds");
+        in(history_days, "history_days", 0.f, 365.f);
+        in(history_step, "history_step", 0.25f);
+        in(history_water, "history_water");
+        in(history_again, "history_again");
+        in(season_jump, "season_jump");
+    }
+};
+const Tuning::Table<Climate> g_climate{"engine_climate"};
+
+// How the snowpack grows, settles, melts and blows away.
+struct Snowpack
+{
+    Fvector2 new_density, density, melt_by_sky;
+    float packing_wind, packed_density, melting_density, covers_thaw, drift_depth, drift_loose, drift_frost, drift_full;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(new_density, "new_density", 1.f, 1000.f);
+        in(density, "density", 1.f, 1000.f);
+        in(melt_by_sky, "melt_by_sky");
+        in(packing_wind, "packing_wind");
+        in(packed_density, "packed_density", 1.f);
+        in(melting_density, "melting_density", 1.f);
+        in(covers_thaw, "covers_thaw", EPS);
+        in(drift_depth, "drift_depth");
+        in(drift_loose, "drift_loose", EPS);
+        in(drift_frost, "drift_frost");
+        in(drift_full, "drift_full", EPS);
+    }
+};
+const Tuning::Table<Snowpack> g_snowpack{"engine_climate_snowpack"};
+
+// How the ice of the water begins, goes, and holds snow and weight.
+struct WaterIce
+{
+    float skin, frost_heals, water_after, holds_snow, wind_sweeps, snow_most, snow_density, rotten_loss;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(skin, "skin", EPS);
+        in(frost_heals, "frost_heals", EPS);
+        in(water_after, "water_after");
+        in(holds_snow, "holds_snow");
+        in(wind_sweeps, "wind_sweeps");
+        in(snow_most, "snow_most", 0.f);
+        in(snow_density, "snow_density", 1.f);
+        in(rotten_loss, "rotten_loss", 0.f, 1.f);
+    }
+};
+const Tuning::Table<WaterIce> g_water_ice{"engine_climate_water_ice"};
 
 Flags32 s_flags{};
 enum : u32
@@ -46,58 +132,69 @@ struct SClimateKeys
     DaSeasonCurve p_clear, p_overcast, p_wet, precip_mm, p_fog, wind_ms, p_blizzard, p_storm, p_thunder,
         cloud_t_corr, fog_dawn, ddf;
     // Scales of the processes (game days) and their couplings.
-    float tau_cloud = 1.3f, tau_wet = 0.28f, tau_wind = 0.45f, tau_fog = 0.6f;
-    float wind_sigma = 0.55f;   // log-normal spread of the hourly wind about the month's mean
-    float blizzard_ms = 9.f;    // the least wind of a blizzard or a rainstorm
-    float fog_wind_max = 4.f;   // radiation and advection fog need a light wind
-    float hysteresis = 0.15f;   // standard deviations a cloud class holds on past its threshold
-    float thunder_day = 1.8f;   // afternoon weight of a thunderstorm against the night's 0.4
+    float tau_cloud, tau_wet, tau_wind, tau_fog;
+    float wind_sigma;   // log-normal spread of the hourly wind about the month's mean
+    float blizzard_ms;  // the least wind of a blizzard or a rainstorm
+    float fog_wind_max; // radiation and advection fog need a light wind
+    float hysteresis;   // standard deviations a cloud class holds on past its threshold
+    float thunder_day;  // afternoon weight of a thunderstorm against the night's
     // Snow.
-    float rho_max_dry = 260.f, rho_max_wet = 450.f; // kg/m3 the pack settles towards
-    float tau_dry = 240.f, tau_wet_h = 30.f;        // hours of that settling
-    float fresh_tau = 30.f;                         // hours a fresh fall stays loose on top
-    float drift_ms = 6.f;                           // wind that lifts dry loose snow
+    float rho_max_dry, rho_max_wet; // kg/m3 the pack settles towards
+    float tau_dry, tau_wet_h;       // hours of that settling
+    float fresh_tau;                // hours a fresh fall stays loose on top
+    float drift_ms;                 // wind that lifts dry loose snow
     // Ice (Stefan's law and a degree-day thaw).
-    float ice_alpha = 0.024f;     // m per sqrt(C day) of frost on bare ice
-    float ice_snow_ins = 3.f;     // 1/m: the snow on the ice slows its growth by 1 + this * depth
-    float ice_melt = 0.006f;      // m per C day of thaw (under a low sun; the open sky's share adds)
-    float water_tau_still = 4.f;  // days the standing water takes to follow the air
-    float water_tau_flow = 9.f;   // and the running water
-    float flow_growth = 0.8f;     // running water grows its ice this much slower
-    float flow_melt = 1.3f;       // and loses it this much faster
-    float ice_cover_still = 0.03f, ice_cover_flow = 0.12f; // m of ice that closes the water over
-    float rot_full = 15.f;        // C days of thaw that halve what the ice carries
+    float ice_alpha;       // m per sqrt(C day) of frost on bare ice
+    float ice_snow_ins;    // 1/m: the snow on the ice slows its growth by 1 + this * depth
+    float ice_melt;        // m per C day of thaw (under a low sun; the open sky's share adds)
+    float water_tau_still; // days the standing water takes to follow the air
+    float water_tau_flow;  // and the running water
+    float flow_growth;     // running water grows its ice this much slower
+    float flow_melt;       // and loses it this much faster
+    float ice_cover_still, ice_cover_flow; // m of ice that closes the water over
+    float rot_full;        // C days of thaw that weaken the ice as far as thaw does
     // Precipitation: the rate's spread over the wetness above its threshold (mm/h = base * exp(shape * excess)),
     // and the phase: a precipitation hour runs this much colder than the day with this factor on its spread
     // (fitted to the hours of snow, sleet and rain at Kyiv and Gomel; [precip_keys] fit the days).
-    float rate_shape = 1.5f;
-    float phase_bias = -1.f, phase_sigma = 1.f;
+    float rate_shape;
+    float phase_bias, phase_sigma;
 };
 
-void set_months(DaSeasonCurve& c, const float (&v)[12])
-{
-    c.clear();
-    for (int i = 0; i < 12; ++i)
-        c.add(da_season_key_day[i], v[i]);
-}
+// Their lines in [weather_keys] and [climate] of a dead_air_x64_seasons.ltx of a module.
+constexpr std::pair<pcstr, DaSeasonCurve SClimateKeys::*> key_curves[] = {{"p_clear", &SClimateKeys::p_clear},
+    {"p_overcast", &SClimateKeys::p_overcast}, {"p_wet", &SClimateKeys::p_wet}, {"precip_mm", &SClimateKeys::precip_mm},
+    {"p_fog", &SClimateKeys::p_fog}, {"wind_ms", &SClimateKeys::wind_ms}, {"p_blizzard", &SClimateKeys::p_blizzard},
+    {"p_storm", &SClimateKeys::p_storm}, {"p_thunder", &SClimateKeys::p_thunder},
+    {"cloud_t_corr", &SClimateKeys::cloud_t_corr}, {"fog_dawn", &SClimateKeys::fog_dawn}, {"ddf", &SClimateKeys::ddf}};
+constexpr std::pair<pcstr, float SClimateKeys::*> key_floats[] = {{"tau_cloud", &SClimateKeys::tau_cloud},
+    {"tau_wet", &SClimateKeys::tau_wet}, {"tau_wind", &SClimateKeys::tau_wind}, {"tau_fog", &SClimateKeys::tau_fog},
+    {"wind_sigma", &SClimateKeys::wind_sigma}, {"blizzard_ms", &SClimateKeys::blizzard_ms},
+    {"fog_wind_max", &SClimateKeys::fog_wind_max}, {"hysteresis", &SClimateKeys::hysteresis},
+    {"thunder_day", &SClimateKeys::thunder_day}, {"rho_max_dry", &SClimateKeys::rho_max_dry},
+    {"rho_max_wet", &SClimateKeys::rho_max_wet}, {"tau_dry", &SClimateKeys::tau_dry},
+    {"tau_wet_h", &SClimateKeys::tau_wet_h}, {"fresh_tau", &SClimateKeys::fresh_tau},
+    {"drift_ms", &SClimateKeys::drift_ms}, {"ice_alpha", &SClimateKeys::ice_alpha},
+    {"ice_snow_ins", &SClimateKeys::ice_snow_ins}, {"ice_melt", &SClimateKeys::ice_melt},
+    {"water_tau_still", &SClimateKeys::water_tau_still}, {"water_tau_flow", &SClimateKeys::water_tau_flow},
+    {"flow_growth", &SClimateKeys::flow_growth}, {"flow_melt", &SClimateKeys::flow_melt},
+    {"ice_cover_still", &SClimateKeys::ice_cover_still}, {"ice_cover_flow", &SClimateKeys::ice_cover_flow},
+    {"rot_full", &SClimateKeys::rot_full}, {"rate_shape", &SClimateKeys::rate_shape},
+    {"phase_bias", &SClimateKeys::phase_bias}, {"phase_sigma", &SClimateKeys::phase_sigma}};
 
-// Built-in climatology: Chornobyl 33231 and Kyiv 33345 normals (docs/dead-air/WEATHER.md has the sources). The data
-// file overrides any line.
-void set_defaults(SClimateKeys& k)
+// Chornobyl 33231 and Kyiv 33345 normals (docs/dead-air/WEATHER.md has the sources).
+struct ClimateYear
 {
-    set_months(k.p_clear, {.15f, .17f, .17f, .17f, .18f, .17f, .20f, .25f, .22f, .15f, .08f, .08f});
-    set_months(k.p_overcast, {.62f, .55f, .48f, .38f, .30f, .28f, .25f, .22f, .32f, .45f, .66f, .68f});
-    set_months(k.p_wet, {.21f, .21f, .15f, .10f, .083f, .092f, .083f, .066f, .086f, .093f, .17f, .20f});
-    set_months(k.precip_mm, {34.f, 37.f, 36.f, 40.f, 61.f, 73.f, 80.f, 55.f, 56.f, 42.f, 48.f, 43.f});
-    set_months(k.p_fog, {.039f, .044f, .031f, .018f, .0087f, .0063f, .0057f, .01f, .023f, .044f, .059f, .057f});
-    set_months(k.wind_ms, {2.9f, 2.9f, 3.f, 2.7f, 2.4f, 2.3f, 2.2f, 2.f, 2.2f, 2.3f, 2.6f, 2.7f});
-    set_months(k.p_blizzard, {.10f, .12f, .08f, .03f, 0.f, 0.f, 0.f, 0.f, 0.f, .02f, .07f, .08f});
-    set_months(k.p_storm, {.05f, .05f, .05f, .06f, .08f, .1f, .1f, .1f, .08f, .07f, .06f, .05f});
-    set_months(k.p_thunder, {0.f, 0.f, .005f, .034f, .145f, .21f, .23f, .16f, .05f, .008f, 0.f, 0.f});
-    set_months(k.cloud_t_corr, {.5f, .45f, .25f, 0.f, -.2f, -.3f, -.35f, -.3f, -.15f, .15f, .4f, .5f});
-    set_months(k.fog_dawn, {.3f, .35f, .6f, .8f, 1.f, 1.f, 1.f, 1.f, .9f, .7f, .4f, .3f});
-    set_months(k.ddf, {.7f, 1.f, 2.8f, 4.5f, 5.f, 5.f, 5.f, 5.f, 5.f, 4.f, 1.3f, .7f});
-}
+    SClimateKeys keys;
+
+    void Read(const Tuning::Section& in)
+    {
+        for (const auto& [line, member] : key_curves)
+            da_read_months(in, line, keys.*member);
+        for (const auto& [line, member] : key_floats)
+            in(keys.*member, line);
+    }
+};
+const Tuning::Table<ClimateYear> g_climate_year{"engine_climate_keys"};
 
 void read_float(const CInifile& ini, pcstr sect, pcstr line, float& out)
 {
@@ -135,12 +232,12 @@ bool read_curve(const CInifile& ini, pcstr sect, pcstr line, DaSeasonCurve& out)
 
 const SClimateKeys& keys()
 {
-    static SClimateKeys k;
+    static SClimateKeys k{};
     static bool loaded = false;
     if (loaded)
         return k;
     loaded = true;
-    set_defaults(k);
+    k = g_climate_year->keys;
 
     string_path path;
     FS.update_path(path, "$game_config$", "dead_air_x64_seasons.ltx");
@@ -148,48 +245,19 @@ const SClimateKeys& keys()
     if (FS.exist(path))
     {
         const CInifile ini(path, TRUE);
-        if (ini.section_exist("weather_keys"))
-        {
-            constexpr std::pair<pcstr, DaSeasonCurve SClimateKeys::*> curves[] = {{"p_clear", &SClimateKeys::p_clear},
-                {"p_overcast", &SClimateKeys::p_overcast}, {"p_wet", &SClimateKeys::p_wet},
-                {"precip_mm", &SClimateKeys::precip_mm}, {"p_fog", &SClimateKeys::p_fog},
-                {"wind_ms", &SClimateKeys::wind_ms}, {"p_blizzard", &SClimateKeys::p_blizzard},
-                {"p_storm", &SClimateKeys::p_storm}, {"p_thunder", &SClimateKeys::p_thunder},
-                {"cloud_t_corr", &SClimateKeys::cloud_t_corr}, {"fog_dawn", &SClimateKeys::fog_dawn},
-                {"ddf", &SClimateKeys::ddf}};
-            for (const auto& [line, member] : curves)
-                read += read_curve(ini, "weather_keys", line, k.*member);
-        }
-        if (ini.section_exist("climate"))
-        {
-            constexpr std::pair<pcstr, float SClimateKeys::*> floats[] = {{"tau_cloud", &SClimateKeys::tau_cloud},
-                {"tau_wet", &SClimateKeys::tau_wet}, {"tau_wind", &SClimateKeys::tau_wind},
-                {"tau_fog", &SClimateKeys::tau_fog}, {"wind_sigma", &SClimateKeys::wind_sigma},
-                {"blizzard_ms", &SClimateKeys::blizzard_ms}, {"fog_wind_max", &SClimateKeys::fog_wind_max},
-                {"hysteresis", &SClimateKeys::hysteresis},
-                {"thunder_day", &SClimateKeys::thunder_day}, {"rho_max_dry", &SClimateKeys::rho_max_dry},
-                {"rho_max_wet", &SClimateKeys::rho_max_wet}, {"tau_dry", &SClimateKeys::tau_dry},
-                {"tau_wet_h", &SClimateKeys::tau_wet_h}, {"fresh_tau", &SClimateKeys::fresh_tau},
-                {"drift_ms", &SClimateKeys::drift_ms}, {"ice_alpha", &SClimateKeys::ice_alpha},
-                {"ice_snow_ins", &SClimateKeys::ice_snow_ins}, {"ice_melt", &SClimateKeys::ice_melt},
-                {"water_tau_still", &SClimateKeys::water_tau_still}, {"water_tau_flow", &SClimateKeys::water_tau_flow},
-                {"flow_growth", &SClimateKeys::flow_growth}, {"flow_melt", &SClimateKeys::flow_melt},
-                {"ice_cover_still", &SClimateKeys::ice_cover_still}, {"ice_cover_flow", &SClimateKeys::ice_cover_flow},
-                {"rot_full", &SClimateKeys::rot_full}, {"rate_shape", &SClimateKeys::rate_shape},
-                {"phase_bias", &SClimateKeys::phase_bias}, {"phase_sigma", &SClimateKeys::phase_sigma}};
-            for (const auto& [line, member] : floats)
-                read_float(ini, "climate", line, k.*member);
-        }
+        for (const auto& [line, member] : key_curves)
+            read += read_curve(ini, "weather_keys", line, k.*member);
+        for (const auto& [line, member] : key_floats)
+            read_float(ini, "climate", line, k.*member);
     }
-    DaSeasonCurve* all[] = {&k.p_clear, &k.p_overcast, &k.p_wet, &k.precip_mm, &k.p_fog, &k.wind_ms, &k.p_blizzard,
-        &k.p_storm, &k.p_thunder, &k.cloud_t_corr, &k.fog_dawn, &k.ddf};
-    for (DaSeasonCurve* c : all)
-        c->build();
+    for (const auto& [line, member] : key_curves)
+        (k.*member).build();
     k.tau_cloud = std::max(k.tau_cloud, 0.05f);
     k.tau_wet = std::max(k.tau_wet, 0.02f);
     k.tau_wind = std::max(k.tau_wind, 0.02f);
     k.tau_fog = std::max(k.tau_fog, 0.02f);
-    Msg("* [climate] %u weather curve(s) from dead_air_x64_seasons.ltx, the rest built in", read);
+    if (read)
+        Msg("* [climate] %u weather curve(s) of dead_air_x64_seasons.ltx go before those of the engine", read);
     return k;
 }
 
@@ -252,7 +320,8 @@ struct SLatent
 // the temperatures of the earlier builds.
 float synoptic(double days)
 {
-    return (value_noise(days / 2.5, 0x5A17C0DEu) + 0.5f * value_noise(days / 1.1, 0x33C1A5E7u)) * noise_norm;
+    const auto& [slow, fast] = g_climate->anomaly_days;
+    return (value_noise(days / slow, 0x5A17C0DEu) + 0.5f * value_noise(days / fast, 0x33C1A5E7u)) * noise_norm;
 }
 
 SLatent latent(double day, float D, u32 seed)
@@ -263,8 +332,8 @@ SLatent latent(double day, float D, u32 seed)
     l.zt = synoptic(t);
     const float c = clampr(k.cloud_t_corr.at(D), -0.9f, 0.9f);
     l.zc = c * l.zt + std::sqrt(1.f - c * c) * process(t, k.tau_cloud, 0xC10D0001u, 0xC10D0002u);
-    l.q = 0.6f * l.zc + 0.8f * process(t, k.tau_wet, 0x3E770001u, 0x3E770002u);
-    l.zw = 0.45f * l.q + 0.89f * process(t, k.tau_wind, 0x91AD0001u, 0x91AD0002u);
+    l.q = g_climate->wetness.x * l.zc + g_climate->wetness.y * process(t, k.tau_wet, 0x3E770001u, 0x3E770002u);
+    l.zw = g_climate->windiness.x * l.q + g_climate->windiness.y * process(t, k.tau_wind, 0x91AD0001u, 0x91AD0002u);
     l.zf = process(t, k.tau_fog, 0xF0660001u, 0xF0660002u);
     return l;
 }
@@ -273,9 +342,12 @@ SLatent latent(double day, float D, u32 seed)
 float fog_hour(float hour, float dawn)
 {
     const float h = hour - 24.f * std::floor(hour / 24.f);
-    const float morning = std::exp(-0.5f * (h - 6.f) * (h - 6.f) / (2.2f * 2.2f));
-    const float afternoon = std::exp(-0.5f * (h - 15.f) * (h - 15.f) / (3.f * 3.f));
-    return dawn * (1.1f * morning - 0.8f * afternoon);
+    const auto near_hour = [h](const Fvector2& bell) {
+        return std::exp(-0.5f * (h - bell.x) * (h - bell.x) / (bell.y * bell.y));
+    };
+    const float morning = near_hour(g_climate->fog_morning);
+    const float afternoon = near_hour(g_climate->fog_afternoon);
+    return dawn * (g_climate->fog_weights.x * morning - g_climate->fog_weights.y * afternoon);
 }
 
 float wind_ms_of(float zw, float mean, float sigma) { return mean * std::exp(sigma * zw - 0.5f * sigma * sigma); }
@@ -304,8 +376,6 @@ float quantile(xr_vector<float>& v, float share_above)
     return v[i];
 }
 
-float liquid_of(int phase) { return phase == phase_rain ? 1.f : phase == phase_sleet ? 0.5f : 0.f; }
-
 // The phase a sample would draw with the climate on, as a share of liquid: the expectation of block_phase's draw at
 // that anomaly. (The blizzard and storm thresholds it splits only matter with the climate on, and the calibration runs
 // once whatever the option says then.)
@@ -316,7 +386,7 @@ float expected_liquid(const SSnowKeys& s, float D, float zt)
     const float p_snow = 1.f / (1.f + std::exp((t - s.ts) / s.tw));
     const float p_rain = 1.f / (1.f + std::exp(-(t - s.tl) / s.tw));
     const float p_mixed = std::max(1.f - p_snow - p_rain, 0.f);
-    return p_rain + 0.5f * p_mixed;
+    return p_rain + g_da_fall->sleet_liquid * p_mixed;
 }
 
 void calibrate()
@@ -356,7 +426,7 @@ void calibrate()
         c.gain = sum > 0.0 ? float(double(std::max(k.precip_mm.at(D), 0.f)) / (sum * 730.0 / double(n))) : 0.f;
 
         // Fog among the dry, calm hours.
-        const float wind_mean = std::max(k.wind_ms.at(D), 0.5f);
+        const float wind_mean = std::max(k.wind_ms.at(D), g_climate->least_wind);
         const float dawn = k.fog_dawn.at(D);
         v.clear();
         for (int i = 0; i < n; ++i)
@@ -382,9 +452,9 @@ void calibrate()
             v.push_back(lat[i].zc);
         }
         const float wet_n = p_wet * float(n);
-        const float over_share = (clampr(k.p_overcast.at(D), 0.f, 1.f) * float(n) - wet_n - 0.5f * float(fog)) /
+        const float over_share = (clampr(k.p_overcast.at(D), 0.f, 1.f) * float(n) - wet_n - g_climate->foggy_overcast * float(fog)) /
             float(std::max(dry, 1u));
-        const float clear_share = (clampr(k.p_clear.at(D), 0.f, 1.f) * float(n) - 0.2f * float(fog)) /
+        const float clear_share = (clampr(k.p_clear.at(D), 0.f, 1.f) * float(n) - g_climate->foggy_clear * float(fog)) /
             float(std::max(dry, 1u));
         xr_vector<float> below = v;
         c.z_overcast = quantile(v, clampr(over_share, 0.02f, 0.98f));
@@ -456,11 +526,11 @@ double hour_mid(s64 b) { return (double(b) + 0.5) / 24.0; }
 
 bool wet_block(s64 b, float D, const SMonthCal& c) { return latent(hour_mid(b), D, s_seed).q > c.z_wet; }
 
-// The phase of a six-hour block, as da_precip always drew it.
-int block_phase(s64 block6, float D, bool& thunder6, bool& glaze)
+// The phase of a block of hours (phase_holds), as da_precip always drew it.
+int block_phase(s64 block, float D, bool& thunder, bool& glaze)
 {
     const SSnowKeys& s = da_snow_keys();
-    const u32 b = u32(u64(block6) & 0xffffffffu) ^ u32(u64(block6) >> 32) ^ hash_u32(s_seed);
+    const u32 b = u32(u64(block) & 0xffffffffu) ^ u32(u64(block) >> 32) ^ hash_u32(s_seed);
     int phase;
     // The season keys' snow-only window holds while the climate is off; the climate's own winters thaw and rain
     // now and then, as the Chornobyl winters do.
@@ -472,14 +542,14 @@ int block_phase(s64 block6, float D, bool& thunder6, bool& glaze)
         const bool climate = da_climate_enabled();
         const float bias = climate ? keys().phase_bias : s.t_precip_bias;
         const float spread = climate ? keys().phase_sigma : s.t_precip_sigma;
-        const float t_phase = s.mean_temperature(D) + bias + spread * sigma * synoptic(seeded(double(block6) * 0.25, s_seed));
+        const float t_phase = s.mean_temperature(D) + bias + spread * sigma * synoptic(seeded(double(block) / da_fall_draws(), s_seed));
         const float p_snow = 1.f / (1.f + std::exp((t_phase - s.ts) / s.tw));
         const float p_rain = 1.f / (1.f + std::exp(-(t_phase - s.tl) / s.tw));
         const float p_mixed = std::max(1.f - p_snow - p_rain, 0.f);
         const float u = hash01(b * 0x9E3779B1u ^ 0x6A09E667u);
         phase = u < p_snow ? phase_snow : u < p_snow + p_mixed ? phase_sleet : phase_rain;
     }
-    thunder6 = hash01(b * 0x85EBCA6Bu ^ 0x7417u) < clampr(s.thunder.at(D), 0.f, 1.f);
+    thunder = hash01(b * 0x85EBCA6Bu ^ 0x7417u) < clampr(s.thunder.at(D), 0.f, 1.f);
     const float glaze_p = clampr(s.glaze.at(D), 0.f, 1.f) / std::max(1.f - clampr(s.p_snow.at(D), 0.f, 1.f), 0.05f);
     glaze = phase != phase_snow && hash01(b * 0xC2B2AE35u ^ 0x61A2u) < glaze_p;
     return phase;
@@ -517,7 +587,7 @@ struct SBlock
 };
 
 // The sky of hour block b: wet blocks by what falls, then fog, then the cloud class with hysteresis (followed from
-// half a day back, so it is still a function of the block alone).
+// some hours back, so it is still a function of the block alone).
 SBlock sky_block(s64 b, float D, bool hysteresis = true)
 {
     const SClimateKeys& k = keys();
@@ -531,8 +601,8 @@ SBlock sky_block(s64 b, float D, bool hysteresis = true)
     r.wet = l.q > c.z_wet;
     r.wet_prev = wet_block(b - 1, D, c);
     r.wet_next = wet_block(b + 1, D, c);
-    bool thunder6; // da_precip's six-hour lightning draw; the climate draws its own by the hour
-    r.phase = block_phase(s64(std::floor(mid * 4.0)), D, thunder6, r.glaze);
+    bool block_thunder; // the lightning of da_precip's block; the climate draws its own by the hour
+    r.phase = block_phase(s64(std::floor(mid * da_fall_draws())), D, block_thunder, r.glaze);
     const float hour = float(std::fmod(mid, 1.0) * 24.0);
     if (r.wet)
     {
@@ -540,26 +610,29 @@ SBlock sky_block(s64 b, float D, bool hysteresis = true)
             r.sky = l.zw > c.z_blizzard ? da_sky_blizzard : da_sky_snow;
         else
         {
-            // Thunder by two-hour episodes, weighted to the afternoon's convection (the weights average to one).
-            const float conv = (hour >= 12.f && hour < 21.f ? k.thunder_day : 0.4f) * 24.f / (9.f * k.thunder_day + 15.f * 0.4f);
+            // Thunder by episodes, weighted to the afternoon's convection (the weights average to one).
+            const auto& [from, to] = g_climate->thunder_hours;
+            const float day_hours = to - from, night = g_climate->thunder_night;
+            const float conv = (hour >= from && hour < to ? k.thunder_day : night) * 24.f /
+                (day_hours * k.thunder_day + (24.f - day_hours) * night);
             const float p = clampr(k.p_thunder.at(D) * conv, 0.f, 1.f);
-            const s64 pair = s64(std::floor(double(b) * 0.5));
-            const u32 hb = hash_u32(u32(u64(pair) & 0xffffffffu) ^ hash_u32(s_seed ^ 0x7D3Au));
+            const s64 episode = s64(std::floor(double(b) / g_climate->thunder_episode));
+            const u32 hb = hash_u32(u32(u64(episode) & 0xffffffffu) ^ hash_u32(s_seed ^ 0x7D3Au));
             r.thunder = r.phase == phase_rain && hash01(hb) < p;
             r.sky = r.thunder ? da_sky_thunder : l.zw > c.z_storm ? da_sky_storm : da_sky_rain;
         }
         return r;
     }
-    const float wind = wind_ms_of(l.zw, std::max(k.wind_ms.at(D), 0.5f), k.wind_sigma);
+    const float wind = wind_ms_of(l.zw, std::max(k.wind_ms.at(D), g_climate->least_wind), k.wind_sigma);
     const float zf = l.zf + fog_hour(hour, k.fog_dawn.at(D));
     if (wind < k.fog_wind_max && zf > c.z_fog)
     {
         r.sky = da_sky_foggy;
-        r.fog = clampr(0.35f + (zf - c.z_fog) * 0.8f, 0.f, 1.f);
+        r.fog = clampr(g_climate->fog_least + (zf - c.z_fog) * g_climate->fog_growth, 0.f, 1.f);
         return r;
     }
     int cls = -1;
-    for (s64 i = hysteresis ? b - 12 : b; i <= b; ++i)
+    for (s64 i = hysteresis ? b - g_climate->sky_memory : b; i <= b; ++i)
         cls = cloud_class(i == b ? l.zc : latent(hour_mid(i), D, s_seed).zc, c, cls, k.hysteresis);
     r.sky = cls == cloud_clear ? da_sky_clear : cls == cloud_partly ? da_sky_partly : da_sky_overcast;
     return r;
@@ -593,32 +666,33 @@ void sample(double day, float D, SDaClimateSample& out, const SBlock& blk)
     out.thunder = blk.sky == da_sky_thunder;
     out.fog = blk.fog;
     out.cloud = blk.wet || blk.sky == da_sky_overcast ? 1.f :
-        blk.sky == da_sky_foggy                            ? 0.9f :
-        blk.sky == da_sky_partly                           ? 0.45f :
-                                                             0.1f;
+        blk.sky == da_sky_foggy                            ? g_climate->cloud_foggy :
+        blk.sky == da_sky_partly                           ? g_climate->cloud_partly :
+                                                             g_climate->cloud_clear;
 
     // Rain or snow starts and stops softly at the edge of a wet block next to a dry one.
     float precip = 0.f;
     if (blk.wet)
     {
-        // The rate (mm/h of water) and the weather density that drops it in this phase (25 mm/h of rain or 2.5 of
+        // The rate (mm/h of water) and the weather density that drops it in this phase (the full rate of rain or of
         // snow at density 1, density^1.5 between).
         const float rate = c.gain * std::exp(k.rate_shape * std::max(l.q - c.z_wet, 0.f));
-        const float liq = liquid_of(blk.phase);
-        const float full = liq * rain_mm_full + (1.f - liq) * snow_mm_full;
-        precip = clampr(std::pow(rate / full, 2.f / 3.f), 0.02f, 1.f);
+        const float liq = da_fall_liquid(blk.phase);
+        const float full = liq * g_da_fall->rain_full + (1.f - liq) * g_da_fall->snow_full;
+        precip = clampr(std::pow(rate / full, 2.f / 3.f), g_climate->least_precip, 1.f);
         const float f = float(day * 24.0 - std::floor(day * 24.0));
         if (!blk.wet_prev)
-            precip *= smooth01(f / 0.35f);
+            precip *= smooth01(f / g_climate->wet_edge);
         if (!blk.wet_next)
-            precip *= smooth01((1.f - f) / 0.35f);
+            precip *= smooth01((1.f - f) / g_climate->wet_edge);
     }
     out.precip = precip;
 
-    const float mean = std::max(k.wind_ms.at(D), 0.5f);
+    const float mean = std::max(k.wind_ms.at(D), g_climate->least_wind);
     float wind = wind_ms_of(l.zw, mean, k.wind_sigma);
     if (blk.sky == da_sky_blizzard || blk.sky == da_sky_storm)
-        wind = std::max(wind, k.blizzard_ms + 4.f * std::max(l.zw - (blk.sky == da_sky_blizzard ? c.z_blizzard : c.z_storm), 0.f));
+        wind = std::max(wind, k.blizzard_ms +
+                g_climate->storm_gusts * std::max(l.zw - (blk.sky == da_sky_blizzard ? c.z_blizzard : c.z_storm), 0.f));
     out.wind_ms = wind;
 
     const float sigma = std::max(s.t_sigma.at(D), 0.f);
@@ -626,21 +700,10 @@ void sample(double day, float D, SDaClimateSample& out, const SBlock& blk)
     out.t_day = s.mean_temperature(D) + sigma * l.zt;
     const float hour = float(std::fmod(day, 1.0) * 24.0);
     // Cloud and rain flatten the day's swing; a clear sky widens it.
-    const float swing = clampr(1.25f - 0.6f * out.cloud - 0.3f * precip, 0.2f, 1.3f);
-    float t = out.t_day + 0.5f * range * swing * std::cos(PI_MUL_2 * (hour - 15.f) / 24.f);
-    // What falls keeps the air consistent with it while it falls: no snow at +8 C, no rain at -6 C.
-    if (precip > 0.f)
-    {
-        if (blk.glaze)
-            t = std::min(t, -0.5f);
-        else if (blk.phase == phase_snow)
-            t = std::min(t, 0.5f);
-        else if (blk.phase == phase_rain)
-            t = std::max(t, 0.5f);
-        else
-            t = clampr(t, -1.f, 2.5f);
-    }
-    out.t_air = t;
+    const float swing = clampr(g_climate->swing - g_climate->swing_cloud * out.cloud - g_climate->swing_precip * precip,
+        g_climate->swing_bounds.x, g_climate->swing_bounds.y);
+    const float t = out.t_day + 0.5f * range * swing * std::cos(PI_MUL_2 * (hour - g_da_fall->warmest_hour) / 24.f);
+    out.t_air = precip > 0.f ? da_fall_air(t, blk.phase, blk.glaze) : t;
 }
 
 // ---- Snowpack and ice ---------------------------------------------------------------------------------------
@@ -656,20 +719,24 @@ bool s_state_valid = false;
 void step(SDaClimateState& st, const SDaClimateSample& w, float D, float hours)
 {
     const SClimateKeys& k = keys();
-    // The water that falls (sample's density inverted at the phase's full rate), shared by the phase: sleet is half snow.
-    const float liq = liquid_of(w.phase);
-    const float water = w.precip * std::sqrt(w.precip) * (liq * rain_mm_full + (1.f - liq) * snow_mm_full) * hours;
+    const Snowpack& snow = *g_snowpack;
+    const WaterIce& ice = *g_water_ice;
+    // The water that falls (sample's density inverted at the phase's full rate), shared by the phase.
+    const float liq = da_fall_liquid(w.phase);
+    const float water =
+        w.precip * std::sqrt(w.precip) * (liq * g_da_fall->rain_full + (1.f - liq) * g_da_fall->snow_full) * hours;
     const float snow_mm = (1.f - liq) * water;
     const float rain_mm = liq * water;
     const float T = w.t_air;
 
     // Fresh snow: lighter the colder (Hedstrom and Pomeroy), packed by a strong wind.
-    float rho_new = clampr(67.9f + 51.3f * std::exp(T / 2.6f), 50.f, 200.f);
+    float rho_new = clampr(67.9f + 51.3f * std::exp(T / 2.6f), snow.new_density.x, snow.new_density.y);
     if (w.wind_ms > k.drift_ms)
-        rho_new = std::min(rho_new + 12.f * (w.wind_ms - k.drift_ms), 300.f);
+        rho_new = std::min(rho_new + snow.packing_wind * (w.wind_ms - k.drift_ms), snow.packed_density);
 
     // Melt: degree hours (the sun counts when the sky is open) and the warmth of the rain.
-    const float ddf = std::max(k.ddf.at(D), 0.f) * (0.6f + 0.8f * (1.f - w.cloud));
+    const float by_sky = snow.melt_by_sky.x + snow.melt_by_sky.y * (1.f - w.cloud);
+    const float ddf = std::max(k.ddf.at(D), 0.f) * by_sky;
     // Degree days on the day's mean (a cold pack does not melt in an afternoon's hour over zero); the rain's warmth by
     // the hour.
     float melt = std::max(w.t_day, 0.f) * ddf * hours / 24.f + rain_mm * std::max(T, 0.f) * 0.0126f;
@@ -678,8 +745,8 @@ void step(SDaClimateState& st, const SDaClimateSample& w, float D, float hours)
     const float swe = st.swe + snow_mm;
     melt = std::min(melt, swe);
     st.melt = hours > 0.f ? melt / hours : 0.f;
-    // A thaw's patches lie under what falls on them: about 5 mm of water (5 cm of new snow) covers them over.
-    st.peak = swe + std::max(std::max(st.peak, st.swe) - swe, 0.f) * std::exp(-snow_mm / 5.f);
+    // A thaw's patches lie under what falls on them.
+    st.peak = swe + std::max(std::max(st.peak, st.swe) - swe, 0.f) * std::exp(-snow_mm / snow.covers_thaw);
     if (swe - melt <= 0.01f)
     {
         st.swe = 0.f;
@@ -698,18 +765,21 @@ void step(SDaClimateState& st, const SDaClimateSample& w, float D, float hours)
         if (rho < cap)
             rho += (cap - rho) * (1.f - std::exp(-hours / (wet ? k.tau_wet_h : k.tau_dry)));
         st.swe = swe - melt;
-        st.rho = clampr(rho, 50.f, 550.f);
+        st.rho = clampr(rho, snow.density.x, snow.density.y);
         st.depth = st.swe / st.rho;
         // The loose top: what just fell, settling into the pack and melting first.
         float fresh = st.fresh + snow_mm / rho_new;
-        fresh -= melt / std::max(rho_new, 80.f);
+        fresh -= melt / std::max(rho_new, snow.melting_density);
         fresh *= std::exp(-hours / k.fresh_tau);
         st.fresh = clampr(fresh, 0.f, st.depth);
     }
 
     // Blowing snow: a wind over loose dry snow lifts it.
-    const float loose = st.depth > 0.005f ? clampr(st.fresh / 0.03f, 0.f, 1.f) * (T < -0.5f ? 1.f : 0.f) : 0.f;
-    st.drift = clampr((w.wind_ms - k.drift_ms) / 6.f, 0.f, 1.f) * std::max(loose, w.sky == da_sky_blizzard ? 1.f : 0.f);
+    const float loose = st.depth > snow.drift_depth ?
+        clampr(st.fresh / snow.drift_loose, 0.f, 1.f) * (T < snow.drift_frost ? 1.f : 0.f) :
+        0.f;
+    st.drift = clampr((w.wind_ms - k.drift_ms) / snow.drift_full, 0.f, 1.f) *
+        std::max(loose, w.sky == da_sky_blizzard ? 1.f : 0.f);
 
     // Water and ice, standing [0] and running [1].
     for (int i = 0; i < 2; ++i)
@@ -725,7 +795,7 @@ void step(SDaClimateState& st, const SDaClimateSample& w, float D, float hours)
             if (tw <= 0.f && T < 0.f)
             {
                 tw = 0.f;
-                h = 0.002f;
+                h = ice.skin;
                 st.ice_rot[i] = 0.f;
             }
             tw = std::max(tw, 0.f);
@@ -739,18 +809,18 @@ void step(SDaClimateState& st, const SDaClimateSample& w, float D, float hours)
                 const float fdd = -T * hours / 24.f;
                 h = std::sqrt(h * h + a * a * fdd);
                 // Hard frost heals the rot of a thaw.
-                st.ice_rot[i] *= std::exp(-fdd / 10.f);
+                st.ice_rot[i] *= std::exp(-fdd / ice.frost_heals);
             }
             else
             {
                 const float tdd = T * hours / 24.f;
-                h -= k.ice_melt * (i ? k.flow_melt : 1.f) * tdd * (0.6f + 0.8f * (1.f - w.cloud));
+                h -= k.ice_melt * (i ? k.flow_melt : 1.f) * tdd * by_sky;
                 st.ice_rot[i] += tdd;
             }
             if (h <= 0.f)
             {
                 h = 0.f;
-                tw = 0.5f;
+                tw = ice.water_after;
                 st.ice_rot[i] = 0.f;
                 st.ice_snow[i] = 0.f;
             }
@@ -759,12 +829,12 @@ void step(SDaClimateState& st, const SDaClimateSample& w, float D, float hours)
         // water keeps a lane over the current until its ice is thicker.
         st.ice_cover[i] = clampr(h / std::max(i ? k.ice_cover_flow : k.ice_cover_still, 1e-3f), 0.f, 1.f);
         // Snow on the ice: it holds once the ice carries it; the wind sweeps open ice.
-        if (h > 0.04f)
+        if (h > ice.holds_snow)
         {
-            float on = st.ice_snow[i] + snow_mm / rho_new - melt / std::max(st.rho, 100.f);
+            float on = st.ice_snow[i] + snow_mm / rho_new - melt / std::max(st.rho, ice.snow_density);
             if (w.wind_ms > k.drift_ms)
-                on *= std::exp(-hours * 0.03f * (w.wind_ms - k.drift_ms));
-            st.ice_snow[i] = clampr(on, 0.f, std::max(st.depth, 0.f) * 1.2f);
+                on *= std::exp(-hours * ice.wind_sweeps * (w.wind_ms - k.drift_ms));
+            st.ice_snow[i] = clampr(on, 0.f, std::max(st.depth, 0.f) * ice.snow_most);
         }
         else
             st.ice_snow[i] = 0.f;
@@ -777,9 +847,10 @@ float history_D(float D, double ago) { return da_season_wrap(D - float(ago)); }
 void integrate_history(double now_day, float D)
 {
     SDaClimateState st;
-    // October water: still warm. Two-hour steps over the last five months; the live frames take it from here.
-    st.water_t[0] = st.water_t[1] = 10.f;
-    constexpr float step_h = 2.f;
+    // The water of its first day: still warm. The live frames take it from where this ends.
+    st.water_t[0] = st.water_t[1] = g_climate->history_water;
+    const double history_days = g_climate->history_days;
+    const float step_h = g_climate->history_step;
     const s64 steps = s64(history_days * 24.0 / step_h);
     for (s64 i = 0; i < steps; ++i)
     {
@@ -804,7 +875,7 @@ double game_day_now()
 }
 } // namespace
 
-pcstr da_sky_name(u8 sky) { return sky < da_sky_count ? sky_names[sky] : "?"; }
+pcstr da_sky_name(u8 sky) { return sky < da_sky_count ? g_climate->skies[sky].c_str() : "?"; }
 
 void da_climate_sample(double day, float D, SDaClimateSample& out)
 {
@@ -833,13 +904,6 @@ bool da_climate_enabled()
 }
 bool da_climate_outdoors() { return da_climate_enabled() && da_snow_field(); }
 bool da_season_daylight() { return s_flags.test(flag_daylight); }
-
-namespace
-{
-bool s_sky_driven = false;
-}
-void da_climate_set_sky_driven(bool driven) { s_sky_driven = driven; }
-bool da_climate_sky_driven() { return s_sky_driven && da_climate_enabled(); }
 
 void da_climate_set_seed(u32 seed)
 {
@@ -900,11 +964,14 @@ float da_climate_ice_thickness(float cover, bool flowing)
     return s_state.ice[flowing ? 1 : 0] * clampr(cover * 2.f - 1.f, 0.f, 1.f);
 }
 
+float da_climate_ice_rot(bool flowing)
+{
+    return clampr(s_state.ice_rot[flowing ? 1 : 0] / std::max(keys().rot_full, 0.1f), 0.f, 1.f);
+}
+
 float da_climate_ice_strength(float cover, bool flowing)
 {
-    const int i = flowing ? 1 : 0;
-    const float rot = clampr(s_state.ice_rot[i] / std::max(keys().rot_full, 0.1f), 0.f, 1.f);
-    return da_climate_ice_thickness(cover, flowing) * (1.f - 0.5f * rot);
+    return da_climate_ice_thickness(cover, flowing) * (1.f - g_water_ice->rotten_loss * da_climate_ice_rot(flowing));
 }
 
 // The weather a QA force overrides (qa_climate_force), on every path that makes the weather of the moment.
@@ -944,10 +1011,10 @@ void da_climate_frame()
         qa_force(s_now);
         return;
     }
-    // A load, a jump back, a new seed or a season moved by more than a day: the history again.
+    // A load, a jump back, a new seed or a season that has moved too far: the history again.
     const double since = now - s_state_day;
-    if (!s_state_valid || s_state_seed != s_seed || since < -1e-6 || since > 3.0 ||
-        std::abs(da_season_wrap(D - s_state_D + 182.5f) - 182.5f) > 1.f)
+    if (!s_state_valid || s_state_seed != s_seed || since < -1e-6 || since > g_climate->history_again ||
+        std::abs(da_season_wrap(D - s_state_D + 182.5f) - 182.5f) > g_climate->season_jump)
         integrate_history(now, D);
     else if (since > 0.0)
     {
@@ -986,13 +1053,26 @@ void da_climate_frame()
 
 namespace
 {
-// Chornobyl.
-constexpr float site_lat = 51.27f, site_lon = 30.22f;
-// The day the AtmosFear cycles were drawn for: the sun comes up at 6:15, goes down at 19:55 (their keys light the
-// sun from 06:00-07:00 to 19:50); twilights of an hour and a half either side keep their own length.
-constexpr float ref_rise = 6.25f, ref_set = 19.92f, twilight = 1.5f;
-// The sun's declination on a day of that length here.
-constexpr float ref_decl = 8.83f;
+// Where the Zone lies under the sun, and the day the AtmosFear cycles were drawn for: their keys light the sun from its
+// rise to its set, and the twilights either side keep their own length.
+struct SunOverZone
+{
+    float latitude, longitude;
+    Fvector2 summer_time, time_zone, drawn_day;
+    float drawn_twilight, drawn_declination;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(latitude, "latitude", -89.f, 89.f);
+        in(longitude, "longitude", -180.f, 180.f);
+        in(summer_time, "summer_time");
+        in(time_zone, "time_zone");
+        in(drawn_day, "drawn_day", 0.f, 24.f);
+        in(drawn_twilight, "drawn_twilight", 0.f);
+        in(drawn_declination, "drawn_declination", -89.f, 89.f);
+    }
+};
+const Tuning::Table<SunOverZone> g_sun{"engine_climate_sun"};
 
 struct SSolar
 {
@@ -1010,8 +1090,8 @@ SSolar solar(float D)
     s.eot_h = 229.18f / 60.f *
         (0.000075f + 0.001868f * std::cos(g) - 0.032077f * std::sin(g) - 0.014615f * std::cos(2.f * g) -
             0.040849f * std::sin(2.f * g));
-    // Summer time from the last Sunday of March to the last Sunday of October (days 86..300 on average).
-    s.zone_h = D >= 86.f && D < 300.f ? 3.f : 2.f;
+    // Summer time from the last Sunday of March to the last Sunday of October.
+    s.zone_h = D >= g_sun->summer_time.x && D < g_sun->summer_time.y ? g_sun->time_zone.y : g_sun->time_zone.x;
     return s;
 }
 
@@ -1019,8 +1099,8 @@ SSolar solar(float D)
 void sun_events(float D, float& noon, float& half)
 {
     const SSolar s = solar(D);
-    noon = 12.f + s.zone_h - site_lon / 15.f - s.eot_h;
-    const float lat = deg2rad(site_lat);
+    noon = 12.f + s.zone_h - g_sun->longitude / 15.f - s.eot_h;
+    const float lat = deg2rad(g_sun->latitude);
     const float cosH = (std::sin(deg2rad(-0.83f)) - std::sin(lat) * std::sin(s.decl)) / (std::cos(lat) * std::cos(s.decl));
     half = rad2deg(std::acos(clampr(cosH, -1.f, 1.f))) / 15.f;
 }
@@ -1033,6 +1113,8 @@ float da_sky_clock(float level_seconds, float D)
     float noon, half;
     sun_events(D, noon, half);
     const float rise = noon - half, set = noon + half;
+    const auto& [ref_rise, ref_set] = g_sun->drawn_day;
+    const float twilight = g_sun->drawn_twilight;
     const float ref_noon = 0.5f * (ref_rise + ref_set);
     // Points of the real day and of the drawn one, from the dawn's start round to the next.
     const float real[6] = {rise - twilight, rise, noon, set, set + twilight, rise + 24.f - twilight};
@@ -1059,13 +1141,13 @@ SDaSun da_sun_at(float level_seconds, float D, float azimuth_offset)
     const SSolar s = solar(D);
     const float hour = level_seconds / 3600.f;
     // Hour angle: solar time from the civil clock.
-    const float solar_h = hour - s.zone_h + site_lon / 15.f + s.eot_h;
+    const float solar_h = hour - s.zone_h + g_sun->longitude / 15.f + s.eot_h;
     float sha = (solar_h - 12.f) * 15.f;
     if (sha > 180.f)
         sha -= 360.f;
     if (sha < -180.f)
         sha += 360.f;
-    const float lat = deg2rad(site_lat);
+    const float lat = deg2rad(g_sun->latitude);
     const float cos_sza =
         clampr(std::sin(lat) * std::sin(s.decl) + std::cos(lat) * std::cos(s.decl) * std::cos(deg2rad(sha)), -1.f, 1.f);
     const float sza = std::acos(cos_sza);
@@ -1086,9 +1168,11 @@ SDaSun da_sun_at(float level_seconds, float D, float azimuth_offset)
 std::optional<float> da_sky_painted_height(float sky_seconds)
 {
     const float hour = sky_seconds / 3600.f;
-    if (hour < ref_rise - twilight || hour > ref_set + twilight)
+    const auto& [rise, set] = g_sun->drawn_day;
+    if (hour < rise - g_sun->drawn_twilight || hour > set + g_sun->drawn_twilight)
         return std::nullopt;
-    const float lat = deg2rad(site_lat), decl = deg2rad(ref_decl), sha = deg2rad((hour - 0.5f * (ref_rise + ref_set)) * 15.f);
+    const float lat = deg2rad(g_sun->latitude), decl = deg2rad(g_sun->drawn_declination),
+                sha = deg2rad((hour - 0.5f * (rise + set)) * 15.f);
     return std::asin(std::sin(lat) * std::sin(decl) + std::cos(lat) * std::cos(decl) * std::cos(sha));
 }
 
@@ -1121,8 +1205,8 @@ public:
         Msg("[qa] climate weather %s, seed %u, day %.3f (game %.4f), sky %s%s, air %.1f C (day %.1f), cloud %.2f, precip "
             "%.3f %s%s, wind %.1f m/s, fog %.2f",
             da_climate_enabled() ? "on" : "off", s_seed, da_season_day(), now, da_sky_name(w.sky),
-            da_climate_sky_driven() ? " (driven)" : "", w.t_air, w.t_day, w.cloud, w.precip, phase_name[w.phase],
-            w.glaze ? ", glaze" : "", w.wind_ms, w.fog);
+            da_climate_enabled() && env::services().weather.ClimateDrives() ? " (driven)" : "", w.t_air, w.t_day, w.cloud,
+            w.precip, phase_name[w.phase], w.glaze ? ", glaze" : "", w.wind_ms, w.fog);
         Msg("[qa] climate pack swe %.1f mm (peak %.1f) rho %.0f depth %.3f m fresh %.3f m melt %.2f mm/h drift %.2f", st.swe,
             st.peak, st.rho, st.depth, st.fresh, st.melt, st.drift);
         Msg("[qa] climate ice still %.3f m (water %.1f C, rot %.1f, snow %.3f) running %.3f m (water %.1f C, rot %.1f, "
@@ -1171,7 +1255,7 @@ public:
         }
         int found = -1;
         for (int i = 0; i < da_sky_count; ++i)
-            if (!xr_stricmp(sky, sky_names[i]))
+            if (!xr_stricmp(sky, da_sky_name(u8(i))))
                 found = i;
         if (found < 0)
         {
@@ -1181,7 +1265,7 @@ public:
         s_qa_sky = found;
         s_qa_precip = n >= 2 ? clampr(precip, 0.f, 1.f) : -1.f;
         s_qa_temp = n >= 3 ? air : std::numeric_limits<float>::quiet_NaN();
-        Msg("[qa] climate_force %s precip %.2f air %.1f", sky_names[found], s_qa_precip, s_qa_temp);
+        Msg("[qa] climate_force %s precip %.2f air %.1f", da_sky_name(u8(found)), s_qa_precip, s_qa_temp);
     }
     void Info(TInfo& I) override { xr_strcpy(I, "qa_climate_force <sky|off> [precip 0..1] [air C] (QA, never saved)"); }
 };

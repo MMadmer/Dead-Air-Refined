@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "StdAfx.h"
 #include "object/MountedGun.h"
+#include "place/mounted_guns.h"
 #include "object/GameObject.h"
 #include "object/Level.h"
 #include "object/seats/SeatGunner.h"
@@ -56,7 +57,7 @@ void CMountedGun::Shoot(const combat::Line& line)
         {
             .shooter = m_gun_mount->shooter(),
             .weapon = m_gun_mount->platform().ID(),
-            .number = ::Random.randI(0, 30),
+            .number = ::Random.randI(0, g_mounted_guns->belt),
             .carried = m_gun_mount->carried(),
         });
 

@@ -10,7 +10,7 @@ class CWeaponShotgun : public CWeaponShellLoaded<CWeaponCustomPistol>
     using inherited = CWeaponShellLoaded<CWeaponCustomPistol>;
 
 public:
-    int GetCurrentFireMode() override { return CWeaponMagazined::GetCurrentFireMode(); }
+    int GetCurrentFireMode() const override { return CWeaponMagazined::GetCurrentFireMode(); }
 
 protected:
     void FireEnd() override;

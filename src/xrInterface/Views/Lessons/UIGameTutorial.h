@@ -84,7 +84,6 @@ public:
     {
         etsNeedPauseOn = (1 << 0),
         etsNeedPauseOff = (1 << 1),
-        etsStoredPauseState = (1 << 2),
         etsPersistent = (1 << 3),
         etsPlayEachItem = (1 << 4),
         etsActive = (1 << 5),
@@ -102,7 +101,6 @@ protected:
     {
         etiNeedPauseOn = (1 << 0),
         etiNeedPauseOff = (1 << 1),
-        etiStoredPauseState = (1 << 2),
         etiCanBeStopped = (1 << 3),
         etiGrabInput = (1 << 4),
         etiNeedPauseSound = (1 << 5),
@@ -116,10 +114,12 @@ protected:
     Flags32 m_flags;
     CUISequencer* m_owner;
 
+    // The clock and the sounds are let go of or stopped again, as others want them.
+    void leave_the_clock() const;
     virtual float current_factor() { return 1; }
 public:
     CUISequenceItem(CUISequencer* owner) : m_owner(owner) { m_flags.zero(); }
-    virtual ~CUISequenceItem() {}
+    virtual ~CUISequenceItem();
     virtual void Load(CUIXml* xml, int idx) = 0;
 
     virtual void Start();

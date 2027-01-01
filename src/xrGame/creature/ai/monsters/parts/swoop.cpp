@@ -15,17 +15,40 @@
 #include "creature/flight.h"
 #include "object/GameObject.h"
 #include "xrNav/FlightBody.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct SwoopRules
+{
+    float impulse, height, angle, reach;
+    Fvector2 angle_bounds;
+    float settles;
+    void Read(const Tuning::Section& in)
+    {
+        in(impulse, "impulse");
+        in(height, "height");
+        in(angle, "angle");
+        in(reach, "reach");
+        in(angle_bounds, "angle_bounds", 1.f, 89.f);
+        in(settles, "settles", 0.001f);
+    }
+};
+const Tuning::Table<SwoopRules> g_swoop{"engine_swoop"};
+} // namespace
 
 void Swoop::load(pcstr section)
 {
     read_distance(section, "swoop_distance", m_min_distance, m_max_distance);
     read_delay(section, "swoop_delay", m_min_delay, m_max_delay);
     m_damage = pSettings->r_float(section, "swoop_damage");
-    m_impulse = pSettings->read_if_exists<float>(section, "swoop_impulse", 100.f);
+    m_impulse = pSettings->read_if_exists<float>(section, "swoop_impulse", g_swoop->impulse);
+    const Fvector2& angles = g_swoop->angle_bounds;
     m_plan = {
-        .height = pSettings->read_if_exists<float>(section, "swoop_height", 12.f),
-        .angle = deg2rad(clampr(pSettings->read_if_exists<float>(section, "swoop_angle", 40.f), 15.f, 75.f)),
-        .reach = pSettings->read_if_exists<float>(section, "swoop_reach", 2.f),
+        .height = pSettings->read_if_exists<float>(section, "swoop_height", g_swoop->height),
+        .angle = deg2rad(
+            clampr(pSettings->read_if_exists<float>(section, "swoop_angle", g_swoop->angle), angles.x, angles.y)),
+        .reach = pSettings->read_if_exists<float>(section, "swoop_reach", g_swoop->reach),
     };
     if (pSettings->line_exist(section, "sound_swoop"))
         m_cry.create(pSettings->r_string(section, "sound_swoop"), st_Effect, SOUND_TYPE_MONSTER_ATTACKING);
@@ -84,10 +107,9 @@ void Swoop::update_frame()
     const float dt = body.client_update_fdelta();
     if (same && dt > EPS)
     {
-        constexpr float settles = .2f; // s
         const Fvector place = middle_of(*enemy);
         const Fvector velocity = Fvector().sub(place, m_prey.position).div(dt);
-        m_prey.velocity.lerp(Fvector(m_prey.velocity), velocity, std::min(dt / settles, 1.f));
+        m_prey.velocity.lerp(Fvector(m_prey.velocity), velocity, std::min(dt / g_swoop->settles, 1.f));
         m_prey.position = place;
         flight.follow(m_prey);
     }
@@ -112,7 +134,7 @@ void Swoop::strike_at(const CEntityAlive* const prey)
     StrikeJudge& strikes = body.control().animation().strikes();
     const float gap = m_front.comes(body, strikes.ends(), *prey);
     m_nearest = std::min(m_nearest, gap);
-    if (gap > strike::tolerance || !strikes.reaches(*prey))
+    if (gap > strike::measure->tolerance || !strikes.reaches(*prey))
         return;
     judged(true);
     Fvector ahead{0.f, 0.f, 1.f};

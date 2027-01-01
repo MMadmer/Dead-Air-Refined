@@ -1,0 +1,10 @@
+; A phantom that flies at the player and bursts on him.
+
+[engine_phantom_body]
+health = 0.001                ; so little that any shot ends it
+birth = birth_0               ; its motions: as it appears
+flight = fly_0
+contact = contact_0           ; as it reaches the player
+shot = shoot_0                ; as it is shot
+bursts_by = 1000              ; power of the blow it ends itself with where it appears upon the player
+bursts_by_impulse = 100       ; its impulse

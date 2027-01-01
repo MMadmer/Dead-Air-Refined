@@ -26,6 +26,7 @@ xray_game_module(xrGameLevel
     level_faces.h
     level_floor.h
     level_path_manager.h
+    level_particles.h
     level_roads.cpp
     level_roads.h
     level_sounds.cpp
@@ -33,6 +34,7 @@ xray_game_module(xrGameLevel
     level_surfaces.cpp
     level_surfaces.h
     level_tiles.h
+    loading_screen.h
     map_location_list.cpp
     map_manager.cpp
     map_manager.h

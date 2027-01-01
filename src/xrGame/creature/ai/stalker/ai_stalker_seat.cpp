@@ -23,13 +23,20 @@
 #include "object/seats/SeatOccupant.h"
 #include "base/sight_manager_space.h"
 #include "creature/stalker_movement_manager_base.h"
+#include "xrCore/Tuning.h"
 
 // A stalker in a seat. His brain rests there, his hands are empty, and his body plays the motion of the seat.
 
 namespace
 {
-// He turns his head to who is before him: the cosine of the angle to his body.
-constexpr float before_who_sits = 0.3f;
+// configs\engine\stalker.ltx
+struct SitsData
+{
+    float sees_ahead; // the cosine of the angle from his body to whom he turns his head
+
+    void Read(const Tuning::Section& in) { in(sees_ahead, "sees_ahead"); }
+};
+const Tuning::Table<SitsData> g_sits{"engine_stalker_sits"};
 } // namespace
 
 bool CAI_Stalker::can_sit() const
@@ -71,7 +78,7 @@ void CAI_Stalker::think_in_seat()
     CObjectHandler::set_goal(MonsterSpace::eObjectActionIdle);
 
     const CEntityAlive* const enemy = memory().enemy().selected();
-    if (enemy && Fvector(enemy->Position()).sub(Position()).normalize_safe().dotproduct(XFORM().k) > before_who_sits)
+    if (enemy && Fvector(enemy->Position()).sub(Position()).normalize_safe().dotproduct(XFORM().k) > g_sits->sees_ahead)
         sight().setup(CSightAction(enemy));
     else
         sight().setup(CSightAction(SightManager::eSightTypeAnimationDirection));

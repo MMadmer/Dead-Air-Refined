@@ -11,11 +11,24 @@
 #include "creature/ai/monsters/control_manager_custom.h"
 #include "object/Entity.h"
 #include "object/entity_alive.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-constexpr u32 lies_ms = 5000;
-constexpr u32 recovers_ms = 2000;
+struct FakeDeathRules
+{
+    u32 lies, recovers;
+    std::array<shared_str, FakeDeath::ways> falls, lying, rises;
+    void Read(const Tuning::Section& in)
+    {
+        in(lies, "lies");
+        in(recovers, "recovers");
+        in(falls, "falls");
+        in(lying, "lying");
+        in(rises, "rises");
+    }
+};
+const Tuning::Table<FakeDeathRules> g_fake_death{"engine_fake_death"};
 } // namespace
 
 void FakeDeath::load(pcstr section)
@@ -28,11 +41,8 @@ void FakeDeath::reload()
 {
     for (size_t i = 0; i < m_falls.size(); ++i)
     {
-        string32 falls, lies, rises;
-        xr_sprintf(falls, "fake_death_%zu_0", i);
-        xr_sprintf(lies, "fake_death_%zu_1", i);
-        xr_sprintf(rises, "fake_death_%zu_2", i);
-        body.com_man().ta_fill_data(m_falls[i], falls, lies, rises, TA_EXECUTE_ONCE, TA_DONT_SKIP_PREPARE);
+        body.com_man().ta_fill_data(m_falls[i], g_fake_death->falls[i].c_str(), g_fake_death->lying[i].c_str(),
+            g_fake_death->rises[i].c_str(), TA_EXECUTE_ONCE, TA_DONT_SKIP_PREPARE);
     }
 }
 
@@ -51,7 +61,8 @@ void FakeDeath::on_hit(const SHit& hit)
 
     const float health = body.conditions().GetHealth();
     if (hit.hit_type == ALife::eHitTypeFireWound && Device.dwFrame != m_last_hit_frame &&
-        !body.com_man().ta_is_active() && m_stood_up_at + recovers_ms < Device.dwTimeGlobal && health < m_health &&
+        !body.com_man().ta_is_active() && m_stood_up_at + g_fake_death->recovers < Device.dwTimeGlobal &&
+        health < m_health &&
         health < m_health - float(m_times - m_times_left) * m_health / m_times)
     {
         fall();
@@ -64,7 +75,7 @@ void FakeDeath::on_hit(const SHit& hit)
 
 void FakeDeath::update()
 {
-    if (!m_fell_at || m_fell_at + lies_ms >= Device.dwTimeGlobal)
+    if (!m_fell_at || m_fell_at + g_fake_death->lies >= Device.dwTimeGlobal)
         return;
     m_fell_at = 0;
     body.com_man().ta_pointbreak();

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "xrInterface/Model/PdaPages.h"
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrUICore/UIMessages.h"
 
@@ -40,10 +41,9 @@ public:
 
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
 
-    [[nodiscard]]
-    bool IsFilterEnabled(eSpotsFilter filter) const;
-
-    void SetFilterEnabled(eSpotsFilter filter, bool enable) const;
+    // The boxes follow what the maps show; what has no box in the layout stays as it is when the player chooses.
+    void Tick(const ui::MarksShown& shown);
+    [[nodiscard]] ui::MarksShown Chosen(ui::MarksShown shown) const;
 
     pcstr GetDebugType() override { return "CUIMapFilters"; }
 

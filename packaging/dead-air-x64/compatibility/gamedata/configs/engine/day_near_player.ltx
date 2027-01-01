@@ -1,0 +1,38 @@
+; The day of the people on the player's level (dead_air_x64_life_day.script, docs\dead-air\LIFE.md, 10).
+
+[engine_day_near]
+daily_priority = 10           ; of a job in gulag_general: whatever ranks higher is an obligation, not a part of the day
+obligations_a_turn = 4        ; of a terrain that are looked at for a man in one turn, a second, near the player
+obligations_offline = 1       ; the same, for who is no object
+others_a_turn = 5             ; jobs that are looked at in one turn for who lives no day and has one: a beast, a helicopter
+seat_patience = 20000         ; milliseconds of play he waits at most for whoever has his seat to get up
+relief_patience = 180000      ; milliseconds of play a man at a post waits at most for the next one to come
+relief_distance = 3           ; metres between the two: he has come
+entrance = 4000               ; milliseconds whoever becomes an object is led to the middle of what he does
+leap = 30000                  ; milliseconds after a leap of the clock in which whoever is not seen is put to his new job
+awake = 60000                 ; milliseconds whoever serves stays up after a customer
+customer_distance = 10        ; metres to the player: so near he is a customer
+posts = guard, camper, sniper ; the classes of jobs where a man waits for the next one
+gathering = 6, 20             ; hours of the day from which and until which artefacts are gathered
+beside_turn = 2.1             ; radians from one man to the next of those who stand on the same point of a way
+beside = 1.5                  ; metres from the point to them
+written_fit = 3               ; how well a job goes with the occupation written for it; by seat and scheme it is 1 or 2
+
+; The poses at a fire, by the names of the states.
+[engine_day_poses]
+sleeps = sleep                ; whoever sleeps
+leads = sit                   ; whoever leads, when what he does has no pose below
+; Whoever listens: one of these at random.
+listens = sit, sit_ass, sit_knee, sit_ass_weapon, sit_ass_eat_bread, sit_ass_drink_vodka, sit_ass_drink_energy, sit_ass_eat_kolbasa
+lasts = 10000, 15000          ; milliseconds until whoever listens takes another one
+
+; The pose of whoever leads, by what he does.
+[engine_day_poses_lead]
+harmonica = play_harmonica
+guitar = play_guitar
+
+; Who is sleepy while there is no life to say so.
+[engine_day_without_life]
+awake = 5, 20                 ; hours of the day from which and through which nobody is
+asked_every = 320000          ; milliseconds from one draw to the next
+stays_up = 10                 ; of a hundred: who is not sleepy at night

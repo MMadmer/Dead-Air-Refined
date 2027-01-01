@@ -38,7 +38,6 @@ class CMainMenu : public IMainMenu,
     enum
     {
         flRestoreConsole = (1 << 0),
-        flRestorePause = (1 << 1),
         flActive = (1 << 2),
         flNeedChangeCapture = (1 << 3),
         flRestoreCursor = (1 << 4),

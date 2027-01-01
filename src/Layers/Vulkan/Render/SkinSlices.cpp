@@ -6,12 +6,19 @@
 
 namespace xray::render
 {
+SkinSlice SkinSlice::plain()
+{
+    SkinSlice slice;
+    slice.bones.push_back({0.f, 0.f, g_torn_limb->plain_bone, g_torn_limb->plain_bone});
+    return slice;
+}
+
 void SkinSlices::load(const CInifile& settings)
 {
     constexpr pcstr section = "gore_slices";
-    constexpr u32 across = 3, down = 3; // pictures in the texture
+    const u32 across = g_torn_limb->slices_across, down = g_torn_limb->slices_down;
     m_known.clear();
-    m_any = {};
+    m_any = SkinSlice::plain();
     if (!settings.section_exist(section))
         return;
     for (const auto& line : settings.r_section(section).Data)
@@ -23,10 +30,9 @@ void SkinSlices::load(const CInifile& settings)
         string128 item;
         SkinSlice slice;
         const u32 picture = u32(atoi(_GetItem(text, 0, item))) % (across * down);
-        slice.size.set(1.f / across, 1.f / down);
-        slice.corner.set(float(picture % across) / across, float(picture / across) / down);
+        slice.size.set(1.f / float(across), 1.f / float(down));
+        slice.corner.set(float(picture % across) / float(across), float(picture / across) / float(down));
         slice.palm = !xr_strcmp(_GetItem(text, 1, item), "palm");
-        slice.bones.clear();
         for (int i = 2; i < items; ++i)
         {
             _GetItem(text, i, item);

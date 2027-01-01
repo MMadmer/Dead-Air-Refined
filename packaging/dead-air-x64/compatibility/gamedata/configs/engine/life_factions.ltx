@@ -1,0 +1,85 @@
+; The factions of the life of the world: what they fight for, hold and settle. Their measures are in [life_factions]
+; and [life_places] of dead_air_x64_life.ltx.
+
+; War between the factions.
+[engine_life_wars]
+; Tension and relations.
+drift_days = 10               ; days in which what the life did to a relation is gone, the same share of the bound a day
+drift_part = 8                ; of a step of tension: one part in so many drifts the relation
+
+; What is worth taking: a stake is drawn by its weight, thousandths.
+base = 3000                   ; a base
+outpost = 2000                ; an outpost
+camp = 1500                   ; any other place
+with_source = 500             ; more with a field, or where people come into the Zone
+was_theirs = 1000             ; more for a place they had at the beginning
+land = 250, 3000              ; the influence of theirs round it against that of its owner, at least and at most
+rings = 3                     ; of the land round a place, each `ring` of [life_factions] wide; a place counts by its ring
+way_halves = 2                ; rings of way from the base to it: that far a stake is worth half
+danger_most = 900             ; of the danger there is known of, at most
+content = 2                   ; times the largest share a faction may hold: with so much it would want no more at all
+
+; Who marches.
+march = 10                    ; hours of marching at the usual pace: as far as anybody goes
+march_least = 1000            ; m, however slow the pace
+near_part = 2                 ; of that way: one part in so many is how far posts, new homes and marches are manned from
+storm = 2, 4                  ; companies at least and at most, in a campaign
+raid = 1, 2                   ; companies, in a raid
+
+; When.
+evening_from = 12             ; the hour from which on a raid may gather, when the hours of the outing name one
+evening = 19                  ; the hour it gathers at when they name none
+after_choice = 1              ; hours from the choice of a stake to that evening at least
+after_defeat = 6              ; hours to the next try at least
+musters = 3                   ; hours in the base at least before they march
+waits = 2                     ; hours over that they can wait for each other
+
+; After an assault.
+kept_for = 12                 ; hours the new owners stay before they go about
+beaten = 250                  ; thousandths of its spirit a campaign loses with every try that failed
+losses_part = 2               ; of its losses: one part in so many is lost as well
+spirit_least = 333            ; thousandths: with less it is given up
+
+; Places a faction settles, holds and gives up, and the people it gets.
+[engine_life_posts]
+; What is settled.
+settlers = 2                  ; people of a company that may be sent to live elsewhere, at least
+left_alone = 1                ; days after a place changed hands before it is settled
+fear_most = 300               ; thousandths of the fear of a place that is settled: less than this
+theirs_weight = 4             ; of a place they had at the beginning
+outpost_weight = 2            ; of an outpost; any other has 1
+
+; What is given up: the post that costs the most to hold. Its weight is its way from their nearest base, and less for
+; each who lives there.
+way_counted = 20000           ; m, at most; a post has this weight next door to the base
+for_each = 500                ; m less for each who lives there
+people_counted = 30           ; people, at most
+kept_part = 10                ; of the posts they had: one part in so many more than they can hold is still kept
+
+; Who comes from outside.
+guide_waits = 1               ; hours at the edge of the Zone
+to_own_empty = 4              ; weight of a place of theirs nobody lives at
+to_own = 2                    ; of any other place of theirs; one of nobody has 1
+parties_few = 2               ; parties at once when they are few
+times_fewest = 2              ; times as many when they are fewer than the least a faction has
+due_most = 4000               ; thousandths of a party that may be due at once
+
+; Who a place belongs to and what is heard there.
+[engine_life_places]
+base_guards = 3               ; people a base needs at least, whatever posts it has
+base_posts_part = 2           ; of the posts and lookouts of a base: one person for so many
+outpost_guards = 2            ; people an outpost needs
+owners = 2                    ; people who make a place theirs, at least
+in_sight = 150                ; m from a base: a wave or a killer so near is seen from it
+
+; What is heard at a place: the heaviest news stay on its board.
+news_by_weight = 100          ; for each of a hundred of its weight
+news_of_blood = 2             ; times for deaths, fights and robberies
+
+; An evening with others.
+evening = 17, 22              ; the hours at which whoever comes sits down with somebody, both among them
+evening_chance = 400          ; thousandths
+
+; Who is born for a place.
+looked_after = 1              ; days from one look whether somebody comes for a role to the next
+first_stay = 12               ; hours at the place he was born for

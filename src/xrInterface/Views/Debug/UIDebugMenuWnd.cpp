@@ -5,10 +5,12 @@
 #include "xrInterface/Views/Debug/UIDebugMenuWnd.h"
 
 #include "xrCore/Text/CodePage.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_input.h"
 #include "xrInterface/Model/ItemDetails.h"
 #include "xrInterface/Model/Items.h"
 #include "xrInterface/Views/Items/UIItemPicture.h"
+#include "xrInterface/Views/Kit/TunedLook.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrInterface/Views/Services/ModSearch.h"
@@ -28,6 +30,60 @@
 
 namespace
 {
+struct DebugWindow
+{
+    u32 dead_color, dead_face, answer_shown;
+    float marked_apart, free_right, bar_reach, thumb_least, card_top, card_title_under, card_words;
+    int weight_digits, count_tenth_from;
+    u32 wheel_rows;
+    float row_height, across, gap, largest, tabs_gap, tabs_least, tabs_inset, tab_width;
+    void Read(const Tuning::Section& in)
+    {
+        ui::tuned::Color(in, dead_color, "dead_color");
+        in(dead_face, "dead_face", 0, 255);
+        in(marked_apart, "marked_apart");
+        in(free_right, "free_right");
+        in(wheel_rows, "wheel_rows");
+        in(bar_reach, "bar_reach");
+        in(thumb_least, "thumb_least");
+        in(card_top, "card_top");
+        in(card_title_under, "card_title_under");
+        in(card_words, "card_words");
+        in(weight_digits, "weight_digits", 0, 9);
+        in(count_tenth_from, "count_tenth_from", 10);
+        in(answer_shown, "answer_shown");
+        in(row_height, "row_height", 1.f);
+        in(across, "across");
+        in(gap, "gap");
+        in(largest, "largest");
+        in(tabs_gap, "tabs_gap");
+        in(tabs_least, "tabs_least");
+        in(tabs_inset, "tabs_inset");
+        in(tab_width, "tab_width");
+    }
+};
+const Tuning::Table<DebugWindow> g_debug_window{"engine_debug_window"};
+
+struct DebugSearch
+{
+    std::array<float, 3> name, section; // at the start of it, at the start of a word of it, inside it
+    float typo, scattered, other_layout, transliterated, whole;
+    u32 typo_from, scattered_from;
+    void Read(const Tuning::Section& in)
+    {
+        in(name, "name");
+        in(section, "section");
+        in(typo, "typo");
+        in(typo_from, "typo_from");
+        in(scattered, "scattered");
+        in(scattered_from, "scattered_from");
+        in(other_layout, "other_layout");
+        in(transliterated, "transliterated");
+        in(whole, "whole");
+    }
+};
+const Tuning::Table<DebugSearch> g_debug_search{"engine_debug_search"};
+
 // ---- the search ----------------------------------------------------------------------------------------------------
 // Every word of the query has to match the game name (the start of a word of it, inside it, or one typo away -
 // ModSearch's rule) or the internal name (its start, the start of a part after an underscore, inside it, or its
@@ -109,24 +165,25 @@ bool subsequence(std::u32string_view text, std::u32string_view word)
 
 float word_score(std::u32string_view name, std::u32string_view sec, std::u32string_view word)
 {
+    const DebugSearch& points = *g_debug_search;
     float best = 0.f;
     if (const size_t at = name.find(word); at != name.npos)
-        best = std::max(best, at == 0 ? 10.f : name[at - 1] == U' ' ? 8.f : 5.f);
+        best = std::max(best, at == 0 ? points.name[0] : name[at - 1] == U' ' ? points.name[1] : points.name[2]);
     if (const size_t at = sec.find(word); at != sec.npos)
-        best = std::max(best, at == 0 ? 9.f : sec[at - 1] == U'_' ? 7.f : 4.f);
+        best = std::max(best, at == 0 ? points.section[0] : sec[at - 1] == U'_' ? points.section[1] : points.section[2]);
     if (best > 0.f)
         return best;
     // one typo in a long word of the name
-    if (word.size() >= 5)
+    if (word.size() >= points.typo_from)
     {
         const xr_vector<std::u32string> one{std::u32string(word)};
         ModSearch::Fields fields;
         fields.name = name;
         if (ModSearch::Score(one, fields) > 0.f)
-            return 3.f;
+            return points.typo;
     }
-    if (word.size() >= 3 && subsequence(sec, word))
-        return 1.f;
+    if (word.size() >= points.scattered_from && subsequence(sec, word))
+        return points.scattered;
     return 0.f;
 }
 
@@ -134,6 +191,7 @@ float word_score(std::u32string_view name, std::u32string_view sec, std::u32stri
 float entry_score(std::u32string_view name, std::u32string_view sec, const xr_vector<std::u32string>& words,
     std::u32string_view whole)
 {
+    const DebugSearch& points = *g_debug_search;
     float total = 0.f;
     for (const std::u32string& word : words)
     {
@@ -141,16 +199,16 @@ float entry_score(std::u32string_view name, std::u32string_view sec, const xr_ve
         if (s <= 0.f)
         {
             for (const std::u32string& other : in_other_layouts(word))
-                s = std::max(s, 0.9f * word_score(name, sec, other));
+                s = std::max(s, points.other_layout * word_score(name, sec, other));
         }
         if (s <= 0.f)
-            s = 0.8f * word_score(name, sec, transliterate(word));
+            s = points.transliterated * word_score(name, sec, transliterate(word));
         if (s <= 0.f)
             return 0.f;
         total += s;
     }
     if (whole == sec || whole == name)
-        total += 100.f;
+        total += points.whole;
     return total;
 }
 
@@ -257,7 +315,7 @@ private:
     float m_right;
     shared_str m_item;
     bool m_pictured{};
-    u32 m_name_color, m_dead_color{0xFF858178};
+    u32 m_name_color, m_dead_color;
 };
 
 CUIDebugRow::CUIDebugRow(CUIDebugMenuWnd& owner, CUIXml& xml, pcstr path) : CUIWindow("debug_row"), m_owner(owner)
@@ -288,6 +346,7 @@ CUIDebugRow::CUIDebugRow(CUIDebugMenuWnd& owner, CUIXml& xml, pcstr path) : CUIW
         m_section->SetEllipsis(true);
     m_name_at = m_name->GetWndPos();
     m_name_color = m_name->GetTextColor();
+    m_dead_color = g_debug_window->dead_color;
     UITheme::Color("text_muted", m_dead_color);
     m_bare = xml.ReadAttribFlt(path, 0, "bare", m_name_at.x);
     m_check_x = m_check->GetWndPos().x;
@@ -318,7 +377,7 @@ void CUIDebugRow::Take(const ui::DebugRow* row, size_t shown, bool chosen, bool 
     if (faced)
     {
         cover_face(*m_face, row->face, m_picture_box);
-        m_face->SetTextureColor(row->dead ? color_rgba(255, 255, 255, 96) : 0xFFFFFFFF);
+        m_face->SetTextureColor(row->dead ? color_rgba(255, 255, 255, g_debug_window->dead_face) : 0xFFFFFFFF);
     }
     const bool signed_ = !m_pictured && !faced && row->sign.size();
     m_sign->SetVisible(signed_);
@@ -361,8 +420,10 @@ void CUIDebugRow::Take(const ui::DebugRow* row, size_t shown, bool chosen, bool 
     show_end(m_note, row->note, !alone);
 
     const bool two = m_section && !row->section.empty() && row->section != row->name;
-    const float left = m_pictured || faced || signed_ ? m_name_at.x : m_marks ? m_bare * 1.7f + m_check->GetWidth() : m_bare;
-    const float width = right - left - m_bare * 0.7f;
+    const float left = m_pictured || faced || signed_ ? m_name_at.x :
+        m_marks ? m_bare * g_debug_window->marked_apart + m_check->GetWidth() :
+                  m_bare;
+    const float width = right - left - m_bare * g_debug_window->free_right;
     m_name->SetWndPos({left, two || !m_section ? m_name_at.y : (GetHeight() - m_name->GetHeight()) * 0.5f});
     m_name->SetWidth(width);
     m_name->SetText(row->name.c_str());
@@ -445,7 +506,7 @@ CUIDebugList::CUIDebugList(CUIDebugMenuWnd& owner, CUIXml& xml) : CUIWindow("deb
     for (size_t kind = 0; kind != std::size(kinds); ++kind)
     {
         const auto [path, attribute] = kinds[kind];
-        const float height = xml.ReadAttribFlt("main:list", 0, attribute, 40.f);
+        const float height = xml.ReadAttribFlt("main:list", 0, attribute, g_debug_window->row_height);
         const size_t count = std::max<size_t>(size_t(GetHeight() / height), 1);
         for (size_t i = 0; i != count; ++i)
         {
@@ -477,7 +538,7 @@ void CUIDebugList::SetTop(size_t top)
     if (!needed)
         return;
     const float whole = m_track->GetHeight();
-    const float length = std::max(whole * float(Visible()) / float(m_total), 20.f);
+    const float length = std::max(whole * float(Visible()) / float(m_total), g_debug_window->thumb_least);
     m_thumb->SetHeight(length);
     const float along = float(m_top) / float(MaxTop());
     m_thumb->SetWndPos({m_thumb->GetWndPos().x, m_track->GetWndPos().y + (whole - length) * along});
@@ -493,7 +554,7 @@ void CUIDebugList::Reach(size_t shown)
 
 void CUIDebugList::OnMouseScroll(float direction)
 {
-    constexpr size_t step = 3;
+    const size_t step = g_debug_window->wheel_rows;
     if (direction == float(WINDOW_MOUSE_WHEEL_UP))
         SetTop(m_top > step ? m_top - step : 0);
     else if (direction == float(WINDOW_MOUSE_WHEEL_DOWN))
@@ -523,7 +584,7 @@ bool CUIDebugList::OnMouseAction(float x, float y, EUIMessages action)
     }
     // the bar is thin: a little beside it is it too
     if ((action == WINDOW_LBUTTON_DOWN || action == WINDOW_LBUTTON_DB_CLICK) && m_track->IsShown() &&
-        x >= m_track->GetWndPos().x - m_track->GetWidth() * 0.5f)
+        x >= m_track->GetWndPos().x - m_track->GetWidth() * g_debug_window->bar_reach)
     {
         m_dragged = true;
         GetParent()->SetCapture(this, true);
@@ -560,7 +621,7 @@ public:
     explicit CUIDebugPlace(CUIXml& xml) : CUIWindow("debug_place")
     {
         CUIXmlInit::InitWindow(xml, "main:card:place", 0, this);
-        m_across = std::max(xml.ReadAttribFlt("main:card:place", 0, "across", 260.f), 1.f);
+        m_across = std::max(xml.ReadAttribFlt("main:card:place", 0, "across", g_debug_window->across), 1.f);
         m_map = part_of(this, xr_new<CUIStatic>("map"));
         m_map->SetStretchTexture(true);
         m_mark = UIHelper::CreateNormalWindow(xml, "main:card:place:mark", this);
@@ -696,12 +757,12 @@ void CUIDebugMenuWnd::MakeCard(CUIXml& xml)
 {
     CardParts& c = m_card;
     c.all = UIHelper::CreateNormalWindow(xml, "main:card", this);
-    c.gap = xml.ReadAttribFlt("main:card", 0, "gap", 6.f);
+    c.gap = xml.ReadAttribFlt("main:card", 0, "gap", g_debug_window->gap);
 
     c.picture = part_of(c.all, xr_new<CUIItemIcon>("picture"));
     CUIXmlInit::InitStatic(xml, "main:card:picture", 0, c.picture);
     c.picture_box = c.picture->GetWndRect();
-    c.largest_cell = xml.ReadAttribFlt("main:card:picture", 0, "largest", 160.f);
+    c.largest_cell = xml.ReadAttribFlt("main:card:picture", 0, "largest", g_debug_window->largest);
     c.face = UIHelper::CreateStatic(xml, "main:card:face", c.all);
     c.face_box = c.face->GetWndRect();
     c.place = part_of(c.all, xr_new<CUIDebugPlace>(xml));
@@ -768,10 +829,10 @@ void CUIDebugMenuWnd::LayTabs()
 {
     const auto& buttons = *m_tab_row->GetButtonsVector();
     const CUIXml& xml = *m_xml;
-    const float gap = xml.ReadAttribFlt("main:tabs", 0, "gap", 1.f);
-    const float least = xml.ReadAttribFlt("main:tabs", 0, "least", 50.f);
-    const float inset = xml.ReadAttribFlt("main:tabs", 0, "inset", 8.f);
-    const float widest = xml.ReadAttribFlt("main:tabs:tab", 0, "width", 80.f);
+    const float gap = xml.ReadAttribFlt("main:tabs", 0, "gap", g_debug_window->tabs_gap);
+    const float least = xml.ReadAttribFlt("main:tabs", 0, "least", g_debug_window->tabs_least);
+    const float inset = xml.ReadAttribFlt("main:tabs", 0, "inset", g_debug_window->tabs_inset);
+    const float widest = xml.ReadAttribFlt("main:tabs:tab", 0, "width", g_debug_window->tab_width);
     const float room = m_tab_row->GetWidth();
     xr_vector<float> need;
     for (CUITabButton* button : buttons)
@@ -1095,14 +1156,15 @@ void CUIDebugMenuWnd::ShowCard()
         SetCount(tab.count);
     SetSide(tab.choice);
 
-    float y = c.gap * 1.5f;
+    float y = c.gap * g_debug_window->card_top;
     ShowCardPicture(y, low);
 
     // The name in the letters it fits in, what it weighs or how many packs come with it at its end.
     c.weight->Show(card.weight > 0.f);
     c.packs->Show(card.packs > 0 && card.weight <= 0.f);
     if (card.weight > 0.f)
-        c.weight->SetText(StringTable().Format("st_dbg_weight_fmt", ui::decimal(card.weight, 2).c_str()).c_str());
+        c.weight->SetText(
+            StringTable().Format("st_dbg_weight_fmt", ui::decimal(card.weight, g_debug_window->weight_digits).c_str()).c_str());
     if (card.packs > 0)
     {
         string32 packs;
@@ -1123,7 +1185,7 @@ void CUIDebugMenuWnd::ShowCard()
     }
     c.weight->SetWndPos({c.weight->GetWndPos().x, y});
     c.packs->SetWndPos({c.packs->GetWndPos().x, y});
-    y += (large ? c.title : c.title_small)->GetHeight() + c.gap * 0.5f;
+    y += (large ? c.title : c.title_small)->GetHeight() + c.gap * g_debug_window->card_title_under;
 
     const auto sink = [&](CUIStatic* part, const xr_string& words)
     {
@@ -1161,9 +1223,9 @@ void CUIDebugMenuWnd::ShowCardPicture(float& y, float bottom)
         return;
 
     Frect box = view ? c.picture_box : faced ? c.face_box : c.place_box;
-    box.rb.y = y + std::min(box.height(), bottom - y - c.title->GetHeight() - c.gap * 12.f);
+    box.rb.y = y + std::min(box.height(), bottom - y - c.title->GetHeight() - c.gap * g_debug_window->card_words);
     box.lt.y = y;
-    y = box.rb.y + c.gap * 1.5f;
+    y = box.rb.y + c.gap * g_debug_window->card_top;
     if (view)
         show_item(*c.picture, *view, box, c.largest_cell);
     else if (faced)
@@ -1215,12 +1277,13 @@ void CUIDebugMenuWnd::SetCount(int count)
     m_card.count->SetText(text);
 }
 
-// By the step of the card, or by one below ten and by a tenth above.
+// By the step of the card, or by one and, of a large count, by a tenth.
 void CUIDebugMenuWnd::StepCount(int way)
 {
     const int now = atoi(m_card.count->GetText());
     const int given = Current()->card.count_step;
-    const int step = given > 0 ? given : now > 10 || (now == 10 && way > 0) ? now / 10 : 1;
+    const int tenth_from = g_debug_window->count_tenth_from;
+    const int step = given > 0 ? given : now > tenth_from || (now == tenth_from && way > 0) ? now / 10 : 1;
     SetCount(now + way * step);
 }
 
@@ -1238,7 +1301,7 @@ void CUIDebugMenuWnd::Act(const int press)
     if (tab.card.counts)
         SetCount(atoi(m_card.count->GetText()));
     tab.answer = ui::debug().act(tab.id, tab.entries[tab.chosen].row.key, press, tab.count, tab.choice);
-    tab.answered_until = Device.dwTimeContinual + 4000;
+    tab.answered_until = Device.dwTimeContinual + g_debug_window->answer_shown;
     if (tab.answer.close)
     {
         HideDialog();

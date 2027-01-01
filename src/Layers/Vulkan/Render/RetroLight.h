@@ -6,6 +6,7 @@
 // change both or neither. Apart from the renderer, for the tests.
 #pragma once
 
+#include "xrCore/Tuning.h"
 #include "xrCore/xrCore.h"
 
 #include <algorithm>
@@ -14,6 +15,23 @@
 
 namespace xray::render::retro
 {
+// configs\engine\returned_light.ltx.
+struct EyesInTheDark
+{
+    float strength, spread, radius;
+    float hidden, open;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(strength, "strength");
+        in(spread, "spread");
+        in(radius, "radius");
+        in(hidden, "hidden", 0.f, 1.f);
+        in(open, "open", hidden + EPS, 1.f);
+    }
+};
+inline const Tuning::Table<EyesInTheDark> g_eyes_in_the_dark{"engine_returned_light_eyes"};
+
 // The lamps one eye or one draw of a sheet takes.
 constexpr u32 kLamps = 4;
 // The parts of one picture that return light.
@@ -132,8 +150,8 @@ inline Footprint footprint(float radius, float facing, float pixel)
 // How much of the pupil is seen at the angle: the lids and the socket hide it from the side.
 inline float opened(float facing)
 {
-    constexpr float kHidden = .4226f, kOpen = .766f; // 65 and 40 degrees
-    const float t = std::clamp((facing - kHidden) / (kOpen - kHidden), 0.f, 1.f);
+    const float hidden = g_eyes_in_the_dark->hidden, open = g_eyes_in_the_dark->open;
+    const float t = std::clamp((facing - hidden) / (open - hidden), 0.f, 1.f);
     return t * t * (3.f - 2.f * t);
 }
 

@@ -5,6 +5,7 @@
 #include "Words.h"
 #include "interface/sources/HudSource.h"
 #include "interface/sources/ItemsSource.h"
+#include "interface/sources/SourceData.h"
 #include "interface/sources/Sources.h"
 
 #include "xrInterface/Model/Hud.h"
@@ -46,6 +47,7 @@
 #include "player/hazard_sense.h"
 #include "player/named_boosters.h"
 #include "Include/xrRender/Kinematics.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/Accessibility.h"
 #include "xrEngine/CustomHUD.h"
 #include "xrEngine/IGame_Level.h"
@@ -55,6 +57,38 @@
 
 namespace
 {
+struct HudSigns
+{
+    std::array<float, 2> bleeding, radiation;
+    std::array<float, 3> worn, hunger;
+    float weight_left;
+    u32 asked_every;
+    void Read(const Tuning::Section& in)
+    {
+        in(bleeding, "bleeding");
+        in(radiation, "radiation");
+        in(worn, "worn");
+        in(hunger, "hunger");
+        in(weight_left, "weight_left");
+        in(asked_every, "asked_every");
+    }
+};
+const Tuning::Table<HudSigns> g_signs{"engine_hud_signs"};
+
+struct HudBody
+{
+    float hurt_from, hurt_most, bleeds_from, sticks, stick_slack;
+    void Read(const Tuning::Section& in)
+    {
+        in(hurt_from, "hurt_from");
+        in(hurt_most, "hurt_most");
+        in(bleeds_from, "bleeds_from");
+        in(sticks, "sticks", 1.f);
+        in(stick_slack, "stick_slack");
+    }
+};
+const Tuning::Table<HudBody> g_body{"engine_hud_body"};
+
 // What the parts of the HUD were filled from the last time.
 struct SHudSeen
 {
@@ -84,20 +118,20 @@ CActor* hud_actor() { return g_pGameLevel ? smart_cast<CActor*>(Level().CurrentV
 
 // ---- the body
 
-ui::HudDegree hud_degree(float value, float middle, float high)
+ui::HudDegree hud_degree(float value, const std::array<float, 2>& from)
 {
     if (fis_zero(value, EPS))
         return ui::HudDegree::None;
-    return value < middle ? ui::HudDegree::Low : value < high ? ui::HudDegree::Middle : ui::HudDegree::High;
+    return value < from[0] ? ui::HudDegree::Low : value < from[1] ? ui::HudDegree::Middle : ui::HudDegree::High;
 }
 
-// Of what wears out: nothing is said of it above three quarters.
 ui::HudDegree hud_worn(const CInventoryItem* item)
 {
     const float condition = item ? item->GetCondition() : 1.f;
-    if (condition >= 0.75f)
+    const auto& [low, middle, high] = g_signs->worn;
+    if (condition >= low)
         return ui::HudDegree::None;
-    return condition > 0.5f ? ui::HudDegree::Low : condition > 0.25f ? ui::HudDegree::Middle : ui::HudDegree::High;
+    return condition > middle ? ui::HudDegree::Low : condition > high ? ui::HudDegree::Middle : ui::HudDegree::High;
 }
 
 ui::HudDegree hud_weapon_worn(const CInventory& inventory)
@@ -118,9 +152,10 @@ ui::HudDegree hud_hunger(const CActorCondition& conditions)
 {
     const float satiety = conditions.GetSatiety(), critical = conditions.hunger().critical;
     const float left = (satiety - critical) / (satiety >= critical ? 1.f - critical : critical);
-    if (left > 0.5f)
+    const auto& [low, middle, high] = g_signs->hunger;
+    if (left > low)
         return ui::HudDegree::None;
-    return left > 0.f ? ui::HudDegree::Low : left > -0.5f ? ui::HudDegree::Middle : ui::HudDegree::High;
+    return left > middle ? ui::HudDegree::Low : left > high ? ui::HudDegree::Middle : ui::HudDegree::High;
 }
 
 void fill_hud_signs(const CActor& actor, const CActorCondition& conditions)
@@ -129,16 +164,15 @@ void fill_hud_signs(const CActor& actor, const CActorCondition& conditions)
     std::array<ui::HudDegree, size_t(ui::HudSign::Count)> signs{};
     const auto say = [&signs](ui::HudSign sign, ui::HudDegree degree) { signs[size_t(sign)] = degree; };
 
-    say(ui::HudSign::Bleeding, hud_degree(conditions.BleedingSpeed(), 0.35f, 0.7f));
-    say(ui::HudSign::Radiation, hud_degree(conditions.GetRadiation(), 0.35f, 0.7f));
+    say(ui::HudSign::Bleeding, hud_degree(conditions.BleedingSpeed(), g_signs->bleeding));
+    say(ui::HudSign::Radiation, hud_degree(conditions.GetRadiation(), g_signs->radiation));
     say(ui::HudSign::Hunger, hud_hunger(conditions));
     say(ui::HudSign::Weapon, hud_weapon_worn(inventory));
     say(ui::HudSign::Helmet, hud_worn(smart_cast<const CHelmet*>(inventory.ItemFromSlot(HELMET_SLOT))));
     say(ui::HudSign::Outfit, hud_worn(smart_cast<const CCustomOutfit*>(inventory.ItemFromSlot(OUTFIT_SLOT))));
 
-    constexpr float near_limit = 10.f; // kilograms
     const float weight = inventory.TotalWeight(), most = actor.MaxWalkWeight();
-    if (weight >= most - near_limit)
+    if (weight >= most - g_signs->weight_left)
         say(ui::HudSign::Weight, weight > most ? ui::HudDegree::High : ui::HudDegree::Middle);
     ui::hud().signs = signs;
 }
@@ -178,18 +212,18 @@ xr_vector<ui::HudNamedBoost> hud_named_boosts(const CActorCondition& conditions)
 void fill_hud_body(const CActor& actor, const CActorCondition& conditions)
 {
     ui::Hud& hud = ui::hud();
-    constexpr float loss = 0.0005f; // what wears him down frame by frame is less
+    const float loss = g_body->hurt_from;
     const float health = actor.GetfHealth(), was = std::exchange(s_hud_seen.health, health);
     const u32 hurts = conditions.Hurts(), known = std::exchange(s_hud_seen.hurts, hurts);
     if (hurts > known || was - health > loss)
         hud.hurts = hud.hurts + 1;
     // One who is hurt is never told to be whole.
-    hud.health = health < 1.f - loss ? std::min(hud_hundredth(health), 0.99f) : hud_hundredth(health);
+    hud.health = health < 1.f - loss ? std::min(hud_hundredth(health), g_body->hurt_most) : hud_hundredth(health);
     hud.stamina = hud_hundredth(conditions.GetPower());
     hud.winded = conditions.IsCantSprint();
     hud.radiation = hud_hundredth(conditions.GetRadiation());
     hud.needle = hud_hundredth(actor.hazards().Radiation());
-    hud.bleeds = conditions.BleedingSpeed() > 0.01f;
+    hud.bleeds = conditions.BleedingSpeed() > g_body->bleeds_from;
     const CCustomOutfit* const outfit = actor.GetOutfit();
     hud.armor = outfit ? hud_hundredth(outfit->GetCondition()) : -1.f;
     hud.invincible = !!GodMode();
@@ -290,55 +324,61 @@ void fill_hud_things(const CInventory& inventory)
 
 // ---- what is before him
 
-struct SHudTip
+struct HudTips
 {
-    pcstr words;
-    ui::HudAct act;
-    bool refused, drag;
+    struct Tip
+    {
+        shared_str words;
+        ui::HudAct act{};
+        bool refused{}, drag{};
+    };
+    xr_vector<Tip> tips;
+
+    void Read(const Tuning::Section& in)
+    {
+        static constexpr std::array<pcstr, 12> acts{"words", "take", "search", "talk", "door", "locked", "skin", "no_knife", "drive",
+            "sleep", "fire", "switch"};
+        static_assert(acts.size() == size_t(ui::HudAct::Switch) + 1);
+        in.each([&](const pcstr id, pcstr) {
+            xr_vector<shared_str> says;
+            in(says, id);
+            Tip& tip = tips.emplace_back();
+            tip.words = id;
+            for (const shared_str& word : says)
+            {
+                if (!xr_strcmp(word, "refused"))
+                    tip.refused = true;
+                else if (!xr_strcmp(word, "drag"))
+                    tip.drag = true;
+                else
+                    tip.act = sources::enumerator<ui::HudAct>(in, id, word, acts).value_or(ui::HudAct::None);
+            }
+        });
+    }
 };
-// Tips by the ids of their strings; a script gives an id or what it translated itself.
-constexpr SHudTip hud_tips[] = {
-    {"inventory_item_use", ui::HudAct::Take, false, false},
-    {"inventory_box_use", ui::HudAct::Search, false, false},
-    {"actor_inventory_box_use", ui::HudAct::Search, false, false},
-    {"st_search_treasure", ui::HudAct::Search, false, false},
-    {"character_use", ui::HudAct::Talk, false, false},
-    {"dead_character_use", ui::HudAct::Search, false, false},
-    {"dead_character_use_or_drag", ui::HudAct::Search, false, true},
-    {"dead_character_dont_use", ui::HudAct::None, true, false},
-    {"car_character_use", ui::HudAct::Drive, false, false},
-    {"st_screen_field_dress", ui::HudAct::Skin, false, false},
-    {"st_body_knife_weak", ui::HudAct::NoKnife, true, false},
-    {"st_body_knife_needed", ui::HudAct::NoKnife, true, false},
-    {"st_body_knife_bad", ui::HudAct::NoKnife, true, false},
-    {"st_ignite_fire", ui::HudAct::Fire, false, false},
-    {"st_extinguish_fire", ui::HudAct::Fire, false, false},
-    {"st_light_switch", ui::HudAct::Switch, false, false},
-    {"tip_door_open", ui::HudAct::Door, false, false},
-    {"tip_door_close", ui::HudAct::Door, false, false},
-    {"tip_door_locked", ui::HudAct::Locked, true, false},
-    {"tip_door_blocked", ui::HudAct::Locked, true, false},
-    {"st_codelock", ui::HudAct::Locked, false, false},
-    {"sleep_zone_tip", ui::HudAct::Sleep, false, false},
-};
+const Tuning::Table<HudTips> g_tips{"engine_hud_tips"};
+
 struct SHudTipWords
 {
     u32 texts{};
-    std::array<shared_str, std::size(hud_tips)> words;
+    xr_vector<shared_str> words;
 };
 SHudTipWords s_hud_tip_words;
 
-const SHudTip* hud_tip(const shared_str& said, const shared_str& text)
+const HudTips::Tip* hud_tip(const shared_str& said, const shared_str& text)
 {
-    if (s_hud_tip_words.texts != CStringTable::Revision())
+    const xr_vector<HudTips::Tip>& tips = g_tips->tips;
+    xr_vector<shared_str>& words = s_hud_tip_words.words;
+    if (s_hud_tip_words.texts != CStringTable::Revision() || words.size() != tips.size())
     {
         s_hud_tip_words.texts = CStringTable::Revision();
-        for (size_t i = 0; i < std::size(hud_tips); ++i)
-            s_hud_tip_words.words[i] = StringTable().translate(hud_tips[i].words);
+        words.clear();
+        for (const HudTips::Tip& tip : tips)
+            words.push_back(StringTable().translate(tip.words));
     }
-    for (size_t i = 0; i < std::size(hud_tips); ++i)
-        if (!xr_strcmp(said, hud_tips[i].words) || s_hud_tip_words.words[i] == text)
-            return &hud_tips[i];
+    for (size_t i = 0; i < tips.size(); ++i)
+        if (!xr_strcmp(said, tips[i].words) || words[i] == text)
+            return &tips[i];
     return nullptr;
 }
 
@@ -363,12 +403,12 @@ void fill_hud_tip(CActor& actor)
         {
             tip.object = id;
             tip.text = StringTable().translate(said);
-            if (const SHudTip* const known = hud_tip(said, tip.text))
+            if (const HudTips::Tip* const known = hud_tip(said, tip.text))
             {
                 tip.act = known->act;
                 tip.refused = known->refused;
                 const auto* const body = smart_cast<const CPhysicsShellHolder*>(object);
-                tip.drag = known->drag && body && body->CanBeCarried();
+                tip.drag_key = known->drag && body && body->CanBeCarried() ? CActor::CarryKey : 0;
             }
             else if (object->interaction(actor).kind == Interaction::Kind::Seat)
                 tip.act = ui::HudAct::Drive;
@@ -516,8 +556,7 @@ void fill_hud()
     fill_hud_place(*actor);
     hud.noise = iFloor(actor->m_snd_noise * 100.f);
 
-    constexpr u32 slow_frames = 10;
-    if (Device.dwFrame - s_hud_seen.slow >= slow_frames)
+    if (Device.dwFrame - s_hud_seen.slow >= g_signs->asked_every)
     {
         s_hud_seen.slow = Device.dwFrame;
         fill_hud_signs(*actor, conditions);
@@ -530,29 +569,32 @@ void fill_hud()
 
 // ---- news
 
-struct SHudNewsWords
+struct HudNewsKinds
 {
-    pcstr caption;
-    ui::HudNewsKind kind;
+    struct Known
+    {
+        shared_str caption;
+        ui::HudNewsKind kind{};
+    };
+    xr_vector<Known> known;
+
+    void Read(const Tuning::Section& in)
+    {
+        static constexpr std::array<pcstr, 9> kinds{"message", "task_new", "task_changed", "task_done", "task_failed", "task_cancelled",
+            "item", "money", "stash"};
+        static_assert(kinds.size() == size_t(ui::HudNewsKind::Stash) + 1);
+        in.each([&](const pcstr id, const pcstr kind) {
+            known.push_back({id, sources::enumerator<ui::HudNewsKind>(in, id, kind, kinds).value_or(ui::HudNewsKind::Message)});
+        });
+    }
 };
-// What the managers of news of the game and of its modules call their news; their own words stay a message.
-constexpr SHudNewsWords hud_news_words[] = {
-    {"general_new_task", ui::HudNewsKind::TaskNew},
-    {"general_update_task", ui::HudNewsKind::TaskChanged},
-    {"general_complete_task", ui::HudNewsKind::TaskDone},
-    {"general_fail_task", ui::HudNewsKind::TaskFailed},
-    {"general_reverse_task", ui::HudNewsKind::TaskCancelled},
-    {"general_in_money", ui::HudNewsKind::Money},
-    {"general_out_money", ui::HudNewsKind::Money},
-    {"st_found_new_treasure", ui::HudNewsKind::Stash},
-    {"st_found_old_treasure", ui::HudNewsKind::Stash},
-};
+const Tuning::Table<HudNewsKinds> g_news_kinds{"engine_hud_news"};
 
 ui::HudNewsKind hud_news_kind(const shared_str& said, const shared_str& caption)
 {
-    for (const SHudNewsWords& words : hud_news_words)
-        if (!xr_strcmp(said, words.caption) || StringTable().translate(words.caption) == caption)
-            return words.kind;
+    for (const HudNewsKinds::Known& news : g_news_kinds->known)
+        if (!xr_strcmp(said, news.caption) || StringTable().translate(news.caption) == caption)
+            return news.kind;
     return ui::HudNewsKind::Message;
 }
 
@@ -562,15 +604,15 @@ ui::HudNewsKind hud_news_kind(const shared_str& said, const shared_str& caption)
 // radiation takes a sliver every frame and the regeneration gives it back every few.
 float hud_steady_sticks(float value, float& shown)
 {
-    constexpr float sticks = 55.f;
+    const float sticks = g_body->sticks;
     const float target = value * sticks;
-    if (shown < 0.f || std::abs(target - shown) > 0.75f)
+    if (shown < 0.f || std::abs(target - shown) > g_body->stick_slack)
         shown = std::round(target);
     return shown / sticks;
 }
 float s_body_health = -1.f, s_body_satiety = -1.f;
 
-float body_bone_armor(const CCustomOutfit& outfit, IKinematics& skeleton, pcstr bone)
+float body_bone_armor(const CCustomOutfit& outfit, IKinematics& skeleton, const shared_str& bone)
 {
     return outfit.GetBoneArmor(skeleton.LL_BoneID(bone));
 }
@@ -595,12 +637,6 @@ void fill_body()
     CHelmet* const helmet = smart_cast<CHelmet*>(actor->inventory().ItemFromSlot(HELMET_SLOT));
     IKinematics* const skeleton = smart_cast<IKinematics*>(actor->Visual());
 
-    const auto boost = [&conditions](EBoostParams type)
-    {
-        const auto& boosters = conditions.GetCurBoosterInfluences();
-        const auto it = boosters.find(type);
-        return it != boosters.end() ? it->second.fBoostValue : 0.f;
-    };
     const auto worn = [&](ALife::EHitType hit)
     {
         return (outfit ? outfit->GetDefHitTypeProtection(hit) : 0.f) + (helmet ? helmet->GetDefHitTypeProtection(hit) : 0.f) +
@@ -610,13 +646,13 @@ void fill_body()
     float bullet = actor->GetProtection_ArtefactsOnBelt(ALife::eHitTypeFireWound), strength = 0.f;
     if (outfit && skeleton)
     {
-        strength = body_bone_armor(*outfit, *skeleton, "bip01_spine");
+        strength = body_bone_armor(*outfit, *skeleton, sources::g_item_windows->body_bone);
         bullet += strength * outfit->GetCondition();
         if (!outfit->bIsHelmetAvaliable)
-            bullet += body_bone_armor(*outfit, *skeleton, "bip01_head") * outfit->GetCondition();
+            bullet += body_bone_armor(*outfit, *skeleton, sources::g_item_windows->head_bone) * outfit->GetCondition();
     }
     if (helmet && skeleton)
-        bullet += helmet->GetBoneArmor(skeleton->LL_BoneID("bip01_head")) * helmet->GetCondition();
+        bullet += helmet->GetBoneArmor(skeleton->LL_BoneID(sources::g_item_windows->head_bone)) * helmet->GetCondition();
     body.armor = outfit ? hud_hundredth(outfit->GetCondition()) : 0.f;
     body.armor_strength = strength;
 
@@ -624,11 +660,11 @@ void fill_body()
     const auto say = [&shields](ui::BodyShield shield, float value, float most)
     { shields[size_t(shield)] = most > 0.f ? hud_hundredth(value / most) : 0.f; };
     say(ui::BodyShield::Fire, worn(ALife::eHitTypeBurn), conditions.GetZoneMaxPower(ALife::eHitTypeBurn));
-    say(ui::BodyShield::Radiation, worn(ALife::eHitTypeRadiation) + boost(eBoostRadiationProtection),
+    say(ui::BodyShield::Radiation, worn(ALife::eHitTypeRadiation) + conditions.Boosted(eBoostRadiationProtection),
         conditions.GetZoneMaxPower(ALife::eHitTypeRadiation));
-    say(ui::BodyShield::Acid, worn(ALife::eHitTypeChemicalBurn) + boost(eBoostChemicalBurnProtection),
+    say(ui::BodyShield::Acid, worn(ALife::eHitTypeChemicalBurn) + conditions.Boosted(eBoostChemicalBurnProtection),
         conditions.GetZoneMaxPower(ALife::eHitTypeChemicalBurn));
-    say(ui::BodyShield::Psi, worn(ALife::eHitTypeTelepatic) + boost(eBoostTelepaticProtection),
+    say(ui::BodyShield::Psi, worn(ALife::eHitTypeTelepatic) + conditions.Boosted(eBoostTelepaticProtection),
         conditions.GetZoneMaxPower(ALife::eHitTypeTelepatic));
     say(ui::BodyShield::Wound, worn(ALife::eHitTypeWound), conditions.GetMaxWoundProtection());
     say(ui::BodyShield::Shock, worn(ALife::eHitTypeShock), conditions.GetZoneMaxPower(ALife::eHitTypeShock));
@@ -716,6 +752,7 @@ void measured_dose::set(float radiation, pcstr when)
 }
 
 float measured_dose::value() { return s_measured_dose; }
+pcstr measured_dose::when() { return s_measured_when.size() ? s_measured_when.c_str() : ""; }
 
 // Told by whoever looks for the player (visual_memory_manager.cpp, detection.cpp).
 void SetActorVisibility(u16 who, float how_well) { ui::hud().SeenBy(who, how_well); }
@@ -753,6 +790,7 @@ void sources::attach_hud()
 
     hud.SetSource(fill_hud);
     hud.saving.Set([] { return CALifeStorageManager::save_in_flight(); });
+    hud.crosshair_hidden.Set([] { return CurrentGameUI() && !CurrentGameUI()->CrosshairShown(); });
     ui::body().SetSource(fill_body);
 }
 

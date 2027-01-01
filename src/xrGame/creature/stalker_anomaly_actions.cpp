@@ -41,9 +41,27 @@
 #include "base/inventory_space.h"
 #include "base/restriction_space.h"
 #include "alife/xrServer_Objects_ALife.h"
+#include "xrCore/Tuning.h"
 
 using namespace StalkerSpace;
 using namespace StalkerDecisionSpace;
+
+namespace
+{
+// configs\engine\stalker_danger.ltx
+struct AnomalyData
+{
+    Ivector2 looks_for; // ms
+    float throws_ahead;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(looks_for, "looks_for", 0, type_max<s32>);
+        in(throws_ahead, "throws_ahead");
+    }
+};
+const Tuning::Table<AnomalyData> g_anomaly{"engine_stalker_anomaly"};
+} // namespace
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionGetOutOfAnomaly
@@ -144,10 +162,10 @@ void CStalkerActionDetectAnomaly::initialize()
 {
     inherited::initialize();
     object().sound().remove_active_sounds(u32(eStalkerSoundMaskNoHumming));
-    m_inertia_time = 15000 + Random.randI(5000);
+    m_inertia_time = Random.randI(g_anomaly->looks_for.x, g_anomaly->looks_for.y);
 
     Fvector result;
-    object().eye_matrix.transform_tiny(result, Fvector().set(0.f, 0.f, 10.f));
+    object().eye_matrix.transform_tiny(result, Fvector().set(0.f, 0.f, g_anomaly->throws_ahead));
     object().throw_target(result, nullptr);
 }
 

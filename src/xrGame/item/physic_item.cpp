@@ -14,6 +14,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "object/GameObject.h"
 #include "alife/xrServer_Object_Base.h"
+#include "item/thrown_data.h"
 
 #define CHOOSE_MAX(x, inst_x, y, inst_y, z, inst_z) \
     if (x > y)                                      \
@@ -140,7 +141,7 @@ void CPhysicItem::create_box_physic_shell()
     m_pPhysicsShell = P_create_Shell();
     R_ASSERT(m_pPhysicsShell);
     m_pPhysicsShell->add_Element(E);
-    m_pPhysicsShell->setDensity(2000.f);
+    m_pPhysicsShell->setDensity(g_thrown_things->density);
 }
 
 void CPhysicItem::create_box2sphere_physic_shell()
@@ -178,7 +179,7 @@ void CPhysicItem::create_box2sphere_physic_shell()
     m_pPhysicsShell = P_create_Shell();
     R_ASSERT(m_pPhysicsShell);
     m_pPhysicsShell->add_Element(E);
-    m_pPhysicsShell->setDensity(2000.f);
+    m_pPhysicsShell->setDensity(g_thrown_things->density);
     m_pPhysicsShell->SetAirResistance();
 }
 

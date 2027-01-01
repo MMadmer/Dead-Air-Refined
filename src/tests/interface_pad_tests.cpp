@@ -8,6 +8,8 @@
 #include "console.h"
 #include "ui_screen.h"
 
+#include "xrEngine/xr_input.h"
+#include "xrInterface/Model/Lessons.h"
 #include "xrInterface/Stage/UIDialogHolder.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrUICore/Buttons/UIButton.h"
@@ -15,6 +17,8 @@
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/Options/UIOptionsItem.h"
 #include "xrUICore/ScrollView/UIScrollView.h"
+
+#include <initializer_list>
 
 namespace
 {
@@ -143,6 +147,59 @@ TEST(interface_pad, a_button_runs_the_row_of_the_window_on_top)
     stage.IR_UIOnKeyboardPress(XR_CONTROLLER_BUTTON_Y);
     CHECK(under_ran == 1 && filled == 2);
     stage.StopDialog(&under);
+}
+
+TEST(interface_pad, the_indicators_are_hidden_while_a_window_asks_for_it)
+{
+    tests::start_console();
+    const tests::Screen screen(1440);
+    screen.LayShipped();
+    Stage stage;
+    Window under, over;
+    stage.StartDialog(&under, true);
+    stage.StartDialog(&over, false);
+    CHECK(stage.HidesIndicators());
+    // They come back with the last of the windows that lay over them.
+    stage.StopDialog(&under);
+    CHECK(stage.HidesIndicators());
+    stage.StopDialog(&over);
+    CHECK(!stage.HidesIndicators());
+
+    stage.StartDialog(&under, true);
+    stage.LetIndicators();
+    CHECK(!stage.HidesIndicators());
+    stage.StopDialog(&under);
+}
+
+TEST(interface_pad, a_lesson_speaks_of_what_the_player_holds)
+{
+    tests::start_console();
+    Console->Execute("default_controls");
+    const tests::Screen screen(1440);
+    const tests::Configs configs;
+    configs.Lay("ui\\", "ui_lessons.xml", R"(<?xml version="1.0" encoding="utf-8"?><w>
+        <lesson id="torch" title="t" words="keys" pad_words="pad" action="torch" pad_action="weapon_wheel" when="dark"/></w>)");
+    ui::Lessons lessons;
+    lessons.fact.Set([](const shared_str&) { return ui::LessonFact{true}; });
+    lessons.calm.Set([] { return true; });
+    lessons.in_view.Set([] { return true; });
+    lessons.Load();
+
+    using xray::devices::Event;
+    const auto use = [](const std::initializer_list<Event> events) { pInput->Process({ events.begin(), events.size() }, SDL_GetTicksNS()); };
+    const auto says = [&lessons](pcstr words, int action)
+    {
+        const std::optional<ui::LessonCard>& card = lessons.card;
+        return card && card->words == words && card->actions == xr_vector<int>{action};
+    };
+    lessons.Look(100.f);
+    CHECK(says("keys", kTORCH));
+    use({ { .device = 9, .kind = Event::Kind::PadAttached }, { .device = 9, .kind = Event::Kind::PadButton, .down = true, .code = 0 } });
+    lessons.Look(100.1f);
+    CHECK(says("pad", kWEAPON_WHEEL));
+    use({ { .kind = Event::Kind::Key, .down = true, .code = SDL_SCANCODE_W } });
+    lessons.Look(100.2f);
+    CHECK(says("keys", kTORCH));
 }
 
 TEST(interface_pad, the_directional_pad_steps_in_the_window_on_top)

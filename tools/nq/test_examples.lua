@@ -2272,7 +2272,7 @@ if (failed > 0) then fail_dump() end
 
 -- ============================================================================ (z12) spot_objective
 -- The node re-points one STEP's marker, the override survives a save (steps are rebuilt
--- from the declaration on load), and a manual task.set_target takes the marker back.
+-- from the declaration on load), and a manual task.set_target takes the marker over.
 section("(z12) spot_task + spot_objective: step marker, save, manual retarget wins")
 setup()
 for _, f in ipairs({ "linear_fetch", "dialog_branching", "parallel_triggers" }) do
@@ -2309,7 +2309,63 @@ z12_o = z12_t and z12_t:get_objective(1)
 check(z12_o ~= nil and z12_o:get_map_object_id() == z12_zone.id, "the step override survived the load")
 -- the author retargets by hand: the manual action owns the task marker again
 xms_nq_task.set_target(core.make_ctx("mod_a.steps", nil), "walk", { story = "esc_2_12_stalker_wolf" })
-check(core.quest_state("mod_a.steps").retg["walk"] == nil, "manual set_target dropped the task-level override")
+check(core.quest_state("mod_a.steps").retg["walk"] == wolf:id(), "manual set_target says where the task's marker points")
+if (failed > 0) then fail_dump() end
+
+-- What the actions said of a task and of its steps is the record's: the steps the engine does not save come back with it,
+-- and a second task.give does not take it back to the declaration.
+section("(z12) what was said of a task outlives a second give and a load")
+;(function()
+setup()
+for _, f in ipairs({ "linear_fetch", "dialog_branching", "parallel_triggers" }) do
+	mock.deleted["mod_a/" .. f .. ".nqasset"] = true
+end
+local zone = mock.add_restrictor("mod_a.esc_goal", vector():set(50, 0, 50), true, 5)
+mock.overrides["mod_a/said.nqasset"] = [[return { nq = 1, id = "said",
+  tasks = { walk = { title = "Walk", target = { story = "esc_2_12_stalker_wolf" },
+            objectives = { { id = "go", title = "Go there", target = { story = "esc_2_12_stalker_wolf" } },
+                           { id = "back", title = "Come back" } } } },
+  nodes = {
+	{ id = "start", kind = "trigger.start",
+	  on_enter = { { kind = "task.give", params = { task = "walk" } } },
+	  out = { next = "hold" } },
+	{ id = "hold", kind = "wait.timer", params = { duration = { seconds = 9000 } } },
+} }]]
+mock.first_update()
+local uid, tid = "mod_a.said", "nq.mod_a.said.walk"
+local tasks, ctx = xms_nq_task, xms_nq.make_ctx(uid, nil)
+tasks.set_target(ctx, "walk", { restrictor = "esc_goal" })
+tasks.set_text(ctx, "walk", "Another walk", nil)
+tasks.set_objective_target(ctx, "walk", "go", nil)
+tasks.set_objective_target(ctx, "walk", "back", { restrictor = "esc_goal" })
+tasks.set_objective_text(ctx, "walk", "back", "Another way", nil)
+tasks.give(ctx, "walk")
+local t = mock.task_by_id(tid)
+check(t:get_map_object_id() == zone.id and t:get_title() == "Another walk", "a second give leaves the task as it was made")
+
+mock.reload()
+mock.drop_objectives(tid)
+mock.first_update()
+t = mock.task_by_id(tid)
+check(t:get_objective(1):get_map_object_id() == 65535, "a cleared marker of a step does not come back with a load")
+check(t:get_objective(2):get_map_object_id() == zone.id, "a moved one stands where it was moved")
+check(t:get_objective(2):get_title() == "Another way", "and so does its text")
+check(t:get_objective(1):get_state() == task.in_progress, "and the steps run as they did")
+
+-- the steps go with the task, and a game that ends the task by itself ends it for the quest
+tasks, ctx = xms_nq_task, xms_nq.make_ctx(uid, nil)
+tasks.objective_complete(ctx, "walk", "go")
+db.actor:set_task_state(task.fail, tid)
+check(tasks.state_of(uid, ctx.qs, "walk") == "failed", "a task the game failed is failed")
+check(tasks.objective_state(ctx, "walk", "go") == "completed", "a step that was over stays as it was")
+check(tasks.objective_state(ctx, "walk", "back") == "failed", "a step that ran failed along")
+mock.reload()
+mock.drop_objectives(tid)
+mock.first_update()
+check(db.actor:get_task(tid, true) == nil, "and a load does not give it again")
+ctx = xms_nq.make_ctx(uid, nil)
+check(xms_nq_task.objective_state(ctx, "walk", "back") == "failed", "nor forget how its steps ended")
+end)()
 if (failed > 0) then fail_dump() end
 
 -- ============================================================================ (z13) spot_done

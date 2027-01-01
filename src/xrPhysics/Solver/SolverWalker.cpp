@@ -6,6 +6,7 @@
 
 #include "SolverInside.h"
 #include "SolverShape.h"
+#include "xrPhysics/OnFeet.h"
 
 #include <Jolt/Physics/Character/CharacterVirtual.h>
 #include <Jolt/Physics/Collision/CastResult.h>
@@ -23,13 +24,8 @@ namespace
 // The library keeps a character this far off everything; the forms are smaller by it, so that they stand where they are
 // drawn.
 constexpr float skin = 0.01f;
-constexpr float steepest_step = 0.70710678f; // the cosine of what may lie on top of a step
-constexpr float least_step_ahead = 0.02f; // over an edge, however slow the walk is
-constexpr float least_share_ahead = 0.05f; // of the way over an edge: less is sliding along it
-constexpr float step_look_ahead = 0.15f; // for a floor behind the edge
 constexpr float least_rise = 1.0e-4f;
 constexpr float least_into = 1.0e-3f; // what a way enters less than that does not stop it
-constexpr float rise_by = 0.1f; // while it looks for a way over something
 
 JPH::ShapeRefC skinned_shape(std::span<const Part> parts)
 {
@@ -214,7 +210,7 @@ std::optional<JPH::Vec3> Walker::Inside::over_edge(JPH::Vec3Arg foot, JPH::Vec3A
 
 std::optional<JPH::Vec3> Walker::Inside::rise_of_sole(JPH::Vec3Arg foot, JPH::Vec3Arg up, JPH::Vec3Arg ahead) const
 {
-    const JPH::Vec3 above = foot + up, on = step_look_ahead * ahead;
+    const JPH::Vec3 above = foot + up, on = g_on_feet_steps->behind_edge * ahead;
     if (stop_on(above, on, sole))
         return std::nullopt;
     const std::optional<Stop> floor = stop_on(above + on, -up, sole);
@@ -223,22 +219,23 @@ std::optional<JPH::Vec3> Walker::Inside::rise_of_sole(JPH::Vec3Arg foot, JPH::Ve
 
 std::optional<JPH::Vec3> Walker::Inside::onto(JPH::Vec3Arg foot, JPH::Vec3Arg up, JPH::Vec3Arg ahead, float left)
 {
+    const float firm = g_on_feet_slopes->firm;
     const JPH::Vec3 above = foot + up;
-    const float way = std::max(left, least_step_ahead);
+    const float way = std::max(left, g_on_feet_steps->over_edge);
     const JPH::Vec3 edge = slide(above, way * ahead);
     const float gone = (edge - above).Dot(ahead);
-    if (gone < least_share_ahead * way)
+    if (gone < g_on_feet_steps->over_edge_share * way)
         return std::nullopt;
     const std::optional<Stop> floor = stop_on(edge, -up);
     if (!floor)
         return std::nullopt;
-    if (floor->level < steepest_step)
+    if (floor->level < firm)
     {
         // The edge itself is as steep as the foot is round: what lies behind it counts.
-        const JPH::Vec3 behind = slide(above, step_look_ahead * ahead);
+        const JPH::Vec3 behind = slide(above, g_on_feet_steps->behind_edge * ahead);
         if ((behind - above).Dot(ahead) < gone + least_into)
             return std::nullopt;
-        if (const std::optional<Stop> further = stop_on(behind, -up); !further || further->level < steepest_step)
+        if (const std::optional<Stop> further = stop_on(behind, -up); !further || further->level < firm)
             return std::nullopt;
     }
     const JPH::Vec3 stands = edge - floor->share * up;
@@ -257,8 +254,8 @@ bool Walker::Inside::climb(const Way& way, JPH::Vec3Arg from)
     const float left = length - (foot - from).Dot(ahead);
     if (left < 1.0e-4f)
         return false;
-    const std::optional<Stop> obstacle = stop_on(foot, std::max(left, least_step_ahead) * ahead);
-    if (!obstacle || obstacle->level >= steepest_step)
+    const std::optional<Stop> obstacle = stop_on(foot, std::max(left, g_on_feet_steps->over_edge) * ahead);
+    if (!obstacle || obstacle->level >= g_on_feet_slopes->firm)
         return false;
     const std::optional<JPH::Vec3> over =
         over_edge(foot, (obstacle->free ? std::min(way.step, way.free_step) : way.step) * up, ahead, left);
@@ -272,7 +269,7 @@ bool Walker::Inside::stands() const
 {
     return std::ranges::any_of(character.GetActiveContacts(), [this](const JPH::CharacterContact& contact) {
         return contact.mHadCollision && !contact.mWasDiscarded &&
-            contact.mContactNormal.Dot(character.GetUp()) > steepest_step;
+            contact.mContactNormal.Dot(character.GetUp()) > g_on_feet_slopes->firm;
     });
 }
 
@@ -415,7 +412,7 @@ auto Walker::over(const Fvector& from, const Fvector& ahead, float least, float 
     const float reach = way.Length();
     const std::optional<Inside::Stop> ceiling = in.stop_on(foot, highest * up, other);
     const float room = ceiling ? ceiling->share * highest : highest;
-    for (float rise = 0.f; rise <= room; rise += rise_by)
+    for (float rise = 0.f; rise <= room; rise += g_on_feet_steps->over_looks)
     {
         const JPH::Vec3 above = foot + rise * up;
         const std::optional<Inside::Stop> wall = in.stop_on(above, way, other);
@@ -423,7 +420,7 @@ auto Walker::over(const Fvector& from, const Fvector& ahead, float least, float 
         if (share * reach < least)
             continue;
         const std::optional<Inside::Stop> floor = in.stop_on(above + share * way, -(rise + drop) * up, other);
-        if (floor && floor->level >= steepest_step)
+        if (floor && floor->level >= g_on_feet_slopes->firm)
             return Over{rise, share * reach};
     }
     return std::nullopt;

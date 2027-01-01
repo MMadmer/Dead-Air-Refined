@@ -7,6 +7,7 @@
 
 #include "stdafx.h"
 #include "XR_IOConsole.h"
+#include "ConsoleLists.h"
 
 #include "xr_ioc_cmd.h"
 
@@ -122,18 +123,18 @@ void CConsole::Begin_tips()
 void CConsole::End_tips()
 {
     m_select_tip = int(m_tips.size()) - 1;
-    m_start_tip = m_select_tip - VIEW_TIPS_COUNT + 1;
+    m_start_tip = m_select_tip - g_console_lists->shown + 1;
     check_next_selected_tip();
 }
 
 void CConsole::PageUp_tips()
 {
-    m_select_tip -= VIEW_TIPS_COUNT;
+    m_select_tip -= g_console_lists->shown;
     check_prev_selected_tip();
 }
 
 void CConsole::PageDown_tips()
 {
-    m_select_tip += VIEW_TIPS_COUNT;
+    m_select_tip += g_console_lists->shown;
     check_next_selected_tip();
 }

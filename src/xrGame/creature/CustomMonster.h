@@ -177,6 +177,8 @@ public:
     virtual void g_WeaponBones(int& /**L**/, int& /**R1**/, int& /**R2**/) override{};
     virtual void shedule_Update(u32 DT) override;
     float shedule_Scale() const override;
+    // The time a look of this turn is worth, seconds.
+    [[nodiscard]] float sight_time(float turn) const;
     virtual void UpdateCL() override;
 
     // Network
@@ -226,6 +228,7 @@ public:
     [[nodiscard]] bool body_carried() const { return animation_movement_controlled() || sitting() || held(); }
     // Somebody has him in his hands, and nothing of his own moves him.
     [[nodiscard]] virtual bool held() const { return false; }
+    bool ObjectIsLed() const override { return inherited::ObjectIsLed() || held(); }
 
     [[nodiscard]] bool can_sit() const override;
     void sat_down(Seat& seat) override;
@@ -363,9 +366,6 @@ protected:
 
 protected:
     bool m_update_rotation_on_frame;
-
-private:
-    bool m_movement_enabled_before_animation_controller;
 
 public:
     virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation) override;

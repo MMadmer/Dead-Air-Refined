@@ -17,7 +17,7 @@ struct Shader;
 struct ShaderElement;
 
 // The largest side of a resident tail, in texels.
-constexpr u32 da_texture_tail_top = 128;
+u32 da_texture_tail_top();
 
 // What CRender::texture_load is asked for a streamed texture and what it answers.
 struct DaTextureTail
@@ -37,7 +37,7 @@ struct DaTextureTail
 // Whether a texture of this name streams: a plain file texture of the world (not the interface's, a font, the sky,
 // a lightmap, the terrain, the grass and tree billboards, the engine's own).
 bool da_texture_streams(pcstr name);
-// The preset's texels per pixel (da_texture_stream.cpp kTexelsPerPixel), from the next frame's draws.
+// The preset's texels per pixel (configs\engine\texture_streaming.ltx), from the next frame's draws.
 void da_texture_stream_apply_preset(u32 preset);
 // The scene's gathering (any thread): an object of `radius` at `place`, at squared distance `dist_sq`, drawn with `sh` this
 // frame needs its textures' chains from the mip that gives it the preset's texels per pixel of its screen size. A camera

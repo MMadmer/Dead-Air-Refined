@@ -8,12 +8,13 @@
 #include "base/section_defs.h"
 #include "interface/GameUI.h"
 #include "interface/HUDManager.h"
+#include "level/map_manager.h"
 #include "object/Level.h"
-#include "object/Screen.h"
 #include "player/Actor.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrInterface/Model/Options.h"
+#include "xrInterface/Model/PdaPages.h"
 
 namespace
 {
@@ -101,13 +102,17 @@ void read_options(ui::Options& options)
     options.playing = g_pGameLevel && Actor();
     if (!options.playing.Get())
         return;
-    const screen::TaskMarks marks = screen::task_marks();
+    const KindsOfMarks& marks = Level().MapManager().ShownKinds();
     options.marks = { marks.treasures, marks.quest_people, marks.secondary_tasks, marks.primary_objects };
 }
 
 pcstr show_option_marks(const ui::MapMarks& marks)
 {
-    screen::set_task_marks({ marks.caches, marks.people, marks.side_tasks, marks.places });
+    ui::tasks().show_marks({.treasures = marks.caches,
+        .primary_objects = marks.places,
+        .secondary_tasks = marks.side_tasks,
+        .quest_people = marks.people});
+    ui::tasks().Expire();
     ui::options().Expire();
     return nullptr;
 }

@@ -11,35 +11,40 @@
 --   * the player answers by a talk of the game's own kind;
 --   * whoever took part is given back to his work, with everything that was changed in him.
 -- A lying man is treated by the scheme of the game: here it is only told who goes to whom.
--- Nothing of this is saved: an act that was cut off by a load is decided anew.
+-- Nothing of this is saved: an act that was cut off by a load is decided anew. The numbers, poses and sounds are in
+-- configs\engine\company_acts.ltx.
 
 local PROPERTY, ACTION = 0x00DA0021, 0x00DA0121 -- beside those of creature\da_ai_ids.h
 local PLAYER, NOBODY = 0, 65535
 local DONE, LATER, VOID = 1, 2, 0
 
-local TICK_S = 0.2
-local MEET_M = 60 -- farther apart two companies have not met yet
-local HEED_M = 25 -- who is walked up to stops and looks
-local WORD_M = 3
-local DEMAND_M = 4
-local LEAVE_M = 12 -- a demand is refused by walking away
-local LOST_M = 70
-local HURRY_M = 12
-local UNSEEN_S = 4 -- he stands before him and does not see him: there is no act
-local WALK_S = 20
-local LONGEST_S = 120 -- of an act of words
-local TALK_S = 600 -- how long they wait for what the player answers
-local COMING_S = 3 -- a fire is held while they come nearer, before the act begins
-local PEACE_S = 300 -- after a toll between two companies
-local COVERS, SEATED = 4, 6 -- people beside the one who speaks
-local HELP_M = 3
-local STORM_M = 150
-local WAIT_M, GO_M = 30, 12 -- an escorted company waits for the player, and goes on
-local CAPTOR_M = 25
-local BOUND_S = 6 -- the engine tells of escorts and captives about once a second
+-- The values of a section of configs\engine by their keys: a number, a name, or a list where there are commas. The keys
+-- named after it are lists with a single value too.
+local function values_of(section, ...)
+	local ini, values = system_ini(), {}
+	for i = 0, ini:line_count(section) - 1 do
+		local _, key, text = ini:r_line(section, i, "", "")
+		local list = {}
+		for part in string.gmatch(text, "[^,%s]+") do
+			list[#list + 1] = tonumber(part) or part
+		end
+		values[key] = string.find(text, ",", 1, true) and list or list[1]
+	end
+	for _, key in ipairs({...}) do
+		if type(values[key]) ~= "table" then
+			values[key] = {values[key]}
+		end
+	end
+	return values
+end
+
+local RULES = values_of("engine_company_acts")
+local GREETING, GUESTS = values_of("engine_company_greeting"), values_of("engine_company_guests", "poses", "circles")
+local TOLL, PLAYER_TOLL = values_of("engine_company_toll"), values_of("engine_player_toll")
+local TREATMENT, GOODS = values_of("engine_company_treatment"), values_of("engine_company_goods")
+local MARCH, CAPTIVE = values_of("engine_company_march"), values_of("engine_company_captive")
 
 local TOLL_DIALOG, CAPTIVE_DIALOG = "dead_air_x64_life_toll", "dead_air_x64_life_captive"
-local SEATS = {"sit_ass", "sit_knee", "sit"}
 
 local acts = {} -- squad id -> the act it has begun
 local parts = {} -- id -> what he does in an act: {act, order, there}
@@ -108,10 +113,10 @@ local function metres_between(one, other)
 	return one:position():distance_to(other:position())
 end
 
--- The commander, or the nearest one who can when he cannot.
+-- The leader, or the nearest one who can when he cannot.
 local function speaker_of(squad_id, people, target)
 	local squad = squad_of(squad_id)
-	local chief = squad and squad:commander_id()
+	local chief = squad and ai_squad_leader(squad_id)
 	local best, nearest
 	for _, npc in ipairs(people) do
 		if able(npc) then
@@ -127,13 +132,13 @@ local function speaker_of(squad_id, people, target)
 	return best
 end
 
--- Whom they turn to: the commander, whatever he does, else anybody.
+-- Whom they turn to: the leader, whatever he does, else anybody.
 local function leader_of(squad_id, people)
 	if squad_id == PLAYER then
 		return db.actor
 	end
 	local squad = squad_of(squad_id)
-	local chief = squad and storage_object(squad:commander_id())
+	local chief = squad and storage_object(ai_squad_leader(squad_id))
 	return chief and chief:alive() and IsStalker(chief) and chief or people[1]
 end
 
@@ -184,25 +189,26 @@ local function walks(npc, part)
 	if target then
 		local metres = metres_between(npc, target)
 		-- a margin, or he would start and stop at the border
-		part.there = metres <= (part.there and order.near * 1.5 + 1 or order.near)
+		part.there = metres <= (part.there and order.near * RULES.near_kept + RULES.near_margin or order.near)
 		if part.there then
 			return false
 		end
-		if time >= (part.send_at or 0) and not (part.goal and part.goal:distance_to_sqr(target:position()) < 1) then
+		if time >= (part.send_at or 0)
+			and not (part.goal and part.goal:distance_to_sqr(target:position()) < RULES.target_moved) then
 			local side = vector():set(npc:position()):sub(target:position())
 			side.y = 0
-			send(npc, level.vertex_in_direction(target:level_vertex_id(), side, order.near * 0.6))
-			part.goal, part.send_at = vector():set(target:position()), time + 1
+			send(npc, level.vertex_in_direction(target:level_vertex_id(), side, order.near * RULES.comes_up_to))
+			part.goal, part.send_at = vector():set(target:position()), time + RULES.way_again
 		end
-		return true, order.hurries and metres > HURRY_M and "run" or order.walk
+		return true, order.hurries and metres > CAPTIVE.runs_beyond and CAPTIVE.runs_pose or order.walk
 	end
 	if order.vertex and not part.there then
 		if not part.goal then
 			part.goal = vector():set(level.vertex_position(order.vertex))
-			part.gives_up = part.gives_up or time + WALK_S
+			part.gives_up = part.gives_up or time + RULES.way_for
 			send(npc, order.vertex)
 		end
-		part.there = npc:position():distance_to_sqr(part.goal) < 0.5 or time >= part.gives_up
+		part.there = npc:position():distance_to_sqr(part.goal) < RULES.arrived or time >= part.gives_up
 		return not part.there, order.walk
 	end
 	return false
@@ -383,12 +389,12 @@ local function finish(act, peace_s)
 end
 
 local function start(kind, squad, other, seconds, speaker, host)
-	if not life_engine.acts_hold(squad, other, LONGEST_S + 10) then
+	if not life_engine.acts_hold(squad, other, RULES.longest + RULES.fire_held_longer) then
 		return nil -- one of them has only just hit the other
 	end
 	local act = {
 		kind = kind, squad = squad, other = other, speaker = speaker:id(), host = host:id(), people = {}, stage = "come",
-		since = now(), ends = now() + math.min(math.max(seconds, 45), LONGEST_S), lasts = now() + seconds,
+		since = now(), ends = now() + math.min(math.max(seconds, RULES.least), RULES.longest), lasts = now() + seconds,
 	}
 	acts[squad] = act
 	return act
@@ -402,7 +408,7 @@ local function two_companies(squad, other)
 		return nil, nil, VOID
 	end
 	local speaker = speaker_of(squad, people, host)
-	if not speaker or metres_between(speaker, host) > MEET_M then
+	if not speaker or metres_between(speaker, host) > RULES.meet_within then
 		return nil, nil, LATER
 	end
 	if other ~= PLAYER and (parts[host:id()] or IsWounded(host) or host:best_enemy()) then
@@ -413,8 +419,9 @@ end
 
 -- Whoever is walked up to stops, unless he has something better to do.
 local function heed(act, speaker, host)
-	if act.host ~= PLAYER and not parts[act.host] and able(host) and metres_between(speaker, host) < HEED_M then
-		tell(act, host, {pose = "wait", look = act.speaker})
+	if act.host ~= PLAYER and not parts[act.host] and able(host)
+		and metres_between(speaker, host) < RULES.heeds_within then
+		tell(act, host, {pose = RULES.waits_pose, look = act.speaker})
 	end
 end
 
@@ -428,7 +435,7 @@ local function faces(act, speaker, host)
 		return true
 	end
 	act.stood_at = act.stood_at or now()
-	return false, now() >= act.stood_at + UNSEEN_S
+	return false, now() >= act.stood_at + RULES.unseen_for
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -445,7 +452,9 @@ function BEGIN.greet(squad, other, seconds)
 	if not act then
 		return VOID
 	end
-	tell(act, speaker, {to = act.host, near = WORD_M, walk = "walk", pose = "wait", look = act.host})
+	tell(act, speaker, {
+		to = act.host, near = GREETING.near, walk = RULES.walks_pose, pose = RULES.waits_pose, look = act.host,
+	})
 	return DONE, act
 end
 
@@ -459,10 +468,10 @@ end
 
 local function seat_near(host, npc, index, count)
 	local turned = vector_rotate_y(vector():set(0, 0, 1), 360 * index / count)
-	for _, metres in ipairs({2.5, 3.5, 4.5}) do
+	for _, metres in ipairs(GUESTS.circles) do
 		local vertex = level.vertex_in_direction(host:level_vertex_id(), turned, metres)
 		local far = level.vertex_position(vertex):distance_to_sqr(host:position())
-		if far > 2 and not db.used_level_vertex_ids[vertex] and npc:accessible(vertex) then
+		if far > GUESTS.apart and not db.used_level_vertex_ids[vertex] and npc:accessible(vertex) then
 			return vertex
 		end
 	end
@@ -474,16 +483,17 @@ local function sit_down(act, host)
 	act.target = squad and member_of(squad, "assigned_target_id")
 	act.ends = act.lasts
 	local people = people_of(act.squad)
-	local count = math.min(#people, SEATED)
+	local count = math.min(#people, GUESTS.most)
 	for i = 1, count do
 		local npc = people[i]
 		local speaks = npc:id() == act.speaker
 		local vertex = (speaks or able(npc)) and seat_near(host, npc, i, count) or nil
 		if vertex or speaks then
-			tell(act, npc, {vertex = vertex, walk = "walk", pose = SEATS[npc:id() % #SEATS + 1], look = act.host})
+			local pose = GUESTS.poses[npc:id() % #GUESTS.poses + 1]
+			tell(act, npc, {vertex = vertex, walk = RULES.walks_pose, pose = pose, look = act.host})
 		end
 	end
-	life_engine.acts_hold(act.squad, act.other, math.max(act.ends - now(), 0) + 10)
+	life_engine.acts_hold(act.squad, act.other, math.max(act.ends - now(), 0) + RULES.fire_held_longer)
 	enter(act, "sit")
 end
 
@@ -495,17 +505,17 @@ function STEPS.greet(act, speaker, host)
 			return finish(act)
 		end
 		if sees then
-			tell(act, speaker, {pose = "hello", look = act.host})
-			say(speaker, "meet_hello")
+			tell(act, speaker, {pose = GREETING.pose, look = act.host})
+			say(speaker, GREETING.sound)
 			enter(act, "word")
 		end
-	elseif act.stage == "word" and lasted(act, 2) then
+	elseif act.stage == "word" and lasted(act, GREETING.answered_after) then
 		if parts[act.host] then
-			tell(act, host, {pose = "hello", look = act.speaker})
-			say(host, "meet_hello")
+			tell(act, host, {pose = GREETING.pose, look = act.speaker})
+			say(host, GREETING.sound)
 		end
 		enter(act, "answer")
-	elseif act.stage == "answer" and lasted(act, 3) then
+	elseif act.stage == "answer" and lasted(act, GREETING.parts_after) then
 		if act.sits and act.lasts > now() then
 			return sit_down(act, host)
 		end
@@ -526,7 +536,7 @@ STEPS.guest = STEPS.greet
 local function cover(act, target, pose)
 	local count = 0
 	for _, npc in ipairs(people_of(act.squad)) do
-		if count < COVERS and npc:id() ~= act.speaker and able(npc) then
+		if count < TOLL.covering and npc:id() ~= act.speaker and able(npc) then
 			count = count + 1
 			tell(act, npc, {pose = pose, look = target})
 		end
@@ -551,7 +561,7 @@ function BEGIN.toll(squad, other, seconds, place, amount, pays)
 		return BEGIN.toll_of_player(squad, other, seconds, place, amount)
 	end
 	-- they are enemies, and would have shot before the first word
-	if not life_engine.acts_hold(squad, other, COMING_S) then
+	if not life_engine.acts_hold(squad, other, TOLL.fire_held) then
 		return VOID
 	end
 	local speaker, host, answer = two_companies(squad, other)
@@ -563,7 +573,9 @@ function BEGIN.toll(squad, other, seconds, place, amount, pays)
 		return VOID
 	end
 	act.amount, act.pays = amount, pays
-	tell(act, speaker, {to = act.host, near = DEMAND_M, walk = "raid", pose = "threat_na", look = act.host})
+	tell(act, speaker, {
+		to = act.host, near = TOLL.near, walk = TOLL.comes_pose, pose = TOLL.demands_pose, look = act.host,
+	})
 	return DONE
 end
 
@@ -575,28 +587,28 @@ function STEPS.toll(act, speaker, host)
 			return finish(act)
 		end
 		if sees then
-			if not say(speaker, "robbery_scene_stop") then
-				say(speaker, "meet_stop")
+			if not say(speaker, TOLL.demand_sound) then
+				say(speaker, TOLL.demand_stand_in)
 			end
-			cover(act, act.host, "threat_na")
+			cover(act, act.host, TOLL.demands_pose)
 			enter(act, "demand")
 		end
-	elseif act.stage == "demand" and lasted(act, 1.5) then
+	elseif act.stage == "demand" and lasted(act, TOLL.decided_after) then
 		if not act.pays then
 			return finish(act) -- they reach for their weapons, and nothing holds the two apart any more
 		end
 		for i, npc in ipairs(people_of(act.other)) do
-			if i <= SEATED and (parts[npc:id()] or able(npc)) then
-				tell(act, npc, {pose = "hands_up", look = act.speaker})
+			if i <= TOLL.yielding and (parts[npc:id()] or able(npc)) then
+				tell(act, npc, {pose = TOLL.yields_pose, look = act.speaker})
 			end
 		end
 		enter(act, "yield")
-	elseif act.stage == "yield" and lasted(act, 5) then
+	elseif act.stage == "yield" and lasted(act, TOLL.paid_after) then
 		hand_over_money(act, speaker)
-		say(speaker, "robbery_scene_after_pay_first")
+		say(speaker, TOLL.paid_sound)
 		enter(act, "part")
-	elseif act.stage == "part" and lasted(act, 3) then
-		finish(act, PEACE_S)
+	elseif act.stage == "part" and lasted(act, TOLL.parts_after) then
+		finish(act, TOLL.peace)
 	end
 end
 
@@ -612,7 +624,7 @@ function BEGIN.toll_of_player(squad, other, seconds, place, amount)
 		return VOID
 	end
 	local speaker = speaker_of(squad, people, db.actor)
-	if not speaker or metres_between(speaker, db.actor) > MEET_M or not speaker:see(db.actor) then
+	if not speaker or metres_between(speaker, db.actor) > RULES.meet_within or not speaker:see(db.actor) then
 		return LATER
 	end
 	local act = start("toll_of_player", squad, other, seconds, speaker, db.actor)
@@ -621,8 +633,8 @@ function BEGIN.toll_of_player(squad, other, seconds, place, amount)
 	end
 	act.amount, act.tries = math.max(amount, 0), 0
 	tell(act, speaker, {
-		to = PLAYER, near = DEMAND_M, walk = act.amount > 0 and "raid" or "walk",
-		pose = act.amount > 0 and "threat_na" or "wait", look = PLAYER, talks = true,
+		to = PLAYER, near = TOLL.near, walk = act.amount > 0 and TOLL.comes_pose or RULES.walks_pose,
+		pose = act.amount > 0 and TOLL.demands_pose or RULES.waits_pose, look = PLAYER, talks = true,
 	})
 	return DONE
 end
@@ -634,8 +646,8 @@ local function open_talk(act, speaker)
 	speaker:enable_talk()
 	speaker:allow_break_talk_dialog(act.amount == 0)
 	db.actor:run_talk_dialog(speaker, act.amount > 0)
-	act.ends = now() + TALK_S
-	life_engine.acts_hold(act.squad, act.other, TALK_S)
+	act.ends = now() + PLAYER_TOLL.answer_for
+	life_engine.acts_hold(act.squad, act.other, PLAYER_TOLL.answer_for)
 	enter(act, "talk")
 end
 
@@ -643,12 +655,12 @@ local function let_through(act, speaker)
 	life_engine.acts_asked(act.squad, true)
 	if act.answer == "paid" then
 		news_manager.relocate_money(db.actor, "out", act.amount)
-		say(speaker, "robbery_scene_after_pay_first")
+		say(speaker, TOLL.paid_sound)
 	end
 	for _, id in ipairs(act.people) do
 		local npc = parts[id] and storage_object(id)
 		if npc then
-			tell(act, npc, {pose = "wait", look = PLAYER})
+			tell(act, npc, {pose = RULES.waits_pose, look = PLAYER})
 		end
 	end
 	enter(act, "part")
@@ -656,10 +668,10 @@ end
 
 local function refused(act, speaker)
 	-- one man alone does not begin it
-	if act.amount == 0 or #people_of(act.squad) < 2 then
+	if act.amount == 0 or #people_of(act.squad) < PLAYER_TOLL.fights_from then
 		return let_through(act, speaker)
 	end
-	say(speaker, "robbery_scene_kill_actor")
+	say(speaker, PLAYER_TOLL.fight_sound)
 	local squad = squad_of(act.squad)
 	finish(act)
 	if squad then
@@ -671,28 +683,29 @@ function STEPS.toll_of_player(act, speaker)
 	local metres = metres_between(speaker, db.actor)
 	if act.stage == "come" then
 		local sees, never = faces(act, speaker, db.actor)
-		if never or metres > LOST_M then
+		if never or metres > PLAYER_TOLL.lost_at then
 			return finish(act)
 		end
 		if sees and not db.actor:is_talking() then
 			if act.amount > 0 then
-				if not say(speaker, "robbery_scene_stop") then
-					say(speaker, "meet_stop")
+				if not say(speaker, TOLL.demand_sound) then
+					say(speaker, TOLL.demand_stand_in)
 				end
-				cover(act, PLAYER, "threat_na")
+				cover(act, PLAYER, TOLL.demands_pose)
 			else
-				say(speaker, "meet_hello")
+				say(speaker, GREETING.sound)
 			end
 			enter(act, "demand")
 		end
 	elseif act.stage == "demand" then
-		if metres > LEAVE_M then
+		if metres > PLAYER_TOLL.refused_at then
 			return refused(act, speaker)
 		end
-		if lasted(act, 1.5) and metres <= DEMAND_M + 2 and not db.actor:is_talking() then
+		if lasted(act, PLAYER_TOLL.talks_after) and metres <= TOLL.near + PLAYER_TOLL.talks_nearer
+			and not db.actor:is_talking() then
 			open_talk(act, speaker)
 		end
-	elseif act.stage == "talk" and lasted(act, 0.5) then
+	elseif act.stage == "talk" and lasted(act, PLAYER_TOLL.heard_after) then
 		if act.answer and speaker:is_talking() then
 			return
 		end
@@ -702,7 +715,7 @@ function STEPS.toll_of_player(act, speaker)
 				return
 			end
 			-- cut off before he answered
-			if act.tries >= 3 then
+			if act.tries >= PLAYER_TOLL.tries then
 				return refused(act, speaker)
 			end
 			return enter(act, "demand")
@@ -711,8 +724,8 @@ function STEPS.toll_of_player(act, speaker)
 			return refused(act, speaker)
 		end
 		let_through(act, speaker)
-	elseif act.stage == "part" and lasted(act, 2.5) then
-		finish(act, 60)
+	elseif act.stage == "part" and lasted(act, PLAYER_TOLL.parts_after) then
+		finish(act, PLAYER_TOLL.peace)
 	end
 end
 
@@ -819,7 +832,7 @@ function can_free(first, second)
 	local captive = dialogs.who_is_npc(first, second)
 	for _, id in ipairs(db.OnlineStalkers) do
 		local npc = id ~= captive:id() and storage_object(id)
-		if npc and npc:alive() and not IsWounded(npc) and metres_between(npc, captive) < CAPTOR_M and
+		if npc and npc:alive() and not IsWounded(npc) and metres_between(npc, captive) < CAPTIVE.guarded_within and
 			npc:relation(captive) >= game_object.enemy then
 			return false
 		end
@@ -847,10 +860,11 @@ local function send_medic(medic, wounded)
 	end
 	local position = vector():set(wounded:position())
 	local vertex = level.vertex_id(position)
-	if not (vertex and vertex < 4294967295) or level.vertex_position(vertex):distance_to_sqr(position) > 16 then
+	if not (vertex and vertex < 4294967295)
+		or level.vertex_position(vertex):distance_to_sqr(position) > TREATMENT.ground_near then
 		vertex = wounded:level_vertex_id()
 	end
-	if not medic:accessible(vertex) or level.vertex_position(vertex):distance_to_sqr(position) > 15 then
+	if not medic:accessible(vertex) or level.vertex_position(vertex):distance_to_sqr(position) > TREATMENT.reached then
 		return false
 	end
 	help.selected_id, help.vertex_id, help.vertex_position = whom, vertex, position
@@ -861,7 +875,7 @@ end
 local function weakest_of(people)
 	local weakest
 	for _, npc in ipairs(people) do
-		if npc.health < 0.9 and not IsWounded(npc) and (not weakest or npc.health < weakest.health) then
+		if npc.health < TREATMENT.hurt and not IsWounded(npc) and (not weakest or npc.health < weakest.health) then
 			weakest = npc
 		end
 	end
@@ -878,7 +892,7 @@ function BEGIN.treat(squad, other, seconds)
 		local wounded = lying_of(pair[1])
 		local medic = wounded and speaker_of(pair[3], pair[2], wounded)
 		if medic then
-			if metres_between(medic, wounded) > MEET_M then
+			if metres_between(medic, wounded) > RULES.meet_within then
 				return LATER
 			end
 			return send_medic(medic, wounded) and DONE or LATER
@@ -888,14 +902,16 @@ function BEGIN.treat(squad, other, seconds)
 		local hurt = weakest_of(pair[1])
 		local medic = hurt and able(hurt) and speaker_of(pair[3], pair[2], hurt)
 		if medic then
-			if metres_between(medic, hurt) > MEET_M then
+			if metres_between(medic, hurt) > RULES.meet_within then
 				return LATER
 			end
 			local act = start("treat", squad, other, seconds, medic, hurt)
 			if not act then
 				return VOID
 			end
-			tell(act, medic, {to = act.host, near = 2, walk = "walk", pose = "wait", look = act.host})
+			tell(act, medic, {
+				to = act.host, near = TREATMENT.near, walk = RULES.walks_pose, pose = RULES.waits_pose, look = act.host,
+			})
 			return DONE
 		end
 	end
@@ -910,16 +926,16 @@ function STEPS.treat(act, medic, hurt)
 			return finish(act)
 		end
 		if sees then
-			say(medic, "wounded_medkit")
+			say(medic, TREATMENT.sound)
 			enter(act, "help")
 		end
-	elseif act.stage == "help" and lasted(act, 4) then
+	elseif act.stage == "help" and lasted(act, TREATMENT.takes) then
 		hurt:set_health_ex(1)
 		hurt.bleeding = 1
-		say(hurt, "help_thanks")
+		say(hurt, TREATMENT.thanks_sound)
 		life_engine.acts_helped(act.host, act.speaker)
 		enter(act, "thanks")
-	elseif act.stage == "thanks" and lasted(act, 3) then
+	elseif act.stage == "thanks" and lasted(act, TREATMENT.parts_after) then
 		finish(act)
 	end
 end
@@ -931,7 +947,7 @@ local function healer_of(npc)
 	local own = npc:id()
 	for _, id in ipairs(db.OnlineStalkers) do
 		local other = id ~= own and storage_object(id)
-		if other and other:alive() and metres_between(other, npc) < HELP_M then
+		if other and other:alive() and metres_between(other, npc) < TREATMENT.healer_near then
 			local state = state_mgr.get_state(other)
 			if type(state) == "string" and string.sub(state, 1, 5) == "help_" then
 				return id
@@ -978,7 +994,9 @@ function BEGIN.hand_over(squad, other, seconds, place)
 	if not act then
 		return VOID
 	end
-	tell(act, speaker, {to = act.host, near = 2, walk = "walk", pose = "wait", look = act.host})
+	tell(act, speaker, {
+		to = act.host, near = GOODS.near, walk = RULES.walks_pose, pose = RULES.waits_pose, look = act.host,
+	})
 	return DONE
 end
 
@@ -990,18 +1008,18 @@ function STEPS.hand_over(act, speaker, host)
 			return finish(act)
 		end
 		if sees then
-			tell(act, speaker, {pose = "talk_default", look = act.host})
-			say(speaker, "trade")
+			tell(act, speaker, {pose = GOODS.gives_pose, look = act.host})
+			say(speaker, GOODS.sound)
 			if parts[act.host] then
-				tell(act, host, {pose = "wait_trade", look = act.speaker})
+				tell(act, host, {pose = GOODS.takes_pose, look = act.speaker})
 			end
-			act.ends = math.min(math.max(act.lasts, now() + 20), act.ends)
+			act.ends = math.min(math.max(act.lasts, now() + GOODS.takes), act.ends)
 			enter(act, "count")
 		end
-	elseif act.stage == "count" and not act.answered and lasted(act, 6) then
+	elseif act.stage == "count" and not act.answered and lasted(act, GOODS.answered_after) then
 		act.answered = true
 		if parts[act.host] then
-			say(host, "trade")
+			say(host, GOODS.sound)
 		end
 	end
 end
@@ -1013,7 +1031,7 @@ function BEGIN.assault(squad, other, seconds, place)
 	if place == NOBODY or not squad_of(squad) then
 		return VOID
 	end
-	storms[squad] = {place = place, ends = now() + math.max(seconds, LONGEST_S)}
+	storms[squad] = {place = place, ends = now() + math.max(seconds, RULES.longest)}
 	return DONE
 end
 
@@ -1033,12 +1051,12 @@ local function step_storm(id, storm)
 	if storm.runs then
 		return
 	end
-	local chief = storage_object(squad:commander_id())
-	if chief and chief:alive() and chief:position():distance_to(terrain.position) < STORM_M and
+	local chief = storage_object(ai_squad_leader(id))
+	if chief and chief:alive() and chief:position():distance_to(terrain.position) < MARCH.runs_within and
 		member_of(squad, "rush_to_target") == nil then
 		squad.rush_to_target = true
 		storm.runs = true
-		say(chief, "fight_attack")
+		say(chief, MARCH.runs_sound)
 	end
 end
 
@@ -1048,7 +1066,7 @@ end
 function escort(squad)
 	if ready then
 		escorts[squad] = escorts[squad] or {squad = squad, people = {}}
-		escorts[squad].fresh = now() + BOUND_S
+		escorts[squad].fresh = now() + MARCH.bound_for
 	end
 end
 
@@ -1065,19 +1083,20 @@ local function step_escort(id, act)
 	if not squad or now() >= act.fresh then
 		return end_escort(id)
 	end
-	local chief = storage_object(squad:commander_id())
+	local chief = storage_object(ai_squad_leader(id))
 	if not (chief and chief:alive()) then
 		return
 	end
 	local metres = metres_between(chief, db.actor)
 	if act.speaker then
-		if metres < GO_M or act.speaker ~= chief:id() then
+		if metres < MARCH.goes_on_at or act.speaker ~= chief:id() then
 			give_back(act, act.speaker)
 			act.speaker, act.people = nil, {}
 		end
-	elseif metres > WAIT_M and able(chief) and tell(act, chief, {pose = "wait", look = PLAYER}) then
+	elseif metres > MARCH.waits_at and able(chief)
+		and tell(act, chief, {pose = RULES.waits_pose, look = PLAYER}) then
 		act.speaker = chief:id()
-		say(chief, "meet_wait")
+		say(chief, MARCH.waits_sound)
 	end
 end
 
@@ -1086,7 +1105,7 @@ function captive(id, freed)
 		local one = captives[id] or {people = {}}
 		captives[id] = one
 		one.freed = one.freed or freed
-		one.fresh = now() + BOUND_S
+		one.fresh = now() + MARCH.bound_for
 	end
 end
 
@@ -1122,17 +1141,18 @@ local function step_captive(id, one)
 		end
 		if not one.follows then
 			one.follows = tell(one, npc, {
-				to = PLAYER, near = 4, walk = "walk", hurries = true, pose = "wait", look = PLAYER,
+				to = PLAYER, near = CAPTIVE.follows_near, walk = RULES.walks_pose, hurries = true, pose = RULES.waits_pose,
+				look = PLAYER,
 			})
 		end
 		return
 	end
 	if not part then
-		tell(one, npc, {pose = "prisoner", talks = true})
+		tell(one, npc, {pose = CAPTIVE.pose, talks = true})
 	end
 	-- He is no enemy to those who hold him, as long as he is not one of their squad.
 	local squad = get_object_squad(npc)
-	if squad and squad:npc_count() == 1 and life_engine.acts_hold(squad.id, NOBODY, BOUND_S) then
+	if squad and squad:npc_count() == 1 and life_engine.acts_hold(squad.id, NOBODY, MARCH.bound_for) then
 		one.held = squad.id
 	end
 	if not npc:is_talking() then
@@ -1201,7 +1221,7 @@ local function tick()
 	if now() < next_tick or not db.actor then
 		return
 	end
-	next_tick = now() + TICK_S
+	next_tick = now() + RULES.looks_every
 	for _, act in pairs(acts) do
 		local speaker, host = storage_object(act.speaker), storage_object(act.host)
 		if goes_on(act, speaker, host) then

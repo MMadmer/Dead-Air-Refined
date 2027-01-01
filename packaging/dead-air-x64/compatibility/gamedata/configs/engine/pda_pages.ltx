@@ -1,0 +1,22 @@
+; The pages of the PDA: how often what they show is asked anew, and what is taken where the scripts of the page do not say.
+
+; Milliseconds from one look of an open page to the next:
+[engine_pda_pages]
+tasks_every = 250             ; the tasks
+war_every = 3000              ; the war of the factions
+ranks_every = 3000            ; the ranks
+relations_every = 2000        ; the relations of the factions
+companions_every = 2000       ; the companions of the player
+contacts_every = 5000         ; the contacts
+articles_every = 250          ; the encyclopaedia
+; The war of the factions: what a full bar stands for (pda.get_max_member_count, get_max_resource, get_max_power).
+members_most = 100            ; people
+resource_most = 100           ; the resources
+power_most = 100              ; the strength
+ranks_most = 50               ; how many are in the list of ranks (pda.get_rankings_array_size)
+deeds = 18                    ; lines of the deeds of the player, until the layout says how many it has places for
+deeds_most = 64               ; lines at most, whatever a layout asks for
+
+; The marks the scripts put on the map over those who serve the player. The words of the first of them one has are his trade.
+[engine_trades]
+marks = ui_pda2_trader_location, ui_pda2_mechanic_location, ui_pda2_medic_location, ui_pda2_scout_location, ui_pda2_quest_npc_location

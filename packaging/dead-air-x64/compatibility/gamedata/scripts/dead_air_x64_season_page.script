@@ -7,17 +7,22 @@
 -- an add-on takes the place of the game's own. The one of Refined 1.6 has a page itself, without the game's calendar
 -- and the day: its button stays and opens this page instead.
 
--- The r__season tokens in the list's order: the computer's calendar and the game's own first, then the twelve months.
--- The list shows ui_mm_season_<token>.
-local SEASONS = { "calendar", "game", "january", "february", "march", "april", "may", "june",
-	"july", "august", "september", "october", "november", "december" }
+-- The values of r__season in its order: the computer's calendar and the game's own first, then the twelve months.
+-- The list shows ui_mm_season_<value>.
+local function seasons()
+	local names = {}
+	for i, token in ipairs(console_tokens("r__season")) do
+		names[i] = token.name
+	end
+	return names
+end
 local CALENDARS = 2
-local MONTH_DAYS = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
+local MONTH_DAYS = dead_air_x64_option_list.ini_map(system_ini(), "engine_months")
 local HINTS = "st_da_x64_weather_hint_"
 
 -- Row of a token in the list; the first row (the calendar, the default) for anything else.
 local function season_index(season)
-	for i, token in ipairs(SEASONS) do
+	for i, token in ipairs(seasons()) do
 		if (token == season) then
 			return i - 1
 		end
@@ -37,7 +42,8 @@ end
 
 function dead_air_x64_season_window:InitControls(xml, handler)
 	self:SetWndPos(vector2():set(0,0))
-	self:SetWndSize(vector2():set(624,411))
+	self:SetWndSize(vector2():set(system_ini():r_float("engine_option_pages", "season_width"),
+		system_ini():r_float("engine_option_pages", "season_height")))
 	self:SetAutoDelete(true)
 
 	local list = dead_air_x64_option_list
@@ -48,7 +54,7 @@ function dead_air_x64_season_window:InitControls(xml, handler)
 	local combo = xml:InitComboBox("season_page:list_season", row.wnd)
 	combo:ClearList()
 	combo:SetAutoDelete(true)
-	for i, season in ipairs(SEASONS) do
+	for i, season in ipairs(seasons()) do
 		combo:AddItem(game.translate_string("ui_mm_season_" .. season), i - 1)
 	end
 	handler.season_list = combo
@@ -82,7 +88,7 @@ end
 function dead_air_x64_season_window:ShowMonth(handler, day)
 	local month = self:Month(handler)
 	local days = handler.list_season_day
-	local count = month and MONTH_DAYS[month] or 31
+	local count = month and tonumber(MONTH_DAYS[seasons()[month + CALENDARS]]) or 31
 	if (count ~= self.days_shown) then
 		self.days_shown = count
 		days:ClearList()
@@ -114,7 +120,7 @@ local function apply(dialog)
 		end
 	end
 
-	set("r__season", SEASONS[dialog.season_list:GetCurrentIdx() + 1], console:get_string("r__season"))
+	set("r__season", seasons()[dialog.season_list:GetCurrentIdx() + 1], console:get_string("r__season"))
 	if (dialog.dlg_season:Month(dialog)) then
 		set("r__season_day", dialog.list_season_day:GetCurrentIdx() + 1, console:get_integer("r__season_day"))
 	end

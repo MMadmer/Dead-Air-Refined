@@ -56,6 +56,15 @@ RULE_LISTS = {"pistol_slots", "none_ammo", "launcher_ammo", "shotgun_ammo", "smg
 RULE_NUMBERS = {"mg_mag", "dmr_zoom", "dmr_max_mag", "scoped_range_mult", "slug_engage_max"}
 BAND_NAMES = ["novice", "trainee", "experienced", "professional", "veteran", "expert", "master", "legend"]
 
+# What [ai_*] leaves out stands in configs/engine: section -> (file, section there).
+ENGINE = {
+    "ai_profile_default": ("npc_profile.ltx", "engine_npc_profile"),
+    "ai_weapon_classes": ("npc_gear.ltx", "engine_npc_weapon_bands"),
+    "ai_weapon_class_rules": ("npc_gear.ltx", "engine_npc_weapon_rules"),
+    "ai_armour_classes": ("npc_gear.ltx", "engine_npc_armour"),
+}
+FLAGS = {"true": "1", "false": "0"}
+
 MARKER = re.compile(r"^;\s*\[ai:([a-z]+)\]\s+(begin|end)\s+(\S+)\s*$")
 SECTION = re.compile(r"^\[([^\]]+)\]\s*(?::\s*(.*))?$")
 
@@ -187,8 +196,21 @@ class Checker:
         else:
             self.error(line, f"{where}: not a profile key (typo?)")
 
+    def read_engine(self):
+        for name, (file, section) in ENGINE.items():
+            current = None
+            known = self.sections.setdefault(name, {})
+            for raw in (self.path.parent / "engine" / file).read_text(encoding="ascii").splitlines():
+                text = raw.split(";", 1)[0].strip()
+                if text.startswith("["):
+                    current = text[1:text.index("]")]
+                elif current == section and "=" in text:
+                    key, value = (part.strip() for part in text.split("=", 1))
+                    known.setdefault(key, (FLAGS.get(value, value), 0, section))
+
     def check(self):
         self.parse()
+        self.read_engine()
         s = self.sections
 
         default = s.get("ai_profile_default")

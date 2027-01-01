@@ -182,9 +182,15 @@ inline const std::filesystem::path shipped_gamedata =
 
 inline const std::string& shipped_text()
 {
-    static const std::string text = whole_file(shipped_gamedata / "configs/dead_air_x64_life.ltx");
+    static const std::string text = whole_file(shipped_gamedata / "configs/dead_air_x64_life.ltx") + "\r\n" +
+        whole_file(shipped_gamedata / "configs/engine/life_measures.ltx");
     return text;
 }
+
+// What the rows ask of the game's own relations.
+inline constexpr const char* relations_asked = "\n[game_relations]\n"
+    "rating = novice, 499, trainee, 1499, experienced, 2999, professional, 4999, veteran, 7499, expert, 10499, master, "
+    "13999, legend\nattitude_neutal_threshold = -999\n";
 
 // Each line of a text with the section it stands in; the head of a section is a line of it.
 template <typename Function>
@@ -281,6 +287,7 @@ inline const std::vector<LifeStories::Source>& shipped_stories()
 
 inline Rows rows_of(std::string text, const xr_vector<xr_string>& communities)
 {
+    text += relations_asked;
     IReader reader(text.data(), text.size());
     const CInifile settings(&reader);
     Rows rows;

@@ -4,10 +4,12 @@
 // The automatic levels of detail (da_autolod.h).
 #include "stdafx.h"
 #include "da_autolod.h"
+#include "da_mesh_deviation.h"
 #include "da_mesh_simplify.h"
 #include "VertexCacheOrder.h"
 #include "xrAssets/Cooked.h"
 #include "xrAssets/Lane.h"
+#include "xrCore/Tuning.h"
 
 #include <atomic>
 #include <memory>
@@ -16,9 +18,8 @@
 namespace xray::render
 {
 // Raise when the reducer's output or what is kept of it changes.
-constexpr u32 kAutoLodVersion = 2;
+constexpr u32 kAutoLodVersion = 3;
 constexpr u32 kMaxLods = 8;
-constexpr u32 kLods = DaAutoLodSource{}.levels; // of a model drawn by itself
 
 struct DaAutoLod
 {
@@ -51,14 +52,31 @@ struct DaAutoLod
 
 namespace
 {
-// The reducer's attribute weights (the normal, the tangent and the binormal per component; the texture set's per its
-// range) and constants: the border line, the degree penalty, positions in centimetres.
-constexpr float kNormalWeight = 16.f, kTangentWeight = 0.1f, kUvWeight = 0.5f;
-constexpr float kEdgeWeight = 512.f, kDegreePenalty = 100.f, kPositionScale = 100.f;
-// The levels: a half of the full one each step, the reducer's floor of 64 triangles; the size of the reference view's
-// half width that a level's deviation may cover, and the crossfade's time.
-constexpr u32 kFloorTris = 64, kFloorTrisOfMany = 24;
-constexpr float kFadeTime = 0.5f;
+constexpr float kPositionScale = 100.f; // the reducer takes centimetres
+
+// configs\engine\model_levels.ltx. The normal's, the tangent's and the binormal's weights are per component, the texture
+// set's per its range.
+struct ModelLevels
+{
+    u32 levels, least_triangles, least_triangles_of_many, most_tenths;
+    float dead_band, fade_time, normal_weight, tangent_weight, picture_weight, edge_weight, degree_penalty;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(levels, "levels", 1, kMaxLods);
+        in(least_triangles, "least_triangles", 1);
+        in(least_triangles_of_many, "least_triangles_of_many", 1, 1 << 20);
+        in(most_tenths, "most_tenths", 0, 10);
+        in(dead_band, "dead_band", 0.f, 1.f);
+        in(fade_time, "fade_time", 0.001f);
+        in(normal_weight, "normal_weight");
+        in(tangent_weight, "tangent_weight");
+        in(picture_weight, "picture_weight");
+        in(edge_weight, "edge_weight");
+        in(degree_penalty, "degree_penalty");
+    }
+};
+const Tuning::Table<ModelLevels> g_model_levels{"engine_model_levels"};
 
 struct State
 {
@@ -82,6 +100,16 @@ Assets::Recipe recipe_of(const DaAutoLod& L)
     recipe.add_bytes(L.bones.data(), L.bones.size() * sizeof(u16));
     recipe.add_bytes(L.idx.data(), L.idx.size() * sizeof(u16));
     recipe.add_bytes(&L.levels, sizeof(L.levels));
+    const ModelLevels& rules = *g_model_levels;
+    recipe.add(rules.levels);
+    recipe.add(rules.least_triangles);
+    recipe.add(rules.least_triangles_of_many);
+    recipe.add(rules.most_tenths);
+    recipe.add(rules.normal_weight);
+    recipe.add(rules.tangent_weight);
+    recipe.add(rules.picture_weight);
+    recipe.add(rules.edge_weight);
+    recipe.add(rules.degree_penalty);
     return recipe;
 }
 
@@ -125,10 +153,11 @@ void add_level(DaAutoLod& L, const auto& triangles)
 // The chain: each level from the full one at half the last one's target, until a level stops gaining.
 void build(DaAutoLod& L)
 {
+    const ModelLevels& rules = *g_model_levels;
     const u32 tris0 = u32(L.idx.size() / 3);
     L.lods = 0;
     add_level(L, L.idx);
-    // The weights: the texture set's by its range (0.5 over the larger of its extents and 1).
+    // The weights: the texture set's by its range (over the larger of its extents and 1).
     constexpr u32 na = 11;
     float lo[2] = {3.4e38f, 3.4e38f}, hi[2] = {-3.4e38f, -3.4e38f};
     for (u32 v = 0; v < L.verts; ++v)
@@ -138,9 +167,9 @@ void build(DaAutoLod& L)
             hi[k] = std::max(hi[k], L.attr[size_t(v) * na + 9 + k]);
         }
     const float uv_range = std::max({hi[0] - lo[0], hi[1] - lo[1], 0.f});
-    const float uvw = kUvWeight / std::max(1.f, uv_range);
-    const float weights[na] = {kNormalWeight, kNormalWeight, kNormalWeight, kTangentWeight, kTangentWeight, kTangentWeight,
-        kTangentWeight, kTangentWeight, kTangentWeight, uvw, uvw};
+    const float uvw = rules.picture_weight / std::max(1.f, uv_range);
+    const float normal = rules.normal_weight, tangent = rules.tangent_weight;
+    const float weights[na] = {normal, normal, normal, tangent, tangent, tangent, tangent, tangent, tangent, uvw, uvw};
     // The bones' regions as seams: a triangle by its first corner's strongest bone.
     xr_vector<u32> tri_ids(tris0);
     for (u32 t = 0; t < tris0; ++t)
@@ -152,27 +181,34 @@ void build(DaAutoLod& L)
     in.attr_count = na;
     in.attr_weights = weights;
     da_mesh::SimplifyOptions opt;
-    opt.edge_weight = kEdgeWeight;
-    opt.degree_penalty = kDegreePenalty;
+    opt.edge_weight = rules.edge_weight;
+    opt.degree_penalty = rules.degree_penalty;
     opt.limit_error_to_area = false;
     opt.position_scale = kPositionScale;
+    constexpr u8 kinds[na] = {da_mesh::akNormal, da_mesh::akNormal, da_mesh::akNormal, da_mesh::akTangent, da_mesh::akTangent,
+        da_mesh::akTangent, da_mesh::akTangent, da_mesh::akTangent, da_mesh::akTangent, da_mesh::akUV, da_mesh::akUV};
+    const auto surface = [&](const u32* indices, u32 tris) {
+        return da_mesh::Surface({L.pos.data(), L.attr.data(), na, kinds, indices, tris});
+    };
+    const std::vector<u32> whole(L.idx.begin(), L.idx.end());
+    const da_mesh::Surface original = surface(whole.data(), tris0);
     u32 last = tris0;
-    const u32 floor = L.levels > kLods ? kFloorTrisOfMany : kFloorTris;
+    const u32 floor = L.levels > rules.levels ? rules.least_triangles_of_many : rules.least_triangles;
     for (u32 level = 1; level < L.levels; ++level)
     {
         const u32 target = std::max(floor, tris0 >> level);
         if (target >= last)
             break;
-        std::vector<u32> idx(L.idx.begin(), L.idx.end());
+        std::vector<u32> idx = whole;
         opt.target_tris = target;
-        in.tri_ids = level < kLods ? tri_ids.data() : nullptr;
-        const da_mesh::SimplifyResult r = da_mesh::simplify(in, idx, opt);
+        in.tri_ids = level < rules.levels ? tri_ids.data() : nullptr;
+        const u32 tris = da_mesh::simplify(in, idx, opt);
         // A level that saves little more than the last is not worth a switch.
-        if (!r.tris || r.tris * 10 > last * 9)
+        if (!tris || tris * 10 > last * rules.most_tenths)
             break;
         add_level(L, idx);
-        L.deviation[level] = r.deviation;
-        last = r.tris;
+        L.deviation[level] = da_mesh::deviation(original, surface(idx.data(), tris));
+        last = tris;
     }
 }
 
@@ -264,8 +300,10 @@ private:
 
 DaAutoLod* da_autolod_request(const DaAutoLodSource& s)
 {
+    const ModelLevels& rules = *g_model_levels;
+    const u32 levels = s.levels ? s.levels : rules.levels;
     if (!ps_r__autolod || !s.positions || !s.attributes || !s.bones || !s.indices ||
-        s.index_count / 3 < (s.levels > kLods ? kFloorTrisOfMany * 2 : u32(ps_r__autolod_min_tris)) || s.vertex_count == 0)
+        s.index_count / 3 < (levels > rules.levels ? rules.least_triangles_of_many * 2 : u32(ps_r__autolod_min_tris)) || s.vertex_count == 0)
     {
         ++g.skipped;
         return nullptr;
@@ -277,7 +315,7 @@ DaAutoLod* da_autolod_request(const DaAutoLodSource& s)
     L->bones.assign(s.bones, s.bones + s.vertex_count);
     L->idx.assign(s.indices, s.indices + s.index_count);
     L->radius = s.radius;
-    L->levels = std::min(s.levels, kMaxLods);
+    L->levels = std::min(levels, kMaxLods);
     return L;
 }
 
@@ -315,17 +353,18 @@ bool da_autolod_choose(DaAutoLod* L, CBackend& cmd, const Fsphere& sphere, DaAut
         near_eq(P.c.z, Device.mProject.c.z) && P._34_ != 0.f;
     if (main)
     {
+        const ModelLevels& rules = *g_model_levels;
         // The screen size: the bounding sphere's diameter over the view's smaller extent (the larger projection term).
         Fvector c;
         W.transform_tiny(c, sphere.P);
         const float scale = std::sqrt(std::max({W.i.square_magnitude(), W.j.square_magnitude(), W.k.square_magnitude()}));
         const float size = da_autolod_size(sphere.R * scale, Device.vCameraPosition.distance_to(c));
-        // The coarsest level whose size the model's still reaches; a coarser one only a twentieth under its size (the
-        // value filter's dead band against a model standing on a threshold).
+        // The coarsest level whose size the model's still reaches; a coarser one only a little under its size (the value
+        // filter's dead band against a model standing on a threshold).
         u32 want = 0;
         for (u32 i = L->lods; i-- > 1;)
         {
-            const float limit = i > st.current ? L->size[i] * 0.95f : L->size[i];
+            const float limit = i > st.current ? L->size[i] * rules.dead_band : L->size[i];
             if (size <= limit)
             {
                 want = i;
@@ -336,7 +375,7 @@ bool da_autolod_choose(DaAutoLod* L, CBackend& cmd, const Fsphere& sphere, DaAut
         if (st.since < 0.f)
         {
             st.current = st.previous = u8(want);
-            st.since = now - kFadeTime;
+            st.since = now - rules.fade_time;
         }
         else if (want != st.current)
         {
@@ -344,7 +383,7 @@ bool da_autolod_choose(DaAutoLod* L, CBackend& cmd, const Fsphere& sphere, DaAut
             st.current = u8(want);
             st.since = now;
         }
-        out.t = std::clamp((now - st.since) / kFadeTime, 0.f, 1.f);
+        out.t = std::clamp((now - st.since) / rules.fade_time, 0.f, 1.f);
     }
     else
         out.t = 1.f;

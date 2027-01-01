@@ -1,0 +1,28 @@
+; What a driver of a vehicle sees of the road and how he goes among others. What the vehicle can do is its own matter.
+
+[engine_vehicle_drivers]
+no_road_rest = 5000           ; milliseconds after a search in vain for a way to the same place
+look_again = 2000             ; milliseconds between two looks for a better way
+waits_for_others = 3000       ; milliseconds he lets others by before he looks for another way
+pushes_for = 4000             ; milliseconds he goes on against what does not let him go
+off_line = 1                  ; metres beside his way from which he looks for another one
+next_section_at = 25          ; metres before the end of the known way he looks for what comes after it
+sees_standing = 80            ; metres around him: what stands there is gone around
+sees_over = 6                 ; metres over him and under him, of the same
+stands_still = 0.2            ; metres a second below which a thing stands
+most_standing = 48            ; things that stand, the nearest ones, a way is looked for around
+most_stuck = 4                ; stuck so many times about one place he takes the way for closed
+got_on = 15                   ; metres from such a place, from which those times are forgotten
+most_unseen = 8               ; things he was stuck by without seeing them and remembers on a way
+unseen_size = 0.4             ; metres, the radius of such a thing
+sees_through = 0.3            ; of the light that leaves, glass and wire must let through for him to see the ground
+; Among others.
+looks_ahead = 3               ; seconds of his way he minds others on
+looks_least = 6               ; metres of it at least
+gap = 0.3                     ; metres he leaves between himself and another
+stops_before = 1              ; metres before the place he would meet another he stands still
+slowest = 1                   ; metres a second: slower than this he stands
+; By sight: he goes no faster than he can stop within what he sees of the road.
+looks_apart = 3               ; metres from one place of the road he looks at to the next
+looks_over = 0.6              ; metres over the ground: what lies lower stops no vehicle
+looks_most = 8                ; such places a frame

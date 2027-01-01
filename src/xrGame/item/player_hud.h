@@ -5,6 +5,7 @@
 #include "item/da_hud_hands.h"
 #include "item/da_hud_obstacle.h"
 #include "item/da_hud_sway.h"
+#include "item/hands_data.h"
 #include "item/hands_offset.h"
 #include "item/HandsDirector.h"
 
@@ -105,15 +106,18 @@ struct hud_item_measures
         // Metres a radian of pitch: to the left, up, nearer to the eye.
         float m_pitch_offset_r{};
         float m_pitch_offset_n{};
-        float m_pitch_offset_d{ 0.02f };
+        float m_pitch_offset_d{};
         // The least pitch the way up is worked out from.
         float m_pitch_low_limit{ -PI };
         // Metres of the origin for a whole length of delay, at the hip and in the sights: the lesser, the wider the hands go.
-        float m_origin_offset{ -0.05f };
-        float m_origin_offset_aim{ -0.03f };
+        float m_origin_offset{};
+        float m_origin_offset_aim{};
         // Shares of the delay that are made up in a second.
-        float m_tendto_speed{ 5.f };
-        float m_tendto_speed_aim{ 8.f };
+        float m_tendto_speed{};
+        float m_tendto_speed_aim{};
+
+        // Those of a section that says nothing of it.
+        static inertion_params usual();
     };
     inertion_params m_inertion_params;
 };
@@ -199,7 +203,7 @@ public:
     ~player_hud() override;
     void OnUIReset() override;
     void load(const shared_str& model_name);
-    void load_default() { load("actor_hud_05"); };
+    void load_default() { load(g_hands_data->usual); };
     // Whose the hands are: whoever needs them for something else asks here (player/HandsHold.h).
     hands::Director& director() { return m_director; }
     const hands::Director& director() const { return m_director; }

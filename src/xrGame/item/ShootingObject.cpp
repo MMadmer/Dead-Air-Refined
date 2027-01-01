@@ -13,10 +13,8 @@
 #include "object/Level.h"
 #include "level/Level_Bullet_Manager.h"
 #include "base/Cartridge.h"
+#include "item/weapon_data.h"
 #include "xrEngine/Accessibility.h"
-
-#define HIT_POWER_EPSILON 0.05f
-#define WALLMARK_SIZE 0.04f
 
 CShootingObject::CShootingObject()
 {
@@ -135,7 +133,7 @@ void CShootingObject::OnShellDrop(const Fvector& play_pos, const Fvector& parent
 {
     if (!m_gun_def->shell_particles)
         return;
-    if (Device.vCameraPosition.distance_to_sqr(play_pos) > 2 * 2)
+    if (Device.vCameraPosition.distance_to_sqr(play_pos) > _sqr(g_weapon_in_hands->drawn_cases_within))
         return;
 
     CParticlesObject* pShellParticles = CParticlesObject::Create(m_gun_def->shell_particles.c_str(), TRUE);

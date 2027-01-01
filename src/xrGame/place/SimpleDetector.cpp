@@ -7,6 +7,26 @@
 #include "item/firedeps.h"
 #include "item/HudItem.h"
 #include "object/light_fixture.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\detectors.ltx
+struct BlinkingDetector
+{
+    shared_str blink_bone, works_bone, works_light;
+    float blink;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(blink_bone, "blink_bone");
+        in(works_bone, "works_bone");
+        in(works_light, "works_light");
+        in(blink, "blink");
+    }
+};
+const Tuning::Table<BlinkingDetector> g_blinking_detector{"engine_detector_blinking"};
+} // namespace
 
 void CSimpleDetector::CreateUI()
 {
@@ -42,7 +62,7 @@ void CUIArtefactDetectorSimple::Flash(bool bOn, float fRelPower)
     if (bOn)
     {
         K->LL_SetBoneVisible(m_flash_bone, TRUE, TRUE);
-        m_turn_off_flash_time = Device.dwTimeGlobal + iFloor(fRelPower * 1000.0f);
+        m_turn_off_flash_time = Device.dwTimeGlobal + iFloor(fRelPower * g_blinking_detector->blink);
     }
     else
     {
@@ -73,7 +93,7 @@ void CUIArtefactDetectorSimple::setup_internals()
     create(m_flash_light, "flash_light_range", Stand::Of<&CUIArtefactDetectorSimple::FlashPlace>(this));
     create(m_on_off_light, "onoff_light_range", Stand::Of<&CUIArtefactDetectorSimple::OnOffPlace>(this));
     if (m_on_off_light.main.render)
-        m_on_off_light.set_color(LALib.FindItem("det_on_off"), 1.f);
+        m_on_off_light.set_color(LALib.FindItem(g_blinking_detector->works_light.c_str()), 1.f);
     m_on_off_light.set(true);
 
     IKinematics* K = m_parent->HudItemData()->m_model;
@@ -82,8 +102,8 @@ void CUIArtefactDetectorSimple::setup_internals()
     R_ASSERT(m_flash_bone == BI_NONE);
     R_ASSERT(m_on_off_bone == BI_NONE);
 
-    m_flash_bone = K->LL_BoneID("light_bone_2");
-    m_on_off_bone = K->LL_BoneID("light_bone_1");
+    m_flash_bone = K->LL_BoneID(g_blinking_detector->blink_bone);
+    m_on_off_bone = K->LL_BoneID(g_blinking_detector->works_bone);
 
     if (m_flash_bone != BI_NONE)
         K->LL_SetBoneVisible(m_flash_bone, FALSE, TRUE);

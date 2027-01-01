@@ -348,6 +348,7 @@ luabind::class_<CScriptGameObject>& script_register_game_object1(luabind::class_
         .def("vertex_in_direction", &CScriptGameObject::vertex_in_direction)
 
         .def("item_in_slot", &CScriptGameObject::item_in_slot)
+        .def("last_slot", &CScriptGameObject::last_slot)
         .def("active_detector", &CScriptGameObject::active_detector)
         .def("active_slot", &CScriptGameObject::active_slot)
         .def("activate_slot", &CScriptGameObject::activate_slot)

@@ -1,0 +1,25 @@
+; How the card of a thing looks where its layout (actor_menu_item.xml and the like) does not say it. Sizes are units of the
+; interface, 768 to its height.
+
+[engine_item_look]
+delay = 500                   ; milliseconds the cursor stands on a thing before its card comes
+bottom = 20                   ; free under the last line
+least = 105                   ; the least width and height of a card that is as high as what is in it
+screen_margin = 20            ; the screen is higher than the highest card by so much
+gap = 4                       ; between the name, what stands under it and the list
+picture_cell = 40             ; the height of a cell of the thing in its picture
+weight_digits = 2             ; digits behind the point of the weight, in kilograms
+
+; The properties that stand in a line, and those of the upgrades.
+[engine_item_look_facts]
+closest = 0.5                 ; of the gap of the layout: so near to each other they come before they take another line
+effects_bottom = 10           ; free under the properties of the upgrades
+
+; The magazine of a weapon: a tick is a round.
+[engine_item_look_rounds]
+tick = 2.8                    ; the narrowest tick: where there is no room for so many, the magazine takes a line of its own
+tick_apart = 0.38             ; of a tick: what is free of it, up to the next
+
+; Things side by side.
+[engine_item_look_beside]
+rows = 9                      ; seen at once, the rest is scrolled to

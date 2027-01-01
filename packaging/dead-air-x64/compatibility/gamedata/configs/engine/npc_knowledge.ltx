@@ -1,0 +1,74 @@
+; What a person of the Zone knows of where somebody is, and how wrong he is about it. The same keys of [ai_errors] in
+; dead_air_x64_ai.ltx are asked first; these are the answers where that file, or the older copy of it a mod carries, is silent.
+; An error is the radius in metres he takes his own knowledge to be true within. A pair of an error is its least value and what
+; each metre of the distance adds.
+
+[engine_npc_errors]
+; The sight.
+extrap_s = 0.6                    ; seconds he thinks a lost one goes on as he was seen going
+extrap_band = 0.8, 1, 1.2, 1.4    ; times, by the rank band 1..4
+reacquire_s = 1                   ; seconds without a sight that make the next one a new meeting
+sight_hold_ms = 750               ; ms a seen one counts as seen
+own_sight_kept_ms = 10000         ; ms a sight of one's own is remembered by the frame of it
+unseen_ahead_m = 10               ; metres ahead, where somebody nothing is known of is looked at
+see_me_unknown = true             ; whether an enemy out of sight is taken to see him
+see_me_cone_deg = 60              ; degrees aside from where an enemy looks that he may see him
+see_me_ray_s = 0.5                ; seconds a ray that asks it is good for
+; The ears.
+heard_shot = 3, 0.08              ; a shot
+heard_step = 2, 0.12              ; a step
+heard_other = 2, 0.1              ; a reload, a thing, a voice
+; A light.
+muzzle_flash = 1, 0.02            ; the flash of a shot
+flashlight = 2, 0.05              ; the one with a torch
+; A bullet.
+hit_cone_deg = 5, 20              ; degrees aside from where a shot came, and more for a poor ear
+hit_distance_err = 0.4            ; share of the distance it is wrong by
+near_miss_cone_deg = 25           ; degrees, the same for a bullet past him
+near_miss_distance_prior = 20, 80 ; metres away he takes the unheard shooter to be
+; What a fighting friend looks at.
+witness_cone_deg = 30             ; degrees aside from where a friend looks or aims
+witness_distance_prior = 30, 60   ; metres away he takes that enemy to be
+; What he is told: the share of the distance between the speaker and the place, and the grid in metres he tells it by.
+describe_voice = 0.15, 5          ; aloud
+describe_hushed = 0.15, 5         ; in a low voice
+describe_radio = 0.1, 10          ; by radio
+describe_gesture = 0.2, 5         ; by a hand sign
+describe_pda = 0.1, 25            ; by PDA
+describe_hq = 0.1, 25             ; from another squad
+report_engage_m = 150             ; metres, an enemy farther away he was only told of is none to fight
+script = 25                       ; metres, the error of what a script tells
+; How it ages.
+realise = 0.6                     ; share of the error his knowledge really lies aside by at most
+age_growth = 1.5                  ; metres in a second it grows
+age_cap = 60                      ; metres it grows to at most
+clarity_k = 1.5                   ; how much more for a poor sight or sound
+center_height = 0.9               ; metres above the ground a place is held at
+forget_enemy_s = 300              ; seconds until an enemy is forgotten
+forget_other_s = 60               ; seconds until anybody else is
+restore_grace_s = 10              ; seconds what a save held waits for those it is about
+beliefs_max = 16                  ; people and creatures remembered at once, 4..64
+maintain_ms = 250, 1000           ; ms between two cleanings of what he knows: near, far
+relation_refresh_ms = 1000        ; ms between two looks whether one is an enemy still
+enemy_callback_ms = 1000, 3000    ; ms the answer of a script about an enemy is good for: near the player, far from him
+; The place on the ground.
+vertex_search_m = 22              ; metres around a place the ground is looked for
+vertex_march_steps = 16           ; places asked on the way back from a farther one at most
+; The aim.
+aim_reroll_s = 3                  ; seconds he aims at one place of the body with one error
+aim_bone_head = bip01_head        ; the bone of a shot at the head
+aim_bone_body = bip01_spine2      ; the bone of any other
+kill_wounded_seen_s = 3           ; seconds since he saw a wounded one that he still finishes him
+; How sure he is of it.
+worthless_error_m = 60            ; metres, an error that leaves only the least of it
+least_confidence = 0.1            ; the least of it, 0..1
+
+; What he hears.
+[engine_npc_ear]
+best = 0.1      ; times the error of his hearing, however good his ear is
+bursts_kept = 8 ; bursts of shots told apart at once
+
+; The torch of somebody else in his eyes.
+[engine_npc_lamp]
+head_up = 0.666666667 ; of the radius of a body above its middle: the head of one that has no eyes of its own
+spot_short_m = 0.3    ; metres before the spot a torch lights where the look at it ends, or the wall it lies on would be in the way

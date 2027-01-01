@@ -1,0 +1,18 @@
+; The copies of itself a monster sends at its enemy, and the picture before the eyes of the player they trouble.
+
+[engine_phantoms]
+section = psy_dog_phantom     ; of a copy, where the section of the monster names none (phantom_section)
+fewest = 1                    ; copies, with less of which it keeps away from its enemy (Min_Phantoms_Count)
+sent_within = 4, 8            ; metres from it, where a copy begins
+attempts = 5                  ; places looked at for that
+aura_fade = 5000              ; milliseconds the picture comes and goes
+aura_within = 30              ; metres from it to the player, where there is the picture
+aura_after_seen = 2000        ; milliseconds after he saw a copy
+aura_after_saw = 10000        ; milliseconds after a copy saw him
+
+; A copy itself.
+[engine_phantoms_copy]
+farthest = 30                 ; metres from its master, beyond which it is gone
+turned_within = 30            ; degrees either way, where its enemy has to be for it to appear
+leaps_ahead = 10              ; metres it leaps as it appears
+leaps_up = 1                  ; metres over the ground at the end of that leap

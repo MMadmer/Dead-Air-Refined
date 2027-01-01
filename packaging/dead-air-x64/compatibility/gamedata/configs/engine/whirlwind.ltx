@@ -1,0 +1,12 @@
+; A whirlwind that holds things in the air, tears them and throws them out. Its strength is the anomaly's.
+
+[engine_whirlwind]
+held_within = 1               ; metres from its middle a thing that can be torn is held still
+lost_beyond = 1.5             ; of that: farther away it is drawn in again
+spins = 500                   ; newton metres, the torque on what it holds
+; As it throws out, by the strength of a throw over the square of the distance.
+nearest = 0.2                 ; metres from its middle, within which a thing is thrown any way
+nearest_throw = 100           ; times the strength, such a one
+tears_within = 2              ; radii of a thing from its middle: nearer than that it is torn
+tearing_throw = 100           ; times the strength, what is torn
+piece_throw = 10              ; times that, every piece of it

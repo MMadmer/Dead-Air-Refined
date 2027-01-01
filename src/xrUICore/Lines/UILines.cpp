@@ -10,6 +10,18 @@
 #include "UILines.h"
 #include "Windows/UIWindow.h"
 #include "XML/UIXmlInitBase.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct TextLines
+{
+    shared_str cut;
+
+    void Read(const Tuning::Section& in) { in(cut, "cut"); }
+};
+const Tuning::Table<TextLines> g_text_lines{"engine_text_lines"};
+} // namespace
 
 constexpr auto COLOR_TAG_BEGIN = "%c[";
 constexpr auto COLOR_TAG_END = ']';
@@ -60,7 +72,7 @@ void CUILines::SetUseNewLineMode(bool mode) { SetFlag(flRecognizeNewLine, mode);
 void CUILines::SetText(const char* text)
 {
     if (!m_pFont)
-        m_pFont = UI().Font().pFontLetterica16Russian;
+        m_pFont = UI().Font().Usual();
 
     if (text && text[0] != 0)
     {
@@ -316,8 +328,8 @@ const CTextRun& CUILines::SimpleRun()
         m_pFont->Layout(m_run, text);
         if (ellipsis && m_run.Width() > room + 1.f)
         {
-            xr_string cut{ text.substr(0, m_pFont->CutToWidth(room - m_pFont->SizeOf_(".."), text)) };
-            cut += "..";
+            xr_string cut{ text.substr(0, m_pFont->CutToWidth(room - m_pFont->SizeOf_(g_text_lines->cut.c_str()), text)) };
+            cut += g_text_lines->cut.c_str();
             m_pFont->Layout(m_run, cut);
         }
     }

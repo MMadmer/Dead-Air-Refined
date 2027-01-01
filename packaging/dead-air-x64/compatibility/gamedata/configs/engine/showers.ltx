@@ -1,0 +1,9 @@
+; Where the rain of a country falls: heavy rain everywhere, light rain in showers with dry ground between them
+; (docs/dead-air/WEATHER.md, "What falls").
+
+[engine_showers]
+country_comes = 8             ; seconds the rain of the country takes from none to the heaviest
+eye_comes = 4                 ; seconds the rain at the eye does
+clouds_from = 0.2             ; how opaque the clouds are at least for them to say where it falls
+dry = 0.55                    ; of the country has no rain in the lightest
+dry_by_rain = 0.8             ; of it less in the heaviest; under zero nothing stays dry

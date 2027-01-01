@@ -58,6 +58,7 @@ target_sources_grouped(
     FILES
     "Effect/Effect.h"
     "Effect/Settings.cpp"
+    "Effect/Silent.h"
 )
 
 target_sources_grouped(
@@ -84,6 +85,7 @@ target_sources_grouped(
     "Play/Herd.cpp"
     "Play/Inspect.cpp"
     "Play/Inspect.h"
+    "Play/Pace.h"
     "Play/Placement.cpp"
     "Play/Placement.h"
     "Play/Player.cpp"

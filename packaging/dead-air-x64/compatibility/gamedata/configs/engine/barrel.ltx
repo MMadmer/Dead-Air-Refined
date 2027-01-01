@@ -1,0 +1,34 @@
+; The barrel of a weapon in the hands of a person: how the body brings it to where he aims, and how far aside of it a round still
+; goes to the point. Angles are in degrees, lengths in metres, times in seconds.
+
+[engine_barrel]
+still_reach = 3     ; the hands carry a round so far aside of the barrel, standing
+moving_reach = 5    ; the same on the move or from the hip
+last_reach = 10     ; the same after a long aim in vain
+; The view of a body adds to it, and the way the shooter goes.
+half_width = 0.3    ; metres, half of the body aimed at
+most_width = 25     ; degrees it adds from near at most
+forgiven_still = 1  ; added for one who stands
+forgiven_moving = 3 ; added for one on the move
+least_way = 0.6     ; metres a round flies at least to what stands closer than the weapon is long
+; The body turns until the barrel points there.
+most_laid = 25      ; the spine and the shoulders add to the turns of the look, each way
+most_error = 45     ; farther aside the weapon is not held to aim at all
+laying_rate = 8     ; of the error that is left, in a second
+most_share = 0.25   ; of it in one frame at most
+relax_rate = 5      ; the same when he aims no more
+; What the bones can do.
+most_chest = 70     ; a chest from the pelvis
+most_neck = 80      ; a neck from the chest
+most_pitch = 75     ; each of them up and down
+most_aside = 85     ; a weapon is fired no farther aside of the pelvis: the feet come round first
+; An aim in vain.
+lost_after = 1      ; seconds until the body comes round, and the hands begin to reach farther
+reach_grows = 2     ; seconds from then on to the last reach, above 0
+over_after = 3.5    ; seconds until he fires as the weapon lies
+; A blow.
+most_thrown = 25    ; degrees the barrel is thrown aside at most by one that leaves the trigger held
+shake_lasts = 1.2   ; seconds after the hardest one until he has the weapon again, above 0
+; A throw: the thing leaves the hand when that has passed its fastest.
+throw_speed = 3     ; m/s the hand has been at least
+throw_past = 0.8    ; of its fastest it has slowed down to

@@ -8,6 +8,7 @@
 
 #include "object/GameObject.h"
 #include "xrPhysics/matrix_utils.h"
+#include "xrCore/Tuning.h"
 
 moving_bones_snd_player::moving_bones_snd_player(IKinematics* K, CInifile* ini, LPCSTR section, const Fmatrix& object)
     : bone_id(BI_NONE), min_factor(-FLT_MAX), max_factor(-FLT_MAX), base_velocity(-FLT_MAX), smothed_velocity(-FLT_MAX),
@@ -24,8 +25,22 @@ Fmatrix& moving_bones_snd_player::bone_matrix()
     VERIFY(bone_id != BI_NONE);
     return (kinematics->LL_GetTransform(bone_id));
 }
-static const float sm_factor = 0.99f;
-static const float play_threthhold = 0.2f;
+
+namespace
+{
+struct TurningBones
+{
+    float smoothing, heard_from;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(smoothing, "smoothing", 0.f, 1.f);
+        in(heard_from, "heard_from");
+    }
+};
+const Tuning::Table<TurningBones> g_turning_bones{"engine_turning_bones"};
+} // namespace
+
 void moving_bones_snd_player::update(float time_delta, CGameObject& object)
 {
     VERIFY(sound._handle());
@@ -40,6 +55,8 @@ void moving_bones_snd_player::update(float time_delta, CGameObject& object)
     Fvector lv, aw;
     matrix_diff(lv, aw, previous_position, new_position, time_delta);
 
+    const float sm_factor = g_turning_bones->smoothing;
+    const float play_threthhold = g_turning_bones->heard_from;
     float aw_speed = aw.magnitude();
     smothed_velocity = smothed_velocity * sm_factor + aw_speed * (1.f - sm_factor);
 

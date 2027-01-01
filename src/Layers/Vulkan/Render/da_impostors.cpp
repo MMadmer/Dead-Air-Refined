@@ -16,15 +16,29 @@ namespace xray::render
 {
 namespace
 {
-// A model whose coarsest levels together have fewer triangles is cheaper as it is.
-constexpr u32 kImpostorTriangles = 512;
+// configs\engine\impostors.ltx
+struct ImpostorRules
+{
+    u32 fewest_triangles;
+    float asked_at, stands_to;
+    u32 other_view_frames, given_away_frames, closed_frames;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(fewest_triangles, "fewest_triangles");
+        in(asked_at, "asked_at", 1.f);
+        in(stands_to, "stands_to", 1.f);
+        in(other_view_frames, "other_view_frames");
+        in(given_away_frames, "given_away_frames", 1);
+        in(closed_frames, "closed_frames");
+    }
+};
+const Tuning::Table<ImpostorRules> g_rules{"engine_impostors"};
+
 // The sheet's texels along one of the atlas's; the sheet's side.
 constexpr u32 kSheetFiner = 2, kSheetSide = DA_IMPOSTOR_GRID * DA_IMPOSTOR_VIEW * kSheetFiner;
 // How far before the eye the model stands on the sheet, in halves of a picture: the reliefs of its materials lie flat.
 constexpr float kSheetAway = 500.f;
-// Frames: a view other than the main one draws no card unused for longer than the first; pictures unused for the second
-// give their place away, and the atlas goes when all of them are for the third.
-constexpr u32 kImpostorRests = 30, kImpostorYields = 90, kImpostorsIdle = 4096;
 
 struct ImpostorCorner
 {
@@ -145,7 +159,7 @@ Impostor::State impostor_weigh(const CKinematics& model, Impostor& of)
         settled &= static_cast<const CSkeletonX_ST*>(child)->coarsest(far_away);
         triangles += far_away.primitive_count;
     }
-    if (triangles < kImpostorTriangles)
+    if (triangles < g_rules->fewest_triangles)
         return Impostor::Refused;
     if (!settled)
         return Impostor::Unknown;
@@ -304,7 +318,7 @@ int impostor_find_place(bool shell)
             return place;
         const auto oldest = std::min_element(g.ready.begin(), g.ready.end(),
             [](const Impostor* a, const Impostor* b) { return a->used.load() < b->used.load(); });
-        if (oldest == g.ready.end() || Device.dwFrame - (*oldest)->used.load() < kImpostorYields)
+        if (oldest == g.ready.end() || Device.dwFrame - (*oldest)->used.load() < g_rules->given_away_frames)
             return -1;
         da_impostors_forget(**oldest);
         ++g.gone;
@@ -387,7 +401,7 @@ ImpostorCard* da_impostor_card(CKinematics& model, const Fmatrix& place, const F
 
     if (!main_view)
     {
-        if (state != Impostor::Ready || !card || frame - of.used.load() > kImpostorRests)
+        if (state != Impostor::Ready || !card || frame - of.used.load() > g_rules->other_view_frames)
             return nullptr;
         if (frame - card->judged.load() <= 2 ? !card->stands.load() : impostor_size(of.shape, place, centre) > 1.f)
             return nullptr;
@@ -395,9 +409,9 @@ ImpostorCard* da_impostor_card(CKinematics& model, const Fmatrix& place, const F
         return card;
     }
 
-    // The pictures are asked for at twice the size at which the card takes over.
+    // The pictures are asked for before the card takes over.
     const float size = impostor_size(of.shape, place, centre);
-    if (size > 2.f)
+    if (size > g_rules->asked_at)
         return nullptr;
     if ((state == Impostor::Known || (state == Impostor::Ready && of.stale)) && impostor_textures_there(model, centre))
     {
@@ -414,8 +428,8 @@ ImpostorCard* da_impostor_card(CKinematics& model, const Fmatrix& place, const F
         card = xr_new<ImpostorCard>(model, *skeleton_part(model.children.front()), of);
         model.impostor_card.store(card, std::memory_order_release);
     }
-    // (One that stands is let grow by a tenth.)
-    card->stands = state == Impostor::Ready && size <= (card->stands.load() ? 1.1f : 1.f);
+    // (One that stands is let grow a little.)
+    card->stands = state == Impostor::Ready && size <= (card->stands.load() ? g_rules->stands_to : 1.f);
     card->judged = frame;
     of.used = frame;
     return card;
@@ -429,7 +443,7 @@ void da_impostors_frame(CBackend& cmd)
         // Nobody has been far enough away from anything for a while: its memory is worth more.
         if (g.base && !(Device.dwFrame % 256) &&
             std::all_of(g.ready.begin(), g.ready.end(),
-                [](const Impostor* of) { return Device.dwFrame - of->used.load() > kImpostorsIdle; }))
+                [](const Impostor* of) { return Device.dwFrame - of->used.load() > g_rules->closed_frames; }))
             impostors_close();
         return;
     }

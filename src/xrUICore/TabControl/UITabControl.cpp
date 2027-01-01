@@ -3,6 +3,24 @@
 #include "UITabButton.h"
 #include "Static/UIPadGlyph.h"
 #include "Cursor/UICursor.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct TabSigns
+{
+    float sign, aside, above, in_column;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(sign, "sign");
+        in(aside, "aside");
+        in(above, "above");
+        in(in_column, "in_column");
+    }
+};
+const Tuning::Table<TabSigns> g_tab_signs{"engine_button_sign_tabs"};
+} // namespace
 
 bool operator==(const CUITabButton* btn, const shared_str& id)
 {
@@ -262,8 +280,8 @@ void CUITabControl::Draw()
     if (!m_padSigns)
         return;
 
-    constexpr float size = 22.f;
-    const float aside = size * 0.7f * UI().get_current_kx();
+    const float size = g_tab_signs->sign;
+    const float aside = size * g_tab_signs->aside * UI().get_current_kx();
     Frect first, last;
     m_TabsArr.front()->GetAbsoluteRect(first);
     m_TabsArr.back()->GetAbsoluteRect(last);
@@ -271,9 +289,9 @@ void CUITabControl::Draw()
     // Of tabs that stand in a column: over the first and under the last.
     if (fsimilar(first.lt.x, last.lt.x))
     {
-        const float x = first.lt.x + aside * 2.f;
-        UIPadGlyph::Draw(before, { x, first.lt.y - size * 0.9f }, size);
-        UIPadGlyph::Draw(after, { x, last.rb.y + size * 0.9f }, size);
+        const float x = first.lt.x + size * g_tab_signs->in_column * UI().get_current_kx();
+        UIPadGlyph::Draw(before, { x, first.lt.y - size * g_tab_signs->above }, size);
+        UIPadGlyph::Draw(after, { x, last.rb.y + size * g_tab_signs->above }, size);
         return;
     }
     UIPadGlyph::Draw(before, { first.lt.x - aside, (first.lt.y + first.rb.y) * 0.5f }, size);

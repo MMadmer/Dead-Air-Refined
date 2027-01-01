@@ -9,8 +9,6 @@
 
 namespace
 {
-constexpr float least_half_size = 0.005f; // of a box: the thinnest a model may have
-
 Fmatrix frame_of(const Fobb& box)
 {
     Fmatrix frame;
@@ -102,7 +100,8 @@ std::optional<Solver::Part> shape_part(const SBoneShape& shape, const Fmatrix& o
     case SBoneShape::stBox:
     {
         Fobb box = shape.box;
-        box.m_halfsize.max({least_half_size, least_half_size, least_half_size});
+        const float thinnest = g_free_bodies->thinnest;
+        box.m_halfsize.max({thinnest, thinnest, thinnest});
         part.form = box;
         break;
     }

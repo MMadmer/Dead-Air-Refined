@@ -28,7 +28,6 @@ item	allow_repair	bool	0		*	0	0		xrGame/interface/sources/WorkshopSource.cpp
 item	allow_ricochet	bool	0		ammo	0	0		xrGame/base/ammo_def.cpp
 item	always_load	bool	0	false	device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
 item	ammo_class	list	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		*	0	0		xrGame/alife/alife_object.cpp
-item	ammo_elapsed	int	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
 item	ammo_mag_size	int	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		*	0	0		xrGame/item/inventory_item_upgrade.cpp
 item	animation_slot	int	AF_BAST,AF_BDROP,AF_BGRAV,AF_CTA,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,ARTEFACT,DET_ADVA,DET_ELIT,DET_SCIE,DET_SIMP,D_ADVANC,D_ELITE,D_FLARE,D_SCIENT,D_SIMDET,G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT,SCRPTART,WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/HudItem.cpp
 item	antirad	float	0	0	*	0	0		xrGame/alife/container_rules.cpp
@@ -52,24 +51,24 @@ item	bone_head	float	0		*	0	0		archive/scripts/rx_utils.script
 item	bone_spin	float	0		*	0	0		archive/scripts/rx_utils.script
 item	bone_torso	float	0		*	0	0		archive/scripts/rx_utils.script
 item	bones_koeff_protection	section	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
-item	boost_bleeding_restore	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
-item	boost_burn_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
-item	boost_chemburn_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
-item	boost_chemburn_protection	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
-item	boost_explosion_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
-item	boost_fire_wound_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
-item	boost_health_restore	float	0	0	eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
-item	boost_max_weight	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
-item	boost_power_restore	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
-item	boost_radiation_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
-item	boost_radiation_protection	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
-item	boost_radiation_restore	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
-item	boost_shock_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
-item	boost_strike_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
-item	boost_telepat_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
-item	boost_telepat_protection	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_bleeding_restore	float	0		eatable,medicine	0	0		xrGame/base/boosters.h
+item	boost_burn_immunity	float	0		eatable,medicine	0	0		xrGame/base/boosters.h
+item	boost_chemburn_immunity	float	0		eatable,medicine	0	0		xrGame/base/boosters.h
+item	boost_chemburn_protection	float	0		eatable,medicine	0	0		xrGame/base/boosters.h
+item	boost_explosion_immunity	float	0		eatable,medicine	0	0		xrGame/base/boosters.h
+item	boost_fire_wound_immunity	float	0		eatable,medicine	0	0		xrGame/base/boosters.h
+item	boost_health_restore	float	0	0	eatable,medicine	0	0		xrGame/base/boosters.h
+item	boost_max_weight	float	0		eatable,medicine	0	0		xrGame/base/boosters.h
+item	boost_power_restore	float	0		eatable,medicine	0	0		xrGame/base/boosters.h
+item	boost_radiation_immunity	float	0		eatable,medicine	0	0		xrGame/base/boosters.h
+item	boost_radiation_protection	float	0		eatable,medicine	0	0		xrGame/base/boosters.h
+item	boost_radiation_restore	float	0		eatable,medicine	0	0		xrGame/base/boosters.h
+item	boost_shock_immunity	float	0		eatable,medicine	0	0		xrGame/base/boosters.h
+item	boost_strike_immunity	float	0		eatable,medicine	0	0		xrGame/base/boosters.h
+item	boost_telepat_immunity	float	0		eatable,medicine	0	0		xrGame/base/boosters.h
+item	boost_telepat_protection	float	0		eatable,medicine	0	0		xrGame/base/boosters.h
 item	boost_time	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
-item	boost_wound_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_wound_immunity	float	0		eatable,medicine	0	0		xrGame/base/boosters.h
 item	box_cost	int	0	0	ammo	0	0		xrGame/base/ammo_def.cpp
 item	box_current	int	0		ammo	0	0		xrGame/alife/xrServer_Objects_ALife_Items.cpp
 item	box_size	int	1		ammo	0	0		xrGame/base/ammo_def.cpp

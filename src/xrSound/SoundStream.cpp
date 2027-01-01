@@ -6,14 +6,27 @@
 #include "SoundDevice.h"
 #include "SoundStream.h"
 
+#include "xrCore/Tuning.h"
+
 #include <functional>
 
 namespace
 {
-constexpr float SEAM = .004f;    // of the full scale: a smaller step is not heard,
-constexpr float STEEPER = 2.f;   // nor one that is no more than so many times those of the wave around it
-constexpr u32 AROUND = 256;      // frames
-constexpr float LET_GO = .01f;   // seconds the wave takes to come from the end of one part to the beginning of another
+// configs\engine\sound_recordings.ltx
+struct SoundJointsData
+{
+    float step, steeper, let_go;
+    u32 around; // frames
+
+    void Read(const Tuning::Section& in)
+    {
+        in(step, "step");
+        in(steeper, "steeper");
+        in(around, "around", 1, 65536);
+        in(let_go, "let_go", 0.f, 1.f);
+    }
+};
+const Tuning::Table<SoundJointsData> g_sound_joints{"engine_sound_joints"};
 } // namespace
 
 void SoundStream::open(ALuint source, const SoundChain& chain, double from, bool looped)
@@ -204,23 +217,24 @@ void SoundStream::join(u32 at, u32 frames)
         SoundEdge::take_from_start(block.subspan(size_t(at) * m_channels), m_channels, first.data());
         return;
     }
+    const SoundJointsData& joints = *g_sound_joints;
     remember(at);
     m_step_at = 0;
     for (u32 channel = 0; channel < m_channels; ++channel)
     {
         const auto sample = [&](u32 frame) { return block[size_t(frame) * m_channels + channel]; };
         float steepest = m_steepest[channel];
-        for (u32 frame = at + 1; frame < std::min(at + AROUND, at + frames); ++frame)
+        for (u32 frame = at + 1; frame < std::min(at + joints.around, at + frames); ++frame)
             steepest = std::max(steepest, std::abs(sample(frame) - sample(frame - 1)));
         const float step = sample(at) - m_last[channel];
-        m_step[channel] = std::abs(step) > std::max(SEAM, steepest * STEEPER) ? step : 0.f;
+        m_step[channel] = std::abs(step) > std::max(joints.step, steepest * joints.steeper) ? step : 0.f;
     }
 }
 
 // The step at the last joint is taken from what comes after it, less and less.
 void SoundStream::let_go(u32 at, u32 frames)
 {
-    const u32 whole = u32(LET_GO * m_rate);
+    const u32 whole = u32(g_sound_joints->let_go * m_rate);
     const u32 count = m_step != Frame() ? std::min(frames, whole - m_step_at) : 0;
     for (u32 i = 0; i < count; ++i, ++m_step_at)
         for (u32 channel = 0; channel < m_channels; ++channel)
@@ -235,11 +249,12 @@ void SoundStream::remember(u32 frames)
 {
     if (!frames)
         return;
+    const u32 around = g_sound_joints->around;
     for (u32 channel = 0; channel < m_channels; ++channel)
     {
         const auto sample = [&](u32 frame) { return m_block[size_t(frame) * m_channels + channel]; };
         m_steepest[channel] = 0.f;
-        for (u32 frame = frames > AROUND ? frames - AROUND : 1; frame < frames; ++frame)
+        for (u32 frame = frames > around ? frames - around : 1; frame < frames; ++frame)
             m_steepest[channel] = std::max(m_steepest[channel], std::abs(sample(frame) - sample(frame - 1)));
         m_last[channel] = sample(frames - 1);
     }

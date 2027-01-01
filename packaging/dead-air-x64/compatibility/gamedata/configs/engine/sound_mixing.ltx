@@ -1,0 +1,31 @@
+; The mix of all that is heard and what a row of its tables has where it says nothing. The buses, the states and the ranges
+; themselves stand in dead_air_x64_sound_mix.ltx, the rules in dead_air_x64_sound_rules.ltx. docs/dead-air/SOUND.md.
+
+[engine_sound_mixing]
+volume_settles = 0.1          ; seconds to 63 % of a change of a volume the player sets
+let_go = 0.5                  ; seconds to 63 % of the way back from under the ceiling
+faintest = 0.001              ; of the volume: what a state that takes a bus away altogether goes through on its way there
+
+; A row of dead_air_x64_sound_mix.ltx that leaves the word out.
+[engine_sound_mix_rows]
+duck_from = -40               ; LUFS at which the others begin to step back
+duck_full = -20               ; LUFS at which they have gone all the way
+duck_attack = 0.05            ; seconds to 63 % of the way down
+duck_release = 0.5            ; seconds to 63 % of the way back
+state_enter = 0.3             ; seconds from nothing to the whole of a state
+state_leave = 0.6             ; seconds back
+place_size = 0.3              ; metres, the radius of what is heard from a place on the body
+ceiling = -1                  ; decibels of the full scale: the highest the wave of the whole mix may go
+
+; A rule of dead_air_x64_sound_rules.ltx that leaves the word out.
+[engine_sound_rule_row]
+size_share = 0.05             ; of the distance a sound is as loud as recorded up to: the radius of what it comes from
+size_most = 0.5               ; metres of that radius at the most
+falloff = 0.75                ; how fast it gets quieter with the distance: 1 is a point in the open
+
+; How the reverb of the mixer is told of the rooms.
+[engine_sound_reverb]
+reshaped = 0.5                ; seconds between two changes of its shape: it must be through with one before the next
+shape_step = 0.06             ; of a shape: what changes by less stays as it is
+level_step = 0.005            ; of a volume or a delay, the same
+side_step = 0.01              ; of where it comes from, the same

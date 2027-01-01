@@ -9,6 +9,7 @@
 #pragma once
 
 #include "Include/xrRender/KinematicsAnimated.h"
+#include "creature/stalker_animation_names.h"
 
 using ANIM_VECTOR = xr_vector<MotionID>;
 
@@ -20,7 +21,8 @@ public:
     void Load(IKinematicsAnimated* tpKinematics, LPCSTR caBaseName);
 };
 
-template <LPCSTR caBaseNames[]>
+// A member of StalkerMotionNames names the motions of a collection.
+template <auto names>
 class CAniFVector
 {
 public:
@@ -28,21 +30,19 @@ public:
 
     IC void Load(IKinematicsAnimated* tpKinematics, LPCSTR caBaseName)
     {
+        const auto& parts = (*g_stalker_motions).*names;
         A.clear();
         string256 S;
-        int j = 0;
-        while (caBaseNames[j])
-            j++;
-        A.resize(j);
-        for (int i = 0; i < j; ++i)
+        A.resize(parts.size());
+        for (size_t i = 0; i < parts.size(); ++i)
         {
-            strconcat(sizeof(S), S, caBaseName, caBaseNames[i]);
+            strconcat(sizeof(S), S, caBaseName, parts[i].c_str());
             A[i] = tpKinematics->ID_Cycle_Safe(S);
         }
     }
 };
 
-template <class TYPE_NAME, LPCSTR caBaseNames[]>
+template <class TYPE_NAME, auto names>
 class CAniCollection
 {
 public:
@@ -50,13 +50,11 @@ public:
 
     IC void Load(IKinematicsAnimated* tpKinematics, LPCSTR caBaseName)
     {
+        const auto& parts = (*g_stalker_motions).*names;
         A.clear();
         string256 S;
-        int j = 0;
-        while (caBaseNames[j])
-            j++;
-        A.resize(j);
-        for (int i = 0; i < j; ++i)
-            A[i].Load(tpKinematics, strconcat(sizeof(S), S, caBaseName, caBaseNames[i]));
+        A.resize(parts.size());
+        for (size_t i = 0; i < parts.size(); ++i)
+            A[i].Load(tpKinematics, strconcat(sizeof(S), S, caBaseName, parts[i].c_str()));
     }
 };

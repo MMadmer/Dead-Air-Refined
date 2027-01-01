@@ -1,0 +1,12 @@
+; How people and monsters go through doors: when they ask for one, and how near to a leaf a body passes.
+
+[engine_doors]
+least_reach = 1.1             ; metres from a door it is asked from at least, however small its leaf
+least_open_time = 1.4         ; seconds before it is reached a door is asked for at least, however quick it is
+longest_open_time = 4         ; and at most: who comes to a slower gate waits for it
+common_reach = 2              ; metres almost every door keeps within; a wider one is looked for on its own
+common_open_time = 2          ; seconds almost every door opens in; a slower one is looked for on its own
+; Through a narrow doorway a person goes past the open leaf as close as it takes, and lets go of the door when all of him
+; is clear of it.
+coming_body = 0.1             ; metres, the half width of a body a leaf is in the way of
+leaving_body = 0.3            ; metres, of one the door is still kept for

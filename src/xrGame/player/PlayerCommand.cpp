@@ -4,6 +4,8 @@
 
 #include "player/PlayerCommand.h"
 
+#include "player/PlayerData.h"
+
 #include "base/actor_defs.h"
 #include "Common/world/ControlIntent.h"
 #include "xrEngine/Accessibility.h"
@@ -51,9 +53,6 @@ constexpr SeatKey seat_keys[]{
 };
 
 constexpr EGameActions seat_views[]{kCAM_1, kCAM_2, kCAM_3};
-
-// A stick that steers is a pedal only once it is clearly pushed forward or pulled back.
-constexpr float stick_pedal = 0.35f;
 } // namespace
 
 void PlayerCommand::Press(EGameActions action, float depth)
@@ -129,7 +128,7 @@ u32 PlayerCommand::BodyWish(u32 state, bool crouch_is_held) const
 
         // Half way out the walk becomes a run. In a crouch the same key means a lower crouch, which the stick has no
         // say in.
-        if (m_stick.magnitude < 0.5f && !((state | wish) & (mcCrouch | mcSprint)))
+        if (m_stick.magnitude < g_player_stick->runs_from && !((state | wish) & (mcCrouch | mcSprint)))
             wish |= mcAccel;
     }
     return wish;
@@ -141,8 +140,8 @@ ControlIntent PlayerCommand::Intent() const
     intent.move.set(clampr(Depth(kR_STRAFE) - Depth(kL_STRAFE) + m_stick.x, -1.f, 1.f),
         clampr(Depth(kFWD) - Depth(kBACK) - m_stick.y, -1.f, 1.f));
     intent.steer = intent.move.x;
-    intent.throttle = std::max(Depth(kFWD), -m_stick.y > stick_pedal ? -m_stick.y : 0.f);
-    intent.brake = std::max(Depth(kBACK), m_stick.y > stick_pedal ? m_stick.y : 0.f);
+    intent.throttle = std::max(Depth(kFWD), -m_stick.y > g_player_stick->pedal_from ? -m_stick.y : 0.f);
+    intent.brake = std::max(Depth(kBACK), m_stick.y > g_player_stick->pedal_from ? m_stick.y : 0.f);
 
     intent.look = m_look;
     intent.turn.set(Depth(kRIGHT) - Depth(kLEFT), Depth(kDOWN) - Depth(kUP));

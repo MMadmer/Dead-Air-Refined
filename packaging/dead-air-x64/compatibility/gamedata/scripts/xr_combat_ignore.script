@@ -82,6 +82,12 @@ end
 --------------------------------
 -- Callback Register
 --------------------------------
+-- Night by the light: the hour of the sky, not the clock's.
+local function is_dark()
+	local hour = math.floor(level.sky_hours())
+	return hour < 4 or hour > 19
+end
+
 function on_game_start()
 	RegisterScriptCallback("npc_on_hit_callback",npc_on_hit_callback)
 	RegisterScriptCallback("npc_on_death_callback",npc_on_death_callback)
@@ -261,7 +267,7 @@ function is_enemy(obj,enemy,no_memory)
 			if (dist > 22500) then -- limit combat ignore to 150m unless of course actor attacks
 				return false
 			elseif (dist > 10000) then
-				if (level.get_time_hours() < 4 or level.get_time_hours() > 19 or level.rain_at(pos1) >= 0.4) then
+				if (is_dark() or level.rain_at(pos1) >= 0.4) then
 					-- limit combat range to 100m during night hours or heavy rain for stalker v actor
 					return false
 				end
@@ -281,7 +287,7 @@ function is_enemy(obj,enemy,no_memory)
 		if (dist > 10000) then -- 100m max combat range for stalker v stalker
 			return false
 		end
-		if (dist > 5625) and (level.rain_at(pos1) > 0 or level.get_time_hours() < 4 or level.get_time_hours() > 19) then
+		if (dist > 5625) and (level.rain_at(pos1) > 0 or is_dark()) then
 			-- limit combat range to 75m during night hours for stalker v stalker or rain
 			return false
 		end

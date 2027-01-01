@@ -27,6 +27,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 #include "xrCore/Memory/Scratch.h"
+#include "xrCore/Tuning.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "blenders/uber_deffer.h"
 
@@ -165,6 +166,136 @@ EDetailClass class_by_name(pcstr name)
     return dcUnknown;
 }
 
+// configs\engine\grass.ltx: what a section of the season's data does not say.
+struct GrassPlant
+{
+    DaGrassProfile plant;
+
+    void Read(const Tuning::Section& in)
+    {
+        const auto pair = [&in](float (&out)[2], pcstr key) {
+            std::array<float, 2> v{};
+            in(v, key);
+            out[0] = v[0];
+            out[1] = v[1];
+        };
+        pair(plant.leaf_h, "leaf_h");
+        pair(plant.leaf_w, "leaf_w");
+        pair(plant.leaf_tilt, "leaf_tilt");
+        pair(plant.leaf_bend, "leaf_bend");
+        in(plant.leaf_stiff, "leaf_stiff");
+        pair(plant.culm_h, "culm_h");
+        pair(plant.culm_w, "culm_w");
+        pair(plant.culm_tilt, "culm_tilt");
+        pair(plant.culm_bend, "culm_bend");
+        in(plant.culm_stiff, "culm_stiff");
+        pair(plant.cauline_h, "cauline_h");
+        pair(plant.cauline_w, "cauline_w");
+        pair(plant.cauline_tilt, "cauline_tilt");
+        pair(plant.cauline_span, "cauline_span");
+        in(plant.cauline_bend, "cauline_bend");
+        in(plant.cauline_droop, "cauline_droop");
+        pair(plant.basal_h, "basal_h");
+        pair(plant.basal_w, "basal_w");
+        pair(plant.basal_tilt, "basal_tilt");
+        pair(plant.basal_bend, "basal_bend");
+        pair(plant.basal_droop, "basal_droop");
+        in(plant.clump_cell, "clump_cell");
+        in(plant.clump_pull, "clump_pull");
+        in(plant.density_leaf, "density_leaf");
+        in(plant.density_culm, "density_culm");
+        in(plant.density_cal, "density_cal");
+        in(plant.head_type, "head_type", 1.f, float(da_head_types - 1));
+        pair(plant.head_len, "head_len");
+        pair(plant.head_w, "head_w");
+        in(plant.fold_h, "fold_h");
+        in(plant.water_depth, "water_depth");
+        pair(plant.leaf_splay, "leaf_splay");
+        pair(plant.leaf_fold, "leaf_fold");
+        in(plant.leaf_twist, "leaf_twist");
+        in(plant.leaf_curl, "leaf_curl");
+        in(plant.leaf_sweep, "leaf_sweep");
+        in(plant.leaf_arch, "leaf_arch");
+        pair(plant.culm_lean, "culm_lean");
+        in(plant.culm_snap, "culm_snap");
+        in(plant.culm_wave, "culm_wave");
+        in(plant.height_var, "height_var", 0.f, 0.45f);
+        in(plant.runts, "runts", 0.f, 0.5f);
+        in(plant.laid, "laid_depth");
+        in(plant.stand_set, "stand_set");
+        std::array<float, 3> seed{};
+        in(seed, "seed_color", 0.f, 1.f);
+        for (Fvector3& c : plant.seed_ramp)
+            c.set(srgb_to_linear(seed[0]), srgb_to_linear(seed[1]), srgb_to_linear(seed[2]));
+    }
+};
+const Tuning::Table<GrassPlant> g_grass_plant{"engine_grass_plant"};
+
+struct GrassCommunity
+{
+    DaGrassCommunity community;
+    float most_forbs;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(community.forb_patch, "forb_patch");
+        in(community.patch, "patch");
+        in(community.scattered, "scattered");
+        in(community.presence, "presence");
+        std::array<float, 2> litter{};
+        in(litter, "litter_h");
+        community.litter_h[0] = litter[0];
+        community.litter_h[1] = litter[1];
+        in(community.litter_w, "litter_w");
+        in(most_forbs, "most_forbs", 0.f, 1.f);
+    }
+};
+const Tuning::Table<GrassCommunity> g_grass_community{"engine_grass_community"};
+
+struct GrassStock
+{
+    float hide_abs, hide_margin;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(hide_abs, "hide_abs");
+        in(hide_margin, "hide_margin");
+    }
+};
+const Tuning::Table<GrassStock> g_grass_stock{"engine_grass_stock"};
+
+// The reference days by the folders of the terrain's textures ("ref_<folder>"), the first the base set's.
+constexpr pcstr kTintRefs[5] = {"ref_autumn", "ref_spring_early", "ref_spring_mid", "ref_spring_late", "ref_summer"};
+struct GrassGround
+{
+    DaGroundTintData tint;
+    float litter_fades, mixed_again, dead_yellowing, dead_straw;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(tint.near_k, "near");
+        in(tint.far_k, "far");
+        in(tint.start, "start");
+        in(tint.end, "end");
+        in(tint.end_margin, "end_margin");
+        for (u32 i = 0; i < 5; ++i)
+            in(tint.ref[i], kTintRefs[i]);
+        in(litter_fades, "litter_fades");
+        in(mixed_again, "mixed_again");
+        in(dead_yellowing, "dead_yellowing");
+        in(dead_straw, "dead_straw");
+    }
+};
+const Tuning::Table<GrassGround> g_grass_ground{"engine_grass_ground"};
+
+// The keys of [grass_keys_N] (the research names are accepted beside the short ones).
+constexpr pcstr kKeyNames[gkCount][2] = {{"new_growth_h", "new_growth_height"}, {"green", "green_fraction"},
+    {"cohort_green", "cohort_green"}, {"thatch", "thatch_fraction"}, {"thatch_lodge", "thatch_lodging"},
+    {"straw_lodge", "straw_lodging"}, {"heads", "seed_heads"}, {"seed_stage", "seed_stage"},
+    {"tip_dry", "tip_dryness"}, {"wet", "wetness"}, {"frost", "frost"}, {"density", "density"}, {"flood", "flood"},
+    {"flood_ice", "flood_ice"}, {"wear", "wear"}, {"laid", "laid"}};
+constexpr pcstr kColourNames[gcCount] = {"live", "yellowing", "straw", "thatch", "seed"};
+
 void parse_profile(const CInifile::Sect& s, DaGrassProfile& p)
 {
     p.used = true;
@@ -265,7 +396,7 @@ s32 species_by_name(pcstr name)
 // size (m). Unknown names are skipped.
 void parse_community(const CInifile::Sect& s, DaGrassCommunity& c)
 {
-    c = DaGrassCommunity{};
+    c = g_grass_community->community;
     string256 item;
     if (pcstr list = find_value(s, "species"))
         for (u32 i = 0, n = _GetItemCount(list); i < n && c.count < da_community_species; ++i)
@@ -315,7 +446,8 @@ void parse_community(const CInifile::Sect& s, DaGrassCommunity& c)
         total += c.share[i];
     for (u32 i = 0; i < c.count; ++i)
         c.share[i] /= total;
-    // The forbs' patches share the area, their scattered plants at most a third of the lanes: the stand stays a sward.
+    // The forbs' patches share the area, their scattered plants a part of the lanes: the stand stays a sward.
+    const float most = g_grass_community->most_forbs;
     float area = 0.f, scattered = 0.f;
     for (u32 f = 0; f < c.forbs; ++f)
     {
@@ -325,7 +457,7 @@ void parse_community(const CInifile::Sect& s, DaGrassCommunity& c)
     for (u32 f = 0; f < c.forbs; ++f)
     {
         c.forb_area[f] *= area > 1.f ? 1.f / area : 1.f;
-        c.forb_scattered[f] *= scattered > 0.33f ? 0.33f / scattered : 1.f;
+        c.forb_scattered[f] *= scattered > most ? most / scattered : 1.f;
     }
     c.used = c.count > 0;
     read_float(s, "patch", c.patch);
@@ -351,9 +483,14 @@ void da_season_data_reload()
     for (s8& community : g_data.class_community)
         community = -1;
     // Defaults where the data says nothing: the stock look of a species is a mid-summer meadow.
-    for (DaGrassProfile& p : g_data.profiles)
-        for (Fvector3& c : p.seed_ramp)
-            c.set(srgb_to_linear(0.63f), srgb_to_linear(0.54f), srgb_to_linear(0.39f));
+    std::fill(std::begin(g_data.profiles), std::end(g_data.profiles), g_grass_plant->plant);
+    std::fill(std::begin(g_data.communities), std::end(g_data.communities), g_grass_community->community);
+    for (DaStockSeason& k : g_data.stock)
+    {
+        k.hide_abs = g_grass_stock->hide_abs;
+        k.hide_margin = g_grass_stock->hide_margin;
+    }
+    g_data.tint = g_grass_ground->tint;
     if (!FS.exist("$game_config$", "dead_air_x64_seasons.ltx"))
     {
         Msg("! [grass] dead_air_x64_seasons.ltx not found: every detail object stays a stock card");
@@ -397,13 +534,7 @@ void da_season_data_reload()
         k.grass_visible = visible > 0.5f;
     }
 
-    // The species and their season keys (the research names are accepted beside the short ones).
-    static constexpr pcstr scalar_names[gkCount][2] = {{"new_growth_h", "new_growth_height"}, {"green", "green_fraction"},
-        {"cohort_green", "cohort_green"}, {"thatch", "thatch_fraction"}, {"thatch_lodge", "thatch_lodging"},
-        {"straw_lodge", "straw_lodging"}, {"heads", "seed_heads"}, {"seed_stage", "seed_stage"},
-        {"tip_dry", "tip_dryness"}, {"wet", "wetness"}, {"frost", "frost"}, {"density", "density"}, {"flood", "flood"},
-        {"flood_ice", "flood_ice"}, {"wear", "wear"}, {"laid", "laid"}};
-    static constexpr pcstr colour_names[gcCount] = {"live", "yellowing", "straw", "thatch", "seed"};
+    // The species and their season keys.
     for (u32 p = 0; p < da_grass_species; ++p)
     {
         string64 name;
@@ -421,8 +552,8 @@ void da_season_data_reload()
         DaGrassKeys& keys = g_data.keys[p];
         for (u32 k = 0; k < gkCount; ++k)
         {
-            pcstr v = find_value(s, scalar_names[k][0]);
-            v = v ? v : find_value(s, scalar_names[k][1]);
+            pcstr v = find_value(s, kKeyNames[k][0]);
+            v = v ? v : find_value(s, kKeyNames[k][1]);
             // "thatch" is a scalar list; a colour list under that name is the thatch colour.
             if (v && !strchr(v, '#'))
                 parse_curve(v, keys.s[k]);
@@ -430,16 +561,16 @@ void da_season_data_reload()
         for (u32 c = 0; c < gcCount; ++c)
         {
             string64 key;
-            xr_sprintf(key, "%s_color", colour_names[c]);
+            xr_sprintf(key, "%s_color", kColourNames[c]);
             pcstr v = find_value(s, key);
             if (!v)
             {
-                xr_sprintf(key, "%s_colour", colour_names[c]);
+                xr_sprintf(key, "%s_colour", kColourNames[c]);
                 v = find_value(s, key);
             }
             if (!v)
             {
-                v = find_value(s, colour_names[c]);
+                v = find_value(s, kColourNames[c]);
                 v = (v && strchr(v, '#')) ? v : nullptr;
             }
             if (v)
@@ -483,9 +614,8 @@ void da_season_data_reload()
         read_float(s, "start", t.start);
         read_float(s, "end", t.end);
         read_float(s, "end_margin", t.end_margin);
-        static constexpr pcstr refs[5] = {"ref_autumn", "ref_spring_early", "ref_spring_mid", "ref_spring_late", "ref_summer"};
         for (u32 i = 0; i < 5; ++i)
-            read_float(s, refs[i], t.ref[i]);
+            read_float(s, kTintRefs[i], t.ref[i]);
     }
 
     u32 species = 0, communities = 0;
@@ -558,18 +688,6 @@ constexpr u32 kTabTotal = kTabIds + 16;
 constexpr u32 kClumpTexels = 3 + 2 * da_community_species;
 constexpr u32 kLmax = 24;
 constexpr float kBand = 0.3f;
-// The whole stand is drawn up to d1 (12 m at Extreme), whatever its blades measure on the screen; past it their share
-// falls as 1 / (1 + x^2), to a half kStandThin x d1 further on, until the pixel rule's is the larger one, from some 30 m
-// (da_grass_gen.cs grass_stand).
-constexpr float kStandThin = 0.75f;
-// The blades reach half again as far as the detail radius: past d2 their cover thins (blade_reach), so the longer
-// reach costs the records the radius alone did. The ground window grows to hold it (update_ground).
-constexpr float kReach = 1.5f;
-// The stand's cover the view keeps at the detail radius on every tier: from d2 it eases down to it and on to some 0.7
-// at the reach, too slowly for the eye to see the field thin. The tiers differ by their reach alone, each drawing the
-// records of its 1.6.1 density (xrRender_sync_preset_derived). A record budget solved per tier (1.6.2's first round)
-// left the Default tier 0.38 of the cover at its radius, a meadow at 60 m already half bare.
-constexpr float kCoverAtRadius = 0.85f;
 // Compute groups of a frame (64 lanes each): 3 M lanes, far beyond what the presets ask.
 constexpr u32 kMaxGroups = 49152;
 // The communities in whole registers.
@@ -586,37 +704,11 @@ constexpr u32 kMaxList = kMaxGroups * 64;
 // Deformer stamps the push field takes per frame, 32 bytes each.
 constexpr u32 kMaxStamps = 4096;
 constexpr u32 kStampBytes = 32;
-// The ground bake's triangle cells (m) and the push window: 512 texels of 12.5 cm around the camera.
+// The ground bake's triangle cells (m).
 constexpr float kCell = 4.f;
-// The tufts' window (da_grass_tufts.cs): 128 m at 6.25 cm around the camera, a tuft's foot a few texels across.
-constexpr u32 kTuftSize = 2048;
-constexpr float kTuftTexel = 0.0625f;
-constexpr u32 kPushSize = 512;
-constexpr float kPushTexel = 0.125f;
-constexpr float kPushTau = 2.5f;
-// The vertex shader's bob (da_grass_shape.h grass_curve_frame): the tip's amplitude per unit of wind and of blade height
-// (a grass's; a forb's is less) and its rate (rad/s).
-constexpr float kBobAmp = 0.05f, kBobRate = 3.2f;
-// Seconds without a stamp after which the push field is at rest (under a thousandth of the strongest push): it is
-// neither resolved nor read until the next stamp.
-constexpr float kPushRest = 17.5f;
-// How fast a stamp pulls the push field toward its own push (s): a boot presses its grass within a tenth of a second.
-constexpr float kPushAttack = 0.06f;
-// The near sun cascade's box (render_phase_sun.cpp, m_sun_cascades[0].size).
-constexpr float kNearReach = 20.f;
 // Far records stand for several blades (da_grass_common.h grass_copies): one lane in kCopies is grown, and the draw
-// puts its blade up with kCopies - 1 copies beside it, each of its own place, turn and height. The view's copies begin
-// with the far triangles at d2 (never nearer than kCopyFromMin: a blade there is a line a pixel wide and a dozen tall)
-// and grow in over kCopyGrow of that distance, one after another, as the lanes they stand for go. The middle sun
-// cascade's casters do the same from where the near cascade's reach ends, over kCopyShGrow of it: a caster there is a
-// stroke some texels long in a map of several centimetres a texel.
+// puts its blade up with kCopies - 1 copies beside it, each of its own place, turn and height (GrassCopies).
 constexpr u32 kCopies = 4;
-constexpr float kCopyFromMin = 40.f, kCopyGrow = 0.15f, kCopyShGrow = 0.5f;
-// The typical leaf of the pixel rule (ring_level) and the typical caster of the middle cascade.
-constexpr float kLeafWidth = 0.006f, kCasterWidth = 0.012f;
-// A copy stands within this share of the way between two records of the typical leaf (the pixel rule's spacing, the
-// middle cascade's keep), so the copies fill the ground between the records instead of standing as knots on them.
-constexpr float kCopySpread = 0.7f;
 // The corner of the square the copies fill against its disc's radius (GRASS_COPY_CORNER), and the tallest copy of a
 // record (grass_copy_place).
 constexpr float kCopyCorner = 1.2534f, kCopyTall = 1.15f;
@@ -670,9 +762,207 @@ struct PresetColumns
 };
 // The record budgets hold a full stand (the palette's weight no longer thins it), its basal pairs and litter and
 // the forbs' leaves: a field of 1.6.0's first species round needed about 1.6 times the old windows at Extreme.
-constexpr PresetColumns kPresets[5] = {{1.5f, 8.f, 25.f, false, 192u << 10, 16u << 10},
-    {1.5f, 9.f, 30.f, false, 256u << 10, 16u << 10}, {1.25f, 10.f, 35.f, true, 400u << 10, 24u << 10},
-    {1.0f, 11.f, 40.f, true, 640u << 10, 32u << 10}, {1.0f, 12.f, 45.f, true, 1152u << 10, 48u << 10}};
+constexpr size_t kTiers = 5;
+struct GrassPresets
+{
+    PresetColumns columns[kTiers];
+
+    void Read(const Tuning::Section& in)
+    {
+        std::array<float, kTiers> kpx{}, d1{}, d2{};
+        std::array<u32, kTiers> shadow{}, blades{}, heads{};
+        in(kpx, "blade_pixels", 0.1f, 64.f);
+        in(d1, "near_to", 1.f, 1000.f);
+        in(d2, "middle_to", 1.f, 1000.f);
+        in(shadow, "middle_shadow", 0, 1);
+        in(blades, "blades", 16, 16384);
+        in(heads, "heads", 1, 16384);
+        for (size_t i = 0; i < kTiers; ++i)
+            columns[i] = {kpx[i], d1[i], d2[i], shadow[i] != 0, blades[i] << 10, heads[i] << 10};
+    }
+};
+const Tuning::Table<GrassPresets> g_grass_presets{"engine_grass_presets"};
+
+// The whole stand is drawn up to d1, whatever its blades measure on the screen; past it their share falls as
+// 1 / (1 + x^2), to a half thins_over x d1 further on, until the pixel rule's is the larger one (da_grass_gen.cs
+// grass_stand). The blades reach farther than the detail radius: past d2 their cover thins (blade_reach) down to
+// cover_at_radius there and on to the reach, too slowly for the eye to see the field thin, so the longer reach costs the
+// records the radius alone did. The tiers differ by their reach alone.
+struct GrassReach
+{
+    float of_radius, least_radius, thins_over, cover_at_radius, fade_from, fade_least, spacing;
+    Fvector2 density;
+    float typical_leaf, typical_caster, without_smoothing, longest_shadow, still_pixel, ground_texel;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(of_radius, "of_radius", 1.f, 8.f);
+        in(least_radius, "least_radius", 1.f);
+        in(thins_over, "thins_over", 0.01f);
+        in(cover_at_radius, "cover_at_radius", 0.01f, 1.f);
+        in(fade_from, "fade_from", 0.f, 1.f);
+        in(fade_least, "fade_least", 0.01f);
+        in(spacing, "spacing", 0.01f);
+        in(density, "density", 0.01f, 16.f);
+        in(typical_leaf, "typical_leaf", 0.0001f);
+        in(typical_caster, "typical_caster", 0.0001f);
+        in(without_smoothing, "without_smoothing", 0.1f);
+        in(longest_shadow, "longest_shadow", 0.f);
+        in(still_pixel, "still_pixel", 0.001f);
+        in(ground_texel, "ground_texel", 0.05f, 4.f);
+    }
+};
+const Tuning::Table<GrassReach> g_grass_reach{"engine_grass_reach"};
+
+// The view's copies begin with the far triangles at d2 (never nearer than `from`: a blade there is a line a pixel wide and
+// a dozen tall) and grow in over a share of that distance, one after another, as the lanes they stand for go. The middle
+// sun cascade's casters do the same from where the near cascade's reach ends: a caster there is a stroke some texels long
+// in a map of several centimetres a texel. A copy stands within `spread` of the way between two records of the typical
+// leaf (the pixel rule's spacing, the middle cascade's keep), so the copies fill the ground between the records instead of
+// standing as knots on them.
+struct GrassCopies
+{
+    float from, grow, shadow_grow, spread;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(from, "from", 1.f);
+        in(grow, "grow", 0.001f);
+        in(shadow_grow, "shadow_grow", 0.001f);
+        in(spread, "spread", 0.f);
+    }
+};
+const Tuning::Table<GrassCopies> g_grass_copies{"engine_grass_copies"};
+
+struct GrassBudget
+{
+    float full, aim, overflow_step, growth, widest, spare, recovery;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(full, "full", 0.f, 1.f);
+        in(aim, "aim", 0.01f, 1.f);
+        in(overflow_step, "overflow_step", 1.f);
+        in(growth, "growth", 0.f);
+        in(widest, "widest", 1.f);
+        in(spare, "spare", 0.f, 1.f);
+        in(recovery, "recovery", 0.f, 1.f);
+    }
+};
+const Tuning::Table<GrassBudget> g_grass_budget{"engine_grass_budget"};
+
+// The flutter is the vertex shader's bob (da_grass_shape.h grass_curve_frame), the gains the generation's.
+struct GrassMotion
+{
+    float flutter, forb_flutter, flutter_rate, wind, bend, push, downhill;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(flutter, "flutter");
+        in(forb_flutter, "forb_flutter");
+        in(flutter_rate, "flutter_rate");
+        in(wind, "wind");
+        in(bend, "bend");
+        in(push, "push");
+        in(downhill, "downhill");
+    }
+};
+const Tuning::Table<GrassMotion> g_grass_motion{"engine_grass_motion"};
+
+// The push field. It is at rest `forgotten` seconds after the last stamp (under a thousandth of the strongest push):
+// neither resolved nor read until the next one.
+struct GrassPress
+{
+    u32 side;
+    float texel, attack, release, forgotten, foot_radius, foot_least, body_least, body_press;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(side, "side", 64, 4096);
+        side -= side % 8;
+        in(texel, "texel", 0.01f, 4.f);
+        in(attack, "attack", 0.001f);
+        in(release, "release", 0.001f);
+        in(forgotten, "forgotten");
+        in(foot_radius, "foot_radius");
+        in(foot_least, "foot_least", 0.01f);
+        in(body_least, "body_least", 0.01f);
+        in(body_press, "body_press", 0.f, 1.f);
+    }
+};
+const Tuning::Table<GrassPress> g_grass_press{"engine_grass_press"};
+
+struct GrassLight
+{
+    float gloss, gloss_dead, through_root, through_tip, fold, facing, even_height;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(gloss, "gloss");
+        in(gloss_dead, "gloss_dead");
+        in(through_root, "through_root");
+        in(through_tip, "through_tip");
+        in(fold, "fold");
+        in(facing, "facing", 0.f, 1.f);
+        in(even_height, "even_height", 0.f, 1.f);
+    }
+};
+const Tuning::Table<GrassLight> g_grass_light{"engine_grass_light"};
+
+// The tufts' window (da_grass_tufts.cs): a tuft's foot is a few of its texels across.
+struct GrassShade
+{
+    float thatch, stem_leaves, full_height, tuft, spread;
+    u32 side;
+    float texel;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(thatch, "thatch");
+        in(stem_leaves, "stem_leaves");
+        in(full_height, "full_height", 0.01f);
+        in(tuft, "tuft");
+        in(spread, "spread");
+        in(side, "side", 128, 8192);
+        side -= side % 32;
+        in(texel, "texel", 0.01f, 4.f);
+    }
+};
+const Tuning::Table<GrassShade> g_grass_shade{"engine_grass_shade"};
+
+struct GrassReedBeds
+{
+    float whole_within, edge, sunk, least_height;
+    u32 open_sky;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(whole_within, "whole_within", 0.f, 1.f);
+        in(edge, "edge", 0.01f);
+        in(sunk, "sunk", 0.f);
+        in(least_height, "least_height", 0.f);
+        in(open_sky, "open_sky", 0, 15);
+    }
+};
+const Tuning::Table<GrassReedBeds> g_grass_reed_beds{"engine_grass_reed_beds"};
+
+struct GrassHeard
+{
+    float least_visible, least_cover, thatch_from, thatch_height, blade_height, snowed_under;
+    int around;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(least_visible, "least_visible");
+        in(least_cover, "least_cover");
+        in(thatch_from, "thatch_from");
+        in(thatch_height, "thatch_height");
+        in(blade_height, "blade_height");
+        in(snowed_under, "snowed_under");
+        in(around, "around", 0, 64);
+    }
+};
+const Tuning::Table<GrassHeard> g_grass_heard{"engine_grass_heard"};
 
 struct GpuBuffer
 {
@@ -896,7 +1186,7 @@ struct State
     // The ground window: first world texel, size, texel; its contents are valid.
     int gx{}, gz{};
     u32 gsize{};
-    float gtexel{0.25f};
+    float gtexel{1.f};
     // The ground window's heights: the lowest and their span (sixteen bits a texel, da_grass_common.h).
     float gy_lo{}, gy_span{1.f};
     bool gvalid{};
@@ -1166,7 +1456,7 @@ void layout_bins(const float (&need)[kBins])
 }
 
 // The record budget: a longer reach than the quality preset's needs its distance tier's windows.
-const PresetColumns& budget_columns() { return kPresets[std::max(g.preset, g.distance)]; }
+const PresetColumns& budget_columns() { return g_grass_presets->columns[std::max(g.preset, g.distance)]; }
 
 bool create_bins()
 {
@@ -1404,28 +1694,51 @@ namespace
 // ---- Tables of the frame -----------------------------------------------------------------------------
 float curve_or(const DaSeasonCurve& c, float day, float fallback) { return c.n ? c.at(day) : fallback; }
 
-// A season key list the data does not have: a summer meadow.
-constexpr float kKeyFallback[gkCount] = {1.f, 1.f, 1.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.1f, 0.2f, 0.f, 1.f, 0.f, 0.f, 0.4f, 0.15f};
-constexpr u32 kColourFallback[gcCount] = {0x4D5433, 0x6A6B3A, 0x968355, 0x88785F, 0xA08A64};
-
 Fvector3 linear_of(u32 srgb)
 {
     return {srgb_to_linear(float((srgb >> 16) & 255u) / 255.f), srgb_to_linear(float((srgb >> 8) & 255u) / 255.f),
         srgb_to_linear(float(srgb & 255u) / 255.f)};
 }
 
+// A season key list the data does not have: a summer meadow.
+struct GrassSeason
+{
+    float key[gkCount];
+    Fvector3 colour[gcCount]; // linear
+    float old_heads_from, old_heads_last, old_heads_lost;
+
+    void Read(const Tuning::Section& in)
+    {
+        for (u32 k = 0; k < gkCount; ++k)
+            in(key[k], kKeyNames[k][0]);
+        for (u32 c = 0; c < gcCount; ++c)
+        {
+            string64 name;
+            xr_sprintf(name, "%s_color", kColourNames[c]);
+            xr_string srgb;
+            in(srgb, name);
+            colour[c] = linear_of(u32(strtoul(srgb.c_str(), nullptr, 0)));
+        }
+        in(old_heads_from, "old_heads_from");
+        in(old_heads_last, "old_heads_last");
+        in(old_heads_lost, "old_heads_lost");
+    }
+};
+const Tuning::Table<GrassSeason> g_grass_season{"engine_grass_season"};
+
 // The season block of profile p at `day` (r3\da_grass_common.h grass_seas).
 void fill_season(u32 p, float day, Fvector4* rows, float grass_visible)
 {
     const DaGrassKeys& k = g_data.keys[p];
+    const GrassSeason& plain = *g_grass_season;
     float v[gkCount];
     for (u32 i = 0; i < gkCount; ++i)
-        v[i] = std::max(curve_or(k.s[i], day, kKeyFallback[i]), 0.f);
+        v[i] = std::max(curve_or(k.s[i], day, plain.key[i]), 0.f);
     // Old heads ride on last season's thatch culms after the rollover: the December head share, weathering
-    // away by 15 % a month (the window ends with the new season's heads).
-    const float since_dec = da_season_wrap(day - 348.5f) / 30.42f;
-    const float old_heads = since_dec < 7.f ? curve_or(k.s[gkHeads], 348.5f, 0.f) * std::min(v[gkThatch], 1.f) *
-            std::max(1.f - 0.15f * since_dec, 0.f) : 0.f;
+    // away month by month (the window ends with the new season's heads).
+    const float since_dec = da_season_wrap(day - plain.old_heads_from) / 30.42f;
+    const float old_heads = since_dec < plain.old_heads_last ? curve_or(k.s[gkHeads], plain.old_heads_from, 0.f) *
+            std::min(v[gkThatch], 1.f) * std::max(1.f - plain.old_heads_lost * since_dec, 0.f) : 0.f;
     rows[0].set(std::min(v[gkNewGrowth], 1.f), std::min(v[gkGreen], 1.f), std::min(v[gkCohortGreen], 1.f), std::min(v[gkThatch], 1.f));
     rows[1].set(std::min(v[gkThatchLodge], 1.f), std::min(v[gkStrawLodge], 1.f), std::min(v[gkHeads], 1.f), std::min(v[gkSeedStage], 1.f));
     rows[2].set(std::min(v[gkTipDry], 1.f), std::min(v[gkWet], 1.f), std::min(v[gkFrost], 1.f), v[gkDensity]);
@@ -1433,7 +1746,7 @@ void fill_season(u32 p, float day, Fvector4* rows, float grass_visible)
         g_data.profiles[p].winter_stand > 0.5f ? 1.f : grass_visible, old_heads);
     for (u32 c = 0; c < gcCount; ++c)
     {
-        const Fvector3 col = k.c[c].empty() ? linear_of(kColourFallback[c]) : k.c[c].at(day);
+        const Fvector3 col = k.c[c].empty() ? plain.colour[c] : k.c[c].at(day);
         rows[4 + c].set(std::max(col.x, 0.f), std::max(col.y, 0.f), std::max(col.z, 0.f), 0.f);
     }
     // The stand's disorder rides in the colour rows' spare lanes.
@@ -1462,6 +1775,8 @@ void fill_profile(u32 p, Fvector4* r, float height)
         r[i].set(0.f, 0.f, 0.f, 0.f);
     if (!P.used)
         return;
+    const GrassLight& light = *g_grass_light;
+    const GrassMotion& motion = *g_grass_motion;
     const bool graminoid = P.form < 0.5f;
     r[0].set(P.leaf_h[0], P.leaf_h[1], P.leaf_w[0], P.leaf_w[1]);
     r[1].set(P.culm_h[0], P.culm_h[1], P.culm_w[0], P.culm_w[1]);
@@ -1474,24 +1789,24 @@ void fill_profile(u32 p, Fvector4* r, float height)
     const float lanes = std::max(P.density_leaf * (folded ? 0.5f : 1.f) + P.density_culm, 0.f);
     r[6].set(lanes * P.density_cal, lanes > 0.f ? P.density_culm / lanes : 0.f, P.culm_leaves, folded ? 1.f : 0.f);
     r[7].set(P.head_share, deg2rad(P.head_nod[0]), deg2rad(P.head_nod[1]), P.culm_knee);
-    // Fold yaw 15 degrees, shade response, clump facing coherence.
-    r[8].set(deg2rad(15.f), P.shade_density, P.shade_height, 0.3f);
+    // Fold yaw, shade response, clump facing coherence.
+    r[8].set(deg2rad(light.fold), P.shade_density, P.shade_height, light.facing);
     r[9].set(P.tussock_h[0], P.tussock_h[1], P.tussock_share, P.tussock_r);
     r[10].set(P.head_type, P.head_len[0], P.head_len[1], P.head_grain);
     r[11].set(P.head_w[0], P.head_w[1], P.head_branches, P.head_petals);
     // Head opening (degrees, the head vertex shader converts), bob of the vertex shader (amplitude per unit of
     // wind, rad/s): a light flutter on top of the lean (the old 0.12 at 4.5 rad/s read as the whole meadow
     // rocking); a forb's stem is stiffer still.
-    r[12].set(P.head_open[0], P.head_open[1], graminoid ? kBobAmp : 0.03f, kBobRate);
+    r[12].set(P.head_open[0], P.head_open[1], graminoid ? motion.flutter : motion.forb_flutter, motion.flutter_rate);
     // Wind gain on the stock tuft bend, bend gain, push gain, downhill lean. The stock wave was tuned for
-    // short wide tufts; tall thin blades carry it at two thirds.
-    r[13].set(0.65f, 0.35f, 1.f, 0.25f);
+    // short wide tufts; tall thin blades carry less of it.
+    r[13].set(motion.wind, motion.bend, motion.push, motion.downhill);
     // Gloss live / dead, translucency root / tip (GoT slide 38 read). The gloss scales the sun's specular
     // five times over (combine_1.ps) on a dark albedo: above a few hundredths it paints the blades white.
-    r[14].set(0.02f, 0.012f, 0.60f, 0.85f);
+    r[14].set(light.gloss, light.gloss_dead, light.through_root, light.through_tip);
     for (u32 i = 0; i < 4; ++i)
         r[15 + i].set(P.seed_ramp[i].x, P.seed_ramp[i].y, P.seed_ramp[i].z, 0.f);
-    r[19].set(0.5f, P.outline, P.form, P.head_velvet);
+    r[19].set(light.even_height, P.outline, P.form, P.head_velvet);
     // The basal pairs: shape, and how many a leaf lane carries (leaf lanes are records of one leaf, or of
     // two in a folded profile; a basal record is always a pair).
     r[20].set(P.basal_h[0], P.basal_h[1], P.basal_w[0], P.basal_w[1]);
@@ -1593,18 +1908,19 @@ Fvector3 species_canopy(u32 p, float day)
     const float green = std::clamp(curve_or(k.s[gkGreen], day, 1.f), 0.f, 1.f);
     const float thatch = std::clamp(curve_or(k.s[gkThatch], day, 0.f), 0.f, 1.f - green);
     const float dead = std::max(1.f - green - thatch, 0.f);
-    const auto colour = [&k, day](u32 c) { return k.c[c].empty() ? linear_of(kColourFallback[c]) : k.c[c].at(day); };
+    const auto colour = [&k, day](u32 c) { return k.c[c].empty() ? g_grass_season->colour[c] : k.c[c].at(day); };
     const Fvector3 live = colour(gcLive), th = colour(gcThatch), ye = colour(gcYellowing), st = colour(gcStraw);
+    const float yellowing = g_grass_ground->dead_yellowing, straw = g_grass_ground->dead_straw;
     Fvector3 c;
-    c.set(green * live.x + thatch * th.x + dead * (0.25f * ye.x + 0.75f * st.x),
-        green * live.y + thatch * th.y + dead * (0.25f * ye.y + 0.75f * st.y),
-        green * live.z + thatch * th.z + dead * (0.25f * ye.z + 0.75f * st.z));
+    c.set(green * live.x + thatch * th.x + dead * (yellowing * ye.x + straw * st.x),
+        green * live.y + thatch * th.y + dead * (yellowing * ye.y + straw * st.y),
+        green * live.z + thatch * th.z + dead * (yellowing * ye.z + straw * st.z));
     return c;
 }
 
-// The blades' reach for the detail radius R_detail: kReach x R_detail, the cover thinning past d2 as 1 / sqrt(1 + x^2)
-// down to kCoverAtRadius at R_detail: smooth at d2, no step anywhere, a long gentle tail (at the Maximum tier 0.98 of
-// the cover at 100 m, 0.71 at the reach). r__dbg_grass 256: the stock reach (QA).
+// The blades' reach for the detail radius R_detail: of_radius x R_detail, the cover thinning past d2 as 1 / sqrt(1 + x^2)
+// down to cover_at_radius at R_detail: smooth at d2, no step anywhere, a long gentle tail. r__dbg_grass 256: the stock
+// reach (QA).
 struct Reach
 {
     float R, d2, taper_inv;
@@ -1620,22 +1936,24 @@ float taper_cover(float d, float d2, float inv)
 // stock cards at their next reload.
 Reach blade_reach()
 {
-    const float R = std::max(dm_current_fade, 8.f);
-    const PresetColumns& preset = kPresets[g.preset];
+    const GrassReach& rules = *g_grass_reach;
+    const float R = std::max(dm_current_fade, rules.least_radius);
+    const PresetColumns& preset = g_grass_presets->columns[g.preset];
     const float d2 = std::clamp(preset.d2, std::min(preset.d1, R) + 1.f, std::max(R, std::min(preset.d1, R) + 1.f));
     if (ps_r__dbg_grass & 256)
         return {R, d2, 0.f};
-    const float x = std::sqrt(1.f / (kCoverAtRadius * kCoverAtRadius) - 1.f);
-    return {kReach * R, d2, R > d2 ? x / (R - d2) : 0.f};
+    const float x = std::sqrt(1.f / (rules.cover_at_radius * rules.cover_at_radius) - 1.f);
+    return {rules.of_radius * R, d2, R > d2 ? x / (R - d2) : 0.f};
 }
 
 // The clumps of every community's graminoids for the sky occlusion of the ground at the foot of the tufts
 // (deffer_impl_flat.ps s_grass_clumps): the patch size, scattered share and species count with the mean occlusion
 // of the ground under the stand, the cumulative shares (fill_community's), and per species its clump cell, cover,
-// the reach of a tuft's shade (the clump's lanes pulled into it, its leaves spreading over a third of their height)
-// and its depth (the standing growth or lodged thatch against a 0.45 m sward, as the litter's shade), its index.
+// the reach of a tuft's shade (the clump's lanes pulled into it, its leaves spreading over a part of their height)
+// and its depth (the standing growth or lodged thatch against a full sward, as the litter's shade), its index.
 void fill_clumps(float day, float height)
 {
+    const GrassShade& rules = *g_grass_shade;
     for (u32 c = 0; c < 16; ++c)
     {
         Fvector4* row = g.clumps[c];
@@ -1656,11 +1974,11 @@ void fill_clumps(float day, float height)
             const u32 p = C.species[i];
             const DaGrassProfile& P = g_data.profiles[p];
             const DaGrassKeys& k = g_data.keys[p];
-            const float growth = std::max(curve_or(k.s[gkNewGrowth], day, 1.f), 0.35f * curve_or(k.s[gkThatch], day, 0.f));
-            const float top = (P.form < 0.5f ? P.leaf_h[1] : 0.6f * P.culm_h[1]) * growth * height;
+            const float growth = std::max(curve_or(k.s[gkNewGrowth], day, 1.f), rules.thatch * curve_or(k.s[gkThatch], day, 0.f));
+            const float top = (P.form < 0.5f ? P.leaf_h[1] : rules.stem_leaves * P.culm_h[1]) * growth * height;
             const float cell = std::max(P.clump_cell, 0.02f);
-            const float reach = std::max(0.6f * cell * (1.f - P.clump_pull) + 0.3f * top, 0.02f);
-            const float depth = std::clamp(top / 0.45f, 0.f, 1.f);
+            const float reach = std::max(rules.tuft * cell * (1.f - P.clump_pull) + rules.spread * top, 0.02f);
+            const float depth = std::clamp(top / rules.full_height, 0.f, 1.f);
             row[3 + 2 * i].set(cell, std::clamp(P.cover, 0.f, 1.f), reach, depth);
             row[4 + 2 * i].set(float(p), 0.f, 0.f, 0.f);
             // A grown clump's (1 - (d / reach)^2)^2 over its cell: pi reach^2 / 3 of it.
@@ -1678,7 +1996,7 @@ void fill_clumps(float day, float height)
 // (the ground under the blades turns from their litter to the stand's under-layer there), the canopy colour
 // of every community at the day (its species by their shares; w = grass_visible) and at the reference day of
 // the latched terrain folder (G-buffer albedo space, as the terrain textures store it; w = how deep the shade
-// under the community's blades is now: their standing growth or lodged thatch against a 0.45 m sward, times
+// under the community's blades is now: their standing growth or lodged thatch against a full sward, times
 // their cover).
 void fill_tint(float day, float R, float grass_visible, float height)
 {
@@ -1689,24 +2007,24 @@ void fill_tint(float day, float R, float grass_visible, float height)
         float(g.offs_z) / float(g.size_z));
     const DaGroundTintData& t = g_data.tint;
     g.tint.set(t.near_k, t.far_k, t.start * R, t.end * R + t.end_margin);
+    const GrassShade& rules = *g_grass_shade;
     // The frame latch's LOD distances (da_grass_frame_latch); da_grass_gen.cs fades the basal pairs over them.
-    const PresetColumns& preset = kPresets[g.preset];
+    const PresetColumns& preset = g_grass_presets->columns[g.preset];
     const float d1 = std::min(preset.d1, R);
     const float d2 = std::clamp(preset.d2, d1 + 1.f, std::max(R, d1 + 1.f));
     const Reach reach = blade_reach();
-    g.tint2.set(d1, d1 + 0.35f * (d2 - d1), reach.d2, reach.taper_inv);
+    g.tint2.set(d1, d1 + g_grass_ground->litter_fades * (d2 - d1), reach.d2, reach.taper_inv);
     // Autumn is the base set (no folder): ref[0].
     float ref = t.ref[0];
     if (pcstr folder = da_season_folder())
     {
-        static constexpr pcstr names[4] = {"spring_early", "spring_mid", "spring_late", "summer"};
-        for (u32 i = 0; i < 4; ++i)
-            if (!xr_strcmp(folder, names[i]))
-                ref = t.ref[i + 1];
+        for (u32 i = 1; i < 5; ++i)
+            if (!xr_strcmp(folder, kTintRefs[i] + xr_strlen("ref_")))
+                ref = t.ref[i];
     }
     // The mix moves with the day: a few hundredths of a day are not worth the curves of every species.
-    const bool same = std::abs(da_season_wrap(day - g.tint_day + 182.5f) - 182.5f) < 0.02f && ref == g.tint_ref_day &&
-        height == g.tint_height;
+    const bool same = std::abs(da_season_wrap(day - g.tint_day + 182.5f) - 182.5f) < g_grass_ground->mixed_again &&
+        ref == g.tint_ref_day && height == g.tint_height;
     if (!same)
     {
         g.tint_day = day;
@@ -1737,9 +2055,9 @@ void fill_tint(float day, float R, float grass_visible, float height)
                 b.mad(then[p], w);
                 const DaGrassProfile& P = g_data.profiles[p];
                 const DaGrassKeys& k = g_data.keys[p];
-                const float growth = std::max(curve_or(k.s[gkNewGrowth], day, 1.f), 0.35f * curve_or(k.s[gkThatch], day, 0.f));
-                const float top = P.form < 0.5f ? P.leaf_h[1] : 0.6f * P.culm_h[1];
-                shade += w * std::clamp(top * growth * height / 0.45f, 0.f, 1.f) * P.cover;
+                const float growth = std::max(curve_or(k.s[gkNewGrowth], day, 1.f), rules.thatch * curve_or(k.s[gkThatch], day, 0.f));
+                const float top = P.form < 0.5f ? P.leaf_h[1] : rules.stem_leaves * P.culm_h[1];
+                shade += w * std::clamp(top * growth * height / rules.full_height, 0.f, 1.f) * P.cover;
             }
             g.canopy[c].set(linear_to_srgb(a.x), linear_to_srgb(a.y), linear_to_srgb(a.z), 1.f);
             g.canopy_ref[c].set(linear_to_srgb(b.x), linear_to_srgb(b.y), linear_to_srgb(b.z), shade);
@@ -1757,7 +2075,7 @@ void fill_tint(float day, float R, float grass_visible, float height)
 }
 
 // ---- Tiles of the frame (detail calc task) -----------------------------------------------------------
-// The lattice level that still holds every lane the view keeps at d: the stand's share, or the typical 6 mm leaf's by the
+// The lattice level that still holds every lane the view keeps at d: the stand's share, or the typical leaf's by the
 // pixel rule, over the blades a record stands for there.
 // How many times a share of one halves down to this one.
 u32 halvings(const float share)
@@ -1769,7 +2087,8 @@ u32 ring_level(const Latch& L, float d)
 {
     const float x = std::max(d - L.d1, 0.f) * L.stand_inv;
     const float share =
-        std::max(1.f / (1.f + x * x), kLeafWidth / std::max(L.wmin_per_m * d, 1e-6f)) * (1.f + kBand) / copies_at(L.copy, d);
+        std::max(1.f / (1.f + x * x), g_grass_reach->typical_leaf / std::max(L.wmin_per_m * d, 1e-6f)) * (1.f + kBand) /
+        copies_at(L.copy, d);
     return halvings(share);
 }
 // The levels the middle cascade's keep loses at d to the blades its records stand for.
@@ -1793,7 +2112,7 @@ bool casts_into_view(const Latch& L, Fbox box, float turn = 0.f)
     ld.invert(L.sun);
     const float down = std::max(-ld.y, 0.1f);
     Fvector offset;
-    offset.mul(ld, std::min((box.vMax.y - box.vMin.y) / down, 40.f));
+    offset.mul(ld, std::min((box.vMax.y - box.vMin.y) / down, g_grass_reach->longest_shadow));
     Fbox shifted = box;
     shifted.vMin.add(offset);
     shifted.vMax.add(offset);
@@ -1881,8 +2200,8 @@ void build_tiles()
         g.tile_kept = g.tile_cache.size();
     }
     const float s0 = L.s0;
-    const float near_reach = L.shadow_near ? kNearReach : 0.f;
-    const float mid_turn = da_sun_maps_kept() ? da_sun_cache_turn : 0.f;
+    const float near_reach = L.shadow_near ? da_sun_cascade_size(0) : 0.f;
+    const float mid_turn = da_sun_maps_kept() ? g_sky_map_sun->turn : 0.f;
     const float reach = std::max({L.R, near_reach, L.shadow_mid ? L.mid_reach : 0.f});
     const u32 k_max = std::min(ring_level(L, reach) / 2u, 6u);
     const float hmax = g.level_hmax * L.height;
@@ -2049,8 +2368,9 @@ void build_tiles()
     // How much blade grass grows around the camera now (the vegetation audio's "green").
     float green = 0.f, slots = 0.f;
     const int cx = iFloor(L.cam.x / DETAIL_SLOT_SIZE) + g.offs_x, cz = iFloor(L.cam.z / DETAIL_SLOT_SIZE) + g.offs_z;
-    for (int sz = cz - 6; sz <= cz + 6; ++sz)
-        for (int sx = cx - 6; sx <= cx + 6; ++sx)
+    const int around = g_grass_heard->around;
+    for (int sz = cz - around; sz <= cz + around; ++sz)
+        for (int sx = cx - around; sx <= cx + around; ++sx)
         {
             slots += 1.f;
             if (sx < 0 || sz < 0 || sx >= int(g.size_x) || sz >= int(g.size_z))
@@ -2166,12 +2486,13 @@ void draw_bins(CBackend& cmd, const ref_shader& shader, u32 first, u32 last, flo
     cmd.set_Resource(gvk::Stage::VS, 2, g.counts_b.srv);
     cmd.set_Resource(gvk::Stage::VS, 3, g.heads_b.srv);
     // Past d2 a blade's previous shape differs from this one by the bob alone (da_grass_gen.cs takes this frame's forces
-    // for both past halfway to d2), whose tip moves at most kBobAmp x kBobRate x its height a second (the wind saturates
-    // at 1). From the distance where that is under a quarter of the output's pixel in this frame's time, the far bins
+    // for both past halfway to d2), whose tip moves at most the flutter x its rate x its height a second (the wind saturates
+    // at 1). From the distance where that is under a part of the output's pixel in this frame's time, the far bins
     // draw this shape at the previous view for the previous position.
     const float px_at_1m = 2.f * std::tan(deg2rad(Device.fFOV) * 0.5f) / float(std::max(Device.dwHeight, 1u));
     const float tallest = g.level_hmax * L.height + s_reed_emerge_max;
-    const float still_from = kBobAmp * kBobRate * tallest * std::max(Device.fTimeDelta, 0.f) / (0.25f * px_at_1m);
+    const float still_from = g_grass_motion->flutter * g_grass_motion->flutter_rate * tallest * std::max(Device.fTimeDelta, 0.f) /
+        (g_grass_reach->still_pixel * px_at_1m);
     for (u32 b = first; b <= last; ++b)
     {
         if (!L.cap[b])
@@ -2216,10 +2537,10 @@ bool dug_rect(u32& serial, float texel, float edge, int ox, int oz, int size, Wi
 void update_ground(CBackend& cmd)
 {
     const Latch& L = g.latch;
-    // The texel stays a quarter metre at any reach: at half a metre a slope of 27 degrees already reads as a kerb
-    // (grass_ground's 0.25 m step), and a hillside lost its grass at the eye. The longest reach the console allows
-    // (r__detail_radius 300) fits 4096 texels.
-    constexpr float texel = 0.25f;
+    // The texel is the same at any reach: at half a metre a slope of 27 degrees already reads as a kerb (grass_ground's
+    // 0.25 m step), and a hillside lost its grass at the eye. The longest reach the console allows (r__detail_radius 300)
+    // fits 4096 texels of a quarter metre.
+    const float texel = g_grass_reach->ground_texel;
     const float span = 2.f * (L.R + 16.f) / texel;
     const u32 size = span <= 1024.f ? 1024u : (span <= 2048.f ? 2048u : 4096u);
     if (g.ground.size != size || g.gtexel != texel)
@@ -2280,9 +2601,11 @@ void update_tufts(CBackend& cmd)
 {
     if (!g_clumps || !g_clumps->get_SRView())
         return;
-    if (g.tufts.size != kTuftSize)
+    const u32 side = g_grass_shade->side;
+    const float texel = g_grass_shade->texel;
+    if (g.tufts.size != side)
     {
-        if (!make_texture(g.tufts, kTuftSize, gvk::FORMAT_R8_UNORM, 1, false))
+        if (!make_texture(g.tufts, side, gvk::FORMAT_R8_UNORM, 1, false))
             return;
         if (!g_tufts)
             g_tufts = RImplementation.Resources->_CreateTexture("$user$grass_tufts");
@@ -2290,9 +2613,9 @@ void update_tufts(CBackend& cmd)
         g.tvalid = false;
     }
     const Latch& L = g.latch;
-    const int S = int(kTuftSize);
-    const int nx = floor_div(iFloor(L.cam.x / kTuftTexel), 32) * 32 - S / 2;
-    const int nz = floor_div(iFloor(L.cam.z / kTuftTexel), 32) * 32 - S / 2;
+    const int S = int(side);
+    const int nx = floor_div(iFloor(L.cam.x / texel), 32) * 32 - S / 2;
+    const int nz = floor_div(iFloor(L.cam.z / texel), 32) * 32 - S / 2;
     WindowRect rects[3]{};
     u32 count = 0;
     if (!g.tvalid || std::abs(nx - g.tx) >= S || std::abs(nz - g.tz) >= S)
@@ -2312,7 +2635,7 @@ void update_tufts(CBackend& cmd)
     }
     DaVoxelMaps voxel;
     da_voxel_maps(voxel);
-    if (dug_rect(g.tvoxel, kTuftTexel, voxel.voxel, nx, nz, S, rects[count]) && g.tvalid)
+    if (dug_rect(g.tvoxel, texel, voxel.voxel, nx, nz, S, rects[count]) && g.tvalid)
         ++count;
     g.tx = nx;
     g.tz = nz;
@@ -2326,7 +2649,7 @@ void update_tufts(CBackend& cmd)
             {g.tufts.uav}, [&] {
                 da_voxel_ground_constants(cmd, voxel);
                 cmd.set_c("da_gt_rect", float(r.x), float(r.z), float(r.w), float(r.h));
-                cmd.set_c("da_gt_win", kTuftTexel, float(kTuftSize), 0.f, 0.f);
+                cmd.set_c("da_gt_win", texel, float(side), 0.f, 0.f);
                 cmd.set_c("da_grass_slot", float(g.offs_x), float(g.offs_z), float(g.size_x), float(g.size_z));
             });
     }
@@ -2334,19 +2657,22 @@ void update_tufts(CBackend& cmd)
 
 Fvector4 push_window(u32 i)
 {
-    const float extent = float(kPushSize) * kPushTexel;
+    const float side = float(g.push[i].size), texel = g_grass_press->texel;
+    const float extent = side * texel;
     // A field that holds nothing is not read (da_grass_gen.cs grass_push_at: every point lies outside it).
-    return {1.f / extent, g.pzero[i] ? -1.f : 0.5f * extent - kPushTexel, (float(g.px[i]) + 0.5f * float(kPushSize)) * kPushTexel,
-        (float(g.pz[i]) + 0.5f * float(kPushSize)) * kPushTexel};
+    return {1.f / extent, g.pzero[i] ? -1.f : 0.5f * extent - texel, (float(g.px[i]) + 0.5f * side) * texel,
+        (float(g.pz[i]) + 0.5f * side) * texel};
 }
 
 void update_push(CBackend& cmd)
 {
     const Latch& L = g.latch;
+    const GrassPress& press = *g_grass_press;
     const u32 cur = g.pcur ^ 1u, prev = g.pcur;
-    g.px[cur] = iFloor(L.cam.x / kPushTexel) - int(kPushSize / 2);
-    g.pz[cur] = iFloor(L.cam.z / kPushTexel) - int(kPushSize / 2);
-    const float half = 0.5f * float(kPushSize) * kPushTexel;
+    const u32 side = g.push[cur].size; // as the level's load made it
+    g.px[cur] = iFloor(L.cam.x / press.texel) - int(side / 2);
+    g.pz[cur] = iFloor(L.cam.z / press.texel) - int(side / 2);
+    const float half = 0.5f * float(side) * press.texel;
     // This frame's deformers: feet push the grass around the legs, bodies and settled objects flatten it.
     using Stamp = std::array<float, kStampBytes / sizeof(float)>;
     const ScratchScope scratch;
@@ -2357,19 +2683,19 @@ void update_push(CBackend& cmd)
             continue;
         if (std::abs(s.xz.x - L.cam.x) > half + 2.f || std::abs(s.xz.y - L.cam.z) > half + 2.f)
             continue;
-        const float radius = s.kind == 0 ? std::max(s.radius * 2.2f, 0.35f) : std::max(s.radius, 0.1f);
-        const float strength = s.kind == 1 ? 0.85f : 1.f;
+        const float radius = s.kind == 0 ? std::max(s.radius * press.foot_radius, press.foot_least) : std::max(s.radius, press.body_least);
+        const float strength = s.kind == 1 ? press.body_press : 1.f;
         rows.push_back({s.xz.x, s.xz.y, s.foot_y, radius, s.push.x, s.push.y, strength, 0.f});
     }
     const u32 stamps = u32(rows.size());
     g.pquiet = stamps ? 0.f : g.pquiet + Device.fTimeDelta;
-    if (g.pquiet > kPushRest)
+    if (g.pquiet > press.forgotten)
     {
         g.pzero[0] = g.pzero[1] = true;
         return;
     }
     gvk::Context* ctx = HW.get_context(cmd.context_id);
-    const Fvector4 win_cur{kPushTexel, float(kPushSize), float(g.px[cur]), float(g.pz[cur])};
+    const Fvector4 win_cur{press.texel, float(side), float(g.px[cur]), float(g.pz[cur])};
     if (stamps)
     {
         const gvk::Box box{0, 0, 0, stamps * kStampBytes, 1, 1};
@@ -2381,11 +2707,11 @@ void update_push(CBackend& cmd)
             cmd.set_c("da_grass_gy", g.gy_lo, g.gy_span, 0.f, 0.f);
         });
     }
-    const float decay = std::exp(-Device.fTimeDelta / kPushTau);
-    dispatch(cmd, g.s_resolve, kPushSize / 8, kPushSize / 8, {{0, g.push[prev].srv}}, {g.stamp.uav, g.push[cur].uav}, [&] {
+    const float decay = std::exp(-Device.fTimeDelta / press.release);
+    dispatch(cmd, g.s_resolve, side / 8, side / 8, {{0, g.push[prev].srv}}, {g.stamp.uav, g.push[cur].uav}, [&] {
         cmd.set_c("da_gp_win", win_cur);
-        cmd.set_c("da_gp_win_prev", kPushTexel, float(kPushSize), float(g.px[prev]), float(g.pz[prev]));
-        cmd.set_c("da_gp_decay", decay, g.pvalid && !g.pzero[prev] ? 1.f : 0.f, 1.f - std::exp(-Device.fTimeDelta / kPushAttack), 0.f);
+        cmd.set_c("da_gp_win_prev", press.texel, float(side), float(g.px[prev]), float(g.pz[prev]));
+        cmd.set_c("da_gp_decay", decay, g.pvalid && !g.pzero[prev] ? 1.f : 0.f, 1.f - std::exp(-Device.fTimeDelta / press.attack), 0.f);
     });
     g.pcur = cur;
     g.pvalid = true;
@@ -2440,15 +2766,17 @@ void read_back(gvk::Context* ctx)
         }
         if (overflow)
             ++g.overflow_frames;
-        // The floor follows the blades' share of their buffer towards 85 %: at once when a window overflows (a dense
-        // forb stand comes into view), over seconds before that, down over half a minute - every blade's survival hangs
+        // The floor follows the blades' share of their buffer towards the aim: at once when a window overflows (a dense
+        // forb stand comes into view), over seconds before that, down more slowly still - every blade's survival hangs
         // on it, and the field would thin and grow again under the player's eyes with each turn of the head.
         const float fill = blades / float(std::max(g.records, 1u));
         const float dt = std::min(Device.fTimeDelta, 0.1f);
-        if (fill > 0.9f)
-            g.floor_k = std::min(g.floor_k * std::min(std::sqrt(fill / 0.85f), overflow ? 1.25f : 1.f + 0.03f * dt), 3.f);
-        else if (fill < 0.7f)
-            g.floor_k = std::max(g.floor_k * (1.f - 0.01f * dt), 1.f);
+        const GrassBudget& budget = *g_grass_budget;
+        if (fill > budget.full)
+            g.floor_k = std::min(g.floor_k * std::min(std::sqrt(fill / budget.aim), overflow ? budget.overflow_step :
+                1.f + budget.growth * dt), budget.widest);
+        else if (fill < budget.spare)
+            g.floor_k = std::max(g.floor_k * (1.f - budget.recovery * dt), 1.f);
         if (overflow || frame - g.rebalance_frame >= 240)
         {
             g.rebalance = true;
@@ -2535,11 +2863,12 @@ void apply_reed_beds(const CDetailManager& dm)
         g.id_profile[next] = u8(b.community + 1);
         --next;
     }
-    // Cover of a community at a point: full within three quarters of a bed's radius, nothing three quarters of a
-    // metre past it (a slot's corner is two metres from the next).
-    const auto cover = [](const DaReedBed& b, float x, float z) {
+    const GrassReedBeds& rules = *g_grass_reed_beds;
+    // Cover of a community at a point: full within a share of a bed's radius, nothing an edge past it (a slot's corner is
+    // two metres from the next).
+    const auto cover = [&rules](const DaReedBed& b, float x, float z) {
         const float d = _sqrt((x - b.x) * (x - b.x) + (z - b.z) * (z - b.z));
-        const float r_in = 0.75f * b.r, r_out = b.r + 0.75f;
+        const float r_in = rules.whole_within * b.r, r_out = b.r + rules.edge;
         return d <= r_in ? 1.f : d >= r_out ? 0.f : 1.f - (d - r_in) / (r_out - r_in);
     };
     const auto q = [](float v) { return u16(std::clamp(iFloor(v * 15.f + 0.5f), 0, 15)); };
@@ -2548,7 +2877,7 @@ void apply_reed_beds(const CDetailManager& dm)
     {
         if (b.community < 0 || b.community >= s32(da_grass_communities) || vid_of[b.community] == DetailSlot::ID_Empty)
             continue;
-        const float reach = b.r + 0.75f;
+        const float reach = b.r + rules.edge;
         const int sx0 = std::max(iFloor((b.x - reach) / DETAIL_SLOT_SIZE) + g.offs_x, 0);
         const int sx1 = std::min(iFloor((b.x + reach) / DETAIL_SLOT_SIZE) + g.offs_x, int(g.size_x) - 1);
         const int sz0 = std::max(iFloor((b.z - reach) / DETAIL_SLOT_SIZE) + g.offs_z, 0);
@@ -2608,13 +2937,13 @@ void apply_reed_beds(const CDetailManager& dm)
                 // The box down to the bed, a hand over it at least; a slot the level left bare gets the bed's alone.
                 // (Its stock base: the box as an earlier bed left it, raised by what that bed took.)
                 const float base = S.r_ybase(), top = base + S.r_yheight(), stock_base = base + float(S.c_b) * 0.2f;
-                const float nb = bare ? b.y_bed - 0.3f : std::min(base, b.y_bed - 0.3f);
-                const float nt = bare ? b.y_bed + 0.6f : std::max(top, b.y_bed + 0.6f);
+                const float nb = bare ? b.y_bed - rules.sunk : std::min(base, b.y_bed - rules.sunk);
+                const float nt = bare ? b.y_bed + rules.least_height : std::max(top, b.y_bed + rules.least_height);
                 S.w_y(nb, nt - nb);
                 S.c_b = bare ? 0u : u32(std::clamp(iFloor((stock_base - S.r_ybase()) / 0.2f + 0.5f), 0, 15));
                 // A slot the level left bare has no sky term of its own: an open marsh.
-                if (bare && S.c_hemi < 12)
-                    S.c_hemi = 12;
+                if (bare && u32(S.c_hemi) < rules.open_sky)
+                    S.c_hemi = rules.open_sky;
                 const u32 emerge = u32(std::clamp(iFloor(b.depth / 0.1f + 0.5f), 0, 15));
                 S.c_r = std::max(u32(S.c_r), emerge);
                 // (green: which of the slot's four objects are beds)
@@ -2697,7 +3026,7 @@ void da_grass_level_load()
         g.id_profile[i] = u8(da_grass_object_profile(*dm->objects[i]) + 1);
     apply_reed_beds(*dm);
     g.level_hmax = 0.3f;
-    g.max_area_width = 0.006f;
+    g.max_area_width = g_grass_reach->typical_leaf;
     for (u32 c = 0; c < da_grass_communities; ++c)
     {
         const DaGrassCommunity& C = g_data.communities[c];
@@ -2778,9 +3107,10 @@ void da_grass_level_load()
     }
     if (!create_ground_cells())
         return fail("the collision mesh is not available");
-    if (!make_texture(g.push[0], kPushSize, gvk::FORMAT_R16G16_FLOAT, 4, true) ||
-        !make_texture(g.push[1], kPushSize, gvk::FORMAT_R16G16_FLOAT, 4, true) ||
-        !make_texture(g.stamp, kPushSize, gvk::FORMAT_R32_UINT, 4, true))
+    const u32 press_side = g_grass_press->side;
+    if (!make_texture(g.push[0], press_side, gvk::FORMAT_R16G16_FLOAT, 4, true) ||
+        !make_texture(g.push[1], press_side, gvk::FORMAT_R16G16_FLOAT, 4, true) ||
+        !make_texture(g.stamp, press_side, gvk::FORMAT_R32_UINT, 4, true))
         return fail("the push field could not be created");
     if (!create_bins())
         return fail("the blade buffers could not be created");
@@ -2817,7 +3147,8 @@ void da_grass_frame_latch()
         else
             L.planes[i].set(0.f, 0.f, 0.f, -1e30f);
     }
-    const PresetColumns& preset = kPresets[g.preset];
+    const PresetColumns& preset = g_grass_presets->columns[g.preset];
+    const GrassReach& rules = *g_grass_reach;
     // A preset with other buffer sizes: the new buffers before anything of this frame records a draw.
     if (g.records != budget_columns().records && !create_bins())
     {
@@ -2826,23 +3157,23 @@ void da_grass_frame_latch()
         return;
     }
     // The LOD distances follow the detail radius, the reach goes past it (blade_reach).
-    const float R_detail = std::max(dm_current_fade, 8.f);
+    const float R_detail = std::max(dm_current_fade, rules.least_radius);
     const Reach reach = blade_reach();
     L.R = reach.R;
     L.d1 = std::min(preset.d1, R_detail);
     L.d2 = reach.d2;
     L.taper_inv = reach.taper_inv;
-    L.stand_inv = g.floor_k / (kStandThin * L.d1);
+    L.stand_inv = g.floor_k / (rules.thins_over * L.d1);
     L.kpx = preset.kpx;
     // One render pixel per metre of view depth (the upscaler's input height).
     const float render_h = float(std::max(Device.dwRenderHeight ? Device.dwRenderHeight : Device.dwHeight, 1u));
     // Without TAA or an upscaler nothing resolves a blade under two pixels wide: the far field shimmered and flickered
     // with every sway (SMAA works on edges within one frame). The floor widens then: fewer, wider blades, the same
     // coverage.
-    const float no_temporal_k = da_temporal_active() ? 1.f : 1.75f;
+    const float no_temporal_k = da_temporal_active() ? 1.f : rules.without_smoothing;
     L.wmin_per_m = L.kpx * g.floor_k * no_temporal_k * 2.f * std::tan(deg2rad(Device.fFOV) * 0.5f) / render_h;
     // r__detail_density (a spacing) linear in 1/spacing (D4); r__detail_height scales lengths and the fold.
-    L.density_scale = std::clamp(0.25f / std::max(ps_current_detail_density, 0.05f), 0.25f, 1.6f);
+    L.density_scale = std::clamp(rules.spacing / std::max(ps_current_detail_density, 0.05f), rules.density.x, rules.density.y);
     L.height = ps_r__Detail_height;
     // The lattice holds the densest species of the level's communities at the height setting (it decides the folds).
     float dlat = 0.f;
@@ -2865,11 +3196,12 @@ void da_grass_frame_latch()
     L.shadow_near = sun;
     L.shadow_mid = sun && preset.shadow_mid;
     // A cascade's ortho box spans its size (render_phase_sun.cpp: +/- size / 2): one texel is size / smap.
-    L.near_texel = g.floor_k * kNearReach / smap;
+    const float near_box = da_sun_cascade_size(0);
+    L.near_texel = g.floor_k * near_box / smap;
     L.mid_reach = float(ps_r__grass_shadow_dist);
-    L.mid_texel = g.floor_k * std::max(ps_r__sun_cascade_mid, 1.f) / smap;
+    L.mid_texel = g.floor_k * std::max(da_sun_cascade_size(1), 1.f) / smap;
     L.sun_share = 0.f;
-    L.caster_reach = L.shadow_mid ? L.mid_reach : (L.shadow_near ? kNearReach : 0.f);
+    L.caster_reach = L.shadow_mid ? L.mid_reach : (L.shadow_near ? near_box : 0.f);
     if (g_pGamePersistent)
     {
         const env::WeatherFrame& weather = env::frame().weather;
@@ -2918,16 +3250,17 @@ void da_grass_frame_latch()
         L.wave_prev[i * 2 + 1] = in.wind_prev;
     }
     // The far records' copies: none where the reach ends before they would begin (QA: r__dbg_grass 4096 none at all).
-    // A copy stands within kCopySpread of the way between two records: of the view by the pixel rule's share of the
+    // A copy stands within the spread of the way between two records: of the view by the pixel rule's share of the
     // lanes, sqrt(d) apart; of the middle cascade by its keep, the same all the way, taken at its reach.
+    const GrassCopies& several = *g_grass_copies;
     const bool copies_on = !(ps_r__dbg_grass & 4096);
-    const float copy_from = std::max(L.d2, kCopyFromMin);
+    const float copy_from = std::max(L.d2, several.from);
     const bool copies = copies_on && copy_from < L.R;
-    L.copy = {copies ? copy_from : flt_max, 1.f / (kCopyGrow * copy_from), copies ? float(kCopies - 1) : 0.f,
-        kCopySpread * L.s0 * std::sqrt(float(kCopies) * L.wmin_per_m / kLeafWidth)};
-    const bool copies_sh = copies_on && L.shadow_mid && kNearReach < L.mid_reach;
-    L.copy_sh = {copies_sh ? kNearReach : flt_max, 1.f / (kCopyShGrow * kNearReach), copies_sh ? float(kCopies - 1) : 0.f,
-        kCopySpread * L.s0 * std::sqrt(float(kCopies) * 3.f * L.mid_texel / (kCasterWidth * std::max(L.mid_reach, 1.f)))};
+    L.copy = {copies ? copy_from : flt_max, 1.f / (several.grow * copy_from), copies ? float(kCopies - 1) : 0.f,
+        several.spread * L.s0 * std::sqrt(float(kCopies) * L.wmin_per_m / rules.typical_leaf)};
+    const bool copies_sh = copies_on && L.shadow_mid && near_box < L.mid_reach;
+    L.copy_sh = {copies_sh ? near_box : flt_max, 1.f / (several.shadow_grow * near_box), copies_sh ? float(kCopies - 1) : 0.f,
+        several.spread * L.s0 * std::sqrt(float(kCopies) * 3.f * L.mid_texel / (rules.typical_caster * std::max(L.mid_reach, 1.f)))};
     L.leaf_tris = !(ps_r__dbg_grass & 8192);
     // View bins: two near, three middle, four far (geometric), near to far. The far bins from the copies' start on draw
     // their records as several blades: all four where the copies begin with the far triangles, else the first far bin
@@ -2979,7 +3312,8 @@ float da_grass_green() { return g.active ? g.green.load(std::memory_order_relaxe
 
 bool da_grass_brushes(const Fvector& feet, float, float min_height, float below_feet, float above_feet)
 {
-    if (!g.active || g.latch.grass_visible <= 0.01f)
+    const GrassHeard& rules = *g_grass_heard;
+    if (!g.active || g.latch.grass_visible <= rules.least_visible)
         return false;
     const int sx = iFloor(feet.x / DETAIL_SLOT_SIZE) + g.offs_x, sz = iFloor(feet.z / DETAIL_SLOT_SIZE) + g.offs_z;
     if (sx < 0 || sz < 0 || sx >= int(g.size_x) || sz >= int(g.size_z))
@@ -2996,7 +3330,7 @@ bool da_grass_brushes(const Fvector& feet, float, float min_height, float below_
         const DetailPalette& pal = s.palette[k];
         const float a = ((float(pal.a0) * (1.f - fx) + float(pal.a1) * fx) * (1.f - fz) +
             (float(pal.a2) * (1.f - fx) + float(pal.a3) * fx) * fz) / 15.f;
-        if (a < 0.2f)
+        if (a < rules.least_cover)
             continue;
         // This season's blades of the community: the new growth, or last year's thatch while it stands.
         const DaGrassCommunity& C = g_data.communities[g.id_profile[ids[k]] - 1u];
@@ -3006,10 +3340,10 @@ bool da_grass_brushes(const Fvector& feet, float, float min_height, float below_
             const u32 p = C.species[i];
             const DaGrassProfile& P = g_data.profiles[p];
             const Fvector4& K0 = g.tables[kTabSeas + p * kSeasF4];
-            const float rel = std::max(K0.x, K0.w > 0.3f ? 0.4f : 0.f);
-            h_comm += C.share[i] * (P.form < 0.5f ? P.leaf_h[1] : 0.6f * P.culm_h[1]) * rel;
+            const float rel = std::max(K0.x, K0.w > rules.thatch_from ? rules.thatch_height : 0.f);
+            h_comm += C.share[i] * (P.form < 0.5f ? P.leaf_h[1] : g_grass_shade->stem_leaves * P.culm_h[1]) * rel;
         }
-        height = std::max(height, h_comm * g.latch.height * 0.94f);
+        height = std::max(height, h_comm * g.latch.height * rules.blade_height);
     }
     if (height < min_height)
         return false;
@@ -3019,7 +3353,7 @@ bool da_grass_brushes(const Fvector& feet, float, float min_height, float below_
     const float root = std::clamp(feet.y, base, top);
     if (root + height < feet.y - below_feet)
         return false;
-    if (g.latch.snow && da_snow_depth_at(feet.x, feet.z) >= height * 0.8f)
+    if (g.latch.snow && da_snow_depth_at(feet.x, feet.z) >= height * rules.snowed_under)
         return false;
     return true;
 }
@@ -3090,12 +3424,12 @@ static void set_gen_constants(CBackend& cmd, bool occlusion)
     const Latch& L = g.latch;
     cmd.set_c("da_grass_cam", L.lod.x, L.lod.y, L.lod.z, L.R);
     cmd.set_c("da_grass_fwd", L.fwd.x, L.fwd.y, L.fwd.z, L.wmin_per_m);
-    const float fade_start = 0.85f * L.R;
-    cmd.set_c("da_grass_lod", L.d1, L.d2, fade_start, 1.f / std::max(L.R - fade_start, 0.5f));
+    const float fade_start = g_grass_reach->fade_from * L.R;
+    cmd.set_c("da_grass_lod", L.d1, L.d2, fade_start, 1.f / std::max(L.R - fade_start, g_grass_reach->fade_least));
     cmd.set_c("da_grass_taper", L.d2, L.taper_inv, L.stand_inv, 0.f);
     cmd.set_c("da_grass_lat", L.s0, L.dlat, L.density_scale, L.height);
     cmd.set_c("da_grass_time", L.time, L.time_prev, L.motion ? 1.f : 0.f, float(L.frame_mod));
-    cmd.set_c("da_grass_sh", L.shadow_near ? kNearReach : 0.f, L.shadow_mid ? L.mid_reach : 0.f, L.near_texel, L.mid_texel);
+    cmd.set_c("da_grass_sh", L.shadow_near ? da_sun_cascade_size(0) : 0.f, L.shadow_mid ? L.mid_reach : 0.f, L.near_texel, L.mid_texel);
     cmd.set_c("da_grass_slot", float(g.offs_x), float(g.offs_z), float(g.size_x), float(g.size_z));
     cmd.set_c("da_grass_gwin", float(g.gx), float(g.gz), float(g.ground.size), g.gtexel);
     cmd.set_c("da_grass_gy", g.gy_lo, g.gy_span, 0.f, 0.f);
@@ -3212,7 +3546,8 @@ Fvector4 da_grass_tuft_window()
     if (!g.tint_on || !g.tvalid)
         return {0.f, 0.f, 0.f, 0.f};
     // The window spans at least half its size less its 32-texel step around the camera.
-    return {1.f / (kTuftTexel * float(kTuftSize)), 1.f, (0.5f * float(kTuftSize) - 32.f) * kTuftTexel, 0.f};
+    const float side = float(g_grass_shade->side), texel = g_grass_shade->texel;
+    return {1.f / (texel * side), 1.f, (0.5f * side - 32.f) * texel, 0.f};
 }
 
 bool da_grass_ground_tint(Fvector4& cover_xf, Fvector4& tint, Fvector4& tint2, Fvector4 (&canopy)[16], Fvector4 (&canopy_ref)[16])
@@ -3251,7 +3586,7 @@ void da_grass_stats()
     }
     const Latch& L = g.latch;
     Msg("* [grass] preset %u, distance %u, R %.0f m, d1/d2 %.0f/%.0f m, cover %.2f at %.0f m and %.2f at R, lattice %.3f m (%.0f /m2), %u groups, %u lanes, %u of %u tiles hidden",
-        g.preset, g.distance, L.R, L.d1, L.d2, taper_cover(L.R / kReach, L.d2, L.taper_inv), L.R / kReach,
+        g.preset, g.distance, L.R, L.d1, L.d2, taper_cover(L.R / g_grass_reach->of_radius, L.d2, L.taper_inv), L.R / g_grass_reach->of_radius,
         taper_cover(L.R, L.d2, L.taper_inv), L.s0, L.dlat, g.group_count, g.lane_count, g.hidden, u32(g.tiles.size()));
     if (L.copy.z > 0.f)
         Msg("* [grass] far records stand for %u blades from %.0f m (all of them from %.0f m, within %.2f m of the record at R)",

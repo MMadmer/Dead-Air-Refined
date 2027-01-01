@@ -16,9 +16,9 @@ class CStalkerAnimationData
 {
 public:
     using WEAPON_ACTIONS = CStalkerAnimationState::WEAPON_ACTIONS;
-    using GLOBAL_ANIMATIONS = CAniCollection<WEAPON_ACTIONS, weapon_names>;
-    using PART_ANIMATIONS = CAniCollection<CStalkerAnimationState, state_names>;
-    using HEAD_ANIMATIONS = CAniFVector<head_names>;
+    using GLOBAL_ANIMATIONS = CAniCollection<WEAPON_ACTIONS, &StalkerMotionNames::weapons>;
+    using PART_ANIMATIONS = CAniCollection<CStalkerAnimationState, &StalkerMotionNames::states>;
+    using HEAD_ANIMATIONS = CAniFVector<&StalkerMotionNames::head>;
 
 public:
     PART_ANIMATIONS m_part_animations;

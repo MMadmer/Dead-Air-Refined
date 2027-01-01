@@ -1,0 +1,26 @@
+; Where the life of the world finds places and seats.
+
+; The terrains of the life and what belongs to them.
+[engine_life_terrains]
+stands_at = 100               ; m: whoever is no farther from a terrain stands there
+receives = 150                ; m: from the way out of a level to the terrain that receives
+bears = 250                   ; m: from an anomalous zone to the terrain whose artefacts it bears
+watches = 300                 ; m: from a base or a passage to its outpost
+between_levels = 100, 600     ; m of a way from level to level, whatever the compiled graph has
+as_hard = 10                  ; of a hundred: levels so near to the hardest one may be the centre of the Zone
+
+; The seats of a terrain. The jobs of the scripts (gulag_general) are made by the same counts.
+[engine_life_seats]
+at_post = 2                   ; men of a post: the one on it and the one who comes with him
+patrol = 3                    ; men of a patrol whose way does not say how many
+patrol_most = 16              ; men, whatever the way says
+by_room = 3                   ; jobs at the fires and on the open ground for each man the terrain has room for
+round_fire = 6                ; seats at one fire
+from_fire = 1.6               ; m from the fire to a seat
+from_middle = 2.5             ; m from the middle of the terrain to the first eight on the open ground
+ring = 1.5                    ; m more for each eight after them
+edge_from = 2, 3              ; so many parts of so many, of the way to the farthest seat: posts beyond are at the edge
+
+; Whoever walks a way.
+[engine_life_walks]
+seconds_a_point = 25          ; seconds from point to point of a way; dead_air_x64_life_day.script counts by it too

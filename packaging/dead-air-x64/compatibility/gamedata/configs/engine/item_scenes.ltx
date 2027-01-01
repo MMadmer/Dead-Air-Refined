@@ -1,0 +1,11 @@
+; The scene of an item the player eats, drinks, smokes or puts on a wound, as his hands show it. The sound, the length, the
+; camera and the hands of each item are in items\items\animations_settings.ltx.
+
+[engine_item_scenes]
+hands_fov = 0.45              ; the field of view of the hands while a scene is on them, the skinning of a carcass too; measured as the setting hud_fov
+used_at = 0.367               ; of the length of the scene: the item is used up here and does its work
+weapon_wait = 100             ; counts the scene waits at most for the weapon and the device to be put away, then it starts anyway
+weapon_wait_count = 17        ; milliseconds of one such count
+device_back_after = 0.1       ; seconds after the end of a scene, or after it was cut short: the device returns to the left hand
+acts_again_after = 0.5        ; seconds after a hand animation of the game's own has given the weapon back: the player may do all again
+ladder_notice = 3             ; seconds on the screen: nothing can be used on a ladder

@@ -1,0 +1,29 @@
+; How ground without snow gives (docs/dead-air/SNOW.md, "Prints in soft ground"). Who treads it is soft_ground.ltx, how the
+; prints are kept is tracks.ltx.
+
+[engine_ground_prints]
+most = 2048                   ; prints of one frame
+mans_pressure = 2750          ; kilograms on a square metre the depths are given for: a man of 80 kg on a sole of 29 by 10 cm
+packs = 0.6                   ; the power of a greater pressure: the ground carries more the more it is packed
+press = 0.15, 2               ; times as deep as a man's foot, the least and the most
+slump = 0.35                  ; of a print's radius its walls slide down over in dry ground that does not say it
+slump_wet = 0.3               ; the same in ground soaked through: it stands in steep walls
+deepest = 0.5                 ; metres a line of [ground_prints] may say
+frozen_at = -3                ; C: the ground is thawed by the share of the way from there up to zero
+
+; A material of the game = metres under a man on one foot where it is dry, metres where it is soaked through, and the slump
+; where it is another. What is not here is hard. Dry earth takes next to nothing, dry sand a soft dent, grass holds its soil
+; together; mud, swamp, clay and silt are in no level of the game and wait for the levels of modules. The lines of
+; [ground_prints] in dead_air_x64_seasons.ltx go over these.
+[engine_ground_prints_soils]
+default = 0.0015, 0.035
+dirt = 0.0015, 0.04
+earth = 0.0015, 0.035
+earth_death = 0.0015, 0.035
+earth_slide = 0.0015, 0.035
+grass = 0, 0.02, 0.5
+sand = 0.018, 0.014, 0.8
+clay = 0.004, 0.045
+silt = 0.01, 0.05
+mud = 0.02, 0.06
+swamp = 0.035, 0.06

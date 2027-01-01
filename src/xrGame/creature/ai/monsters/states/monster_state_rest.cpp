@@ -17,9 +17,7 @@
 #include "creature/ai/monsters/state.h"
 #include "creature/ai/monsters/state_defs.h"
 #include "creature/ai/monsters/state_tree.h"
-
-static constexpr TTime lie_time = 60000; // ms
-static constexpr TTime stroll_time = 30000; // ms
+#include "creature/ai/monsters/states/monster_rest.h"
 
 std::span<const StateNode> CStateMonsterRest::tree()
 {
@@ -66,9 +64,9 @@ bool CStateMonsterRest::holds(const Skills::Condition& condition)
         return inherited::holds(condition);
 
     // It lies, walks along the graph and lies down again.
-    if (m_lay_down + lie_time > time())
+    if (m_lay_down + g_monster_rest->lies > time())
         return false;
-    if (m_lay_down + lie_time + stroll_time > time())
+    if (m_lay_down + g_monster_rest->lies + g_monster_rest->strolls > time())
         return true;
     m_lay_down = time();
     return false;

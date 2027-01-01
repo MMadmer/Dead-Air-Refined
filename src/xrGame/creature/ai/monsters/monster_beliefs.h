@@ -5,15 +5,27 @@
 #pragma once
 
 #include "creature/ai/perception/beliefs.h"
+#include "xrCore/Tuning.h"
 
 class CEntityAlive;
 
 namespace MonsterBeliefs
 {
-// A mutant doubts nothing: the newest word counts. An estimate gets a metre worse each second, without end.
-inline constexpr Perception::BeliefRules newest_wins{u32(-1), 1000, 1.f, flt_max};
-// How long it takes an enemy that has left its sight to go on as he went.
-inline constexpr u32 foresight_ms = 1500;
+// configs\engine\beast_senses.ltx
+struct Usual
+{
+    u32 reacquire; // ms
+    float age_growth; // metres a second
+    u32 foresight; // ms an enemy that has left its sight is taken to go on as he went
+
+    void Read(const Tuning::Section& in)
+    {
+        in(reacquire, "reacquire");
+        in(age_growth, "age_growth");
+        in(foresight, "foresight");
+    }
+};
+inline const Tuning::Table<Usual> usual{"engine_beast_belief"};
 
 // The creature where it is, as of now.
 Perception::Estimate present(const CEntityAlive& creature, Perception::Source source);

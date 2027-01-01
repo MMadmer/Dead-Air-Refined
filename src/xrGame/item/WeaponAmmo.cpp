@@ -12,6 +12,7 @@
 #include "base/inventory_space.h"
 #include "alife/xrServer_Object_Base.h"
 #include "xrScriptEngine/script_function.hpp"
+#include "item/carried_data.h"
 
 #include <optional>
 
@@ -115,14 +116,13 @@ float CWeaponAmmo::OwnWeight() const
     return m_boxSize ? inherited::OwnWeight() * static_cast<float>(m_boxCurr) / m_boxSize : 0.f;
 }
 
-// The share of the price of rounds that a script asks for. Windows look at prices in every frame: an answer serves a second.
+// The share of the price of rounds that a script asks for. Windows look at prices in every frame: an answer serves for a while.
 static float rounds_price_share()
 {
-    constexpr u32 serves = 1000;
     static CScriptFunction<float> ask("actor_menu_inventory.CWeaponAmmo_GetCost");
     static float share = 1.f;
     static std::optional<u32> asked;
-    if (asked && Device.dwTimeContinual - *asked < serves)
+    if (asked && Device.dwTimeContinual - *asked < g_trade_shelf->price_asked_every)
         return share;
 
     asked = Device.dwTimeContinual;

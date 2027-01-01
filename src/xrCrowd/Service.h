@@ -22,7 +22,7 @@ public:
     struct Body
     {
         Fvector place{}, velocity{};
-        float radius = 0.4f;
+        float radius = 0;
     };
 
     explicit Service(const effects::World& around) : m_around(around) {}
@@ -35,7 +35,7 @@ public:
     std::vector<Body>& bodies() { return m_bodies; }
     // Somebody asked for them in the last one.
     // Whoever asked for them is told them for a while: a crowd far away goes on every few ticks only.
-    void want_bodies() const { m_bodies_wanted.store(120, std::memory_order_relaxed); }
+    void want_bodies() const;
     bool wants_bodies() const { return m_bodies_wanted.load(std::memory_order_relaxed) != 0; }
     Places& places() { return m_places; }
     Lanes& lanes() { return m_lanes; }

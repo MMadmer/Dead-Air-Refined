@@ -114,6 +114,8 @@ constexpr float own_share(u16 id, u32 section_crc)
 struct TemperRules
 {
     float rank{}, mates{}, hurt{}, character{}, backed{}, bold_from{}, timid_below{};
+    u32 full_company{}; // so many mates and more make him as bold as mates can
+    u32 lone_band{}; // the rank from which a man alone may be bold
 };
 
 // What a temper comes from.
@@ -133,13 +135,14 @@ inline Temper temper(const Nature& who, const TemperRules& rules)
     if (who.friendly)
         return Temper::careful;
     const float courage = rules.rank * float(who.band - 1) / 3.f + who.faction +
-        rules.mates * float(std::min(who.mates, 3u)) / 3.f - rules.hurt * (1.f - who.health) +
+        rules.mates * float(std::min(who.mates, rules.full_company)) / float(rules.full_company) -
+        rules.hurt * (1.f - who.health) +
         rules.character * (2.f * who.own - 1.f);
     if (!who.armed || who.timid || courage < rules.timid_below)
         return Temper::frightened;
     const bool alone = !who.mates && !who.backed;
     const float bold_from = rules.bold_from - (who.backed ? rules.backed : 0.f);
-    return courage >= bold_from && (!alone || who.band >= 3) ? Temper::bold : Temper::careful;
+    return courage >= bold_from && (!alone || who.band >= rules.lone_band) ? Temper::bold : Temper::careful;
 }
 
 // Milliseconds, but for the last.

@@ -23,8 +23,7 @@ namespace Parts
 {
 namespace
 {
-constexpr float wheel_follows = 0.1f; // of its way in a hundredth of a second: the hands are slower than the wheels
-constexpr float wheel_step = 0.01f; // s
+constexpr float wheel_step = 0.01f; // s, that VehiclePedals::hands_follow is of
 } // namespace
 
 Chassis::Chassis(CGameObject& object) : ObjectPart(object) {}
@@ -174,8 +173,7 @@ void Chassis::stop_engine()
 
 std::optional<Nav::Vehicle> Chassis::on_road() const
 {
-    constexpr float lies_over = 0.3f; // the cosine of what no wheels hold it at
-    if (!stands() || object().XFORM().j.y < lies_over || !m_train || !m_train->has_fuel())
+    if (!stands() || object().XFORM().j.y < g_vehicle_wheels->lies_over || !m_train || !m_train->has_fuel())
         return {};
     return m_wheels->on_road(object().BoundingBox(), object().cast_physics_shell_holder()->EffectiveGravity());
 }
@@ -196,7 +194,7 @@ void Chassis::turn_steering_wheel(const float seconds)
     const float behind = -m_wheels->steer_angle() - m_wheel_angle;
     if (fis_zero(behind))
         return;
-    m_wheel_angle += behind * (1.f - std::pow(1.f - wheel_follows, seconds / wheel_step));
+    m_wheel_angle += behind * (1.f - std::pow(1.f - g_vehicle_pedals->hands_follow, seconds / wheel_step));
     PKinematics(object().Visual())->SetLayer(m_wheel_turn, Fmatrix().rotateZ(m_wheel_angle));
 }
 
@@ -212,7 +210,7 @@ void Chassis::tell_presence() const
         .kind = Presence::Kind::Vehicle,
         .mass = body->getMass(),
         .breadth = 0.5f * std::min(box.vMax.x - box.vMin.x, box.vMax.z - box.vMin.z),
-        .press = 1.15f};
+        .press = g_vehicle_wheels->presses};
     holder->XFORM().transform_tiny(told.place, {middle.x, box.vMin.y, middle.z});
     presence::tell(told);
 }

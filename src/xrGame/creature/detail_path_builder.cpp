@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "creature/detail_path_builder.h"
+#include "creature/movement_tuning.h"
 #include "level/restricted_object.h"
 #include "base/ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
@@ -212,7 +213,7 @@ bool CDetailPathBuilder::compute_tangent(const STrajectoryPoint& start, const SC
 bool CDetailPathBuilder::build_circle_trajectory(
     const STrajectoryPoint& position, xr_vector<STravelPathPoint>* path, u32* vertex_id, const u32 velocity)
 {
-    const float min_dist = .1f;
+    const float min_dist = g_movement_tuning->point_distance;
     STravelPathPoint t;
     t.velocity = velocity;
     if (position.radius * _abs(position.angle) <= min_dist)
@@ -255,7 +256,7 @@ bool CDetailPathBuilder::build_circle_trajectory(
         n = 1;
     else
     {
-        int m = _min(iFloor(_abs(angle) / position.angular_velocity * 10.f + 1.5f),
+        int m = _min(iFloor(_abs(angle) / position.angular_velocity * g_movement_tuning->arc_points + 1.5f),
             iFloor(position.radius * _abs(angle) / min_dist + 1.5f));
         n = !m ? 1 : m;
     }

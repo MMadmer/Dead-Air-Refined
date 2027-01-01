@@ -17,9 +17,24 @@
 #include "object/GameObject.h"
 #include "creature/movement_manager.h"
 #include "object/ParticlesPlayer.h"
+#include "creature/ai/monsters/monster_voice.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
+struct InvisibilityRules
+{
+    u32 shortest_state;
+    float seen_within, veiled_within;
+    void Read(const Tuning::Section& in)
+    {
+        in(shortest_state, "shortest_state");
+        in(seen_within, "seen_within");
+        in(veiled_within, "veiled_within");
+    }
+};
+const Tuning::Table<InvisibilityRules> g_invisibility{"engine_invisibility"};
+
 constexpr u32 sound_of_change = MonsterSound::eMonsterSoundCustom | 6;
 }
 
@@ -32,14 +47,16 @@ void Veil::load(pcstr section)
     m_veiled_look = pSettings->r_string(section, "Predator_Visual");
     m_particles = pSettings->r_string(section, "Particle_Invisible");
 
-    m_shortest_state = pSettings->read_if_exists<u32>(section, "visibility_state_change_min_delay", 1000);
-    m_seen_radius = pSettings->read_if_exists<float>(section, "full_visibility_radius", 5.f);
-    m_veiled_radius = pSettings->read_if_exists<float>(section, "partial_visibility_radius", 10.f);
+    m_shortest_state =
+        pSettings->read_if_exists<u32>(section, "visibility_state_change_min_delay", g_invisibility->shortest_state);
+    m_seen_radius = pSettings->read_if_exists<float>(section, "full_visibility_radius", g_invisibility->seen_within);
+    m_veiled_radius =
+        pSettings->read_if_exists<float>(section, "partial_visibility_radius", g_invisibility->veiled_within);
 }
 
 void Veil::reload()
 {
-    add_sound("Sound_Invisibility_Change_State", MonsterSound::eNormalPriority,
+    add_sound("Sound_Invisibility_Change_State", g_monster_voice->invisibility,
         MonsterSound::eChannelIndependent << 1, sound_of_change);
 }
 

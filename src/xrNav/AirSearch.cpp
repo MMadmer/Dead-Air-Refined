@@ -4,6 +4,8 @@
 
 #include "AirSearch.h"
 
+#include "xrCore/Tuning.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -12,13 +14,21 @@ namespace Nav
 {
 namespace
 {
-// What a slice looks at, in cubes, and the cubes a way is worth.
-constexpr u32 AskedInSlice = 20000;
-constexpr u32 AllowedSteps = 40000;
-// How much the search prefers what leads to the goal: the way found is longer than the shortest by no more than this.
-constexpr float Greed = 1.5f;
-// A body comes down to an end without room by a slope no steeper than one to so many.
-constexpr float Slope = 8.f;
+// configs\engine\air_ways.ltx.
+struct AirWork
+{
+    u32 looked_in_frame, cubes;
+    float towards_goal, slope;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(looked_in_frame, "looked_in_frame", 1);
+        in(cubes, "cubes");
+        in(towards_goal, "towards_goal");
+        in(slope, "slope");
+    }
+};
+const Tuning::Table<AirWork> g_air_work{"engine_air_way"};
 
 u32 cube_at(const s32 (&corner)[3]) { return u32(corner[0]) | u32(corner[2]) << 11 | u32(corner[1]) << 22; }
 
@@ -75,7 +85,7 @@ AirSpace::Sight AirSearch::settle(End& end) const
     end.room = room.place;
     // Beyond the level the air is free as far as its edge.
     const bool has_room = room.sight == AirSpace::Sight::Clear && m_space->look_in_grid(end.place, end.room) != AirSpace::Sight::Blocked;
-    end.slack = has_room ? 0.f : Slope * end.place.distance_to(end.room);
+    end.slack = has_room ? 0.f : g_air_work->slope * end.place.distance_to(end.room);
     return room.sight;
 }
 
@@ -134,7 +144,7 @@ void AirSearch::offer(const u32 step)
 
 Outcome AirSearch::search()
 {
-    while (m_asked < AskedInSlice)
+    while (m_asked < g_air_work->looked_in_frame)
     {
         if (m_unfinished)
         {
@@ -142,7 +152,7 @@ Outcome AirSearch::search()
                 return Outcome::More;
             m_unfinished.reset();
         }
-        if (m_open.empty() || m_steps.size() > AllowedSteps)
+        if (m_open.empty() || m_steps.size() > g_air_work->cubes)
             return Outcome::NoWay;
         const Open best = m_open.front();
         std::ranges::pop_heap(m_open, std::ranges::greater{}, &Open::total);
@@ -261,7 +271,8 @@ void AirSearch::enter(const u32 from, const u32 axis, const s32 way, const s32 (
 
     const float cost = m_steps[line].cost + start.distance_to(place);
     const Step step{.place = place, .cube = cube_at(cube.at), .size = size, .from = from, .line = line,
-        .side = s32(axis + 1) * way, .cost = cost, .total = cost + Greed * place.distance_to(m_to.room)};
+        .side = s32(axis + 1) * way, .cost = cost,
+        .total = cost + g_air_work->towards_goal * place.distance_to(m_to.room)};
     const auto [found, is_new] = m_places.try_emplace(step.cube, u32(m_steps.size()));
     if (is_new)
         m_steps.push_back(step);

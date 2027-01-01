@@ -42,12 +42,21 @@
 #include "creature/stalker_base_action.h"
 #include "creature/stalker_movement_manager_base.h"
 #include "creature/wrapper_abstract.h"
+#include "xrCore/Tuning.h"
 
 using namespace StalkerDecisionSpace;
 using namespace MonsterSpace;
 
 namespace
 {
+struct SuppressPlan
+{
+    u32 weight;
+
+    void Read(const Tuning::Section& in) { in(weight, "suppress_weight", 1, u16(-1)); }
+};
+const Tuning::Table<SuppressPlan> g_suppress_plan{"engine_npc_tactics"};
+
 // Replaced stock evaluator: holds the stock one and answers with it while its feature does not decide.
 template <typename TStock>
 class CDaAiTacticsStockEvaluator : public CStalkerPropertyEvaluator
@@ -202,7 +211,10 @@ class CDaAiActionSuppressFire final : public CStalkerActionCombatBase
     using inherited = CStalkerActionCombatBase;
 
 public:
-    CDaAiActionSuppressFire(CAI_Stalker* object, pcstr name) : inherited(object, name) { set_weight(2); }
+    CDaAiActionSuppressFire(CAI_Stalker* object, pcstr name) : inherited(object, name)
+    {
+        set_weight(edge_value_type(g_suppress_plan->weight));
+    }
 
     void initialize() override
     {

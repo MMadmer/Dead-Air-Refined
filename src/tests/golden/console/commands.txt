@@ -321,9 +321,9 @@ r2_dof_pickable	0	integer value in range [0,1]
 r2_dof_sky	30.	float value in range [-10000.000,10000.000]
 r2_dof_time	0.05	float value in range [0.000,10.000]
 r2_dynamic_wet_surfaces	on	'on/off' or '1/0'
-r2_dynamic_wet_surfaces_far	20.	float value in range [20.000,100.000]
+r2_dynamic_wet_surfaces_far	45.	float value in range [20.000,100.000]
 r2_dynamic_wet_surfaces_near	5.	float value in range [5.000,70.000]
-r2_dynamic_wet_surfaces_sm_res	256	integer value in range [64,2048]
+r2_dynamic_wet_surfaces_sm_res	1024	integer value in range [64,2048]
 r2_exp_donttest_shad	off	'on/off' or '1/0'
 r2_filmgrain	0	integer value in range [0,1]
 r2_fxaa	0	integer value in range [0,1]
@@ -365,9 +365,9 @@ r2_postprocess_var_z	-1.	float value in range [-1.000,1.000]
 r2_reflections	0	has no effect
 r2_shadow_cascede_old		has no effect
 r2_shadow_cascede_zcul	off	'on/off' or '1/0'
-r2_shadow_map_size	2048	256/512/1024/1032/1536/2048/2560/3072/3584/4096/5120/6144/7168/8192/9216/10240/11264/12288/13312/14336/15360/16384
+r2_shadow_map_size	1536	256/512/1024/1032/1536/2048/2560/3072/3584/4096/5120/6144/7168/8192/9216/10240/11264/12288/13312/14336/15360/16384
 r2_slight_fade	0.5	float value in range [0.200,1.000]
-r2_smap_size	2048	256/512/1024/1032/1536/2048/2560/3072/3584/4096/5120/6144/7168/8192/9216/10240/11264/12288/13312/14336/15360/16384
+r2_smap_size	1536	256/512/1024/1032/1536/2048/2560/3072/3584/4096/5120/6144/7168/8192/9216/10240/11264/12288/13312/14336/15360/16384
 r2_soft_particles	on	'on/off' or '1/0'
 r2_soft_water	on	'on/off' or '1/0'
 r2_ssa_lod_a	64.	float value in range [16.000,96.000]
@@ -399,7 +399,7 @@ r2_sun_focus		has no effect
 r2_sun_lumscale	1.	float value in range [-1.000,3.000]
 r2_sun_lumscale_amb	1.	float value in range [0.000,3.000]
 r2_sun_lumscale_hemi	1.	float value in range [0.000,3.000]
-r2_sun_near	20.	float value in range [1.000,150.000]
+r2_sun_near	20.	has no effect
 r2_sun_near_border	0.75	has no effect
 r2_sun_quality	st_opt_medium	st_opt_low/st_opt_medium/st_opt_high/st_opt_ultra/st_opt_extreme
 r2_sun_shafts	st_opt_medium	st_opt_off/st_opt_low/st_opt_medium/st_opt_high
@@ -425,21 +425,21 @@ r2_wait_sleep	0	integer value in range [0,1]
 r2_wait_timeout	500	integer value in range [100,1000]
 r2em	0.	float value in range [0.000,4.000]
 r3_dynamic_wet_surfaces	on	'on/off' or '1/0'
-r3_dynamic_wet_surfaces_far	20.	float value in range [20.000,100.000]
+r3_dynamic_wet_surfaces_far	45.	float value in range [20.000,100.000]
 r3_dynamic_wet_surfaces_near	5.	float value in range [5.000,70.000]
-r3_dynamic_wet_surfaces_sm_res	256	integer value in range [64,2048]
+r3_dynamic_wet_surfaces_sm_res	1024	integer value in range [64,2048]
 r3_gbuffer_opt		has no effect
 r3_msaa	st_opt_off	has no effect
 r3_msaa_alphatest	st_opt_off	has no effect
 r3_use_dx10_1		has no effect
 r3_volumetric_smoke	on	'on/off' or '1/0'
-r3_water_refl	st_opt_high	st_opt_off/st_opt_low/st_opt_medium/st_opt_high/st_opt_ultra
+r3_water_refl	st_opt_medium	st_opt_off/st_opt_low/st_opt_medium/st_opt_high/st_opt_ultra
 r3_water_refl_half_depth		has no effect
 r3_water_refl_jitter	on	'on/off' or '1/0'
 r4_enable_tessellation	on	'on/off' or '1/0'
 r4_wireframe	off	'on/off' or '1/0'
 r__aa	?	st_aa_off/st_aa_fxaa/st_aa_smaa/st_aa_taa
-r__actor_shadow	0	integer value in range [0,1]
+r__actor_shadow	1	integer value in range [0,1]
 r__aref_quality	128	integer value in range [64,255]
 r__async_verify		has no effect
 r__autolod	1	integer value in range [0,1]
@@ -479,9 +479,9 @@ r__dbg_sun_cascades	0	integer value in range [0,1]
 r__dbg_trees	0	integer value in range [0,262143]
 r__dbg_wood	0	integer value in range [0,6]
 r__debris	160	integer value in range [0,1024]
-r__detail_density	0.6	float value in range [0.100,1.000]
+r__detail_density	0.5	float value in range [0.100,1.000]
 r__detail_height	1.	float value in range [0.100,2.000]
-r__detail_radius	49	integer value in range [49,300]
+r__detail_radius	105	integer value in range [49,300]
 r__detail_scale_on_fade	0	integer value in range [0,1]
 r__dlss	st_dlss_off	st_dlss_off/st_dlss_dlaa/st_dlss_quality/st_dlss_balanced/st_dlss_performance/st_dlss_ultra_performance
 r__dlss_model	st_dlss_model_auto	st_dlss_model_auto/st_dlss_model_k/st_dlss_model_l/st_dlss_model_m
@@ -520,9 +520,9 @@ r__grade_sat	0.9	float value in range [0.000,2.000]
 r__grass_blades_stats		(no arguments)
 r__grass_distance	?	grass_distance_minimum/grass_distance_low/grass_distance_medium/grass_distance_high/grass_distance_maximum
 r__grass_fade_flat	0.	float value in range [0.000,1.000]
-r__grass_fade_start	0.	float value in range [0.000,0.950]
+r__grass_fade_start	0.7	float value in range [0.000,0.950]
 r__grass_occlusion	7	integer value in range [0,7]
-r__grass_shadow_dist	40	integer value in range [8,150]
+r__grass_shadow_dist	60	integer value in range [8,150]
 r__grass_shadow_fade	10	integer value in range [0,50]
 r__grass_species_pin		(no arguments)
 r__grass_tint	0.12	float value in range [0.000,1.000]
@@ -530,7 +530,7 @@ r__grass_tint_base	1.	float value in range [0.000,4.000]
 r__grass_tint_scale	12.	float value in range [1.000,64.000]
 r__gtao_blend	0.12	float value in range [0.020,1.000]
 r__gtao_half	0	integer value in range [0,1]
-r__gtao_slices	3	integer value in range [1,4]
+r__gtao_slices	2	integer value in range [1,4]
 r__gtao_temporal	1	integer value in range [0,1]
 r__hdr_output	st_hdr_off	st_hdr_off/st_hdr_hdr10/st_hdr_scrgb
 r__hdr_paper_white	0.	float value in range [0.000,500.000]
@@ -544,7 +544,7 @@ r__light_dyn_shared	1	integer value in range [0,1]
 r__light_falloff	1.	float value in range [0.000,1.000]
 r__light_falloff_core	4.	float value in range [0.000,64.000]
 r__light_falloff_gain	1.7	float value in range [0.100,10.000]
-r__light_shadow_budget	0	integer value in range [0,64]
+r__light_shadow_budget	32	integer value in range [0,64]
 r__light_shadow_cache	1	integer value in range [0,2]
 r__local_exposure	1.	float value in range [0.000,1.000]
 r__lod_bright	1.	float value in range [0.200,2.000]
@@ -564,7 +564,7 @@ r__motion_vectors	0	integer value in range [0,1]
 r__mt_dynamic	1	integer value in range [0,1]
 r__mt_static	1	integer value in range [0,1]
 r__npc_torch_shadow	0	integer value in range [0,1]
-r__optimize_static_geom	st_optimize_med	st_optimize_off/st_optimize_low/st_optimize_med/st_optimize_high
+r__optimize_static_geom	st_optimize_off	st_optimize_off/st_optimize_low/st_optimize_med/st_optimize_high
 r__parallax_debug	0	integer value in range [0,3]
 r__parallax_depth	0.0105	float value in range [0.000,0.200]
 r__parallax_force	1	integer value in range [0,1]
@@ -585,7 +585,7 @@ r__puddles_buildup	90.	float value in range [5.000,600.000]
 r__puddles_damp	0.1	float value in range [0.000,1.000]
 r__puddles_dark	0.65	float value in range [0.200,1.000]
 r__puddles_debug	0	integer value in range [0,3]
-r__puddles_dist	20	integer value in range [5,200]
+r__puddles_dist	60	integer value in range [5,200]
 r__puddles_dry	4.	float value in range [0.500,20.000]
 r__puddles_edge	0.3	float value in range [0.000,1.000]
 r__puddles_facing	0.03	float value in range [0.000,1.000]
@@ -643,9 +643,9 @@ r__sss_thick	0.5	float value in range [0.050,3.000]
 r__submit_thread	1	integer value in range [0,1]
 r__sun_cache_ms	0	integer value in range [0,1000]
 r__sun_cascade_blend	0.2	float value in range [0.000,0.500]
-r__sun_cascade_far	160.	float value in range [60.000,800.000]
-r__sun_cascade_mid	40.	float value in range [20.000,200.000]
-r__sun_shadow_fade	140.	float value in range [20.000,800.000]
+r__sun_cascade_far	240.	float value in range [60.000,800.000]
+r__sun_cascade_mid	60.	float value in range [20.000,200.000]
+r__sun_shadow_fade	210.	float value in range [20.000,800.000]
 r__supersample	1	has no effect
 r__taa	0	integer value in range [0,1]
 r__terrain_blend	1.	float value in range [0.000,1.000]
@@ -671,7 +671,7 @@ r__veg_discard	0.5	float value in range [0.200,16.000]
 r__veg_mt	1	integer value in range [0,1]
 r__visor_drops	512	integer value in range [0,1024]
 r__visor_drops_stats		(no arguments)
-r__voxel_detail	1.	float value in range [0.500,4.000]
+r__voxel_detail	1.25	float value in range [0.500,4.000]
 r__vram_census		(no arguments)
 r__vrs	-1	integer value in range [-1,2]
 r__vrs_debug	0	integer value in range [0,1]
@@ -682,11 +682,11 @@ r__vrs_passes	127	integer value in range [0,127]
 r__vrs_threshold	1.	float value in range [0.250,4.000]
 r__wallmark_ttl	50.	float value in range [1.000,600.000]
 r__wallmarks_on_skeleton	0	integer value in range [0,1]
-r__water_caustics	0	integer value in range [0,1]
+r__water_caustics	1	integer value in range [0,1]
 r__water_ripple	512	integer value in range [0,1024]
 r__water_ripple_stats		(no arguments)
 r__water_underwater	3	integer value in range [1,4]
-r__water_waves	8	integer value in range [0,8]
+r__water_waves	6	integer value in range [0,8]
 r__wet_detail	2	integer value in range [0,2]
 r__wmark_bump	3.	float value in range [0.000,16.000]
 r__wmark_gbuf	1	integer value in range [0,2]

@@ -35,7 +35,7 @@ void CDetailPathManager::reinit()
     m_use_dest_orientation = false;
     m_state_patrol_path = false;
     m_time_path_built = 0;
-    m_extrapolate_length = 8.f;
+    m_extrapolate_length = g_movement_tuning->beyond_way;
     m_distance_to_target = flt_max;
     m_distance_to_target_actual = false;
 }

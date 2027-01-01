@@ -12,12 +12,26 @@
 #include "IGame_Level.h"
 #include "VoxelTerrain.h"
 #include "xrCore/Prof.h"
+#include "xrCore/Tuning.h"
 #include "xrSound/SoundAcoustics.h"
 
 namespace
 {
-// The game's milliseconds between two frames that are no more the run of its clock but a jump: a sleep, a load.
-constexpr s64 jump_ms = 60000;
+// What the environment tells its services beside the weather (configs\engine\environment.ltx).
+struct EnvironmentRules
+{
+    s64 clock_jump;
+    float humidity_clear, humidity_cloud, humidity_fall;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(clock_jump, "clock_jump");
+        in(humidity_clear, "humidity_clear");
+        in(humidity_cloud, "humidity_cloud");
+        in(humidity_fall, "humidity_fall");
+    }
+};
+const Tuning::Table<EnvironmentRules> g_environment_rules{"engine_environment"};
 } // namespace
 
 CEnvironment::CEnvironment()
@@ -169,7 +183,7 @@ env::WeatherFrame CEnvironment::weather_frame(const SPrecipState& precip) const
 IEnvironment::OpenWind CEnvironment::TellOpenWind() const
 {
     const env::WindFrame& air = env::frame().wind;
-    return {air.SteadyBreeze(1.5f), {air.field_ofs.x, air.field_ofs.y, air.Swing()}};
+    return {air.SteadyBreeze(env::UsualHeight()), {air.field_ofs.x, air.field_ofs.y, air.Swing()}};
 }
 
 Fvector CEnvironment::SunlightWay() const
@@ -199,13 +213,6 @@ void CEnvironment::Publish()
     env::publish();
 }
 
-shared_str CEnvironment::SwitchCycle(const shared_str& cycle)
-{
-    const shared_str before = weather.CycleName();
-    weather.SetCycle(cycle, true);
-    return before;
-}
-
 void CEnvironment::ForgetWorld()
 {
     // (First of all: its work may be reading the openness.)
@@ -216,6 +223,8 @@ void CEnvironment::ForgetWorld()
     water.Reset();
     openness.Reset();
     da_snow_field_reset();
+    weather.LayCycle({});
+    weather.SetClimateCycle({});
     Publish();
 }
 
@@ -242,7 +251,7 @@ void CEnvironment::OnFrame()
     const u64 game_ms = g_pWorld->GetEnvironmentGameTime();
     if (stands)
     {
-        const bool jumped = Device.dwPrecacheFrame || std::abs(s64(game_ms - m_game_ms)) > jump_ms;
+        const bool jumped = Device.dwPrecacheFrame || std::abs(s64(game_ms - m_game_ms)) > g_environment_rules->clock_jump;
         m_game_ms = game_ms;
         rain_field.Update(weather.now, wind.State().cloud_ofs, Device.vCameraPosition, openness.State().map, delta, jumped);
     }
@@ -258,9 +267,11 @@ void CEnvironment::OnFrame()
 
     // A clear day is dry, a cloudy one less so, and what falls or stands in the air has all the water it can hold.
     const SDaClimateSample& air = da_climate_now();
-    const float humidity = .5f + .3f * air.cloud + .3f * std::min(weather.now.rain_density + air.fog, 1.f);
+    const EnvironmentRules& rules = *g_environment_rules;
+    const float humidity = rules.humidity_clear + rules.humidity_cloud * air.cloud +
+        rules.humidity_fall * std::min(weather.now.rain_density + air.fog, 1.f);
     // The way of a sound that is far goes through many tongues of the field of gusts: it has the wind of them all.
-    GEnv.Sound->set_air(air.t_air, humidity, wind.State().SteadyBreeze(SoundWind::HEIGHT));
+    GEnv.Sound->set_air(air.t_air, humidity, wind.State().SteadyBreeze(g_sound_wind->height));
 }
 
 void CEnvironment::RenderSky()

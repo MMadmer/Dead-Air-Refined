@@ -1,0 +1,16 @@
+; Impostors: the pictures a model that is small on the screen is drawn by (docs/dead-air/CLUSTERS.md).
+
+[engine_impostors]
+fewest_triangles = 512       ; of a model's coarsest levels together; one with fewer is cheaper as it is
+asked_at = 2                 ; times the size at which the picture takes over: the pictures are asked for there
+stands_to = 1.1              ; of that size, to which a picture that stands is let grow
+other_view_frames = 30       ; frames a picture stays in the views other than the eye's after it was used last
+given_away_frames = 90       ; frames unused after which its place may go to another
+closed_frames = 4096         ; frames all of them are unused after which their memory is let go of
+
+; A model whose walls and roof fill the faces of its box gets a shell of pictures, any other one views from all sides.
+[engine_impostors_shape]
+face_relief = 0.05           ; of the box's longest side: how far under a face what lies along it may be
+face_along = 0.8             ; the cosine between a face and what lies along it
+face_filled = 0.8            ; of its area, a face that counts as a wall
+edge = 0.02                  ; of the longest side: a face that narrow is the edge of a sheet

@@ -1,0 +1,17 @@
+; What a blow of some monsters does besides the damage. A monster may have most of these in its own section; what stands
+; here is for the one that is silent.
+
+; Now and then it throws whom it strikes.
+[engine_special_blows_throwing]
+chance = 0.25                 ; of a blow (critical_hit_chance)
+stronger = 10                 ; times the impulse of it
+
+; It takes the breath of the player, and the thing out of his hands when he has less left than that.
+[engine_special_blows_exhausting]
+breath = 0.2                  ; of his stamina (stamina_hit)
+
+; It takes his breath by the weight of his weapon, and the weapon when too little is left.
+[engine_special_blows_disarming]
+breath_per_weight = 0.02      ; of his stamina, for a kilogram (weight_to_stamina_hit)
+drops_under = 3               ; times the breath it costs, with less of which he loses the weapon (weapon_drop_stamina_k)
+drop_speed = 8                ; metres a second, of the weapon as it flies away (weapon_drop_velocity)

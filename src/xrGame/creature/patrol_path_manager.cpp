@@ -9,6 +9,7 @@
 #include "pch_script.h"
 #include "object/GameObject.h"
 #include "creature/patrol_path_manager.h"
+#include "creature/movement_tuning.h"
 #include "object/script_game_object.h"
 #include "level/restricted_object.h"
 #include "base/ai_space.h"
@@ -187,7 +188,7 @@ void CPatrolPathManager::select_point(const Fvector& position, u32& dest_vertex_
 
         m_curr_point_index = vertex->vertex_id();
 
-        if (!m_game_object->Position().similar(vertex->data().position(), .1f))
+        if (!m_game_object->Position().similar(vertex->data().position(), g_movement_tuning->at_point))
         {
             dest_vertex_id = vertex->data().level_vertex_id();
             m_dest_position = vertex->data().position();

@@ -6,14 +6,27 @@
 
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
+#include "xrCore/Tuning.h"
 #include "xrUICore/Static/UIPadGlyph.h"
 #include "xrUICore/Static/UIShape.h"
 #include "xrUICore/Static/UIStatic.h"
 
 namespace
 {
-constexpr float card_comes = 0.25f, card_goes = 0.2f; // seconds
-constexpr float card_way = 20.f;                      // units it comes from the side
+// configs\engine\lesson_card.ltx
+struct LessonLook
+{
+    float comes, goes, way, key_gap;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(comes, "comes", EPS);
+        in(goes, "goes", EPS);
+        in(way, "way");
+        in(key_gap, "key_gap");
+    }
+};
+const Tuning::Table<LessonLook> g_lesson_look{"engine_lesson_card"};
 } // namespace
 
 // The buttons a lesson is about, as they are printed on what the player holds.
@@ -47,7 +60,7 @@ public:
     pcstr GetDebugType() override { return "CUILessonKeys"; }
 
 private:
-    float Gap() const { return GetHeight() * 0.36f * UI().get_current_kx(); }
+    float Gap() const { return GetHeight() * g_lesson_look->key_gap * UI().get_current_kx(); }
 
     xr_vector<int> m_keys;
 };
@@ -107,8 +120,7 @@ void CUILessonCard::Fill(const ui::LessonCard& card)
         if (known)
             m_sign->style.Edit().kind = kind;
     }
-    m_actions = card.actions;
-    FillKeys();
+    FillKeys(card);
     Place();
 }
 
@@ -132,12 +144,12 @@ void CUILessonCard::FillPicture(const shared_str& name)
     }
 }
 
-bool CUILessonCard::FillKeys()
+bool CUILessonCard::FillKeys(const ui::LessonCard& card)
 {
     if (!m_keys)
         return false;
     xr_vector<int> keys;
-    for (const int action : m_actions)
+    for (const int action : card.actions)
     {
         if (const int key = ui::lesson_key(action))
             keys.push_back(key);
@@ -172,18 +184,18 @@ void CUILessonCard::Place()
 void CUILessonCard::Update()
 {
     m_binder.Show(m_model);
-    const bool up = m_model.card.Get().has_value();
-    if (!up && m_share <= 0.f)
+    const std::optional<ui::LessonCard>& card = m_model.card;
+    if (!card && m_share <= 0.f)
         return;
 
-    if (up && FillKeys()) // the player has taken the other device
+    if (card && FillKeys(*card)) // the player has taken the other device, or bound another key
         Place();
-    const float way = up ? Device.fTimeDelta / card_comes : -Device.fTimeDelta / card_goes;
+    const float way = card ? Device.fTimeDelta / g_lesson_look->comes : -Device.fTimeDelta / g_lesson_look->goes;
     const float share = std::clamp(m_share + way, 0.f, 1.f);
     if (share != m_share || !GetVisible())
     {
         m_share = share;
-        SetMotion({(1.f - share) * card_way * UI().get_current_kx(), 0.f},
+        SetMotion({(1.f - share) * g_lesson_look->way * UI().get_current_kx(), 0.f},
             color_rgba(255, 255, 255, iFloor(share * 255.f + 0.5f)));
         SetVisible(share > 0.f);
     }

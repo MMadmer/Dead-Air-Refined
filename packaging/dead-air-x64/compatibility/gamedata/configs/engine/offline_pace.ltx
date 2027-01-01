@@ -1,0 +1,11 @@
+; The simulation round the player and far from him: how the time of a frame is shared among its objects. Their number is of
+; [alife].
+
+; The objects of the world that are far from the player.
+[engine_offline_pace]
+stretch_most = 4              ; times its usual time a pass may take when more objects are due than it has time for
+cost_passes = 8               ; updates of objects of one class the time such an update takes is averaged over
+
+; The objects of the level that may become real.
+[engine_offline_turn]
+arrivals = 0.5                ; of the time of a turn: what a crowd the player comes to may take of it, at most

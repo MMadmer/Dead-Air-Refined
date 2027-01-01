@@ -78,7 +78,7 @@ function news(ctx, text, sender, duration, icon)
 		who = sender
 	end
 	if (who == nil and type(icon) == "string" and icon ~= "") then who = icon end
-	local ms = math.floor((tonumber(duration) or 5) * 1000)
+	local ms = math.floor((tonumber(duration) or xms_nq_load.default_of("news.tip", "duration")) * 1000)
 	local ok, e = pcall(news_manager.send_tip, a, util.format_text(ctx, text), nil, who, ms)
 	if not (ok) then util.err("news.tip: %s", tostring(e)) end
 	return ok
@@ -1198,7 +1198,7 @@ K["map.spot"] = {
 	run = function(ctx, p)
 		local id = util.resolve_target_id(ctx, p.target)
 		if not (id) then error("map.spot: target not found") end
-		local spot = p.spot or "secondary_task_location"
+		local spot = p.spot or xms_nq_load.default_of("map.spot", "spot")
 		local hint = p.text and util.format_text(ctx, p.text) or ""
 		if (level.map_has_object_spot(id, spot) == 0) then level.map_add_object_spot(id, spot, hint) end
 	end,
@@ -1208,7 +1208,9 @@ K["map.unspot"] = {
 	run = function(ctx, p)
 		local id = util.resolve_target_id(ctx, p.target)
 		if not (id) then return end
-		level.map_remove_object_spot(id, p.spot or "secondary_task_location")
+		local spot = p.spot or xms_nq_load.default_of("map.unspot", "spot")
+		-- the mark of a task is taken away by task.set_target
+		if (level.map_has_free_object_spot(id, spot)) then level.map_remove_object_spot(id, spot) end
 	end,
 }
 
@@ -1317,8 +1319,7 @@ K["quest_status"] = {
 
 K["task_status"] = {
 	test = function(ctx, p)
-		local st = ctx.qs and ctx.qs.tasks and ctx.qs.tasks[p.task] or "none"
-		return st == p.is
+		return (xms_nq_task.state_of(ctx.uid, ctx.qs, p.task) or "none") == p.is
 	end,
 }
 
@@ -1326,9 +1327,7 @@ K["task_status"] = {
 -- is not" without splitting the task into two quests.
 K["objective_status"] = {
 	test = function(ctx, p)
-		local per_task = ctx.qs and ctx.qs.objectives and ctx.qs.objectives[p.task]
-		local st = per_task and per_task[p.objective] or "none"
-		return st == p.is
+		return (xms_nq_task.step_state_of(ctx, p.task, p.objective) or "none") == p.is
 	end,
 }
 
@@ -1387,10 +1386,8 @@ local function relation_of(ctx, who)
 	if (comm and relation_registry and relation_registry.community_relation) then
 		local ok, g = pcall(relation_registry.community_relation, comm, util.go_community(a))
 		if (ok and g) then
-			local friends = (game_relations and game_relations.FRIENDS) or 1000
-			local enemies = (game_relations and game_relations.ENEMIES) or -1000
-			if (g >= friends) then return "friend" end
-			if (g <= enemies) then return "enemy" end
+			if (g >= game_relations.FRIENDS) then return "friend" end
+			if (g <= game_relations.ENEMIES) then return "enemy" end
 			return "neutral"
 		end
 	end
@@ -1452,6 +1449,8 @@ K["event.incident"] = {
 	test = function(ctx, p, evt) return incident_matches(ctx, p, evt.row) end,
 }
 
+local INCIDENTS_MOST = system_ini():r_u32("engine_life_calls", "incidents_most")
+
 K["incident_happened"] = {
 	test = function(ctx, p)
 		local life = life_api()
@@ -1459,7 +1458,8 @@ K["incident_happened"] = {
 		local secs, is_game = util.duration_secs(p.within)
 		if not (now and secs) then return false end
 		local rows = life.incidents({
-			since = now - (is_game and secs or secs * level.get_time_factor()), kind = p.told or p.what, place = p.smart, limit = 1024,
+			since = now - (is_game and secs or secs * level.get_time_factor()), kind = p.told or p.what, place = p.smart,
+			limit = INCIDENTS_MOST,
 		})
 		for _, row in ipairs(rows or {}) do
 			if (incident_matches(ctx, p, row)) then return true end

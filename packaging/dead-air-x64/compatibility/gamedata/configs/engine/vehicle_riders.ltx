@@ -1,0 +1,20 @@
+; How an NPC takes a seat in a vehicle and leaves it (the scheme "vehicle", xr_vehicle.script). How he drives is
+; vehicle_drivers.ltx.
+
+[engine_vehicle_riders]
+looks_every = 1000            ; milliseconds between two looks for a seat while he walks to it
+seat_kept = 3000              ; milliseconds a seat is kept for him after such a look: longer than from one look to the next
+patience = 5000               ; milliseconds without a seat, or without a way, before his logic hears of it
+door = 2000                   ; milliseconds for a door to open; one that stands against a wall is not waited for longer
+reach = 1.5                   ; metres to the place he gets in at
+reach_from_node = 4           ; metres, the same where the last node of the level he can stand on is not nearer
+; Nobody gets out of what moves.
+stands_within = 0.01          ; square metres of distance: a vehicle that has gone no farther is in the same place
+stands_for = 500              ; milliseconds in the same place, after which it stands
+
+; The answers for a section of his logic that is silent.
+[engine_vehicle_riders_section]
+radius = 50                   ; metres around him, within which he looks for the nearest vehicle
+gap = 12                      ; metres behind what he drives after
+moving = patrol               ; the state he walks to the vehicle in
+standing = guard              ; the state he waits in

@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "item/Inventory.h"
+#include "item/carried_data.h"
 #include "item/Weapon.h"
 #include "item/Grenade.h"
 #include "player/Actor.h"
@@ -32,8 +33,8 @@ void CInventory::RereadRules()
 CInventory::Rules::Rules()
 {
     max_weight = pSettings->r_float("inventory", "max_weight");
-    worn_weight = tuned_number(*pSettings, "inventory", "worn_weight", 0.3f, 0.f, 1.f);
-    max_belt = pSettings->read_if_exists<s32>("inventory", "max_belt", 5);
+    worn_weight = tuned_number(*pSettings, "inventory", "worn_weight", g_inventory_usual->worn_weight, 0.f, 1.f);
+    max_belt = pSettings->read_if_exists<s32>("inventory", "max_belt", s32(g_inventory_usual->max_belt));
     ammo_belt = pSettings->read_if_exists<bool>("inventory", "use_ammo_belt", false);
 
     // The slot that is no slot.

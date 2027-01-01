@@ -10,6 +10,7 @@
 #include "alife/alife_object_registry.h"
 #include "alife/alife_simulator.h"
 #include "xrCommon/xr_hash_map.h"
+#include "xrCore/Tuning.h"
 
 #include <cmath>
 #include "alife/alife_simulator_base.h"
@@ -21,12 +22,23 @@
 
 namespace
 {
+// configs\engine\player_condition.ltx
+struct PlayerAdrenalineData
+{
+    float wider_view;
+
+    void Read(const Tuning::Section& in) { in(wider_view, "wider_view"); }
+};
+const Tuning::Table<PlayerAdrenalineData> g_player_adrenaline{"engine_player_adrenaline"};
+
 xr_flat_hash_map<u16, SActorAdrenalineSaveState> staged_adrenaline;
 
 u32 checksum_of(pcstr section) { return crc32(section, u32(xr_strlen(section))); }
 
 bool still_runs(const float seconds) { return std::isfinite(seconds) && seconds > 0.f; }
 } // namespace
+
+float Adrenaline::view_scale() const { return 1.f + g_player_adrenaline->wider_view * m_left; }
 
 void Adrenaline::set(const float seconds)
 {

@@ -8,6 +8,7 @@
 
 #include "xrCore/Animation/Bone.hpp"
 #include "xrCore/BoneSet.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/xrCore.h"
 
 #include <cmath>
@@ -146,18 +147,45 @@ struct Pace
     float rate{1.f}; // of the clip
     float stride{1.f}; // of its steps
 };
-constexpr float least_rate = 0.85f, most_rate = 1.2f;
-constexpr float least_stride = 0.6f, most_stride = 1.35f;
+
+// configs\engine\motion_steps.ltx
+struct PaceRules
+{
+    float least_rate, most_rate, least_stride, most_stride;
+    float clip_goes_from, body_goes_from, rate_follows;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(least_rate, "least_rate", EPS_L);
+        in(most_rate, "most_rate", least_rate);
+        in(least_stride, "least_stride", EPS_L);
+        in(most_stride, "most_stride", least_stride);
+        in(clip_goes_from, "clip_goes_from", EPS_L);
+        in(body_goes_from, "body_goes_from");
+        in(rate_follows, "rate_follows");
+    }
+};
+inline const Tuning::Table<PaceRules> g_pace{"engine_motion_steps"};
+
+// Metres: how long the leg is that lengths and times of a foot are told for.
+struct UsualLeg
+{
+    float length;
+
+    void Read(const Tuning::Section& in) { in(length, "leg_of", EPS_L); }
+};
+inline const Tuning::Table<UsualLeg> g_usual_leg{"engine_legs"};
 
 inline Pace pace(const float body, const float clip)
 {
-    if (clip < 0.3f || body < 0.05f)
+    const PaceRules& rules = *g_pace;
+    if (clip < rules.clip_goes_from || body < rules.body_goes_from)
         return {};
-    const float whole = body / clip, rate = clampr(std::sqrt(whole), least_rate, most_rate);
-    return {rate, clampr(whole / rate, least_stride, most_stride)};
+    const float whole = body / clip, rate = clampr(std::sqrt(whole), rules.least_rate, rules.most_rate);
+    return {rate, clampr(whole / rate, rules.least_stride, rules.most_stride)};
 }
 
-// Brings the rate of a playing clip to the speed of its body, within about a tenth of a second. `authored`: the speed the
+// Brings the rate of a playing clip to the speed of its body, soon but not at once. `authored`: the speed the
 // motion has by its file, `body`: metres a second of the body over the ground. A body that stands leaves the rate as it is.
 void keep_pace(CBlend& blend, const Gait& gait, float authored, float body, float seconds);
 } // namespace gait

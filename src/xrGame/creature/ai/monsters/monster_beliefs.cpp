@@ -41,6 +41,8 @@ void learn(Perception::Beliefs& beliefs, const CEntityAlive& creature, Perceptio
     const Perception::Belief* held = about(beliefs, word.target);
     if (!held)
         beliefs.forget(word.target);
+    // A mutant doubts nothing: the newest word counts. An estimate gets worse without end.
+    const Perception::BeliefRules newest_wins{u32(-1), usual->reacquire, usual->age_growth, flt_max};
     beliefs.take(word, held && held->enemy, Device.dwTimeGlobal, Device.dwFrame, newest_wins);
     beliefs.find(word.target)->object = handle_of(&creature);
 }

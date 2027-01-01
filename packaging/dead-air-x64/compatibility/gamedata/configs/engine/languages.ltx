@@ -1,0 +1,26 @@
+; The languages of the game. A language is a folder of configs\text, and its own language.ltx says what it is; a folder
+; without one is known by its name here.
+
+[engine_languages]
+of_the_game = eng, rus        ; the languages of the game itself, asked for a text before any other
+native = rus                  ; the one the game is written in
+not_languages = map_desc      ; folders beside them that hold something else
+offered_from = 2              ; one without a language.ltx is offered when it has one of so many of the files of the largest
+
+; folder = code (BCP 47), code page of its texts, the language whose text stands where it has none
+[engine_known_languages]
+eng = en, 1251, rus
+rus = ru, 1251, eng
+; The folders the translations and the mods of the series have used.
+ru = ru, 1251, rus
+ukr = uk, 1251, rus
+bel = be, 1251, rus
+pol = pl, 1250, eng
+cze = cs, 1250, eng
+hun = hu, 1250, eng
+ger = de, 1252, eng
+deu = de, 1252, eng
+fra = fr, 1252, eng
+ita = it, 1252, eng
+spa = es, 1252, eng
+por = pt, 1252, eng

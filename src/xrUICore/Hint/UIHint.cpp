@@ -11,6 +11,23 @@
 #include "Static/UIStatic.h"
 #include "Windows/UIFrameWindow.h"
 #include "XML/UIXmlInitBase.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct WindowHint
+{
+    u32 after;
+    float higher;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(after, "after");
+        in(higher, "higher");
+    }
+};
+const Tuning::Table<WindowHint> g_window_hint{"engine_window_hint"};
+} // namespace
 
 UIHint::UIHint() : CUIWindow("UIHint")
 {
@@ -55,7 +72,7 @@ void UIHint::set_text(LPCSTR text)
 
     Fvector2 new_size;
     new_size.x = GetWndSize().x;
-    new_size.y = m_text->GetWndSize().y + 20.0f;
+    new_size.y = m_text->GetWndSize().y + g_window_hint->higher;
 
     m_background->SetWndSize(new_size);
     SetWndSize(m_background->GetWndSize());
@@ -73,7 +90,7 @@ void UIHint::Draw()
 
 // =================================================================================================
 
-UIHintWindow::UIHintWindow() : CUIWindow("UIHintWindow"), m_hint_wnd(nullptr), m_hint_delay(1000), m_enable(false) {}
+UIHintWindow::UIHintWindow() : CUIWindow("UIHintWindow"), m_hint_wnd(nullptr), m_hint_delay(g_window_hint->after), m_enable(false) {}
 void UIHintWindow::disable_hint()
 {
     if (!m_hint_wnd)

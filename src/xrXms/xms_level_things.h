@@ -41,21 +41,21 @@ struct LevelLight
 {
     bool spot{};
     Fvector position{};
-    Fvector direction{0.f, -1.f, 0.f};
+    Fvector direction{};
     Fvector color{1.f, 1.f, 1.f};
-    float range{8.f};
+    float range{};
     // radians, a spot's whole angle
-    float cone{1.5f};
+    float cone{};
     bool shadows{};
     // `flicker = fire`: it flickers as an open fire's light does (xrEngine/FireLight.h), its fuel bed `fire_size` m across.
     bool fire{};
-    float fire_size{0.6f};
+    float fire_size{};
 };
 
 struct LevelEnv
 {
     Fvector position{};
-    float radius{10.f};
+    float radius{};
     float power{1.f};
     float far_plane{};
     Fvector fog_color{};
@@ -72,7 +72,7 @@ struct LevelEnv
 struct LevelGlow
 {
     Fvector position{};
-    float radius{0.5f};
+    float radius{};
     xr_string texture;
     // empty: the lens flares' shader
     xr_string shader;
@@ -141,7 +141,7 @@ struct LevelCamera
     xr_string name;
     Fvector position{};
     Fvector direction{0.f, 0.f, 1.f};
-    float fov{55.f}; // degrees, vertical
+    float fov{}; // degrees, vertical
     float bank{0.f}; // radians, about the direction
 };
 
@@ -154,7 +154,7 @@ struct LevelTrodden
     xr_string name;
     Fvector position{};
     Fvector to{};
-    float radius{1.f};
+    float radius{};
 };
 
 // A way over the level's AI map that is no step to the next node.

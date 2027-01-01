@@ -23,319 +23,62 @@ local kinds = {
 	{ id = "type_13", fields = { "name", "rad_shape" } }
 }
 
+local function words_of(section, key)
+	local words = {}
+	for word in string.gmatch(system_ini():r_string(section, key), "[^,%s]+") do
+		table.insert(words, word)
+	end
+	return words
+end
+
+-- What the window opens with and how its lists look (configs\engine\saved_points.ltx).
+local look = {
+	health = system_ini():r_string("engine_saved_points", "health"),
+	radius = system_ini():r_string("engine_saved_points", "radius"),
+	indent = system_ini():r_float("engine_saved_points", "indent"),
+	heading_font = system_ini():r_string("engine_saved_points", "heading_font"),
+	heading_size = system_ini():r_float("engine_saved_points", "heading_size"),
+	rule_above = system_ini():r_float("engine_saved_points", "rule_above")
+}
+
 -- The chosen kind; it stays while the game runs.
-current_type = "type_5"
+current_type = system_ini():r_string("engine_saved_points", "chosen")
 
 local fields = { "sect", "name", "money", "profile", "script", "visual", "health", "rad_shape", "mass", "dx", "dy", "dz" }
 
 -- F2 and on: what a key puts into the fields before it saves the point; read = true only reads the model of the section.
-local presets = {
-	type_2 = {},
-	type_3 = {
-		{ words = "st_points_box_generic", sect = "box_paper", visual = "dynamics\\box\\box_paper.ogf", profile = "big_box_generic" },
-		{ words = "st_points_box_arsenal", sect = "box_wood_01", visual = "dynamics\\box\\box_wood_01.ogf", profile = "big_box_arsenal" },
-		{ words = "st_points_box_dungeons", sect = "box_metall_01", visual = "dynamics\\box\\box_metall_01.ogf", profile = "big_box_dungeons" },
-		{ words = "st_points_box_science", sect = "box_paper", visual = "dynamics\\box\\box_paper.ogf", profile = "small_box_science" },
-		{ words = "st_points_box_ussr", sect = "box_paper", visual = "dynamics\\box\\box_wood_01.ogf", profile = "small_box_ussr" },
-		{ words = "st_points_box_nato", sect = "box_paper", visual = "dynamics\\box\\box_wood_01.ogf", profile = "small_box_nato" }
-	},
-	type_5 = {
-		{ words = "st_points_gravi_weak", sect = "zone_mine_gravitational_weak", dy = "1", rad_shape = "3" },
-		{ words = "st_points_gravi_average", sect = "zone_mine_gravitational_average", dy = "1", rad_shape = "3" },
-		{ words = "st_points_gravi_strong", sect = "zone_mine_gravitational_strong", dy = "1", rad_shape = "3" },
-		{ words = "st_points_chemical", sect = "zone_mine_chemical_strong", dy = "0.05", rad_shape = "2" },
-		{ words = "st_points_acidic", sect = "zone_mine_acidic_strong", dy = "0.05", rad_shape = "2" },
-		{ words = "st_points_electric", sect = "zone_mine_electric_strong", dy = "0", rad_shape = "3" },
-		{ words = "st_points_thermal", sect = "zone_mine_thermal_strong", dy = "0", rad_shape = "1" }
-	},
-	type_11 = { { words = "st_points_read", read = true, dy = "0.1" } },
-	type_12 = { { words = "st_points_read", read = true } }
-}
-for i, model in ipairs({ "green_box", "blue_box", "case", "sumka1", "sumka2", "sumka3", "sumka4", "sumka5", "sumka6", "sumka7", "item_rukzak" }) do
-	presets.type_2[i] = { words = "st_points_stash_" .. model, sect = "inventory_box", visual = "dynamics\\equipments\\" .. model }
+local presets = {}
+for _, kind in ipairs(kinds) do
+	local list = {}
+	for key = 2, 12 do
+		local name = kind.id .. "_f" .. key
+		if not system_ini():line_exist("engine_saved_points_keys", name) then
+			break
+		end
+		local preset = {}
+		for _, word in ipairs(words_of("engine_saved_points_keys", name)) do
+			local field, value = string.match(word, "^([%w_]+):(.+)$")
+			if field then
+				preset[field] = value
+			elseif word == "read" then
+				preset.read = true
+			else
+				preset.words = word
+			end
+		end
+		table.insert(list, preset)
+	end
+	presets[kind.id] = list
 end
 
 -- A name of a string stands over the sections of its sort.
-section_anom = {
-	"st_points_kind_5",
-	"campfire",
-	"zone_buzz_weak",
-	"zone_buzz_average",
-	"zone_buzz_strong",
-	"zone_field_acidic_weak",
-	"zone_field_acidic_average",
-	"zone_field_acidic_strong",
-	"zone_field_psychic_weak",
-	"zone_field_psychic_average",
-	"zone_field_psychic_strong",
-	"zone_radioactive_weak",
-	"zone_radioactive_average",
-	"zone_radioactive_strong",
-	"zone_field_thermal_weak",
-	"zone_field_thermal_average",
-	"zone_field_thermal_strong",
-	"zone_witches_galantine_weak",
-	"zone_witches_galantine_average",
-	"zone_witches_galantine_strong",
-	"zone_zharka_static_weak",
-	"zone_zharka_static_average",
-	"zone_zharka_static_strong",
-	"zone_mine_electric_weak",
-	"zone_mine_electric_average",
-	"zone_mine_electric_strong",
-	"zone_mine_static_weak",
-	"zone_mine_static_average",
-	"zone_mine_static_strong",
-	"zone_mine_gravitational_weak",
-	"zone_mine_gravitational_average",
-	"zone_mine_gravitational_strong",
-	"zone_mine_field",
-	"zone_mine_steam_weak",
-	"zone_mine_steam_average",
-	"zone_mine_steam_strong",
-	"zone_teleport",
-	"st_points_kind_10",
-	"veh_niva",
-	"veh_uaz_01",
-	"veh_uaz_02",
-	"veh_uaz_buhanka",
-	"veh_zaz",
-	"veh_moskvich",
-	"veh_tr13",
-	"veh_zil_130",
-	"veh_laz",
-	"veh_gaz",
-	"veh_btr",
-	"st_points_kind_7",
-	"wpn_abakan",
-	"wpn_ak74",
-	"wpn_ak74u",
-	"wpn_beretta",
-	"wpn_bm16",
-	"wpn_colt1911",
-	"wpn_desert_eagle",
-	"grenade_f1",
-	"wpn_fn2000",
-	"wpn_fort",
-	"wpn_g36",
-	"wpn_gauss",
-	"wpn_groza",
-	"wpn_hpsa",
-	"wpn_knife",
-	"wpn_l85",
-	"wpn_lr300",
-	"wpn_mp5",
-	"wpn_pb",
-	"wpn_pm",
-	"wpn_sig220",
-	"wpn_sig550",
-	"wpn_spas12",
-	"wpn_svd",
-	"wpn_svu",
-	"wpn_toz34",
-	"wpn_usp",
-	"wpn_val",
-	"wpn_vintorez",
-	"wpn_walther",
-	"wpn_wincheaster1300",
-	"st_points_kind_6",
-	"ammo_9x18_fmj",
-	"ammo_9x18_pmm",
-	"ammo_9x19_fmj",
-	"ammo_9x19_pbp",
-	"ammo_11.43x23_fmj",
-	"ammo_11.43x23_hydro",
-	"ammo_5.45x39_fmj",
-	"ammo_5.45x39_ap",
-	"ammo_5.56x45_ss190",
-	"ammo_5.56x45_ap",
-	"ammo_pkm_100",
-	"ammo_7.62x54_7h1",
-	"ammo_gauss",
-	"ammo_9x39_pab9",
-	"ammo_9x39_ap",
-	"ammo_12x70_buck",
-	"ammo_12x76_zhekan",
-	"ammo_vog-25",
-	"ammo_m209",
-	"st_points_addons",
-	"wpn_addon_scope",
-	"wpn_addon_scope_x2.7",
-	"wpn_addon_scope_detector",
-	"wpn_addon_scope_night",
-	"wpn_addon_scope_susat",
-	"wpn_addon_scope_susat_x1.6",
-	"wpn_addon_scope_susat_custom",
-	"wpn_addon_scope_susat_dusk",
-	"wpn_addon_scope_susat_night",
-	"wpn_addon_silencer",
-	"wpn_addon_grenade_launcher",
-	"wpn_addon_grenade_launcher_m203",
-	"st_points_kind_11",
-	"device_torch",
-	"detector_craft",
-	"detector_simple",
-	"detector_advanced",
-	"detector_elite",
-	"detector_scientific",
-	"bandage",
-	"antirad",
-	"medkit",
-	"medkit_army",
-	"medkit_scientic",
-	"drug_booster",
-	"drug_coagulant",
-	"drug_psy_blockade",
-	"drug_antidot",
-	"drug_radioprotector",
-	"drug_anabiotic",
-	"bread",
-	"kolbasa",
-	"conserva",
-	"vodka",
-	"energy_drink",
-	"st_points_kind_8",
-	"helm_respirator",
-	"helm_hardhat",
-	"helm_tactic",
-	"helm_battle",
-	"novice_outfit",
-	"stalker_outfit",
-	"svoboda_light_outfit",
-	"dolg_outfit",
-	"scientific_outfit",
-	"cs_heavy_outfit",
-	"svoboda_heavy_outfit",
-	"specops_outfit",
-	"military_outfit",
-	"dolg_heavy_outfit",
-	"exo_outfit",
-	"st_points_monsters",
-	"m_boar_e",
-	"boar_normal",
-	"boar_strong",
-	"m_burer_e",
-	"burer_normal",
-	"m_chimera_e",
-	"chimera_normal",
-	"m_controller_e",
-	"m_controller_normal",
-	"m_crow",
-	"m_dog_e",
-	"dog_normal",
-	"dog_weak",
-	"dog_strong",
-	"dog_cute",
-	"m_flesh_e",
-	"flesh_normal",
-	"flesh_strong",
-	"m_gigant_e",
-	"gigant_normal",
-	"m_poltergeist_e",
-	"m_poltergeist_normal_tele",
-	"m_poltergeist_normal_flame",
-	"pri_a25_poltergeist",
-	"m_pseudodog_e",
-	"pseudodog_normal",
-	"psy_dog",
-	"psy_dog_normal",
-	"m_snork_e",
-	"snork_weak",
-	"snork_normal",
-	"snork_strong",
-	"snork_indoor_weak",
-	"snork_indoor_normal",
-	"snork_indoor_strong",
-	"st_points_kind_12",
-	"explosive_fuelcan",
-	"explosive_gaz_balon",
-	"explosive_tank",
-	"explosive_barrel",
-	"explosive_dinamit",
-	"jup_b43_af_fuzz_kolobok",
-	"jup_b43_af_mincer_meat",
-	"jup_b41_af_oasis_heart",
-	"jup_b41_af_half_artifact",
-	"jup_b32_ph_scanner",
-	"jup_b209_ph_scanner",
-	"pri_a28_actor_hideout",
-	"shooting_target_1",
-	"balon_01",
-	"balon_02",
-	"balon_02link",
-	"balon_02a",
-	"bidon",
-	"bochka_close_1",
-	"bochka_close_2",
-	"bochka_close_3",
-	"bochka_close_4",
-	"gaz_balon",
-	"krisagenerator",
-	"ventilator_01",
-	"ventilator_02",
-	"ventilator_03",
-	"ventilator_04",
-	"ventilator_05",
-	"notebook",
-	"priemnik_gorizont",
-	"rupor",
-	"tv_1",
-	"table_lamp_01",
-	"god_table_lamp_01",
-	"komp_monitor",
-	"komp_klava",
-	"komp_block",
-	"debris_01",
-	"wood_fence_1",
-	"wood_fence_2",
-	"wood_fence_3",
-	"wood_fence_4",
-	"god_wood_fence_1",
-	"god_wood_fence_2",
-	"god_wood_fence_3",
-	"god_wood_fence_4",
-	"banka_kraski_1",
-	"vedro_01",
-	"axe",
-	"hatch_01",
-	"lopata",
-	"molot",
-	"riffler",
-	"saw",
-	"freezer",
-	"bludo",
-	"kastrula",
-	"kastrula_up",
-	"krujka",
-	"lojka",
-	"miska",
-	"tarelka1",
-	"tarelka2",
-	"teapot_1",
-	"gaz_plita",
-	"gaz_plita_small",
-	"box_1a",
-	"box_1b",
-	"box_1c",
-	"box_bottle_1",
-	"box_metall_01",
-	"box_wood_01",
-	"box_wood_02",
-	"box_paper",
-	"kolyaska_01",
-	"kolyaska_01_braked",
-	"kolyaska_wheel_01_braked",
-	"med_stolik_01",
-	"ognetushitel",
-	"fire_vedro",
-	"stul_wood_01",
-	"child_bench",
-	"stul_child_01",
-	"stul_school_01",
-	"stul_school_01_br",
-	"taburet_village",
-	"taburet_wood_01"
-}
+section_anom = {}
+for _, heading in ipairs(words_of("engine_saved_points", "headings")) do
+	table.insert(section_anom, heading)
+	for _, name in ipairs(words_of("engine_saved_points_sections", heading)) do
+		table.insert(section_anom, name)
+	end
+end
 
 
 class "pos_inf_ami" (CUIScriptWnd)
@@ -351,7 +94,7 @@ end
 local function add_row(list, words)
 	local text = list:AddTextItem(words):GetTextItem()
 	text:SetText(words)
-	text:SetTextX(9)
+	text:SetTextX(look.indent)
 	text:SetEllipsis(true)
 	return text
 end
@@ -391,7 +134,7 @@ function pos_inf_ami:InitControls()
 			heading = name
 		elseif ini:section_exist(name) then
 			if heading then
-				add_row(self.help_sect, game.translate_string(heading)):SetFont(GetFontOfSize("graffiti19", 17.07))
+				add_row(self.help_sect, game.translate_string(heading)):SetFont(GetFontOfSize(look.heading_font, look.heading_size))
 				table.insert(self.sections, false)
 				heading = nil
 			end
@@ -410,8 +153,8 @@ function pos_inf_ami:InitControls()
 			self:Register(self[name .. "_box"], name .. "_box")
 		end
 	end
-	self.health_box:SetText("100")
-	self.rad_shape_box:SetText("5")
+	self.health_box:SetText(look.health)
+	self.rad_shape_box:SetText(look.radius)
 	for _, name in ipairs({ "dx", "dy", "dz" }) do
 		self[name .. "_box"]:SetText("0")
 	end
@@ -700,7 +443,7 @@ function pos_inf_ami:ShowPresets(list)
 	end
 	self.preset_rule:Show(lines > 0)
 	if lines > 0 then
-		top = top - 2 * self.preset_rule:GetHeight()
+		top = top - look.rule_above * self.preset_rule:GetHeight()
 		self.preset_rule:SetWndPos(self.preset_rule:GetWndPos().x, top)
 	end
 	for _, control in ipairs({ self.help_sect, self.table_visual }) do

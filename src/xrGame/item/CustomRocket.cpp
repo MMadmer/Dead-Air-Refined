@@ -18,6 +18,36 @@
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/IGame_Level.h"
 #include "alife/xrServer_Object_Base.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct RocketRules
+{
+    float mass, engine_behind;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(mass, "mass", 0.01f);
+        in(engine_behind, "engine_behind");
+    }
+};
+const Tuning::Table<RocketRules> g_rocket{"engine_rocket"};
+
+struct RocketWind
+{
+    float push, felt_from, across_from, way_from;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(push, "push");
+        in(felt_from, "felt_from", 0.f);
+        in(across_from, "across_from", EPS_L);
+        in(way_from, "way_from", EPS_L);
+    }
+};
+const Tuning::Table<RocketWind> g_rocket_wind{"engine_rocket_wind"};
+} // namespace
 
 #define CHOOSE_MAX(x, inst_x, y, inst_y, z, inst_z) \
     if (x > y)                                      \
@@ -154,7 +184,7 @@ void CCustomRocket::create_physic_shell()
     m_pPhysicsShell = P_create_Shell();
     R_ASSERT(m_pPhysicsShell);
     m_pPhysicsShell->add_Element(E);
-    m_pPhysicsShell->setMass(7.f);
+    m_pPhysicsShell->setMass(g_rocket->mass);
     m_pPhysicsShell->SetAirResistance();
 }
 
@@ -185,7 +215,7 @@ void CCustomRocket::on_contact(const SPHContactEvent& contact)
     shell->set_AngularVel(zero);
     shell->setForce(zero);
     shell->setTorque(zero);
-    shell->set_ApplyByGravity(false);
+    shell->set_ApplyByGravity(false, rocket);
     rocket->setEnabled(FALSE);
 }
 
@@ -359,7 +389,7 @@ void CCustomRocket::UpdateEnginePh()
     float force = m_fEngineImpulse * fixed_step; // * Device.fTimeDelta;
     float k_back = 1.f;
     Fvector l_pos, l_dir;
-    l_pos.set(0, 0, -2.f);
+    l_pos.set(0, 0, -g_rocket->engine_behind);
     l_dir.set(XFORM().k);
 
     l_dir.normalize();
@@ -426,31 +456,32 @@ void CCustomRocket::PhTune(float step)
     // Wind drift for anything on a free ballistic arc - rockets, underbarrel and hand
     // grenades (CGrenade inherits this). Only the crosswind component, perpendicular to the
     // velocity: the along-track ballistics stay exactly as tuned. The acceleration scale is
-    // the aerodynamic estimate for a grenade-sized body (~0.1 1/s of the wind speed), which
+    // the aerodynamic estimate for a grenade-sized body, a share of the wind speed a second, which
     // turns a gale into roughly a metre of drift over a hand grenade's arc and barely moves
     // a fast rocket - matching how these behave for real.
     if (m_pPhysicsShell && m_pPhysicsShell->isActive())
     {
+        const RocketWind& drift = *g_rocket_wind;
         // Sampled where the grenade IS, at its height, as a bullet fired from there has it: a
         // blast ring from a neighbouring explosion pushes it too, and a doorway or a trench
         // keeps the weather's wind off it.
-        Fvector wind = env::frame().AirAt(Position(), 1.5f);
+        Fvector wind = env::frame().AirAt(Position());
         const float w = wind.magnitude();
-        if (w > 0.5f)
+        if (w > drift.felt_from)
         {
             Fvector vel;
             m_pPhysicsShell->get_LinearVel(vel);
             Fvector dir = vel;
-            if (dir.magnitude() > 1.f)
+            if (dir.magnitude() > drift.way_from)
             {
                 dir.normalize();
                 wind.mad(dir, -wind.dotproduct(dir)); // strip the along-track component
             }
             const float mag = wind.magnitude();
-            if (mag > 0.1f)
+            if (mag > drift.across_from)
             {
                 wind.div(mag);
-                m_pPhysicsShell->applyImpulse(wind, 0.10f * mag * m_pPhysicsShell->getMass() * step);
+                m_pPhysicsShell->applyImpulse(wind, drift.push * mag * m_pPhysicsShell->getMass() * step);
             }
         }
     }

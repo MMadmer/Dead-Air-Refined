@@ -23,6 +23,7 @@ target_sources(xrGameInterface PRIVATE
     PdaPeopleSource.cpp
     PdaSource.cpp
     PhotoSource.cpp
+    SourceData.h
     TalkSource.cpp
     TalkSource.h
     TaskCard.h

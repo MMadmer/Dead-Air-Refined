@@ -11,6 +11,26 @@
 #include "object/MountedGun.h"
 #include "object/ParticlesObject.h"
 #include "object/ShootingObject.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\mounted_guns.ltx
+struct StandingGunFire
+{
+    float hot, kick, kick_sure, kick_aside, kick_aside_most;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(hot, "hot");
+        in(kick, "kick");
+        in(kick_sure, "kick_sure");
+        in(kick_aside, "kick_aside");
+        in(kick_aside_most, "kick_aside_most");
+    }
+};
+const Tuning::Table<StandingGunFire> g_standing_gun_fire{"engine_standing_gun_fire"};
+} // namespace
 
 void CWeaponStatMgun::FireStart()
 {
@@ -38,7 +58,7 @@ void CWeaponStatMgun::UpdateHeat(const float dt)
     // The section's heat numbers are per frame of a game that runs at 60 of them.
     const float frames = dt * 60.f;
     // Smoke is seen from here on, and an overheated gun fires again below it.
-    constexpr float hot = 100.f;
+    const float hot = g_standing_gun_fire->hot;
 
     m_overheat_value -= m_overheat_decr_quant * frames;
     if (m_overheat_value < hot)
@@ -90,12 +110,11 @@ void CWeaponStatMgun::AddShotEffector()
     {
         CCameraShotEffector* S = smart_cast<CCameraShotEffector*>(actor->Cameras().GetCamEffector(eCEShot));
         CameraRecoil camera_recoil;
-        //( camMaxAngle,camRelaxSpeed, 0.25f, 0.01f, 0.7f )
         camera_recoil.MaxAngleVert = camMaxAngle;
         camera_recoil.RelaxSpeed = camRelaxSpeed;
-        camera_recoil.MaxAngleHorz = 0.25f;
-        camera_recoil.StepAngleHorz = ::Random.randF(-1.0f, 1.0f) * 0.01f;
-        camera_recoil.DispersionFrac = 0.7f;
+        camera_recoil.MaxAngleHorz = g_standing_gun_fire->kick_aside_most;
+        camera_recoil.StepAngleHorz = ::Random.randF(-1.0f, 1.0f) * g_standing_gun_fire->kick_aside;
+        camera_recoil.DispersionFrac = g_standing_gun_fire->kick_sure;
 
         if (!S)
             S = (CCameraShotEffector*)actor->Cameras().AddCamEffector(xr_new<CCameraShotEffector>(camera_recoil));
@@ -105,7 +124,7 @@ void CWeaponStatMgun::AddShotEffector()
             S->Initialize(camera_recoil);
             S->m_WeaponID = ID();
         }
-        S->Shot2(0.01f);
+        S->Shot2(g_standing_gun_fire->kick);
     }
 }
 

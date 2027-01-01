@@ -23,8 +23,8 @@ end
 local function has_persistent_payload(tbl)
 	-- An empty table is deliberate script state (an exhausted "se_loot" list marks a fully
 	-- dressed corpse), so everything besides the bare name anchor counts as payload.
-	for key in pairs(tbl) do
-		if key ~= "name" then
+	for key, value in pairs(tbl) do
+		if key ~= "name" and not (key == "before_life" and value == false) then
 			return true
 		end
 	end
@@ -402,6 +402,39 @@ function get_game_object_state(obj, create_if_missing)
 	return state
 end
 
+-- What a person the life knows has done is counted by the life alone, and the table has it under the names scripts know.
+-- `before_life`: what scripts had counted until the life came to know him, false when that was nothing. A script that
+-- counts in the table itself is put right by the next one that asks.
+local DEEDS = { stalkers_killed = "people", mutants_killed = "beasts", artefacts_found = "artefacts" }
+
+local function put_deeds(id, name, state)
+	if life_engine.word_tally(id, "people") < 0 then
+		return state
+	end
+	local is_met = state ~= nil and state.before_life ~= nil
+	local before = is_met and state.before_life or nil
+	for key, tally in pairs(DEEDS) do
+		local count = life_engine.word_tally(id, tally)
+		if count > 0 and not state then
+			state = { name = name }
+			m_data.se_object[id] = state
+		end
+		local counted = state and state[key]
+		if counted and not is_met and counted > count then
+			before = before or {}
+			before[key] = counted - count
+		end
+		count = count + (before and before[key] or 0)
+		if counted or count > 0 then
+			state[key] = count
+		end
+	end
+	if state and not is_met then
+		state.before_life = before or false
+	end
+	return state
+end
+
 function get_se_obj_state(se_obj, create_if_missing)
 	if not se_obj then
 		return
@@ -418,5 +451,5 @@ function get_se_obj_state(se_obj, create_if_missing)
 		state = {name = name}
 		m_data.se_object[id] = state
 	end
-	return state
+	return put_deeds(id, name, state)
 end

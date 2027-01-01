@@ -84,12 +84,9 @@ struct Fluid
     bool blast = false;
     std::map<std::string, float, std::less<>> numbers;
 
-    float number(const std::string_view key, const float otherwise) const
-    {
-        const auto found = numbers.find(key);
-        return found == numbers.end() ? otherwise : found->second;
-    }
-    float duration() const { return std::max(number("blast_duration", 2.6f), 0.3f); } // of a blast
+    // What the preset says, or what its silence stands for (configs\engine\simulated_fires.ltx), within what may be.
+    float number(std::string_view key) const;
+    float duration() const { return number("blast_duration"); } // of a blast
 };
 
 class Definitions

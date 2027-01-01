@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // Thinking in turns. An object takes a turn once in a period of its own (SchedulerData::Period), a real-time object once
-// a frame and before all others. A frame gives the turns the time they need on the average and a quarter more: what falls
+// a frame and before all others. A frame gives the turns the time they need on the average and somewhat more: what falls
 // due together is spread over the next frames instead of making one of them long, the most late for its period first.
 // When more is asked for than a frame may ever give, the periods grow, all of them alike.
 #pragma once
@@ -22,11 +22,6 @@ class CSheduler
 {
 public:
     using Clock = u64 (*)(); // nanoseconds
-
-    // What the turns of a frame may take, in nanoseconds: no less than the first, and no more than the second and the turn
-    // that began before it was over.
-    static constexpr u64 shortest_allowance = 1'500'000;
-    static constexpr u64 longest_allowance = 10'000'000;
 
     explicit CSheduler(Clock clock = &CPU::QPC) : m_clock(clock) {}
 
@@ -115,7 +110,7 @@ private:
     std::atomic<u32> m_turn{}; // the registration whose turn it is, 0 when it has left in the middle of it
 
     u64 m_demand{}; // the load of all entries
-    u64 m_allowance{shortest_allowance};
+    u64 m_allowance{}; // ns, of the update under way
     u32 m_updated{}; // the time of the last update
 
     xr_vector<Kind> m_kinds;

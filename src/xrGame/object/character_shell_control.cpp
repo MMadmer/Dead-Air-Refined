@@ -2,8 +2,11 @@
 
 #include "object/character_shell_control.h"
 
+#include "object/struck_body.h"
+
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
+#include "xrCore/Tuning.h"
 
 #include "xrPhysics/PhysicsShell.h"
 
@@ -12,6 +15,23 @@
 #include "xrCDB/xr_area.h"
 #include "xrEngine/IGame_Level.h"
 #include "object/space_restrictor.h"
+
+namespace
+{
+// configs\engine\body_falls.ltx
+struct BodyFallsSpeed
+{
+    float speed, after_death, not_by_anomaly;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(speed, "speed");
+        in(after_death, "after_death");
+        in(not_by_anomaly, "not_by_anomaly");
+    }
+};
+const Tuning::Table<BodyFallsSpeed> g_body_falls{"engine_body_falls"};
+} // namespace
 
 void character_shell_control::Load(LPCSTR section)
 {
@@ -46,12 +66,12 @@ void character_shell_control::set_fatal_impulse(SHit& H) const
 
 void character_shell_control::apply_start_velocity_factor(IGameObject* who, Fvector& velocity) const
 {
-    velocity.mul(1.3f);
-    velocity.mul(1.25f * m_after_death_velocity_factor);
+    velocity.mul(g_body_falls->speed);
+    velocity.mul(g_body_falls->after_death * m_after_death_velocity_factor);
     // set shell params
     if (!anomaly_of(who))
     {
-        velocity.mul(1.25f * m_after_death_velocity_factor);
+        velocity.mul(g_body_falls->not_by_anomaly * m_after_death_velocity_factor);
     }
 }
 
@@ -64,7 +84,7 @@ void character_shell_control::TestForWounded(const Fmatrix& xform, IKinematics* 
     }
 
     CKA->CalculateBones();
-    CBoneInstance CBI = CKA->LL_GetBoneInstance(CKA->LL_BoneID("bip01_pelvis"));
+    CBoneInstance CBI = CKA->LL_GetBoneInstance(CKA->LL_BoneID(g_struck_body->shell_root));
     Fmatrix position_matrix;
     position_matrix.mul(xform, CBI.mTransform);
 

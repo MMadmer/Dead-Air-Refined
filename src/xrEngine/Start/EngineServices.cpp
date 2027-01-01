@@ -176,7 +176,8 @@ constexpr Service services[]{
     {"engine", {"core"}, [] { Engine.Initialize(); }, [] { Engine.Destroy(); }},
     {"ImGui", {"core"}, [] { Device.InitializeImGui(); }, [] { Device.DestroyImGui(); }},
     {"window", {"core", "ImGui"}, [] { Device.Initialize(); }, [] { Device.Finalize(); }},
-    {"input", {"window"}, &start_input, [] { xr_delete(pInput); }, beside},
+    // What a gamepad says is read by the data of the engine from its first event on.
+    {"input", {"window", "configuration"}, &start_input, [] { xr_delete(pInput); }, beside},
     {"configuration", {"core"}, &start_configuration, &DropGameConfig},
     {"light animations", {"configuration"}, [] { LALib.OnCreate(); }, [] { LALib.OnDestroy(); }, beside},
     // What the streamer mode keeps from playing. The game's list is a config, which is read on this thread.

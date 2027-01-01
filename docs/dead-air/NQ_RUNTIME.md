@@ -287,8 +287,8 @@ complete(node, pin):
   can filter away every continuation of the phrase the engine is about to offer,
   and the talk ends there (`No available phrase to say` in the log). The queue
   moves that work to the next frame.
-- Polls run at most every 250 ms, over the list of waiting tokens and armed
-  triggers that asked for polling.
+- Polls run at most every 250 ms (`poll_every` of `configs\engine\quests.ltx`),
+  over the list of waiting tokens and armed triggers that asked for polling.
 - Iteration order is deterministic everywhere: quests by uid, nodes by their
   order in the file, event subscribers by (uid, node index).
 - The queue is capped at 20000 pending operations; overflow drops the operation
@@ -617,7 +617,7 @@ candidate list to poll, and an offline death goes unnoticed.
 | `relation.goodwill` | **`who: npc_ref`**, **`delta: int`** | Adds to (or subtracts from) goodwill towards the player. |
 | `news.tip` | **`text: text`**, `sender: npc_ref`, `icon: string`, `duration: float = 5` | A PDA news message; `sender` picks whose portrait shows. |
 | `map.spot` | **`target: target_ref`**, `text: text`, `spot: spot_type = secondary_task_location` | Puts a marker on the map. |
-| `map.unspot` | **`target: target_ref`**, `spot: spot_type = secondary_task_location` | Removes it. |
+| `map.unspot` | **`target: target_ref`**, `spot: spot_type = secondary_task_location` | Removes it. The marker of a task over the same object stays: `task.set_target` without a target clears that one. |
 | `dialog.force` | **`npc: npc_ref`**, `allow_break: bool = true` | Forces the talk window open with an NPC (who must be online and near). |
 | `dialog.break` | — | Closes the current conversation. |
 | `actor.teleport` | **`place: place`** | Moves the player inside the current level. A place on another level is `E031` in the authoring tool and a runtime error in game — there is no scripted cross-level teleport in Dead Air, level changers are the way. |
@@ -866,7 +866,8 @@ in `tasks`, and the extra actions operate on them.
   declaration has a `target` — the map location and a blinking spot
   (`secondary_task_location` / `ui_secondary_task_blink`, or the storyline pair).
   A task that is already live only gets its fields refreshed; the engine refuses
-  a second `give_task`.
+  a second `give_task`. What `task.set_target`, `task.set_text` and the nodes with
+  `spot_task` said of it stands over the declaration until the task is over.
 - `task.complete` sets the engine task state; the native actor callback sends
   the completion news. `task.fail` also sends failure news explicitly because
   the binder intentionally has no failure notification for dynamic NQ tasks.
@@ -878,9 +879,10 @@ in `tasks`, and the extra actions operate on them.
 - A `target` of `{ pos = … }` gets an anchor `space_restrictor`, created once and
   kept as a ref, so the marker has an object to hang on.
 - The tasks themselves live in the actor's engine registry, which is vanilla
-  behaviour. NQ keeps its own view (`active` / `completed` / `failed`) in its blob
-  and reconciles it on every init: a task the runtime believes is active but the
-  PDA has lost is recreated from the declaration, with a log line.
+  behaviour, and the PDA says how they stand: a task a script of the game completed or
+  failed is over for the quest as well (since 1.7.1; before, a load gave it again). The
+  blob keeps `active` / `completed` / `failed` for what the PDA has lost: a task that was
+  active is given again on init, with the steps that had ended and a log line.
 - `task_manager.task_callback` ignores ids it does not know, so there is no
   conflict with the base game's tasks.
 
@@ -1323,8 +1325,9 @@ movement code in the scripts.
   within 15 m: the step PARKS (`qs.pending`) and is applied the moment the
   destination resolves.
 - **Moved** - the poll re-reads the destination; past `max(2 m, radius)` the
-  point is moved, at most once every two seconds. A walker is given the step
-  again with it; a driver sees himself where the point is now (15.6).
+  point is moved, at most once every two seconds (`configs\engine\npc_orders.ltx`).
+  A walker is given the step again with it; a driver sees himself where the point
+  is now (15.6).
 - **Gone** - a destination that resolved once and no longer does ends the step:
   the node leaves by `done` and the graph moves on.
 - **Arrival** is measured against the path's own point - where the engine put
@@ -1468,9 +1471,11 @@ once in the log rather than leaving a task nothing will ever close. Completing a
 already completed task or step is a no-op, so a hand-written `task.complete` left in an
 older graph costs nothing. `task.set_objective_target` moves one step's
 marker (no target clears just that one) and `task.set_objective_text` rewrites its text.
-Step states live in `qs.objectives[<task>][<objective>]`, survive a save, and are read by
+Both stand until the task is over, a load included. How a step stands is read by
 the `objective_status` condition, so a graph can branch on one step without splitting the
-task into separate quests.
+task into separate quests: the PDA answers, and a task that is completed or failed takes
+the steps along that were still running. What the save needs of it is kept in
+`qs.objectives[<task>][<objective>]`.
 
 The PDA draws the steps itself: the task list puts one row per step under the task that
 owns it (state dot, title, and the centre-on-map icon when that step has a spot of its
@@ -1496,6 +1501,6 @@ the task has steps or not.
 **Steps do not survive a save on their own.** `CGameTask::save` writes only the task, not
 its objectives vector, so a task restored from a save comes back with no steps at all
 (this is the original format and stays that way - see `SAVE_COMPATIBILITY.md`). The
-runtime rebuilds them from the declaration on init (`xms_nq_task.script`,
-`restore_objectives`), re-applies the remembered statuses and visibility, re-creates the
-spots of the steps still running, and points the task at the first of them.
+runtime adds them again on init (`xms_nq_task.script`, `restore_objectives`) with the
+texts, the markers, the visibility and the states they had, and points the task at the
+first one still running.

@@ -162,7 +162,7 @@ struct Emitter
     Target target = Target::Processor;
     std::optional<Grid> grid; // its particles are the cells of one: all are born at once and none dies
     bool local = false; // its particles move with the effect
-    u32 most = 1000;    // living at once
+    u32 most = 0;       // living at once
     Settings settings;
 
     Layout particle; // what is kept of one

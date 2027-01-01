@@ -17,10 +17,12 @@
 #include "object/dialog_definitions.h"
 #include "player/Actor.h"
 #include "player/PhraseDialogManager.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/CameraBase.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrLocalization/StringTable.h"
 #include "xrInterface/Model/Talk.h"
+#include "xrInterface/Model/Workshop.h"
 #include "xrInterface/Views/Talk/UITalkWnd.h"
 
 #include <cstring>
@@ -31,6 +33,21 @@ int g_dar_talk_player_name = 1;
 
 namespace
 {
+struct TalkWindow
+{
+    float mouth_height, look_height, turn_slack, farthest_aside;
+    Fvector2 turn_speed;
+    void Read(const Tuning::Section& in)
+    {
+        in(mouth_height, "mouth_height");
+        in(look_height, "look_height");
+        in(turn_slack, "turn_slack");
+        in(turn_speed, "turn_speed");
+        in(farthest_aside, "farthest_aside", 0.1f);
+    }
+};
+const Tuning::Table<TalkWindow> g_talk{"engine_talk_window"};
+
 // The player's talk with his partner, from the opening of its window to its closing.
 class Conversation
 {
@@ -285,11 +302,8 @@ shared_str handed_words(const shared_str& caption, const shared_str& text)
     if ((!given && !said("general_in_money")) || text.empty() || text[std::strspn(text.c_str(), "0123456789")])
         return text;
 
-    xr_string sum = text.c_str();
-    for (int at = int(sum.size()) - 3; at > 0; at -= 3)
-        sum.insert(size_t(at), 1, ' ');
-    sum = (given ? "-" : "+") + sum + " RU";
-    return sum.c_str();
+    const int sum = atoi(text.c_str());
+    return ui::change_words(given ? -sum : sum);
 }
 
 void Conversation::Hand(ui::TalkLine&& line)
@@ -360,7 +374,7 @@ void Conversation::Silence()
 Fvector Conversation::Mouth() const
 {
     Fvector at = m_partner->cast_game_object()->Position();
-    at.y += 1.8f;
+    at.y += g_talk->mouth_height;
     return at;
 }
 
@@ -371,7 +385,7 @@ void Conversation::TurnToPartner()
 
     Fvector at;
     partner->Center(at);
-    at.y += partner->Radius() * 0.5f;
+    at.y += partner->Radius() * g_talk->look_height;
     Fvector way;
     way.sub(at, camera->pose.position);
     float heading, pitch;
@@ -379,8 +393,10 @@ void Conversation::TurnToPartner()
 
     const auto turn = [](float& angle, const float to)
     {
-        if (angle_difference(angle, to) > 0.2f)
-            angle = angle_inertion_var(angle, to, 0.15f, 0.2f, PI_DIV_6, Device.fTimeDelta);
+        const TalkWindow& data = *g_talk;
+        if (angle_difference(angle, to) > data.turn_slack)
+            angle = angle_inertion_var(
+                angle, to, data.turn_speed.x, data.turn_speed.y, deg2rad(data.farthest_aside), Device.fTimeDelta);
     };
     turn(camera->yaw, -heading);
     turn(camera->pitch, -pitch);

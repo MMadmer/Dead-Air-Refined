@@ -1,0 +1,30 @@
+; The window where the colours of the interface are chosen. Sizes are units of the interface, 768 to its height.
+
+[engine_interface_colours]
+preview_every = 60            ; milliseconds: the sample follows a drag at this pace, it is a few hundred windows
+pad_key = 22                  ; the height of the signs of the bumpers beside the seeds they turn
+pad_key_aside = 0.8           ; of that height: from the edge of a seed to the middle of the sign
+sample_cell = 41              ; a cell of a thing in the sample, unless the layout says
+badge = 2, 26, 15, 2          ; the number on a thing: left and right from its left edge, top and bottom over its lower one
+badge_font = letterica18
+badge_font_size = 13.51
+
+; The scales, the wheel and the fields a colour is set by.
+[engine_interface_colours_picker]
+tick_every = 4.25             ; a scale is made of ticks: from the left of one to the left of the next
+tick = 2.15                   ; its width
+tick_margin = 3               ; free over it and under it
+runner = 0.25                 ; of the height of the scale: half the width of the runner
+; One step of an arrow or of the wheel of the mouse: degrees of the hue and per cent of the saturation and of the value; red, green
+; and blue of 255.
+step = 1, 3
+grey = 0.55, 0.6              ; the least saturation and value the scale of the hue is drawn with: the hue of a grey is seen too
+pad_step = 0.04               ; of the radius of the wheel of hues, for one push of the stick
+rim = 0.8                     ; the line round the wheel
+rim_lit = 1.6                 ; the same while the cursor or the gamepad is on it
+mark = 4.5                    ; the radius of the ring on the chosen hue
+mark_taken = 6                ; the same while the gamepad leads it
+mark_dark = 2.4               ; a light line in a dark one is seen on any colour: the dark one
+mark_light = 1.2
+mark_dark_alpha = 200         ; of 255
+wrong = 1.4                   ; the line round a field that could not be read

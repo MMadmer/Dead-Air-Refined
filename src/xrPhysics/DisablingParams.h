@@ -1,5 +1,6 @@
 #pragma once
 
+#include "xrCore/Tuning.h"
 
 // fwd. decl.
 class CInifile;
@@ -20,10 +21,12 @@ struct SAllDDOParams
     u16 L2frames;
 };
 
-struct SAllDDWParams
+// The limits of a body whose model has no [disable] of its own, and what the same is for all.
+struct FreeBodiesRest
 {
-    SAllDDOParams objects_params;
-    float reanable_factor;
+    SAllDDOParams usual;
+    float wakes;
+    Fvector2 still; // m/s and rad/s
+    void Read(const Tuning::Section& in);
 };
-
-extern SAllDDWParams worldDisablingParams;
+inline const Tuning::Table<FreeBodiesRest> g_free_bodies_rest{"engine_free_bodies_rest"};

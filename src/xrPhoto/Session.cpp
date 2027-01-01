@@ -5,18 +5,31 @@
 
 #include "Look.h"
 
+#include "xrCore/Tuning.h"
+
 namespace photo
 {
 namespace
 {
-constexpr float moment_length = 0.1f; // seconds the world goes on for by itself
 constexpr float day = 24.f;
-constexpr float body_radius = 0.35f;
-constexpr float shallow = 2.8f; // the aperture of one who asks for the focus first
 
-// As Rows.cpp names them.
-constexpr Fvector colours[] = {{1.f, 1.f, 1.f}, {1.f, 0.84f, 0.66f}, {1.f, 0.58f, 0.27f}, {0.78f, 0.88f, 1.f}, {0.48f, 0.62f, 1.f},
-    {1.f, 0.12f, 0.08f}, {1.f, 0.62f, 0.08f}, {0.2f, 1.f, 0.24f}, {0.1f, 0.9f, 1.f}, {0.12f, 0.24f, 1.f}, {0.66f, 0.2f, 1.f}};
+struct PictureData
+{
+    u32 frames_before, frames_after;
+    float moment, longest_frame, first_aperture, fog_power, body_radius, floor_from;
+    void Read(const Tuning::Section& in)
+    {
+        in(frames_before, "frames_before");
+        in(frames_after, "frames_after");
+        in(moment, "moment");
+        in(first_aperture, "first_aperture");
+        in(fog_power, "fog_power");
+        in(body_radius, "body_radius");
+        in(floor_from, "floor_from");
+        in.beside("engine_photo_flight")(longest_frame, "longest_frame");
+    }
+};
+const Tuning::Table<PictureData> g_picture{"engine_photo_picture"};
 
 float fov_of(float millimetres) { return rad2deg(2.f * std::atan(12.f / millimetres)); }
 float lens_of(float fov) { return 12.f / std::tan(deg2rad(fov) * 0.5f); }
@@ -70,18 +83,18 @@ bool Session::Frame(const Hands& hands, float seconds)
     // The camera stands while the picture gathers.
     if (!m_shot)
     {
-        const Fvector flown = m_flight.Fly(m_eye, hands, ValueOf(Row::Speed), std::min(seconds, 0.1f));
+        const Fvector flown = m_flight.Fly(m_eye, hands, ValueOf(Row::Speed), std::min(seconds, g_picture->longest_frame));
         const Fvector way = within_reach(m_eye.place, flown, m_start.place, m_world.Reach());
         value(Row::Roll) = rad2deg(m_eye.roll);
         if (way.square_magnitude() > 0.f)
             m_eye.place = m_world.Go(m_eye, way, ValueOf(Row::Walls) != 0.f);
     }
-    else if (m_shot++ == frames_before_shot)
+    else if (m_shot++ == g_picture->frames_before)
     {
         m_world.Shoot();
         ++m_shots;
     }
-    else if (m_shot > frames_before_shot + frames_after_shot)
+    else if (m_shot > g_picture->frames_before + g_picture->frames_after)
     {
         m_shot = 0;
         g_look.fine = false;
@@ -266,7 +279,7 @@ void Session::apply_look() const
     look.grain = ValueOf(Row::Grain);
     look.film = Look::Film(u32(ValueOf(Row::Film)));
     look.film_share = ValueOf(Row::FilmShare);
-    look.fog = std::exp2(-3.f * ValueOf(Row::Fog));
+    look.fog = std::exp2(-g_picture->fog_power * ValueOf(Row::Fog));
     look.aspect = ValueOf(Row::Aspect);
 }
 
@@ -286,7 +299,7 @@ void Session::apply_lamp(u32 lamp)
         .place = light.from.place,
         .heading = light.from.heading,
         .pitch = light.from.pitch,
-        .colour = Fvector(colours[size_t(of(Row::LampColour))]).mul(of(Row::LampBrightness)),
+        .colour = lamp_colour(of(Row::LampColour)).mul(of(Row::LampBrightness)),
         .range = of(Row::LampRange),
         .angle = angle >= info(Row::LampAngle).most ? PI_MUL_2 : deg2rad(angle),
         .shadow = of(Row::LampShadow) != 0.f,
@@ -310,7 +323,7 @@ void Session::Act(Row row)
         value(Row::Roll) = rad2deg(m_eye.roll);
         break;
     case Row::Moment:
-        m_moment = moment_length;
+        m_moment = g_picture->moment;
         m_world.SetPace(1.f);
         break;
     case Row::Place:
@@ -319,8 +332,8 @@ void Session::Act(Row row)
         if (auto at = m_world.Meet(m_eye.place, ray))
         {
             // Before the wall, and with his feet on the floor.
-            at->mad(ray, -body_radius);
-            const Fvector above{at->x, at->y + 0.5f, at->z};
+            at->mad(ray, -g_picture->body_radius);
+            const Fvector above{at->x, at->y + g_picture->floor_from, at->z};
             m_player_at = m_world.Meet(above, {0.f, -1.f, 0.f}).value_or(*at);
             apply_stand();
         }
@@ -366,6 +379,8 @@ void Session::RunOrStop() { set(Row::Pace, Pace() > 0.f ? 0.f : m_last_pace); }
 void Session::Hasten(int by)
 {
     const std::span<const Choice> paces = info(Row::Pace).choices;
+    if (paces.empty())
+        return;
     const auto at = std::ranges::find_if(paces, [now = Pace()](const Choice& one) { return fsimilar(one.value, now); }) - paces.begin();
     set(Row::Pace, paces[std::clamp<ptrdiff_t>(at + by, 0, std::ssize(paces) - 1)].value);
 }
@@ -373,7 +388,8 @@ void Session::Hasten(int by)
 void Session::NextPace()
 {
     const std::span<const Choice> paces = info(Row::Pace).choices;
-    Pace() >= paces.back().value ? set(Row::Pace, paces[1].value) : Hasten(1);
+    if (paces.size() > 1)
+        Pace() >= paces.back().value ? set(Row::Pace, paces[1].value) : Hasten(1);
 }
 
 void Session::FocusAt(const Fvector2& point)
@@ -384,7 +400,7 @@ void Session::FocusAt(const Fvector2& point)
     // The lens counts along its own way, not along the ray.
     const float distance = met ? Fvector().sub(*met, m_eye.place).dotproduct(m_eye.Frame().k) : about.most;
     if (ValueOf(Row::Aperture) == 0.f)
-        value(Row::Aperture) = shallow;
+        value(Row::Aperture) = g_picture->first_aperture;
     set(Row::Focus, std::clamp(distance, about.least, about.most));
 }
 

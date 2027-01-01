@@ -1,0 +1,14 @@
+; Things that physics moves.
+
+[engine_things]
+air = 0.001, 0.02             ; the drag of the air on a thing of the level: on its way and on its turning
+
+; The links of a chain made out of the bones of a model.
+[engine_chain]
+least_half = 0.05             ; metres, half of a link: a smaller one is grown by it
+mass = 10                     ; kilograms of a link, before the whole is given its own
+turns = 90                    ; degrees a link turns against the other, either way
+
+; What a thing breaks into.
+[engine_broken_things]
+piece = physic_destroyable_object ; the section of a piece

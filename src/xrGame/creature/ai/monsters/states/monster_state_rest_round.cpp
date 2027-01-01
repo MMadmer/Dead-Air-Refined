@@ -18,27 +18,42 @@
 #include "creature/ai/monsters/states/state_move_to_point.h"
 #include "base/ai_space.h"
 #include "object/GameObject.h"
+#include "creature/ai/monsters/states/monster_ways.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-constexpr float least_walk = 90.f; // s
-constexpr float slowest = 0.6f; // m/s along the straight line: a slow walk by a way twice as long
-constexpr float arrives_within = 1.5f, is_there_within = 4.f; // m
+struct RestRound
+{
+    float least_walk, slowest, arrives_within, is_there_within;
+    Ivector2 at_water, at_carrion, at_den;
+    void Read(const Tuning::Section& in)
+    {
+        in(least_walk, "least_walk");
+        in(slowest, "slowest", 0.001f, 1000.f);
+        in(arrives_within, "arrives_within");
+        in(is_there_within, "is_there_within");
+        in(at_water, "at_water", 0, 10000000);
+        in(at_carrion, "at_carrion", 0, 10000000);
+        in(at_den, "at_den", 0, 10000000);
+    }
+};
+const Tuning::Table<RestRound> g_rest_round{"engine_monster_rest_round"};
 
 struct Stay
 {
     EAction action;
-    s32 least, greatest; // ms
+    Ivector2 lasts;
 };
 
 // Nothing in the game is called drinking: where a species has a motion to eat, it holds the head down.
-constexpr Stay stay_at(const HomePlace kind)
+Stay stay_at(const HomePlace kind)
 {
     switch (kind)
     {
-    case HomePlace::Water: return {ACT_EAT, 15000, 40000};
-    case HomePlace::Carrion: return {ACT_LOOK_AROUND, 10000, 20000};
-    default: return {ACT_REST, 90000, 240000};
+    case HomePlace::Water: return {ACT_EAT, g_rest_round->at_water};
+    case HomePlace::Carrion: return {ACT_LOOK_AROUND, g_rest_round->at_carrion};
+    default: return {ACT_REST, g_rest_round->at_den};
     }
 }
 } // namespace
@@ -54,7 +69,10 @@ std::span<const StateNode> CStateMonsterRestRound::tree()
     return nodes;
 }
 
-std::span<const Skills::Row> CStateMonsterRestRound::rows() const { return object->Brain->kind().round; }
+std::span<const Skills::Row> CStateMonsterRestRound::rows() const
+{
+    return BrainRows::round_of(object->Brain->kind().name);
+}
 
 bool CStateMonsterRestRound::check_start_conditions()
 {
@@ -94,12 +112,13 @@ void CStateMonsterRestAtPlace::initialize()
     inherited::initialize();
     m_over = false;
     const float metres = ai().level_graph().vertex_position(m_spot.node).distance_to_xz(object->Position());
-    m_longest_walk = TTime(std::max(metres / slowest, least_walk) * 1000.f);
+    m_longest_walk = TTime(std::max(metres / g_rest_round->slowest, g_rest_round->least_walk) * 1000.f);
 }
 
 bool CStateMonsterRestAtPlace::is_there() const
 {
-    return ai().level_graph().vertex_position(m_spot.node).distance_to_xz(object->Position()) < is_there_within;
+    return ai().level_graph().vertex_position(m_spot.node).distance_to_xz(object->Position()) <
+        g_rest_round->is_there_within;
 }
 
 void CStateMonsterRestAtPlace::execute()
@@ -135,7 +154,7 @@ void CStateMonsterRestAtPlace::setup_substates()
         SStateDataMoveToPointEx data;
         data.vertex = m_spot.node;
         data.point = ai().level_graph().vertex_position(m_spot.node);
-        data.completion_dist = arrives_within;
+        data.completion_dist = g_rest_round->arrives_within;
         data.time_to_rebuild = u32(-1);
         data.accelerated = true;
         data.braking = true;
@@ -151,12 +170,12 @@ void CStateMonsterRestAtPlace::setup_substates()
     SStateDataLookToPoint data;
     data.point = m_spot.face;
     data.action.action = stay.action;
-    data.action.time_out = u32(Random.randI(stay.least, stay.greatest));
+    data.action.time_out = u32(Random.randI(stay.lasts.x, stay.lasts.y));
     if (stay.action == ACT_REST)
     {
         Fvector open;
         object->CoverMan->less_cover_direction(open);
-        data.point.mad(object->Position(), open, 10.f);
+        data.point.mad(object->Position(), open, g_monster_ways->looks_ahead);
         data.action.sound_type = MonsterSound::eMonsterSoundIdle;
         data.action.sound_delay = object->db().m_dwIdleSndDelay;
     }

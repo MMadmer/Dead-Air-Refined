@@ -10,11 +10,13 @@
 #include "xrCore/DiskFiles.h"
 #include "xrCore/LocatorAPI.h"
 #include "xrCore/Platform/System.h"
+#include "xrCore/Tuning.h"
 #include "xrNet/Text.h"
 
 
 #include <algorithm>
 #include <format>
+#include <mutex>
 #include <optional>
 #include <ranges>
 #include <string_view>
@@ -59,7 +61,8 @@ struct State
     bool ltx_merge{false};
     xr_vector<Module> modules;
     xr_vector<Overlay> overlays;
-    xr_vector<ConflictRow> conflicts;
+    xr_vector<ConflictRow> conflicts; // under conflicts_lock: configs are read on several threads
+    std::mutex conflicts_lock;
     // interned CLocatorAPI file name pointer -> overlay index
     xr_unordered_map<const void*, size_t> redirect;
     // persistent registry
@@ -71,9 +74,6 @@ struct State
     string_path registry_path{};
     string_path report_path{};
     xr_string staged_root; // modules\.staged\ with a trailing delimiter, empty until the FS is up
-    // ltx parse attribution stack, and the files beside it (the callers' strings, for log lines)
-    xr_vector<u16> ltx_layer_stack;
-    xr_vector<pcstr> ltx_file_stack;
     u32 composition_hash{0};
     // game modes active for the current session
     xr_vector<xr_string> active_modes;
@@ -89,6 +89,32 @@ State& st()
     static State state;
     return state;
 }
+
+// The configs this thread is reading now, the innermost last. A model reads its own beside the game's thread.
+struct ReadConfig
+{
+    u16 layer;
+    pcstr file; // the caller's string, for log lines
+};
+thread_local xr_vector<ReadConfig> reading;
+
+// configs\engine\module_screens.ltx: what a manifest leaves unsaid. The manifests are read before the tables are, so a value
+// that is not there stays 0 and is asked for when it is used.
+struct UsualScreen
+{
+    float weather_hours;
+
+    void Read(const Tuning::Section& in) { in(weather_hours, "weather_hours", 0.05f); }
+};
+const Tuning::Table<UsualScreen> g_usual_screen{"engine_module_screens"};
+
+struct UsualCursor
+{
+    float size;
+
+    void Read(const Tuning::Section& in) { in(size, "size", 1.f); }
+};
+const Tuning::Table<UsualCursor> g_usual_cursor{"engine_module_cursor"};
 
 constexpr u32 kSpawnRangeFloor = 32768; // above the vanilla all.spawn id top
 constexpr u32 kSpawnIdCeiling = 65000;  // headroom below the 0xFFFF invalid marker
@@ -437,7 +463,7 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
     else if (0 == xr_strcmp(key, "weather"))
         split_list(value, d.weathers);
     else if (0 == xr_strcmp(key, "weather_hours"))
-        d.weather_hours = number_of(value, 3.f, 0.05f, 240.f);
+        d.weather_hours = number_of(value, 0.f, 0.05f, 240.f);
     else if (0 == xr_strcmp(key, "weather_engine"))
         d.weather_engine = 0 == xr_stricmp(value, "atmosfear") ? 0 : 0 == xr_stricmp(value, "climate") ? 1 : -1;
     else if (0 == xr_strcmp(key, "weather_order"))
@@ -541,7 +567,7 @@ void parse_cursor_key(CursorDecl& c, pcstr key, pcstr value)
     else if (0 == xr_strcmp(key, "texture"))
         c.picture.base_file = value;
     else if (0 == xr_strcmp(key, "size"))
-        c.size = number_of(value, 5.f, 1.f, 100.f);
+        c.size = number_of(value, 0.f, 1.f, 100.f);
     else if (0 == xr_strcmp(key, "point"))
         scan(value, c.point_x, c.point_y);
 }
@@ -1799,7 +1825,7 @@ void InitializeAndMount()
             }
     }
     Msg("* XMS: %u module(s) enabled, %zu overlay file(s), %zu conflict(s)", enabled, s.overlays.size(),
-        s.conflicts.size());
+        Conflicts().size());
     Assets::Build();
     WriteReport();
 }
@@ -2261,10 +2287,15 @@ void AddConflict(ConflictKind kind, pcstr subject, pcstr loser, pcstr winner)
     row.subject = subject ? subject : "";
     row.loser = loser ? loser : "";
     row.winner = winner ? winner : "";
+    const std::lock_guard guard(st().conflicts_lock);
     st().conflicts.emplace_back(std::move(row));
 }
 
-const xr_vector<ConflictRow>& Conflicts() { return st().conflicts; }
+xr_vector<ConflictRow> Conflicts()
+{
+    const std::lock_guard guard(st().conflicts_lock);
+    return st().conflicts;
+}
 
 void FindOwnedFiles(pcstr needle, xr_vector<OwnedFile>& out, size_t limit)
 {
@@ -2358,16 +2389,17 @@ void WriteReport()
         add("}}{}\n", i + 1 < s.modules.size() ? "," : "");
     }
     text += "  ],\n  \"conflicts\": [\n";
-    for (size_t i = 0; i < s.conflicts.size(); ++i)
+    const xr_vector<ConflictRow> conflicts = Conflicts();
+    for (size_t i = 0; i < conflicts.size(); ++i)
     {
-        const ConflictRow& row = s.conflicts[i];
+        const ConflictRow& row = conflicts[i];
         add("    {{\"kind\": \"{}\", \"subject\": \"", kind_name(row.kind));
         json_escape(text, row.subject.c_str());
         text += "\", \"loser\": \"";
         json_escape(text, row.loser.c_str());
         text += "\", \"winner\": \"";
         json_escape(text, row.winner.c_str());
-        add("\"}}{}\n", i + 1 < s.conflicts.size() ? "," : "");
+        add("\"}}{}\n", i + 1 < conflicts.size() ? "," : "");
     }
     text += "  ]\n}\n";
     (void)Platform::replace_file(DiskName(s.report_path), Platform::bytes_of(text), false);
@@ -2525,12 +2557,25 @@ void AdoptLevelId(pcstr level_name, u8 id)
     save_registry();
 }
 
-void SetActiveModes(pcstr csv)
+void SetActiveModes(pcstr csv, const xr_vector<xr_string>& modifiers)
 {
     State& s = st();
     s.active_modes.clear();
     s.active_modes_csv = csv ? xr_lowered(csv) : "";
     split_list(s.active_modes_csv.c_str(), s.active_modes);
+    const auto is_modifier = [&modifiers](const xr_string& mode) {
+        return std::find(modifiers.begin(), modifiers.end(), mode) != modifiers.end();
+    };
+    if (std::erase_if(s.active_modes, is_modifier))
+    {
+        s.active_modes_csv.clear();
+        for (const xr_string& mode : s.active_modes)
+        {
+            if (!s.active_modes_csv.empty())
+                s.active_modes_csv += ",";
+            s.active_modes_csv += mode;
+        }
+    }
     Msg("* XMS: active modes: [%s]", s.active_modes_csv.empty() ? "none" : s.active_modes_csv.c_str());
 }
 
@@ -2546,6 +2591,9 @@ bool ModeActive(pcstr mode_id)
             return true;
     return false;
 }
+
+float ScreenDecl::WeatherHours() const { return weather_hours > 0.f ? weather_hours : g_usual_screen->weather_hours; }
+float CursorDecl::Size() const { return size > 0.f ? size : g_usual_cursor->size; }
 
 const CursorDecl* ShownCursor()
 {
@@ -2724,27 +2772,15 @@ bool PathOrderLess(const xr_string& left, const xr_string& right)
     return left.size() < right.size();
 }
 
-void PushLtxFile(pcstr physical_path)
-{
-    st().ltx_layer_stack.push_back(LayerOfPath(physical_path));
-    st().ltx_file_stack.push_back(physical_path);
-}
+void PushLtxFile(pcstr physical_path) { reading.push_back({LayerOfPath(physical_path), physical_path}); }
 
 void PopLtxFile()
 {
-    auto& stack = st().ltx_layer_stack;
-    if (!stack.empty())
-        stack.pop_back();
-    auto& files = st().ltx_file_stack;
-    if (!files.empty())
-        files.pop_back();
+    if (!reading.empty())
+        reading.pop_back();
 }
 
-pcstr CurrentLtxFile()
-{
-    const auto& files = st().ltx_file_stack;
-    return files.empty() || !files.back() ? "" : files.back();
-}
+pcstr CurrentLtxFile() { return reading.empty() || !reading.back().file ? "" : reading.back().file; }
 
 const Module* ModuleOfLayer(u16 layer)
 {
@@ -2756,11 +2792,7 @@ const Module* ModuleOfLayer(u16 layer)
     return nullptr;
 }
 
-u16 CurrentLtxLayer()
-{
-    const auto& stack = st().ltx_layer_stack;
-    return stack.empty() ? 0 : stack.back();
-}
+u16 CurrentLtxLayer() { return reading.empty() ? 0 : reading.back().layer; }
 
 void NoteSectionCreated(const CInifile& ini, const shared_str& section, u16 layer)
 {

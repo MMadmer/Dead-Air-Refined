@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "creature/da_ai_comms.h"
+#include "creature/da_ai_defaults.h"
 #include "creature/da_ai_npc.h"
 #include "creature/da_ai_senses.h"
 #include "creature/da_ai_tactics.h"
@@ -40,6 +41,8 @@
 namespace DaAi::Comms
 {
 using namespace Internal;
+
+const Tuning::Table<Kept> Internal::g_kept{"engine_npc_comms_memory"};
 
 namespace
 {
@@ -80,16 +83,6 @@ struct ScriptReport
 xr_vector<ScriptReport> g_script_reports;
 xr_vector<ScriptReport> g_script_batch;
 u32 g_script_frame{u32(-1)};
-constexpr size_t script_report_cap = 256;
-
-constexpr size_t inbox_cap = 32;
-constexpr size_t outgoing_cap = 8;
-constexpr size_t delivered_cap = 16;
-constexpr size_t heard_cap = 16;
-constexpr size_t sent_cap = 32;
-constexpr size_t relayed_cap = 16;
-constexpr size_t witnessed_cap = 4;
-constexpr size_t stamp_cap = 8;
 
 constexpr pcstr kind_names[]{"contact", "update", "lost", "man_down", "leader_down", "taking_fire", "grenade",
     "reloading", "flanking", "cover_me", "fall_back", "attack", "help", "search_assign", "all_clear", "surrender",
@@ -130,7 +123,7 @@ bool stamped_recently(xr_vector<Stamp>& stamps, u16 id, u32 interval)
         found->time = now;
         return false;
     }
-    push_capped(stamps, Stamp{id, now}, stamp_cap);
+    push_capped(stamps, Stamp{id, now}, g_kept->stamps);
     return false;
 }
 
@@ -204,10 +197,13 @@ Range read_range(pcstr section, pcstr key, const Range& fallback)
     return result;
 }
 
+void read(pcstr section, pcstr key, float& value) { value = READ_IF_EXISTS(pSettings, r_float, section, key, value); }
+void read(pcstr section, pcstr key, u32& value) { value = READ_IF_EXISTS(pSettings, r_u32, section, key, value); }
+void read(pcstr section, pcstr key, Range& value) { value = read_range(section, key, value); }
+
 // The existing files of a comma list of sound names, each also tried with the numeric suffixes the sound player uses.
-void read_sound_files(pcstr section, pcstr key, xr_vector<shared_str>& files)
+void read_sound_files(pcstr section, pcstr key, u32 variants, xr_vector<shared_str>& files)
 {
-    constexpr u32 max_variants = 32;
     const pcstr value = read_string(section, key);
     if (!value)
         return;
@@ -217,25 +213,92 @@ void read_sound_files(pcstr section, pcstr key, xr_vector<shared_str>& files)
         _GetItem(value, index, name);
         if (!name[0])
             continue;
-        for (const xr_string& variant : GEnv.Sound->series(name, max_variants))
+        for (const xr_string& variant : GEnv.Sound->series(name, variants))
             files.emplace_back(variant.c_str());
     }
 }
+
+// The keys of [ai_comms] that hold an amount.
+template <typename F>
+void each_key(Config& c, F&& f)
+{
+    f("hushed_volume", c.hushed_volume);
+    f("radio_voice_volume", c.radio_voice_volume);
+    f("radio_squelch_range", c.radio_squelch_range);
+    f("radio_key_ms", c.radio_key_ms);
+    f("radio_message_ms", c.radio_message_ms);
+    f("pda_typing_ms", c.pda_typing_ms);
+    f("pda_delay_ms", c.pda_delay_ms);
+    f("pda_fire_block_ms", c.pda_fire_block_ms);
+    f("pda_max_wait_ms", c.pda_max_wait_ms);
+    f("pda_min_distance", c.pda_min_distance);
+    f("pda_suppression_max", c.pda_suppression_max);
+    f("device_height", c.device_height);
+    f("latency_floor_ms", c.latency_floor_ms);
+    f("min_interval_ms", c.min_interval_ms);
+    f("report_callback_ms", c.report_callback_ms);
+    f("deliveries_per_update", c.deliveries_per_update);
+    f("sounds_per_update", c.sounds_per_update);
+    f("transmits_per_update", c.transmits_per_update);
+    f("send_budget_us", c.send_budget_us);
+    f("take_budget_us", c.take_budget_us);
+    f("voice_length_ms", c.voice_length_ms);
+    f("voice_retry_ms", c.voice_retry_ms);
+    f("hushed_understand_mult", c.hushed_understand_mult);
+    f("masked_understand_mult", c.masked_understand_mult);
+    f("masked_ratio", c.masked_ratio);
+    f("urgent_decide_mult", c.urgent_decide_mult);
+    f("hq_min_interval_ms", c.hq_min_interval_ms);
+    f("update_interval_ms", c.update_interval_ms);
+    f("update_min_move", c.update_min_move);
+    f("lost_after_ms", c.lost_after_ms);
+    f("lost_window_ms", c.lost_window_ms);
+    f("lost_repeat_ms", c.lost_repeat_ms);
+    f("relay_range", c.relay_range);
+    f("report_confidence", c.report_confidence);
+    f("gesture_range", c.gesture_range);
+    f("gesture_ms", c.gesture_ms);
+    f("witness_ms", c.witness_ms);
+    f("witness_interval_ms", c.witness_interval_ms);
+    f("witness_fresh_ms", c.witness_fresh_ms);
+    f("witness_range", c.witness_range);
+    f("witness_confidence", c.witness_confidence);
+}
+
+struct Defaults : Config
+{
+    void Read(const Tuning::Section& in)
+    {
+        each_key(*this, [&](pcstr key, auto& value) { read_default(in, key, value); });
+        in(voice_base_section, "voice_base_section");
+        in(gesture_cos, "gesture_cos");
+        in(sound_variants, "sound_variants");
+        in(squelch_margin, "squelch_margin");
+        in(squelch_full, "squelch_full");
+
+        // The geometry of a friend's aim seen from outside is know's error model; read from its sections, not copied.
+        const Tuning::Section errors = in.beside("engine_npc_errors");
+        errors(witness_cone, "witness_cone_deg");
+        witness_cone = deg2rad(witness_cone);
+        read_default(errors, "witness_distance_prior", witness_distance);
+    }
+};
+const Tuning::Table<Defaults> g_defaults{"engine_npc_comms"};
 
 void load_config()
 {
     constexpr pcstr section = "ai_comms";
     Config& c = g_comms;
-    c = {};
+    c = *g_defaults;
     c.loaded = true;
     c.available = pSettings->section_exist(section);
     std::fill(std::begin(c.kind_line), std::end(c.kind_line), no_line);
     if (!c.available)
         return;
 
-    c.hushed_volume = READ_IF_EXISTS(pSettings, r_float, section, "hushed_volume", c.hushed_volume);
-    const pcstr base = read_string(section, "voice_base_section");
-    c.voice_base_section = base ? base : "stalker";
+    each_key(c, [&](pcstr key, auto& value) { read(section, key, value); });
+    if (const pcstr base = read_string(section, "voice_base_section"))
+        c.voice_base_section = base;
     if (const pcstr value = read_string(section, "silent_probe"))
     {
         string64 item;
@@ -245,56 +308,10 @@ void load_config()
                 c.silent_probe.push_back(bark);
         }
     }
-    read_sound_files(section, "radio_sound", c.radio_sounds);
-    read_sound_files(section, "pda_sound", c.pda_sounds);
-    c.radio_voice_volume = READ_IF_EXISTS(pSettings, r_float, section, "radio_voice_volume", c.radio_voice_volume);
-    c.radio_squelch_range = READ_IF_EXISTS(pSettings, r_float, section, "radio_squelch_range", c.radio_squelch_range);
-    c.radio_key_ms = read_range(section, "radio_key_ms", c.radio_key_ms);
-    c.radio_message_ms = read_range(section, "radio_message_ms", c.radio_message_ms);
-    c.pda_typing_ms = read_range(section, "pda_typing_ms", c.pda_typing_ms);
-    c.pda_delay_ms = read_range(section, "pda_delay_ms", c.pda_delay_ms);
-    c.pda_fire_block_ms = READ_IF_EXISTS(pSettings, r_u32, section, "pda_fire_block_ms", c.pda_fire_block_ms);
-    c.pda_max_wait_ms = READ_IF_EXISTS(pSettings, r_u32, section, "pda_max_wait_ms", c.pda_max_wait_ms);
-    c.pda_min_distance = READ_IF_EXISTS(pSettings, r_float, section, "pda_min_distance", c.pda_min_distance);
-    c.pda_suppression_max =
-        READ_IF_EXISTS(pSettings, r_float, section, "pda_suppression_max", c.pda_suppression_max);
-    c.device_height = READ_IF_EXISTS(pSettings, r_float, section, "device_height", c.device_height);
-    c.latency_floor_ms = READ_IF_EXISTS(pSettings, r_u32, section, "latency_floor_ms", c.latency_floor_ms);
-    c.min_interval_ms = READ_IF_EXISTS(pSettings, r_u32, section, "min_interval_ms", c.min_interval_ms);
-    c.report_callback_ms = READ_IF_EXISTS(pSettings, r_u32, section, "report_callback_ms", c.report_callback_ms);
-    c.deliveries_per_update =
-        READ_IF_EXISTS(pSettings, r_u32, section, "deliveries_per_update", c.deliveries_per_update);
-    c.sounds_per_update = READ_IF_EXISTS(pSettings, r_u32, section, "sounds_per_update", c.sounds_per_update);
-    c.transmits_per_update =
-        READ_IF_EXISTS(pSettings, r_u32, section, "transmits_per_update", c.transmits_per_update);
-    c.send_budget_us = READ_IF_EXISTS(pSettings, r_float, section, "send_budget_us", c.send_budget_us);
-    c.take_budget_us = READ_IF_EXISTS(pSettings, r_float, section, "take_budget_us", c.take_budget_us);
-    c.voice_length_ms = read_range(section, "voice_length_ms", c.voice_length_ms);
-    c.voice_retry_ms = READ_IF_EXISTS(pSettings, r_u32, section, "voice_retry_ms", c.voice_retry_ms);
-    c.hushed_understand_mult =
-        READ_IF_EXISTS(pSettings, r_float, section, "hushed_understand_mult", c.hushed_understand_mult);
-    c.masked_understand_mult =
-        READ_IF_EXISTS(pSettings, r_float, section, "masked_understand_mult", c.masked_understand_mult);
-    c.masked_ratio = READ_IF_EXISTS(pSettings, r_float, section, "masked_ratio", c.masked_ratio);
-    c.urgent_decide_mult = READ_IF_EXISTS(pSettings, r_float, section, "urgent_decide_mult", c.urgent_decide_mult);
-    c.hq_min_interval_ms = READ_IF_EXISTS(pSettings, r_u32, section, "hq_min_interval_ms", c.hq_min_interval_ms);
-    c.update_interval_ms = READ_IF_EXISTS(pSettings, r_u32, section, "update_interval_ms", c.update_interval_ms);
-    c.update_min_move = READ_IF_EXISTS(pSettings, r_float, section, "update_min_move", c.update_min_move);
-    c.lost_after_ms = READ_IF_EXISTS(pSettings, r_u32, section, "lost_after_ms", c.lost_after_ms);
-    c.lost_window_ms = READ_IF_EXISTS(pSettings, r_u32, section, "lost_window_ms", c.lost_window_ms);
-    c.lost_repeat_ms = READ_IF_EXISTS(pSettings, r_u32, section, "lost_repeat_ms", c.lost_repeat_ms);
-    c.relay_range = READ_IF_EXISTS(pSettings, r_float, section, "relay_range", c.relay_range);
-    c.report_confidence = READ_IF_EXISTS(pSettings, r_float, section, "report_confidence", c.report_confidence);
-    c.gesture_range = READ_IF_EXISTS(pSettings, r_float, section, "gesture_range", c.gesture_range);
+    read_sound_files(section, "radio_sound", c.sound_variants, c.radio_sounds);
+    read_sound_files(section, "pda_sound", c.sound_variants, c.pda_sounds);
     if (pSettings->line_exist(section, "gesture_fov"))
         c.gesture_cos = _cos(deg2rad(_max(0.f, _min(360.f, pSettings->r_float(section, "gesture_fov")))) * .5f);
-    c.gesture_ms = read_range(section, "gesture_ms", c.gesture_ms);
-    c.witness_ms = read_range(section, "witness_ms", c.witness_ms);
-    c.witness_interval_ms = READ_IF_EXISTS(pSettings, r_u32, section, "witness_interval_ms", c.witness_interval_ms);
-    c.witness_fresh_ms = READ_IF_EXISTS(pSettings, r_u32, section, "witness_fresh_ms", c.witness_fresh_ms);
-    c.witness_range = READ_IF_EXISTS(pSettings, r_float, section, "witness_range", c.witness_range);
-    c.witness_confidence = READ_IF_EXISTS(pSettings, r_float, section, "witness_confidence", c.witness_confidence);
-    // The geometry of a friend's aim seen from outside is know's error model; read from its section, not copied.
     constexpr pcstr errors = "ai_errors";
     if (pSettings->section_exist(errors))
     {
@@ -444,7 +461,7 @@ bool rate_allows(CommsSquad& squad, Kind kind, u16 target, u32 extra)
         sent.time = now;
         return true;
     }
-    push_capped(squad.sent, CommsSquad::Sent{kind, target, extra, now}, sent_cap);
+    push_capped(squad.sent, CommsSquad::Sent{kind, target, extra, now}, g_kept->sent);
     return true;
 }
 
@@ -470,7 +487,7 @@ void stamp_said(CommsSquad& squad, Kind kind, u16 target)
             return;
         }
     }
-    push_capped(squad.said, CommsSquad::Sent{kind, target, 0, Device.dwTimeGlobal}, sent_cap);
+    push_capped(squad.said, CommsSquad::Sent{kind, target, 0, Device.dwTimeGlobal}, g_kept->sent);
 }
 
 // Alive members of the npc's squad with AI state, the npc itself excluded.
@@ -918,13 +935,13 @@ void relay(CAI_Stalker& npc, CommsState& state, const Message& message)
         {
             channels = kind_channels & bit(Channel::radio);
             if (channels)
-                push_capped(relayed, key, relayed_cap);
+                push_capped(relayed, key, g_kept->relayed);
         }
     }
     if (!channels)
         return;
 
-    if (state.outgoing.size() >= outgoing_cap)
+    if (state.outgoing.size() >= g_kept->outgoing)
         state.outgoing.erase(state.outgoing.begin());
 
     Outgoing out;
@@ -950,7 +967,7 @@ void report_to_script(CAI_Stalker& receiver, CommsState& state, const Message& m
     {
         return;
     }
-    if (g_script_reports.size() < script_report_cap)
+    if (g_script_reports.size() < g_kept->script_reports)
         g_script_reports.push_back({receiver.ID(), message.target, message.sender, message.kind, message.channel});
 }
 
@@ -959,7 +976,7 @@ void deliver(CAI_Stalker& npc, CommsState& state, const Message& message)
     const MessageKey key{message.origin, message.kind, message.t_origin, message.extra, message.involuntary};
     if (std::find(state.delivered.begin(), state.delivered.end(), key) != state.delivered.end())
         return;
-    push_capped(state.delivered, key, delivered_cap);
+    push_capped(state.delivered, key, g_kept->delivered);
 
     const NpcState* self = DaAi::npc(npc);
     const int community = self->community;
@@ -990,7 +1007,7 @@ void deliver(CAI_Stalker& npc, CommsState& state, const Message& message)
             Know::observe(npc, target, message.estimate);
     }
 
-    push_capped(state.heard, HeardRecord{now, message.origin, message.sender, message.kind}, heard_cap);
+    push_capped(state.heard, HeardRecord{now, message.origin, message.sender, message.kind}, g_kept->heard);
 
     Tactics::on_message(npc, message);
     Morale::on_message(npc, message);
@@ -1332,7 +1349,7 @@ void queue(CAI_Stalker& receiver, CommsState& state, const Message& message, u32
     pending.msg.t_available =
         std::max({message.t_available, observed + config().latency_floor_ms, message.t_sent + 1});
 
-    if (state.inbox.size() >= inbox_cap)
+    if (state.inbox.size() >= g_kept->inbox)
         state.inbox.erase(state.inbox.begin());
     state.inbox.push_back(pending);
 }
@@ -1600,7 +1617,7 @@ bool request(CAI_Stalker& npc, Kind kind, u16 target, u32 extra, u32 flags, u32 
     out.t_origin = Device.dwTimeGlobal;
     out.origin = npc.ID();
     out.channels = channels;
-    if (state.outgoing.size() >= outgoing_cap)
+    if (state.outgoing.size() >= g_kept->outgoing)
         state.outgoing.erase(state.outgoing.begin());
     state.outgoing.push_back(out);
     return true;
@@ -1651,7 +1668,7 @@ bool witness(CAI_Stalker& viewer, const CAI_Stalker& mate)
     cue.mate = mate.ID();
     cue.frame = Device.dwFrame;
     cue.t_available = _max(Device.dwTimeGlobal + u32(roll(c.witness_ms)), spot.t_observed + c.latency_floor_ms);
-    push_capped(state.witnessed, cue, witnessed_cap);
+    push_capped(state.witnessed, cue, g_kept->witnessed);
     return true;
 }
 

@@ -19,7 +19,7 @@ public:
 
     std::function<u32(float)> colour;
     std::function<void(float)> moved;
-    float step{ 0.01f };
+    float step{};
 
     void Put(float at) { m_at = at; }
     // The mouse is let go of.

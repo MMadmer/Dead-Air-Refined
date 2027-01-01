@@ -3,8 +3,13 @@ local sleep_control = nil
 
 -- the day in the picture of the sky, midnight to midnight
 local SKY_TOP, SKY_WIDTH, SKY_HEIGHT = 413, 591, 118
--- every such hour of the clock is named under the scale
-local NAMED_HOURS = 3
+-- the scale of hours under it
+local NAMED_HOURS = math.max(1, system_ini():r_u32("engine_sleep_window", "named_hours"))
+local TICK_MINUTES = math.max(1, system_ini():r_u32("engine_sleep_window", "tick_minutes"))
+local TICK_CUT = system_ini():r_float("engine_sleep_window", "tick_cut")
+
+local SATIETY = system_ini():r_float("engine_sleep", "satiety")
+local PSY_HEALTH = system_ini():r_float("engine_sleep", "psy_health")
 
 class "sleep_dialog" (CUIScriptWnd)
 function sleep_dialog:__init() super()
@@ -93,25 +98,25 @@ function sleep_dialog:Initialize()
 	self.slept = nil
 end
 
--- The whole hours of the clock from now on: their ticks, every third with its name where the name has room.
+-- The whole hours of the clock from now on: their ticks, and the names of some where the name has room.
 function sleep_dialog:PlaceHours(hour, minute)
 	local x, one = self.sleep_static:GetWndPos().x, self.day / 24
 	local first = (60 - minute) % 60
+	local hour_ticks = 60 / TICK_MINUTES
 
-	-- A tick stands for ten minutes; a node is a little narrower than its ticks, or rounding might add one more.
 	local function place(node, count, at)
 		node:Show(count > 0)
 		if count > 0 then
-			node:SetWidth(one / 6 * (count - 0.25))
+			node:SetWidth(one / hour_ticks * (count - TICK_CUT))
 			node:SetWndPos(x + one * at / 60, node:GetWndPos().y)
 		end
 	end
-	place(self.first_ticks, math.floor(first / 10), first % 10)
+	place(self.first_ticks, math.floor(first / TICK_MINUTES), first % TICK_MINUTES)
 
 	local now = minute > 0 and hour + 1 or hour
 	for i = 1, 24 do
 		local at = first + (i - 1) * 60
-		place(self.ticks[i], math.min(6, math.floor((1440 - at) / 10)), at)
+		place(self.ticks[i], math.min(hour_ticks, math.floor((1440 - at) / TICK_MINUTES)), at)
 
 		local name, clock = self.sleep_st_tbl[i], (now + i - 1) % 24
 		local middle, half = one * at / 60, name:GetWidth() / 2
@@ -199,16 +204,16 @@ function sleep_dialog:OnButtonSleep()
 	xr_effects.disable_ui(db.actor, nil)
 	level.add_cam_effector("camera_effects\\sleep.anm", 10, false, "ui_sleep_dialog.dream_callback")
 	level.add_pp_effector("sleep_fade.ppe", 11, false)
-	_G.mus_vol = get_console():get_float("snd_volume_music")
-	_G.amb_vol = get_console():get_float("snd_volume_eff")
-	get_console():execute("snd_volume_music 0")
-	get_console():execute("snd_volume_eff 0")
+	_G.mus_vol = get_console():get_float_in_scene("snd_volume_music")
+	_G.amb_vol = get_console():get_float_in_scene("snd_volume_eff")
+	get_console():execute_in_scene("snd_volume_music 0")
+	get_console():execute_in_scene("snd_volume_eff 0")
 	if self.forced then
 		level.add_cam_effector("camera_effects\\surge_02.anm", 10, false, "ui_sleep_dialog.dream_callback")
 	else
 		level.add_cam_effector("camera_effects\\sleep.anm", 10, false, "ui_sleep_dialog.dream_callback")
-		get_console():execute("snd_volume_music 0")
-		get_console():execute("snd_volume_eff 0")
+		get_console():execute_in_scene("snd_volume_music 0")
+		get_console():execute_in_scene("snd_volume_eff 0")
 	end
 	level.add_pp_effector("surge_fade.ppe", 11, false)
 	db.actor:give_info_portion("actor_is_sleeping")
@@ -237,15 +242,15 @@ function dream_callback()
 
 	local hours = sleep_control.forced or sleep_control.time_track:GetIValue()
 
-	db.actor.satiety = hours*0.05
-	db.actor.psy_health = hours*0.1
+	db.actor.satiety = hours * SATIETY
+	db.actor.psy_health = hours * PSY_HEALTH
 
 	level.change_game_time(0,hours,0)
 
 	surge_manager.get_surge_manager().time_forwarded = true
 	psi_storm_manager.get_psi_storm_manager().time_forwarded = true
 
-	if(surge_manager.is_started() and level_weathers.get_weather_manager().weather_fx) then
+	if(surge_manager.is_started() and level.is_wfx_playing()) then
 		level.stop_weather_fx()
 	end
 
@@ -255,8 +260,8 @@ end
 
 function dream_callback2()
 	xr_effects.enable_ui(db.actor, nil)
-	get_console():execute("snd_volume_music "..tostring(_G.mus_vol))
-	get_console():execute("snd_volume_eff "..tostring(_G.amb_vol))
+	get_console():execute_in_scene("snd_volume_music "..tostring(_G.mus_vol))
+	get_console():execute_in_scene("snd_volume_eff "..tostring(_G.amb_vol))
 	_G.amb_vol = 0
 	_G.mus_vol = 0
 	disable_info("tutorial_sleep")
@@ -282,7 +287,7 @@ function dream_callback2()
 		end
 	end
 
-	inc = inc >= axr_main.config:r_value("mm_options","quicksave_cnt",2,5) and 1 or inc + 1
+	inc = inc >= (axr_main.config:r_value("mm_options","quicksave_cnt",2) or 1) and 1 or inc + 1
 	get_console():execute("save sleep_autosave"..inc)
 end
 

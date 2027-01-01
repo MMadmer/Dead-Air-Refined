@@ -11,14 +11,60 @@
 #include "Windows/UIFrameLineWnd.h"
 #include "Lines/UILines.h"
 #include "UICustomSpin.h"
+#include "TunedColor.h"
 
 #include "XML/UITextureMaster.h"
 
-constexpr float    SPIN_HEIGHT_COP    = 20.0f;
-constexpr Fvector2 BTN_SIZE_COP       = { 11.0f, 8.0f };
+namespace
+{
+struct SpinField
+{
+    float words_left, curve;
+    u32 words, words_off, repeat_first, repeat_least, repeat_sooner, more;
 
-constexpr float    SPIN_HEIGHT_SOC_CS = 22.0f;
-constexpr Fvector2 BTN_SIZE_SOC_CS    = { 11.0f, 11.0f };
+    void Read(const Tuning::Section& in)
+    {
+        in(words_left, "words_left");
+        in(curve, "curve", 0.f);
+        ui::tuned::Color(in, words, "words");
+        ui::tuned::Color(in, words_off, "words_off");
+        in(repeat_first, "repeat_first");
+        in(repeat_least, "repeat_least");
+        in(repeat_sooner, "repeat_sooner", 0, repeat_least);
+        in(more, "more");
+    }
+};
+const Tuning::Table<SpinField> g_spin{"engine_spin_field"};
+
+struct SpinLook
+{
+    shared_str frame, up, down;
+    Fvector2 button;
+    float height, words_short, button_right, up_top, down_gap;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(frame, "frame");
+        in(up, "up");
+        in(down, "down");
+        in(button, "button");
+        in(height, "height");
+        in(words_short, "words_short");
+        in(button_right, "button_right");
+        in(up_top, "up_top");
+        in(down_gap, "down_gap");
+    }
+};
+const Tuning::Table<SpinLook> g_spin_look{"engine_spin_field_look"};
+const Tuning::Table<SpinLook> g_spin_old_look{"engine_spin_field_old_look"};
+
+bool has_button(const shared_str& picture)
+{
+    string256 name;
+    strconcat(name, picture.c_str(), "_e");
+    return CUITextureMaster::ItemExist(name);
+}
+} // namespace
 
 CUICustomSpin::CUICustomSpin() : CUIWindow("CUICustomSpin")
 {
@@ -37,57 +83,46 @@ CUICustomSpin::CUICustomSpin() : CUIWindow("CUICustomSpin")
     AttachChild(m_pBtnDown);
     m_pLines->SetTextAlignment(CGameFont::alLeft);
     m_pLines->SetVTextAlignment(valCenter);
-    m_pLines->SetFont(UI().Font().pFontLetterica16Russian);
-    m_pLines->SetTextColor(color_argb(255, 235, 219, 185));
+    m_pLines->SetFont(UI().Font().Usual());
+    m_pLines->SetTextColor(g_spin->words);
 
     m_time_begin = 0;
-    m_p_delay = 500;
+    m_p_delay = g_spin->repeat_first;
     m_u_delay = 0;
 
-    m_textColor[0] = color_argb(255, 235, 219, 185);
-    m_textColor[1] = color_argb(255, 100, 100, 100);
+    m_textColor[0] = g_spin->words;
+    m_textColor[1] = g_spin->words_off;
 }
 
 CUICustomSpin::~CUICustomSpin() { xr_delete(m_pLines); }
 void CUICustomSpin::InitSpin(Fvector2 pos, Fvector2 size)
 {
+    const SpinLook &look = *g_spin_look, &old = *g_spin_old_look;
     CUIWindow::SetWndPos(pos);
-    CUIWindow::SetWndSize({ size.x, SPIN_HEIGHT_COP });
+    CUIWindow::SetWndSize({ size.x, look.height });
 
     m_pFrameLine->SetWndPos({});
     m_pLines->m_wndPos.set({});
 
-    if (m_pFrameLine->InitTexture("ui_inGame2_spin_box", false))
+    for (const SpinLook* its : {&look, &old})
     {
-        m_pFrameLine->SetWndSize({ size.x, SPIN_HEIGHT_COP });
-        m_pLines->m_wndSize.set({ size.x - BTN_SIZE_COP.x - 10.0f, SPIN_HEIGHT_COP });
-    }
-    else if (m_pFrameLine->InitTexture("ui_spiner", false))
-    {
-        m_pFrameLine->SetWndSize({ size.x, SPIN_HEIGHT_SOC_CS });
-        m_pLines->m_wndSize.set({ size.x - BTN_SIZE_SOC_CS.x - 10.0f, SPIN_HEIGHT_SOC_CS });
+        if (!m_pFrameLine->InitTexture(its->frame.c_str(), false))
+            continue;
+        m_pFrameLine->SetWndSize({ size.x, its->height });
+        m_pLines->m_wndSize.set({ size.x - its->button.x - its->words_short, its->height });
+        break;
     }
 
-    if (CUITextureMaster::ItemExist("ui_inGame2_spin_box_button_top_e"))
+    if (const SpinLook* its = has_button(look.up) ? &look : has_button(old.up) ? &old : nullptr)
     {
-        m_pBtnUp->InitButton({ size.x - BTN_SIZE_COP.x - 2.0f, 1.0f }, BTN_SIZE_COP);
-        m_pBtnUp->InitTexture("ui_inGame2_spin_box_button_top", false);
-    }
-    else if (CUITextureMaster::ItemExist("ui_spiner_button_t_e"))
-    {
-        m_pBtnUp->InitButton({ size.x - BTN_SIZE_SOC_CS.x - 1.0f, 0.0f }, BTN_SIZE_SOC_CS);
-        m_pBtnUp->InitTexture("ui_spiner_button_t", false);
+        m_pBtnUp->InitButton({ size.x - its->button.x - its->button_right, its->up_top }, its->button);
+        m_pBtnUp->InitTexture(its->up.c_str(), false);
     }
 
-    if (CUITextureMaster::ItemExist("ui_inGame2_spin_box_button_bottom_e"))
+    if (const SpinLook* its = has_button(look.down) ? &look : has_button(old.down) ? &old : nullptr)
     {
-        m_pBtnDown->InitButton({ size.x - BTN_SIZE_COP.x - 2.0f, BTN_SIZE_COP.y + 2.0f }, BTN_SIZE_COP);
-        m_pBtnDown->InitTexture("ui_inGame2_spin_box_button_bottom", false);
-    }
-    else if (CUITextureMaster::ItemExist("ui_spiner_button_b_e"))
-    {
-        m_pBtnDown->InitButton({ size.x - BTN_SIZE_SOC_CS.x - 1.0f, BTN_SIZE_SOC_CS.y + 1.0f }, BTN_SIZE_SOC_CS);
-        m_pBtnDown->InitTexture("ui_spiner_button_b", false);
+        m_pBtnDown->InitButton({ size.x - its->button.x - its->button_right, its->button.y + its->down_gap }, its->button);
+        m_pBtnDown->InitTexture(its->down.c_str(), false);
     }
 }
 
@@ -130,7 +165,7 @@ void CUICustomSpin::Draw()
     CUIWindow::Draw();
     Fvector2 pos;
     GetAbsolutePos(pos);
-    m_pLines->Draw(pos.x + 3, pos.y);
+    m_pLines->Draw(pos.x + g_spin->words_left, pos.y);
 }
 
 void CUICustomSpin::Update()
@@ -147,17 +182,17 @@ void CUICustomSpin::Update()
         {
             m_time_begin = Device.dwTimeContinual;
             float tmp = float(m_u_delay);
-            float step = powf(tmp, 0.7f);
+            float step = powf(tmp, g_spin->curve);
             while (tmp > 0)
             {
                 IncVal();
                 tmp -= step;
             };
 
-            m_u_delay += 50;
+            m_u_delay += g_spin->more;
 
-            if (m_p_delay > 50)
-                m_p_delay -= 50;
+            if (m_p_delay > g_spin->repeat_least)
+                m_p_delay -= g_spin->repeat_sooner;
         }
     }
     else if (CUIButton::BUTTON_PUSHED == m_pBtnDown->GetButtonState() && m_pBtnDown->CursorOverWindow())
@@ -166,22 +201,22 @@ void CUICustomSpin::Update()
         {
             m_time_begin = Device.dwTimeContinual;
             float tmp = float(m_u_delay);
-            float step = powf(tmp, 0.7f);
+            float step = powf(tmp, g_spin->curve);
             while (tmp > 0)
             {
                 DecVal();
                 tmp -= step;
             };
 
-            m_u_delay += 50;
+            m_u_delay += g_spin->more;
 
-            if (m_p_delay > 50)
-                m_p_delay -= 50;
+            if (m_p_delay > g_spin->repeat_least)
+                m_p_delay -= g_spin->repeat_sooner;
         }
     }
     else
     {
-        m_p_delay = 500;
+        m_p_delay = g_spin->repeat_first;
         m_u_delay = 0;
         m_time_begin = 0;
     }

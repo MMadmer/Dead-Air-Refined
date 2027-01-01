@@ -1,0 +1,59 @@
+; How a person of the Zone fights, speaks, fears and searches where no profile of his says it: the answer of every key that
+; stands neither in his own [ai_profile_*] sections nor in [ai_profile_default] of dead_air_x64_ai.ltx, which explains them.
+; A pair is the least and the most of a roll.
+
+[engine_npc_profile]
+; Perception.
+react_ms = 700, 1000                 ; ms, from the recognition to the first aimed shot
+react_idle_ms = 0                    ; ms, added when he was neither in danger nor in a fight
+settle_s = 1                         ; seconds, the aim narrows from three times its spread to one
+hear_skill = 0.5                     ; how well he tells where a sound came from, 0..1
+aim_head = 0.15                      ; chance that he aims at the head and not at the spine
+lead_error = 0.4                     ; share of the lead on a moving target that is wrong
+light_discipline = 0.5               ; below 0.5 he searches at night with the torch on
+; Speech.
+radio_chance = 0.2, 0.2, 0.3, 0.4    ; chance to carry a radio, by the rank band 1..4, rolled once in a life
+radio_leader_bonus = 0.2             ; added to it for the leader of a squad
+hq_relay = 0                         ; the least rank band that passes news to other squads, 0: nobody
+hq_delay_s = 60, 120                 ; seconds until the other squads learn of it
+voice = auto                         ; auto, loud, hushed or none
+gestures = 3                         ; the least rank band that speaks by hand signs, 0: nobody
+pda = false                          ; whether he writes messages on the PDA
+decide_ms = 400, 900                 ; ms, from what he learned to telling it
+understand_ms = 300, 700             ; ms, from hearing it to knowing it
+callouts = true                      ; whether he calls out what he sees in a fight
+; The fight.
+aggr = 0.5                           ; aggression, 0..1
+winning_ratio = 1.5                  ; known strength of his side to the enemy that counts as winning
+cover = 0.7                          ; how much he keeps to covers, 0..1
+flank = 0.3                          ; readiness to go around, 0..1
+supp = 0.3                           ; readiness to fire at where the enemy was, 0..1
+supp_window_s = 3                    ; seconds after the enemy has gone that he does so
+gren = 0.2                           ; readiness to throw a grenade, 0..1
+bounding = false                     ; whether the squad advances by turns
+fire_on_order = false                ; whether he opens fire by the order of the leader alone
+return_fire_m = 0                    ; metres, seen in the open by an enemy so near he shoots back first, 0: takes cover first
+flank_fire = false                   ; whether he fires on the move while he goes around
+; Courage.
+courage = 0.5                        ; courage, 0..1
+break_cas = 0.45                     ; share of the squad lost at which he breaks
+break_ratio = 0.5                    ; known strength ratio below which he breaks
+leader_dead = -0.1                   ; moves both thresholds when the leader is known to be dead
+rout_style = orderly                 ; orderly, scatter, relocate or never
+surrender = 0                        ; chance to surrender
+recover_s = 30                       ; seconds until a broken one fights again
+fanatic = false                      ; whether he feels no fear
+stamina = 0.6                        ; how long he can run, 1: a trained man
+; The search.
+search_delay_s = 8                   ; seconds without a sight, a sound or a word of the enemy until he searches, below 0: never
+search_s = 90                        ; seconds a search lasts
+search_style = single                ; pairs, single, straight or none
+investigate = single                 ; who looks after a noise: pair, single, none or advance
+quiet_search = false                 ; whether he searches without a word
+giveup_stagger_s = 4, 12             ; seconds between the men of a squad who give a search up
+; What he may be in the plan of a squad: opportunist, suppressor, flanker, grenadier, rearguard.
+roles = opportunist, suppressor, flanker, grenadier, rearguard ; all of them: whoever is free
+
+; A rank [ai_rank_bands] does not name, and a person nobody knows.
+[engine_npc_unknown_rank]
+band = 2 ; rank band, 1..4

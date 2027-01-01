@@ -7,6 +7,7 @@
 #include "creature/da_ai_profile.h"
 #include "creature/da_ai_senses.h"
 #include "creature/da_ai_tactics.h"
+#include "xrCore/Tuning.h"
 
 #include "creature/ai/stalker/ai_stalker.h"
 #include "creature/memory_manager.h"
@@ -62,50 +63,143 @@ struct Linear
     float k{};
 };
 
-// [ai_errors] of dead_air_x64_ai.ltx; the initial values are the compiled-in defaults of plan 2.5.
+// [ai_errors] of dead_air_x64_ai.ltx; where it is silent, [engine_npc_errors] holds.
 struct Config
 {
     // Out of combat, a reported enemy farther than this, never seen by the NPC itself, is not one to fight.
-    float report_engage_m{150.f};
-    float extrap_s{.6f};
-    float extrap_band[4]{.8f, 1.f, 1.2f, 1.4f};
-    bool see_me_unknown{true};
-    float see_me_cone_deg{60.f};
-    float see_me_ray_s{.5f};
-    float restore_grace_s{10.f};
-    float script{25.f};
-    float realise{.6f};
-    float age_growth{1.5f};
-    float age_cap{60.f};
-    float clarity_k{1.5f};
-    float center_height{.9f};
+    float report_engage_m{};
+    float extrap_s{};
+    std::array<float, 4> extrap_band{};
+    bool see_me_unknown{};
+    float see_me_cone_deg{};
+    float see_me_ray_s{};
+    float restore_grace_s{};
+    float script{};
+    float realise{};
+    float age_growth{};
+    float age_cap{};
+    float clarity_k{};
+    float center_height{};
     Linear linear[source_count]{};
-    float hit_cone_deg[2]{5.f, 20.f};
-    float hit_distance_err{.4f};
-    float near_miss_cone_deg{25.f};
-    float near_miss_distance_prior[2]{20.f, 80.f};
-    float witness_cone_deg{30.f};
-    float witness_distance_prior[2]{30.f, 60.f};
-    float describe_k[channel_count]{.15f, .15f, .1f, .2f, .1f, .1f};
-    float describe_grid[channel_count]{5.f, 5.f, 10.f, 5.f, 25.f, 25.f};
-    float forget_enemy_s{300.f};
-    float forget_other_s{60.f};
-    float reacquire_s{1.f};
-    float aim_reroll_s{3.f};
-    // Set by the config load: a literal here would dock a string while the DLL initialises, before xrCore's pool.
+    std::array<float, 2> hit_cone_deg{};
+    float hit_distance_err{};
+    float near_miss_cone_deg{};
+    std::array<float, 2> near_miss_distance_prior{};
+    float witness_cone_deg{};
+    std::array<float, 2> witness_distance_prior{};
+    std::array<float, channel_count> describe_k{};
+    std::array<float, channel_count> describe_grid{};
+    float forget_enemy_s{};
+    float forget_other_s{};
+    float reacquire_s{};
+    float aim_reroll_s{};
     shared_str bone_head;
     shared_str bone_body;
-    float kill_wounded_seen_s{3.f};
-    u32 beliefs_max{16};
-    float vertex_search_m{22.f};
-    u32 vertex_march_steps{16};
+    float kill_wounded_seen_s{};
+    u32 beliefs_max{};
+    float vertex_search_m{};
+    u32 vertex_march_steps{};
     // Near the player, far from him (level of detail).
-    u32 enemy_callback_ms[2]{1000, 3000};
-    u32 maintain_ms[2]{250, 1000};
-    u32 relation_refresh_ms{1000};
-    u32 sight_hold_ms{750};
+    std::array<u32, 2> enemy_callback_ms{};
+    std::array<u32, 2> maintain_ms{};
+    u32 relation_refresh_ms{};
+    u32 sight_hold_ms{};
     bool loaded{};
 };
+
+// The keys of [ai_errors] that hold an amount of their own.
+template <typename F>
+void each_key(Config& c, F&& f)
+{
+    f("report_engage_m", c.report_engage_m);
+    f("extrap_s", c.extrap_s);
+    f("extrap_band", c.extrap_band);
+    f("see_me_cone_deg", c.see_me_cone_deg);
+    f("see_me_ray_s", c.see_me_ray_s);
+    f("restore_grace_s", c.restore_grace_s);
+    f("script", c.script);
+    f("realise", c.realise);
+    f("age_growth", c.age_growth);
+    f("age_cap", c.age_cap);
+    f("clarity_k", c.clarity_k);
+    f("center_height", c.center_height);
+    f("hit_cone_deg", c.hit_cone_deg);
+    f("hit_distance_err", c.hit_distance_err);
+    f("near_miss_cone_deg", c.near_miss_cone_deg);
+    f("near_miss_distance_prior", c.near_miss_distance_prior);
+    f("witness_cone_deg", c.witness_cone_deg);
+    f("witness_distance_prior", c.witness_distance_prior);
+    f("forget_enemy_s", c.forget_enemy_s);
+    f("forget_other_s", c.forget_other_s);
+    f("reacquire_s", c.reacquire_s);
+    f("aim_reroll_s", c.aim_reroll_s);
+    f("kill_wounded_seen_s", c.kill_wounded_seen_s);
+    f("vertex_search_m", c.vertex_search_m);
+    f("vertex_march_steps", c.vertex_march_steps);
+    f("enemy_callback_ms", c.enemy_callback_ms);
+    f("maintain_ms", c.maintain_ms);
+    f("relation_refresh_ms", c.relation_refresh_ms);
+    f("sight_hold_ms", c.sight_hold_ms);
+}
+
+constexpr struct
+{
+    pcstr key;
+    Source source;
+} linear_keys[]{
+    {"heard_shot", Source::heard_shot},
+    {"heard_step", Source::heard_step},
+    {"heard_other", Source::heard_reload},
+    {"muzzle_flash", Source::muzzle_flash},
+    {"flashlight", Source::flashlight},
+};
+constexpr pcstr channel_names[channel_count]{"voice", "hushed", "radio", "gesture", "pda", "hq"};
+
+// One line for every other heard kind (the key name the hearing sense reads too).
+void share_heard_other(Config& c)
+{
+    c.linear[size_t(Source::heard_item)] = c.linear[size_t(Source::heard_reload)];
+    c.linear[size_t(Source::heard_voice)] = c.linear[size_t(Source::heard_reload)];
+}
+
+struct Defaults : Config
+{
+    // Of [engine_npc_errors] alone: where somebody never met is looked at, how long a sight of one's own is remembered,
+    // the error that leaves nothing of the confidence but the least one.
+    float unseen_ahead_m;
+    u32 own_sight_kept_ms;
+    float worthless_error_m, least_confidence;
+
+    void Read(const Tuning::Section& in)
+    {
+        each_key(*this, [&](pcstr key, auto& value) { in(value, key); });
+        in(beliefs_max, "beliefs_max", 4, 64);
+        in(see_me_unknown, "see_me_unknown");
+        in(bone_head, "aim_bone_head");
+        in(bone_body, "aim_bone_body");
+        in(unseen_ahead_m, "unseen_ahead_m");
+        in(own_sight_kept_ms, "own_sight_kept_ms");
+        in(worthless_error_m, "worthless_error_m", .001f);
+        in(least_confidence, "least_confidence", 0.f, 1.f);
+
+        Fvector2 pair{};
+        for (const auto& [key, source] : linear_keys)
+        {
+            in(pair, key);
+            linear[size_t(source)] = {pair.x, pair.y};
+        }
+        share_heard_other(*this);
+        for (size_t index = 0; index < channel_count; ++index)
+        {
+            string64 key;
+            xr_sprintf(key, "describe_%s", channel_names[index]);
+            in(pair, key);
+            describe_k[index] = pair.x;
+            describe_grid[index] = pair.y;
+        }
+    }
+};
+const Tuning::Table<Defaults> g_defaults{"engine_npc_errors"};
 
 Config g_cfg;
 
@@ -123,6 +217,23 @@ void read_floats(pcstr key, float* values, int count)
         values[index] = float(atof(_GetItem(line, index, item, sizeof(item))));
 }
 
+void read(pcstr key, float& value) { value = READ_IF_EXISTS(pSettings, r_float, errors_section, key, value); }
+void read(pcstr key, u32& value) { value = READ_IF_EXISTS(pSettings, r_u32, errors_section, key, value); }
+
+template <size_t N>
+void read(pcstr key, std::array<float, N>& values)
+{
+    read_floats(key, values.data(), int(N));
+}
+
+void read(pcstr key, std::array<u32, 2>& values)
+{
+    float pair[2]{float(values[0]), float(values[1])};
+    read_floats(key, pair, 2);
+    values[0] = u32(_max(pair[0], 0.f));
+    values[1] = u32(_max(pair[1], 0.f));
+}
+
 void read_linear(pcstr key, Source source)
 {
     float values[2]{g_cfg.linear[size_t(source)].e0, g_cfg.linear[size_t(source)].k};
@@ -132,84 +243,31 @@ void read_linear(pcstr key, Source source)
 
 void load_config()
 {
-    g_cfg = {};
-    g_cfg.linear[size_t(Source::heard_shot)] = {3.f, .08f};
-    g_cfg.linear[size_t(Source::heard_step)] = {2.f, .12f};
-    g_cfg.linear[size_t(Source::heard_reload)] = {2.f, .1f};
-    g_cfg.linear[size_t(Source::heard_item)] = {2.f, .1f};
-    g_cfg.linear[size_t(Source::heard_voice)] = {2.f, .1f};
-    g_cfg.linear[size_t(Source::muzzle_flash)] = {1.f, .02f};
-    g_cfg.linear[size_t(Source::flashlight)] = {2.f, .05f};
+    g_cfg = *g_defaults;
     g_cfg.loaded = true;
     if (!pSettings->section_exist(errors_section))
         return;
 
-    const auto read = [](pcstr key, float fallback) {
-        return READ_IF_EXISTS(pSettings, r_float, errors_section, key, fallback);
-    };
+    each_key(g_cfg, [](pcstr key, auto& value) { read(key, value); });
+    read("beliefs_max", g_cfg.beliefs_max);
+    clamp(g_cfg.beliefs_max, 4u, 64u);
+    if (pSettings->line_exist(errors_section, "see_me_unknown"))
+        g_cfg.see_me_unknown = pSettings->r_float(errors_section, "see_me_unknown") != 0.f;
+    g_cfg.bone_head = READ_IF_EXISTS(pSettings, r_string, errors_section, "aim_bone_head", g_defaults->bone_head.c_str());
+    g_cfg.bone_body = READ_IF_EXISTS(pSettings, r_string, errors_section, "aim_bone_body", g_defaults->bone_body.c_str());
 
-    g_cfg.extrap_s = read("extrap_s", g_cfg.extrap_s);
-    g_cfg.report_engage_m = read("report_engage_m", g_cfg.report_engage_m);
-    read_floats("extrap_band", g_cfg.extrap_band, 4);
-    g_cfg.see_me_unknown = read("see_me_unknown", 1.f) != 0.f;
-    g_cfg.see_me_cone_deg = read("see_me_cone_deg", g_cfg.see_me_cone_deg);
-    g_cfg.see_me_ray_s = read("see_me_ray_s", g_cfg.see_me_ray_s);
-    g_cfg.restore_grace_s = read("restore_grace_s", g_cfg.restore_grace_s);
-    g_cfg.script = read("script", g_cfg.script);
-    g_cfg.realise = read("realise", g_cfg.realise);
-    g_cfg.age_growth = read("age_growth", g_cfg.age_growth);
-    g_cfg.age_cap = read("age_cap", g_cfg.age_cap);
-    g_cfg.clarity_k = read("clarity_k", g_cfg.clarity_k);
-    g_cfg.center_height = read("center_height", g_cfg.center_height);
-    read_linear("heard_shot", Source::heard_shot);
-    read_linear("heard_step", Source::heard_step);
-    // One line for every other heard kind (the key name the hearing sense reads too).
-    read_linear("heard_other", Source::heard_reload);
-    g_cfg.linear[size_t(Source::heard_item)] = g_cfg.linear[size_t(Source::heard_reload)];
-    g_cfg.linear[size_t(Source::heard_voice)] = g_cfg.linear[size_t(Source::heard_reload)];
-    read_linear("muzzle_flash", Source::muzzle_flash);
-    read_linear("flashlight", Source::flashlight);
-    read_floats("hit_cone_deg", g_cfg.hit_cone_deg, 2);
-    g_cfg.hit_distance_err = read("hit_distance_err", g_cfg.hit_distance_err);
-    g_cfg.near_miss_cone_deg = read("near_miss_cone_deg", g_cfg.near_miss_cone_deg);
-    read_floats("near_miss_distance_prior", g_cfg.near_miss_distance_prior, 2);
-    g_cfg.witness_cone_deg = read("witness_cone_deg", g_cfg.witness_cone_deg);
-    read_floats("witness_distance_prior", g_cfg.witness_distance_prior, 2);
-
-    constexpr pcstr channels[channel_count]{"voice", "hushed", "radio", "gesture", "pda", "hq"};
+    for (const auto& [key, source] : linear_keys)
+        read_linear(key, source);
+    share_heard_other(g_cfg);
     for (size_t index = 0; index < channel_count; ++index)
     {
         string64 key;
-        xr_sprintf(key, "describe_%s", channels[index]);
+        xr_sprintf(key, "describe_%s", channel_names[index]);
         float values[2]{g_cfg.describe_k[index], g_cfg.describe_grid[index]};
         read_floats(key, values, 2);
         g_cfg.describe_k[index] = values[0];
         g_cfg.describe_grid[index] = values[1];
     }
-
-    g_cfg.forget_enemy_s = read("forget_enemy_s", g_cfg.forget_enemy_s);
-    g_cfg.forget_other_s = read("forget_other_s", g_cfg.forget_other_s);
-    g_cfg.reacquire_s = read("reacquire_s", g_cfg.reacquire_s);
-    g_cfg.aim_reroll_s = read("aim_reroll_s", g_cfg.aim_reroll_s);
-    g_cfg.bone_head = READ_IF_EXISTS(pSettings, r_string, errors_section, "aim_bone_head", "bip01_head");
-    g_cfg.bone_body = READ_IF_EXISTS(pSettings, r_string, errors_section, "aim_bone_body", "bip01_spine2");
-    g_cfg.kill_wounded_seen_s = read("kill_wounded_seen_s", g_cfg.kill_wounded_seen_s);
-    g_cfg.beliefs_max = READ_IF_EXISTS(pSettings, r_u32, errors_section, "beliefs_max", g_cfg.beliefs_max);
-    clamp(g_cfg.beliefs_max, 4u, 64u);
-    g_cfg.vertex_search_m = read("vertex_search_m", g_cfg.vertex_search_m);
-    g_cfg.vertex_march_steps =
-        READ_IF_EXISTS(pSettings, r_u32, errors_section, "vertex_march_steps", g_cfg.vertex_march_steps);
-    const auto read_pair = [](pcstr key, u32 (&values)[2]) {
-        float pair[2]{float(values[0]), float(values[1])};
-        read_floats(key, pair, 2);
-        values[0] = u32(_max(pair[0], 0.f));
-        values[1] = u32(_max(pair[1], 0.f));
-    };
-    read_pair("enemy_callback_ms", g_cfg.enemy_callback_ms);
-    read_pair("maintain_ms", g_cfg.maintain_ms);
-    g_cfg.relation_refresh_ms =
-        READ_IF_EXISTS(pSettings, r_u32, errors_section, "relation_refresh_ms", g_cfg.relation_refresh_ms);
-    g_cfg.sight_hold_ms = READ_IF_EXISTS(pSettings, r_u32, errors_section, "sight_hold_ms", g_cfg.sight_hold_ms);
 }
 
 const Config& cfg()
@@ -233,7 +291,7 @@ KnowState* active_state(const CAI_Stalker& npc) { return feature(Feature::knowle
 u8 band_of(const CAI_Stalker& npc)
 {
     const NpcState* state = npc.da_ai();
-    return state && state->band >= 1 && state->band <= 4 ? state->band : 2;
+    return state && state->band >= 1 && state->band <= 4 ? state->band : unknown_band();
 }
 
 const Belief* find(const KnowState& state, u16 id) { return state.beliefs.find(id); }
@@ -382,7 +440,7 @@ Fvector unseen_point(const CAI_Stalker& npc, KnowState& state, const CGameObject
     if (const Belief* belief = find(state, target.ID()))
         return believed_position(npc, *belief);
     const auto& head = const_cast<CAI_Stalker&>(npc).movement().m_head.current;
-    return Fvector().mad(npc.eye_matrix.c, Fvector().setHP(-head.yaw, -head.pitch), 10.f);
+    return Fvector().mad(npc.eye_matrix.c, Fvector().setHP(-head.yaw, -head.pitch), g_defaults->unseen_ahead_m);
 }
 
 void fill_info(const CAI_Stalker& npc, const Belief& belief, const CEntityAlive& target, bool seen,
@@ -794,6 +852,13 @@ float source_error(Source source, float distance)
     return linear.e0 + linear.k * distance;
 }
 
+float confidence_of(float err)
+{
+    return clampr(1.f - err / g_defaults->worthless_error_m, g_defaults->least_confidence, 1.f);
+}
+
+float least_confidence() { return g_defaults->least_confidence; }
+
 float report_grid(Source channel)
 {
     if (channel < Source::report_voice || channel > Source::report_hq)
@@ -957,8 +1022,8 @@ void on_add_visible(CAI_Stalker& npc, const CGameObject& object, bool fictitious
     if (state->own_seen_stamp != time)
     {
         state->own_seen_stamp = time;
-        constexpr u32 keep_ms = 10000;
-        phmap::erase_if(state->own_seen, [time](const auto& entry) { return entry.second + keep_ms < time; });
+        const u32 keep_ms = g_defaults->own_sight_kept_ms;
+        phmap::erase_if(state->own_seen, [time, keep_ms](const auto& entry) { return entry.second + keep_ms < time; });
     }
     state->own_seen[object.ID()] = time;
 
@@ -1064,7 +1129,7 @@ void add_candidates(CAI_Stalker& npc, bool in_combat)
         // A report of an enemy far off (a mate's sighting, the HQ's relay) alerts a calm NPC and leaves it at its post:
         // the checkpoint's guards on Cordon went over to the rookies' village after one man seen on a hill there.
         const bool far_report = !belief.t_seen_own && belief.e.source != Source::seen &&
-            npc.Position().distance_to(believed_position(npc, belief)) > g_cfg.report_engage_m;
+            npc.Position().distance_to(believed_position(npc, belief)) > cfg().report_engage_m;
         const bool candidate = in_combat || (visual_class(belief.e.source) && !far_report) || belief.t_seen_own;
         if (belief.enemy && candidate && count < std::size(ids))
             ids[count++] = belief.e.target;

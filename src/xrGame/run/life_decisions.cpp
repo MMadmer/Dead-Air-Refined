@@ -6,6 +6,7 @@
 #include "run/life_decisions.h"
 #include "run/life_lua.h"
 
+#include "xrCore/Tuning.h"
 #include "xrEngine/device.h"
 #include "xrScriptEngine/script_text.hpp"
 
@@ -24,7 +25,14 @@ constexpr pcstr data_file = "dead_air_x64_life_decisions.ltx";
 constexpr pcstr decision_names[]{"squad_turn", "squad_goal", "may_go", "how_good", "place_turn", "job", "road",
     "online_border", "place_owner", "far_fight", "emission", "news", "sale_of_people", "task_target"};
 static_assert(std::size(decision_names) == size_t(Decision::Count));
-constexpr u32 all_within = 1000; // milliseconds in which every name is looked at once
+
+struct Pace
+{
+    u32 all_within;
+
+    void Read(const Tuning::Section& in) { in(all_within, "all_within", 1); }
+};
+const Tuning::Table<Pace> g_pace{"engine_life_pace_decisions"};
 
 // A name of the scripts with the function of the base content that stood there.
 struct Name
@@ -463,6 +471,8 @@ void Settle()
 
 void End() { state.watched = false; }
 
+pcstr NameOf(const Decision decision) { return decision_names[size_t(decision)]; }
+
 bool HeldByScript(const Decision decision)
 {
     if (!state.settled)
@@ -494,7 +504,7 @@ void Watch()
         return;
     const u32 passed = Device.dwTimeContinual - std::exchange(state.looked, Device.dwTimeContinual);
     const size_t all = state.names.size();
-    const size_t looks = std::min(all, all * passed / all_within + 1);
+    const size_t looks = std::min(all, all * passed / g_pace->all_within + 1);
     for (size_t i = 0; i < looks; ++i)
     {
         state.looked_at = (state.looked_at + 1) % all;

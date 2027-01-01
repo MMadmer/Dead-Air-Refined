@@ -1,0 +1,28 @@
+; The light on a thing that moves: what of the sky and of the sun reaches it, which lamps do, and how wet the rain has it.
+
+[engine_object_light]
+new_hemi = 0.5                ; of the sky's light on a thing nobody has measured yet
+new_sun = 0.2                 ; of the sun's light, the same
+above = 0.3                   ; of the thing's radius: how far over its middle it is measured
+untraced = 0.2                ; of the sky's and of the sun's light on a thing that does not ask for it
+without_lamps = 0.1, 0.1, 0.1 ; the light such a thing is told when it does not ask for the lamps
+sun_ray = 500                 ; metres towards the sun what hides it is looked for
+sky_ray = 50                  ; metres towards the sky, the same
+moved = 0.15                  ; metres a thing goes before it is measured anew
+refresh_new = 1, 1            ; frames between two measures of a new thing, a roll
+refresh_moving = 3, 6         ; of one that has moved
+refresh_still = 1000, 2000    ; of one that stands
+lamp_gain = 4                 ; 1/second: how fast a lamp in sight comes up
+lamp_loss = 2                 ; 1/second: how fast one out of sight goes down
+lamp_lowest = -0.5            ; how far below none it goes, and so how long it takes to come back
+lamp_follow = 0.1             ; of the way to that level a lamp's light goes with a measure
+lamp_over = 2                 ; the strength of a lamp is taken over this
+moving_lamp = 2               ; times as bright a lamp that moves is for the thing
+moving_lamp_share = 0.5       ; of its light and of its weight among the lamps
+
+[engine_object_light_wet]
+soak = 25                     ; seconds a downpour takes to soak a thing
+dry = 300                     ; seconds a soaked one takes to dry
+least_rain = 0.02             ; of a downpour: less of it that reaches the thing does not wet it
+drizzle = 0.25                ; of the pace of a downpour, the faintest rain
+downpour = 0.75               ; what the strength of the rain adds to it

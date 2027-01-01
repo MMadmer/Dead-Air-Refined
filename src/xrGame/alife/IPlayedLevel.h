@@ -9,6 +9,7 @@
 struct GameEvent;
 struct LevelRestart;
 struct SpawnNotice;
+class CSE_ALifeTraderAbstract;
 
 class IPlayedLevel
 {
@@ -22,6 +23,11 @@ public:
     virtual void OnAlifeSimulatorUnLoaded() = 0;
     // The object is gone from the world: nothing on the map shows it.
     virtual void ForgetMarksOf(u16 object_id) = 0;
+    // The entity of an item learns what the item is now, out of the turn its state has.
+    virtual void TellItem(u16 object_id) = 0;
+    // The character of a person who is online learns his rank and his reputation of his record; with `joined` his
+    // community too.
+    virtual void TellPerson(const CSE_ALifeTraderAbstract& person, bool joined) = 0;
 
 protected:
     ~IPlayedLevel() = default;

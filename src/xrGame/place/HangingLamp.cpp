@@ -1,7 +1,10 @@
 #include "pch_script.h"
 
 #include "place/HangingLamp.h"
+#include "place/extra_light.h"
 #include "object/carried_sounds.h"
+#include "object/things_air.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/LightAnimLibrary.h"
 #include "xrEngine/xr_collide_form.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -19,7 +22,31 @@
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 
-CHangingLamp::CHangingLamp() : m_bState(true), fHealth(100.f) {}
+namespace
+{
+// configs\engine\level_lamps.ltx
+struct HangingLamp
+{
+    float blow;
+    shared_str motion;
+    float beam_quality, beam_intensity, beam_length;
+    float own_light, own_cone;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(blow, "blow");
+        in(motion, "motion");
+        in(beam_quality, "beam_quality");
+        in(beam_intensity, "beam_intensity");
+        in(beam_length, "beam_length");
+        in(own_light, "own_light", EPS);
+        in(own_cone, "own_cone");
+    }
+};
+const Tuning::Table<HangingLamp> g_hanging_lamp{"engine_hanging_lamp"};
+} // namespace
+
+CHangingLamp::CHangingLamp() : m_bState(true), fHealth(1.f) {}
 CHangingLamp::~CHangingLamp()
 {
     m_idle_sound.destroy();
@@ -29,7 +56,7 @@ void CHangingLamp::RespawnInit()
 {
     m_light.destroy();
     m_bState = true;
-    fHealth = 100.f;
+    fHealth = 1.f;
     if (Visual())
     {
         IKinematics* K = smart_cast<IKinematics*>(Visual());
@@ -60,8 +87,10 @@ void CHangingLamp::Load(LPCSTR section)
     m_useExtraLight = pSettings->read_if_exists<bool>(section, "use_extra_light", false);
     m_extraLightShadow = pSettings->read_if_exists<bool>(section, "use_extra_shadow", false);
     m_configVolumetricEnabled = pSettings->read_if_exists<bool>(section, "volumetric_enable", false);
-    m_configVolumetricQuality = pSettings->read_if_exists<float>(section, "volumetric_quality", .5f);
-    m_configVolumetricIntensity = pSettings->read_if_exists<float>(section, "volumetric_intensity", .5f);
+    m_configVolumetricQuality =
+        pSettings->read_if_exists<float>(section, "volumetric_quality", g_hanging_lamp->beam_quality);
+    m_configVolumetricIntensity =
+        pSettings->read_if_exists<float>(section, "volumetric_intensity", g_hanging_lamp->beam_intensity);
 }
 void CHangingLamp::net_Destroy()
 {
@@ -115,7 +144,7 @@ bool CHangingLamp::net_Spawn(CSE_Abstract* DC)
     m_light.set_volumetric(serverVolumetric || m_configVolumetricEnabled);
     light.set_volumetric_quality(serverVolumetric ? lamp->m_volumetric_quality : m_configVolumetricQuality);
     light.set_volumetric_intensity(serverVolumetric ? lamp->m_volumetric_intensity : m_configVolumetricIntensity);
-    const float configVolumetricDistance = _min(lamp->range, 10.f) / _max(lamp->range, EPS);
+    const float configVolumetricDistance = _min(lamp->range, g_hanging_lamp->beam_length) / _max(lamp->range, EPS);
     light.set_volumetric_distance(serverVolumetric ? lamp->m_volumetric_distance : configVolumetricDistance);
 
     const CLAItem* track = LALib.FindItem(lamp->color_animator.c_str());
@@ -129,14 +158,14 @@ bool CHangingLamp::net_Spawn(CSE_Abstract* DC)
     }
     else if (m_useExtraLight)
     {
-        // The beam of a lamp of one colour is a fifth of it, whether the light round it burns or not; one with a colour
+        // The beam of a lamp of one colour is a part of it, whether the light round it burns or not; one with a colour
         // track shines with all of it. (MODDING.md, use_extra_light)
-        const float beam = track ? 1.f : .2f;
+        const float beam = track ? 1.f : g_hanging_lamp->own_light;
         brightness *= beam;
-        IRender_Light& bounce = m_light.create_ambient(.35f / beam, 3.f);
+        IRender_Light& bounce = m_light.create_ambient(g_extra_light->strength / beam, g_extra_light->reach);
         bounce.set_shadow(m_extraLightShadow);
         bounce.set_texture(lamp->light_texture.c_str());
-        light.set_cone(lamp->spot_cone_angle * .5f);
+        light.set_cone(lamp->spot_cone_angle * g_hanging_lamp->own_cone);
         m_light.set_bounce(1.f);
     }
 
@@ -153,7 +182,7 @@ bool CHangingLamp::net_Spawn(CSE_Abstract* DC)
 
     CPHSkeleton::Spawn(e);
     if (smart_cast<IKinematicsAnimated*>(Visual()))
-        smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle("idle");
+        smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(g_hanging_lamp->motion.c_str());
     if (smart_cast<IKinematics*>(Visual()))
     {
         smart_cast<IKinematics*>(Visual())->CalculateBones_Invalidate();
@@ -256,7 +285,7 @@ void CHangingLamp::Hit(SHit* pHDS)
     if (pHDS->boneID == m_light.main.bone)
         fHealth = 0.f;
     else
-        fHealth -= pHDS->damage() * 100.f;
+        fHealth -= pHDS->damage() * g_hanging_lamp->blow;
 
     if (bWasAlive && !Alive())
     {
@@ -315,7 +344,7 @@ void CHangingLamp::CreateBody(CSE_ALifeObjectHangingLamp* lamp)
     }
 
     m_pPhysicsShell->mXFORM.set(XFORM());
-    m_pPhysicsShell->SetAirResistance(0.001f, 0.02f);
+    m_pPhysicsShell->SetAirResistance(g_things_air->air.x, g_things_air->air.y);
     SAllDDOParams disable_params;
     disable_params.Load(smart_cast<IKinematics*>(Visual())->LL_UserData());
     m_pPhysicsShell->set_DisableParams(disable_params);

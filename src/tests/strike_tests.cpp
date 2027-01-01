@@ -20,7 +20,7 @@ constexpr float middle = .95f, top = 1.6f;
 
 std::array<Limb, 2> person()
 {
-    return {Limb{{0.f, middle, 0.f}, {0.f, top, 0.f}, trunk}, Limb{{0.f, middle, 0.f}, {.12f, .1f, 0.f}, .12f}};
+    return {Limb{{0.f, middle, 0.f}, {0.f, top, 0.f}, measure->trunk}, Limb{{0.f, middle, 0.f}, {.12f, .1f, 0.f}, .12f}};
 }
 
 constexpr Window window{.opens = .3f, .closes = .6f};
@@ -42,8 +42,8 @@ TEST(strike, what_goes_through_a_body_in_one_frame_has_met_it)
 {
     const auto body = person();
     const Fvector before{0.f, 1.2f, -2.f}, after{0.f, 1.2f, 2.f};
-    CHECK(gap(before, before, .15f, body) > tolerance);
-    CHECK(gap(after, after, .15f, body) > tolerance);
+    CHECK(gap(before, before, .15f, body) > measure->tolerance);
+    CHECK(gap(after, after, .15f, body) > measure->tolerance);
     CHECK(gap(before, after, .15f, body) < 0.f);
 }
 
@@ -51,11 +51,12 @@ TEST(strike, a_blow_that_stops_short_or_goes_over_does_not_meet_him)
 {
     const auto body = person();
     const float thickness = .15f;
-    const float short_of = trunk + thickness + tolerance;
-    CHECK_NEAR(gap({0.f, 1.2f, -2.f}, {0.f, 1.2f, -short_of}, thickness, body), tolerance, 1e-4f, "in front of him");
-    CHECK(gap({0.f, 1.2f, -2.f}, {0.f, 1.2f, -short_of - .1f}, thickness, body) > tolerance);
-    CHECK(gap({0.f, 2.4f, -2.f}, {0.f, 2.4f, 2.f}, thickness, body) > tolerance);
-    CHECK(gap({0.f, .2f, -2.f}, {0.f, .2f, 2.f}, thickness, body) < tolerance); // at his legs
+    const float short_of = measure->trunk + thickness + measure->tolerance;
+    CHECK_NEAR(gap({0.f, 1.2f, -2.f}, {0.f, 1.2f, -short_of}, thickness, body), measure->tolerance, 1e-4f,
+        "in front of him");
+    CHECK(gap({0.f, 1.2f, -2.f}, {0.f, 1.2f, -short_of - .1f}, thickness, body) > measure->tolerance);
+    CHECK(gap({0.f, 2.4f, -2.f}, {0.f, 2.4f, 2.f}, thickness, body) > measure->tolerance);
+    CHECK(gap({0.f, .2f, -2.f}, {0.f, .2f, 2.f}, thickness, body) < measure->tolerance); // at his legs
 }
 
 TEST(strike, only_the_part_of_a_frame_that_is_in_the_window_counts)

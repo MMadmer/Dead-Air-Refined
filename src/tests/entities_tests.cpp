@@ -377,10 +377,10 @@ TEST(entities, packets)
     tests::golden_list("entities/packets.txt", out);
 }
 
-TEST(entities, a_torch_and_a_detector_keep_what_they_have_left)
+TEST(entities, every_item_keeps_the_condition_its_object_tells)
 {
     start();
-    int spending = 0;
+    int items = 0;
     for (const CObjectItemAbstract* item : Factory::items())
     {
         const std::string name = class_name(*item);
@@ -388,14 +388,36 @@ TEST(entities, a_torch_and_a_detector_keep_what_they_have_left)
         const auto* const thing = e.entity ? smart_cast<CSE_ALifeInventoryItem*>(e.entity) : nullptr;
         if (!thing)
             continue;
-        const bool spends = name == "D_TORCH" || name == "D_SIMDET" || name == "D_ADVANC" || name == "D_ELITE" ||
-            name == "D_SCIENT";
-        const float was = thing->m_fCondition;
         keep_condition(*e.entity, 0.25f);
-        CHECK(thing->m_fCondition == (spends ? 0.25f : was), "%s: %g", name.c_str(), thing->m_fCondition);
-        spending += spends;
+        CHECK(thing->m_fCondition == 0.25f, "%s: %g", name.c_str(), thing->m_fCondition);
+        ++items;
     }
-    CHECK(spending == 5, "%d", spending);
+    CHECK(items > 5, "%d", items);
+}
+
+// A shotgun is told the kinds of its rounds and their number apart: the kinds of rounds that are gone go with them.
+TEST(entities, a_shotgun_knows_no_more_kinds_than_it_has_rounds)
+{
+    start();
+    int shotguns = 0;
+    for (const CObjectItemAbstract* item : Factory::items())
+    {
+        const std::string name = class_name(*item);
+        const Entity e(*item, "qa_" + name);
+        auto* const shotgun = e.entity ? smart_cast<CSE_ALifeItemWeaponShotGun*>(e.entity) : nullptr;
+        if (!shotgun)
+            continue;
+        ++shotguns;
+        CSE_ALifeItemWeapon& weapon = *shotgun;
+        weapon.set_ammo_elapsed(6);
+        CHECK(shotgun->m_AmmoIDs.empty(), "%s", name.c_str());
+        shotgun->m_AmmoIDs = {0, 1, 1, 0};
+        weapon.set_ammo_elapsed(8);
+        CHECK(shotgun->m_AmmoIDs.size() == 4 && weapon.get_ammo_elapsed() == 8, "%s", name.c_str());
+        weapon.set_ammo_elapsed(2);
+        CHECK(shotgun->m_AmmoIDs == xr_vector<u8>({0, 1}) && weapon.get_ammo_elapsed() == 2, "%s", name.c_str());
+    }
+    CHECK(shotguns, "no shotgun among the classes");
 }
 
 TEST(entities, a_text_nobody_gave_is_empty)

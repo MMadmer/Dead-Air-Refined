@@ -1,0 +1,12 @@
+; Artefacts that lie in containers: how often they are counted, how they wear out there, when a container loses its charge.
+
+[engine_container_artefacts]
+radiates_every = 10           ; seconds of the game from one portion of their radiation to the next
+wears_every = 2000            ; milliseconds from one portion of their wear to the next
+work_wear = 0.2               ; of what the artefact gives at that moment, each time
+weight_wear = 0.0001          ; for each kilogram over the limit, divided by the kilograms the artefact lifts, each time
+hit_wear = 0.012              ; of the power of a hit, where the artefact protects from hits of its kind
+condition_least = 0.01        ; an artefact does not wear out below it
+charge_least = 0.05           ; of a battery: with less the containers that need one go to the rucksack
+charge_told = 25              ; seconds the message of it stays
+emptied_effect = container_tool ; the effect of a use (actor_effects) when a container is emptied

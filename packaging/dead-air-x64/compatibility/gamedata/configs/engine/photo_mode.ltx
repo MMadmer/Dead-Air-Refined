@@ -1,0 +1,12 @@
+; The photo mode over the game. What it offers stands in dead_air_x64_photo.ltx, and how far the camera flies.
+
+[engine_photo_mode]
+sticks_together = 250         ; milliseconds between the presses of the two sticks that open it, less than that
+longest_way = 2               ; metres the camera goes in one frame where walls stop it
+gathers_around = 0.25         ; metres beyond its way the walls are looked for
+beyond_level = 60             ; metres over the bounds of the level it may go
+in_his_head = 0.45            ; metres from his eyes: nearer than that the player is not drawn
+farthest_met = 1000           ; metres a ray of the camera looks for what it meets
+lamp_power = 2                ; the light of a lamp at its usual brightness
+; The bones his gear hangs on: in a new pose a thing goes where the nearest of them has gone.
+carrying_bones = bip01_r_hand, bip01_l_hand, bip01_head, bip01_spine2, bip01_pelvis

@@ -9,13 +9,16 @@
 -- st_dead_air_x64_life_air.xml are the player's own words, and the words of those whose story has none for it.
 
 local TEXT = "st_dead_air_x64_life_air_"
-local NO_FACE = "ui_iconsTotal_grouping"		-- of a man who is no more
-local DRESSINGS = 1								-- a row of the goods, as dead_air_x64_life.ltx has them
-local ENOUGH_DRESSINGS = 1
-local ARTEFACTS = 5								-- another
-local KEPT = 3									-- of anything else he keeps so many for himself
-local WORN = 28									-- the last slot of what somebody wears
+local NO_FACE = system_ini():r_string("engine_life_matters", "face_of_gone")
+local KINDS = life_engine.goods_kinds()			-- of goods, by name, as the configs have them
+local ENOUGH_DRESSINGS = system_ini():r_u32("engine_life_matters", "dressings")
+local KEPT = system_ini():r_u32("engine_life_talks", "kept")	-- of anything else he keeps so many for himself
 local NOBODY = 0xffff
+local SILENT_IN = system_ini():r_string("engine_life_matters", "silent_in")
+local SECONDS = system_ini():r_float("engine_message_times", "air_begins")
+local LETTERS_A_SECOND = system_ini():r_float("engine_message_times", "air_letters")
+local SECONDS_LEAST = system_ini():r_float("engine_message_times", "air_least")
+local SECONDS_MOST = system_ini():r_float("engine_message_times", "air_most")
 
 local word = dead_air_x64_life_word
 local talk = nil								-- the conversation that is open
@@ -64,8 +67,11 @@ local function mode_is(name)
 end
 
 local function news_are_off()
-	return axr_main.config:r_value("mm_options", "enable_dynamic_news", 1, true) == false
-		or mode_is("IsLastStandMode") or mode_is("IsMetroMode") or mode_is("IsDASMode") or mode_is("IsWarMonMode")
+	if (axr_main.config:r_value("mm_options", "enable_dynamic_news", 1) == false) then return true end
+	for question in string.gmatch(SILENT_IN, "[^,%s]+") do
+		if (mode_is(question)) then return true end
+	end
+	return false
 end
 
 -- Told by the engine: this line is the player's to read, now or in the log of his PDA.
@@ -77,7 +83,7 @@ function show(number, aloud)
 	local header = line.name or ""
 	if (line.community) then header = header .. ", " .. game.translate_string(line.community) end
 	if (aloud) then
-		local seconds = math.min(math.max(4 + #line.text / 18, 6), 14)
+		local seconds = math.min(math.max(SECONDS + #line.text / LETTERS_A_SECOND, SECONDS_LEAST), SECONDS_MOST)
 		dynamic_news_helper.send_tip(line.text, header, nil, seconds, icon, nil, "npc")
 	else
 		life_engine.air_log(header, "%c[default]" .. line.text, icon)
@@ -117,7 +123,7 @@ local INSTEAD = {
 	end,
 	KillWounded = function(sender, victim, is_hostage)
 		local squad = get_object_squad(sender)
-		if (squad and squad:commander_id() == sender:id()) then
+		if (squad and ai_squad_leader(squad.id) == sender:id()) then
 			happened(is_hostage and "hostage" or "finishes", sender, victim)
 		end
 	end,
@@ -167,7 +173,7 @@ end
 -- What he has with him of a kind of goods; what he wears and what a story needs is not for sale.
 local function wares_of(npc, kind)
 	local worn, wares = {}, {}
-	for slot = 1, WORN do
+	for slot = 1, npc:last_slot() do
 		local item = npc:item_in_slot(slot)
 		if (item) then worn[item:id()] = true end
 	end
@@ -177,7 +183,7 @@ local function wares_of(npc, kind)
 			wares[#wares + 1] = item
 		end
 	end)
-	for _ = 1, kind == ARTEFACTS and 0 or math.min(KEPT, #wares) do table.remove(wares) end
+	for _ = 1, kind == KINDS.artefacts and 0 or math.min(KEPT, #wares) do table.remove(wares) end
 	return wares
 end
 
@@ -218,12 +224,12 @@ end
 
 -- ============================================================================ the wounded
 function may_treat(first, second)
-	return open_matter(first, second, "wounded") ~= nil and word.things_for(DRESSINGS, ENOUGH_DRESSINGS) ~= nil
+	return open_matter(first, second, "wounded") ~= nil and word.things_for(KINDS.dressings, ENOUGH_DRESSINGS) ~= nil
 end
 
 function treat(first, second)
 	local matter, npc = open_matter(first, second, "wounded")
-	local things = matter and word.things_for(DRESSINGS, ENOUGH_DRESSINGS)
+	local things = matter and word.things_for(KINDS.dressings, ENOUGH_DRESSINGS)
 	if not (things) then return end
 	word.hand_over(things, npc)
 	npc:set_health_ex(1)

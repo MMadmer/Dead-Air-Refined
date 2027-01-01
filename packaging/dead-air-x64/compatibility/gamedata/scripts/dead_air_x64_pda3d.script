@@ -12,19 +12,21 @@ local function config()
     return cfg
 end
 
--- 0..1 battery charge. A disabled option or a missing wpn_upd means no simulation of the battery, which is a FULL charge.
+local power_bank = system_ini():r_string("engine_player_devices", "power_bank")
+
+-- 0..1 battery charge. A disabled option or a missing power bank means no simulation of the battery, which is a FULL charge.
 function get_power()
     local enabled = false
     if axr_main and axr_main.config then
         local ok, v = pcall(function()
-            return axr_main.config:r_value("mm_options", "enable_use_battery", 1, false)
+            return axr_main.config:r_value("mm_options", "enable_use_battery", 1)
         end)
         enabled = ok and v == true
     end
     if not enabled then
         return 1.0
     end
-    if not (db.actor and db.actor.object and db.actor:object("wpn_upd")) then
+    if not (db.actor and db.actor.object and db.actor:object(power_bank)) then
         return 1.0
     end
     if axr_battery and axr_battery.getBatteryCondition then
@@ -146,10 +148,10 @@ end
 
 -- The pages of the scripts are made once, by the layouts for the canvas of that moment. On the device in the hands the PDA
 -- lies on a canvas of 4:3, as a window it fills a wide screen: on a change these files are read again, and make new pages.
-local scripts_of_pages = { "ui_pda_contacts_tab", "ui_pda_relations_tab", "ui_pda_encyclopedia_tab", "ui_pda_disabled_tab" }
+local scripts_of_pages = system_ini():r_string("engine_pda_page_scripts", "read_again")
 
 function forget_pages()
-    for _, name in ipairs(scripts_of_pages) do
+    for name in string.gmatch(scripts_of_pages, "[^,%s]+") do
         rawset(_G, name, nil)
     end
 end

@@ -47,45 +47,6 @@ constexpr u32 kQa = 0, kQA = 1, kQb = 7, kQc = 10, kQhead = 11;
 // A border line's quadric: A, b, c.
 constexpr u32 kEq = 10;
 
-// The squared distance from p to the triangle (a, b, c), by the region of its closest point (Ericson, "Real-Time
-// Collision Detection", 5.1.5).
-double point_triangle_d2(D3 p, D3 a, D3 b, D3 c)
-{
-    const D3 ab = b - a, ac = c - a, ap = p - a;
-    const double d1 = dot(ab, ap), d2 = dot(ac, ap);
-    if (d1 <= 0 && d2 <= 0)
-        return dot(ap, ap);
-    const D3 bp = p - b;
-    const double d3 = dot(ab, bp), d4 = dot(ac, bp);
-    if (d3 >= 0 && d4 <= d3)
-        return dot(bp, bp);
-    const double vc = d1 * d4 - d3 * d2;
-    if (vc <= 0 && d1 >= 0 && d3 <= 0)
-    {
-        const D3 r = p - (a + ab * (d1 / (d1 - d3)));
-        return dot(r, r);
-    }
-    const D3 cp = p - c;
-    const double d5 = dot(ab, cp), d6 = dot(ac, cp);
-    if (d6 >= 0 && d5 <= d6)
-        return dot(cp, cp);
-    const double vb = d5 * d2 - d1 * d6;
-    if (vb <= 0 && d2 >= 0 && d6 <= 0)
-    {
-        const D3 r = p - (a + ac * (d2 / (d2 - d6)));
-        return dot(r, r);
-    }
-    const double va = d3 * d6 - d5 * d4;
-    if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0)
-    {
-        const D3 r = p - (b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6))));
-        return dot(r, r);
-    }
-    const double denom = 1.0 / (va + vb + vc);
-    const D3 r = p - (a + ab * (vb * denom) + ac * (vc * denom));
-    return dot(r, r);
-}
-
 u64 pair_key(u32 a, u32 b) { return (u64(a) << 32) | b; }
 
 class Simplifier
@@ -96,7 +57,7 @@ public:
     {
     }
 
-    SimplifyResult run();
+    u32 run();
 
 private:
     struct Tri
@@ -126,15 +87,12 @@ private:
     std::vector<std::vector<u32>> adj; // per position: alive triangles
     std::vector<std::vector<u32>> verts_at; // per position: the vertices in use there
     std::vector<uint8_t> locked; // per position
-    std::vector<uint8_t> had_tris; // per position: in use at the start
     std::vector<u32> stamp; // per position
-    std::vector<u32> parent; // per position: where a collapse sent it
     std::vector<Tri> tris;
     std::vector<double> q; // per vertex
     std::vector<double> eq; // per position
     std::vector<double> scratch;
     u32 alive_tris{};
-    float max_cost{};
 
     // An evaluation's mapping: each removed vertex and the kept position's vertex it goes to.
     std::vector<u32> map_from, map_to;
@@ -161,15 +119,6 @@ private:
     void collapse(u32 keep, u32 remove);
     void unlink(u32 t, u32 skip_a = kNone, u32 skip_b = kNone);
     void retire(u32 v);
-    u32 find(u32 p)
-    {
-        while (parent[p] != p)
-        {
-            parent[p] = parent[parent[p]];
-            p = parent[p];
-        }
-        return p;
-    }
 };
 
 double Simplifier::evaluate(const double* Qv, D3 p, const float* s) const
@@ -586,13 +535,11 @@ void Simplifier::collapse(u32 keep, u32 remove)
             }
         }
     }
-    parent[remove] = keep;
     locked[keep] |= locked[remove];
 }
 
-SimplifyResult Simplifier::run()
+u32 Simplifier::run()
 {
-    SimplifyResult result;
     const u32 tri_count = u32(indices.size() / 3);
 
     // Welded positions.
@@ -684,13 +631,7 @@ SimplifyResult Simplifier::run()
         for (u32 v = 0; v < in.vertex_count; ++v)
             if (in.locked[v] && pos_of[v] != kNone)
                 locked[pos_of[v]] = 1;
-    had_tris.assign(npos, 0);
-    for (u32 p = 0; p < npos; ++p)
-        had_tris[p] = adj[p].empty() ? 0 : 1;
     stamp.assign(npos, 0);
-    parent.resize(npos);
-    for (u32 p = 0; p < npos; ++p)
-        parent[p] = p;
 
     // Quadrics.
     q.assign(size_t(in.vertex_count) * stride, 0.0);
@@ -739,7 +680,6 @@ SimplifyResult Simplifier::run()
         if (!plan(e.keep, e.remove, cost))
             continue;
         collapse(e.keep, e.remove);
-        max_cost = std::max(max_cost, cost);
 
         ring.clear();
         for (u32 t : adj[e.keep])
@@ -756,36 +696,18 @@ SimplifyResult Simplifier::run()
             push_edge(heap, e.keep, p);
     }
 
-    // The deviation: every removed position against the triangles round the one it went into.
-    double dev2 = 0.0;
-    for (u32 p = 0; p < npos; ++p)
-    {
-        if (!had_tris[p] || parent[p] == p)
-            continue;
-        const u32 r = find(p);
-        double d2 = std::numeric_limits<double>::max();
-        for (u32 t : adj[r])
-            d2 = std::min(d2, point_triangle_d2(pos[p], corner(t, 0), corner(t, 1), corner(t, 2)));
-        if (adj[r].empty())
-            d2 = dot(pos[p] - pos[r], pos[p] - pos[r]);
-        dev2 = std::max(dev2, d2);
-    }
-    result.deviation = float(std::sqrt(dev2) / scale);
-    result.max_cost = max_cost;
-
     indices.clear();
     for (const Tri& T : tris)
         if (T.alive)
             indices.insert(indices.end(), {T.v[0], T.v[1], T.v[2]});
-    result.tris = u32(indices.size() / 3);
-    return result;
+    return u32(indices.size() / 3);
 }
 } // namespace
 
-SimplifyResult simplify(const SimplifyInput& in, std::vector<uint32_t>& indices, const SimplifyOptions& opt)
+uint32_t simplify(const SimplifyInput& in, std::vector<uint32_t>& indices, const SimplifyOptions& opt)
 {
     if (indices.size() < 3 || !in.positions)
-        return {0.f, 0.f, uint32_t(indices.size() / 3)};
+        return uint32_t(indices.size() / 3);
     Simplifier s(in, indices, opt);
     return s.run();
 }

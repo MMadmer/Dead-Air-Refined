@@ -5,6 +5,8 @@
 
 #include "SoundFile.h"
 
+#include "xrCore/Tuning.h"
+
 namespace
 {
 constexpr ov_callbacks CALLBACKS = {
@@ -27,7 +29,14 @@ constexpr ov_callbacks CALLBACKS = {
     [](void* source) -> long { return long(static_cast<IReader*>(source)->tell()); },
 };
 
-constexpr float AFTER_CUT = 64.f; // frames a recording comes in over behind what is cut of it, and goes out before
+// configs\engine\sound_recordings.ltx
+struct SoundCutsData
+{
+    float after; // frames
+
+    void Read(const Tuning::Section& in) { in(after, "after", 1.f, 65536.f); }
+};
+const Tuning::Table<SoundCutsData> g_sound_cuts{"engine_sound_cuts"};
 } // namespace
 
 bool SoundFile::open(pcstr path)
@@ -127,11 +136,12 @@ void SoundFile::silence_ends(float* samples, u32 first, u32 count) const
             for (u32 channel = 0; channel < m_channels; ++channel)
                 samples[size_t(frame - first) * m_channels + channel] *= std::clamp(share(float(frame)), 0.f, 1.f);
     };
+    const float after = g_sound_cuts->after;
     if (m_cut.head)
-        scale(0, m_cut.head + u32(AFTER_CUT),
-            [head = float(m_cut.head)](float frame) { return (frame - head) / AFTER_CUT; });
+        scale(0, m_cut.head + u32(after),
+            [after, head = float(m_cut.head)](float frame) { return (frame - head) / after; });
     if (m_cut.tail)
-        scale(m_frames - std::min(m_cut.tail + u32(AFTER_CUT), m_frames), m_frames,
-            [end = float(m_frames - std::min(u32(m_cut.tail), m_frames))](
-                float frame) { return (end - 1.f - frame) / AFTER_CUT; });
+        scale(m_frames - std::min(m_cut.tail + u32(after), m_frames), m_frames,
+            [after, end = float(m_frames - std::min(u32(m_cut.tail), m_frames))](
+                float frame) { return (end - 1.f - frame) / after; });
 }

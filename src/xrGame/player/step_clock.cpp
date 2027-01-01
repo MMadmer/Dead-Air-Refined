@@ -4,19 +4,34 @@
 #include "StdAfx.h"
 
 #include "player/step_clock.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 
 namespace
 {
-// Cycles between two steps of one foot that cannot be less.
-constexpr float soonest = 0.35f;
-// A foot that comes down in the new clip a little before the moment it begins at has not come down in the old one when it
-// was not heard for about a cycle.
-constexpr float just_missed = 0.25f, missed_from = 0.6f, missed_to = 1.5f;
-// Seconds of a clip more than its rate explains: somebody has set its time.
-constexpr float leap = 0.1f;
+// configs\engine\footsteps.ltx
+struct FootstepTimesData
+{
+    float soonest, just_missed;
+    Fvector2 missed_after;
+    float faster_by, leap;
+    u32 too_late;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(soonest, "soonest");
+        in(just_missed, "just_missed");
+        in(missed_after, "missed_after");
+        in(faster_by, "faster_by");
+        in(leap, "leap");
+        in(too_late, "too_late");
+    }
+};
+const Tuning::Table<FootstepTimesData> g_footstep_times{"engine_footstep_times"};
 } // namespace
+
+u32 StepClock::too_late() { return g_footstep_times->too_late; }
 
 void StepClock::clear()
 {
@@ -37,7 +52,7 @@ void StepClock::make_due(const Moment& moment, const float rate, const u32 time)
 {
     if (moment.leg >= most_legs || m_due[moment.leg])
         return;
-    if (const std::optional<float> since = cycles_since(moment.leg, rate, time); since && *since < soonest)
+    if (const std::optional<float> since = cycles_since(moment.leg, rate, time); since && *since < g_footstep_times->soonest)
         return;
     m_due[moment.leg] = Due{moment.power, time};
 }
@@ -58,10 +73,10 @@ void StepClock::begin(const std::span<const Moment> moments, const float turn, c
         float back = at - moment.seconds;
         if (back < 0.f)
             back += m_turn;
-        if (back < 0.f || back >= just_missed * m_cycle)
+        if (back < 0.f || back >= g_footstep_times->just_missed * m_cycle)
             continue;
         const std::optional<float> since = cycles_since(moment.leg, rate, time);
-        if (since && *since > missed_from && *since < missed_to)
+        if (since && *since > g_footstep_times->missed_after.x && *since < g_footstep_times->missed_after.y)
             make_due(moment, rate, time);
     }
 }
@@ -76,7 +91,7 @@ void StepClock::pass(const float at, const float rate, const u32 time)
 
     const bool turned = at < from && m_turn > 0.f && from - at > 0.5f * m_turn;
     const float gone = turned ? at - from + m_turn : at - from;
-    if (gone <= 0.f || gone > 1.5f * seconds * rate + leap)
+    if (gone <= 0.f || gone > g_footstep_times->faster_by * seconds * rate + g_footstep_times->leap)
         return;
 
     for (const Moment& moment : m_moments)

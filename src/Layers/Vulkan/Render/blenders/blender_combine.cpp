@@ -62,6 +62,22 @@ void CBlender_sunshafts::Compile(CBlender_Compile& C)
 
 namespace
 {
+// configs\engine\surface_textures.ltx.
+struct TexturesOfEyes
+{
+    shared_str dirt, drops, drops_run, streaks, under_water;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(dirt, "dirt");
+        in(drops, "drops");
+        in(drops_run, "drops_run");
+        in(streaks, "streaks");
+        in(under_water, "under_water");
+    }
+};
+const Tuning::Table<TexturesOfEyes> g_textures_of_eyes{"engine_surface_textures_eyes"};
+
 // What the final pass over the frame in image reads: one set with and without the edge filter and the distortion mask
 // (elements 1-4).
 void end_display_pass(CBlender_Compile& C, pcstr image, pcstr displayed, pcstr distort)
@@ -76,10 +92,10 @@ void end_display_pass(CBlender_Compile& C, pcstr image, pcstr displayed, pcstr d
     C.r_Texture("s_da_mblur_tiles", r2_RT_da_mblur_near);
     C.r_Texture("s_da_mblur_vz", r2_RT_da_mblur_vz);
     C.r_Texture("s_distort", distort);
-    C.r_Texture("s_dirt", "shaders" DELIMITER "s_dirt");
-    C.r_Texture("s_raindrops", "shaders" DELIMITER "s_raindrops");
-    C.r_Texture("s_rainscroll", "shaders" DELIMITER "s_rainscroll");
-    C.r_Texture("s_rainstreak", "shaders" DELIMITER "s_rainstreak");
+    C.r_Texture("s_dirt", g_textures_of_eyes->dirt);
+    C.r_Texture("s_raindrops", g_textures_of_eyes->drops);
+    C.r_Texture("s_rainscroll", g_textures_of_eyes->drops_run);
+    C.r_Texture("s_rainstreak", g_textures_of_eyes->streaks);
     // The medium pass puts the sun's caustic on the bed while the eye is under water: the
     // field for the depth under the surface, the ripple pair and the surface's own detail
     // map for the lens (da_water_under.h). Silent no-ops for a shader without them.
@@ -87,7 +103,7 @@ void end_display_pass(CBlender_Compile& C, pcstr image, pcstr displayed, pcstr d
     C.r_Texture("s_water_ripple", r2_RT_water_ripple "0");
     // The water standing on the visor.
     C.r_Texture("s_visor", r2_RT_visor_drops "0");
-    C.r_Texture("s_water_nmap", "water\\water_normal");
+    C.r_Texture("s_water_nmap", g_textures_of_eyes->under_water);
     C.r_Texture("s_blue_noise", r2_blue_noise);
     C.r_SamplerState("smp_linear");
     C.r_SamplerState("smp_nofilter");

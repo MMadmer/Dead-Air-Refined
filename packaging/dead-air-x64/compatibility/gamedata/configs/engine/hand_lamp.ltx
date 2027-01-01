@@ -1,0 +1,26 @@
+; The lamp a person carries: what stands in for the keys its section has not, and how its beam moves.
+
+[engine_hand_lamp]
+offset = -0.2, 0.1, -0.3      ; metres from the eye: aside, up, ahead (torch_offset)
+second_offset = -0.2, 0.1, -0.3 ; the same of the lamp on the head
+glow_offset = -0.2, 0.1, -0.1 ; the same of the light around it (omni_offset)
+catches_up = 5                ; 1/s: how fast the beam comes after the look when nothing is said of it
+catches_up_least = 0.5        ; 1/s (torch_inertion_speed_min)
+behind_at_most = 30           ; degrees behind the look at which torch_inertion_speed_max is reached
+gait_change = 0.2             ; seconds from the sway of a walk to that of a run
+exact_to = 100                ; metres from the eye: farther off the lamp is where its carrier is, not at his bone
+
+; The beam in the hand of the player; a lamp may have these very keys in its own section.
+[engine_hand_lamp_beam]
+beam_lag = 5                  ; degrees: the widest lag behind a turn
+beam_lag_rate = 4             ; 1/s: how fast it catches up at least, whatever the keys of the lamp say
+beam_spring = 16              ; 1/s: the rate of the spring itself; it is at rest a third of a second after a turn
+beam_damping = 0.6            ; of the critical one: under a tenth of the lag swings past the look
+beam_sway_walk = 1.2          ; sideways, of the sway of the view: 0.4 degrees at a walk
+beam_sway_run = 2.4           ; 0.9 degrees at a run
+beam_sway_up = 0.6            ; up and down, of the sideways sway
+beam_breath_speed = 1.5       ; radians a second: a breath in 4 seconds
+beam_breath_pitch = 0.14      ; degrees up and down with a breath
+beam_breath_heading = 0.1     ; degrees aside
+beam_landing = 1.2            ; degrees: the dip of a landing
+beam_landing_hard = 2.5       ; of a hard one

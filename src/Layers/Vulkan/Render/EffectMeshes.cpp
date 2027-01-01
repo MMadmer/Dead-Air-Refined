@@ -11,6 +11,7 @@
 #include "Layers/Vulkan/Core/gvk_memory.h"
 
 #include "xrCore/Hitches.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/_quaternion.h"
 #include "xrEngine/IRenderable.h"
 
@@ -24,22 +25,33 @@ namespace
 constexpr u32 words_of_instance = sizeof(MeshInstance) / sizeof(u32);
 constexpr u32 most_models = 16; // of a renderer
 
-// Those of a size on the screen are drawn together, with the detail that will do for the greatest of them. How many poses
-// of a second they leave out: far away nobody sees them, and fewer groups are drawn faster.
-constexpr struct
-{
-    float size; // up to this
-    u32 apart; // poses
-} sizes[]{{std::numeric_limits<float>::max(), 1}, {0.2f, 1}, {0.13f, 2}, {0.085f, 3}, {0.055f, 4}, {0.035f, 6}, {0.022f, 8}, {0.012f, 12}};
-constexpr u32 count_of_sizes = u32(std::size(sizes));
+// Those of a size on the screen are drawn together, with the detail that will do for the greatest of them: the first group
+// is of any size, the others end at the ones of the table.
+constexpr u32 count_of_sizes = 8;
 // A pose has the groups of its sizes twice: those in the main view, then the others, who are only shadows.
 constexpr u32 groups_of_pose = count_of_sizes * 2;
-constexpr float whole_detail = sizes[0].size;
-// Nobody looks at one of a crowd alone: it does with the detail of a model this much smaller, its shadow with even less.
-constexpr float share_of_detail = 0.67f;
-constexpr float share_of_shadow = 0.2f;
-constexpr float plain_below = 0.13f; // on the screen: smaller ones need no shader of near things
-constexpr u32 poses_a_frame = 16; // to work out
+constexpr float whole_detail = std::numeric_limits<float>::max();
+
+struct MeshGroups
+{
+    std::array<float, count_of_sizes - 1> sizes;
+    // How many poses of a motion they leave out: far away nobody sees them, and fewer groups are drawn faster.
+    std::array<u32, count_of_sizes - 1> poses_apart;
+    // Nobody looks at one of a crowd alone: it does with the detail of a smaller model, its shadow with even less.
+    float detail, shadow_detail, plain_below;
+    u32 poses_a_frame;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(sizes, "sizes");
+        in(poses_apart, "poses_apart", 1, 10000);
+        in(detail, "detail");
+        in(shadow_detail, "shadow_detail");
+        in(plain_below, "plain_below");
+        in(poses_a_frame, "poses_a_frame", 1);
+    }
+};
+const Tuning::Table<MeshGroups> g_mesh_groups{"engine_effect_meshes"};
 } // namespace
 
 class EffectMeshes::Body final : public RenderableBase
@@ -60,10 +72,9 @@ public:
             const auto byte = [](const float share) { return u32(std::clamp(share, 0.f, 1.f) * 255.f + 0.5f); };
             return byte(a) | byte(b) << 8 | byte(c) << 16 | byte(d) << 24;
         };
-        // The shares of CRender::apply_object.
         const float* const cube = sky->get_hemi_cube();
-        light[0] = bytes(cube[CROS_impl::CUBE_FACE_POS_X], cube[CROS_impl::CUBE_FACE_POS_Y], cube[CROS_impl::CUBE_FACE_POS_Z], 0.75f * sky->get_hemi());
-        light[1] = bytes(cube[CROS_impl::CUBE_FACE_NEG_X], cube[CROS_impl::CUBE_FACE_NEG_Y], cube[CROS_impl::CUBE_FACE_NEG_Z], 0.75f * sky->get_sun());
+        light[0] = bytes(cube[CROS_impl::CUBE_FACE_POS_X], cube[CROS_impl::CUBE_FACE_POS_Y], cube[CROS_impl::CUBE_FACE_POS_Z], g_surface_light->thing_hemi * sky->get_hemi());
+        light[1] = bytes(cube[CROS_impl::CUBE_FACE_NEG_X], cube[CROS_impl::CUBE_FACE_NEG_Y], cube[CROS_impl::CUBE_FACE_NEG_Z], g_surface_light->thing_sun * sky->get_sun());
         light[2] = bytes(sky->get_wet(), 0, 0, 0);
     }
 };
@@ -145,7 +156,7 @@ MeshCloud* EffectMeshes::next(const MeshPoses::Part& part, const float size, con
     shown.body = body;
     shown.in_hand = of.in_hand;
     shown.in_main = shown.in_others = true;
-    cloud.plain = size < plain_below;
+    cloud.plain = size < g_mesh_groups->plain_below;
     cloud.count = 0;
     cloud.args = nullptr;
     cloud.place = nullptr;
@@ -162,6 +173,7 @@ void EffectMeshes::take(const effects::Drawn& of, const Models& models, u32& may
     const auto scale_of = [&](const effects::Record& record) {
         return of.fade * std::max({_abs(record.half(6, 0)), _abs(record.half(6, 1)), _abs(record.half(7, 0))});
     };
+    const MeshGroups tuned = *g_mesh_groups;
     // The keys of a model lie behind those of the one before it, by its poses.
     std::array<u32, most_models> begins;
     u32 count = 0;
@@ -184,9 +196,9 @@ void EffectMeshes::take(const effects::Drawn& of, const Models& models, u32& may
         const bool in_view = of.in_hand || RImplementation.ViewBase.testSphere_dirty(place, reach);
         const float size = of.in_hand ? whole_detail : da_autolod_size(reach, Device.vCameraPosition.distance_to(place));
         u32 step = count_of_sizes - 1;
-        while (size > sizes[step].size)
+        while (step && size > tuned.sizes[step - 1])
             --step;
-        const u32 key = begins[model] + poses.at(record.half(13, 1), record.number(15), sizes[step].apart) * groups_of_pose + step + (in_view ? 0 : count_of_sizes);
+        const u32 key = begins[model] + poses.at(record.half(13, 1), record.number(15), step ? tuned.poses_apart[step - 1] : 1) * groups_of_pose + step + (in_view ? 0 : count_of_sizes);
         u32& number = m_numbers[key];
         if (!number)
         {
@@ -253,9 +265,9 @@ void EffectMeshes::take(const effects::Drawn& of, const Models& models, u32& may
             }
         };
         if (group.key % groups_of_pose < count_of_sizes)
-            show(of.in_hand ? whole_detail : group.size * share_of_detail, true, false);
+            show(of.in_hand ? whole_detail : group.size * tuned.detail, true, false);
         if (!of.in_hand)
-            show(group.size * share_of_shadow, false, true);
+            show(group.size * tuned.shadow_detail, false, true);
     }
 }
 
@@ -272,7 +284,7 @@ void EffectMeshes::Take(const effects::Show& show, EffectCard* const card, const
 
     const auto drawn = show.drawn(effects::Shown::Mesh);
     m_draws.assign(drawn.size(), {});
-    u32 on_card = 0, may = poses_a_frame;
+    u32 on_card = 0, may = g_mesh_groups->poses_a_frame;
     for (u32 i = 0; i < drawn.size(); ++i)
     {
         const effects::Drawn& of = drawn[i];

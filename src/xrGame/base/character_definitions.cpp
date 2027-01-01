@@ -5,9 +5,23 @@
 #include "base/character_definitions.h"
 
 #include "base/factions.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
+// configs\engine\characters.ltx.
+struct UsualCharacter
+{
+    shared_str icon, stand_in;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(icon, "icon");
+        in(stand_in, "stand_in");
+    }
+};
+const Tuning::Table<UsualCharacter> g_usual{"engine_character"};
+
 Definitions<CharacterDefinition> g_characters;
 Definitions<ProfileDefinition> g_character_profiles;
 xr_flat_hash_set<shared_str> g_unknown_characters; // the ones the log has
@@ -55,7 +69,7 @@ bool read_character(CharacterDefinition& character, const XMLDocument& xml, CONS
 
     character.name = xml.Read(node, "name", 0, "");
     character.bio = xml.Read(node, "bio", 0, "");
-    character.icon = xml.Read(node, "icon", 0, "ui_npc_u_barman");
+    character.icon = xml.Read(node, "icon", 0, g_usual->icon.c_str());
     character.visual = xml.Read(node, "visual", 0, "");
 
     character.kind = lower_case(xml.Read(node, "class", 0, nullptr));
@@ -126,9 +140,9 @@ const CharacterDefinition& character_of(const shared_str& id)
         return *character;
 
     R_ASSERT2(g_characters.size(), "the configs describe no characters");
-    const int loners = factions().communities.find("stalker");
+    const int community = factions().communities.find(g_usual->stand_in);
     const auto usual = std::ranges::find_if(g_characters,
-        [loners](const CharacterDefinition& character) { return character.team_default && character.community == loners; });
+        [community](const CharacterDefinition& character) { return character.team_default && character.community == community; });
     const CharacterDefinition& stand_in = usual == g_characters.end() ? g_characters[0] : *usual;
     if (g_unknown_characters.insert(id).second)
         Msg("! No file describes the character [%s], [%s] stands in", id.size() ? id.c_str() : "", stand_in.id.c_str());

@@ -13,12 +13,65 @@
 namespace
 {
 constexpr u32 MOST_FACES = 32; // on one way: behind so many there is silence whatever comes
-constexpr float SAME_FACE = .002f; // metres between two triangles met at their common edge
 
-// A material tells of a sheet of it as walls are built. Whatever is thicker takes 6 dB more with every doubling.
-constexpr float SHEET = .25f;
-constexpr float DOUBLING = 6.f, THICKEST = 24.f;
-constexpr float THIN = .5f; // of two faces turned from each other, nearer than this, the matter is between them
+// configs\engine\sound_walls.ltx: this and the table after it.
+struct SoundWallsData
+{
+    float same_face, sheet, doubling, thickest, thin, whole;
+    SGameMtl::MtlAcoustics nameless; // what has no material is as one that says nothing of itself
+
+    void Read(const Tuning::Section& in)
+    {
+        in(same_face, "same_face");
+        in(sheet, "sheet", .001f);
+        in(doubling, "doubling");
+        in(thickest, "thickest");
+        in(thin, "thin");
+        in(whole, "whole");
+        std::array<float, 7> shares{};
+        in.beside("engine_material_acoustics")(shares, "default");
+        nameless = { { shares[0], shares[1], shares[2] }, shares[3], { shares[4], shares[5], shares[6] } };
+    }
+};
+const Tuning::Table<SoundWallsData> g_sound_walls{"engine_sound_walls"};
+
+// Whether there is a sky: a level is under it when this share of its ground is. And how much of it is over a place.
+struct SoundSkyOverData
+{
+    u32 places;
+    float ground, over_ground, to_the_sky, under_the_sky;
+    int leaning;
+    float rise, far_up, lift;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(places, "places", 1);
+        in(ground, "ground");
+        in(over_ground, "over_ground");
+        in(to_the_sky, "to_the_sky");
+        in(under_the_sky, "under_the_sky");
+        in(leaning, "leaning", 1);
+        in(rise, "rise", 0.f, 1.f);
+        in(far_up, "far_up");
+        in(lift, "lift");
+    }
+};
+const Tuning::Table<SoundSkyOverData> g_sound_sky_over{"engine_sound_sky_over"};
+
+// configs\engine\sound_obstacles.ltx
+struct SoundObstaclesMetData
+{
+    u32 most;
+    float edge, moved;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(most, "most");
+        in(edge, "edge");
+        in(moved, "moved");
+    }
+};
+const Tuning::Table<SoundObstaclesMetData> g_sound_obstacles_met{"engine_sound_obstacles_met"};
 
 struct FaceMet
 {
@@ -33,21 +86,12 @@ struct FacesMet
     u32 count{};
 };
 
-// Whether there is a sky: a level is under it when this share of its ground is.
-constexpr u32 PLACES_ASKED = 256;
-constexpr float GROUND = .7f, OVER_GROUND = .1f, TO_THE_SKY = 500.f, UNDER_THE_SKY = .1f;
-
-constexpr float MOVED = .02f; // what a door is shut or open by
-constexpr size_t MOST_OBSTACLES = 48;
-constexpr float EDGE = .8f; // of the reach: past it a thing comes and goes with the listener's steps
-
 // The first decibels are heard as they are, and however thick the walls are, no more than the game's constants say is
 // taken: what goes on behind a wall is still to be told.
-constexpr float WALL_SHARE = 2.5f; // of the decibels of the least a wall leaves
 constexpr float HIGHS_SHARE = .01f; // of the millibels a wall takes off the highs beside
 SoundBands limited(const SoundBands& loss)
 {
-    const float least = WALL_SHARE * -gain_to_decibels(psSoundOcclusionScale);
+    const float least = g_sound_walls->whole * -gain_to_decibels(psSoundOcclusionScale);
     const float highs = HIGHS_SHARE * psSoundOcclusionHF;
     return SoundBands::each([](float x, float most) { return most > 0.f ? x / std::hypot(1.f, x / most) : 0.f; }, loss,
         { least, least + .5f * highs, least + highs });
@@ -72,7 +116,7 @@ SoundGeometry::Surface surface_of(const SGameMtl& material)
 SGameMtl nameless_material()
 {
     SGameMtl material;
-    material.Acoustics = { { .10f, .20f, .30f }, .05f, { .100f, .050f, .030f } };
+    material.Acoustics = g_sound_walls->nameless;
     return material;
 }
 } // namespace
@@ -99,9 +143,10 @@ bool SoundGeometry::find_sky() const
     if (sound_mesh::has_terrain(*m_walls))
         return true;
 
+    const SoundSkyOverData& sky = *g_sound_sky_over;
     const std::span<const CDB::TRI> faces = sound_mesh::faces(*m_walls);
     const Fvector* corners = sound_mesh::corners(*m_walls);
-    const size_t step = std::max(faces.size() / PLACES_ASKED, size_t(1));
+    const size_t step = std::max(faces.size() / sky.places, size_t(1));
     float all = 0.f, open = 0.f;
     for (size_t i = 0; i < faces.size(); i += step)
     {
@@ -109,14 +154,14 @@ bool SoundGeometry::find_sky() const
         Fvector normal;
         normal.mknormal_non_normalized(a, b, c);
         const float area = normal.magnitude();
-        if (normal.y <= GROUND * area)
+        if (normal.y <= sky.ground * area)
             continue;
-        const Fvector at = Fvector(a).add(b).add(c).div(3.f).add(Fvector{ 0.f, OVER_GROUND, 0.f });
+        const Fvector at = Fvector(a).add(b).add(c).div(3.f).add(Fvector{ 0.f, sky.over_ground, 0.f });
         all += area;
-        if (clear(at, Fvector(at).add(Fvector{ 0.f, TO_THE_SKY, 0.f })))
+        if (clear(at, Fvector(at).add(Fvector{ 0.f, sky.to_the_sky, 0.f })))
             open += area;
     }
-    return open > all * UNDER_THE_SKY;
+    return open > all * sky.under_the_sky;
 }
 
 void SoundGeometry::set_veils(IReader* file)
@@ -154,6 +199,7 @@ void SoundGeometry::set_veils(IReader* file)
 
 void SoundGeometry::set_obstacles(std::span<const SoundObstacle> obstacles, const Fvector& around, float reach)
 {
+    const SoundObstaclesMetData& met = *g_sound_obstacles_met;
     m_told.clear();
     for (const SoundObstacle& obstacle : obstacles)
     {
@@ -167,9 +213,9 @@ void SoundGeometry::set_obstacles(std::span<const SoundObstacle> obstacles, cons
             .surface = &surface(obstacle.material),
             .counted = { box.m_translate, box.m_rotate.i, box.m_rotate.k } });
     }
-    if (m_told.size() > MOST_OBSTACLES)
+    if (m_told.size() > met.most)
     {
-        const auto first_left_out = m_told.begin() + MOST_OBSTACLES;
+        const auto first_left_out = m_told.begin() + met.most;
         std::ranges::nth_element(m_told, first_left_out, {}, &Obstacle::distance);
         reach = std::min(reach, first_left_out->distance);
         m_told.erase(first_left_out, m_told.end());
@@ -179,7 +225,7 @@ void SoundGeometry::set_obstacles(std::span<const SoundObstacle> obstacles, cons
     // One that is here and was not, or the other way round, has moved unless it is where the reach ends.
     bool moved = false;
     const auto count_if_near = [&](const Obstacle& one) {
-        moved = moved || one.centre.distance_to(around) < EDGE * reach;
+        moved = moved || one.centre.distance_to(around) < met.edge * reach;
     };
     auto known = m_obstacles.begin();
     for (Obstacle& told : m_told)
@@ -192,8 +238,8 @@ void SoundGeometry::set_obstacles(std::span<const SoundObstacle> obstacles, cons
             continue;
         }
         const Pose &last = known->counted, &now = told.counted;
-        if (last.centre.similar(now.centre, MOVED) && last.right.similar(now.right, MOVED) &&
-            last.ahead.similar(now.ahead, MOVED))
+        if (last.centre.similar(now.centre, met.moved) && last.right.similar(now.right, met.moved) &&
+            last.ahead.similar(now.ahead, met.moved))
             told.counted = last;
         else
             moved = true;
@@ -308,25 +354,29 @@ SoundGeometry::Crossing SoundGeometry::cross(const Fvector& from, const Fvector&
         return done();
     std::ranges::sort(faces, {}, [](const FaceMet& f) { return std::pair(f.range, f.enters); });
     block(faces.front().range, faces.back().range);
+    const SoundWallsData& walls = *g_sound_walls;
     for (size_t i = 0; i < faces.size(); ++i)
     {
         const FaceMet& face = faces[i];
-        while (i + 1 < faces.size() && faces[i + 1].enters == face.enters && faces[i + 1].range - face.range < SAME_FACE)
+        while (i + 1 < faces.size() && faces[i + 1].enters == face.enters &&
+            faces[i + 1].range - face.range < walls.same_face)
             ++i;
         float thickness = 0.f;
         if (i + 1 < faces.size() && faces[i + 1].enters != face.enters)
         {
             const float between = faces[i + 1].range - face.range;
-            if (face.enters || between < THIN)
+            if (face.enters || between < walls.thin)
             {
                 thickness = between;
                 ++i;
                 while (i + 1 < faces.size() && faces[i + 1].enters != face.enters &&
-                    faces[i + 1].range - faces[i].range < SAME_FACE)
+                    faces[i + 1].range - faces[i].range < walls.same_face)
                     ++i;
             }
         }
-        const float more = std::min(DOUBLING * std::log2(std::max(thickness / SHEET, 1.f)), THICKEST);
+        // Whatever is thicker than the sheet its material tells of takes more with every doubling.
+        const float more =
+            std::min(walls.doubling * std::log2(std::max(thickness / walls.sheet, 1.f)), walls.thickest);
         crossing.loss += surface(face.material).loss;
         crossing.loss += { more, more, more };
     }
@@ -399,17 +449,18 @@ float SoundGeometry::sky_over(const Fvector& at) const
         return 1.f;
     if (!m_has_sky)
         return 0.f;
-    // Straight up counts as two of the seven that lean by some forty degrees.
-    constexpr int LEANING = 7;
-    constexpr float FAR_UP = 80.f, RISE = .77f, LIFT = .3f;
-    const float level = std::sqrt(1.f - RISE * RISE);
-    const Fvector from{ at.x, at.y + LIFT, at.z };
-    const auto open = [this, &from](const Fvector& way) { return clear(from, Fvector(from).mad(way, FAR_UP)); };
+    const SoundSkyOverData& sky = *g_sound_sky_over;
+    const float level = std::sqrt(1.f - sky.rise * sky.rise);
+    const Fvector from{ at.x, at.y + sky.lift, at.z };
+    const auto open = [this, &from, &sky](const Fvector& way) {
+        return clear(from, Fvector(from).mad(way, sky.far_up));
+    };
+    // Straight up counts as two of those that lean.
     int count = open({ 0.f, 1.f, 0.f }) ? 2 : 0;
-    for (int i = 0; i < LEANING; ++i)
+    for (int i = 0; i < sky.leaning; ++i)
     {
-        const float turn = PI_MUL_2 * float(i) / float(LEANING);
-        count += open({ std::cos(turn) * level, RISE, std::sin(turn) * level });
+        const float turn = PI_MUL_2 * float(i) / float(sky.leaning);
+        count += open({ std::cos(turn) * level, sky.rise, std::sin(turn) * level });
     }
-    return float(count) / float(LEANING + 2);
+    return float(count) / float(sky.leaning + 2);
 }

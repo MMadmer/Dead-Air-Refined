@@ -10,6 +10,7 @@
 #include "object/ParticlesObject.h"
 #include "base/game_event.h"
 #include "base/xrMessages.h"
+#include "object/struck_things.h"
 
 namespace Parts
 {
@@ -22,8 +23,7 @@ void Fragile::load(const pcstr section)
 
 void Fragile::hit(SHit& hit)
 {
-    constexpr float strong_enough = 0.1f;
-    if (hit.damage() > strong_enough)
+    if (hit.damage() > g_struck_things->breaks_from)
         Level().Post({ GE_GRENADE_EXPLODE, object().ID() });
 }
 

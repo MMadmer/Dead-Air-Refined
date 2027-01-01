@@ -10,26 +10,6 @@ namespace debris
 {
 namespace
 {
-constexpr float gravity = 9.81f;
-constexpr float bounce = 0.3f;
-constexpr float bounce_speed = 0.6f; // a slower knock does not bounce
-constexpr float touch = 0.002f;
-// Steps of a frame follow nothing faster.
-constexpr float fastest = 25.f;
-constexpr float fastest_spin = 30.f;
-constexpr u32 iterations = 4;
-
-// What the edges of a real thing lose on the ground, a second.
-constexpr float spin_loss = 2.5f;
-constexpr float speed_loss = 0.8f;
-// What has slid or rocked for so long is brought to rest wherever it is.
-constexpr float settle_after = 3.f;
-constexpr float settle_growth = 2.f;
-
-constexpr float rest_speed = 0.1f;
-constexpr float rest_edge_speed = 0.15f;
-constexpr float rest_after = 0.35f;
-
 struct Contact
 {
     Fvector arm; // from the centre
@@ -50,7 +30,7 @@ void limit(Fvector& vector, float most)
 Body::Body(const Fmatrix& box, const Fvector& half_size, float mass) : half(half_size), inverse_mass(1.f / mass), place(box)
 {
     // A thin box tumbles as a thicker one would: steps of a frame cannot follow the spin of a needle.
-    const float least = 0.25f * _max(half.x, _max(half.y, half.z));
+    const float least = g_body->thinnest_tumble * _max(half.x, _max(half.y, half.z));
     const float x = _sqr(_max(half.x, least)), y = _sqr(_max(half.y, least)), z = _sqr(_max(half.z, least));
     inverse_inertia.set(3.f / (y + z), 3.f / (x + z), 3.f / (x + y)).mul(inverse_mass);
 }
@@ -69,6 +49,8 @@ float Body::reach(const Fvector& dir) const
     return half.x * _abs(place.i.dotproduct(dir)) + half.y * _abs(place.j.dotproduct(dir)) +
         half.z * _abs(place.k.dotproduct(dir));
 }
+
+float Body::fall(float time) const { return (_max(-velocity.y, 0.f) + 0.5f * g_body->gravity * time) * time; }
 
 Fvector Body::longest() const
 {
@@ -106,9 +88,10 @@ void Body::wake()
 
 Knock Body::step(float dt, const Plane* planes, u32 count)
 {
-    velocity.y -= gravity * dt;
-    limit(velocity, fastest);
-    limit(spin, fastest_spin);
+    const BodyData& how = *g_body;
+    velocity.y -= how.gravity * dt;
+    limit(velocity, how.fastest);
+    limit(spin, how.fastest_spin);
 
     const auto speed_at = [this](const Fvector& arm) { return Fvector().crossproduct(spin, arm).add(velocity); };
     // How much of the body answers an impulse along `dir` at the arm.
@@ -145,16 +128,16 @@ Knock Body::step(float dt, const Plane* planes, u32 count)
                 continue;
             const float gap = Fvector().add(to_centre, corner).dotproduct(plane.normal);
             const float into = -speed_at(corner).sub(plane.velocity).dotproduct(plane.normal);
-            if (gap - _max(into, 0.f) * dt >= touch)
+            if (gap - _max(into, 0.f) * dt >= how.touch)
                 continue;
-            const float back = into > bounce_speed ? into * bounce : 0.f;
+            const float back = into > how.bounce_speed ? into * how.bounce : 0.f;
             contacts[total++] = {corner, &plane, mass_at(corner, plane.normal), back - _max(gap, 0.f) / dt, 0.f, {}};
             if (into > knock.speed)
                 knock = {into, p, Fvector().add(place.c, corner)};
         }
     }
 
-    for (u32 pass = 0; pass < iterations; ++pass)
+    for (u32 pass = 0; pass < how.passes; ++pass)
     {
         for (u32 i = 0; i < total; ++i)
         {
@@ -185,12 +168,12 @@ Knock Body::step(float dt, const Plane* planes, u32 count)
     if (total)
     {
         contact_time += dt;
-        const float settle = 1.f + settle_growth * _max(contact_time - settle_after, 0.f);
-        spin.mul(_max(1.f - spin_loss * settle * dt, 0.f));
-        velocity.mul(_max(1.f - speed_loss * settle * dt, 0.f));
+        const float settle = 1.f + how.settle_growth * _max(contact_time - how.settle_after, 0.f);
+        spin.mul(_max(1.f - how.spin_loss * settle * dt, 0.f));
+        velocity.mul(_max(1.f - how.speed_loss * settle * dt, 0.f));
     }
     else
-        contact_time = _max(contact_time - 4.f * dt, 0.f);
+        contact_time = _max(contact_time - how.settle_forgets * dt, 0.f);
 
     place.c.mad(velocity, dt);
     if (const float angle = spin.magnitude() * dt; angle > EPS_S)
@@ -223,10 +206,10 @@ Knock Body::step(float dt, const Plane* planes, u32 count)
         place.c.mad(plane.normal, deep);
     }
 
-    const bool still = total && velocity.square_magnitude() < _sqr(rest_speed) &&
-        spin.square_magnitude() * half.square_magnitude() < _sqr(rest_edge_speed);
+    const bool still = total && velocity.square_magnitude() < _sqr(how.rest_speed) &&
+        spin.square_magnitude() * half.square_magnitude() < _sqr(how.rest_edge_speed);
     still_time = still ? still_time + dt : 0.f;
-    if (still_time > rest_after)
+    if (still_time > how.rest_after)
     {
         resting = true;
         velocity.set(0.f, 0.f, 0.f);

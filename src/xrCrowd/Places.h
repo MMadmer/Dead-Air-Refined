@@ -39,7 +39,6 @@ public:
     bool is_taken(u32 number) const;
 
 private:
-    static constexpr u32 lease = 3000; // milliseconds
     struct Spot
     {
         Place place;

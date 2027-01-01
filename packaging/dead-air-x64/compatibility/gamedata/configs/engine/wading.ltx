@@ -1,0 +1,32 @@
+; The player and the others in water.
+
+[engine_wading]
+ice_from = 0.12               ; metres over the feet, less than which over ice that holds is no water to stand in
+over_the_head = 2             ; times wade_full: deeper water is not waded
+splash_again_after = 0.25     ; seconds until the next splash in the same place
+splash_same_place = 0.35      ; metres
+; A line of a module in [water_actor] of dead_air_x64_water.ltx goes before the key of its name here.
+ankle = 0.12                  ; metres over the feet: the wade state, the step splash and the dose all start here
+wade_full = 1.3               ; metres, the depth at which the slow-down bottoms out
+wade_speed_min = 0.4          ; of the speed on land, at wade_full and past it
+sprint_depth = 0.45           ; metres, no sprinting deeper than this
+jump_depth = 0.8              ; metres, no jumping deeper than this
+wake_radius = 0.1             ; metres of a leg, where its trough is dug
+wake_strength = 1             ; scale of that trough
+step_splash_depth = 0.05      ; metres
+ps_step = hit_fx\hit_water_00 ; the splash a footstep throws
+entry_speed_min = 2.5         ; m/s downward, under it nothing is thrown up
+entry_speed_max = 11          ; m/s of the largest entry
+entry_radius_min = 1          ; metres of the ring
+entry_radius_max = 3.2        ; the same
+ps_entry = hit_fx\effects\hit_water_splash_01 ; the splash of who breaks the surface
+ps_entry_big = hit_fx\effects\hit_water_splash_02 ; the same, of who does so fast
+fall_water_shallow = 0.9      ; metres the legs reach the bottom through: no cushion
+fall_water_stop_length = 3.5  ; metres of water past that for each e-fold of the speed of landing
+fall_water_surface_impact = 0.7 ; of the speed of the entry, with which the surface hits back
+rad_depth_ref = 1             ; metres at which the material's own rate is reached
+rad_depth_floor = 0.2         ; of that rate when barely in it
+rad_move_bonus = 0.5          ; of it, what stirring it up adds at rad_move_speed
+rad_move_speed = 3            ; m/s
+drops_rise = 2.5              ; a second while the eye is under
+drops_fall = 0.25             ; a second once it is out

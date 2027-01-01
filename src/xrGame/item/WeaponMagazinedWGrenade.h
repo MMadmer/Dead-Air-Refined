@@ -11,6 +11,21 @@ struct ItemBrief;
 
 class CWeaponFakeGrenade;
 
+// The magazine a weapon with a launcher does not fire from now, be it the launcher's or its own: the entity has the other
+// one, and a place for no more than 63 rounds of four kinds beside it.
+class MagazineAside final : public SaveComponents::State
+{
+public:
+    MagazineAside(u8& type, xr_vector<CCartridge>& rounds) : m_type(type), m_rounds(rounds) {}
+
+    void save_state(SaveComponents::Writer& record) const override;
+    void load_state(SaveComponents::Reader& record, u16 version) override;
+
+private:
+    u8& m_type;
+    xr_vector<CCartridge>& m_rounds;
+};
+
 class CWeaponMagazinedWGrenade : public CWeaponMagazined, public CRocketLauncher
 {
     using inherited = CWeaponMagazined;
@@ -24,6 +39,8 @@ public:
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
     void net_Export(NET_Packet& P) override;
+    void TellEntity(CSE_Abstract& entity) const override;
+    void net_Spawn_install_upgrades(CSE_Abstract* DC) override;
 
     void OnH_B_Independent(bool just_before_destroy) override;
 
@@ -52,14 +69,14 @@ public:
 
 
     //переключение в режим подствольника
-    bool SwitchMode() override;
+    bool SwitchMode();
     bool CanSwitchToGL();
     void PerformSwitchGL();
     void OnAnimationEnd(u32 state) override;
     void OnMagazineEmpty() override;
     ItemBrief Brief() const override;
     int GetAmmoMagSize() const override { return m_bGrenadeMode ? 1 : inherited::GetAmmoMagSize(); }
-    u8 MagazineAmmoType() const override { return m_bGrenadeMode ? m_ammoType2 : inherited::MagazineAmmoType(); }
+    u8 MagazineAmmoType() const override { return m_bGrenadeMode ? AsideAmmoType() : inherited::MagazineAmmoType(); }
 
     bool IsNecessaryItem(const shared_str& item_sect) override;
     float OwnWeight() const override;
@@ -80,6 +97,8 @@ private:
     // The launcher unloads to the last round even where the rifle keeps one in its chamber.
     bool HasDetachableMagazine() const override { return !m_bGrenadeMode && inherited::HasDetachableMagazine(); }
 
+    const xr_vector<CCartridge>& LauncherMagazine() const { return m_bGrenadeMode ? m_magazine : m_magazine2; }
+    u8 AsideAmmoType() const { return m_magazine2.empty() ? m_ammoType2 : m_magazine2.back().m_LocalAmmoType; }
 
 public:
     //дополнительные параметры патронов
@@ -93,7 +112,7 @@ public:
     bool m_bGrenadeMode;
 
     CCartridge m_DefaultCartridge2;
-    u8 iAmmoElapsed2;
+    MagazineAside m_kept_aside{m_ammoType2, m_magazine2};
 
     virtual void UpdateGrenadeVisibility(bool visibility);
 

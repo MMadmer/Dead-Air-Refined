@@ -15,6 +15,7 @@
 #include "object/GameObject.h"
 #include "object/PHMovementControl.h"
 #include "object/PhysicsShellHolder.h"
+#include "creature/ai/monsters/states/monster_meal.h"
 
 void CStateGroupEating::initialize()
 {
@@ -54,7 +55,7 @@ bool CStateGroupEating::check_start_conditions()
     const float dist = nearest_bone_pos.distance_to(object->Position());
     const float dist_to_corpse = object->db().m_fDistToCorpse;
 
-    if (dist + 0.5f < dist_to_corpse)
+    if (dist + g_monster_meal->reach_slack < dist_to_corpse)
         return true;
     return false;
 }
@@ -67,14 +68,14 @@ bool CStateGroupEating::check_completion()
         const CEntity* squad_leader = squad->GetLeader();
         if (squad_leader && object != squad_leader)
         {
-            if (object->Position().distance_to(squad_leader->Position()) < 5.f)
+            if (object->Position().distance_to(squad_leader->Position()) < g_pack_meal->leader_within)
             {
                 scenes.choose(PackScenes::Growl);
                 return true;
             }
         }
     }
-    if (time_state_started + TIME_TO_EAT < time())
+    if (time_state_started + g_monster_meal->eats_for < time())
         return true;
     if (!corpse || corpse != object->EatedCorpse)
         return true;
@@ -89,7 +90,7 @@ bool CStateGroupEating::check_completion()
 
     const float dist = nearest_bone_pos.distance_to(object->Position());
     const float dist_to_corpse = object->db().m_fDistToCorpse;
-    if (dist > dist_to_corpse + 0.5f)
+    if (dist > dist_to_corpse + g_monster_meal->reach_slack)
         return true;
 
     return false;

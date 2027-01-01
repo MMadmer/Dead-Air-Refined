@@ -7,6 +7,7 @@
 #include "XR_IOConsole.h"
 #include "Platform/Window.h"
 #include "xrCore/Text/CodePage.h"
+#include "xrCore/Tuning.h"
 
 CInput* pInput = nullptr;
 
@@ -50,6 +51,23 @@ static bool AltF4Pressed = false;
 
 namespace
 {
+struct DeviceChange
+{
+    float shake;
+    u32 still, warp_echo;
+    float pushed, drift;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(shake, "shake");
+        in(still, "still");
+        in(warp_echo, "warp_echo");
+        in(pushed, "pushed");
+        in(drift, "drift");
+    }
+};
+const Tuning::Table<DeviceChange> g_device_change{"engine_device_change"};
+
 // The way of a stick from the edge of its rest to the edge of its reach.
 Fvector2 OutOfDeadZone(Fvector2 stick)
 {
@@ -280,14 +298,13 @@ void CInput::TellMotion()
 // Where a stick that is pushed stood since it was last told of, and for how long.
 void CInput::TellStick(const int side)
 {
-    // The clock of the frames takes no longer steps either.
-    constexpr float LONGEST = 0.25f;
     Pad* const pad = FindPad(controllerState.id);
     if (!pad || fis_zero(controllerState.axes[side].magnitude))
         return;
     const auto [at, seconds] = pad->sticks[side].take(stickMoment);
     if (seconds > 0.f)
-        cbStack.back()->IR_OnControllerStick(XR_CONTROLLER_AXIS_LEFT + side, StickState(at), std::min(seconds, LONGEST));
+        cbStack.back()->IR_OnControllerStick(XR_CONTROLLER_AXIS_LEFT + side, StickState(at),
+            std::min(seconds, CRenderDevice::LongestFrame));
 }
 
 // The state changes with each event: a receiver that asks for Ctrl finds it as it was when the key was pressed.
@@ -334,14 +351,13 @@ void CInput::MouseEvent(const Event& event)
     case Event::Kind::MouseMove:
     {
         // The mouse takes over from a gamepad when it is moved, not when the desk shakes or the game warps the pointer.
-        constexpr float Shake = 6.f;
-        constexpr u32 WarpEcho = 100, Still = 250;
         const Fvector2 step{ event.x, event.y };
         mouseMove.add(step);
-        if (Device.dwTimeContinual > std::exchange(mouseMoved, Device.dwTimeContinual) + Still)
+        if (Device.dwTimeContinual > std::exchange(mouseMoved, Device.dwTimeContinual) + g_device_change->still)
             mouseTravel = {};
         mouseTravel.add(step);
-        if (_max(_abs(mouseTravel.x), _abs(mouseTravel.y)) > Shake && Device.dwTimeContinual > mouseWarped + WarpEcho)
+        if (_max(_abs(mouseTravel.x), _abs(mouseTravel.y)) > g_device_change->shake &&
+            Device.dwTimeContinual > mouseWarped + g_device_change->warp_echo)
             SetCurrentInputType(KeyboardMouse);
         break;
     }
@@ -414,7 +430,6 @@ constexpr ControllerAxisState Released{ 0.f };
 // sensor say nothing about who plays with what.
 bool CInput::TakesOver(const Event& event) const
 {
-    constexpr float Pushed = 1.f / 3.f;
     if (!event.device || (currentInputType == Controller && controllerState.id == event.device))
         return false;
     switch (event.kind)
@@ -423,7 +438,7 @@ bool CInput::TakesOver(const Event& event) const
     case Event::Kind::PadButton: return event.down;
     case Event::Kind::PadTrigger:
     case Event::Kind::PadDepth:
-    case Event::Kind::PadStick: return _max(_abs(event.x), _abs(event.y)) > Pushed;
+    case Event::Kind::PadStick: return _max(_abs(event.x), _abs(event.y)) > g_device_change->pushed;
     default: return false;
     }
 }
@@ -591,9 +606,8 @@ ControllerAxisState CInput::TriggerState(const int side, const float depth)
 void CInput::MoveControllerAxis(const int axis, ControllerAxisState state)
 {
     // What was held when the mouse took over goes on until it is let go of. A stick that only drifts is not held.
-    constexpr float Drift = 0.25f;
     const bool wasActive = !fis_zero(controllerState.axes[axis].magnitude);
-    if (currentInputType != Controller && (!wasActive || (axis < FirstTrigger && state.magnitude < Drift)))
+    if (currentInputType != Controller && (!wasActive || (axis < FirstTrigger && state.magnitude < g_device_change->drift)))
         state = Released;
 
     const bool active = !fis_zero(state.magnitude);

@@ -3,11 +3,14 @@
 add_executable(GrizzlySound EXCLUDE_FROM_ALL)
 
 set(_cdb "${CMAKE_SOURCE_DIR}/src/xrCDB")
-set(_checks "${CMAKE_SOURCE_DIR}/src/tests/sound")
+set(_tests "${CMAKE_SOURCE_DIR}/src/tests")
+set(_checks "${_tests}/sound")
 target_sources(GrizzlySound PRIVATE
     Audit.cpp
     Audit.h
     GrizzlySound.cpp
+    "${_tests}/engine_data.cpp"
+    "${_tests}/engine_data.h"
     "${_checks}/SoundMeter.cpp"
     "${_checks}/SoundMeter.h"
     "${_checks}/SoundScene.cpp"
@@ -28,6 +31,8 @@ target_include_directories(GrizzlySound PRIVATE
     "${CMAKE_SOURCE_DIR}/src"
     "${CMAKE_SOURCE_DIR}/Externals"
 )
+
+target_compile_definitions(GrizzlySound PRIVATE GRIZZLY_TESTS_FOLDER="${_tests}")
 
 target_link_libraries(GrizzlySound PRIVATE
     xrCore

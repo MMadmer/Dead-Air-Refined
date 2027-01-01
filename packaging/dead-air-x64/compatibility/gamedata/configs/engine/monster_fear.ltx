@@ -1,0 +1,20 @@
+; How monsters run away: from an enemy they fear, and from a blow or a shot out of nowhere.
+
+[engine_monster_fear]
+looks_back = 3000             ; milliseconds it stands and looks about, scared, when it has run away
+hit_lately = 5000             ; milliseconds after a hit, in which it runs on instead
+safe_after = 15000            ; milliseconds the enemy was not seen, before it stops
+safe_beyond = 15              ; metres to him, before it stops
+
+; From a hit by one it does not see.
+[engine_monster_fear_hit]
+safe_beyond = 15              ; metres to where it was hit from, before it stops
+runs_for = 3                  ; milliseconds it runs at least
+
+; And back to look what it was.
+[engine_monster_fear_return]
+cover = 10, 20                ; metres from where it was hit from, where a cover to go to is looked for
+cover_search = 15             ; metres about the monster, where that is
+next_within = 1.5             ; metres to the end of its way, where it goes to another
+creeps_within = 10            ; metres to where it was hit from, where it goes stealthily
+there_within = 3              ; metres to that place, where it is there

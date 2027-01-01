@@ -17,6 +17,7 @@
 #include "alife/alife_level_registry.h"
 #include "alife/alife_simulator_base.h"
 #include "alife/alife_update_manager.h"
+#include "level/loading_screen.h"
 #include "xrEngine/env/Weather.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -83,7 +84,7 @@ void game_sv_GameState::restart_simulator(pcstr saved_game_name)
     g_pGamePersistent->LoadBegin();
     m_alife_simulator = xr_new<CALifeSimulator>(&m_server, &options);
     g_pGamePersistent->LoadTitle("st_client_synchronising");
-    Device.PreCache(60, true);
+    Device.PreCache(g_loading_screen->frames, true);
     g_pGamePersistent->LoadEnd();
 }
 
@@ -223,9 +224,22 @@ void game_sv_GameState::SetGameTimeFactor(ALife::_TIME_ID game_time, float time_
     m_time_factor = time_factor;
 }
 
+void game_sv_GameState::SetGameTime(ALife::_TIME_ID game_time)
+{
+    SetGameTimeFactor(game_time, GetGameTimeFactor());
+}
+
+void game_sv_GameState::SetUsualTimeFactor(float time_factor)
+{
+    if (simulated())
+        alife().time_manager().set_usual_time_factor(time_factor);
+    else
+        SetGameTimeFactor(time_factor);
+}
+
 void game_sv_GameState::StartClock()
 {
-    SetGameTimeFactor(GetGameTime(), m_time_factor);
+    SetUsualTimeFactor(m_time_factor);
     env::services().weather.Reset();
 }
 

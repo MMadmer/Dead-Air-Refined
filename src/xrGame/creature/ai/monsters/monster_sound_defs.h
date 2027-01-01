@@ -26,14 +26,6 @@ enum EType
     eMonsterSoundDummy = u32(-1),
 };
 
-enum EPriority
-{
-    eCriticalPriority = u32(1),
-    eHighPriority = u32(1) << 3,
-    eNormalPriority = u32(1) << 7,
-    eLowPriority = u32(1) << 15
-};
-
 enum EVirtualChannels
 {
     eBaseChannel = u32(1) << 7,
@@ -42,5 +34,3 @@ enum EVirtualChannels
     eCaptureAllChannels = u32(-1), // play only this one
 };
 };
-
-#define DEFAULT_SAMPLE_COUNT 16

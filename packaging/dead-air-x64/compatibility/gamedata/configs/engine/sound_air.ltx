@@ -1,0 +1,24 @@
+; What takes of a sound on its way through the open: the air, a bend round an edge, the wind. Three numbers in a row are
+; decibels in the low (250 Hz), the middle (1250 Hz) and the high (5 kHz) band. docs/dead-air/SOUND.md.
+
+[engine_sound_air]
+temperature = 15              ; degrees Celsius, until the weather tells its own
+humidity = 0.6                ; of the water the air could hold, until the weather tells
+temperature_step = 0.5        ; degrees: a smaller change of the air does not count
+humidity_step = 0.02          ; the same of the humidity
+silence = 1e-9                ; of the energy, -90 dB: what is less does not count
+
+; A bend takes 10 * lg(1 + steep * half waves of the detour).
+[engine_sound_bend]
+steep = 5                     ; how fast that grows with the detour
+most = 24                     ; decibels, however long the detour is
+
+[engine_sound_wind]
+height = 2.5                  ; metres over the ground: of the lowest way there is, and of the wind that is told
+heights = 20                  ; times its height over the ground a way is long before the wind has a say in it
+loudest = 1.5                 ; times as loud as in still air, and so as far, at the most
+settling = 3                  ; seconds to 63 % of a change: a gust is heard, a flutter is not
+calm = 0.35                   ; metres a second: a weaker wind along the way changes nothing
+strong = 1.4                  ; metres a second over `calm` at which there is 63 % of all it does
+with = -3, -4, -5             ; decibels it takes of what comes with it: below zero it brings them
+against = 6, 10, 12           ; decibels it takes of what comes against it

@@ -1,0 +1,33 @@
+; The life of the world drawn over the map of the PDA by the command life_map. A colour is red, green, blue, each up to
+; 255 as an opacity is; sizes are pixels of the map's window.
+
+[engine_life_map]
+shade = 0.75, 1               ; how dark and how light the colour is that a region, a faction or a family of beasts gets
+blood = 255, 40, 30           ; of the crosses where people died, and of the frames round feared places
+
+; The ways, in the colour of their region.
+way_opacity = 90              ; of every way
+way_of_nobody = 150, 150, 150 ; where a level is of no region
+
+; Crosses where people died or were robbed.
+deaths_shown = 2              ; days of the game
+death_opacity = 255           ; of one that has just happened
+death_fades_by = 200          ; of that opacity at the end of those days
+death_size = 5                ; half of a cross
+
+; The places, in the colour of their owner.
+base_size = 7                 ; half of a square
+place_size = 4                ; the same of a place that is no base
+place_opacity = 230           ; of a place somebody owns
+place_of_nobody = 120, 120, 120 ; the colour of any other
+place_of_nobody_opacity = 200 ; the same of it
+fear_frame = 3                ; how far the frame of a feared place stands out
+fear_opacity = 40             ; of the least fear
+fear_opacity_more = 200       ; what the greatest fear adds
+
+; The companies, in the colour of their faction or family.
+company_frame = 3             ; half of the square behind
+company_frame_color = 0, 0, 0 ; of that square
+company_size = 2              ; half of a square
+beasts_size = 1               ; the same of a pack of beasts
+goal_opacity = 140            ; of the line to where it goes

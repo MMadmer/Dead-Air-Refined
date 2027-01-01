@@ -15,8 +15,33 @@
 #include "creature/CustomMonster.h"
 #include "object/Entity.h"
 #include "object/GameObject.h"
+#include "xrCore/Tuning.h"
 
-#define MIN_TURN_ANGLE PI_DIV_6 * .5f
+namespace
+{
+struct RatMotions
+{
+    std::array<shared_str, 2> death;
+    std::array<shared_str, 3> attack;
+    std::array<shared_str, 2> idle;
+    shared_str turn_left, turn_right, walk, run, run_attack;
+    float turns_from, stands_below;
+    void Read(const Tuning::Section& in)
+    {
+        in(death, "death");
+        in(attack, "attack");
+        in(idle, "idle");
+        in(turn_left, "turn_left");
+        in(turn_right, "turn_right");
+        in(walk, "walk");
+        in(run, "run");
+        in(run_attack, "run_attack");
+        in(turns_from, "turns_from");
+        in(stands_below, "stands_below");
+    }
+};
+const Tuning::Table<RatMotions> g_rat_motions{"engine_rat_motions"};
+} // namespace
 
 // animations
 void CAI_Rat::load_animations()
@@ -24,23 +49,24 @@ void CAI_Rat::load_animations()
     IKinematicsAnimated* tpVisualObject = smart_cast<IKinematicsAnimated*>(Visual());
 
     // loading normal animations
-    m_tRatAnimations.tNormal.tGlobal.tpaDeath[0] = tpVisualObject->ID_Cycle("norm_death");
-    m_tRatAnimations.tNormal.tGlobal.tpaDeath[1] = tpVisualObject->ID_Cycle("norm_death_2");
+    const RatMotions& names = *g_rat_motions;
+    m_tRatAnimations.tNormal.tGlobal.tpaDeath[0] = tpVisualObject->ID_Cycle(names.death[0].c_str());
+    m_tRatAnimations.tNormal.tGlobal.tpaDeath[1] = tpVisualObject->ID_Cycle(names.death[1].c_str());
 
-    m_tRatAnimations.tNormal.tGlobal.tpaAttack[0] = tpVisualObject->ID_Cycle("attack_1");
-    m_tRatAnimations.tNormal.tGlobal.tpaAttack[1] = tpVisualObject->ID_Cycle("attack_2");
-    m_tRatAnimations.tNormal.tGlobal.tpaAttack[2] = tpVisualObject->ID_Cycle("attack_3");
+    m_tRatAnimations.tNormal.tGlobal.tpaAttack[0] = tpVisualObject->ID_Cycle(names.attack[0].c_str());
+    m_tRatAnimations.tNormal.tGlobal.tpaAttack[1] = tpVisualObject->ID_Cycle(names.attack[1].c_str());
+    m_tRatAnimations.tNormal.tGlobal.tpaAttack[2] = tpVisualObject->ID_Cycle(names.attack[2].c_str());
 
-    m_tRatAnimations.tNormal.tGlobal.tpaIdle[0] = tpVisualObject->ID_Cycle("norm_idle_1");
-    m_tRatAnimations.tNormal.tGlobal.tpaIdle[1] = tpVisualObject->ID_Cycle("norm_idle_2");
+    m_tRatAnimations.tNormal.tGlobal.tpaIdle[0] = tpVisualObject->ID_Cycle(names.idle[0].c_str());
+    m_tRatAnimations.tNormal.tGlobal.tpaIdle[1] = tpVisualObject->ID_Cycle(names.idle[1].c_str());
 
-    m_tRatAnimations.tNormal.tGlobal.tpTurnLeft = tpVisualObject->ID_Cycle("norm_turn_ls");
-    m_tRatAnimations.tNormal.tGlobal.tpTurnRight = tpVisualObject->ID_Cycle("norm_turn_rs");
+    m_tRatAnimations.tNormal.tGlobal.tpTurnLeft = tpVisualObject->ID_Cycle(names.turn_left.c_str());
+    m_tRatAnimations.tNormal.tGlobal.tpTurnRight = tpVisualObject->ID_Cycle(names.turn_right.c_str());
 
-    m_tRatAnimations.tNormal.tGlobal.tWalk.Create(tpVisualObject, "norm_walk");
+    m_tRatAnimations.tNormal.tGlobal.tWalk.Create(tpVisualObject, names.walk.c_str());
 
-    m_tRatAnimations.tNormal.tGlobal.tRun.Create(tpVisualObject, "norm_run");
-    m_tRatAnimations.tNormal.tGlobal.tRunAttack = tpVisualObject->ID_Cycle("norm_run_fwd_1");
+    m_tRatAnimations.tNormal.tGlobal.tRun.Create(tpVisualObject, names.run.c_str());
+    m_tRatAnimations.tNormal.tGlobal.tRunAttack = tpVisualObject->ID_Cycle(names.run_attack.c_str());
 
     tpVisualObject->PlayCycle(m_tRatAnimations.tNormal.tGlobal.tpaIdle[0]);
 }
@@ -72,8 +98,9 @@ void CAI_Rat::SelectAnimation(const Fvector& /**_view**/, const Fvector& /**_mov
     {
         if (m_bFiring)
             tpGlobalAnimation = m_tRatAnimations.tNormal.tGlobal.tpaAttack[2];
-        else if (angle_difference(movement().m_body.target.yaw, movement().m_body.current.yaw) <= MIN_TURN_ANGLE)
-            if (m_fSpeed < 0.2f)
+        else if (angle_difference(movement().m_body.target.yaw, movement().m_body.current.yaw) <=
+            deg2rad(g_rat_motions->turns_from))
+            if (m_fSpeed < g_rat_motions->stands_below)
             {
                 if (m_bStanding)
                     tpGlobalAnimation = m_tRatAnimations.tNormal.tGlobal.tpaIdle[1];

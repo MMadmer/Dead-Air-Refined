@@ -1,0 +1,10 @@
+; The wave a monster sends along the ground at its enemy. Its amounts stand in the section of the monster; the first three
+; are for the one that is silent.
+
+[engine_gravi_wave]
+nearest = 1                    ; metres to the enemy
+farthest_of_radius = 3         ; the greatest distance to him, times the radius of what the wave throws about
+rest_for_impulse = 5           ; milliseconds between two waves, for the impulse to the enemy over the power of the blow
+height = 0.5                   ; metres over what the creature and its enemy stand on, where the wave goes
+sound_over = 0.5               ; metres over the wave, where it is heard
+motion_in_three = stand_gravi_ ; who sends it with a motion of this name has one for each of its three parts

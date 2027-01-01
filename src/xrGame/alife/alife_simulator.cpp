@@ -54,8 +54,12 @@ CALifeSimulator::CALifeSimulator(xrServer* server, shared_str* command_line)
 
     const bool isNewGame = !xr_strcmp(p.m_new_or_load, "new");
 
-    LPCSTR start_game_callback = pSettings->r_string(alife_section, "start_game_callback");
+    // what the screen of a new game asked for is no answer of a save
     luabind::functor<void> functor;
+    if (GEnv.ScriptEngine->functor("dead_air_x64_new_game.begin", functor))
+        functor(isNewGame);
+
+    LPCSTR start_game_callback = pSettings->r_string(alife_section, "start_game_callback");
     if (GEnv.ScriptEngine->functor(start_game_callback, functor))
         functor(isNewGame);
     else

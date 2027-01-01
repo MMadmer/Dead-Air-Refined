@@ -6,11 +6,13 @@
 #include "Layers/Vulkan/Render/EnvironmentRender.h"
 #include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/SceneOutput.h"
+#include "Layers/Vulkan/Render/da_scene_light.h"
 #include "Layers/Vulkan/Render/xms_glows.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "da_vrs.h"
 #include "da_retro_draw.h"
 #include "da_rt.h"
+#include "da_visor_water.h"
 
 #include <optional>
 
@@ -223,24 +225,6 @@ void CRenderTarget::pass_combine(FrameEnd& end)
         GPU_MARK(combine_1);
         CGpuTimerScope gpu_combine1(CGpuTimers::Combine1);
         // Compute params
-        const env::WeatherFrame& weather = env::frame().weather;
-        const float minamb = 0.001f;
-        Fvector4 ambclr =
-        {
-            std::max(weather.ambient.x * 2.f, minamb),
-            std::max(weather.ambient.y * 2.f, minamb),
-            std::max(weather.ambient.z * 2.f, minamb),
-            0
-        };
-        ambclr.mul(ps_r2_sun_lumscale_amb);
-
-        Fvector4 envclr = weather.env_color;
-        envclr.x *= 2 * ps_r2_sun_lumscale_hemi;
-        envclr.y *= 2 * ps_r2_sun_lumscale_hemi;
-        envclr.z *= 2 * ps_r2_sun_lumscale_hemi;
-
-        const Fvector fog = env::frame().FogColor();
-        Fvector4 fogclr = {fog.x, fog.y, fog.z, 0};
         Fvector4 sunclr, sundir;
 
         // sun-params
@@ -277,13 +261,12 @@ void CRenderTarget::pass_combine(FrameEnd& end)
         RCache.set_Element(s_combine->E[0]);
         RCache.set_Geometry(g_combine);
 
-        RCache.set_c("L_ambient", ambclr);
+        RCache.set_c("L_ambient", da_scene_ambient());
 
         RCache.set_c("Ldynamic_color", sunclr);
         RCache.set_c("Ldynamic_dir", sundir);
 
-        RCache.set_c("env_color", envclr);
-        RCache.set_c("fog_color", fogclr);
+        RCache.set_c("env_color", da_scene_env());
 
         // The original's ssao.ps, which a mod's combine_1.ps may include: its kernel and its noise were chosen at a field of
         // view of 67.5 degrees.
@@ -467,6 +450,26 @@ void CRenderTarget::pass_motion_blur(const FrameEnd& end)
     phase_da_mblur(end.previous);
 }
 
+struct FinishedPicture
+{
+    float photo_quick{}, photo_fine{}; // samples of the lens: while the camera flies, in the picture itself
+    float bloom_slider{}; // r2_ls_bloom_kernel_scale, the menu's slider, at which the bloom is what r__bloom says
+    float tube_grain{}; // pictures a second the night vision's noise changes by
+    float tube_hides_flares{}; // the level of the night vision from which the lens flares are not drawn over it
+    float menu_blur{}; // pixels of a 1080-line frame
+
+    void Read(const Tuning::Section& in)
+    {
+        in(photo_quick, "photo_quick", 1.f);
+        in(photo_fine, "photo_fine", 1.f);
+        in(bloom_slider, "bloom_slider", 0.01f);
+        in(tube_grain, "tube_grain", 0.f);
+        in(tube_hides_flares, "tube_hides_flares");
+        in(menu_blur, "menu_blur", 0.f);
+    }
+};
+static const Tuning::Table<FinishedPicture> g_finished_picture{"engine_finished_picture"};
+
 // The lens, the light and the film of the photo mode (da_photo.h).
 static void set_photo_constants()
 {
@@ -475,10 +478,9 @@ static void set_photo_constants()
     RCache.set_c("da_photo0", look.on ? 1.f : 0.f, look.CircleScale(fov), look.focus, photo::Look::FocalLength(fov));
     if (!look.on)
         return;
-    // Enough samples for the eye while the camera flies, and for a print in the picture itself.
-    constexpr float quick = 72.f, fine = 320.f;
-    RCache.set_c("da_photo1", look.focus_at.x, look.focus_at.y, photo::Look::WidestCircle, float(look.blades));
-    RCache.set_c("da_photo2", look.fringes, std::exp2(look.exposure), look.bloom, look.fine ? fine : quick);
+    RCache.set_c("da_photo1", look.focus_at.x, look.focus_at.y, photo::Look::WidestCircle(), float(look.blades));
+    RCache.set_c("da_photo2", look.fringes, std::exp2(look.exposure), look.bloom,
+        look.fine ? g_finished_picture->photo_fine : g_finished_picture->photo_quick);
     RCache.set_c("da_photo3", look.contrast, look.highlights, look.shadows, look.saturation);
     RCache.set_c("da_photo4", look.warmth, look.tint, look.vignette, look.grain);
     RCache.set_c("da_photo5", float(u32(look.film)), look.film_share, float(Device.dwFrame % 61) / 61.f, 0.f);
@@ -543,7 +545,7 @@ void CRenderTarget::pass_display(FrameEnd& end)
         if (rt_VisorDrops && visor_glass)
         {
             const float texels_x = float(rt_VisorDrops->dwWidth), texels_y = float(rt_VisorDrops->dwHeight);
-            RCache.set_c("da_visor", 1.f, visor_width_m * 1000.f / texels_x, 1.f / texels_x, 1.f / texels_y);
+            RCache.set_c("da_visor", 1.f, g_visor_water->width * 1000.f / texels_x, 1.f / texels_x, 1.f / texels_y);
             // The projection's scales, so a refracted DIRECTION can be turned back into a place
             // on the screen: that is what makes a drop invert the world instead of magnifying it.
             RCache.set_c("da_visor2", Device.mProject.i.x, Device.mProject.j.y, 1.f, 0.f);
@@ -553,19 +555,18 @@ void CRenderTarget::pass_display(FrameEnd& end)
         // y: the contrast-adaptive sharpening after the native TAA, at the upscalers' strength (they sharpen on their
         // own); not over the motion blur, whose streaks it would cut.
         RCache.set_c("lumasharpen", ps_r2_lumasharpen, end.taa_ran && !m_da_mblur_ran ? ps_r__upscale_sharpness : 0.f, 0.f, 0.f);
-        // The menu's bloom slider scales the pyramid (0.7 is its default).
-        RCache.set_c("da_bloom_params", m_da_bloom_ran ? ps_r__bloom * ps_r2_ls_bloom_kernel_scale / 0.7f : 0.f, 0.f,
-            0.f, 0.f);
+        const FinishedPicture& picture = *g_finished_picture;
+        RCache.set_c("da_bloom_params",
+            m_da_bloom_ran ? ps_r__bloom * ps_r2_ls_bloom_kernel_scale / picture.bloom_slider : 0.f, 0.f, 0.f, 0.f);
         RCache.set_c("da_lexp", m_da_lexp_strength, 0.f, 0.f, 0.f);
         const CNightVision::SState& nv = g_night_vision.Current();
         RCache.set_c("da_nv0", nv.level, nv.look.limit, nv.look.noise, nv.look.vignette);
         RCache.set_c("da_nv1", nv.look.tint.x, nv.look.tint.y, nv.look.tint.z, nv.look.colour);
-        RCache.set_c("da_nv2", nv.look.halo, nv.disturbance, float(u64(Device.clock.simSeconds * 24.0) % 4096),
+        RCache.set_c("da_nv2", nv.look.halo, nv.disturbance, float(u64(Device.clock.simSeconds * picture.tube_grain) % 4096),
             float(Device.dwWidth) / float(Device.dwHeight));
-        // A window over the main menu and the wheel blur the level under them (da_menu_blur.h): 7 pixels of a 1080-line
-        // frame, at the frame's scale.
+        // A window over the main menu and the wheel blur the level under them (da_menu_blur.h), at the frame's scale.
         const float menu_blur = g_pGamePersistent ? g_pGamePersistent->BackdropBlur(Device.dwFrame) : 0.f;
-        RCache.set_c("da_menu_blur", menu_blur, 7.f * float(Device.dwRenderHeight) / 1080.f, 0.f, 0.f);
+        RCache.set_c("da_menu_blur", menu_blur, picture.menu_blur * float(Device.dwRenderHeight) / 1080.f, 0.f, 0.f);
         Fvector3 dof;
         g_pGamePersistent->GetCurrentDof(dof);
         RCache.set_c("dof_params", dof.x, dof.y, dof.z, ps_r2_dof_sky);
@@ -579,7 +580,7 @@ void CRenderTarget::pass_display(FrameEnd& end)
 
     GPU_MARK(LENS_FLARES);
     // Both are drawn over the finished picture: a night vision tube shows them as light of its own (the bloom).
-    if (g_night_vision.Current().level < 0.5f)
+    if (g_night_vision.Current().level < g_finished_picture->tube_hides_flares)
     {
         // XMS: the modules' glows, under the lens flares
         xms_glows_render();

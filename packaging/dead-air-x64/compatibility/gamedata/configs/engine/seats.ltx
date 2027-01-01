@@ -1,0 +1,36 @@
+; The seats of vehicles and guns: who sits down, where he gets out and how he drives when nobody steers for him. What a seat
+; is stands in its section (docs/dead-air/MODDING.md, "Seats").
+
+[engine_seats]
+view = actor_firsteye_cam     ; the section of the first view of a seat that names none (camera_first)
+awaited_within = 4            ; metres: who sat there in a save and is farther away by now has gone somewhere else since
+
+; Where he gets out: round the object, step by step from his own side.
+[engine_seats_exit]
+beside = 0.15                 ; metres between the object and the body next to it
+further = 0.8                 ; metres more on the second way round
+directions = 12               ; of a whole round
+in_middle = 0.1               ; metres from the middle of the object: who sits so near to it gets out to the right
+
+; The room he needs there.
+[engine_seats_room]
+touches = 0.02                ; metres his body may touch what it stands by
+threshold = 0.15              ; metres of the ground he steps over
+aside = 0.6                   ; metres his body goes out of what it would stand in
+ground_within = 3             ; metres under the place
+
+[engine_seats_driver]
+sees = 150                    ; metres of the road in clear air by day
+sees_unlit = 10               ; metres in the dark without lights
+lights_on = 0.35              ; of the darkness
+lights_off = 0.2              ; the same
+gives_up = 12                 ; places in a row he finds no way to and passes over, before he stays where he is
+; After somebody he was told to follow.
+track_step = 10               ; metres from one place of the tracks to the next
+track_most = 32               ; places of them, the last ones
+catches_up = 0.5              ; of what is too much between them, in a second
+creeps = 0.5                  ; m/s not worth moving for
+
+[engine_seats_course]
+same_place = 0.1              ; metres over the ground: one is over the other
+turns_back = -0.9             ; the cosine between his way to a place and the way on: under it he turns round as he likes

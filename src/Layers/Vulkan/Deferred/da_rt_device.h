@@ -31,30 +31,28 @@ bool da_rt_targets_ready(RtEffect effect);
 // Frees the scene and the level's walk (device destroy, level unload, every effect switched off).
 void da_rt_scene_release();
 
-// What r__rt_quality buys (raytracing.md 10; the final test phase tunes the numbers against the
-// budget table). Latched with the frame.
+// What r__rt_quality buys (raytracing.md 3.14; configs\engine\ray_tracing.ltx). Latched with the frame.
 struct DaRtTier
 {
     bool sun_jitter; // soft shadows from the sun disc
     bool sun_filter; // temporal + a-trous (Low: the raw hard shadow)
     bool ao_half; // occlusion traced at half resolution
-    float ao_tmax; // occlusion ray length, metres
+    float ao_reach; // occlusion ray length, metres
     float ao_frames; // temporal cap
-    float refl_tmax; // reflection reach, metres (also capped by the fog's end)
+    float refl_reach; // reflection reach, metres (also capped by the fog's end)
     bool refl_foliage; // reflection rays see (alpha-tested) crowns
     bool refl_sun_rays; // off-screen reflection hits trace their sun shadow
-    float rigid_radius; // moving rigid objects in the scene, metres around the camera
-    float skinned_radius; // characters in the scene
-    u32 skinned_max; // of them, the nearest
-    u32 blas_per_frame; // new moving-object structures built per frame
-    u32 refl_looks; // looks of a reflection ray into the depth and its pyramid (r3\da_march.h) before its traced hit, at most
+    float objects_radius; // moving rigid objects in the scene, metres around the camera
+    float characters_radius; // characters in the scene
+    u32 characters_most; // of them, the nearest
+    u32 new_objects; // new moving-object structures built per frame
+    u32 refl_steps; // looks of a reflection ray into the depth and its pyramid (r3\da_march.h) before its traced hit, at most
     bool gloss; // glossy surfaces reflect the traced world (raytracing.md 3.9), else the sky's cube
     // raytracing.md 3.10-3.12
     u32 sun_rays; // shadow rays a pixel toward the sun's disc
-    float sun_disc; // tangent of the sun disc's radius (the penumbra per metre of occluder distance)
     bool gloss_foliage; // the glossy rays see the crowns
     u32 gi_rays; // the global illumination's rays a traced pixel (one of each 2x2 a frame)
-    float gi_tmax; // their reach, metres
+    float gi_reach; // their reach, metres
     float gi_frames; // its temporal cap
     u32 gi_filter; // a-trous passes over it
     bool gi_foliage; // its rays see the crowns
@@ -70,9 +68,6 @@ constexpr u32 kRtLampMasks = 8, kRtLampSlots = kRtLampMasks * 4;
 // The world cache of the traced light (rt/rt_cache.hlsli): cells of 32 bytes.
 constexpr u32 kRtGiCacheCells = 1u << 19;
 constexpr u64 kRtGiCacheBytes = u64(kRtGiCacheCells) * 32u;
-// The global illumination over the stock ambient (combine_1): the share of its shortfall of sky taken away, the least
-// share of it left, the gain of the bounced light (1: as the lights lit the hits).
-constexpr float kRtGiOcclusion = 0.7f, kRtGiFloor = 0.4f, kRtGiGain = 1.f;
 const DaRtTier& da_rt_tier(); // this frame's (latched)
 const DaRtTier& da_rt_tier_of(u32 quality);
 

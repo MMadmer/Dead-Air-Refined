@@ -20,10 +20,8 @@ namespace LevelAir
 {
 namespace
 {
-constexpr u32 ColumnsInFrame = 16;
-
 // What flies does not dive.
-CLevelTiles<Nav::AirSpace> spaces(LevelFaces::Water::Stops, ColumnsInFrame);
+CLevelTiles<Nav::AirSpace> spaces(LevelFaces::Water::Stops);
 xr_vector<const CFlightRoute*> in_flight;
 
 struct KnownPerch
@@ -37,17 +35,17 @@ xr_vector<KnownPerch> known_perches;
 const Nav::AirSpace& of(const Nav::AirBody& body)
 {
     // Bodies of about one size share their air.
-    const auto rounded = [](const float size) { return std::ceil(size * 4.f) / 4.f; };
+    const auto rounded = [a_metre = g_level_ways->air_sizes](const float size) { return std::ceil(size * a_metre) / a_metre; };
     const Nav::AirBody size{rounded(body.radius), rounded(body.half_height)};
     return spaces.of([&](const Nav::AirSpace& space) { return space.body() == size; },
-        [&] { return std::make_unique<Nav::AirSpace>(Level().ObjectSpace.GetBoundingVolume(), size, LevelTilesRoom); });
+        [&] { return std::make_unique<Nav::AirSpace>(Level().ObjectSpace.GetBoundingVolume(), size, g_level_ways->room_in_bytes()); });
 }
 
 void changed(const Fbox& box) { spaces.changed(box); }
 
 void update()
 {
-    spaces.update([](const Nav::AirSpace& space, const u32 column) {
+    spaces.update(g_level_ways->air_columns, [](const Nav::AirSpace& space, const u32 column) {
         return [&space, column](const auto& faces) { return space.make(column, faces); };
     });
 }

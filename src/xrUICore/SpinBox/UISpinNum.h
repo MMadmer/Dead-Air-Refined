@@ -5,7 +5,7 @@
 class CUISpinNum final : public CUICustomSpin
 {
 public:
-    CUISpinNum() = default;
+    CUISpinNum();
 
     void InitSpin(Fvector2 pos, Fvector2 size) override;
 
@@ -33,7 +33,7 @@ protected:
     void DecVal() override;
 
     int m_iMin{};
-    int m_iMax{ 100 };
+    int m_iMax;
     int m_iStep{ 1 };
     int m_iVal{};
     int m_opt_backup_value{};
@@ -42,7 +42,7 @@ protected:
 class CUISpinFlt final : public CUICustomSpin
 {
 public:
-    CUISpinFlt() = default;
+    CUISpinFlt();
 
     void InitSpin(Fvector2 pos, Fvector2 size) override;
 
@@ -69,8 +69,8 @@ protected:
     void DecVal() override;
 
     float m_fMin{};
-    float m_fMax{ 100.0f };
-    float m_fStep{ 0.1f };
+    float m_fMax;
+    float m_fStep;
     float m_fVal{};
     float m_opt_backup_value{};
 };

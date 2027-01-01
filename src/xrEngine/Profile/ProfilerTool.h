@@ -13,6 +13,7 @@ namespace xray::profile
 class ProfilerTool final : public editor::ide_tool
 {
 public:
+    ProfilerTool();
     ~ProfilerTool() override;
 
     pcstr tool_name() const override { return "Profiler"; }
@@ -41,7 +42,7 @@ private:
     bool m_stopped{};
 
     bool m_wait_for_slow{};
-    float m_slow_ms{33.f};
+    float m_slow_ms;
     u32 m_slow{};       // the slow frame met
     u32 m_until_open{}; // frames until the card's passes of it are known
     u32 m_seen{};       // the newest frame looked at

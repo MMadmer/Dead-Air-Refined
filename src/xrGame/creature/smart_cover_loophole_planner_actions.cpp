@@ -37,6 +37,7 @@
 #include "creature/stalker_combat_action_base.h"
 #include "creature/stalker_movement_manager_base.h"
 #include "creature/stalker_movement_params.h"
+#include "creature/smart_cover_data.h"
 
 namespace
 {
@@ -427,7 +428,8 @@ void loophole_fire::on_no_mark()
     if (!object().movement().current_params().cover()->can_fire())
         return;
 
-    object().set_goal(eObjectActionIdle, object().best_weapon(), 1, 3);
+    object().set_goal(eObjectActionIdle, object().best_weapon(), g_smart_cover->idle_rounds.x,
+        g_smart_cover->idle_rounds.y);
 }
 
 //////////////////////////////////////////////////////////////////////////

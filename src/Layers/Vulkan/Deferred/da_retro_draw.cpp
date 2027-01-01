@@ -6,6 +6,7 @@
 
 #include "da_light_grid.h"
 #include "da_light_grid_math.h"
+#include "da_lamp_light.h"
 #include "da_light_volumes.h"
 #include "Layers/Vulkan/Backend/BufferUtils.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -149,7 +150,7 @@ float through_level(const Fvector& eye, const light_grid::Light& lamp)
     std::memcpy(&fixture, &lamp.info[3], sizeof(fixture));
     Fvector way;
     way.sub(Fvector{lamp.pos.x, lamp.pos.y, lamp.pos.z}, eye);
-    const float range = way.magnitude() - std::max(fixture, .1f);
+    const float range = way.magnitude() - std::max(fixture, g_lamp_light->least_fixture);
     if (range <= EPS_L)
         return 1.f;
     way.normalize();

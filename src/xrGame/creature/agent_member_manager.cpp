@@ -150,7 +150,7 @@ u32 CAgentMemberManager::in_detour() const
 bool CAgentMemberManager::can_detour() const
 {
     u32 in_detour_count = in_detour();
-    return (!in_detour_count || (in_detour_count < (members().size() / 2)));
+    return (!in_detour_count || (in_detour_count < (members().size() / g_squad_rules->detour_one_of)));
 }
 
 bool CAgentMemberManager::cover_detouring() const
@@ -219,8 +219,8 @@ bool CAgentMemberManager::can_throw_grenade(const Fvector& location) const
         return (false);
 
     using MEMBER_STORAGE = CAgentMemberManager::MEMBER_STORAGE;
-    const float member_danger_radius_sqr = _sqr(5.f);
-    const float cover_danger_radius_sqr = _sqr(5.f);
+    const float member_danger_radius_sqr = _sqr(g_squad_rules->throw_from_people_m);
+    const float cover_danger_radius_sqr = _sqr(g_squad_rules->throw_from_covers_m);
     MEMBER_STORAGE::const_iterator I = members().begin();
     MEMBER_STORAGE::const_iterator E = members().end();
     for (; I != E; ++I)

@@ -11,10 +11,18 @@
 #include <utility>
 #include "object/GameObject.h"
 #include "level/space_restriction_snapshot.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-constexpr u32 KeepUnminded = 300000; // ms
+// configs\engine\restrictions.ltx
+struct RestrictionLists
+{
+    u32 kept;
+
+    void Read(const Tuning::Section& in) { in(kept, "kept"); }
+};
+const Tuning::Table<RestrictionLists> g_restriction_lists{"engine_restrictions"};
 
 xr_vector<shared_str> restrictor_names(const shared_str& list)
 {
@@ -213,6 +221,6 @@ void CSpaceRestrictionManager::collect_garbage(const bool defaults_changed)
     std::erase_if(m_combinations, [&](const auto& entry) {
         const Combination& combination = entry.second;
         return !combination.clients && !combination.is_being_made() &&
-            (defaults_changed || Device.dwTimeGlobal >= combination.left_at + KeepUnminded);
+            (defaults_changed || Device.dwTimeGlobal >= combination.left_at + g_restriction_lists->kept);
     });
 }

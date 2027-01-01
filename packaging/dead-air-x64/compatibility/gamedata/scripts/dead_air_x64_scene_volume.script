@@ -1,0 +1,39 @@
+-- The blackout of a scene. Scripts mute the game for it by the console, `snd_volume_eff 0`, and give back the number they
+-- have put aside. Run with the console of a scene, that is a hold of the scene's own: the player's volumes stay what he
+-- has set, and what other scripts make of them meanwhile, the dynamic music above all, goes on beside it.
+
+local console_of_scene = setmetatable({
+	execute = function(_, command) get_console():execute_in_scene(command) end,
+	get_float = function(_, name) return get_console():get_float_in_scene(name) end,
+}, {
+	__index = function(_, name)
+		return function(_, ...)
+			local console = get_console()
+			return console[name](console, ...)
+		end
+	end
+})
+
+-- The environment `base` with the console of a scene in the place of the game's.
+function environment(base)
+	return setmetatable({ get_console = function() return console_of_scene end }, { __index = base, __newindex = base })
+end
+
+local of_scene = environment(_G)
+
+-- A row of a scene, as a text of Lua. What it gives back is always the player's number.
+function run(action)
+	_G.mus_vol = console_of_scene:get_float("snd_volume_music")
+	_G.amb_vol = console_of_scene:get_float("snd_volume_eff")
+	setfenv(assert(loadstring(action)), of_scene)()
+end
+
+-- The sleep of an anabiotic is the base game's.
+function on_game_start()
+	for _, name in ipairs({ "actor_on_item_use", "anabiotic_callback2" }) do
+		local action = bind_stalker_ext and bind_stalker_ext[name]
+		if type(action) == "function" then
+			setfenv(action, environment(getfenv(action)))
+		end
+	end
+end

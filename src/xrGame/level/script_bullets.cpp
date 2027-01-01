@@ -35,13 +35,14 @@ pcstr name_of(const combat::Outcome outcome)
 
 void ScriptShot::confine()
 {
-    clamp(speed, 10.f, 2000.f);
-    clamp(power, 0.f, 100.f);
-    clamp(impulse, 0.f, 10000.f);
-    clamp(distance, 1.f, 1000.f);
-    clamp(air_resistance, 0.f, 10.f);
-    clamp(spread, 0.f, widest_spread);
-    count = std::min(count, most_bullets);
+    const ScriptBulletNumbers& most = *g_script_bullets;
+    clamp(speed, most.speed_within.x, most.speed_within.y);
+    clamp(power, most.power_within.x, most.power_within.y);
+    clamp(impulse, most.impulse_within.x, most.impulse_within.y);
+    clamp(distance, most.distance_within.x, most.distance_within.y);
+    clamp(air_resistance, most.air_resistance_within.x, most.air_resistance_within.y);
+    clamp(spread, 0.f, most.spread_most);
+    count = std::min(count, most.bullets_most);
 }
 
 pcstr ScriptBullets::flaw(const shared_str& ammo)
@@ -63,12 +64,12 @@ u32 ScriptBullets::fire(ScriptShot shot, const shared_str& by)
     if (!shot.count)
     {
         const int pellets = def_of<AmmoDef>(shot.ammo).round.param_s.buckShot;
-        shot.count = u32(clampr(pellets, 1, int(ScriptShot::most_bullets)));
+        shot.count = u32(clampr(pellets, 1, int(g_script_bullets->bullets_most)));
     }
 
     auto shooter = std::ranges::find_if(m_shooters, [&](const Shooter& known) { return known.name == by; });
     if (shooter == m_shooters.end())
-        shooter = m_shooters.insert(m_shooters.end(), Shooter{by, Allowance(of_one)});
+        shooter = m_shooters.insert(m_shooters.end(), Shooter{by, Allowance(g_script_bullets->of_one)});
 
     const float amount = float(shot.count);
     const float now = Device.fTimeGlobal;
@@ -98,7 +99,7 @@ void ScriptBullets::release(CBulletManager& bullets)
 
         m_random.seed(u64(number));
         const Fvector ahead = Fvector().normalize(shot.ahead);
-        const float spread = deg2rad(clampr(shot.spread * round.param_s.kDisp, 0.f, ScriptShot::widest_spread));
+        const float spread = deg2rad(clampr(shot.spread * round.param_s.kDisp, 0.f, g_script_bullets->spread_most));
         const SVolley volley{
             .position = shot.from,
             .cartridge = round,
@@ -119,7 +120,7 @@ void ScriptBullets::release(CBulletManager& bullets)
 void ScriptBullets::struck(const u32 number, const u16 object, const int part, const Fvector& place,
     const Fvector& direction, const float power, const u16 material, const combat::Outcome outcome)
 {
-    if (!s_bullet_hit.heard() || m_told == told_a_frame)
+    if (!s_bullet_hit.heard() || m_told == g_script_bullets->told_a_frame)
         return;
     ++m_told;
     ModEvents::Later(

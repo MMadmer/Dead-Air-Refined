@@ -76,7 +76,7 @@ void CUIScrollView::InitScrollView()
     const Fvector2 sc_pos = {m_VScrollBar->GetWndPos().x - m_VScrollBar->GetWndSize().x, m_VScrollBar->GetWndPos().y};
     m_VScrollBar->SetWndPos(sc_pos);
     m_VScrollBar->SetWindowName("scroll_v");
-    m_VScrollBar->SetStepSize(_max(1, iFloor(GetHeight() / 10)));
+    m_VScrollBar->SetStepSize(_max(1, iFloor(GetHeight() / g_scroll_bar->screen_steps)));
     m_VScrollBar->SetPageSize(iFloor(GetHeight()));
 }
 

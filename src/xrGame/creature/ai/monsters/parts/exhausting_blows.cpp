@@ -12,10 +12,24 @@
 #include "object/EntityCondition.h"
 #include "item/InventoryOwner.h"
 #include "base/inventory_space.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct ExhaustingBlowsRules
+{
+    float breath;
+    void Read(const Tuning::Section& in)
+    {
+        in(breath, "breath");
+    }
+};
+const Tuning::Table<ExhaustingBlowsRules> g_exhausting_blows{"engine_special_blows_exhausting"};
+} // namespace
 
 void ExhaustingBlows::load(pcstr section)
 {
-    m_breath = pSettings->read_if_exists<float>(section, "stamina_hit", 0.2f);
+    m_breath = pSettings->read_if_exists<float>(section, "stamina_hit", g_exhausting_blows->breath);
 }
 
 void ExhaustingBlows::on_blow(const CEntity* struck, float& /*impulse*/)

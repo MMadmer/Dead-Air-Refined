@@ -6,15 +6,56 @@
 
 #include "xrInterface/Model/Hud.h"
 #include "xrInterface/Views/Hud/UIHudLook.h"
+#include "xrInterface/Views/Kit/TunedLook.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 
 namespace
 {
-// a request reaches the save queues through the local server: its first moments count as in flight
-constexpr u32 save_grace_ms = 500;
+struct SaveSign
+{
+    float right, y, size, slide, mask, badge, arc, enter, spin, close, badge_in, shake, hold, hold_failed, exit;
+    u32 grace;
+    float opacity, overshoot, outcome_from, shudder_turns, shudder, haze;
+    Fvector2 badge_at;
+    SUIShapeStyle::Kind sign{}, done_sign{}, failed_sign{};
+    shared_str color, done_color, failed_color;
+    void Read(const Tuning::Section& in)
+    {
+        in(right, "right");
+        in(y, "y");
+        in(size, "size");
+        in(slide, "slide");
+        in(mask, "mask");
+        in(badge, "badge");
+        in(arc, "arc");
+        in(enter, "enter");
+        in(spin, "spin");
+        in(close, "close");
+        in(badge_in, "badge_in");
+        in(shake, "shake");
+        in(hold, "hold");
+        in(hold_failed, "hold_failed");
+        in(exit, "exit");
+        in(grace, "grace");
+        in(opacity, "opacity", 0.f, 1.f);
+        in(overshoot, "overshoot");
+        in(outcome_from, "outcome_from");
+        in(shudder_turns, "shudder_turns");
+        in(shudder, "shudder");
+        in(haze, "haze");
+        in(badge_at, "badge_at");
+        ui::tuned::Sign(in, sign, "sign");
+        ui::tuned::Sign(in, done_sign, "done_sign");
+        ui::tuned::Sign(in, failed_sign, "failed_sign");
+        in(color, "color");
+        in(done_color, "done_color");
+        in(failed_color, "failed_color");
+    }
+};
+const Tuning::Table<SaveSign> g_save_sign{"engine_save_sign"};
+
 // the frames the save's thumbnail is taken from must not carry the sign
 constexpr u32 save_thumbnail_frames = 2;
-constexpr float save_opacity = 0.85f;
 
 float save_smooth(float x)
 {
@@ -26,7 +67,7 @@ float save_smooth(float x)
 float save_pop(float x)
 {
     x = std::clamp(x, 0.f, 1.f) - 1.f;
-    constexpr float overshoot = 1.2f;
+    const float overshoot = g_save_sign->overshoot;
     return 1.f + (overshoot + 1.f) * x * x * x + overshoot * x * x;
 }
 
@@ -45,25 +86,26 @@ void CUISaveIndicator::ReadLook()
     if (const SUIShapeSkin* const skin = UITheme::Skin("hud_save"))
         m_look.ring = skin->looks[SUIShapeSkin::Normal];
 
+    const SaveSign& tuned = *g_save_sign;
     CUIXml xml;
-    if (!xml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_save_indicator.xml", false))
-        return;
-    const auto read = [&](pcstr name, float& value) { value = xml.ReadAttribFlt("save_indicator", 0, name, value); };
-    read("right", m_look.right);
-    read("y", m_look.y);
-    read("size", m_look.size);
-    read("slide", m_look.slide);
-    read("mask", m_look.maskShare);
-    read("badge", m_look.badgeShare);
-    read("arc", m_look.arc);
-    read("enter", m_look.enter);
-    read("spin", m_look.spin);
-    read("close", m_look.close);
-    read("badge_in", m_look.badgeIn);
-    read("shake", m_look.shake);
-    read("hold", m_look.hold);
-    read("hold_failed", m_look.holdFailed);
-    read("exit", m_look.exit);
+    const bool laid = xml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_save_indicator.xml", false);
+    const auto read = [&](pcstr name, float& value, float otherwise)
+    { value = laid ? xml.ReadAttribFlt("save_indicator", 0, name, otherwise) : otherwise; };
+    read("right", m_look.right, tuned.right);
+    read("y", m_look.y, tuned.y);
+    read("size", m_look.size, tuned.size);
+    read("slide", m_look.slide, tuned.slide);
+    read("mask", m_look.maskShare, tuned.mask);
+    read("badge", m_look.badgeShare, tuned.badge);
+    read("arc", m_look.arc, tuned.arc);
+    read("enter", m_look.enter, tuned.enter);
+    read("spin", m_look.spin, tuned.spin);
+    read("close", m_look.close, tuned.close);
+    read("badge_in", m_look.badgeIn, tuned.badge_in);
+    read("shake", m_look.shake, tuned.shake);
+    read("hold", m_look.hold, tuned.hold);
+    read("hold_failed", m_look.holdFailed, tuned.hold_failed);
+    read("exit", m_look.exit, tuned.exit);
 }
 
 void CUISaveIndicator::Enter(Phase phase, u32 now)
@@ -104,12 +146,13 @@ void CUISaveIndicator::Render()
     if (!m_lookRead)
         ReadLook();
     const Look& look = m_look;
+    const SaveSign& tuned = *g_save_sign;
 
     const u32 now = Device.dwTimeContinual;
     if (m_phase == Phase::Saving)
     {
         const bool inFlight = ui::hud().saving() || now - m_requestedAt < m_holdMs ||
-            (!m_finished && now - m_requestedAt < save_grace_ms);
+            (!m_finished && now - m_requestedAt < tuned.grace);
         if (!inFlight)
         {
             m_angle = std::fmod(Seconds(now) / std::max(look.spin, 0.1f), 1.f) * PI_MUL_2;
@@ -146,15 +189,15 @@ void CUISaveIndicator::Render()
         const float closing = save_smooth(t / close);
         angle = m_angle;
         arc = look.arc + (PI_MUL_2 - look.arc) * closing;
-        const float outcome = (t - close * 0.5f) / std::max(look.badgeIn, 0.01f);
+        const float outcome = (t - close * tuned.outcome_from) / std::max(look.badgeIn, 0.01f);
         badge = outcome > 0.f ? save_pop(outcome) : 0.f;
         if (m_failed)
         {
             failure = closing;
             // a short shudder sideways, dying out
-            const float s = (t - close * 0.5f) / std::max(look.shake, 0.01f);
+            const float s = (t - close * tuned.outcome_from) / std::max(look.shake, 0.01f);
             if (s > 0.f && s < 1.f)
-                dx = std::sin(s * PI_MUL_2 * 3.5f) * 4.f * (1.f - s);
+                dx = std::sin(s * PI_MUL_2 * tuned.shudder_turns) * tuned.shudder * (1.f - s);
         }
         m_shown = shown;
     }
@@ -162,11 +205,11 @@ void CUISaveIndicator::Render()
     const float kx = UICore::get_current_kx();
     const float half = look.size * 0.5f;
     const Fvector2 centre{UI_BASE_WIDTH - (look.right + half - (1.f - save_smooth(shown)) * look.slide - dx) * kx, look.y};
-    const float opacity = shown * (save_opacity + (1.f - save_opacity) * failure);
-    const u32 color = ui::hud_look::Faded(
-        save_mix(ui::hud_look::Color("text"), ui::hud_look::Color("bad"), failure), opacity);
+    const float opacity = shown * (tuned.opacity + (1.f - tuned.opacity) * failure);
+    const u32 plain = ui::hud_look::Color(tuned.color.c_str()), bad = ui::hud_look::Color(tuned.failed_color.c_str());
+    const u32 color = ui::hud_look::Faded(save_mix(plain, bad, failure), opacity);
 
-    ui::hud_look::Haze(ui::hud_look::Square(centre, look.size * 1.4f), opacity);
+    ui::hud_look::Haze(ui::hud_look::Square(centre, look.size * tuned.haze), opacity);
 
     SUIShapeStyle ring = look.ring;
     ring.fill = color;
@@ -174,14 +217,14 @@ void CUISaveIndicator::Render()
     ring.gap = arc;
     UIShape::Draw(ui::hud_look::Square(centre, look.size), ring);
     UIShape::Draw(ui::hud_look::Square(centre, look.size * look.maskShare),
-        ui::hud_look::Sign(SUIShapeStyle::Kind::GasMask, color));
+        ui::hud_look::Sign(tuned.sign, color));
 
     if (badge > 0.f)
     {
         const float size = look.size * look.badgeShare;
-        const Fvector2 at{centre.x + size * 0.9f * kx, centre.y + size * 0.85f};
+        const Fvector2 at{centre.x + size * tuned.badge_at.x * kx, centre.y + size * tuned.badge_at.y};
         UIShape::Draw(ui::hud_look::Square(at, size * badge),
-            ui::hud_look::Sign(m_failed ? SUIShapeStyle::Kind::Cross : SUIShapeStyle::Kind::Check,
-                ui::hud_look::Color(m_failed ? "bad" : "good"), opacity));
+            ui::hud_look::Sign(m_failed ? tuned.failed_sign : tuned.done_sign,
+                m_failed ? bad : ui::hud_look::Color(tuned.done_color.c_str()), opacity));
     }
 }

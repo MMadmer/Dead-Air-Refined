@@ -10,6 +10,7 @@
 #include "xrLocalization/StringTable.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/AddedActions.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrUICore/Lines/UILines.h"
@@ -18,6 +19,33 @@
 
 namespace
 {
+// configs\engine\key_page.ltx
+struct KeyPage
+{
+    float column_gap;
+    xr_vector<shared_str> own_groups, pad_only;
+    shared_str own_groups_after;
+    xr_vector<std::pair<shared_str, xr_vector<shared_str>>> rows; // the actions of a group
+
+    void Read(const Tuning::Section& in)
+    {
+        in(column_gap, "column_gap");
+        in(own_groups, "own_groups");
+        in(own_groups_after, "own_groups_after");
+        in(pad_only, "pad_only");
+        in.beside("engine_key_page_rows").each<xr_vector<shared_str>>([this](pcstr group, const xr_vector<shared_str>& actions)
+        {
+            rows.emplace_back(group, actions);
+        });
+    }
+
+    [[nodiscard]] bool Stands(const shared_str& group, const shared_str& action) const
+    {
+        return std::ranges::any_of(rows, [&](const auto& row) { return row.first == group && std::ranges::count(row.second, action) != 0; });
+    }
+};
+const Tuning::Table<KeyPage> g_key_page{"engine_key_page"};
+
 // A text of a module's: the id of a string, or what is to be shown as it was written.
 xr_string module_text(const xr_string& text)
 {
@@ -86,7 +114,7 @@ void CUIKeyBinding::FillUpList(CUIXml& xml_doc_ui, LPCSTR path_ui)
         if (StringTable().has_translation(hint))
             m_rowHints.emplace_back(item, hint);
 
-        float itemWidth = m_header[1].GetWidth() - 3.0f;
+        float itemWidth = m_header[1].GetWidth() - g_key_page->column_gap;
         float itemPos = m_header[1].GetWndPos().x;
         CUIEditKeyBind* editKB = m_isGamepadBinds ? xr_new<CUIEditKeyBind>(false, true) : xr_new<CUIEditKeyBind>(true);
         editKB->SetAutoDelete(true);
@@ -96,7 +124,7 @@ void CUIKeyBinding::FillUpList(CUIXml& xml_doc_ui, LPCSTR path_ui)
 
         if (!m_isGamepadBinds)
         {
-            itemWidth = m_header[2].GetWidth() - 3.0f;
+            itemWidth = m_header[2].GetWidth() - g_key_page->column_gap;
             itemPos = m_header[2].GetWndPos().x;
             editKB = xr_new<CUIEditKeyBind>(false);
             editKB->SetAutoDelete(true);
@@ -127,7 +155,7 @@ void CUIKeyBinding::FillUpList(CUIXml& xml_doc_ui, LPCSTR path_ui)
         }
         xml_doc.SetLocalRoot(xml_doc.GetRoot());
 
-        if (addMapBinding && grp_name == "kb_grp_inventory")
+        if (addMapBinding && g_key_page->Stands(grp_name, "map"))
             addCommand("kb_map", "map");
     }
 
@@ -209,49 +237,23 @@ luabind::object key_binding_actions(lua_State* L)
         xml_doc.SetLocalRoot(xml_doc.GetRoot());
     }
 
-    // The debug menu's key works once Options -> Game -> Other turns the menu on.
-    struct { pcstr group, caption, action; bool pad_only; } static constexpr missing[] =
+    const KeyPage& page = *g_key_page;
+    if (auto at = std::ranges::find(groups, page.own_groups_after, &key_group::name); at != groups.end())
     {
-        { "kb_grp_movement", "kb_crouch_toggle", "crouch_toggle", false },
-        { "kb_grp_movement", "kb_auto_walk", "auto_walk", false },
-        { "kb_grp_movement", "kb_move_around", "move_around", true },
-        { "kb_grp_movement", "kb_look_around", "look_around", true },
-        { "kb_grp_weapons", "kb_weapon_wheel", "weapon_wheel", false },
-        { "kb_grp_inventory", "kb_map", "map", false },
-        { "kb_grp_common", "kb_tell_around", "tell_around", false },
-        { "kb_grp_common", "kb_photo_mode", "photo_mode", false },
-        { "kb_grp_common", "kb_debug_menu", "debug_menu", false },
-        { "kb_grp_aiming", "kb_aim_lean_left", "aim_lean_left", true },
-        { "kb_grp_aiming", "kb_aim_lean_right", "aim_lean_right", true },
-        { "kb_grp_aiming", "kb_aim_zoom_in", "aim_zoom_in", true },
-        { "kb_grp_aiming", "kb_aim_zoom_out", "aim_zoom_out", true },
-        { "kb_grp_aiming", "kb_aim_firemode", "aim_firemode", true },
-        { "kb_grp_aiming", "kb_aim_wpn_func", "aim_wpn_func", true },
-        { "kb_grp_aiming", "kb_aim_wpn_next", "aim_wpn_next", true },
-        { "kb_grp_driving", "kb_vehicle_throttle", "vehicle_throttle", true },
-        { "kb_grp_driving", "kb_vehicle_brake", "vehicle_brake", true },
-        { "kb_grp_driving", "kb_vehicle_gear_up", "vehicle_gear_up", true },
-        { "kb_grp_driving", "kb_vehicle_gear_down", "vehicle_gear_down", true },
-        { "kb_grp_driving", "kb_vehicle_engine", "vehicle_engine", true },
-        { "kb_grp_driving", "kb_vehicle_camera", "vehicle_camera", true },
-        { "kb_grp_driving", "kb_vehicle_next_seat", "vehicle_next_seat", false },
-    };
-    if (const auto weapons = std::find_if(groups.begin(), groups.end(), [](const key_group& g) { return g.name == "kb_grp_weapons"; });
-        weapons != groups.end())
-    {
-        const auto after = weapons - groups.begin() + 1;
-        groups.insert(groups.begin() + after, { "kb_grp_driving" });
-        groups.insert(groups.begin() + after, { "kb_grp_aiming" });
+        for (const shared_str& name : page.own_groups)
+            at = groups.insert(std::next(at), key_group{ name, {} });
     }
-    for (const auto& row : missing)
+    for (const auto& [name, actions] : page.rows)
     {
-        const auto listed = [&](const key_group& g)
+        for (const shared_str& action : actions)
         {
-            return std::any_of(g.actions.begin(), g.actions.end(), [&](const key_action& a) { return a.name == row.action; });
-        };
-        const auto group = std::find_if(groups.begin(), groups.end(), [&](const key_group& g) { return g.name == row.group; });
-        if (group != groups.end() && ActionNameToPtr(row.action, true) && std::none_of(groups.begin(), groups.end(), listed))
-            group->actions.push_back({ row.caption, row.action, row.pad_only });
+            const auto listed = [&action](const key_group& g) { return std::ranges::count(g.actions, action, &key_action::name) != 0; };
+            const auto group = std::ranges::find(groups, name, &key_group::name);
+            if (group == groups.end() || !ActionNameToPtr(action.c_str(), true) || std::ranges::any_of(groups, listed))
+                continue;
+            string256 caption;
+            group->actions.push_back({ strconcat(caption, "kb_", action.c_str()), action, std::ranges::count(page.pad_only, action) != 0 });
+        }
     }
 
     for (size_t i = 0; i < AddedActions::Count(); ++i)

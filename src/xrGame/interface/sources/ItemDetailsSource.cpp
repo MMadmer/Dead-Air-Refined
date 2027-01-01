@@ -8,8 +8,10 @@
 #include "base/hit_immunity.h"
 #include "base/item_def.h"
 #include "base/section_defs.h"
+#include "base/trade_terms.h"
 #include "interface/sources/ItemCompare.h"
 #include "interface/sources/ItemsSource.h"
+#include "interface/sources/SourceData.h"
 #include "item/ActorBackpack.h"
 #include "item/ActorHelmet.h"
 #include "item/Artefact.h"
@@ -23,6 +25,7 @@
 #include "object/EntityCondition.h"
 #include "object/GameObject.h"
 #include "object/Level.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrLocalization/StringTable.h"
 #include "xrInterface/Model/Inventory.h"
@@ -39,6 +42,30 @@ namespace item_details
 namespace
 {
 using ui::Tone;
+
+struct CardData
+{
+    std::array<float, 2> worn_from;
+    float fouling_told, fouling_heavy;
+    xr_vector<shared_str> no_weapons, survives_surge, heading_signs;
+    void Read(const Tuning::Section& in)
+    {
+        in(worn_from, "worn_from");
+        in(fouling_told, "fouling_told");
+        in(fouling_heavy, "fouling_heavy");
+        in(no_weapons, "no_weapons");
+        in(survives_surge, "survives_surge");
+        in(heading_signs, "heading_signs");
+    }
+};
+const Tuning::Table<CardData> g_card{"engine_item_card"};
+
+struct ComparedData
+{
+    float equal_within;
+    void Read(const Tuning::Section& in) { in(equal_within, "equal_within"); }
+};
+const Tuning::Table<ComparedData> g_compared_data{"engine_item_compare"};
 
 shared_str told_as(const pcstr id) { return StringTable().translate(id); }
 
@@ -91,8 +118,8 @@ bool fires(const shared_str& section)
     if (!pSettings->line_exist(section, "fire_dispersion_base") || pSettings->read_if_exists<u32>(section, "ammo_mag_size", 1) == 0)
         return false;
     // binoculars and what only looks like a weapon to the engine
-    return 0 != xr_strcmp(pSettings->read_if_exists<pcstr>(section, "class", ""), "WP_KNIFE") && section != "wpn_addon_silencer" &&
-        section != "wpn_binoc" && section != "mp_wpn_binoc";
+    return 0 != xr_strcmp(pSettings->read_if_exists<pcstr>(section, "class", ""), "WP_KNIFE") &&
+        !std::ranges::contains(g_card->no_weapons, section);
 }
 
 ui::ItemCard::Kind card_kind(CInventoryItem& item)
@@ -116,7 +143,11 @@ void mark(xr_vector<ui::ItemScale>& scales, const shared_str& section, const pcs
         scales.push_back({.row = row, .name = told_as(name), .share = mark_of(function, section, upgrades)});
 }
 
-Tone wear_tone(const float left) { return left > 0.66f ? Tone::Good : left > 0.33f ? Tone::Warn : Tone::Bad; }
+Tone wear_tone(const float left)
+{
+    const auto& [good, warning] = g_card->worn_from;
+    return left > good ? Tone::Good : left > warning ? Tone::Warn : Tone::Bad;
+}
 
 xr_vector<ui::ItemScale> scales_of(CInventoryItem& item, const ui::ItemCard::Kind kind)
 {
@@ -217,8 +248,10 @@ xr_vector<ui::ItemFact> worth_of(CInventoryItem& item)
         tell(made, row, name, guard * left / item_compare::zone_max(type), true);
     }
 
+    const CCustomOutfit* const outfit = smart_cast<CCustomOutfit*>(&item);
     const float carries = artefact ? artefact->AdditionalInventoryWeight() :
         backpack                   ? backpack->m_additional_weight :
+        outfit                     ? outfit->m_additional_weight :
                                      pSettings->read_if_exists<float>(section, "additional_inventory_weight", 0.f);
     tell(made, "additional_weight", "ui_inv_weight", carries * left, true);
     return made;
@@ -247,7 +280,7 @@ xr_vector<ui::ItemFact> effect_of(const shared_str& section)
     tell(made, "boost_bleeding", "ui_inv_bleeding", line("wounds_heal_perc"), true);
     tell(made, "boost_radiation", "ui_inv_radiation", line("eat_radiation"), false);
     // it carries through an emission: there is no number to tell
-    if (section == "drug_anabiotic")
+    if (std::ranges::contains(g_card->survives_surge, section))
         made.push_back({.row = "boost_anabiotic", .name = told_as("ui_inv_survive_surge"), .tone = Tone::Good});
     if (const float time = line("boost_time"); !fis_zero(time) && !made.empty())
         made.push_back({.row = "boost_time", .name = told_as("ui_inv_effect_time"), .value = time});
@@ -338,10 +371,9 @@ bool listed(const pcstr id, const std::string_view words)
 // The headings each sign stands for: the string st_item_heads_<sign>.
 shared_str sign_for(const std::string_view heading)
 {
-    for (const pcstr sign : {"rifle", "pistol", "shield", "gear", "warning"})
+    for (const shared_str& sign : g_card->heading_signs)
     {
-        string64 id;
-        if (listed(strconcat(id, "st_item_heads_", sign), heading))
+        if (listed(("st_item_heads_" + xr_string(sign.c_str())).c_str(), heading))
             return sign;
     }
     return {};
@@ -406,8 +438,8 @@ xr_string faults_text(const CWeapon& weapon)
         made += StringTable().translate(id).c_str();
     }
     // Fouling before it becomes a fault, so a cleaning is a decision and not a surprise.
-    if (const float fouling = weapon.GetFoulingRatio(); fouling >= 0.5f)
-        made += StringTable().translate(fouling >= 0.85f ? "st_da_x64_fouling_heavy" : "st_da_x64_fouling_light").c_str();
+    if (const float fouling = weapon.GetFoulingRatio(); fouling >= g_card->fouling_told)
+        made += StringTable().translate(fouling >= g_card->fouling_heavy ? "st_da_x64_fouling_heavy" : "st_da_x64_fouling_light").c_str();
     return made;
 }
 
@@ -431,15 +463,12 @@ ui::ItemRounds rounds_of(CWeapon& weapon)
     made.left = weapon.GetAmmoElapsed();
     made.most = weapon.GetAmmoMagSize();
     for (size_t i = 0; i < weapon.m_ammoTypes.size(); ++i)
-        made.kinds.push_back({item_view(weapon.m_ammoTypes[i]), made.left > 0 && i == weapon.GetAmmoType()});
+        made.kinds.push_back({item_view(weapon.m_ammoTypes[i]), made.left > 0 && i == weapon.LoadedAmmoType()});
     return made;
 }
 
 xr_vector<ui::EffectView> upgrades_of(const CInventoryItem& item)
 {
-    // less of it is better
-    constexpr pcstr heavy[] = {"prop_recoil", "prop_weight", "prop_weightoutfit"};
-
     xr_vector<ui::EffectView> made;
     if (item.upgardes().empty())
         return made;
@@ -472,7 +501,7 @@ xr_vector<ui::EffectView> upgrades_of(const CInventoryItem& item)
             effect.value = value;
             effect.way = value[0] == '-' ? -1 : value[0] ? 1 : 0;
         }
-        const bool grows_worse = std::ranges::any_of(heavy, [&](const pcstr id) { return property.id == id; });
+        const bool grows_worse = std::ranges::contains(sources::g_item_windows->better_low, property.id);
         effect.good = (effect.way < 0) == grows_worse ? 1 : -1;
         made.push_back(std::move(effect));
     }
@@ -584,7 +613,7 @@ u32 state_of(const u16 id)
     {
         add(weapon->GetAmmoElapsed());
         add(weapon->GetAmmoMagSize());
-        add(weapon->GetAmmoType());
+        add(weapon->LoadedAmmoType());
         add(int(weapon->GetConditionType() & kWeaponDisplayableFaultMask));
         add(iFloor(weapon->GetFoulingRatio() * 20.f));
     }
@@ -607,7 +636,7 @@ u32 worth_in_money(CInventoryItem& item)
         return *price;
     // elsewhere the base price the condition leaves, on the trade's own curve
     const float power = pSettings->read_if_exists<float>("trade", "buy_condition_koeff", 1.0f);
-    const float factor = item.GetDrainCondition() ? 1.0f : clampr(powf(item.GetCondition() * 0.9f + 0.11f, power), 0.0f, 1.0f);
+    const float factor = item.GetDrainCondition() ? 1.0f : condition_share(item.GetCondition(), power);
     return u32(float(item.Cost()) * factor);
 }
 
@@ -630,7 +659,7 @@ xr_vector<ui::ComparedRow> rows_of(const item_compare::SResult& result, const it
         row.counts = weighed &&
             !std::ranges::all_of(row.cells, [&](const ui::ComparedRow::Cell& cell) { return cell.words == row.cells.front().words; });
         for (ui::ComparedRow::Cell& cell : row.cells)
-            cell.best = row.counts && cell.share > best - 0.005f;
+            cell.best = row.counts && cell.share > best - g_compared_data->equal_within;
         found.emplace_back(row.counts ? param.weight[profile] : -1.f, std::move(row));
     }
     std::ranges::stable_sort(found, std::greater<>{}, &std::pair<float, ui::ComparedRow>::first);

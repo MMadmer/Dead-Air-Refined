@@ -15,6 +15,7 @@ xray_game_module(xrGameItem
     Bolt.cpp
     Bolt.h
     CameraEffector.h
+    carried_data.h
     CustomDetector.h
     CustomOutfit.cpp
     CustomOutfit.h
@@ -48,6 +49,7 @@ xray_game_module(xrGameItem
     flare.h
     Grenade.cpp
     Grenade.h
+    hands_data.h
     hands_offset.h
     HandsMount.h
     hud_item_object.cpp
@@ -96,11 +98,13 @@ xray_game_module(xrGameItem
     RocketLauncher.cpp
     RocketLauncher.h
     ShootingObject.cpp
+    thrown_data.h
     Torch.h
     upgrade_rules.cpp
     upgrade_rules.h
     Weapon.cpp
     Weapon.h
+    weapon_data.h
     weapon_kinds.h
     WeaponAmmo.cpp
     WeaponAmmo.h

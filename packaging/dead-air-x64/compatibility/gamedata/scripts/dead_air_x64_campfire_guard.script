@@ -55,12 +55,34 @@ local function find_valid_target(self)
 	return res
 end
 
+-- Whether a fire burns is known to the engine: the zone saves it and keeps it while the player is on another level. The
+-- binder lights its fire or puts it out by a row of the scripts' save, so the row is made of what the engine answers.
+local function ask_the_fire(binder, net_spawn)
+	binder.net_spawn = function(self, server_object)
+		local fire, state = self.campfire, alife_storage_manager.get_state()
+		if fire and state and fire:is_remembered() then
+			state.campfire_states = state.campfire_states or {}
+			state.campfire_states[self.object:id()] = fire:is_on()
+		end
+		return net_spawn(self, server_object)
+	end
+end
+
+local is_asked = false
+
 function on_game_start()
 	-- Чтение отсутствующего члена у luabind-класса БРОСАЕТ, поэтому через pcall - тем же приёмом,
 	-- что и подмена в dead_air_x64_report_fixes.
 	local function member(class, name)
 		local ok, value = pcall(function() return class[name] end)
 		return ok and value or nil
+	end
+
+	local binder = bind_campfire and bind_campfire.campfire_binder
+	local net_spawn = binder and member(binder, "net_spawn")
+	if net_spawn and not is_asked then
+		is_asked = true
+		ask_the_fire(binder, net_spawn)
 	end
 
 	local cls = axr_turn_on_campfire and axr_turn_on_campfire.eva_turn_on_campfire

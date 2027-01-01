@@ -1,0 +1,33 @@
+; The burer. What it does with things and waves stands in its own section and in the tables of those.
+
+[engine_burer]
+runaway_distance = 6          ; metres to the enemy, nearer than which it runs away, unless its section says it
+normal_distance = 12          ; metres to him, as far as which it runs then, unless its section says it
+runaway_again = 5000          ; milliseconds before it may run away again
+hurt_by = 0.01                ; of its whole health, a loss of which at once makes it think anew
+turns_from = 20               ; degrees either way, from where it turns to the enemy, and within which it aims well
+
+[engine_burer_melee]
+from_within = 5               ; metres to the enemy, where it begins
+until_beyond = 9              ; metres to him, where it ends
+
+; It runs to another place between its deeds.
+[engine_burer_running]
+step = 10                     ; metres
+comes_near_beyond = 30        ; metres to the enemy, from where it runs to him
+goes_away_within = 4, 20      ; metres to him, between which it runs from him; it runs anywhere otherwise
+way_end = 2                   ; metres to the end of its way, where it stops
+max_runaway_time = 5000       ; milliseconds it runs at most, unless its section says it
+
+[engine_burer_gravi]
+faces_within = 45             ; degrees either way, where the enemy has to be for a wave
+
+; It lifts things and throws them.
+[engine_burer_telekinesis]
+holds = 1500                  ; milliseconds it holds a thing before it throws it
+gives_up_after = 6000         ; milliseconds with nothing to throw
+indoor_height = 0.7           ; of the height it lifts a thing to, for one that lives indoors
+grenades_every = 1000         ; milliseconds between two looks for grenades
+grenades_raise = 3            ; metres a second it lifts a grenade with
+grenades_height = 2.5         ; metres it lifts one to
+grenades_more = 1             ; things it may hold for a grenade above the most it holds

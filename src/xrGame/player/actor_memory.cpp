@@ -9,11 +9,12 @@
 #include "StdAfx.h"
 #include "player/actor_memory.h"
 #include "player/Actor.h"
+#include "player/PlayerData.h"
 #include "xrEngine/CameraBase.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/env/WeatherFrame.h"
 
-CActorMemory::CActorMemory(CActor* actor) : inherited(actor, 100), m_actor(actor) { VERIFY(m_actor); }
+CActorMemory::CActorMemory(CActor* actor) : inherited(actor, g_player->notices_every), m_actor(actor) { VERIFY(m_actor); }
 Perception::Notice CActorMemory::eye_notices(IGameObject& object)
 {
     return object.cast_entity_alive() ? Perception::Notice::Look : Perception::Notice::Nothing;
@@ -26,6 +27,6 @@ void CActorMemory::camera(Fvector& position, Fvector& direction, Fvector& normal
     camera.Get(position, direction, normal);
     field_of_view = deg2rad(camera.pose.fov);
     aspect_ratio = camera.pose.aspect;
-    near_plane = .1f;
+    near_plane = g_player->notices_from;
     far_plane = env::frame().weather.far_plane;
 }

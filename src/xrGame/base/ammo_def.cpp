@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "StdAfx.h"
 #include "base/ammo_def.h"
+#include "base/combat/WeaponStats.h"
 #include "base/section_reader.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
@@ -13,7 +14,7 @@ AmmoDef::AmmoDef(const CInifile& ini, const shared_str& section)
         return;
 
     round.m_ammoSect = section;
-    round.bullet_material_idx = GMLib.GetMaterialIdx(bullet_material);
+    round.bullet_material_idx = GMLib.GetMaterialIdx(g_strike_materials->bullet.c_str());
 
     SCartridgeParam& param = round.param_s;
     param.kDist = ini.r_float(from, "k_dist");
@@ -46,7 +47,7 @@ AmmoDef::AmmoDef(const CInifile& ini, const shared_str& section)
     flag(CCartridge::cfExplosive, "explosive", false);
 
     read(misfire_chance, "misfire_chance");
-    clamp(misfire_chance, 0.f, 0.99f);
+    clamp(misfire_chance, 0.f, combat::g_misfire->chance_most);
     read(rocket, "fake_grenade_name");
 
     box_size = u16(ini.read_if_exists<s32>(from, "box_size", 0));

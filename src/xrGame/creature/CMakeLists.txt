@@ -83,6 +83,7 @@ xray_game_module(xrGameCreature
     da_ai_comms.h
     da_ai_comms_voice.cpp
     da_ai_cover.cpp
+    da_ai_defaults.h
     da_ai_hearing.cpp
     da_ai_ids.h
     da_ai_know_evaluators.cpp
@@ -186,6 +187,7 @@ xray_game_module(xrGameCreature
     movement_manager_level.cpp
     movement_manager_patrol.cpp
     movement_manager_physic.cpp
+    movement_tuning.h
     movers.h
     moving_object.cpp
     moving_object.h
@@ -300,6 +302,7 @@ xray_game_module(xrGameCreature
     smart_cover_animation_selector.cpp
     smart_cover_animation_selector.h
     smart_cover_animation_selector_inline.h
+    smart_cover_data.h
     smart_cover_default_behaviour_planner.cpp
     smart_cover_default_behaviour_planner.hpp
     smart_cover_default_behaviour_planner_inline.hpp
@@ -412,10 +415,13 @@ xray_game_module(xrGameCreature
     stalker_danger_unknown_actions.h
     stalker_danger_unknown_planner.cpp
     stalker_danger_unknown_planner.h
+    stalker_data.h
     stalker_death_actions.cpp
     stalker_death_actions.h
     stalker_death_planner.cpp
     stalker_death_planner.h
+    stalker_fire_bursts.cpp
+    stalker_fire_bursts.h
     stalker_get_distance_actions.cpp
     stalker_get_distance_actions.h
     stalker_get_distance_planner.cpp
@@ -447,6 +453,7 @@ xray_game_module(xrGameCreature
     stalker_movement_params_inline.h
     stalker_movement_restriction.h
     stalker_movement_restriction_inline.h
+    stalker_obstacles_data.h
     stalker_planner.cpp
     stalker_planner.h
     stalker_planner_inline.h
@@ -483,6 +490,7 @@ xray_game_module(xrGameCreature
     voxel_terrain_ai.cpp
     way_ahead.cpp
     way_ahead.h
+    weapon_handling.h
     wrapper_abstract.h
     wrapper_abstract_inline.h
     ai/ai_monsters_anims.h
@@ -669,6 +677,9 @@ xray_game_module(xrGameCreature
     ai/monsters/monster_sound_defs.h
     ai/monsters/monster_sound_memory.cpp
     ai/monsters/monster_sound_memory.h
+    ai/monsters/monster_voice.h
+    ai/monsters/monsters_chase.h
+    ai/monsters/monsters_feeling.h
     ai/monsters/motion_set.cpp
     ai/monsters/motion_set.h
     ai/monsters/pack.cpp
@@ -700,6 +711,7 @@ xray_game_module(xrGameCreature
     ai/monsters/parts/heavy_step.h
     ai/monsters/parts/mind_control.cpp
     ai/monsters/parts/mind_control.h
+    ai/monsters/parts/pack_life.h
     ai/monsters/parts/pack_scenes.cpp
     ai/monsters/parts/pack_scenes.h
     ai/monsters/parts/phantom.cpp
@@ -744,6 +756,7 @@ xray_game_module(xrGameCreature
     ai/monsters/rats/ai_rat_templates.cpp
     ai/monsters/rats/rat_bite.cpp
     ai/monsters/rats/rat_bite.h
+    ai/monsters/rats/rat_rules.h
     ai/monsters/rats/rat_state_activation.cpp
     ai/monsters/rats/rat_state_initialize.cpp
     ai/monsters/rats/rat_state_switch.cpp
@@ -759,6 +772,12 @@ xray_game_module(xrGameCreature
     ai/monsters/state_defs.h
     ai/monsters/state_tree.cpp
     ai/monsters/state_tree.h
+    ai/monsters/states/monster_ambush.h
+    ai/monsters/states/monster_attack.h
+    ai/monsters/states/monster_fear.h
+    ai/monsters/states/monster_meal.h
+    ai/monsters/states/monster_rest.h
+    ai/monsters/states/monster_search.h
     ai/monsters/states/monster_state_attack.cpp
     ai/monsters/states/monster_state_attack.h
     ai/monsters/states/monster_state_attack_camp.cpp
@@ -835,6 +854,7 @@ xray_game_module(xrGameCreature
     ai/monsters/states/monster_state_squad_rest_follow.h
     ai/monsters/states/monster_state_steal.cpp
     ai/monsters/states/monster_state_steal.h
+    ai/monsters/states/monster_ways.h
     ai/monsters/states/state_custom_action.cpp
     ai/monsters/states/state_custom_action.h
     ai/monsters/states/state_custom_action_look.cpp
@@ -889,6 +909,7 @@ xray_game_module(xrGameCreature
     ai/trader/trader_animation.h
     drives/climb_drive.cpp
     drives/climb_drive.h
+    drives/drives_data.h
     drives/fly_drive.cpp
     drives/fly_drive.h
     drives/ground_drive.cpp

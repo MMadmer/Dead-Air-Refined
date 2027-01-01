@@ -8,6 +8,25 @@
 #include "item/CameraEffector.h"
 #include "object/ShootingObject.h"
 #include "base/weapon_def.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\player_view.ltx
+struct PlayerRecoilData
+{
+    float heavy_fault, light_fault;
+    Fvector2 at_the_top;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(heavy_fault, "heavy_fault");
+        in(light_fault, "light_fault");
+        in(at_the_top, "at_the_top");
+    }
+};
+const Tuning::Table<PlayerRecoilData> g_player_recoil{"engine_player_recoil"};
+} // namespace
 
 //-----------------------------------------------------------------------------
 // Weapon shot effector
@@ -57,9 +76,9 @@ void CWeaponShotEffector::Shot(CWeapon* weapon)
     const u32 condition = weapon->GetConditionType();
     float conditionRecoil = 1.f;
     if (condition & highRecoilMask)
-        conditionRecoil += 0.6f;
+        conditionRecoil += g_player_recoil->heavy_fault;
     if (condition & mediumRecoilMask)
-        conditionRecoil += 0.4f;
+        conditionRecoil += g_player_recoil->light_fault;
 
     // The state of the weapon and the steadiness of the hands act on the throw of a shot, not on its growth in a burst.
     const SilencerDef& silencer = weapon->Silencing();
@@ -74,7 +93,7 @@ void CWeaponShotEffector::Shot2(float angle)
     clamp(m_angle_vert, -m_cam_recoil.MaxAngleVert, m_cam_recoil.MaxAngleVert);
     if (fis_zero(m_angle_vert - m_cam_recoil.MaxAngleVert))
     {
-        m_angle_vert *= m_Random.randF(0.96f, 1.04f);
+        m_angle_vert *= m_Random.randF(g_player_recoil->at_the_top.x, g_player_recoil->at_the_top.y);
     }
 
     float rdm = m_Random.randF(-1.0f, 1.0f);

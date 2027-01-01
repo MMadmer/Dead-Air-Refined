@@ -27,6 +27,7 @@
 #include "base/alife_space.h"
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_ALife.h"
+#include "xrCore/Tuning.h"
 
 extern void setup_location_types_line(GameGraph::TERRAIN_VECTOR& m_vertex_types, LPCSTR string);
 
@@ -71,11 +72,25 @@ void StandAt(CSE_ALifeOnlineOfflineGroup& squad, const GameGraph::_GRAPH_ID vert
     squad.on_location_change();
 }
 
+namespace
+{
+// configs\engine\squad_places.ltx
+struct SquadInFight
+{
+    float from_middle;
+    std::array<float, life::Fight::most / 2> beside;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(from_middle, "from_middle");
+        in(beside, "beside");
+    }
+};
+const Tuning::Table<SquadInFight> g_squad_in_fight{"engine_squad_in_fight"};
+} // namespace
+
 bool SideOfFight(const CSE_ALifeOnlineOfflineGroup& squad, Fvector& place, u32& node, float& yaw)
 {
-    constexpr float from_the_middle = 15.f; // metres
-    constexpr float beside[life::Fight::most / 2]{ 0.f, 0.5f, -0.5f }; // of several on one side, radians
-
     const LifeView::World& world = LifeView::Now();
     const life::Index row = world ? world.state->company_of(squad.ID) : life::none;
     const CLevelGraph& level = ai().level_graph();
@@ -89,9 +104,9 @@ bool SideOfFight(const CSE_ALifeOnlineOfflineGroup& squad, Fvector& place, u32& 
             if (at >= std::size(companies))
                 continue;
             // Both sides know the direction by the number of the fight.
-            const float heading = float(fight.key % 8) * PI_DIV_4 + float(side) * PI + beside[at];
+            const float heading = float(fight.key % 8) * PI_DIV_4 + float(side) * PI + g_squad_in_fight->beside[at];
             const Fvector middle = level.vertex_position(squad.m_tNodeID);
-            const Fvector goal = Fvector().mad(middle, Fvector().setHP(heading, 0.f), from_the_middle);
+            const Fvector goal = Fvector().mad(middle, Fvector().setHP(heading, 0.f), g_squad_in_fight->from_middle);
             node = squad.m_tNodeID;
             level.farthest_vertex_in_direction(squad.m_tNodeID, middle, goal, node, nullptr);
             place = level.vertex_position(node);

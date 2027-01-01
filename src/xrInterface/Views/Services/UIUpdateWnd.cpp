@@ -180,7 +180,7 @@ void CUIUpdateWnd::ShowStage(ui::UpdateStage stage)
     if (m_progress)
     {
         m_progress->Show(!offer);
-        ServiceParts::SetScaleColor(*m_progress, ServiceParts::Color(failed ? "bad" : "accent"));
+        ServiceParts::SetScaleState(*m_progress, failed);
     }
     if (m_progressText)
         m_progressText->Show(loading || ready);

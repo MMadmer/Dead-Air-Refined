@@ -13,6 +13,26 @@
 #include "creature/ai/monsters/monster_enemy_manager.h"
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\beast_blows.ltx
+struct RunBlow
+{
+    float faces_within; // degrees
+    float speed_within;
+    float turn_speed; // radians a second
+
+    void Read(const Tuning::Section& in)
+    {
+        in(faces_within, "faces_within");
+        in(speed_within, "speed_within");
+        in(turn_speed, "turn_speed");
+    }
+};
+const Tuning::Table<RunBlow> g_run_blow{"engine_beast_run_blow"};
+} // namespace
 
 void CControlRunAttack::load(LPCSTR section)
 {
@@ -43,7 +63,7 @@ void CControlRunAttack::activate()
     SControlDirectionData* ctrl_dir = (SControlDirectionData*)m_man->data(this, ControlCom::eControlDir);
     if (!ctrl_dir)
         return;
-    ctrl_dir->heading.target_speed = 3.f;
+    ctrl_dir->heading.target_speed = g_run_blow->turn_speed;
     ctrl_dir->heading.target_angle = m_man->direction().angle_to_target(m_object->EnemyMan.known_position());
 
     //////////////////////////////////////////////////////////////////////////
@@ -75,7 +95,7 @@ bool CControlRunAttack::check_start_conditions()
     if (!enemy)
         return false;
     // check if faced enemy
-    if (!m_man->direction().is_face_target(m_object->EnemyMan.known_position(), PI_DIV_6))
+    if (!m_man->direction().is_face_target(m_object->EnemyMan.known_position(), deg2rad(g_run_blow->faces_within)))
         return false;
 
     float dist = m_object->EnemyMan.known_position().distance_to(m_object->Position());
@@ -85,7 +105,7 @@ bool CControlRunAttack::check_start_conditions()
 
     // check if run state, speed
     SVelocityParam& velocity_run = m_object->move().get_velocity(MonsterMovement::eVelocityParameterRunNormal);
-    if (!fsimilar(m_man->movement().velocity_current(), velocity_run.velocity.linear, 2.f))
+    if (!fsimilar(m_man->movement().velocity_current(), velocity_run.velocity.linear, g_run_blow->speed_within))
         return false;
 
     if (m_time_next_attack > time())

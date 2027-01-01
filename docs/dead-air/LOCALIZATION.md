@@ -45,7 +45,8 @@ language that has it. A text the page has no letters for is passed over: a Polis
 marks.
 
 **The options offer** a language with a description, and a folder without one that holds at least half as many files as the fullest:
-a few strings of a mod are no translation of the game. `g_language` takes every folder. `text\map_desc` is none, nor is a folder with
+a few strings of a mod are no translation of the game. Their row shows and changes `g_language`, which owns the choice;
+`localization.ltx` is written after it for whoever reads that. `g_language` takes every folder. `text\map_desc` is none, nor is a folder with
 nothing but the engine's own `grizzly.xml`.
 
 ## What was there before works
@@ -73,7 +74,7 @@ of the table is a text in every language.
 and of any other language `Localization::language(folder)`; `Localization::languages()` lists them, `Localization::order()` is the order
 of asking. `TextPage()` of `xrCore/Text/CodePage.h` is the code page of the texts now: who cuts, counts or changes letters goes by its
 functions of characters, because a character of a language in UTF-8 is several bytes. The folders the game knows without a
-description are one table in `Languages.cpp`.
+description stand in `configs\engine\languages.ltx`; the two keyboards of its own languages are in `Languages.cpp`.
 
 | Part | Duty |
 |---|---|

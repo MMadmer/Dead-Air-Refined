@@ -14,11 +14,34 @@
 #include "xrEngine/IGame_Level.h"
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_Abstract.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\phantom_body.ltx
+struct PhantomBodyData
+{
+    float health;
+    shared_str birth, flight, contact, shot;
+    float bursts_by, bursts_by_impulse;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(health, "health");
+        in(birth, "birth");
+        in(flight, "flight");
+        in(contact, "contact");
+        in(shot, "shot");
+        in(bursts_by, "bursts_by");
+        in(bursts_by_impulse, "bursts_by_impulse");
+    }
+};
+const Tuning::Table<PhantomBodyData> g_phantom{"engine_phantom_body"};
+} // namespace
 
 CPhantom::CPhantom() : m_fly_particles(nullptr)
 {
-    fSpeed = 4.f;
-    fASpeed = 1.7f;
+    fSpeed = fASpeed = 0.f;
     vHP.set(0, 0);
     fContactHit = 0.f;
     m_CurState = stInvalid;
@@ -91,7 +114,7 @@ bool CPhantom::net_Spawn(CSE_Abstract* DC)
 
     // default init
     m_fly_particles = nullptr;
-    SetfHealth(0.001f);
+    SetfHealth(g_phantom->health);
 
     // orientate to enemy
     XFORM().k.sub(m_enemy->Position(), Position()).normalize();
@@ -101,10 +124,10 @@ bool CPhantom::net_Spawn(CSE_Abstract* DC)
 
     // set animation
     IKinematicsAnimated* K = smart_cast<IKinematicsAnimated*>(Visual());
-    m_state_data[stBirth].motion = K->ID_Cycle("birth_0");
-    m_state_data[stFly].motion = K->ID_Cycle("fly_0");
-    m_state_data[stContact].motion = K->ID_Cycle("contact_0");
-    m_state_data[stShoot].motion = K->ID_Cycle("shoot_0");
+    m_state_data[stBirth].motion = K->ID_Cycle(g_phantom->birth);
+    m_state_data[stFly].motion = K->ID_Cycle(g_phantom->flight);
+    m_state_data[stContact].motion = K->ID_Cycle(g_phantom->contact);
+    m_state_data[stShoot].motion = K->ID_Cycle(g_phantom->shot);
 
     VERIFY(K->LL_GetMotionDef(m_state_data[stBirth].motion)->flags & esmStopAtEnd);
     VERIFY(K->LL_GetMotionDef(m_state_data[stContact].motion)->flags & esmStopAtEnd);
@@ -244,9 +267,8 @@ void CPhantom::OnFlyState()
         if (vP.distance_to_sqr(vE) < _sqr(Radius() + m_enemy->Radius()))
         {
             SwitchToState(stContact);
-            float power = 1000.0f;
-            float impulse = 100.0f;
-            SHit HDS(power, Fvector().set(0, 0, 1), this, BI_NONE, Fvector().set(0, 0, 0), impulse,
+            SHit HDS(g_phantom->bursts_by, Fvector().set(0, 0, 1), this, BI_NONE, Fvector().set(0, 0, 0),
+                g_phantom->bursts_by_impulse,
                 ALife::eHitTypeFireWound, 0.0f, false);
             Hit(&HDS);
         }

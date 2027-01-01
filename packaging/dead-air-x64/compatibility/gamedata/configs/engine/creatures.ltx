@@ -1,0 +1,25 @@
+; What is the same for everybody who lives in the Zone, people and beasts.
+
+[engine_creatures]
+shortest_ms = 100         ; ms between two thoughts of one near the player, at least 1
+longest_ms = 250          ; ms between two thoughts of a far one, at least 1
+fight_scale = 0.5         ; of his distance: one who has an enemy thinks as often as one so much nearer
+sleeps_through = 3        ; seconds: after a longer pause one thought is left out
+frame_at_most_ms = 100    ; ms a frame counts as for him at most
+fog_density_factor = 0.05 ; how much a fog takes of his sight, by its density, where his section does not say it
+view_near = 0.1           ; metres from his eyes to where he begins to see
+grass_breadth = 0.6       ; metres of grass he lays as he goes
+grass_press = 1           ; how flat, 0..1
+middle = 0.5              ; of his size above his feet, the point that tells in which part of the level he is
+
+; One who sits behind a gun.
+[engine_creatures_seated]
+remembered_middle = 1 ; metres over the feet he aims at where he only remembers them
+
+; The turn of a body as it is drawn.
+[engine_creature_pose]
+delay_ms = 50 ; ms it is shown behind, no more than 100: that is how far apart two turns of it are
+
+; The motions of a beast that has one for each way it goes.
+[engine_creature_gaits]
+ways = _fwd, _back, _ls, _rs ; after the name of the gait: ahead, back, to the left, to the right

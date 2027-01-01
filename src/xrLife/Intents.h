@@ -11,6 +11,9 @@
 
 namespace life::intent
 {
+// What the game owns and both change goes by the difference, so that nothing the game did meanwhile is undone. `outright`
+// it is the figure itself: a save of the first version said it so.
+
 // Of a squad.
 struct Go { Index goal = none; u8 outing = none8; };                 // it sets out: its fields and its first stretch
 struct Stand { Index vertex = none; };                              // it has come to a point of its way
@@ -28,8 +31,8 @@ struct Hurt { u8 health = 100; };                                    // written 
 struct Move { u16 squad = 0xffff; };
 struct Turn { u8 community = none8; };                               // a new body of another community, the same person
 struct Join { u8 community = none8; u16 squad = 0xffff; };
-struct Rise { u16 rank = 0; bool kit = false; }; // to a rank, or with `kit` to what is worn by the rank he has
-struct Purse { u32 money = 0; };
+struct Rise { s32 rank = 0; bool kit = false, outright = false; }; // or with `kit` to what is worn by the rank he has
+struct Purse { s32 money = 0; bool outright = false; };
 
 // Of a beast's pack: how many are left of it.
 struct Thin { u8 count = 0; Cause cause = Cause::Unknown; };
@@ -48,7 +51,7 @@ struct Own { Index place = none; u8 community = none8; };
 struct Supply { Index place = none; u8 good = 0; s32 index = whole; };
 struct Stocked { Index place = none; u16 artefacts = 0; };
 struct AskLines { Index place = none; };
-struct Relate { u8 a = none8, b = none8; s16 value = 0; };
+struct Relate { u8 a = none8, b = none8; s16 value = 0; bool outright = false; };
 
 // Near the player: something to perform (LIFE.md, 9).
 enum class Act : u8

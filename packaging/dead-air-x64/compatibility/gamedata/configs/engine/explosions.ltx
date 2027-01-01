@@ -1,0 +1,25 @@
+; What goes off: what a charge does to the air, the water, the things and the view around it. How strong one is its section
+; says.
+
+[engine_explosion]
+raised = 0.1       ; metres over the point of the hit, where the blast is counted from
+size_in_things = 3 ; times the largest side of a grenade or a rocket: the side of the box its blast comes from
+wind = 1.15        ; the strength of the ring of wind that runs out to the radius of the blast
+shakes_within = 30 ; metres from the player: at the blast the view shakes its most, at this distance not at all
+
+; A charge over water, under it or over a puddle. What it throws up is in the settings of the water.
+[engine_explosion_water]
+looks_from = 0.5   ; metres over the blast, from where the ground under it is looked for
+looks_within = 3.5 ; metres down from there and up from the blast, where its surface may be
+least_ring = 2     ; metres, the radius of the ring of the smallest charge
+
+; The wave: what it reaches and how it scorches what it stands over. The marks themselves are [explosion_marks].
+[engine_blast_wave]
+spent_under = 0.01            ; of the blast: when what lies in its way lets no more of it through, it is spent
+fewest_parts = 5              ; shapes of a skeleton: one of fewer is looked at as a box
+marks_a_frame = 8             ; scorched places painted in one frame
+
+; Its force on one thing it reaches.
+[engine_blast_body]
+fades = 2                     ; the blast is 1 / (1 + fades) of itself at its radius, and less with the square of the distance
+small_thing = 0.25            ; metres from its middle to its farthest side: a smaller thing is looked at in fewer points

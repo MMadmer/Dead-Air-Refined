@@ -13,7 +13,8 @@ console's key on the hidden desktop and captures the window).
 
 Sources: `src/xrInterface/Views/Debug/UIDebugMenuWnd.{h,cpp}` (the window), `src/xrInterface/Model/Debug.h` (what it asks
 for), `src/xrGame/interface/sources/DebugSource.cpp` (who answers: the script below, the pictures and the maps),
-`gamedata/scripts/dead_air_x64_debug_menu.script` (what the tabs list and do), `configs/ui/ui_debug_menu.xml` and `_16`
+`gamedata/scripts/dead_air_x64_debug_menu.script` (what the tabs list and do), `configs/engine/debug_menu.ltx` (the tabs, the kinds,
+the amounts and the distances it goes by), `configs/ui/ui_debug_menu.xml` and `_16`
 (written by `tools/ui/debug_menu_layout.py`), `configs/text/<lang>/dead_air_x64_debug_menu.xml`. The window belongs to the
 game UI (`CGameUI::DebugMenu`, `ToggleDebugMenu`), made on its first opening and dropped with the level or a UI rebuild.
 

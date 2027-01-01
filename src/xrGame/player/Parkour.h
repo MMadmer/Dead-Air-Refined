@@ -8,6 +8,41 @@
 #include "player/LookLimit.h"
 #include "player/ObstacleMotion.h"
 #include "player/ObstacleSearch.h"
+#include "xrCore/Tuning.h"
+
+// configs\engine\parkour.ltx
+struct ParkourData
+{
+    float near_enough, steps_up;
+    Fvector2 pace;
+    float shallowest_top;
+    std::array<float, 3> eyes; // by Stance
+    float breath_left;
+    float looks_every, looks_for_edge_every, looks_at_way_every;
+    float falls_too_fast, bears_still;
+    float begins_in, leaves_in;
+    float momentum, falls_on_at;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(near_enough, "near_enough");
+        in(steps_up, "steps_up");
+        in(pace, "pace", 0.05f, 20.f);
+        in(shallowest_top, "shallowest_top");
+        in(eyes, "eyes");
+        in(breath_left, "breath_left");
+        in(looks_every, "looks_every");
+        in(looks_for_edge_every, "looks_for_edge_every");
+        in(looks_at_way_every, "looks_at_way_every");
+        in(falls_too_fast, "falls_too_fast");
+        in(bears_still, "bears_still");
+        in(begins_in, "begins_in");
+        in(leaves_in, "leaves_in");
+        in(momentum, "momentum");
+        in(falls_on_at, "falls_on_at");
+    }
+};
+inline const Tuning::Table<ParkourData> g_parkour{"engine_parkour"};
 
 struct ParkourMove
 {
@@ -59,7 +94,7 @@ public:
         BodyMotion motion;
         LookLimit look;
         float stamina{}, stamina_by_weight{};
-        float from{flt_max}, push{1.f}, friction{1.f}, ends{1.f}, longest{1.f};
+        float from{flt_max}, push{1.f}, friction{}, ends{}, longest{};
 
         explicit operator bool() const { return !!motion; }
     };
@@ -100,14 +135,11 @@ public:
     const xr_vector<ParkourMove>& Moves() const { return m_moves; }
     const Slide& Sliding() const { return m_slide; }
 
-    // Without the key an obstacle is looked for so often, seconds.
-    static constexpr float looks_every = 0.08f;
-
     shared_str hands; // the section of their clips
     float lowest{flt_max}, highest{};
     float behind{}; // the farthest behind an obstacle any of the motions ends
-    float holds_on_from{0.45f};
-    float down_most{2.5f};
+    float holds_on_from{};
+    float down_most{};
 
 private:
     bool Load(const CInifile& settings, pcstr section, ParkourMove& move) const;
@@ -115,7 +147,7 @@ private:
 
     xr_vector<ParkourMove> m_moves;
     Slide m_slide;
-    float m_run_from{3.5f}, m_walk_from{0.5f};
+    float m_run_from{}, m_walk_from{};
     float m_waits{};
     float m_step_from{}, m_step_to{}, m_step_stamina{1.f};
     float m_heavy_slower{}, m_tired_slower{};

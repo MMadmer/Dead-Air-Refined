@@ -95,9 +95,19 @@ Block fence(float height, float thick = 0.2f, float at = 0.7f)
     return Block::Box({-3.f, -1.f, at}, {3.f, height, at + thick});
 }
 
-std::optional<Obstacle> find(const Yard& yard, pcstr* miss = nullptr)
+ObstacleSearch searches()
 {
     ObstacleSearch search;
+    search.reach = 1.f;
+    search.lowest = 0.3f;
+    search.highest = 2.55f;
+    search.drop = 2.5f;
+    return search;
+}
+
+std::optional<Obstacle> find(const Yard& yard, pcstr* miss = nullptr)
+{
+    ObstacleSearch search = searches();
     const auto found = search.Find(BodyFrame(), yard);
     if (miss)
         *miss = search.miss;
@@ -215,7 +225,7 @@ TEST(parkour, what_is_no_obstacle)
 
 TEST(parkour, he_goes_over_a_fence_aslant_no_more_than_so)
 {
-    ObstacleSearch search;
+    ObstacleSearch search = searches();
     for (const float angle : {-45.f, -20.f, 20.f, 45.f})
     {
         const Yard yard{ground, fence(1.f, 0.2f, 0.5f).Turn(deg2rad(angle))};

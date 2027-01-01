@@ -9,7 +9,9 @@
 #include "stdafx.h"
 
 #include "Layers/Vulkan/Deferred/da_particle_light.h"
+#include "Layers/Vulkan/Render/da_scene_light.h"
 #include "Layers/Vulkan/Render/ResourceManager.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 
@@ -19,6 +21,14 @@ namespace
 {
 // The last frame a lit particle was drawn on: only the lit particles' shaders take this binder.
 u32 g_seen = 0;
+
+struct LitParticles
+{
+    u32 kept{};
+
+    void Read(const Tuning::Section& in) { in(kept, "kept"); }
+};
+const Tuning::Table<LitParticles> g_lit_particles{"engine_lit_particles"};
 
 class cl_da_particle_light : public R_draw_setup
 {
@@ -55,9 +65,7 @@ class cl_da_particle_env : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const env::WeatherFrame& weather = env::frame().weather;
-        const float k = 2.f * ps_r2_sun_lumscale_hemi;
-        cmd_list.set_c(C, weather.env_color.x * k, weather.env_color.y * k, weather.env_color.z * k, weather.env_color.w);
+        cmd_list.set_c(C, da_scene_env());
     }
 } binder_da_particle_env;
 
@@ -65,11 +73,8 @@ class cl_da_particle_amb : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const env::WeatherFrame& weather = env::frame().weather;
-        const float k = 2.f * ps_r2_sun_lumscale_amb;
-        cmd_list.set_c(C, std::max(weather.ambient.x * 2.f, 0.001f) * ps_r2_sun_lumscale_amb,
-            std::max(weather.ambient.y * 2.f, 0.001f) * ps_r2_sun_lumscale_amb,
-            std::max(weather.ambient.z * 2.f, 0.001f) * ps_r2_sun_lumscale_amb, k);
+        const Fvector4 ambient = da_scene_ambient();
+        cmd_list.set_c(C, ambient.x, ambient.y, ambient.z, 2.f * ps_r2_sun_lumscale_amb);
     }
 } binder_da_particle_amb;
 
@@ -92,8 +97,8 @@ class cl_da_froxel_ray : public R_draw_setup
 
 bool da_particle_light_wanted()
 {
-    // Two seconds past the last lit particle: a puff that comes back into view finds the volume still there.
-    return ps_r__particle_light && g_seen && Device.dwFrame <= g_seen + 120;
+    // For a while past the last lit particle: a puff that comes back into view finds the volume still there.
+    return ps_r__particle_light && g_seen && Device.dwFrame <= g_seen + g_lit_particles->kept;
 }
 
 void da_particle_light_register(CResourceManager& resources)

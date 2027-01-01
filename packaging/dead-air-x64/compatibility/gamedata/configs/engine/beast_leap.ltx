@@ -1,0 +1,24 @@
+; How a mutant leaps at somebody, corrects itself in the air and turns about with a leap.
+
+[engine_beast_leap]
+body = 0.8, 1.4, 0.8          ; metres across, in height and in length: what has to pass along the whole way
+carried_at = 1.2              ; metres above what bears it
+short_of = 1                  ; metres before the place it aims at the way may be closed: somebody stands there
+unchecked_within = 1          ; metres: a shorter leap is not looked over
+hurried_cut = 2, 3            ; of its rest after a leap (jump_delay) so many parts out of so many fall away when it is pressed
+hurried_from = 1              ; metres it leaps from when it is pressed, if its section does not let it from nearer
+landed_within = 0.1           ; metres to the end of its path
+hangs_below = 0.7             ; how far its back points up, 1 being straight up: below it the mutant hangs on a wall or a ceiling
+under_within = 0.5            ; of the height down to it: no farther aside a place is right under who hangs
+
+; One that corrects itself (jump_auto_aim_factor) in the air.
+[engine_beast_leap_aim]
+air_control = 100             ; times its factor is its hold on the air
+within = 90                   ; degrees to either side of its flight: an enemy farther aside is missed
+correction = 8                ; times as far aside as he is off its flight, by the end of it
+
+; A leap that turns it about at a run (CControlRotationJump).
+[engine_beast_turn_leap]
+rest = 3000, 5000             ; ms between two: the least and, never reached, the most
+behind = 150                  ; degrees off its face: an enemy farther round is behind it
+speed_within = 2              ; metres a second off the speed of its run

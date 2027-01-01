@@ -43,7 +43,10 @@ std::string whole_file(const std::filesystem::path& path)
 
 struct Settings
 {
-    explicit Settings(std::string rows) : text(std::move(rows)), reader(text.data(), text.size()), ini(&reader) {}
+    explicit Settings(const std::string& rows)
+        : text(rows + '\n' + whole_file(shipped_data / "engine/life_measures.ltx")), reader(text.data(), text.size()), ini(&reader)
+    {
+    }
     std::string text;
     IReader reader;
     CInifile ini;
@@ -87,11 +90,13 @@ xr_vector<xr_string> names_of(const CInifile& ini, const std::string_view table)
     return names;
 }
 
+// The steps of rank begin where the ranks of the game do, and the life has an enemy where the game has one.
 std::string shipped_rows()
 {
     std::string rows = whole_file(shipped_data / "dead_air_x64_life.ltx");
     CHECK(!rows.empty(), "the shipped rows are not there");
-    return rows;
+    return rows + "\r\n[game_relations]\r\nrating = novice, 10, experienced, 20, seasoned, 25, veteran, 30, master\r\n"
+                  "attitude_neutal_threshold = -700\r\n";
 }
 
 // Every hour of a day has something to do.
@@ -293,6 +298,8 @@ TEST(life_rules, the_shipped_rows_leave_no_gap)
     CHECK(r.steps.size() == life::Limits::steps && r.steps[0].from == 0);
     for (size_t i = 1; i < r.steps.size(); ++i)
         CHECK(r.steps[i].from > r.steps[i - 1].from + 1, "step %zu", i);
+    CHECK(r.steps[1].from == 10 && r.steps[2].from == 25 && r.steps[3].from == 30, "the ranks of the game");
+    CHECK(r.limit.hostile_below == -700, "the border of the game");
     // Any number of rows may be a Go; of every other kind the core asks for one.
     for (u32 kind = u32(OutingKind::Trade); kind <= u32(OutingKind::Study); ++kind)
         CHECK(r.outing(OutingKind(kind)) != none8, "outing %u", kind);

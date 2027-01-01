@@ -14,6 +14,7 @@
 #include "base/combat/Damage.h"
 #include "base/alife_space.h"
 #include "base/inventory_space.h"
+#include "item/carried_data.h"
 
 void CEntityCondition::HitOutfitEffect(combat::Load& load, bool wears)
 {
@@ -49,7 +50,7 @@ float CEntityCondition::HitPowerEffect(float power_loss)
     const CHelmet* helmet = smart_cast<CHelmet*>(pInvOwner->inventory().ItemFromSlot(HELMET_SLOT));
     const CBackpack* backpack = pInvOwner->GetBackpack();
 
-    float equipmentFactor = outfit ? outfit->GetPowerLoss() : 0.5f;
+    float equipmentFactor = outfit ? outfit->GetPowerLoss() : g_carried_items->bare_power_loss;
     if (helmet)
         equipmentFactor *= helmet->m_fPowerLoss;
     if (backpack)

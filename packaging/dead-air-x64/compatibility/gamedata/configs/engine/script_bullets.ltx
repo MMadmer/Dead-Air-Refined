@@ -1,0 +1,19 @@
+; Bullets the scripts of a module fire (docs/dead-air/MODDING.md, the module `bullets`).
+
+; What stands for a number neither the script nor the gun it names gives.
+[engine_script_bullets]
+speed = 800    ; metres a second
+power = 0.5    ; of a hit
+impulse = 50   ; what it pushes with
+distance = 300 ; metres it flies
+; The least and the most a script gets, whatever it asks for.
+speed_within = 10, 2000       ; metres a second
+power_within = 0, 100         ; of a hit
+impulse_within = 0, 10000     ; what it pushes with
+distance_within = 1, 1000     ; metres
+air_resistance_within = 0, 10 ; times that of a bullet
+spread_most = 45              ; degrees; with that of the round too
+bullets_most = 32             ; of one shot
+of_one = 100                  ; bullets a second of one module
+of_all = 300                  ; bullets a second of all modules together
+told_a_frame = 64             ; strikes a frame that are told to the scripts at the most

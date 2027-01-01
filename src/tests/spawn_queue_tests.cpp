@@ -122,13 +122,13 @@ TEST(spawn_queue, a_unit_waits_for_its_assets_but_not_for_ever)
     world.add('w', { 0.f, u16('h'), nobody, false });
     world.add('n', { 40.f });
     CHECK(world.order(0) == "n");
-    CHECK(world.order(SpawnQueue::Patience - 1).empty());
+    CHECK(world.order(g_spawn_pace->patience - 1).empty());
     CHECK(world.queue.Awaits('h') && world.queue.Awaits('w') && !world.queue.Awaits('n'));
     world.entities['w'].ready = true;
     CHECK(world.order(1) == "hw");
 
     world.add('u', { 10.f, nobody, nobody, false }, 1000);
-    CHECK(world.order(1000 + SpawnQueue::Patience) == "u");
+    CHECK(world.order(1000 + g_spawn_pace->patience) == "u");
 }
 
 TEST(spawn_queue, one_can_be_made_before_its_turn_and_one_that_is_gone_is_not_made)
@@ -147,6 +147,6 @@ TEST(spawn_queue, one_can_be_made_before_its_turn_and_one_that_is_gone_is_not_ma
     // Announced again: it waits once, from then on.
     world.add('n', { 10.f, nobody, nobody, false }, 500);
     CHECK(world.order(600).empty());
-    CHECK(world.order(500 + SpawnQueue::Patience) == "n");
+    CHECK(world.order(500 + g_spawn_pace->patience) == "n");
     CHECK(world.queue.Empty());
 }

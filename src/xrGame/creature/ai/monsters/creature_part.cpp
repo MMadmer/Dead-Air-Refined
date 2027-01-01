@@ -32,6 +32,7 @@
 #include "creature/ai/monsters/parts/wings.h"
 #include "creature/sound_player.h"
 #include "creature/ai/monsters/monster_sound_defs.h"
+#include "creature/ai/monsters/monster_voice.h"
 #include "creature/CustomMonster.h"
 #include "object/GameObject.h"
 
@@ -40,7 +41,7 @@ void CreaturePart::add_sound(pcstr line, u32 priority, u32 channels, u32 id) con
     const pcstr section = body.cNameSect().c_str();
     if (pSettings->line_exist(section, line))
     {
-        body.sound().add(pSettings->r_string(section, line), DEFAULT_SAMPLE_COUNT, SOUND_TYPE_MONSTER_ATTACKING,
+        body.sound().add(pSettings->r_string(section, line), g_monster_voice->variants, SOUND_TYPE_MONSTER_ATTACKING,
             priority, channels, id, body.get_head_bone_name());
     }
 }

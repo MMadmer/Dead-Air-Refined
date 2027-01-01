@@ -12,19 +12,26 @@
 #include <utility>
 #include "Common/math/Volume.h"
 #include "xrEngine/ObjectRef.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-// Who gets further than this between two frames was put there, and has not been at what lies between.
-constexpr float longest_step = 4.f;
-// A thing that creeps is said to have moved once it is so far from the place it was last said to be at.
-constexpr float creep = 0.3f;
-// How far a volume goes before it is looked around it again.
-constexpr float roam = 2.f;
+struct Triggers
+{
+    float longest_step, creep, roam;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(longest_step, "longest_step");
+        in(creep, "creep", 0.f);
+        in(roam, "roam", 0.f);
+    }
+};
+const Tuning::Table<Triggers> g_triggers{"engine_triggers"};
 
 Fbox box_round(const Fsphere& ball)
 {
-    const float reach = ball.R + creep;
+    const float reach = ball.R + g_triggers->creep;
     Fbox box;
     box.setb(ball.P, {reach, reach, reach});
     return box;
@@ -58,7 +65,7 @@ bool TriggerVolume::touches(const Fsphere& ball, const float spare) const
 
 bool TriggerVolume::is_near(const Fsphere& ball) const
 {
-    return m_roams ? m_looked.P.distance_to(ball.P) <= m_looked.R + ball.R : touches(ball, creep);
+    return m_roams ? m_looked.P.distance_to(ball.P) <= m_looked.R + ball.R : touches(ball, g_triggers->creep);
 }
 
 bool TriggerVolume::crossed(const Fvector& from, const Fvector& to) const
@@ -122,7 +129,7 @@ void TriggerWorld::look(TriggerVolume& volume, const u16 id, const Volume& shape
     Fsphere ball = ball_round(shape, place);
     const bool known = volume.m_world && volume.m_shape == &shape;
     if (known && (!std::memcmp(&volume.m_place, &place, sizeof(place)) ||
-            (volume.m_roams && volume.m_looked.P.distance_to(ball.P) <= roam)))
+            (volume.m_roams && volume.m_looked.P.distance_to(ball.P) <= g_triggers->roam)))
     {
         volume.m_place = place;
         if (!volume.m_near.empty())
@@ -141,7 +148,7 @@ void TriggerWorld::look(TriggerVolume& volume, const u16 id, const Volume& shape
     volume.m_shape = &shape;
     volume.m_place = place;
     volume.m_roams = known;
-    ball.R += known ? creep + roam : creep;
+    ball.R += known ? g_triggers->creep + g_triggers->roam : g_triggers->creep;
     volume.m_looked = ball;
 
     Fbox box;
@@ -221,7 +228,7 @@ void TriggerWorld::follow(const Way& way)
 
     Fsphere ball;
     const bool here = m_things.ball_of(thing, ball);
-    const bool walked = here && way.from.P.distance_to(ball.P) <= longest_step;
+    const bool walked = here && way.from.P.distance_to(ball.P) <= g_triggers->longest_step;
     const auto meet = [&](TriggerVolume& volume) {
         const bool near_by = here && volume.is_near(ball);
         const bool passed = walked && !volume.touches(ball) && !volume.touches(way.from) &&

@@ -17,7 +17,7 @@
 #include "object/GameObject.h"
 #include "alife/xrServer_Object_Base.h"
 
-CEatableItem::CEatableItem() : m_fWeightFull(0), m_fWeightEmpty(0)
+CEatableItem::CEatableItem() : m_fWeightEmpty(0)
 {
     m_physic_item = nullptr;
     m_iMaxUses = 1;
@@ -39,7 +39,6 @@ void CEatableItem::Load(LPCSTR section)
     m_iRemainingUses = m_iMaxUses = READ_IF_EXISTS(pSettings, r_u8, section, "max_uses", 1);
     m_bRemoveAfterUse = READ_IF_EXISTS(pSettings, r_bool, section, "remove_after_use", true);
 
-    m_fWeightFull = m_weight;
     m_fWeightEmpty = READ_IF_EXISTS(pSettings, r_float, section, "empty_weight", 0.0f);
 
     SyncUseCondition();
@@ -66,10 +65,17 @@ bool CEatableItem::net_Spawn(CSE_Abstract* DC)
     if (!inherited::net_Spawn(DC))
         return FALSE;
 
+    SaveComponents::attach(SaveComponents::Uses, object().ID(), object().cNameSect().c_str(), m_kept_uses);
     SyncUseCondition();
 
     return TRUE;
 };
+
+void CEatableItem::net_Destroy()
+{
+    SaveComponents::detach(m_kept_uses);
+    inherited::net_Destroy();
+}
 
 bool CEatableItem::Useful() const
 {
@@ -129,14 +135,18 @@ bool CEatableItem::UseBy(CEntityAlive* entity_alive)
 
     // If uses 255, then skip the decrement for infinite usages
     if (m_iRemainingUses != u8(-1) && m_iRemainingUses > 0)
-    {
-        --m_iRemainingUses;
-        AmountChanged();
-    }
-
-    SyncUseCondition();
+        ChangeUses(u8(m_iRemainingUses - 1));
+    else
+        SyncUseCondition();
 
     return true;
+}
+
+void CEatableItem::ChangeUses(const u8 left)
+{
+    m_iRemainingUses = left;
+    SyncUseCondition();
+    AmountChanged();
 }
 
 // The division used to be done in integers, so a partly used item read as worn out: its bar
@@ -149,15 +159,11 @@ void CEatableItem::SyncUseCondition()
 
 float CEatableItem::OwnWeight() const
 {
-    float res = inherited::OwnWeight();
+    const float full = inherited::OwnWeight();
+    if (!IsUsingCondition())
+        return full;
 
-    if (IsUsingCondition())
-    {
-        const float net_weight = m_fWeightFull - m_fWeightEmpty;
-        const float use_weight = m_iMaxUses > 0 ? net_weight / m_iMaxUses : 0.f;
-
-        res = m_fWeightEmpty + m_iRemainingUses * use_weight;
-    }
-
-    return res;
+    const float net_weight = full - m_fWeightEmpty;
+    const float use_weight = m_iMaxUses > 0 ? net_weight / m_iMaxUses : 0.f;
+    return m_fWeightEmpty + m_iRemainingUses * use_weight;
 }

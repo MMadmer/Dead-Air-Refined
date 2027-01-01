@@ -77,7 +77,7 @@ void set_showers(CBackend& cmd, const env::EnvironmentFrame& frame)
     const float besides = std::max(frame.precipitation.extinction * 0.001f - whole * rain.here, 0.f);
     cmd.set_c("da_rain_map_at", corner.x + rain.drift.x, corner.y + rain.drift.y, 1.f / env::RainMap::extent, whole);
     cmd.set_c("da_rain_law", rain.dry, rain.top, rain.clouds, rain.asked);
-    cmd.set_c("da_rain_eye", rain.here, besides, rain.front.way.x / env::FrontFrame::reach, rain.front.way.y / env::FrontFrame::reach);
+    cmd.set_c("da_rain_eye", rain.here, besides, rain.front.way.x / env::FrontFrame::Reach(), rain.front.way.y / env::FrontFrame::Reach());
 
     constexpr u32 rows = (env::FrontFrame::rain_places + 3) / 4;
     std::array<float, rows * 4> storm{};

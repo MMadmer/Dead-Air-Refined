@@ -20,6 +20,29 @@
 #include "xrEngine/IGame_Level.h"
 #include "base/inventory_space.h"
 #include "alife/xrServer_Object_Base.h"
+#include "xrCore/Tuning.h"
+
+#include <algorithm>
+#include <array>
+
+namespace
+{
+// configs\engine\detectors.ltx
+struct HeldDetectors
+{
+    std::array<u32, 5> beside;
+    u32 motions;
+    float worn_out;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(beside, "beside", KNIFE_SLOT, LAST_SLOT);
+        in(motions, "motions");
+        in(worn_out, "worn_out");
+    }
+};
+const Tuning::Table<HeldDetectors> g_held_detectors{"engine_held_detectors"};
+} // namespace
 
 // The part of the compatibility rule that does not depend on the moment: a one-handed item
 // from a slot the detector may share. Reused once the show cycle is over (see OnAnimationEnd).
@@ -30,8 +53,7 @@ static bool fits_beside_detector(CHudItem* itm)
 
     CInventoryItem& iitm = itm->item();
     const u32 slot = iitm.BaseSlot();
-    return (slot == INV_SLOT_2 || slot == INV_SLOT_3 || slot == KNIFE_SLOT || slot == BOLT_SLOT ||
-        slot == SIDEARM_SLOT || slot == ANIMATION_SLOT) && iitm.IsSingleHanded();
+    return (slot == ANIMATION_SLOT || std::ranges::contains(g_held_detectors->beside, slot)) && iitm.IsSingleHanded();
 }
 
 bool CCustomDetector::CheckCompatibilityInt(CHudItem* itm, u16* slot_to_activate)
@@ -43,12 +65,11 @@ bool CCustomDetector::CheckCompatibilityInt(CHudItem* itm, u16* slot_to_activate
     if (!bres && slot_to_activate)
     {
         *slot_to_activate = NO_ACTIVE_SLOT;
-        constexpr u16 compatibleSlots[] = { BOLT_SLOT, KNIFE_SLOT, SIDEARM_SLOT, INV_SLOT_3, INV_SLOT_2 };
-        for (const u16 compatibleSlot : compatibleSlots)
+        for (const u32 slot : g_held_detectors->beside)
         {
-            const PIItem candidate = m_pInventory->ItemFromSlot(compatibleSlot);
+            const PIItem candidate = m_pInventory->ItemFromSlot(u16(slot));
             if (candidate && candidate->IsSingleHanded())
-                *slot_to_activate = compatibleSlot;
+                *slot_to_activate = u16(slot);
         }
 
         if (*slot_to_activate != NO_ACTIVE_SLOT)
@@ -271,7 +292,7 @@ void CCustomDetector::net_Destroy()
 
 void CCustomDetector::Load(LPCSTR section)
 {
-    m_animation_slot = 7;
+    m_animation_slot = g_held_detectors->motions;
     inherited::Load(section);
 
     m_detector_def = &def_of<DetectorDef>(section);
@@ -293,7 +314,7 @@ void CCustomDetector::shedule_Update(u32 dt)
     const Fvector& place = H_Parent()->Position();
     Position().set(place);
 
-    const bool worn_out = IsUsingCondition() && GetCondition() <= 0.01f;
+    const bool worn_out = IsUsingCondition() && GetCondition() <= g_held_detectors->worn_out;
     m_artefacts.look_around(place, worn_out ? 0.f : m_detector_def->reach);
 }
 
@@ -517,5 +538,5 @@ bool CCustomDetector::TorchShinesInstead()
 {
     CActor* const actor = m_detector_def->lamp.by_torch ? smart_cast<CActor*>(H_Parent()) : nullptr;
     CTorch* const torch = actor ? smart_cast<CTorch*>(actor->inventory().ItemFromSlot(TORCH_SLOT)) : nullptr;
-    return torch && torch->torch_active();
+    return torch && torch->LampOn();
 }

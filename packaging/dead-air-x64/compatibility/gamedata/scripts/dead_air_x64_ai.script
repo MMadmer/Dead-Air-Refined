@@ -10,15 +10,15 @@
 --     estimate;
 --   * grenades issued at spawn from the NPC's profile, hands raised while the engine reports a surrender.
 -- Every wrapper checks that the base script is there, keeps the original, and runs it while the "scripts" AI feature
--- is off (console `ai_feature scripts 0`). Numbers live in configs\dead_air_x64_ai.ltx, section [ai_script]; a
--- missing key leaves that part to the base script.
+-- is off (console `ai_feature scripts 0`). Numbers live in configs\dead_air_x64_ai.ltx, section [ai_script], where a
+-- missing key leaves that part to the base script, and in danger_conduct.ltx, cover_fight.ltx, wounded_help.ltx and
+-- torch_discipline.ltx of configs\engine.
 -- Apart from the AI, the stalker binder's offline position restore is kept to the level its vertex belongs to
 -- (xr_motivator, se_stalker).
 --
 -- Mods: dead_air_x64_ai.subscribe_report(fn) / unsubscribe_report(fn) register fn(receiver, target, kind, channel,
 -- sender) for every report the engine delivers to an NPC (kind and channel are the engine's indices).
 
-local HOSTILE = -1000 -- DA's goodwill of a sworn enemy
 local INVALID_VERTEX = 4294967295
 local SURRENDERED = 5 -- ai_morale() while the NPC gives up (the engine's Morale::Level::surrendered)
 
@@ -62,6 +62,26 @@ local function numbers_of(value)
 	return list
 end
 
+-- The values of a section of configs\engine by their keys: a number, a name, or a list where there are commas. The keys
+-- named after it are lists with a single value too.
+local function values_of(section, ...)
+	local ini, values = system_ini(), {}
+	for i = 0, ini:line_count(section) - 1 do
+		local _, key, text = ini:r_line(section, i, "", "")
+		local list = split_list(text)
+		for at, part in ipairs(list) do
+			list[at] = tonumber(part) or part
+		end
+		values[key] = string.find(text, ",", 1, true) and list or list[1]
+	end
+	for _, key in ipairs({...}) do
+		if type(values[key]) ~= "table" then
+			values[key] = {values[key]}
+		end
+	end
+	return values
+end
+
 local function read_numbers(ini, section, key)
 	return numbers_of(ini:line_exist(section, key) and ini:r_string_ex(section, key) or nil)
 end
@@ -93,10 +113,10 @@ local function read_settings()
 			cfg.weapon_tier[class] = tier
 		end
 	end
-	-- [ai_weapon_classes]: class = effective, engage_max, min
-	if ini:section_exist("ai_weapon_classes") then
-		for i = 0, ini:line_count("ai_weapon_classes") - 1 do
-			local _, class, value = ini:r_line("ai_weapon_classes", i, "", "")
+	-- class = effective, engage_max, min; a line of a module in [ai_weapon_classes] goes before the engine's
+	for _, bands in ipairs({"engine_npc_weapon_bands", "ai_weapon_classes"}) do
+		for i = 0, (ini:section_exist(bands) and ini:line_count(bands) or 0) - 1 do
+			local _, class, value = ini:r_line(bands, i, "", "")
 			local band = numbers_of(value)
 			if class and #band >= 3 then
 				cfg.weapon_bands[class] = {effective = band[1], engage_max = band[2], min = band[3]}
@@ -265,7 +285,7 @@ local function told_about(receiver, target, kind, sender)
 		if not by_own then
 			return
 		end
-		receiver:force_set_goodwill(HOSTILE, db.actor)
+		receiver:force_set_goodwill(game_relations.ENEMIES, db.actor)
 	end
 	told_of_attack(receiver)
 end
@@ -308,14 +328,14 @@ local function on_npc_hit(victim, amount, local_direction, who, bone_index)
 	end
 	-- The victim knows who hit him, and so does every NPC of his community that sees the actor right now. Nobody is
 	-- handed a position: the hit memory and the witnesses' own sight hold what they know.
-	victim:force_set_goodwill(HOSTILE, db.actor)
+	victim:force_set_goodwill(game_relations.ENEMIES, db.actor)
 	local community = victim:character_community()
 	local online = db.OnlineStalkers
 	for i = 1, #online do
 		local npc = storage_object(online[i])
 		if npc and npc:id() ~= victim:id() and IsStalker(npc) and npc:alive()
 			and npc:character_community() == community and npc:see(db.actor) then
-			npc:force_set_goodwill(HOSTILE, db.actor)
+			npc:force_set_goodwill(game_relations.ENEMIES, db.actor)
 		end
 	end
 end
@@ -354,6 +374,11 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- xr_danger (W9)
 ------------------------------------------------------------------------------------------------------------------------
+local CONDUCT = values_of("engine_danger_conduct")
+local TOLD, BODY = values_of("engine_danger_told"), values_of("engine_danger_body")
+local ATTACK, POST = values_of("engine_danger_attack"), values_of("engine_danger_at_post")
+local DANGER_POSES = values_of("engine_danger_poses")
+
 -- Mirror of xr_danger's private scripted-danger table: set_script_danger is its only writer.
 local script_dangers = {}
 
@@ -372,13 +397,13 @@ local function danger_scripted(npc, st, sd)
 	local who = storage_object(sd.id)
 	if who and pos and npc:memory_time(who) > 0 then
 		local believed = npc:memory_position(who)
-		if believed:distance_to_sqr(pos) < 22500 then
+		if believed:distance_to_sqr(pos) < TOLD.believed_near then
 			look = believed
 		end
 	end
 
 	if (st.stage == 1) then
-		local new_vid = random_choice(alun_utils.try_to_strafe(npc), alun_utils.try_go_backward(npc, 6),
+		local new_vid = random_choice(alun_utils.try_to_strafe(npc), alun_utils.try_go_backward(npc, CONDUCT.steps_back),
 			alun_utils.try_go_cover(npc, look or npc:position()))
 		st.lvid = nil
 		if (new_vid and (not st.lvid or (new_vid ~= st.lvid and new_vid ~= npc:level_vertex_id()))) then
@@ -386,9 +411,10 @@ local function danger_scripted(npc, st, sd)
 		end
 		if not (new_vid) then
 			local dir = pos and vector():set(npc:position()):sub(pos) or npc:direction()
-			dir = vector_rotate_y(dir, math.random(-20, 20))
-			local node = xr_danger.position_node(5)
-			node = node:select_best_vertex_id(npc, dir, npc:level_vertex_id(), 20, 35)
+			dir = vector_rotate_y(dir, math.random(TOLD.turned[1], TOLD.turned[2]))
+			local node = xr_danger.position_node(TOLD.places)
+			node = node:select_best_vertex_id(npc, dir, npc:level_vertex_id(), TOLD.places_at[1],
+				TOLD.places_at[2])
 			if (node and node.vertex_id and node.vertex_id ~= npc:level_vertex_id()) then
 				st.lvid = node.vertex_id
 			end
@@ -397,9 +423,9 @@ local function danger_scripted(npc, st, sd)
 			st.lvid = utils.send_to_nearest_accessible_vertex(npc, st.lvid)
 			st.stage = 2
 			local sm = db.storage[npc:id()].state_mgr
-			if (sm and sm.target_state ~= "assault") then
+			if (sm and sm.target_state ~= DANGER_POSES.goes) then
 				npc:clear_animations()
-				sm:set_state("assault", nil, nil, {look_position = look}, {fast_set = true})
+				sm:set_state(DANGER_POSES.goes, nil, nil, {look_position = look}, {fast_set = true})
 				sm.animation:set_state(nil, true)
 				sm.animation:set_control()
 				sm.animstate:set_state(nil, true)
@@ -407,19 +433,19 @@ local function danger_scripted(npc, st, sd)
 			end
 			return
 		end
-		state_mgr.set_state(npc, "hide_na", nil, nil, {look_position = look})
+		state_mgr.set_state(npc, DANGER_POSES.hides, nil, nil, {look_position = look})
 	elseif (st.stage == 2) then
 		if (npc:level_vertex_id() == st.lvid) then
 			local tg = time_global()
-			st.__dtimer = not st.__dtimer and tg + math.random(5000, 15000) or st.__dtimer
+			st.__dtimer = not st.__dtimer and tg + math.random(TOLD.waits[1], TOLD.waits[2]) or st.__dtimer
 			if (tg > st.__dtimer) then
 				st.stage = 1
 				return
 			end
-			state_mgr.set_state(npc, "threat_danger", nil, nil, {look_position = look})
+			state_mgr.set_state(npc, DANGER_POSES.waits, nil, nil, {look_position = look})
 			return
 		end
-		state_mgr.set_state(npc, "assault", nil, nil, {look_position = look})
+		state_mgr.set_state(npc, DANGER_POSES.goes, nil, nil, {look_position = look})
 		utils.send_to_nearest_accessible_vertex(npc, st.lvid)
 	end
 end
@@ -437,20 +463,20 @@ local function danger_corpse(npc, st, best_danger_object, dependent_object)
 	-- A killer seen at the body turns those who see him hostile; the rest of the squad learns it from callouts.
 	if (st.stage >= 2 and killer and killer:id() == 0 and killer:alive()
 		and npc:relation(killer) >= game_object.neutral and npc:see(killer)) then
-		npc:force_set_goodwill(HOSTILE, killer)
+		npc:force_set_goodwill(game_relations.ENEMIES, killer)
 		local squad = get_object_squad(npc)
 		if (squad) then
 			for k in squad:squad_members() do
 				local mate = storage_object(k.id)
 				if (mate and mate:id() ~= npc:id() and mate:alive() and mate:see(killer)) then
-					mate:force_set_goodwill(HOSTILE, killer)
+					mate:force_set_goodwill(game_relations.ENEMIES, killer)
 				end
 			end
 		end
 	end
 
 	if (st.stage == 1) then
-		if (math.random(1, 100) < 50) then
+		if (math.random(1, 100) < BODY.stays_off) then
 			st.stage = 3
 		end
 	end
@@ -458,8 +484,8 @@ local function danger_corpse(npc, st, best_danger_object, dependent_object)
 	if (st.stage == 1) then
 		st.lvid = bdo:level_vertex_id()
 		st.lvid = utils.send_to_nearest_accessible_vertex(npc, st.lvid)
-		state_mgr.set_state(npc, "assault", nil, nil, {look_object = bdo}, {fast_set = true})
-		st.rnd = math.random(30)
+		state_mgr.set_state(npc, DANGER_POSES.goes, nil, nil, {look_object = bdo}, {fast_set = true})
+		st.rnd = math.random(BODY.stops_at)
 		st.stage = 2
 	elseif (st.stage == 2) then
 		if not (st.rnd and st.lvid) then
@@ -469,55 +495,56 @@ local function danger_corpse(npc, st, best_danger_object, dependent_object)
 		local dist = bdo:position():distance_to_sqr(npc:position())
 		if (st.lvid == npc:level_vertex_id() or dist <= st.rnd) then
 			local rnd = math.random(100)
-			if (rnd <= 33) then
-				xr_sound.set_sound_play(npc:id(), "search")
-				state_mgr.set_state(npc, "check_corpse", nil, nil, {look_position = last_known})
-				st.dtimer = time_global() + math.random(3000, 5000)
-			elseif (dist <= 5 and not st.searched) then
+			if (rnd <= BODY.searches) then
+				xr_sound.set_sound_play(npc:id(), BODY.search_sound)
+				state_mgr.set_state(npc, DANGER_POSES.searches, nil, nil, {look_position = last_known})
+				st.dtimer = time_global() + math.random(BODY.searches_for[1], BODY.searches_for[2])
+			elseif (dist <= BODY.kicks_within and not st.searched) then
 				st.searched = true
-				state_mgr.set_state(npc, "kick_corpse")
-				st.dtimer = time_global() + 3000
+				state_mgr.set_state(npc, DANGER_POSES.kicks)
+				st.dtimer = time_global() + BODY.kicks_for
 			else
-				state_mgr.set_state(npc, "raid", nil, nil, {look_position = last_known}, {fast_set = true})
+				state_mgr.set_state(npc, DANGER_POSES.leaves, nil, nil, {look_position = last_known}, {fast_set = true})
 			end
 			st.stage = 3
 			return
 		end
 		st.lvid = utils.send_to_nearest_accessible_vertex(npc, st.lvid)
-		state_mgr.set_state(npc, "assault", nil, nil, {look_position = last_known}, {fast_set = true})
+		state_mgr.set_state(npc, DANGER_POSES.goes, nil, nil, {look_position = last_known}, {fast_set = true})
 	elseif (st.stage == 3) then
 		if (st.dtimer and time_global() < st.dtimer) then
 			return
 		end
-		local dist_to_killer = last_known and npc:position():distance_to_sqr(last_known) or 30
-		local new_vid = random_choice(alun_utils.try_to_strafe(npc), alun_utils.try_go_backward(npc, 6),
+		local dist_to_killer = last_known and npc:position():distance_to_sqr(last_known) or BODY.killer_at
+		local new_vid = random_choice(alun_utils.try_to_strafe(npc), alun_utils.try_go_backward(npc, CONDUCT.steps_back),
 			alun_utils.try_go_cover(npc, last_known or bdo:position()))
 		if (new_vid and (not st.lvid or new_vid ~= st.lvid)) then
 			st.lvid = new_vid
 		end
 		if not (new_vid) then
 			local dir = last_known and vector():set(last_known):sub(npc:position()) or npc:direction()
-			local node = xr_danger.position_node(3)
-			node = node:select_best_vertex_id(npc, dir, npc:level_vertex_id(), 10, dist_to_killer / 2)
+			local node = xr_danger.position_node(BODY.places)
+			node = node:select_best_vertex_id(npc, dir, npc:level_vertex_id(), BODY.places_from,
+				dist_to_killer / BODY.places_part)
 			if (node and node.vertex_id and node.vertex_id ~= npc:level_vertex_id()) then
 				st.lvid = node.vertex_id
 			end
 		end
 		if (st.lvid) then
 			st.lvid = utils.send_to_nearest_accessible_vertex(npc, st.lvid)
-			state_mgr.set_state(npc, "assault", nil, nil, {look_position = last_known}, {fast_set = true})
+			state_mgr.set_state(npc, DANGER_POSES.goes, nil, nil, {look_position = last_known}, {fast_set = true})
 			st.stage = 4
 			return
 		end
-		st.dtimer = time_global() + math.random(5000, 7000)
+		st.dtimer = time_global() + math.random(BODY.waits[1], BODY.waits[2])
 		st.stage = 5
-		state_mgr.set_state(npc, "threat_danger", nil, nil, {look_position = last_known}, {fast_set = true})
+		state_mgr.set_state(npc, DANGER_POSES.waits, nil, nil, {look_position = last_known}, {fast_set = true})
 		return
 	elseif (st.stage == 4) then
 		if (npc:level_vertex_id() == st.lvid) then
-			st.dtimer = time_global() + math.random(5000, 7000)
+			st.dtimer = time_global() + math.random(BODY.waits[1], BODY.waits[2])
 			st.stage = 5
-			state_mgr.set_state(npc, "hide_na", nil, nil, {look_position = last_known}, {fast_set = true})
+			state_mgr.set_state(npc, DANGER_POSES.hides, nil, nil, {look_position = last_known}, {fast_set = true})
 			return
 		end
 		st.lvid = utils.send_to_nearest_accessible_vertex(npc, st.lvid)
@@ -531,7 +558,7 @@ local function danger_corpse(npc, st, best_danger_object, dependent_object)
 		local new_vid = alun_utils.try_go_cover(npc, last_known or bdo:position())
 		if (new_vid) then
 			st.lvid = utils.send_to_nearest_accessible_vertex(npc, st.lvid)
-			state_mgr.set_state(npc, "hide_na", nil, nil, {look_position = last_known or bdo:position()},
+			state_mgr.set_state(npc, DANGER_POSES.hides, nil, nil, {look_position = last_known or bdo:position()},
 				{fast_set = true})
 		end
 	end
@@ -547,27 +574,27 @@ local function danger_attacked(npc, st, best_danger)
 			st.last_pos_time = time
 		end
 
-		local target_vertex_id = random_choice(alun_utils.try_to_strafe(npc), alun_utils.try_go_backward(npc, 6),
-			alun_utils.try_go_cover(npc, st.last_pos))
+		local target_vertex_id = random_choice(alun_utils.try_to_strafe(npc),
+			alun_utils.try_go_backward(npc, CONDUCT.steps_back), alun_utils.try_go_cover(npc, st.last_pos))
 		if (target_vertex_id) then
 			st.lvid = utils.send_to_nearest_accessible_vertex(npc, target_vertex_id)
-			state_mgr.set_state(npc, "assault", nil, nil, {look_position = st.last_pos})
+			state_mgr.set_state(npc, DANGER_POSES.goes, nil, nil, {look_position = st.last_pos})
 			st.stage = 2
 			return
 		end
-		st.dtimer = tg + math.random(5000, 6000)
+		st.dtimer = tg + math.random(ATTACK.no_way_for[1], ATTACK.no_way_for[2])
 		st.stage = 3
 		return
 	elseif (st.stage == 2) then
 		if (npc:level_vertex_id() == st.lvid) then
-			st.dtimer = tg + math.random(5000, 7000)
+			st.dtimer = tg + math.random(ATTACK.waits[1], ATTACK.waits[2])
 			st.stage = 3
 			return
 		end
 		st.lvid = utils.send_to_nearest_accessible_vertex(npc, st.lvid)
 	elseif (st.stage == 3) then
 		if (st.dtimer and tg < st.dtimer) then
-			state_mgr.set_state(npc, "threat_danger", nil, nil, {look_position = st.last_pos})
+			state_mgr.set_state(npc, DANGER_POSES.waits, nil, nil, {look_position = st.last_pos})
 			return
 		end
 		st.stage = 1
@@ -643,7 +670,7 @@ local function make_camper_process_danger(original)
 		local bdo = best_danger:object()
 		local tg = time_global()
 		local urgent_danger = bdo and (not IsStalker(bdo) or npc:relation(bdo) >= game_object.enemy)
-			and best_danger:type() == danger_object.attacked and tg - best_danger:time() < 3000
+			and best_danger:type() == danger_object.attacked and tg - best_danger:time() < POST.hit_for
 		if not (urgent_danger or xr_danger.has_danger(npc)) then
 			return false
 		end
@@ -659,17 +686,17 @@ local function make_camper_process_danger(original)
 		end
 		if (self.__keep_body_state_until == nil or tg > self.__keep_body_state_until) then
 			local dir = vector():sub(bd_pos, npc:position()):normalize()
-			self.__keep_body_state_until = tg + 3000
+			self.__keep_body_state_until = tg + POST.stance_for
 			if (npc:body_state() ~= move.crouch) then
-				if (level.high_cover_in_direction(npc:level_vertex_id(), dir) >= 0.16) then
+				if (level.high_cover_in_direction(npc:level_vertex_id(), dir) >= POST.cover) then
 					self.stand = false
 				end
-			elseif (level.high_cover_in_direction(npc:level_vertex_id(), dir) < 0.16) then
+			elseif (level.high_cover_in_direction(npc:level_vertex_id(), dir) < POST.cover) then
 				self.stand = true
 			end
 		end
 
-		state_mgr.set_state(npc, self.stand and "threat_na" or "hide_na", nil, nil, {look_position = bd_pos})
+		state_mgr.set_state(npc, self.stand and POST.stands or POST.crouches, nil, nil, {look_position = bd_pos})
 		return true
 	end
 end
@@ -684,6 +711,9 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- axr_fight_from_cover, rx_ff (W9)
 ------------------------------------------------------------------------------------------------------------------------
+local COVER_FIGHT, MATE_IN_FIRE = values_of("engine_cover_fight"), values_of("engine_cover_fight_mate")
+local FIGHT_POSES = values_of("engine_cover_fight_poses")
+
 local function cover_lmove(npc, vid, st)
 	if (vid == nil or vid >= INVALID_VERTEX) then
 		return
@@ -722,7 +752,7 @@ local function make_fight_from_cover_execute(original)
 		local see = enemy and npc:see(enemy)
 		local ene_pos = npc:position()
 		if (enemy) then
-			ene_pos = see and alun_utils.safe_bone_pos(enemy, "bip01_neck") or npc:memory_position(enemy)
+			ene_pos = see and alun_utils.safe_bone_pos(enemy, COVER_FIGHT.aims_at) or npc:memory_position(enemy)
 		end
 		-- An unseen threat is faced where the NPC believes its source is (else where the danger was perceived), not
 		-- where the source is now.
@@ -738,13 +768,13 @@ local function make_fight_from_cover_execute(original)
 
 			if (self.st.__keep_body_state_until == nil or tg > self.st.__keep_body_state_until) then
 				local dir = ene_pos and vector():sub(ene_pos, npc:position()) or npc:direction()
-				self.st.__keep_body_state_until = tg + 5000
+				self.st.__keep_body_state_until = tg + COVER_FIGHT.stance_for
 				if (npc:body_state() ~= move.crouch) then
-					if (level.high_cover_in_direction(npc:level_vertex_id(), dir) < 0.2) then
+					if (level.high_cover_in_direction(npc:level_vertex_id(), dir) < COVER_FIGHT.cover) then
 						self.stand = false
 					end
 				else
-					if (level.high_cover_in_direction(npc:level_vertex_id(), dir) >= 0.2) then
+					if (level.high_cover_in_direction(npc:level_vertex_id(), dir) >= COVER_FIGHT.cover) then
 						self.stand = true
 					end
 				end
@@ -753,13 +783,15 @@ local function make_fight_from_cover_execute(original)
 			local new_state
 			if (npc:level_vertex_id() == self.st.vid) then
 				if not (bw) then
-					new_state = "sneak_run_no_wpn"
+					new_state = FIGHT_POSES.unarmed
 				else
 					local is_sniper = IsSniper(bw)
 					if (is_sniper == nil and self.stand) then
-						new_state = see and (is_sniper and "threat_sniper_fire" or "threat_fire") or "threat"
+						new_state = see and (is_sniper and FIGHT_POSES.stands_snipes or FIGHT_POSES.stands_fires)
+							or FIGHT_POSES.stands
 					else
-						new_state = see and (is_sniper and "hide_sniper_fire" or "sneak_fire") or "sneak_run"
+						new_state = see and (is_sniper and FIGHT_POSES.crouches_snipes or FIGHT_POSES.crouches_fires)
+							or FIGHT_POSES.crouches
 					end
 				end
 
@@ -769,7 +801,8 @@ local function make_fight_from_cover_execute(original)
 					state_mgr.set_state(npc, new_state, nil, nil, {look_position = ene_pos}, {fast_set = true})
 				end
 
-				self.st.__keep_point_until = self.st.__keep_point_until or tg + math.random(3000, 8000)
+				self.st.__keep_point_until = self.st.__keep_point_until
+					or tg + math.random(COVER_FIGHT.stays[1], COVER_FIGHT.stays[2])
 				if (self.st.__keep_point_until and tg < self.st.__keep_point_until) then
 					return
 				end
@@ -779,21 +812,23 @@ local function make_fight_from_cover_execute(original)
 				self.st.vid = nil
 			else
 				if not (bw) then
-					new_state = "sneak_run_no_wpn"
+					new_state = FIGHT_POSES.unarmed
 				else
 					local dist = npc:position():distance_to_sqr(ene_pos)
-					if (dist < 400) then
+					if (dist < COVER_FIGHT.fires_within) then
 						local is_sniper = IsSniper(bw)
 						if (self.stand) then
-							new_state = see and (is_sniper and "threat_sniper_fire" or "assault_fire") or "assault"
+							new_state = see and (is_sniper and FIGHT_POSES.stands_snipes or FIGHT_POSES.goes_fires)
+								or FIGHT_POSES.goes
 						else
-							new_state = see and (is_sniper and "hide_sniper_fire" or "sneak_fire") or "sneak_run"
+							new_state = see and (is_sniper and FIGHT_POSES.crouches_snipes or FIGHT_POSES.crouches_fires)
+								or FIGHT_POSES.crouches
 						end
 					else
 						if (self.stand) then
-							new_state = "assault"
+							new_state = FIGHT_POSES.goes
 						else
-							new_state = "sneak_run"
+							new_state = FIGHT_POSES.crouches
 						end
 					end
 				end
@@ -836,9 +871,9 @@ local function make_verso_execute(original)
 		local friend = storage_object(self.st.friend_id)
 		if not (self.st.vertex_id) then
 			local rnd = math.random(1, 100)
-			if (rnd < 33) then
+			if (rnd < MATE_IN_FIRE.steps_aside) then
 				self.st.vertex_id = alun_utils.try_to_strafe(npc)
-			elseif (rnd < 66) then
+			elseif (rnd < MATE_IN_FIRE.comes_nearer) then
 				self.st.vertex_id = alun_utils.try_go_position(npc, be_pos)
 			else
 				self.st.vertex_id = alun_utils.try_go_aside_object(npc, friend, be_pos)
@@ -850,11 +885,11 @@ local function make_verso_execute(original)
 				db.used_level_vertex_ids[self.st.vertex_id] = nil
 				self.st.vertex_id = nil
 			end
-			state_mgr.set_state(npc, "threat", nil, nil, look)
+			state_mgr.set_state(npc, MATE_IN_FIRE.waits_pose, nil, nil, look)
 			return
 		end
 
-		state_mgr.set_state(npc, "raid", nil, nil, look)
+		state_mgr.set_state(npc, MATE_IN_FIRE.goes_pose, nil, nil, look)
 	end
 end
 
@@ -1002,6 +1037,8 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- Torch discipline: sr_light.check_light (L3)
 ------------------------------------------------------------------------------------------------------------------------
+local TORCH = values_of("engine_torch_discipline")
+
 local function first_number(value)
 	return numbers_of(value)[1]
 end
@@ -1011,7 +1048,7 @@ local function make_check_light(original)
 		if not (honest() and cfg.torch_discipline and cfg.torch_period_min) then
 			return original(stalker)
 		end
-		if stalker:id() == 0 or not stalker:alive() or character_community(stalker) == "zombied" then
+		if stalker:id() == 0 or not stalker:alive() or character_community(stalker) == TORCH.exempt then
 			return original(stalker)
 		end
 		local st = db.storage[stalker:id()]
@@ -1031,7 +1068,7 @@ local function make_check_light(original)
 		end
 		st.srlight_timer = tg + math.random(cfg.torch_period_min, cfg.torch_period_max)
 
-		local torch = stalker:object("device_torch")
+		local torch = stalker:object(TORCH.torch)
 		if torch and torch:attachable_item_enabled() then
 			torch:enable_attachable_item(false)
 		end
@@ -1086,6 +1123,8 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- "Does the enemy see me": the NPC's own estimate instead of the enemy's vision (L3)
 ------------------------------------------------------------------------------------------------------------------------
+local HELP, TREATMENT = "engine_wounded_help", values_of("engine_self_treatment", "medkits")
+local HELPER = values_of("engine_wounded_helper")
 local help_settings
 
 local function make_help_wounded_execute(original)
@@ -1100,8 +1139,8 @@ local function make_help_wounded_execute(original)
 		local anim_combat, anim_free = help_settings.anim_combat, help_settings.anim_free
 
 		local state = state_mgr.get_state(npc)
-		if (state == "help_victim_" .. anim_combat or state == "help_victim_" .. anim_free
-			or state == "help_wounded") then
+		if (state == HELPER.treats .. anim_combat or state == HELPER.treats .. anim_free
+			or state == HELPER.treats_old) then
 			return
 		end
 
@@ -1127,14 +1166,14 @@ local function make_help_wounded_execute(original)
 		if (npc:level_vertex_id() == st.vertex_id) then
 			if (help_settings.use_new_anim) then
 				if (npc:active_item() and npc:best_weapon() and npc:weapon_unstrapped()) then
-					state_mgr.set_state(npc, "help_victim_" .. anim_combat, nil, nil, nil, {fast_set = true})
+					state_mgr.set_state(npc, HELPER.treats .. anim_combat, nil, nil, nil, {fast_set = true})
 				else
-					state_mgr.set_state(npc, "help_victim_" .. anim_free, nil, nil, nil, {fast_set = true})
+					state_mgr.set_state(npc, HELPER.treats .. anim_free, nil, nil, nil, {fast_set = true})
 				end
 				-- increase stalker rank for helping an ally
-				npc:set_character_rank(npc:character_rank() + math.random(10, 20))
+				npc:set_character_rank(npc:character_rank() + math.random(HELPER.rank[1], HELPER.rank[2]))
 			else
-				state_mgr.set_state(npc, "help_wounded", nil, nil, nil, {fast_set = true})
+				state_mgr.set_state(npc, HELPER.treats_old, nil, nil, nil, {fast_set = true})
 			end
 		else
 			if (npc:path_type() ~= game_object.level_path) then
@@ -1142,22 +1181,25 @@ local function make_help_wounded_execute(original)
 			end
 			st.vertex_id = utils.send_to_nearest_accessible_vertex(npc, st.vertex_id, "xr_help_wounded:2")
 			if (has_enemy) then
-				state_mgr.set_state(npc, "assault")
+				state_mgr.set_state(npc, HELPER.comes_in_fight)
 			else
-				state_mgr.set_state(npc, "run")
+				state_mgr.set_state(npc, HELPER.comes)
 			end
 		end
 	end
 end
 
--- The settings xr_help_wounded reads into private locals, read the same way (same file, same defaults).
+-- The settings xr_help_wounded reads into private locals, read the same way (same file; its defaults in HELP).
 local function read_help_settings()
-	local ini = ini_file("ai_tweaks\\xr_help_wounded.ltx")
+	local ini, silent = ini_file("ai_tweaks\\xr_help_wounded.ltx"), system_ini()
+	local function number(key)
+		return ini:r_float_ex("settings", key) or silent:r_float(HELP, key)
+	end
 	return {
-		use_new_anim = ini:r_bool_ex("settings", "use_new_anim", true),
-		anim_combat = ini:r_float_ex("settings", "anim_combat_type") or 2,
-		anim_free = ini:r_float_ex("settings", "anim_free_type") or 1,
-		always_help_distance = ini:r_float_ex("settings", "always_help_distance") or 900,
+		use_new_anim = ini:r_bool_ex("settings", "use_new_anim", silent:r_bool(HELP, "use_new_anim")),
+		anim_combat = number("anim_combat_type"),
+		anim_free = number("anim_free_type"),
+		always_help_distance = number("always_help_distance"),
 	}
 end
 
@@ -1222,10 +1264,12 @@ local function make_eat_medkit_evaluate(original)
 			return true
 		end
 
-		if (npc.health <= 0.9) then
+		if (npc.health <= TREATMENT.health) then
 			if (st.eat_medkit_timer == nil or time_global() > st.eat_medkit_timer) then
-				local item = npc:object("medkit") or npc:object("medkit_army") or npc:object("medkit_scientic")
-					or npc:object("stimpack") or npc:object("stimpack_army") or npc:object("stimpack_scientic")
+				local item
+				for _, medkit in ipairs(TREATMENT.medkits) do
+					item = item or npc:object(medkit)
+				end
 				if (item and may_heal_now(npc)) then
 					npc:eat(item)
 					local tm = (system_ini():r_float_ex(item:section(), "boost_time", 0) * 1000)
@@ -1240,7 +1284,7 @@ local function make_eat_medkit_evaluate(original)
 
 		if (npc.bleeding) and (npc.bleeding > 0) then
 			if (st.eat_bandage_timer == nil or time_global() > st.eat_bandage_timer) then
-				local item = npc:object("bandage")
+				local item = npc:object(TREATMENT.bandage)
 				if (item and may_heal_now(npc)) then
 					npc:eat(item)
 					local tm = (system_ini():r_float_ex(item:section(), "boost_time", 0) * 1000)
@@ -1302,27 +1346,12 @@ end
 -- engine profile yet, so the engine's chain is walked here over the same sections: the [ai_profile_by_character]
 -- match of the character profile id (scripts cannot see the specific character id), the community after
 -- [ai_community_alias], the default, each "_r<band>" first; the first section with the key decides.
-local UNKNOWN_BAND = 2 -- the engine's band for a rank name missing from [ai_rank_bands]
-local rank_steps -- [game_relations] rating: name, threshold, name, threshold, ..., name
-
-local function rank_name_of(value)
-	if not rank_steps then
-		local ini = system_ini()
-		rank_steps = split_list(ini:line_exist("game_relations", "rating")
-			and ini:r_string_ex("game_relations", "rating") or nil)
-	end
-	for i = 1, #rank_steps - 1, 2 do
-		local threshold = tonumber(rank_steps[i + 1])
-		if threshold and value < threshold then
-			return rank_steps[i]
-		end
-	end
-	return rank_steps[#rank_steps]
-end
+-- the engine's band for a rank name missing from [ai_rank_bands]
+local UNKNOWN_BAND = system_ini():r_float("engine_npc_unknown_rank", "band")
 
 local function band_of(se_npc)
 	local ini = system_ini()
-	local name = rank_name_of(se_npc:rank())
+	local name = relation_registry.rank_name(se_npc:rank())
 	local band = name and ini:line_exist("ai_rank_bands", name) and tonumber(ini:r_string_ex("ai_rank_bands", name))
 	return band and band >= 1 and band <= 4 and math.floor(band) or UNKNOWN_BAND
 end

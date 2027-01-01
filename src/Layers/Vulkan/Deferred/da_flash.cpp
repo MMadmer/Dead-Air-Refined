@@ -9,18 +9,30 @@
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 
 namespace xray::render
 {
 namespace
 {
-// Of a channel's light what comes straight from it and what comes back from the clouds; a discharge that stays in the
-// cloud has the clouds alone.
-constexpr float kChannelLight = 0.75f, kChannelSky = 0.35f, kCloudSky = 0.7f;
-constexpr u32 kFlashMapSize = 1024;
-// How long the map outlasts the storm, milliseconds.
-constexpr u32 kFlashMapHeld = 60000;
+struct FlashLight
+{
+    // Of a channel's light what comes straight from it and what comes back from the clouds; a discharge that stays in the
+    // cloud has the clouds alone.
+    float channel{}, channel_sky{}, cloud_sky{};
+    u32 map_size{}, map_kept{};
+
+    void Read(const Tuning::Section& in)
+    {
+        in(channel, "channel");
+        in(channel_sky, "channel_sky");
+        in(cloud_sky, "cloud_sky");
+        in(map_size, "map_size", 16u, 8192u);
+        in(map_kept, "map_kept");
+    }
+};
+const Tuning::Table<FlashLight> g_flash_light{"engine_lightning_flash"};
 
 // (A discharge is a light of the sky as the sun is, and is off with it.)
 bool sky_lights_the_world() { return ps_r2_ls_flags.test(R2FLAG_SUN) && !RImplementation.o.sunstatic; }
@@ -40,11 +52,12 @@ void render_flash::hold_map(bool wanted)
         wanted_at = Device.dwTimeContinual;
         if (target)
             return;
-        target.create(r2_RT_smap_flash, kFlashMapSize, kFlashMapSize, RImplementation.o.smap_format);
+        const u32 side = g_flash_light->map_size;
+        target.create(r2_RT_smap_flash, side, side, RImplementation.o.smap_format);
     }
     else
     {
-        if (!target || Device.dwTimeContinual - wanted_at < kFlashMapHeld)
+        if (!target || Device.dwTimeContinual - wanted_at < g_flash_light->map_kept)
             return;
         target.destroy();
     }
@@ -73,8 +86,9 @@ void render_flash::init()
     Fvector right, up;
     Fvector::generate_orthonormal_basis_normalized(direction, up, right);
     Fmatrix view, project;
-    view.build_camera_dir(Fvector().mad(middle, direction, -before), direction, up);
-    project.build_projection_ortho(2.f * half, 2.f * half, 0.f, before + behind);
+    const SkyMapFlash& square = *g_sky_map_flash;
+    view.build_camera_dir(Fvector().mad(middle, direction, -square.before), direction, up);
+    project.build_projection_ortho(2.f * square.half, 2.f * square.half, 0.f, square.before + square.behind);
     combine.mul(project, view);
 }
 
@@ -86,7 +100,7 @@ void render_flash::calculate()
     dsgraph.o.sector_id = RImplementation.get_largest_sector();
     dsgraph.o.xform = combine;
     dsgraph.o.view_frustum.CreateFromMatrix(combine, FRUSTUM_P_ALL & (~FRUSTUM_P_NEAR));
-    dsgraph.o.view_pos.mad(middle, direction, -before);
+    dsgraph.o.view_pos.mad(middle, direction, -g_sky_map_flash->before);
     dsgraph.o.mt_calculate = o.mt_calc_enabled;
     dsgraph.build_subspace();
 }
@@ -120,7 +134,7 @@ void render_flash::flush()
     RCache.Invalidate();
     // The plants and the voxel terrain cast as they do into a lamp's map, one that shines from the middle of the square.
     const ref_rt& target = frame_target()->rt_smap_flash;
-    const float reach = 1.5f * half;
+    const float half = g_sky_map_flash->half, reach = 1.5f * half;
     const DaVegLight caster{this, middle, direction, reach, 2.f * std::atan(half / reach), target->dwWidth, combine};
     da_veg_lights_prepare(RCache, &caster, 1);
     da_voxel_lights_prepare(RCache, &caster, 1);
@@ -182,7 +196,8 @@ void CRenderTarget::phase_flash(CBackend& cmd_list)
     cmd_list.set_c("Ldynamic_dir", dir.x, dir.y, dir.z, 0.f);
     cmd_list.set_c("Ldynamic_color", color.x, color.y, color.z, u_diffuse2s(color));
     cmd_list.set_c("m_flash_shadow", shadow);
-    cmd_list.set_c("da_flash_light", flash.hidden ? 0.f : kChannelLight, flash.hidden ? kCloudSky : kChannelSky,
+    cmd_list.set_c("da_flash_light", flash.hidden ? 0.f : g_flash_light->channel,
+        flash.hidden ? g_flash_light->cloud_sky : g_flash_light->channel_sky,
         map ? 1.f / float(rt_smap_flash->dwWidth) : 0.f, 0.f);
     cmd_list.set_CullMode(CULL_NONE);
     cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00);

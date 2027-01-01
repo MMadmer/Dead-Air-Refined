@@ -5,6 +5,7 @@
 #include "interface/sources/InventoryToolsSource.h"
 
 #include "interface/sources/ItemCompare.h"
+#include "interface/sources/SourceData.h"
 #include "interface/sources/Sources.h"
 
 #include "alife/xrServer_Object_Base.h"
@@ -29,11 +30,15 @@
 #include "object/Level.h"
 #include "object/script_game_object.h"
 #include "player/Actor.h"
+#include "xrCore/Tuning.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrEngine/xr_object_list.h"
 #include "xrInterface/Model/Inventory.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "xrXms/xms_interface.h"
+
+#include <memory>
 
 namespace
 {
@@ -41,11 +46,6 @@ constexpr pcstr tools_cfg = "dead_air_x64_inventory_tools.ltx";
 constexpr pcstr sort_section = "inventory_sort";
 
 using section_set = xr_flat_hash_map<shared_str, bool>;
-
-bool g_tools_loaded = false;
-section_set g_stackable; // bases of numbered-section stacks
-section_set g_addons; // sections some weapon names as its scope, silencer or launcher
-xr_flat_hash_map<shared_str, u16> g_family_max;
 
 void add_keys_of(const CInifile& ini, pcstr section, section_set& out)
 {
@@ -55,85 +55,78 @@ void add_keys_of(const CInifile& ini, pcstr section, section_set& out)
         out.emplace(item.first, true);
 }
 
-void load_tools()
+// What the settings as they are now say of numbered-section stacks; other settings make another one.
+class StackBook
 {
-    g_tools_loaded = true;
-
-    // An addon is whatever a weapon section says it is. Scopes kept in another class, as the
-    // scopes a script attaches, are found the same way.
-    string256 name;
-    for (CInifile::Sect* sect : pSettings->sections())
+public:
+    explicit StackBook(const u32 revision) : m_revision(revision)
     {
-        for (pcstr key : {"scopes", "scope_name", "silencer_name", "grenade_launcher_name"})
+        string_path path;
+        FS.update_path(path, "$game_config$", tools_cfg);
+        if (!FS.exist(path))
+            return;
+        const CInifile ini(path, TRUE);
+
+        // Where the installed game keeps its list of numbered-section stacks. The file and the
+        // section are data because both belong to the game's own scripts.
+        if (ini.line_exist(sort_section, "stack_source_file") && ini.line_exist(sort_section, "stack_source_section"))
         {
-            pcstr value = nullptr;
-            if (!sect->line_exist(key, &value) || !value || !value[0])
-                continue;
-            const int count = _GetItemCount(value);
-            for (int i = 0; i < count; ++i)
+            string_path source;
+            FS.update_path(source, "$game_config$", ini.r_string(sort_section, "stack_source_file"));
+            if (FS.exist(source))
             {
-                if (_GetItem(value, i, name)[0])
-                    g_addons.emplace(shared_str(name), true);
+                const CInifile from_game(source, TRUE);
+                add_keys_of(from_game, ini.r_string(sort_section, "stack_source_section"), m_bases);
             }
         }
+        add_keys_of(ini, "inventory_sort_stackable", m_bases);
     }
 
-    string_path path;
-    FS.update_path(path, "$game_config$", tools_cfg);
-    if (!FS.exist(path))
-        return;
-    const CInifile ini(path, TRUE);
+    [[nodiscard]] u32 revision() const { return m_revision; }
+    [[nodiscard]] bool is_base(const shared_str& section) const { return m_bases.find(section) != m_bases.end(); }
 
-    // Where the installed game keeps its list of numbered-section stacks. The file and the
-    // section are data because both belong to the game's own scripts.
-    if (ini.line_exist(sort_section, "stack_source_file") && ini.line_exist(sort_section, "stack_source_section"))
+    // "base_2" .. "base_N" as long as they exist without a gap.
+    u16 family_max(const shared_str& base)
     {
-        string_path source;
-        FS.update_path(source, "$game_config$", ini.r_string(sort_section, "stack_source_file"));
-        if (FS.exist(source))
+        if (const auto it = m_family_max.find(base); it != m_family_max.end())
+            return it->second;
+
+        string256 name;
+        u16 maximum = 1;
+        while (maximum < 999)
         {
-            const CInifile from_game(source, TRUE);
-            add_keys_of(from_game, ini.r_string(sort_section, "stack_source_section"), g_stackable);
+            xr_sprintf(name, "%s_%u", base.c_str(), u32(maximum + 1));
+            if (!pSettings->section_exist(name))
+                break;
+            ++maximum;
         }
+        m_family_max.emplace(base, maximum);
+        return maximum;
     }
-    add_keys_of(ini, "inventory_sort_stackable", g_stackable);
-}
 
-void ensure_loaded()
+private:
+    const u32 m_revision;
+    section_set m_bases;
+    xr_flat_hash_map<shared_str, u16> m_family_max;
+};
+
+StackBook& stack_book()
 {
-    if (!g_tools_loaded)
-        load_tools();
-}
-
-bool in_section_set(const section_set& set, const shared_str& section) { return set.find(section) != set.end(); }
-
-// "base_2" .. "base_N" as long as they exist without a gap.
-u16 family_max(const shared_str& base)
-{
-    if (const auto it = g_family_max.find(base); it != g_family_max.end())
-        return it->second;
-
-    string256 name;
-    u16 maximum = 1;
-    while (maximum < 999)
-    {
-        xr_sprintf(name, "%s_%u", base.c_str(), u32(maximum + 1));
-        if (!pSettings->section_exist(name))
-            break;
-        ++maximum;
-    }
-    g_family_max.emplace(base, maximum);
-    return maximum;
+    static std::unique_ptr<StackBook> read;
+    if (const u32 revision = pSettings->revision(); !read || read->revision() != revision)
+        read = std::make_unique<StackBook>(revision);
+    return *read;
 }
 
 // The stack a section is part of: "vodka" holds one of the "vodka" stack, "vodka_3" three.
 bool family_of(const shared_str& section, shared_str& base, u16& amount, u16& maximum)
 {
-    if (in_section_set(g_stackable, section))
+    StackBook& book = stack_book();
+    if (book.is_base(section))
     {
         base = section;
         amount = 1;
-        maximum = family_max(section);
+        maximum = book.family_max(section);
         return true;
     }
 
@@ -155,11 +148,11 @@ bool family_of(const shared_str& section, shared_str& base, u16& amount, u16& ma
     head[length] = 0;
 
     const shared_str candidate(head);
-    if (!in_section_set(g_stackable, candidate) || !pSettings->section_exist(candidate.c_str()))
+    if (!book.is_base(candidate) || !pSettings->section_exist(candidate.c_str()))
         return false;
 
     const int count = atoi(tail + 1);
-    maximum = family_max(candidate);
+    maximum = book.family_max(candidate);
     if (count < 1 || count > maximum)
         return false;
 
@@ -177,20 +170,44 @@ shared_str family_section(const shared_str& base, u32 amount)
     return shared_str(name);
 }
 
-// What an item of a kind is for the filters (item_container::kind_of); none: they have it under the rest.
+struct GridTools
+{
+    u32 settle_frames, give_up_after;
+    void Read(const Tuning::Section& in)
+    {
+        in(settle_frames, "settle_frames");
+        in(give_up_after, "give_up_after");
+    }
+};
+const Tuning::Table<GridTools> g_tools{"engine_grid_tools"};
+
+// The filter the things of a kind (item_container::kind_of) are under.
+struct ItemFilters
+{
+    struct Filter
+    {
+        shared_str kind;
+        EItemCategory category{};
+    };
+    xr_vector<Filter> filters;
+
+    void Read(const Tuning::Section& in)
+    {
+        static_assert(XMS::ThingKinds.size() == size_t(EItemCategory::Count) - 1);
+        in.each([&](const pcstr kind, const pcstr filter) {
+            if (const auto number = sources::enumerator<size_t>(in, kind, filter, XMS::ThingKinds))
+                filters.push_back({kind, EItemCategory(*number + 1)});
+        });
+    }
+};
+const Tuning::Table<ItemFilters> g_filters{"engine_item_filters"};
+
+// None: they have it under the rest.
 EItemCategory category_of(const std::string_view kind)
 {
-    if (kind == "artefact")
-        return EItemCategory::Artefacts;
-    if (kind == "food")
-        return EItemCategory::Food;
-    if (kind == "medicine")
-        return EItemCategory::Medicine;
-    if (kind == "outfit" || kind == "helmet" || kind == "backpack")
-        return EItemCategory::Armour;
-    if (kind == "weapon" || kind == "knife" || kind == "ammo" || kind == "grenade" || kind == "addon")
-        return EItemCategory::Weapons;
-    return EItemCategory::Misc;
+    const auto& filters = g_filters->filters;
+    const auto of_kind = std::ranges::find_if(filters, [kind](const auto& filter) { return kind == filter.kind.c_str(); });
+    return of_kind != filters.end() ? of_kind->category : EItemCategory::Misc;
 }
 
 // A container is where the first of the things it is made for is.
@@ -247,8 +264,6 @@ void redistribute(stack_map& stacks, Apply&& apply)
 
 EItemCategory inventory_tools::classify(CInventoryItem& item)
 {
-    ensure_loaded();
-
     const shared_str& section = item.object().cNameSect();
     if (smart_cast<CArtefact*>(&item))
         return EItemCategory::Artefacts;
@@ -266,7 +281,7 @@ EItemCategory inventory_tools::classify(CInventoryItem& item)
     if (smart_cast<CCustomOutfit*>(&item) || smart_cast<CHelmet*>(&item) || smart_cast<CBackpack*>(&item))
         return EItemCategory::Armour;
 
-    if (in_section_set(g_addons, section) || pSettings->line_exist(section.c_str(), "scope_texture"))
+    if (item_container::is_addon(section))
         return EItemCategory::Weapons;
 
     return item.cast_eatable_item() ? category_of(item_container::kind_of(section)) : EItemCategory::Misc;
@@ -275,8 +290,6 @@ EItemCategory inventory_tools::classify(CInventoryItem& item)
 inventory_tools::SSortPlan inventory_tools::consolidate(
     const xr_vector<CInventoryItem*>& items, bool keep_sections, bool merge_ammo)
 {
-    ensure_loaded();
-
     SSortPlan plan;
     stack_map ammo_stacks, families, charges;
     for (CInventoryItem* item : items)
@@ -321,10 +334,7 @@ inventory_tools::SSortPlan inventory_tools::consolidate(
     {
         CEatableItem* eatable = item->cast_eatable_item();
         if (eatable->GetRemainingUses() != target)
-        {
             eatable->SetRemainingUses(u8(target));
-            eatable->SyncUseCondition();
-        }
         if (!target)
             plan.release.push_back(item);
     });
@@ -357,7 +367,6 @@ inventory_tools::SSortPlan inventory_tools::consolidate(
 
 bool inventory_tools::split_family(const shared_str& section, shared_str& first, shared_str& second)
 {
-    ensure_loaded();
     shared_str base;
     u16 amount, maximum;
     if (!family_of(section, base, amount, maximum) || amount < 2)
@@ -547,9 +556,8 @@ void settle_tools()
     if (gone && !g_tools_work.half.size())
         ++g_tools_work.quiet_frames;
 
-    constexpr u32 settle_frames = 3;
-    constexpr u32 give_up_ms = 3000;
-    if (g_tools_work.quiet_frames < settle_frames && Device.dwTimeContinual - g_tools_work.started < give_up_ms)
+    if (g_tools_work.quiet_frames < g_tools->settle_frames &&
+        Device.dwTimeContinual - g_tools_work.started < g_tools->give_up_after)
         return;
     g_tools_work = {};
     tools.leaving.Set({});

@@ -11,13 +11,25 @@
 #include "alife/ai_trace.h"
 #include "creature/ai/monsters/monster_enemy_manager.h"
 #include "object/GameObject.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
-// A pack on the march goes in four groups round its leader, in metres.
-constexpr float group_distance = 20.f;
-constexpr float group_spread_min = 10.f;
-constexpr float group_spread_max = 15.f;
+// configs\engine\monster_squad.ltx
+struct SquadUsual
+{
+    float group_distance;
+    Fvector2 group_spread;
+    u32 home_danger; // ms
+
+    void Read(const Tuning::Section& in)
+    {
+        in(group_distance, "group_distance");
+        in(group_spread, "group_spread");
+        in(home_danger, "home_danger");
+    }
+};
+const Tuning::Table<SquadUsual> g_squad_usual{"engine_beast_squad"};
 
 Pack::Body body_of(const CMonsterSquad::Member& member)
 {
@@ -42,6 +54,8 @@ CMonsterSquad::Member& CMonsterSquad::member(u16 id)
     VERIFY(found != m_members.end() && found->id == id);
     return *found;
 }
+
+void CMonsterSquad::set_home_in_danger() { m_home_danger_end = Device.dwTimeGlobal + g_squad_usual->home_danger; }
 
 template <class Test>
 void CMonsterSquad::gather(Test&& test)
@@ -275,6 +289,8 @@ void CMonsterSquad::order_idle(const CEntity& leader)
     const Fvector place = leader.Position();
     const Fvector ahead = leader.Direction();
     const Fvector right = leader.XFORM().i;
+    // In four groups round its leader.
+    const float group_distance = g_squad_usual->group_distance;
     const Fvector middles[] = {
         Fvector().mad(place, ahead, group_distance),
         Fvector().mad(place, ahead, -group_distance),
@@ -293,7 +309,7 @@ void CMonsterSquad::order_idle(const CEntity& leader)
         });
 
         const Fvector aside = Fvector().random_dir();
-        command.position.mad(middle, aside, Random.randF(group_spread_min, group_spread_max));
+        command.position.mad(middle, aside, Random.randF(g_squad_usual->group_spread.x, g_squad_usual->group_spread.y));
         order(member(nearest->id), command);
         m_bodies.erase(nearest);
     }

@@ -8,10 +8,6 @@
 
 namespace
 {
-constexpr float vehicle_stands = 0.05f; // m/s: slower than that it does not roll
-constexpr float vehicle_rolls_away = 1.f; // m/s, against the way it is driven
-constexpr float clutch_slips_for = 1.f; // s after it has set off, and until the engine keeps its turns
-constexpr float idle_kept = 0.99f; // of the idle turns: the engine comes ever closer to them and may never reach them
 constexpr float inertia_step = 0.01f; // s, that DriveTrainDef's parts of a way are of
 
 // The part that is gone in so many seconds.
@@ -28,7 +24,7 @@ Pedals::Meant Pedals::step(
     const Way asked = first == second ? Way::None : first ? Way::Ahead : Way::Back;
     const float against = asked == Way::Back ? speed : -speed;
     // It is braked until it stands before it is driven back, and is braked again only when it rolls away for good.
-    const float bears = asked == Way::Back && m_way != Way::Back ? vehicle_stands : vehicle_rolls_away;
+    const float bears = asked == Way::Back && m_way != Way::Back ? g_vehicle_pedals->stands : g_vehicle_pedals->rolls_away;
     m_way = goes && against <= bears ? asked : Way::None;
     const bool brakes = m_way == Way::None && (second || (first && goes));
     m_braked = brakes ? m_braked + seconds : 0.f;
@@ -133,7 +129,7 @@ void DriveTrain::turn(const float wheels, const float seconds)
     if (m_slips)
     {
         m_slipped += seconds;
-        m_slips = m_turns < idle_kept * m_def.idles || m_slipped < clutch_slips_for;
+        m_slips = m_turns < g_vehicle_pedals->idle_kept * m_def.idles || m_slipped < g_vehicle_pedals->slips_for;
     }
     const float power = power_at(m_slips ? std::max(m_turns, m_def.idles) : m_turns) * (drives ? 1.f : m_def.holds_back);
     m_power += (power - m_power) * part_in(power > m_power ? m_def.power_gains : m_def.power_loses, seconds);
@@ -160,7 +156,7 @@ DriveTrain::Work DriveTrain::step(const Pedals::Meant& meant, const float wheels
         m_pedal = meant.pedal;
         turn(wheels, seconds);
         // Who gives little gas slips the clutch as he does when he sets off; who gives all of it stalls the engine.
-        if (m_way != Pedals::Way::None && !m_slips && !m_shifting && m_turns < idle_kept * m_def.idles)
+        if (m_way != Pedals::Way::None && !m_slips && !m_shifting && m_turns < g_vehicle_pedals->idle_kept * m_def.idles)
         {
             if (m_pedal < 1.f)
             {
@@ -176,6 +172,6 @@ DriveTrain::Work DriveTrain::step(const Pedals::Meant& meant, const float wheels
     if (m_way == Pedals::Way::None)
         return {.drag = torque_at(std::max(std::abs(wheels * ratio), m_def.idles)) * m_def.holds_back * geared};
     // As it sets off the engine gives its power to wheels that hardly turn: their grip is what bounds it.
-    const float turns = std::max({m_turns, 0.1f * m_def.idles, 1.f});
+    const float turns = std::max({m_turns, g_vehicle_pedals->sets_off * m_def.idles, 1.f});
     return {true, m_def.tops / ratio, m_shifting ? 0.f : m_power / turns * geared * m_pedal};
 }

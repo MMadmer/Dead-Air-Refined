@@ -1,0 +1,84 @@
+; How a stalker fires: a burst of so many rounds, then a pause, by the kind of his weapon and the distance. His own section, or
+; the one it names in fire_queue_section, is asked for the same keys first, and the number here is the answer when it is
+; silent. pstl is a pistol, shtg a shotgun, snp a sniper rifle, mchg an automatic weapon, auto whatever else he holds.
+
+[engine_stalker_bursts]
+; pistol
+pstl_min_queue_size_far = 1             ; rounds, the least of a roll
+pstl_max_queue_size_far = 1             ; the most
+pstl_min_queue_interval_far = 1000      ; milliseconds, the least of a roll
+pstl_max_queue_interval_far = 1250      ; the most
+pstl_min_queue_size_medium = 2          ; rounds, the least of a roll
+pstl_max_queue_size_medium = 4          ; the most
+pstl_min_queue_interval_medium = 750    ; milliseconds, the least of a roll
+pstl_max_queue_interval_medium = 1000   ; the most
+pstl_min_queue_size_close = 3           ; rounds, the least of a roll
+pstl_max_queue_size_close = 5           ; the most
+pstl_min_queue_interval_close = 500     ; milliseconds, the least of a roll
+pstl_max_queue_interval_close = 750     ; the most
+pstl_queue_fire_dist_med = 15           ; metres: over it the distance is medium
+pstl_queue_fire_dist_far = 30           ; metres: over it the distance is far
+
+; shotgun
+shtg_min_queue_size_far = 1             ; rounds, the least of a roll
+shtg_max_queue_size_far = 1             ; the most
+shtg_min_queue_interval_far = 1250      ; milliseconds, the least of a roll
+shtg_max_queue_interval_far = 1500      ; the most
+shtg_min_queue_size_medium = 1          ; rounds, the least of a roll
+shtg_max_queue_size_medium = 1          ; the most
+shtg_min_queue_interval_medium = 750    ; milliseconds, the least of a roll
+shtg_max_queue_interval_medium = 1250   ; the most
+shtg_min_queue_size_close = 1           ; rounds, the least of a roll
+shtg_max_queue_size_close = 1           ; the most
+shtg_min_queue_interval_close = 500     ; milliseconds, the least of a roll
+shtg_max_queue_interval_close = 1000    ; the most
+shtg_queue_fire_dist_med = 15           ; metres: over it the distance is medium
+shtg_queue_fire_dist_far = 30           ; metres: over it the distance is far
+
+; sniper rifle
+snp_min_queue_size_far = 1              ; rounds, the least of a roll
+snp_max_queue_size_far = 1              ; the most
+snp_min_queue_interval_far = 3000       ; milliseconds, the least of a roll
+snp_max_queue_interval_far = 4000       ; the most
+snp_min_queue_size_medium = 1           ; rounds, the least of a roll
+snp_max_queue_size_medium = 1           ; the most
+snp_min_queue_interval_medium = 3000    ; milliseconds, the least of a roll
+snp_max_queue_interval_medium = 4000    ; the most
+snp_min_queue_size_close = 1            ; rounds, the least of a roll
+snp_max_queue_size_close = 1            ; the most
+snp_min_queue_interval_close = 3000     ; milliseconds, the least of a roll
+snp_max_queue_interval_close = 4000     ; the most
+snp_queue_fire_dist_med = 15            ; metres: over it the distance is medium
+snp_queue_fire_dist_far = 30            ; metres: over it the distance is far
+
+; automatic weapon
+mchg_min_queue_size_far = 1             ; rounds, the least of a roll
+mchg_max_queue_size_far = 6             ; the most
+mchg_min_queue_interval_far = 500       ; milliseconds, the least of a roll
+mchg_max_queue_interval_far = 1000      ; the most
+mchg_min_queue_size_medium = 4          ; rounds, the least of a roll
+mchg_max_queue_size_medium = 6          ; the most
+mchg_min_queue_interval_medium = 500    ; milliseconds, the least of a roll
+mchg_max_queue_interval_medium = 750    ; the most
+mchg_min_queue_size_close = 4           ; rounds, the least of a roll
+mchg_max_queue_size_close = 10          ; the most
+mchg_min_queue_interval_close = 300     ; milliseconds, the least of a roll
+mchg_max_queue_interval_close = 500     ; the most
+mchg_queue_fire_dist_med = 15           ; metres: over it the distance is medium
+mchg_queue_fire_dist_far = 30           ; metres: over it the distance is far
+
+; any other
+auto_min_queue_size_far = 1             ; rounds, the least of a roll
+auto_max_queue_size_far = 6             ; the most
+auto_min_queue_interval_far = 500       ; milliseconds, the least of a roll
+auto_max_queue_interval_far = 1000      ; the most
+auto_min_queue_size_medium = 4          ; rounds, the least of a roll
+auto_max_queue_size_medium = 6          ; the most
+auto_min_queue_interval_medium = 500    ; milliseconds, the least of a roll
+auto_max_queue_interval_medium = 750    ; the most
+auto_min_queue_size_close = 4           ; rounds, the least of a roll
+auto_max_queue_size_close = 10          ; the most
+auto_min_queue_interval_close = 300     ; milliseconds, the least of a roll
+auto_max_queue_interval_close = 500     ; the most
+auto_queue_fire_dist_med = 15           ; metres: over it the distance is medium
+auto_queue_fire_dist_far = 30           ; metres: over it the distance is far

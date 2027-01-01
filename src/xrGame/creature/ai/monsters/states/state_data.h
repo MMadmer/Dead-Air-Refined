@@ -3,6 +3,7 @@
 #include "creature/ai/monsters/ai_monster_defs.h"
 
 #include <variant>
+#include "creature/ai/monsters/states/monster_ways.h"
 
 struct SStateDataAction
 {
@@ -43,9 +44,9 @@ struct SStateHideFromPoint
 
     float distance{ 1.0f };
 
-    float cover_min_dist{ 10.f };
-    float cover_max_dist{ 30.f };
-    float cover_search_radius{ 20.f };
+    float cover_min_dist{ g_monster_ways->hides.x };
+    float cover_max_dist{ g_monster_ways->hides.y };
+    float cover_search_radius{ g_monster_ways->hides_search };
 
     SStateDataAction action{};
 };

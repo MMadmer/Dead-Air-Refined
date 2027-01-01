@@ -138,7 +138,7 @@ CBlend::Step CBlend::advance(const float seconds)
     if (fall_at_end)
     {
         blend = eFalloff;
-        blendFalloff = AnimationBlend::RateFromTime(AnimationBlend::g_fall_at_end_time);
+        blendFalloff = AnimationBlend::RateFromTime(AnimationBlend::g_times->fall_at_end_time);
     }
     return std::exchange(stop_at_end_callback, false) ? Step::Ended : Step::Plays;
 }

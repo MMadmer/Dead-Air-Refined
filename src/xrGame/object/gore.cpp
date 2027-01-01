@@ -6,6 +6,7 @@
 
 #include "base/alife_space.h"
 #include "base/Hit.h"
+#include "object/struck_body.h"
 #include "object/entity_alive.h"
 #include "object/Level.h"
 #include "object/ParticlesObject.h"
@@ -28,6 +29,84 @@ namespace gore
 namespace
 {
 constexpr pcstr SECTION = "gore";
+
+// configs\engine\gore.ltx; a line of a module in [gore] goes before these.
+struct SilentRules
+{
+    Rules rules;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(rules.strength, "strength");
+        in(rules.heaviest, "heaviest");
+        in(rules.memory, "memory", 0.01f);
+        in(rules.blast_reach, "blast_reach", 0.01f);
+        in(rules.bleeds, "bleeds");
+        in(rules.pieces, "pieces");
+        in(rules.stab_bleeds, "stab_bleeds");
+    }
+};
+const Tuning::Table<SilentRules> g_silent_rules{"engine_gore"};
+
+struct Blood
+{
+    float arm, size_least, size_most, finger;
+    Fvector2 pool_size, mark_size, drop_size;
+    u32 marks, marks_small, drops, drops_small;
+    float marks_aside, drops_aside;
+    u32 stains, stains_small;
+    float stain_from, stain_off, stain_aside, stain_size, stain_less;
+    Fvector2 stain_spread;
+    Fvector2 drips_every;
+    float drips_least;
+    float at_rest, pools_from;
+    Fvector2 pool_under;
+    float mark_chance, mark_aside, mark_least;
+    Fvector2 mark_under;
+    float mark_fresh;
+    float lands_above, drop_under, pools_apart;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(arm, "arm", EPS_L);
+        in(size_least, "size_least");
+        in(size_most, "size_most", size_least);
+        in(finger, "finger");
+        in(pool_size, "pool_size");
+        in(marks, "marks");
+        in(marks_small, "marks_small");
+        in(marks_aside, "marks_aside");
+        in(mark_size, "mark_size");
+        in(drops, "drops");
+        in(drops_small, "drops_small");
+        in(drops_aside, "drops_aside");
+        in(drop_size, "drop_size");
+        in(stains, "stains");
+        in(stains_small, "stains_small");
+        in(stain_from, "stain_from");
+        in(stain_off, "stain_off");
+        in(stain_aside, "stain_aside");
+        in(stain_size, "stain_size");
+        in(stain_less, "stain_less");
+        in(stain_spread, "stain_spread");
+        in(drips_every, "drips_every");
+        in(drips_least, "drips_least", EPS_L);
+        in(at_rest, "at_rest");
+        in(pools_from, "pools_from");
+        in(pool_under, "pool_under");
+        in(mark_chance, "mark_chance");
+        in(mark_aside, "mark_aside");
+        in(mark_least, "mark_least");
+        in(mark_under, "mark_under");
+        in(mark_fresh, "mark_fresh");
+        in(lands_above, "lands_above");
+        in(drop_under, "drop_under");
+        in(pools_apart, "pools_apart");
+    }
+};
+const Tuning::Table<Blood> g_blood{"engine_gore_blood"};
+
+float roll_of(const Fvector2& between) { return ::Random.randF(between.x, between.y); }
 
 float sq(const float value) { return value * value; }
 
@@ -105,7 +184,7 @@ Limbs::Limb limb_of(IKinematics& model, const Cut& cut)
     {
         // It breaks where it is thinner, a head at the neck; but the body of a pelvis may be as thin as a finger.
         const float own = across(bone.get_shape());
-        limb.area = std::clamp(under, 0.5f * own, own);
+        limb.area = std::clamp(under, g_tearing->joint_least * own, own);
         return limb;
     }
     if (cut.finger)
@@ -135,12 +214,12 @@ void keep_in_level(CPhysicsShell& piece, const Fvector& body, const Fvector& joi
             std::optional(met.range) :
             std::nullopt;
     };
-    constexpr float above = 0.08f; // m, half as thick as an arm
     const Fvector centre = piece.get_ElementByStoreOrder(0)->mass_Center();
     Fvector way;
     const Fvector from = way_to(body, joint, way) ? body : joint;
     if (const std::optional<float> clear = way_to(from, centre, way))
-        piece.TransformPosition(Fmatrix().translate(Fvector().mad(from, way, std::max(*clear - above, 0.f)).sub(centre)));
+        piece.TransformPosition(Fmatrix().translate(
+            Fvector().mad(from, way, std::max(*clear - g_tearing->clear_of_walls, 0.f)).sub(centre)));
 }
 
 Fvector scattered(const Fvector& way, const float by)
@@ -151,7 +230,7 @@ Fvector scattered(const Fvector& way, const float by)
 }
 } // namespace
 
-Rules::Rules(const CInifile& settings)
+Rules::Rules(const CInifile& settings) : Rules(g_silent_rules->rules)
 {
     for (u32 type = 0; type < ALife::eHitTypeMax; ++type)
         share[type] = 0.f;
@@ -202,8 +281,7 @@ void Limbs::find(IKinematics& model, const Rules& rules, const float toughness, 
 
     const auto add = [&](Limb limb, const float share = 1.f, const bool half = false) {
         limb.half = half;
-        constexpr float least = 0.5f; // cm2, less than any finger
-        if (limb.area < least)
+        if (limb.area < g_tearing->least_area)
             return;
         limb.strength = rules.strength * toughness * share * limb.area / 100.f;
         m_limbs.push_back(std::move(limb));
@@ -282,11 +360,11 @@ void Limbs::strike(const IKinematics& model, const Rules& rules, const SHit& hit
     if (hit.hit_type == ALife::eHitTypeExplosion || hit.boneID == BI_NONE)
     {
         // The thinner a limb is, the less of the blast it catches.
-        constexpr float catches_all = 75.f; // cm2, a forearm
+        const Tearing& how = *g_tearing;
         for (Limb& limb : m_limbs)
         {
-            const float caught = std::min(limb.area / catches_all, 1.f);
-            bear(limb, caught * (0.4f + 0.9f * luck()) / (1.f + sq(distance(limb) / rules.blast_reach)));
+            const float caught = std::min(limb.area / how.blast_caught_by, 1.f);
+            bear(limb, caught * (how.blast_share + how.blast_luck * luck()) / (1.f + sq(distance(limb) / rules.blast_reach)));
         }
         return;
     }
@@ -303,7 +381,7 @@ void Limbs::strike(const IKinematics& model, const Rules& rules, const SHit& hit
             continue;
         const float to = distance(limb);
         // A blow to the palm is one to a finger only at its very root.
-        if (!struck && limb.cut.finger && to > 3.f * std::sqrt(limb.area / cm2))
+        if (!struck && limb.cut.finger && to > g_tearing->finger_root * std::sqrt(limb.area / cm2))
             continue;
         if (to < range)
         {
@@ -315,7 +393,7 @@ void Limbs::strike(const IKinematics& model, const Rules& rules, const SHit& hit
         return;
     // A blow to what a limb hangs on, a neck, strains it as well; one to the rest of the trunk only right beside it.
     const bool beside = model.GetBoneData(nearest->cut.bone).GetParentID() == hit.boneID;
-    const float reach = part != BI_NONE ? 0.35f : beside ? 0.2f : 0.08f;
+    const float reach = part != BI_NONE ? g_tearing->reach_part : beside ? g_tearing->reach_beside : g_tearing->reach_trunk;
     // The pellets of one shot leave no whole skin between them to hold.
     const bool together = nearest->struck_at == now;
     nearest->struck_at = now;
@@ -401,7 +479,7 @@ float Body::kick(CPhysicsShell& shell, const SHit& hit)
     if (std::exchange(m_kicked_at, Device.fTimeGlobal) != Device.fTimeGlobal)
         m_kicked = 0.f;
     const float mass = struck->getMass();
-    const float taken = std::min(hit.phys_impulse(), mass * std::max(THROWN - m_kicked, 0.f));
+    const float taken = std::min(hit.phys_impulse(), mass * std::max(g_tearing->thrown - m_kicked, 0.f));
     m_kicked += taken / mass;
     return taken;
 }
@@ -463,16 +541,16 @@ void Body::part(const Cut& cut, Body& piece)
     // It leaves with the body and with what the blow gives a thing of its own weight: the blows of the game are made for a
     // whole body and throw it farther than bullets do.
     body.get_LinearVel(velocity);
-    if (const float speed = velocity.magnitude(); speed > THROWN)
-        velocity.mul(THROWN / speed);
-    velocity.mad(kept.out, ::Random.randF(0.2f, 0.7f));
+    const Tearing& how = *g_tearing;
+    if (const float speed = velocity.magnitude(); speed > how.thrown)
+        velocity.mul(how.thrown / speed);
+    velocity.mad(kept.out, roll_of(how.leaves_at));
     const float force = push.magnitude();
-    const float thrown = std::min(force * MOMENTUM / shell.getMass(), THROWN);
+    const float thrown = std::min(force * how.momentum / shell.getMass(), how.thrown);
     if (force > EPS)
         velocity.mad(push, thrown / force);
     shell.set_LinearVel(velocity);
-    constexpr float arm = 0.4f; // m
-    spin.random_dir().mul(::Random.randF(0.5f, 1.5f) * (0.5f + thrown) / arm);
+    spin.random_dir().mul(roll_of(how.spin) * (how.spin_speed + thrown) / how.spin_arm);
     shell.set_AngularVel(spin);
 
     open_wound();
@@ -508,7 +586,7 @@ void Body::show()
         return;
     // The fingers of a hand and the like, which no body of the physics moves, stand as those of the dead do.
     if (IKinematicsAnimated* const animated = body->dcast_PKinematicsAnimated())
-        if (const MotionID motion = animated->ID_Cycle_Safe("death_init"))
+        if (const MotionID motion = animated->ID_Cycle_Safe(g_struck_body->lies_motion))
             animated->PlayCycle(motion);
     Level().m_gore->add(m_object.ID());
 }
@@ -540,8 +618,7 @@ Body::Stump Body::stump_of(const Cut& cut) const
         stump.out.set(0.f, 1.f, 0.f);
     m_object.XFORM().transform_tiny(stump.at);
     m_object.XFORM().transform_dir(stump.out);
-    constexpr float arm = 75.f; // cm2
-    stump.size = std::clamp(std::sqrt(limb.area / arm), 0.15f, 1.6f);
+    stump.size = std::clamp(std::sqrt(limb.area / g_blood->arm), g_blood->size_least, g_blood->size_most);
     return stump;
 }
 
@@ -560,8 +637,8 @@ void Body::spurt(const Stump& stump, const xr_vector<shared_str>& effects)
 
 void Body::burst(const Stump& stump, const bool loud)
 {
-    constexpr float finger = 0.45f;
-    const bool small = stump.size < finger;
+    const Blood& how = *g_blood;
+    const bool small = stump.size < how.finger;
     spurt(stump, loud && !small ? rules().bursts : rules().spurts);
     if (!loud)
         return;
@@ -570,32 +647,33 @@ void Body::burst(const Stump& stump, const bool loud)
     if (!small && !rules().sounds.empty())
         Level().m_gore->sound().play_no_feedback(nullptr, 0, 0.f, &at);
 
-    const auto random = [&](const float from, const float to) { return stump.size * ::Random.randF(from, to); };
+    const auto random = [&](const Fvector2& between) { return stump.size * roll_of(between); };
     constexpr Fvector down{0.f, -1.f, 0.f};
     if (Level().m_gore->pools(stump.at))
-        CEntityAlive::MarkBlood(&m_object, down, stump.at, random(0.45f, 0.65f));
-    for (u32 i = 0, count = small ? 1 : 6; i < count; ++i)
-        CEntityAlive::MarkBlood(&m_object, scattered(stump.out, 1.f), stump.at, random(0.15f, 0.45f));
+        CEntityAlive::MarkBlood(&m_object, down, stump.at, random(how.pool_size));
+    for (u32 i = 0, count = small ? how.marks_small : how.marks; i < count; ++i)
+        CEntityAlive::MarkBlood(&m_object, scattered(stump.out, how.marks_aside), stump.at, random(how.mark_size));
     // Drops farther off, wherever they fly.
-    for (u32 i = 0, count = small ? 2 : 8; i < count; ++i)
-        CEntityAlive::MarkBlood(&m_object, scattered(down, 2.f), stump.at, random(0.05f, 0.14f), true);
+    for (u32 i = 0, count = small ? how.drops_small : how.drops; i < count; ++i)
+        CEntityAlive::MarkBlood(&m_object, scattered(down, how.drops_aside), stump.at, random(how.drop_size), true);
     stain(stump);
 }
 
 // The clothes or the skin around the wound, soaked at the edge and splashed farther off.
 void Body::stain(const Stump& stump)
 {
-    constexpr float finger = 0.45f;
-    const u32 count = stump.size < finger ? 2 : 7;
+    const Blood& how = *g_blood;
+    const u32 count = stump.size < how.finger ? how.stains_small : how.stains;
     for (u32 i = 0; i < count; ++i)
     {
         const float off = float(i) / float(count);
         Fvector aside, from;
         aside.random_dir();
         aside.mad(stump.out, -aside.dotproduct(stump.out)).normalize_safe();
-        from.mad(stump.at, stump.out, -(0.03f + 0.25f * off) * stump.size).mad(aside, 0.3f * std::max(stump.size, 1.f));
+        from.mad(stump.at, stump.out, -(how.stain_from + how.stain_off * off) * stump.size)
+            .mad(aside, how.stain_aside * std::max(stump.size, 1.f));
         CEntityAlive::StainWithBlood(
-            m_object, Fvector(aside).invert(), from, stump.size * (0.2f - 0.1f * off) * ::Random.randF(0.8f, 1.2f));
+            m_object, Fvector(aside).invert(), from, stump.size * (how.stain_size - how.stain_less * off) * roll_of(how.stain_spread));
     }
 }
 
@@ -621,19 +699,19 @@ void Body::bleed()
     if (now < m_drips_at)
         return;
     const float left = (*m_bleeds_until - now) / std::max(rules().bleeds, EPS);
-    m_drips_at = now + ::Random.randF(0.06f, 0.18f) / std::max(left, 0.15f);
+    const Blood& how = *g_blood;
+    m_drips_at = now + roll_of(how.drips_every) / std::max(left, how.drips_least);
     const Stump stump = stump_of(::Random.pick(m_cuts));
     // Where it has come to rest, a pool gathers under it.
-    constexpr float at_rest = 0.4f;
     Fvector velocity{};
     if (const CPhysicsShell* const shell = m_object.PPhysicsShell())
         shell->get_LinearVel(velocity);
-    if (stump.size > 0.3f && velocity.square_magnitude() < _sqr(at_rest) && Level().m_gore->pools(stump.at))
-        CEntityAlive::MarkBlood(&m_object, {0.f, -1.f, 0.f}, stump.at, stump.size * ::Random.randF(0.4f, 0.55f));
+    if (stump.size > how.pools_from && velocity.square_magnitude() < _sqr(how.at_rest) && Level().m_gore->pools(stump.at))
+        CEntityAlive::MarkBlood(&m_object, {0.f, -1.f, 0.f}, stump.at, stump.size * roll_of(how.pool_under));
     // Marks darken each other: a few of them make a pool, many a black hole.
-    if (::Random.randF() < 0.2f)
-        CEntityAlive::MarkBlood(&m_object, scattered({0.f, -1.f, 0.f}, 0.5f), stump.at,
-            std::max(stump.size, 0.3f) * (::Random.randF(0.06f, 0.12f) + 0.1f * left));
+    if (::Random.randF() < how.mark_chance)
+        CEntityAlive::MarkBlood(&m_object, scattered({0.f, -1.f, 0.f}, how.mark_aside), stump.at,
+            std::max(stump.size, how.mark_least) * (roll_of(how.mark_under) + how.mark_fresh * left));
     if (::Random.randF() < left * std::min(stump.size, 1.f))
         burst(stump, false);
 }
@@ -690,10 +768,10 @@ Scene::Scene() : m_rules(*pSettings)
         // An effect of a mod may have a channel of its own by this name.
         if (!at || !up || !wide)
             return;
-        constexpr float above = 0.1f, drop = 0.09f;
         const float size = *wide;
         const Fvector normal{up[0], up[1], up[2]};
-        CEntityAlive::MarkBlood(nullptr, Fvector(normal).invert(), Fvector{at[0], at[1], at[2]}.mad(normal, above), size, size < drop);
+        CEntityAlive::MarkBlood(nullptr, Fvector(normal).invert(), Fvector{at[0], at[1], at[2]}.mad(normal, g_blood->lands_above), size,
+            size < g_blood->drop_under);
     });
 }
 
@@ -705,7 +783,7 @@ Scene::~Scene()
 
 bool Scene::pools(const Fvector& at)
 {
-    constexpr float apart = 0.5f;
+    const float apart = g_blood->pools_apart;
     if (std::ranges::any_of(m_pools | std::views::take(std::min(m_pooled, m_pools.size())), [&](const Fvector& other) { return other.distance_to_sqr(at) < _sqr(apart); }))
         return false;
     m_pools[m_pooled++ % m_pools.size()] = at;

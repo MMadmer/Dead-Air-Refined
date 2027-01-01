@@ -5,12 +5,46 @@
 #include "Include/xrRender/UIShader.h"
 #include "xrUICore/UIQuads.h"
 #include "xrCore/_fbox2.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\bullet_traces.ltx
+struct Tracers
+{
+    shared_str shader, texture;
+    float flash_size, flash_speed;
+    Fvector2 sheet, flash_from, flash_to, streak_from, streak_to; // pixels
+
+    void Read(const Tuning::Section& in)
+    {
+        in(shader, "shader");
+        in(texture, "texture");
+        in(flash_size, "flash_size");
+        in(flash_speed, "flash_speed", 1.f);
+        in(sheet, "sheet");
+        in(flash_from, "flash_from");
+        in(flash_to, "flash_to");
+        in(streak_from, "streak_from");
+        in(streak_to, "streak_to");
+    }
+
+    Fbox2 on_sheet(const Fvector2& from, const Fvector2& to) const
+    {
+        Fbox2 place;
+        place.min.set(from.x / sheet.x, from.y / sheet.y);
+        place.max.set(to.x / sheet.x, to.y / sheet.y);
+        return place;
+    }
+};
+const Tuning::Table<Tracers> g_tracers{"engine_tracers"};
+} // namespace
 
 CTracer::CTracer()
 {
-    cpcstr sh_name = READ_IF_EXISTS(pSettings, r_string, "bullet_manager", "tracer_shader", "effects\\bullet_tracer");
-    cpcstr tx_name = READ_IF_EXISTS(pSettings, r_string, "bullet_manager", "tracer_texture", "fx\\fx_tracer_weapons");
-    m_circle_size_k = pSettings->read_if_exists<float>("bullet_manager", "fire_circle_k", 2.0f);
+    cpcstr sh_name = READ_IF_EXISTS(pSettings, r_string, "bullet_manager", "tracer_shader", g_tracers->shader.c_str());
+    cpcstr tx_name = READ_IF_EXISTS(pSettings, r_string, "bullet_manager", "tracer_texture", g_tracers->texture.c_str());
+    m_circle_size_k = pSettings->read_if_exists<float>("bullet_manager", "fire_circle_k", g_tracers->flash_size);
 
     sh_Tracer->create(sh_name, tx_name);
 
@@ -47,9 +81,7 @@ IC void FillSprite_Circle(UIQuads& quads, const Fvector& pos, const float width,
     c.invert(a);
     d.invert(b);
 
-    Fbox2 t_crcl;
-    t_crcl.min.set(32.0f / 64.0f, 0.0f);
-    t_crcl.max.set(1.0f, 32.0f / 512.0f);
+    const Fbox2 t_crcl = g_tracers->on_sheet(g_tracers->flash_from, g_tracers->flash_to);
 
     const auto corner = [&](const Fvector& at, float u, float v) -> UIVertex
     { return {at.x + pos.x, at.y + pos.y, at.z + pos.z, color, u, v}; };
@@ -78,9 +110,7 @@ IC void FillSprite_Line(UIQuads& quads, const Fvector& pos, const Fvector& dir, 
     c.invert(a);
     d.invert(b);
 
-    Fbox2 t_tracer;
-    t_tracer.min.set(0.0f, 1.0f);
-    t_tracer.max.set(16.0f / 64.0f, 0.0f);
+    const Fbox2 t_tracer = g_tracers->on_sheet(g_tracers->streak_from, g_tracers->streak_to);
 
     const auto corner = [&](const Fvector& at, float u, float v) -> UIVertex
     { return {at.x + pos.x, at.y + pos.y, at.z + pos.z, color, u, v}; };
@@ -97,7 +127,7 @@ void CTracer::Render(UIQuads& quads, const Fvector& pos, const Fvector& center, 
 
         if (bActor)
         {
-            float k_speed = speed / 1000.0f;
+            float k_speed = speed / g_tracers->flash_speed;
 
             FillSprite_Circle(
                 quads, pos, k_speed * width * m_circle_size_k, k_speed * width * m_circle_size_k, m_aColors[colorID]);

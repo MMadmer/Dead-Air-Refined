@@ -1,0 +1,22 @@
+; What is left of the will of a body that dies: its joints go on with the motions it was in, weaker and weaker.
+
+[engine_dying_muscles]
+; Seconds until nothing is left of the muscles of the trunk, Hz the trunk is held with at first, Hz the limbs are.
+by_body = 0.9, 5, 3           ; struck in the trunk or an arm
+by_leg = 0.7, 5, 3            ; in a leg
+at_once = 0.3, 1.5, 0         ; in the neck or the head, or by an explosion
+of_heavy = 1.05, 5, 4         ; anything heavy
+legs_before = 0.15            ; seconds the legs give way before the trunk
+arms_after = 0.15             ; seconds the arms go on after it, to protect
+heavy_from = 150              ; kg
+man = 75                      ; kg, whose torques these are
+trunk_torque = 250            ; N m
+neck_torque = 30              ; the same
+leg_torque = 200              ; the same
+arm_torque = 80               ; the same
+looks_a_second = 30           ; the pose is looked at again after a part of a second so long, to see how fast every body goes
+neck = bip01_neck, bip01_head ; the first bones of the limbs
+left_leg = bip01_l_thigh      ; the same
+right_leg = bip01_r_thigh     ; the same
+left_arm = bip01_l_clavicle, bip01_l_upperarm ; the same
+right_arm = bip01_r_clavicle, bip01_r_upperarm ; the same

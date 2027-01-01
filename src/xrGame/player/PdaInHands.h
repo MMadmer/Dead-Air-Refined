@@ -70,7 +70,8 @@ public:
 private:
     struct Headgear
     {
-        bool torch{};
+        bool lamp{};
+        bool headlamp{};
         bool night_vision{};
         bool operator==(const Headgear&) const = default;
     };

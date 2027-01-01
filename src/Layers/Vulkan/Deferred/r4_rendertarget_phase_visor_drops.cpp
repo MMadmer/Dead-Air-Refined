@@ -4,6 +4,7 @@
 #include "stdafx.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
+#include "da_visor_water.h"
 
 // The width the target was actually created at, published by r2_rendertarget.cpp - r__visor_drops
 // itself is a live console var and the target is sized exactly once.
@@ -132,18 +133,18 @@ void CRenderTarget::phase_visor_drops()
     // is a fifth of a millimetre at the top tier, and the step falls out at a couple of
     // milliseconds. Derived rather than fixed so that every preset runs the water at the SAME
     // speed - a coarser grid simply needs fewer steps to do it.
-    const float texel_mm = visor_width_m * 1000.f / float(rt_VisorDrops->dwWidth);
+    const VisorWater& water = *g_visor_water;
+    const float texel_mm = water.width * 1000.f / float(rt_VisorDrops->dwWidth);
     constexpr float courant = 0.95f; // has to match DA_VD_CFL in the shader
-    constexpr float speed_target = 95.f; // mm/s, the fastest water the field has to carry
-    const float dt = std::min(courant * texel_mm / speed_target, 1.f / 120.f);
+    const float dt = std::min(courant * texel_mm / water.fastest, 1.f / 120.f);
     g_visor_acc += Device.fTimeDelta;
     int steps = int(g_visor_acc / dt);
     // Capped so a hitch cannot queue a second of steps; under the cap the water simply runs slow
     // for that frame. At the top tier a cell is a ninth of a millimetre and the step just over a
     // millisecond, so a 60 Hz frame is fourteen of them, and the cap is a little above that.
-    if (steps >= 24)
+    if (steps >= water.most_steps)
     {
-        steps = 24;
+        steps = water.most_steps;
         g_visor_acc = 0.f;
     }
     else
@@ -188,12 +189,11 @@ void CRenderTarget::phase_visor_drops()
     // unsmoothed value makes every track wobble.
     Fvector2 air2;
     air2.set(air.dotproduct(right), air.dotproduct(up));
-    const float lerp_k = 1.f - expf(-Device.fTimeDelta * 3.f);
+    const float lerp_k = 1.f - expf(-Device.fTimeDelta * water.air_settles);
     g_visor_air.x += (air2.x - g_visor_air.x) * lerp_k;
     g_visor_air.y += (air2.y - g_visor_air.y) * lerp_k;
 
     // Gravity first, then the drag on top of it, both as a share of one gravity.
-    constexpr float air_ref = 6.5f; // m/s at which the push matches the weight
     const float air_mag = g_visor_air.magnitude();
     // Capped well under the weight. A drop on a plate in the open wind would feel far more - the
     // drag on a millimetre bead at fifteen metres a second is tens of times its weight - but a
@@ -202,14 +202,14 @@ void CRenderTarget::phase_visor_drops()
     // the weight, a storm halved the pinning threshold, every bead ran, and the glass in a storm
     // was bare. At this cap a storm lays the tracks over by thirty degrees and takes the biggest
     // beads early, and the rest stand.
-    const float air_k = std::min(air_mag * air_mag / (air_ref * air_ref), 0.6f);
+    const float air_k = std::min(air_mag * air_mag / (water.air_weight * water.air_weight), water.most_air);
     const float px = -right.y + ((air_mag > 1e-3f) ? (g_visor_air.x / air_mag) * air_k : 0.f);
     const float py = -up.y + ((air_mag > 1e-3f) ? (g_visor_air.y / air_mag) * air_k : 0.f);
     // Screen up is +y in the world and the target's v runs downward, so the field's own y is the
     // negative of the screen's.
     // Capped: a gale may lay the tracks over, but it must not drive them at twice the speed
     // gravity does - past the cap the water is asked to cross more cells than the flux can send.
-    const float g_len = std::min(_sqrt(px * px + py * py), 1.2f);
+    const float g_len = std::min(_sqrt(px * px + py * py), water.most_pull);
     const float gux = (g_len > 1e-4f) ? px / g_len : 0.f;
     const float guy = (g_len > 1e-4f) ? -py / g_len : 1.f;
 
@@ -218,7 +218,7 @@ void CRenderTarget::phase_visor_drops()
     // then jumped it, and every jump printed a column into the smear. Carrying the last position over
     // means no stretch of glass is skipped or passed twice at any frame rate, a capped step count
     // included. Negative while no hand is on the glass.
-    const float wipe_dir = float(env::Visor::wipe_direction);
+    const float wipe_dir = float(env::g_visor_hand->direction);
     const float wipe_target = visor.WipeReached(Device.fTimeGlobal) ? visor.WipePhase(Device.fTimeGlobal) : -1.f;
     const float wipe_from =
         (wipe_target >= 0.f && g_visor_wipe_last >= 0.f && g_visor_wipe_last <= wipe_target) ? g_visor_wipe_last : 0.f;

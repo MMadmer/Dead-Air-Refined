@@ -8,6 +8,7 @@
 #include "xrInterface/Views/Inventory/UIBenchQuestion.h"
 #include "xrInterface/Views/Inventory/UIUpgradeCard.h"
 #include "xrInterface/Views/Inventory/UIUpgradeTree.h"
+#include "xrInterface/Views/Items/ItemCellLook.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/Buttons/UI3tButton.h"
@@ -16,6 +17,16 @@
 #include "xrUICore/UIMessages.h"
 #include "xrUICore/XML/UITextureMaster.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
+
+namespace
+{
+struct BenchTechnicianLook
+{
+    float attitude_gap;
+    void Read(const Tuning::Section& in) { in(attitude_gap, "attitude_gap"); }
+};
+const Tuning::Table<BenchTechnicianLook> g_bench_technician_look{"engine_bench_technician"};
+} // namespace
 
 CUIInventoryUpgradeWnd::CUIInventoryUpgradeWnd(ui::Workshop& model)
     : CUIWindow("CUIInventoryUpgradeWnd"), m_model(model)
@@ -64,8 +75,7 @@ void CUIInventoryUpgradeWnd::Repair::Show(const ui::BenchView& bench) const
         scale->Show(bench.condition >= 0);
         SUIShapeStyle& style = scale->style.Edit();
         style.fraction = float(_max(bench.condition, 0)) / 100.f;
-        const pcstr color = bench.condition > 66 ? "good" : bench.condition > 33 ? "warn" : "bad";
-        UITheme::Color(color, style.fill);
+        UITheme::Color(g_item_worn_from->ColorOf(bench.condition, 100).c_str(), style.fill);
     }
     if (percent)
     {
@@ -278,7 +288,7 @@ void CUIInventoryUpgradeWnd::ShowTechnician(const ui::PersonView& technician)
         m_attitude->style.Edit().fill = m_attitudes[size_t(technician.attitude)];
         if (m_technician_name)
         {
-            const float gap = m_attitude->GetWidth() * .6f;
+            const float gap = m_attitude->GetWidth() * g_bench_technician_look->attitude_gap;
             const float end = m_technician_name->GetWndPos().x + m_technician_name->GetWidth();
             m_attitude->SetWndPos({end + gap, m_attitude->GetWndPos().y});
         }

@@ -13,5 +13,5 @@ CStalkerAnimationData::CStalkerAnimationData(IKinematicsAnimated* skeleton_anima
 {
     m_part_animations.Load(skeleton_animated, "");
     m_head_animations.Load(skeleton_animated, "");
-    m_global_animations.Load(skeleton_animated, "item_");
+    m_global_animations.Load(skeleton_animated, g_stalker_motions->item.c_str());
 }

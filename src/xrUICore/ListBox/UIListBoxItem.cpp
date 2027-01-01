@@ -9,7 +9,7 @@ CUIListBoxItem::CUIListBoxItem(float height)
     : CUIFrameLineWnd(CUIListBoxItem::GetDebugType()), m_text(nullptr), tag(u32(-1))
 {
     SetHeight(height);
-    m_text = AddTextField("", 10.0f);
+    m_text = AddTextField("", g_word_list->words_left);
     UI().Focus().RegisterFocusable(this);
 }
 
@@ -78,7 +78,7 @@ void CUIListBoxItem::OnFocusReceive()
     }
 }
 
-void CUIListBoxItem::InitDefault() { InitTexture("ui_listline"); }
+void CUIListBoxItem::InitDefault() { InitTexture(g_word_list->chosen_picture.c_str()); }
 void CUIListBoxItem::SetFont(CGameFont* F) { m_text->SetFont(F); }
 CGameFont* CUIListBoxItem::GetFont() { return (m_text) ? m_text->GetFont() : nullptr; }
 bool CUIListBoxItem::OnMouseDown(int mouse_btn)

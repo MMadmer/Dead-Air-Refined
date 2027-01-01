@@ -90,7 +90,7 @@ struct CreatureMoves
     };
 
     Jump jump;
-    xr_vector<TurnJump> turn_jumps;
+    xr_vector<TurnJump> turn_jumps; // the smallest turn first
     Threat threat;
     xr_vector<shared_str> run_attacks;
     std::array<Reaction, size_t(Event::Count)> reactions;

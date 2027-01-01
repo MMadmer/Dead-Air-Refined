@@ -1,0 +1,8 @@
+; How the time of a loading is shared out between the work and the screen in front of it.
+
+[engine_loading_pace]
+draw_every = 33               ; milliseconds from one frame of the loading screen to the next, at least
+rest = 9                      ; the same, in times of what the last such frame took
+in_play = 1000                ; microseconds of a frame in play for finishing what was read beside it
+behind_screen = 100000        ; microseconds of the same behind the loading screen
+worth_telling = 10000         ; microseconds: a shorter step has no line in the report of a loading

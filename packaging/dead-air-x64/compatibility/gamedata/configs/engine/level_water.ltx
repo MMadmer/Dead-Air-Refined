@@ -1,0 +1,29 @@
+; The water of a level, as it is told from the level's collision while the level is loaded: how deep it stands, where its
+; banks are, where the rain would pool, and which of it runs or stands under a roof. Lengths are metres.
+
+[engine_level_water]
+bed_within = 60               ; under the surface: a bed farther down is not looked for
+bed_from = 0.05               ; the first look for a bed starts so far under the surface
+shore_most = 32               ; to the nearest bank; farther than that is taken for so far
+puddle_rounds = 40            ; of letting the rain run downhill at most: wider hollows are left full
+
+; The ground under a building's water is not its bed: where the water would be deep, a floor under it is looked for.
+deep = 1.5                    ; of water that is looked at so
+floor_from = 0.05             ; over the surface: there the look starts
+floor_to = 0.5                ; under the bed the ground gives: there it ends
+floor_above_bed = 0.5         ; a floor so much higher than that bed is the bed
+
+; Water that runs freezes later and keeps open lanes, water indoors never freezes.
+[engine_level_water_kinds]
+one_sheet = 0.5               ; between the surfaces of neighbours that are one sheet
+width_at = 0.95               ; of the sheet's points, by their way to the bank: the one the width is told by
+width_of_it = 2.1             ; the width, by that way
+running_width = 60            ; a sheet narrower than that may run
+running_length = 6            ; of its widths at least
+indoor_points = 24            ; of a sheet that are looked at
+indoor_share = 0.7            ; of them under a roof and between walls
+indoor_height = 0.15          ; of such a look over the surface
+open_sky = 0.5                ; of the whole sky: seeing more, a point is not under a roof
+wall_within = 12              ; of the point: a wall on a side
+walls = 3                     ; on so many of the four sides the point is between walls
+looked_through = 8            ; leaves and the like before a wall

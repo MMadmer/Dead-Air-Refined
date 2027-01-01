@@ -28,11 +28,35 @@
 #include "Include/xrRender/RenderVisual.h"
 #include "alife/ai_trace.h"
 #include "xrCDB/xr_collide_defs.h"
+#include "xrCore/Tuning.h"
 
 #include <utility>
 
 namespace
 {
+struct WeaponAim
+{
+    float farthest_muzzle, nearest_point, unknown_point, look_off, past_target, watch_every, chest_under_eyes;
+    float right_ahead, before_target, holds_back, hindered_after, hand_height;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(farthest_muzzle, "farthest_muzzle");
+        in(nearest_point, "nearest_point", EPS_L);
+        in(unknown_point, "unknown_point");
+        in(look_off, "look_off");
+        in(past_target, "past_target");
+        in(watch_every, "watch_every");
+        in(chest_under_eyes, "chest_under_eyes");
+        in(right_ahead, "right_ahead");
+        in(before_target, "before_target");
+        in(holds_back, "holds_back");
+        in(hindered_after, "hindered_after");
+        in(hand_height, "hand_height");
+    }
+};
+const Tuning::Table<WeaponAim> g_weapon_aim{"engine_weapon_aim"};
+
 // The first ten cases of a session and one of every five hundred.
 void note_vain_aim(CAI_Stalker& npc, const CWeapon& weapon, const float off)
 {
@@ -46,13 +70,17 @@ void note_vain_aim(CAI_Stalker& npc, const CWeapon& weapon, const float off)
 Fvector direction(const SRotation& turn) { return Fvector().setHP(-turn.yaw, -turn.pitch); }
 } // namespace
 
+PersonArms::PersonArms(CAI_Stalker& owner) : m_owner(owner), m_distance(g_weapon_aim->unknown_point) {}
+
+bool PersonArms::hindered() const { return m_hindered > g_weapon_aim->hindered_after; }
+
 void PersonArms::reset()
 {
     m_laying.reset();
     m_patience.reset();
     m_swing.reset();
     m_shake.reset();
-    m_reach = barrel::still_reach;
+    m_reach = barrel::g_hold->still_reach;
     m_thrown = m_astray = m_frame = m_next_watch = m_hindered = 0.f;
     m_item = u16(-1);
     m_hold = Hold::Eyes;
@@ -78,10 +106,9 @@ PersonArms::Hold PersonArms::hold_of(CWeapon* const weapon) const
         return Hold::Down;
 
     // A model without hands leaves the weapon wherever it was.
-    constexpr float farthest = 2.5f;
     const Shown shown = shown_by(*weapon);
     if (!_valid(shown.muzzle) || !_valid(shown.along) ||
-        shown.muzzle.distance_to_sqr(m_owner.eye_matrix.c) > _sqr(farthest))
+        shown.muzzle.distance_to_sqr(m_owner.eye_matrix.c) > _sqr(g_weapon_aim->farthest_muzzle))
         return Hold::Eyes;
     return Hold::Barrel;
 }
@@ -100,8 +127,7 @@ Fvector PersonArms::sighted() const
 {
     const MonsterSpace::SBoneRotation& head = m_owner.movement().m_head;
     const auto& look = m_owner.sniper_fire_mode() ? head.target : head.current;
-    constexpr float nearest = .3f;
-    return Fvector().mad(m_owner.eye_matrix.c, direction(look), _max(m_distance, nearest));
+    return Fvector().mad(m_owner.eye_matrix.c, direction(look), _max(m_distance, g_weapon_aim->nearest_point));
 }
 
 bool PersonArms::wants_to_fire(bool& aims) const
@@ -146,9 +172,9 @@ bool PersonArms::free_way(const Fvector& from, const Fvector& to) const
 
 bool PersonArms::friend_ahead(const Shown& shown) const
 {
-    constexpr float past_him = 30.f; // metres
     collide::rq_result met;
-    if (!DaAi::Sense::ray_pick(shown.muzzle, shown.along, m_distance + past_him, collide::rqtBoth, met, &m_owner))
+    if (!DaAi::Sense::ray_pick(
+            shown.muzzle, shown.along, m_distance + g_weapon_aim->past_target, collide::rqtBoth, met, &m_owner))
         return false;
     const auto* const who = smart_cast<const CEntityAlive*>(met.O);
     return who && who->g_Alive() && !m_owner.is_relation_enemy(who);
@@ -171,18 +197,15 @@ void PersonArms::note_shake(const float off, const float cone, const float secon
 
 void PersonArms::watch_muzzle(const Shown& shown, const Fvector& wanted, const float seconds)
 {
-    constexpr float every = .1f; // seconds
-    constexpr float right_ahead = 2.f, left_to_target = .7f; // metres
-
     m_next_watch -= seconds;
     if (m_next_watch <= 0.f)
     {
-        m_next_watch = every;
+        m_next_watch = g_weapon_aim->watch_every;
         const Fvector& eyes = m_owner.eye_matrix.c;
         const Fvector& feet = m_owner.Position();
-        const Fvector chest = {(eyes.x + feet.x) * .5f, eyes.y - .25f, (eyes.z + feet.z) * .5f};
+        const Fvector chest = {(eyes.x + feet.x) * .5f, eyes.y - g_weapon_aim->chest_under_eyes, (eyes.z + feet.z) * .5f};
         m_walled = !free_way(chest, shown.muzzle);
-        const float ahead = _min(right_ahead, m_distance - left_to_target);
+        const float ahead = _min(g_weapon_aim->right_ahead, m_distance - g_weapon_aim->before_target);
         m_covered = !m_walled && ahead > 0.f &&
             !free_way(shown.muzzle, Fvector().mad(shown.muzzle, wanted, ahead));
     }
@@ -231,16 +254,17 @@ void PersonArms::follow(const float seconds, const bool turns)
     // A clip of the whole body has him: he is hit hard, or runs in a panic.
     const bool thrown = m_owner.animation().global().animation().valid();
     const bool looks = m_owner.sniper_fire_mode() ||
-        barrel::between(direction(head.current), direction(head.target)) <= PI_DIV_8;
-    const bool faces = angle_difference(movement.m_body.current.yaw, head.current.yaw) <= barrel::most_chest &&
-        angle_difference(-movement.m_body.current.yaw, barrel::angles_of(shown.along).heading) <= barrel::most_aside;
+        barrel::between(direction(head.current), direction(head.target)) <= deg2rad(g_weapon_aim->look_off);
+    const bool faces = angle_difference(movement.m_body.current.yaw, head.current.yaw) <= barrel::g_hold->most_chest &&
+        angle_difference(-movement.m_body.current.yaw, barrel::angles_of(shown.along).heading) <=
+            barrel::g_hold->most_aside;
 
     if (aims && turns && !thrown)
         m_laying.follow(barrel::way(shown.along, wanted), seconds * held);
     else
         m_laying.relax(seconds);
 
-    const float usual = moves ? barrel::moving_reach : barrel::still_reach;
+    const float usual = moves ? barrel::g_hold->moving_reach : barrel::g_hold->still_reach;
     if (aims)
         note_shake(off, barrel::cone(usual, moves, m_distance), seconds);
     if (fires && !thrown && looks && faces && held >= 1.f)
@@ -264,8 +288,7 @@ void PersonArms::follow(const float seconds, const bool turns)
     // What stands right before the muzzle holds him back for a while only: there may be no better place than this one.
     // Neither is there for whom a script has put where he is, even if a wall is before his muzzle: only in a fight of his
     // own does he step away from it.
-    constexpr float most_hindered = 3.f;
-    const bool waits = m_hindered < most_hindered;
+    const bool waits = m_hindered < g_weapon_aim->holds_back;
     const bool blocked = (m_walled && (waits || DaAi::Tactics::engine_combat(m_owner))) || (m_covered && waits);
     m_ready = aims && !thrown && looks && faces && !blocked;
     // A clip that never brings the weapon up does not disarm him: his rounds go where the barrel points.
@@ -273,7 +296,7 @@ void PersonArms::follow(const float seconds, const bool turns)
     const bool points = m_patience.over() || off <= barrel::cone(m_reach, moves, m_distance);
     // Struck in the middle of a burst he does not let the trigger go at once: the rounds go where the blow takes the barrel.
     const auto goes_on = [&] {
-        return held < 1.f && fires && weapon->GetState() == CWeapon::eFire && off <= barrel::most_thrown &&
+        return held < 1.f && fires && weapon->GetState() == CWeapon::eFire && off <= barrel::g_hold->most_thrown &&
             !friend_ahead(shown);
     };
     m_ready = m_ready && (points || goes_on());
@@ -304,7 +327,7 @@ Fvector PersonArms::hand() const
     IRenderVisual* const visual = m_owner.Visual();
     const IKinematics* const bones = visual ? visual->dcast_PKinematics() : nullptr;
     if (!bones || palm < 0)
-        return Fvector().set(m_owner.Position()).add(Fvector().set(0.f, 1.7f, 0.f));
+        return Fvector().set(m_owner.Position()).add(Fvector().set(0.f, g_weapon_aim->hand_height, 0.f));
     Fvector place;
     m_owner.XFORM().transform_tiny(place, bones->LL_GetTransform(u16(palm)).c);
     return place;

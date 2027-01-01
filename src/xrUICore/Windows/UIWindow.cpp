@@ -332,8 +332,6 @@ const Frect& CUIWindow::AbsoluteRect() const
 //координаты курсора всегда, кроме начального вызова
 //задаются относительно текущего окна
 
-#define DOUBLE_CLICK_TIME 250
-
 bool CUIWindow::OnMouseAction(float x, float y, EUIMessages mouse_action)
 {
     cursor_pos.x = x;
@@ -344,7 +342,7 @@ bool CUIWindow::OnMouseAction(float x, float y, EUIMessages mouse_action)
         static u32 _last_db_click_frame = 0;
         const u32 dwCurTime = Device.dwTimeContinual;
 
-        if ((_last_db_click_frame != Device.dwFrame) && (dwCurTime - m_dwLastClickTime < DOUBLE_CLICK_TIME))
+        if ((_last_db_click_frame != Device.dwFrame) && (dwCurTime - m_dwLastClickTime < g_mouse_cursor->double_click))
         {
             mouse_action = WINDOW_LBUTTON_DB_CLICK;
             _last_db_click_frame = Device.dwFrame;
@@ -754,7 +752,7 @@ static bool stand_beside_chosen(CUIWindow& hint, Frect const& room, float gap, f
 
 bool fit_in_rect(CUIWindow* w, Frect const& vis_rect, float border, float dx16pos) // this = hint wnd
 {
-    float const cursor_height = 43.0f;
+    float const cursor_height = g_mouse_cursor->height;
     Fvector2 cursor_pos = GetUICursor().GetCursorPosition();
     if (UI().is_widescreen())
     {

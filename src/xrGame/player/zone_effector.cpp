@@ -14,6 +14,23 @@
 #include "xrEngine/EffectorPP.h"
 #include "xrEngine/IGame_Level.h"
 #include "base/inventory_space.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\player_condition.ltx
+struct PlayerZoneEffectData
+{
+    float at_first, least;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(at_first, "at_first");
+        in(least, "least", 0.f, 1.f);
+    }
+};
+const Tuning::Table<PlayerZoneEffectData> g_player_zone_effect{"engine_player_zone_effect"};
+} // namespace
 
 static EEffectorPPType next_effector_type()
 {
@@ -26,7 +43,7 @@ CZoneEffector::CZoneEffector() : m_effector_type(next_effector_type())
 {
     m_pp_effector = nullptr;
     m_pActor = nullptr;
-    m_factor = 0.1f;
+    m_factor = g_player_zone_effect->at_first;
 }
 
 CZoneEffector::~CZoneEffector() { Stop(); }
@@ -101,7 +118,7 @@ void CZoneEffector::Update(float dist, float r, ALife::EHitType hit_type)
     if (m_pp_effector)
     {
         m_factor = ((max_r - dist) / (max_r - min_r)) - protection;
-        clamp(m_factor, 0.01f, 1.0f);
+        clamp(m_factor, g_player_zone_effect->least, 1.0f);
     }
 }
 

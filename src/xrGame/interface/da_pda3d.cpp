@@ -12,6 +12,7 @@
 #include "item/player_hud.h"
 #include "object/Entity.h"
 #include "xrInterface/Stage/UIDialogHolder.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrScriptEngine/script_function.hpp"
 #include "xrUICore/Windows/UIWindow.h"
@@ -28,6 +29,20 @@ namespace da_pda3d
 {
 namespace
 {
+struct DeviceGlass
+{
+    float asks_scripts_every, shortest_start, start_interference, fault_held, drawn_around;
+    void Read(const Tuning::Section& in)
+    {
+        in(asks_scripts_every, "asks_scripts_every");
+        in(shortest_start, "shortest_start");
+        in(start_interference, "start_interference");
+        in(fault_held, "fault_held");
+        in(drawn_around, "drawn_around");
+    }
+};
+const Tuning::Table<DeviceGlass> g_glass{"engine_pda_device"};
+
 struct SCfg
 {
     bool loaded{};
@@ -70,7 +85,6 @@ struct ScriptSource
 };
 ScriptSource power{CScriptFunction<float>("dead_air_x64_pda3d.get_power"), 1.f};
 ScriptSource interference{CScriptFunction<float>("dead_air_x64_pda3d.get_interference"), 0.f};
-constexpr float script_period = 0.25f;
 constexpr float dark_from = 0.41f; // the blackout of model_pda_screen.ps
 float script_at{};
 
@@ -112,7 +126,7 @@ void load_cfg()
     cfg.screen_on_mark = clampr(cfg.screen_on_mark, 0.f, 1.f);
     cfg.boot_done_mark = clampr(cfg.boot_done_mark, cfg.screen_on_mark, 1.f);
     if (cfg.interference_ramp <= 0.f)
-        cfg.interference_ramp = 0.15f;
+        cfg.interference_ramp = SCfg{}.interference_ramp;
     cfg.joystick_period = std::max(cfg.joystick_period, 16u);
     if (ini.section_exist("pda3d_interference_levels"))
         for (const auto& [name, value] : ini.r_section("pda3d_interference_levels").Data)
@@ -149,7 +163,7 @@ void refresh_scripts()
 {
     power.refresh();
     interference.refresh();
-    script_at = Device.fTimeGlobal + script_period;
+    script_at = Device.fTimeGlobal + g_glass->asks_scripts_every;
 }
 
 // The interference is the strongest there is. A battery that is empty goes past the shader's blackout by the same number
@@ -253,7 +267,7 @@ void bound_device()
         mx.x = std::max(mx.x, x);
         mx.y = std::max(mx.y, y);
     }
-    constexpr float m = 0.012f; // what the clamp of the neighbours reaches
+    const float m = g_glass->drawn_around;
     g_pda_taa_bbox.set(clampr(mn.x - m, 0.f, 1.f), clampr(mn.y - m, 0.f, 1.f), clampr(mx.x + m, 0.f, 1.f),
         clampr(mx.y + m, 0.f, 1.f));
 }
@@ -410,7 +424,7 @@ void on_shown(u32 motion_start_ms, u32 motion_end_ms)
         screen_on_at = now;
         boot_until = now + cfg.boot_time;
     }
-    boot_until = std::max(boot_until, screen_on_at + 0.05f);
+    boot_until = std::max(boot_until, screen_on_at + g_glass->shortest_start);
 
     if (g_pda3d_dbg > 0)
         Msg("* [pda3d] boot: screen on at +%.2fs, ui live at +%.2fs", screen_on_at - now, boot_until - now);
@@ -456,13 +470,13 @@ void update()
 
     // The shader shows the start while `a` is set and x is past 0.08, so x is lifted there after the wave and not by it.
     const bool booting = boot_until > 0.f && now >= screen_on_at && now < boot_until;
-    const float x_out = booting ? std::max(x_smooth, 0.10f) : x_smooth;
+    const float x_out = booting ? std::max(x_smooth, g_glass->start_interference) : x_smooth;
 
     // What drives the tear and the shift of the picture. Held for a moment it is a fault of the tube, new in every frame it
     // would be white noise.
     if (now >= phase_at)
     {
-        phase_at = now + 0.125f;
+        phase_at = now + g_glass->fault_held;
         phase = ::Random.randF(0.f, 1.f);
     }
 

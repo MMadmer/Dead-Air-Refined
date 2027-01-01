@@ -2,8 +2,11 @@
 // Released under the MIT licence, see License.txt
 //
 // What a blow does to a person besides the wound: the barrel is thrown aside, and who goes stumbles.
-// [ai_blow] of dead_air_x64_ai.ltx (docs/dead-air/MODDING.md, "How people feel a blow").
+// [ai_blow] of dead_air_x64_ai.ltx (docs/dead-air/MODDING.md, "How people feel a blow"); where it is
+// silent, configs\engine\blow_feel.ltx is the answer.
 #pragma once
+
+#include <array>
 
 struct BlowRules
 {
@@ -27,6 +30,6 @@ struct BlowRules
     [[nodiscard]] Felt felt(Part part, float impulse, float wound) const;
 
 private:
-    float m_hard_push{100.f}, m_hard_wound{.6f};
-    Felt m_most[size_t(Part::count)]{{.8f, .35f}, {1.f, .35f}, {1.f, .35f}, {.6f, .7f}};
+    float m_hard_push, m_hard_wound;
+    std::array<Felt, size_t(Part::count)> m_most;
 };

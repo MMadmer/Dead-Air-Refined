@@ -36,6 +36,7 @@
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/Memory/Scratch.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/CustomHUD.h"
 #include "xrVoxel/xrVoxel.h"
 #include "Layers/Vulkan/Core/gvk_memory.h"
@@ -108,18 +109,41 @@ enum : u32
 // an axis, float2 texcoord.
 constexpr u32 kSkinnedLayout = (12u << 8) | (24u << 16) | (kTcFloat2 << 24) | (kNormalUnorm10 << 28);
 
-constexpr float kCellSize = 256.f;
+struct RtSceneLimits
+{
+    float cell_size{}; // of the static world: the meshes of a cell share a structure
+    // What a scene leaves free of the budget. The budget is what the system grants this process already, past what the
+    // desktop and the other programs hold, and the build's scratch and uncompacted structures go back after it: on a card of
+    // 8 GB at 1440p the level's textures and targets take 6.7 GB of the 7.25 GB granted, and a reserve of 512 MB kept the
+    // 170 MB a scene takes out of it.
+    u32 memory_reserve{};
+    // An update keeps the tree the last full build chose, and moved boxes only grow its nodes: the most of them in a row,
+    // of the whole scene and of a character.
+    u32 scene_updates{}, character_updates{};
+    u32 kept{}; // frames a moving object's structure outlives its last use
+    u32 least_texture{}; // the chain of a texture the rays read never goes below it: a reflection of what no pass draws stays sharp
+    float bare_crown{}; // a crown with no larger share of its leaves is there for no ray
+    float object_hemi{}; // the sky's light on a moving object without a light track
+
+    void Read(const Tuning::Section& in)
+    {
+        in(cell_size, "cell_size", 16.f);
+        in(memory_reserve, "memory_reserve");
+        in(scene_updates, "scene_updates");
+        in(character_updates, "character_updates");
+        in(kept, "kept");
+        in(least_texture, "least_texture", 1u);
+        in(bare_crown, "bare_crown");
+        in(object_hemi, "object_hemi");
+    }
+    u64 reserve() const { return u64(memory_reserve) << 20; }
+};
+const Tuning::Table<RtSceneLimits> g_rt_scene_limits{"engine_ray_tracing_scene"};
+
 constexpr u64 kScratchBatch = 64ull << 20;
-// What a scene leaves free of the budget. The budget is what the system grants this process already, past what the
-// desktop and the other programs hold, and the build's scratch and uncompacted structures go back after it: on a card of
-// 8 GB at 1440p the level's textures and targets take 6.7 GB of the 7.25 GB granted, and a reserve of 512 MB kept the
-// 170 MB a scene takes out of it.
-constexpr u64 kVramReserve = 256ull << 20;
 constexpr u32 kMaxDynamicInstances = 512;
 constexpr u32 kMaxTerrainInstances = 2048; // the voxel terrain's chunks
 constexpr u64 kDynamicScratch = 32ull << 20;
-constexpr u32 kSkinRebuildFrames = 30;
-constexpr u32 kDynamicEvictFrames = 300;
 // Structures and scratch regions start at 256 bytes (Vulkan asks 256 at most).
 constexpr u64 kAsAlign = 256;
 
@@ -596,10 +620,9 @@ gvk::ShaderResourceView* da_rt_texture_view(CTexture* t)
 {
     if (!t)
         return nullptr;
-    // (The rays read it: the census counts it as drawn. Its chain never goes below 512 texels, so a reflection of
-    // what no pass draws stays sharp.)
+    // (The rays read it: the census counts it as drawn.)
     t->m_bound_frame.store(Device.dwFrame, std::memory_order_relaxed);
-    t->stream_floor(512);
+    t->stream_floor(g_rt_scene_limits->least_texture);
     return t->get_SRView();
 }
 
@@ -940,7 +963,7 @@ void da_rt_shed_crowns()
     if (day == g_scene.crowns_day)
         return;
     g_scene.crowns_day = std::move(day);
-    constexpr float bare = 0.01f;
+    const float bare = g_rt_scene_limits->bare_crown;
     for (const u32 i : g_scene.crowns)
     {
         const u32 flags = g_scene.instance_records[i].flags;
@@ -962,9 +985,7 @@ bool da_rt_build_tlas(DaRtSection& section, const DaRtInstanceDesc* dynamic, u32
     const bool blas_changed = std::exchange(g_scene.tlas_blas_changed, false);
     // The static instances change only with the scene (which makes the structure anew): the moving ones decide. The same
     // records and no refit: the structure is this frame's already. The same structures, masks, flags and ids with other
-    // transforms, or a refit: an update, at most kTlasUpdates in a row, since an update keeps the tree the last full
-    // build chose and moved boxes only grow its nodes.
-    constexpr u32 kTlasUpdates = 30;
+    // transforms, or a refit: an update, at most scene_updates in a row.
     bool update = false;
     if (g_scene.tlas_valid && g_scene.binding.tlas && total == g_scene.tlas_last_total && flags == g_scene.tlas_last_flags &&
         dynamic_count == g_scene.tlas_last_dynamic.size())
@@ -972,7 +993,7 @@ bool da_rt_build_tlas(DaRtSection& section, const DaRtInstanceDesc* dynamic, u32
         const DaRtInstanceDesc* last = g_scene.tlas_last_dynamic.data();
         if (!blas_changed && (!dynamic_count || !std::memcmp(dynamic, last, dynamic_count * sizeof(DaRtInstanceDesc))))
             return true;
-        update = g_scene.tlas_updates < kTlasUpdates;
+        update = g_scene.tlas_updates < g_rt_scene_limits->scene_updates;
         for (u32 i = 0; update && i < dynamic_count; ++i)
         {
             const DaRtInstanceDesc& a = dynamic[i];
@@ -1024,14 +1045,15 @@ bool da_rt_scene_build()
     CTimer timer;
     timer.Start();
 
-    // 1. Structures: static meshes by 256 m cell and class, multiple-use models by their geometry.
+    // 1. Structures: static meshes by cell and class, multiple-use models by their geometry.
     g_scene.meshes.clear();
     g_scene.blases.clear();
     xr_flat_hash_map<u64, u32> cells;
+    const float cell_size = g_rt_scene_limits->cell_size;
     for (const DaRtStaticItem& item : g_scene.statics)
     {
-        const s64 cx = s64(std::floor(item.center.x / kCellSize)) + 32768;
-        const s64 cz = s64(std::floor(item.center.z / kCellSize)) + 32768;
+        const s64 cx = s64(std::floor(item.center.x / cell_size)) + 32768;
+        const s64 cz = s64(std::floor(item.center.z / cell_size)) + 32768;
         const u64 key = (u64(item.mask) << 40) | (u64(cx & 0xFFFFF) << 20) | u64(cz & 0xFFFFF);
         auto [it, fresh] = cells.emplace(key, u32(g_scene.blases.size()));
         if (fresh)
@@ -1098,18 +1120,19 @@ bool da_rt_scene_build()
     if (da_rt_video_memory(budget, usage) && budget)
     {
         const u64 free = budget > usage ? budget - usage : 0;
-        if (free < estimate + kVramReserve)
+        const u64 reserve = g_rt_scene_limits->reserve();
+        if (free < estimate + reserve)
         {
             const u64 kept = estimate > foliage_total ? estimate - foliage_total : 0;
-            drop_foliage = free >= kept + kVramReserve;
+            drop_foliage = free >= kept + reserve;
             if (!drop_foliage)
             {
                 if (g_rt_retry.tries < kRetryLogged)
                     Msg("! [rt] scene refused: %.0f MB would leave less than %.0f MB of the %.0f MB video memory budget free "
                         "(%.0f MB in use)",
-                        estimate / 1048576.0, kVramReserve / 1048576.0, budget / 1048576.0, usage / 1048576.0);
+                        estimate / 1048576.0, reserve / 1048576.0, budget / 1048576.0, usage / 1048576.0);
                 g_rt_retry.memory_short = true;
-                g_rt_retry.need = kept + kVramReserve;
+                g_rt_retry.need = kept + reserve;
                 return false;
             }
             Msg("~ [rt] scene: trees left out of the reflections to stay within the video memory budget");
@@ -1679,7 +1702,7 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
     const ScratchScope scratch;
     ScratchVector<ISpatial*> found(scratch);
     ScratchVector<Reached> reached(scratch);
-    g_pGamePersistent->SpatialSpace.q_sphere(found, STYPE_RENDERABLE, camera, tier.rigid_radius);
+    g_pGamePersistent->SpatialSpace.q_sphere(found, STYPE_RENDERABLE, camera, tier.objects_radius);
     IGameObject* viewer = g_pWorld ? g_pWorld->CurrentViewEntity() : nullptr;
     for (ISpatial* spatial : found)
     {
@@ -1691,24 +1714,24 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
             continue;
         const float distance = camera.distance_to(data.xform.c);
         const bool character = static_cast<CRenderVisual*>(data.visual)->Type == MT_SKELETON_ANIM;
-        if (distance > tier.rigid_radius || (character && distance > tier.skinned_radius))
+        if (distance > tier.objects_radius || (character && distance > tier.characters_radius))
             continue;
         reached.push_back({renderable, distance, character});
     }
     std::sort(reached.begin(), reached.end(), [](const Reached& a, const Reached& b) {
         return a.distance != b.distance ? a.distance < b.distance : std::less<IRenderable*>()(a.renderable, b.renderable);
     });
-    // The nearest skinned_max characters, with what they carry; the others are left to their shadow maps whole. Those are
-    // not even asked what they show: a character is posed to tell where his gear hangs.
+    // The nearest characters, characters_most of them, with what they carry; the others are left to their shadow maps
+    // whole. Those are not even asked what they show: a character is posed to tell where his gear hangs.
     u32 characters = 0;
     for (const Reached& r : reached)
     {
-        if (r.character && characters >= tier.skinned_max)
+        if (r.character && characters >= tier.characters_most)
             continue;
         RenderData& data = r.renderable->GetRenderData();
-        float hemi = 0.5f;
+        float hemi = g_rt_scene_limits->object_hemi;
         if (data.pROS)
-            hemi = 0.75f * static_cast<CROS_impl*>(data.pROS)->peek_hemi();
+            hemi = g_surface_light->thing_hemi * static_cast<CROS_impl*>(data.pROS)->peek_hemi();
         // What it shows, all with its distance: the weapon in its hands and its gear cast with it.
         for (const ScenePart& part : data.proxy.ask(*r.renderable))
         {
@@ -1728,7 +1751,7 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
         for (const ScenePart& part : g_pWorld->pHUD->Actor_Shadow_Parts())
         {
             da_rt_pose(part.visual);
-            sel.roots.push_back({nullptr, part.visual, part.xform, 0.5f});
+            sel.roots.push_back({nullptr, part.visual, part.xform, g_rt_scene_limits->object_hemi});
         }
     }
     if (!shadows)
@@ -2022,7 +2045,7 @@ void da_rt_update_dynamic(DaRtSection& section)
         entry.last_frame = frame_index;
         if (!entry.built)
         {
-            if (builds >= tier.blas_per_frame)
+            if (builds >= tier.new_objects)
                 continue;
             const DaRtTriangles g = da_rt_triangles(vb + mesh.vb_offset, mesh.stride, mesh.vertex_count, ib + mesh.ib_offset,
                 mesh.index_count, mesh.flags & kGeomAlpha);
@@ -2095,7 +2118,7 @@ void da_rt_update_dynamic(DaRtSection& section)
         Refit& r = refits.emplace_back();
         r.entry = &entry;
         r.geometry = da_rt_triangles(vb + offset, sizeof(SkinnedVertex), entry.vertices, ib + first * 2, count, flags & kGeomAlpha);
-        r.update = entry.built && frame_index - entry.built_frame < kSkinRebuildFrames;
+        r.update = entry.built && frame_index - entry.built_frame < g_rt_scene_limits->character_updates;
     }
     if (!refits.empty())
     {
@@ -2234,10 +2257,10 @@ void da_rt_update_dynamic(DaRtSection& section)
 // Structures nobody used for a while go (after the GPU is done with them).
 void da_rt_evict_dynamic()
 {
-    const u32 now = Device.dwFrame;
+    const u32 now = Device.dwFrame, kept = g_rt_scene_limits->kept;
     for (auto it = g_scene.dyn_blas.begin(); it != g_scene.dyn_blas.end();)
     {
-        if (now - it->second.last_frame > kDynamicEvictFrames)
+        if (now - it->second.last_frame > kept)
         {
             da_rt_release(it->second.as);
             it = g_scene.dyn_blas.erase(it);
@@ -2247,7 +2270,7 @@ void da_rt_evict_dynamic()
     }
     for (auto it = g_scene.skinned.begin(); it != g_scene.skinned.end();)
     {
-        if (now - it->second.last_frame > kDynamicEvictFrames)
+        if (now - it->second.last_frame > kept)
         {
             da_rt_release(it->second.as);
             it = g_scene.skinned.erase(it);
@@ -2258,7 +2281,7 @@ void da_rt_evict_dynamic()
     // The records naming these slots were evicted with them (looked up every frame they are used).
     for (auto it = g_scene.dyn_textures.begin(); it != g_scene.dyn_textures.end();)
     {
-        if (now - it->second.last_frame > kDynamicEvictFrames)
+        if (now - it->second.last_frame > kept)
         {
             da_rt_free_bindless(it->second.index);
             it = g_scene.dyn_textures.erase(it);
@@ -2268,7 +2291,7 @@ void da_rt_evict_dynamic()
     }
     for (auto it = g_scene.buffers.begin(); it != g_scene.buffers.end();)
     {
-        if (it->second.held && now - it->second.last_frame > kDynamicEvictFrames)
+        if (it->second.held && now - it->second.last_frame > kept)
         {
             da_rt_free_bindless(it->second.index);
             std::erase(g_scene.written_buffers, static_cast<gvk::Resource*>(it->first));

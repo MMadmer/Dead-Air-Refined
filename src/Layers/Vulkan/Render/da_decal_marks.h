@@ -3,11 +3,41 @@
 #pragma once
 
 #include "SkinVertex.h"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
 // The marks the world carries - bullet holes, blood, scorch - as boxes that project a picture onto what lies in them
 // (da_decals.h draws them). Nothing here knows the renderer.
+
+// configs\engine\marks.ltx.
+struct MarkRules
+{
+    u32 budget, of_effects;
+    float level_reach, body_reach, same, turn, body_size, large_from, large_depth, least_depth, flattened, ageing_in_view,
+        smallest, blood_on_grass;
+    xr_string blood_name;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(budget, "budget", 1, 1 << 16);
+        in(of_effects, "of_effects", 0, 1 << 16);
+        in(level_reach, "level_reach");
+        in(body_reach, "body_reach");
+        in(same, "same");
+        in(turn, "turn");
+        in(body_size, "body_size", 0.01f);
+        in(large_from, "large_from");
+        in(large_depth, "large_depth");
+        in(least_depth, "least_depth", 0.001f);
+        in(flattened, "flattened");
+        in(ageing_in_view, "ageing_in_view", 0.f);
+        in(smallest, "smallest", 0.01f);
+        in(blood_name, "blood_name");
+        in(blood_on_grass, "blood_on_grass");
+    }
+};
+inline const Tuning::Table<MarkRules> g_mark_rules{"engine_marks"};
 
 // The box: x points along the picture's width, y up it, z into the surface. Each is a half axis, its length the half
 // extent; together they turn as a camera's do.
@@ -105,10 +135,6 @@ struct DecalMark
 class DecalMarks
 {
 public:
-    static constexpr u32 kBudget = 4096;
-    // Two marks of one look on one body nearer than this are one.
-    static constexpr float kSame = .02f;
-
     // It takes the place of the mark it covers, or, the budget spent, of the oldest one. `at` is the point it was made at,
     // in the space of the body.
     void add(const DecalMark& mark, const Fvector& at);

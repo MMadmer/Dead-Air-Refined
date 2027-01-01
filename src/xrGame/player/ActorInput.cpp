@@ -41,6 +41,8 @@
 #include "player/PdaInHands.h"
 #include "player/da_pda3d.h"
 #include "player/PlayerCommand.h"
+#include "player/MouseTurn.h"
+#include "player/PlayerData.h"
 #include "player/PlayerMovement.h"
 #include "player/QuickSlots.h"
 #include "object/Screen.h"
@@ -53,16 +55,41 @@
 
 namespace
 {
-// The one that is on already, for a vision is ended by the device it was begun with; else the first that can.
-CTorch* FindNightVisionDevice(const CActor& actor)
+// configs\engine\player_view.ltx, player.ltx
+struct PlayerKeysData
 {
-    CTorch* device{};
-    const auto look_at = [&device](auto* const item)
+    float drags_after, puts_away_after;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(drags_after, "drags_after", EPS);
+        in(puts_away_after, "puts_away_after");
+    }
+};
+const Tuning::Table<PlayerKeysData> g_player_keys{"engine_player_keys"};
+
+struct PlayerFlightData
+{
+    float speed, slow, fast;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(speed, "speed");
+        in(slow, "slow");
+        in(fast, "fast");
+    }
+};
+const Tuning::Table<PlayerFlightData> g_player_flight{"engine_player_flight"};
+
+// Shows every device of night vision he wears, one in a slot that is attached as well twice.
+template <typename Visit>
+void EachNightVisionDevice(const CActor& actor, Visit&& visit)
+{
+    const auto look_at = [&visit](auto* const item)
     {
         CTorch* const torch = smart_cast<CTorch*>(item);
-        if (torch && torch->NightVisionEnabled() &&
-            (!device || (torch->GetNightVisionStatus() && !device->GetNightVisionStatus())))
-            device = torch;
+        if (torch && torch->NightVisionEnabled())
+            visit(*torch);
     };
 
     constexpr u16 preferredSlots[]{NVD_SLOT, TORCH_SLOT};
@@ -70,6 +97,17 @@ CTorch* FindNightVisionDevice(const CActor& actor)
         look_at(actor.inventory().ItemFromSlot(slot));
     for (CAttachableItem* item : actor.attached_objects())
         look_at(item);
+}
+
+// The one that is on already, for a vision is ended by the device it was begun with; else the first that can.
+CTorch* FindNightVisionDevice(const CActor& actor)
+{
+    CTorch* device{};
+    EachNightVisionDevice(actor, [&device](CTorch& torch)
+    {
+        if (!device || (torch.GetNightVisionStatus() && !device->GetNightVisionStatus()))
+            device = &torch;
+    });
     return device;
 }
 }
@@ -397,8 +435,8 @@ void CActor::IR_OnMouseMove(float dx, float dy)
     if (GamePersistent().IsTuningHud())
         return;
 
-    const float scale = LookZoom() * psMouseSens * psMouseSensScale / 50.f;
-    TurnView(dx * scale, (psMouseInvert.test(1) ? -dy : dy) * scale * 3.f / 4.f);
+    const Fvector2 turn = g_mouse_view->Turn(dx, dy, LookZoom());
+    TurnView(turn.x, turn.y);
 }
 
 void CActor::IR_OnControllerAttitudeChange(Fvector change)
@@ -461,7 +499,7 @@ void CActor::ActorUse()
         return;
     }
 
-    if (Level().IR_GetKeyState(SDL_SCANCODE_LSHIFT))
+    if (Level().IR_GetKeyState(CarryKey))
     {
         // Dragging and opening corpse UI in one use action leaves the corpse owned by two systems.
         if (CarryPointed())
@@ -497,16 +535,15 @@ void CActor::UsePointed()
         break;
     case Interaction::Kind::Body:
     {
-        constexpr u32 certainly_dead_ms = 3000;
         CInventoryOwner* const person = object->cast_inventory_owner();
         const CEntityAlive* const body = object->cast_entity_alive();
         if (person && !person->deadbody_closed_status() && body->AlreadyDie() &&
-            body->GetLevelDeathTime() + certainly_dead_ms < Device.dwTimeGlobal)
+            body->GetLevelDeathTime() + g_player->open_body_after < Device.dwTimeGlobal)
             screen::search(*this, *person);
         break;
     }
     case Interaction::Kind::Seat:
-        if (!Level().IR_GetKeyState(SDL_SCANCODE_LSHIFT))
+        if (!Level().IR_GetKeyState(CarryKey))
             Level().Post({ GEG_PLAYER_ATTACH_HOLDER, ID(), GameEvent::Object{ object->ID() } });
         break;
     case Interaction::Kind::Item:
@@ -525,7 +562,7 @@ void CActor::HoldUse()
 {
     if (m_use_held < 0.f)
         return;
-    constexpr float drags_after = 0.45f;
+    const float drags_after = g_player_keys->drags_after;
     m_use_held += Device.fTimeDelta;
     const bool points = PointsAtBodyToDrag();
     if (points && m_use_held < drags_after)
@@ -571,9 +608,8 @@ void CActor::HoldReload()
 {
     if (m_reload_held < 0.f)
         return;
-    constexpr float puts_away_after = 0.4f;
     m_reload_held += Device.fTimeDelta;
-    if (m_reload_held < puts_away_after)
+    if (m_reload_held < g_player_keys->puts_away_after)
         return;
     m_reload_held = -1.f;
     if (HandsHoldItem())
@@ -734,14 +770,25 @@ void CActor::SwitchNightVision(bool visionOn, bool useSounds)
         device->SwitchNightVision(visionOn, useSounds);
 }
 
-void CActor::RestoreNightVision()
+bool CActor::CoverNightVision(u16 sight)
 {
-    if (CTorch* device = FindNightVisionDevice(*this))
-    {
-        device->SwitchNightVision(true, false);
-        if (CNightVisionEffector* nightVision = device->GetNightVision(); nightVision && nightVision->IsActive())
-            nightVision->PlaySounds(CNightVisionEffector::eIdleSound);
-    }
+    CTorch* const device = FindNightVisionDevice(*this);
+    if (!device)
+        return false;
+    device->CoverNightVision(sight);
+    return true;
+}
+
+void CActor::UncoverNightVision(u16 sight)
+{
+    EachNightVisionDevice(*this, [sight](CTorch& device) { device.UncoverNightVision(sight); });
+}
+
+bool CActor::HidesNightVision(u16 sight) const
+{
+    bool hides = false;
+    EachNightVisionDevice(*this, [&hides, sight](const CTorch& device) { hides |= device.HidesNightVision(sight); });
+    return hides;
 }
 
 bool CActor::GetNightVisionStatus() const
@@ -768,11 +815,11 @@ void CActor::SwitchTorch()
 
 void CActor::Fly(const Fvector& way)
 {
-    float speed = 6.f; // metres a second
+    float speed = g_player_flight->speed;
     if (pInput->iGetAsyncKeyState(SDL_SCANCODE_LSHIFT))
-        speed *= 0.25f;
+        speed *= g_player_flight->slow;
     else if (pInput->iGetAsyncKeyState(SDL_SCANCODE_LALT))
-        speed *= 4.f;
+        speed *= g_player_flight->fast;
 
     Fmatrix heading;
     heading.rotateY(-cam_Active()->GetWorldYaw());

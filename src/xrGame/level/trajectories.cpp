@@ -7,6 +7,24 @@
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/IGame_Level.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\thrown_things.ltx. Lengths in metres.
+struct ThrowPath
+{
+    float step, off, at_end;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(step, "step", 0.001f);
+        in(off, "off", 0.001f);
+        in(at_end, "at_end");
+    }
+};
+const Tuning::Table<ThrowPath> g_throw_path{"engine_throw_path"};
+} // namespace
 
 static void trajectory_get_position(
     Fvector& result, const Fvector& start_position, const Fvector& velocity, const Fvector& gravity, const float& time)
@@ -44,7 +62,7 @@ static float trajectory_select_pick_time(const float& start_low, float high, con
 {
     float low = start_low;
     float check_time = high;
-    float time_epsilon = .1f / velocity.magnitude();
+    float time_epsilon = g_throw_path->step / velocity.magnitude();
     while (!fsimilar(low, high, time_epsilon))
     {
         float distance = trajectory_pick_error(start_low, check_time, start, velocity, gravity);
@@ -162,7 +180,7 @@ bool trajectory_intersects_geometry(float trajectory_time, Fvector const& trajec
     Fvector const& box_size)
 {
     const Fvector gravity = Fvector().set(0.f, -physics_world()->Gravity(), 0.f);
-    const float epsilon = .1f;
+    const float epsilon = g_throw_path->off;
 
     float low = 0.f;
     const float high = trajectory_time;
@@ -173,7 +191,7 @@ bool trajectory_intersects_geometry(float trajectory_time, Fvector const& trajec
         if (!trajectory_check_collision(low, time, trajectory_start, trajectory_velocity, gravity, self_object,
                 ignored_object, collide_position, temp_rq_results, box_size, out_trajectory_picks, out_collide_tris))
         {
-            if (fsimilar(time, high) && collide_position.similar(trajectory_end, .2f))
+            if (fsimilar(time, high) && collide_position.similar(trajectory_end, g_throw_path->at_end))
                 break;
 
             return true;

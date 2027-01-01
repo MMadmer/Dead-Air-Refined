@@ -13,10 +13,13 @@
 #include "xrEngine/da_ice.h"
 #include "xrEngine/da_media.h"
 #include "xrPhoto/Look.h"
+#include "xrCore/Tuning.h"
+#include "Layers/Vulkan/Render/da_cloud_map.h"
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_prints.h"
 #include "Layers/Vulkan/Render/da_ground_wet.h"
 #include "Layers/Vulkan/Render/da_haze.h"
+#include "Layers/Vulkan/Render/da_scene_light.h"
 #include "Layers/Vulkan/Render/da_sky.h"
 #include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
@@ -43,6 +46,34 @@ extern int ps_r__rain_quality;
 
 namespace xray::render
 {
+namespace
+{
+struct FogDistance
+{
+    float visibility_reference;
+
+    void Read(const Tuning::Section& in) { in(visibility_reference, "visibility_reference", 0.01f); }
+};
+const Tuning::Table<FogDistance> g_fog_distance{"engine_fog_distance"};
+
+struct CloudCover
+{
+    float least, by_opacity, closed_by_rain, shadow_from, darkening_from, darkening_to, darkening;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(least, "least");
+        in(by_opacity, "by_opacity");
+        in(closed_by_rain, "closed_by_rain");
+        in(shadow_from, "shadow_from");
+        in(darkening_from, "darkening_from");
+        in(darkening_to, "darkening_to", darkening_from + 0.001f);
+        in(darkening, "darkening", 0.f, 1.f);
+    }
+};
+const Tuning::Table<CloudCover> g_cloud_cover{"engine_cloud_cover"};
+} // namespace
+
 // matrices
 #define BIND_DECLARE(xf)\
     class cl_xform_##xf : public R_draw_setup\
@@ -177,7 +208,7 @@ static cl_VPtexgen binder_VPtexgen;
 // distances by the haze knobs, fog_plane took them raw. At stock settings that is a factor of
 // 2/3, so the water kept half again as much visible range as the shore around it and stayed
 // legible in murk that had already swallowed everything else.
-static void fog_bounds(float& n, float& f)
+void da_fog_bounds(float& n, float& f)
 {
     n = env::frame().weather.fog_near;
     f = env::frame().weather.fog_far;
@@ -185,13 +216,12 @@ static void fog_bounds(float& n, float& f)
     // Haze distance (r__fog_dist): 1.0 is exactly the weather values. Both bounds scale
     // together, so the whole start-end shifts while the gradient shape and the differences
     // between weathers survive. With the haze master at zero the weather distances stay
-    // untouched. The visibility-distance follow is a RATIO from 1.5 - the position the
-    // haze was tuned at - because a difference goes negative at the slider's low end.
+    // untouched. The visibility-distance follow is a RATIO from the position the
+    // haze was tuned at, because a difference goes negative at the slider's low end.
     float k = (ps_r__fog_dist > 0.f) ? (1.f + (ps_r__fog_dist - 1.f) * ps_r__fog) : 1.f;
-    constexpr float visReference = 1.5f;
     if (ps_r__fog > 0.001f && ps_r__fog_follow_vis > 0.001f && psVisDistance > 0.01f)
     {
-        const float ratio = psVisDistance / visReference;
+        const float ratio = psVisDistance / g_fog_distance->visibility_reference;
         k *= 1.f + (ratio - 1.f) * ps_r__fog_follow_vis;
     }
     if (photo::g_look.on)
@@ -202,10 +232,6 @@ static void fog_bounds(float& n, float& f)
         f *= k;
     }
 }
-
-// The same ramp for the ray traced reflections' off-screen hits, which fog themselves the way the
-// combine fogs the frame (da_rt_passes.cpp).
-void da_rt_fog_bounds(float& near_m, float& far_m) { fog_bounds(near_m, far_m); }
 
 class cl_fog_plane : public R_view_setup
 {
@@ -221,7 +247,7 @@ class cl_fog_plane : public R_view_setup
         plane.mul(denom);
 
         float A, far_d;
-        fog_bounds(A, far_d);
+        da_fog_bounds(A, far_d);
         const float B = 1 / (far_d - A);
         Fvector4 result;
         result.set(-plane.x * B, -plane.y * B, -plane.z * B, 1 - (plane.w - A) * B);
@@ -233,16 +259,7 @@ static cl_fog_plane binder_fog_plane;
 // fog-params
 class cl_fog_params : public R_frame_setup
 {
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        float n, f;
-        fog_bounds(n, f);
-
-        const float r = 1 / (f - n);
-        Fvector4 result;
-        result.set(-n * r, n, f, r);
-        cmd_list.set_c(C, result);
-    }
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_scene_fog_params()); }
 };
 static cl_fog_params binder_fog_params;
 
@@ -504,12 +521,12 @@ static float da_cloud_cover_from_weather()
     if (ps_r__clouds_cover >= 0.f)
         return ps_r__clouds_cover;
     const float alpha = clampr(e.clouds_color.w, 0.f, 1.f);
-    const float cover = 0.2f + 0.55f * alpha;
-    return clampr(cover + (closed_deck - cover) * clampr(e.asked_rain * 1.5f, 0.f, 1.f) * alpha, 0.f, 1.f);
+    const float cover = g_cloud_cover->least + g_cloud_cover->by_opacity * alpha;
+    return clampr(cover + (closed_deck - cover) * clampr(e.asked_rain * g_cloud_cover->closed_by_rain, 0.f, 1.f) * alpha, 0.f, 1.f);
 }
 
-// How far an overcast darkens the sky where the fog hides the deck (da_clouds.ps): none in fair weather, 70 % under
-// a closed storm deck. The haze takes the same share off its sky colour (da_sky_tint, r2.cpp): a fogged tree that
+// How far an overcast darkens the sky where the fog hides the deck (da_clouds.ps): none in fair weather, the most under
+// a closed storm deck. The haze takes the same share off its sky colour (da_scene_sky_tint): a fogged tree that
 // converged to the undarkened sky stood out white against the storm's.
 float da_sky_overcast()
 {
@@ -517,8 +534,9 @@ float da_sky_overcast()
     // (A front's deck over the eye: between the two inner places it is told at.)
     const std::array<float, 4>& deck = env::frame().weather.front.clouds;
     cover += (closed_deck - cover) * 0.5f * (deck[1] + deck[2]);
-    const float t = clampr((cover - 0.4f) / (0.95f - 0.4f), 0.f, 1.f);
-    return 0.7f * t * t * (3.f - 2.f * t);
+    const CloudCover& look = *g_cloud_cover;
+    const float t = clampr((cover - look.darkening_from) / (look.darkening_to - look.darkening_from), 0.f, 1.f);
+    return look.darkening * t * t * (3.f - 2.f * t);
 }
 
 static class cl_da_cloud_params : public R_frame_setup
@@ -538,7 +556,7 @@ static class cl_da_cloud_front : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        constexpr float step = env::FrontFrame::reach / 1.5f;
+        const float step = env::FrontFrame::Reach() / 1.5f;
         const Fvector2& way = env::frame().weather.front.way;
         const Fvector& eye = Device.vCameraPosition;
         cmd_list.set_c(C, way.x / step, way.y / step, 1.5f - (eye.x * way.x + eye.z * way.y) / step, 0.f);
@@ -557,7 +575,6 @@ static class cl_da_cloud_front_deck : public R_frame_setup
 // Where this frame's cloud map sits: centre XZ, edge length, 1/edge (phase_cloud_map).
 extern float g_da_cloud_map_center_x;
 extern float g_da_cloud_map_center_z;
-extern float g_da_cloud_map_extent;
 
 // The clouds' shadow constants (da_cloud_params, da_cloud_params2, da_cloud_map) for the ray traced passes.
 void da_rt_cloud_constants(Fvector4& params, Fvector4& params2, Fvector4& map)
@@ -566,8 +583,8 @@ void da_rt_cloud_constants(Fvector4& params, Fvector4& params2, Fvector4& map)
     const float cover = da_cloud_cover_from_weather();
     params.set(cover, air.cloud_altitude, air.cloud_ofs.x, air.cloud_ofs.y);
     const int quality = ps_r__clouds_quality_override >= 0 ? ps_r__clouds_quality_override : ps_r__clouds_quality;
-    params2.set(float(quality), air.cloud_thickness, air.time, cover > 0.02f ? 1.f : 0.f);
-    map.set(g_da_cloud_map_center_x, g_da_cloud_map_center_z, g_da_cloud_map_extent, 1.f / g_da_cloud_map_extent);
+    params2.set(float(quality), air.cloud_thickness, air.time, cover > g_cloud_cover->shadow_from ? 1.f : 0.f);
+    map.set(g_da_cloud_map_center_x, g_da_cloud_map_center_z, g_cloud_map->extent, 1.f / g_cloud_map->extent);
 }
 
 // The traced global illumination this frame (da_rt.h): x live.
@@ -618,8 +635,8 @@ static class cl_da_cloud_map : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, g_da_cloud_map_center_x, g_da_cloud_map_center_z, g_da_cloud_map_extent,
-            1.f / g_da_cloud_map_extent);
+        cmd_list.set_c(C, g_da_cloud_map_center_x, g_da_cloud_map_center_z, g_cloud_map->extent,
+            1.f / g_cloud_map->extent);
     }
 } binder_da_cloud_map;
 
@@ -632,7 +649,7 @@ static class cl_da_cloud_params2 : public R_frame_setup
         const float cover = da_cloud_cover_from_weather();
         // The map's alpha holds the column's transmittance through the volume; this is only
         // the switch (0 = no shadow) and the strength the deck casts with.
-        const float density = cover > 0.02f ? 1.f : 0.f;
+        const float density = cover > g_cloud_cover->shadow_from ? 1.f : 0.f;
         const int quality = ps_r__clouds_quality_override >= 0 ? ps_r__clouds_quality_override : ps_r__clouds_quality;
         cmd_list.set_c(C, float(quality), env::frame().wind.cloud_thickness, env::frame().wind.time, density);
     }
@@ -1014,7 +1031,7 @@ static class cl_da_ice_state final : public R_frame_setup
         const SDaClimateState& st = da_climate_state();
         const bool on = da_climate_enabled();
         cmd_list.set_c(C, float(s_ice_holes_n), on ? st.ice[0] : 0.f, on ? st.ice[1] : 0.f,
-            on ? clampr(st.ice_rot[0] / 15.f, 0.f, 1.f) : 0.f);
+            on ? da_climate_ice_rot(false) : 0.f);
     }
 } binder_da_ice_state;
 static class cl_da_ice_holes final : public R_frame_setup

@@ -14,6 +14,7 @@
 #include "alife/alife_level_registry.h"
 #include "alife/alife_object_registry.h"
 #include "alife/held_things.h"
+#include "alife/IPlayedLevel.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "alife/xrServer.h"
 #include "base/ai_space.h"
@@ -55,6 +56,17 @@ void CALifeSwitchManager::remove_online(CSE_ALifeDynamicObject* object, bool upd
 
     // The server takes the holder and everything he has apart as they leave the level: each is given back what it held.
     const xr_vector<HeldThing> things = things_of(objects(), *object);
+    if (IPlayedLevel* const level = played_level())
+    {
+        const auto tell = [level](const CSE_ALifeDynamicObject& thing)
+        {
+            if (smart_cast<const CSE_ALifeItem*>(&thing))
+                level->TellItem(thing.ID);
+        };
+        tell(*object);
+        for (const auto& [thing, holder] : things)
+            tell(*thing);
+    }
     server().Destroy(*object, false);
     VERIFY(object->children.empty());
     object->ID = server().PerformIDgen(object->ID);

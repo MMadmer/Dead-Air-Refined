@@ -28,7 +28,7 @@ public:
 
 private:
     // The sign and the scale of health or of strength. With the attribute "fade" of its group it is seen for so many
-    // seconds after a change, and fades to the opacity "faded" while more than a half is left.
+    // seconds after a change, and fades to the opacity "faded" while enough of it is left (hud_look.ltx).
     struct SVital
     {
         CUIStatic* group{};
@@ -52,7 +52,7 @@ private:
 
     void InitVital(CUIXml& xml, SVital& vital, pcstr group, pcstr bar, CUIWindow* parent);
     void InitWeapon(CUIXml& xml);
-    void InitHazard(CUIXml& xml, ui::HudHazard hazard, pcstr node, pcstr texture);
+    void InitHazard(CUIXml& xml, ui::HudHazard hazard, pcstr node);
 
     void ShowVital(SVital& vital, float value, bool warns);
     void FadeVital(SVital& vital, bool bad);

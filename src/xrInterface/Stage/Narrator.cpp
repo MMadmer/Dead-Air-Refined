@@ -5,6 +5,7 @@
 #include "xrInterface/Stage/Narrator.h"
 
 #include "xrCore/Text/CodePage.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/Accessibility.h"
 #include "xrInterface/Model/Hud.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
@@ -81,13 +82,19 @@ const CUIOptionRow* row_of(const CUIWindow& control)
     return nullptr;
 }
 
-constexpr u32 k_pieces = 6;
+struct NarratorData
+{
+    u32 pieces_most;
+
+    void Read(const Tuning::Section& in) { in(pieces_most, "pieces_most"); }
+};
+const Tuning::Table<NarratorData> g_narrator{"engine_narrator"};
 
 void read(const CUIWindow& control, xr_string& name, xr_string& value)
 {
     name = plain(control.Spoken());
     value = plain(control.SpokenValue());
-    u32 left = k_pieces;
+    u32 left = g_narrator->pieces_most;
     if (const CUIOptionRow* const row = row_of(control); row && row->Caption())
     {
         const xr_string own = name;

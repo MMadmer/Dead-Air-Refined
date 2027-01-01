@@ -4,9 +4,11 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Talk/UITalkDialogWnd.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
+#include "xrInterface/Views/Pda/UIPdaPage.h"
 #include "xrInterface/Views/Talk/UITalkLines.h"
 #include "xrUICore/Buttons/UIBtnHint.h"
 #include "xrUICore/Lines/UILines.h"
@@ -28,17 +30,17 @@ namespace
 constexpr pcstr talk_item = "question_item";
 constexpr pcstr talk_thing = "iconed_answer_item";
 
-pcstr talk_attitude_look(const ui::Attitude attitude)
+struct TalkPaneData
 {
-    switch (attitude)
+    float key_size, key_gap, edge;
+    void Read(const Tuning::Section& in)
     {
-    case ui::Attitude::Friend: return "attitude_friend";
-    case ui::Attitude::Neutral: return "attitude_neutral";
-    case ui::Attitude::Enemy:
-    case ui::Attitude::Worst: return "attitude_enemy";
-    default: return nullptr;
+        in(key_size, "key_size");
+        in(key_gap, "key_gap");
+        in(edge, "edge");
     }
-}
+};
+const Tuning::Table<TalkPaneData> g_talk_pane{"engine_talk_pane"};
 
 // A list of another height than it was made with. What stood at its end stays there when `keep_end`.
 void talk_resize(CUIScrollView& list, const float height, const bool keep_end)
@@ -70,8 +72,8 @@ void CUITalkDoorButton::DrawText()
         inherited::DrawText();
         return;
     }
-    const float size = GetHeight() * 0.5f;
-    const float gap = size * 0.6f * UI().get_current_kx();
+    const float size = GetHeight() * g_talk_pane->key_size;
+    const float gap = size * g_talk_pane->key_gap * UI().get_current_kx();
     const float sign = UIPadGlyph::Width(key, size) + gap;
     TextItemControl()->SetTextOffset({m_words.x + sign * 0.5f, m_words.y});
     inherited::DrawText();
@@ -123,8 +125,7 @@ void CUITalkPerson::Set(const u16 id)
 
     if (!m_attitude)
         return;
-    const pcstr look = talk_attitude_look(person.attitude);
-    const SUIShapeSkin* const skin = look && name ? UITheme::Skin(look) : nullptr;
+    const SUIShapeSkin* const skin = name ? pda::attitude_skin(person.attitude) : nullptr;
     m_attitude->SetVisible(skin != nullptr);
     if (!skin)
         return;
@@ -240,7 +241,7 @@ void CUITalkDialogWnd::LeaveFocus()
 
 void CUITalkDialogWnd::Open()
 {
-    const float margin = m_xml.ReadAttribFlt("pane", 0, "edge", 8.f);
+    const float margin = m_xml.ReadAttribFlt("pane", 0, "edge", g_talk_pane->edge);
     float by = 0.f;
     if (m_extent.x < m_extent.y && g_dar_dialog_position != 1)
         by = g_dar_dialog_position ? UI_BASE_WIDTH - margin - m_extent.y : margin - m_extent.x;

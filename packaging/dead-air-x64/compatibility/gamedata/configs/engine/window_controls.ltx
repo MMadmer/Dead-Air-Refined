@@ -1,0 +1,149 @@
+; The parts the windows are made of: buttons, ticks, lists, fields, sliders and bars. Lengths are in units of the interface
+; (1024 x 768), colours are red, green, blue, opacity of 255.
+
+[engine_button]
+pressed_right = 1             ; what a picture moves by while the button is pressed
+pressed_down = 1
+off = 170, 170, 170, 255      ; the words of a button that cannot be pressed
+
+[engine_tick_box]
+tick = 0.68                   ; of the height of the box
+words = 1.5                   ; of the height of the box, from its left edge to the words where the layout gives them no place
+
+[engine_round_choice]
+picture = ui_radio
+lower = 5                     ; than its picture
+
+; A value that is chosen in a drop-down list.
+[engine_drop_list]
+height = 20                   ; of the closed field where the layout does not say
+rows_most = 10                ; of an open list, unless the layout asks for more
+gap = 2                       ; between the field and its list
+edge = 3                      ; round the rows
+words_edge = 6                ; before and after the words
+scroll_bar = 3                ; its width
+scroll_gap = 3                ; between the rows and the bar
+thumb_least = 8               ; its height
+screen_edge = 6               ; left free between an open list and the edge of the screen
+arrow = 0.42                  ; of the height of the field
+arrow_alone = 0.64            ; of the width of a field that shows nothing but the arrow
+words = 232, 230, 224, 255
+words_off = 94, 91, 85, 255
+
+; The same where the theme has no style of that name: a black field with a light line, light rows.
+[engine_drop_list_look]
+field = 0, 0, 0, 179
+field_line = 232, 230, 224, 153
+field_line_lit = 232, 230, 224, 255
+field_off = 0, 0, 0, 120
+field_line_off = 232, 230, 224, 46
+line = 1                      ; its thickness
+corner = 2                    ; the radius of the corners
+row_lit = 232, 230, 224, 51
+row_lit_words = 255, 255, 255, 255
+row_chosen = 232, 230, 224, 26
+list = 10, 10, 10, 255
+list_line = 232, 230, 224, 204
+arrow_line = 1.5              ; its thickness
+track = 232, 230, 224, 20
+thumb = 232, 230, 224, 128
+bar_corner = 1
+
+; A field with two arrows.
+[engine_spin_field]
+words_left = 3                ; from the left edge to the words
+words = 235, 219, 185, 255
+words_off = 100, 100, 100, 255
+repeat_first = 500            ; milliseconds from the press of an arrow to its first repeat
+repeat_least = 50             ; milliseconds: no repeat comes sooner
+repeat_sooner = 50            ; milliseconds each repeat comes sooner than the one before
+more = 50                     ; added with each repeat to the amount the steps of the next one are counted from
+curve = 0.7                   ; power of that amount: the part of it that makes one step
+
+; Its look by the pictures of Call of Pripyat.
+[engine_spin_field_look]
+frame = ui_inGame2_spin_box
+up = ui_inGame2_spin_box_button_top
+down = ui_inGame2_spin_box_button_bottom
+height = 20
+button = 11, 8
+words_short = 10              ; what the words have less than the field without a button
+button_right = 2              ; from the right edge to a button
+up_top = 1                    ; from the upper edge to the upper button
+down_gap = 2                  ; under the height of the upper button to the lower one
+
+; Its look by the pictures of the games before it.
+[engine_spin_field_old_look]
+frame = ui_spiner
+up = ui_spiner_button_t
+down = ui_spiner_button_b
+height = 22
+button = 11, 11
+words_short = 10
+button_right = 1
+up_top = 0
+down_gap = 1
+
+[engine_slider]
+step = 0.01                   ; of the value, where nobody has set another
+runner = 0.5                  ; of the height of the scale, the width of a runner drawn by the shader
+scale_picture = ui_inGame2_opt_slider_bar
+runner_picture = ui_inGame2_opt_slider_box
+; The pictures of the games before Call of Pripyat.
+old_scale_picture = ui_slider_e
+old_scale_off_picture = ui_slider_d
+old_runner_picture = ui_slider_button
+
+[engine_scroll_bar]
+page = 4                      ; steps that a turn of the wheel or a press beside the thumb makes
+screen_steps = 10             ; steps in the height of a window that scrolls
+held_within = 512             ; a dragged thumb is let go of when the cursor is farther away
+shape_bar = 4                 ; the width of a bar drawn by the shader where the layout does not say
+shape_thumb_least = 16        ; the height of its thumb
+
+; A list of words.
+[engine_word_list]
+words = 0, 0, 0, 255
+words_left = 10               ; from the left edge of a row to the words
+row_short = 5                 ; what a new row has less than the width of the list
+chosen_picture = ui_listline
+
+; A list of rows made by a script.
+[engine_row_list]
+row = 30                      ; the height of a row
+chosen_picture = ui_listline
+chosen_height = 18
+chosen = 95, 82, 74, 200      ; a chosen row without a picture
+
+; The menu of what can be done with a thing.
+[engine_context_menu]
+font = arial_14               ; by its name in game_fonts.ltx
+edge = 5                      ; round the rows
+wider = 2                     ; than the longest row
+
+[engine_edit_field]
+wheel_lines = 3               ; of a field of several lines for a turn of the wheel
+cursor = _
+cursor_down = 2               ; from the top of the words to the cursor
+
+[engine_text_lines]
+cut = ..                      ; the end of a line that has no room
+
+[engine_progress_bar]
+pace = 2                      ; the original game moved its bars twice a frame, and the layouts give the inertia for that
+back_over = 1.01              ; of its length, a bar that grows from the right
+less = 255, 0, 0, 255         ; what one of two compared values has less, without a colour in the layout
+more = 0, 255, 0, 255         ; what it has more
+
+[engine_round_gauge]
+softness = 0.9                ; of a sector between an empty one and a full one: the larger, the sharper the end
+
+[engine_gauge_needle]
+over = 1.05                   ; of the way to a new value that the needle goes before it comes back
+pace = 2                      ; the original game moved it twice a frame
+
+[engine_icon_button]
+line = 1.5                    ; the thickness of the lines of a pictogram on a button
+
+[engine_shape_mark]
+size = 3                      ; of the mark at the edge of a shape whose style does not say (mark_size)

@@ -1,0 +1,12 @@
+; The map of a level in the PDA and on the HUD: its picture, and what the marks on it tell.
+
+; Of a level whose own file does not say them (level.ltx, [level_map]).
+[engine_level_picture]
+texture = ui\ui_nomap2        ; the picture
+bounds = -10000, -10000, 10000, 10000 ; metres, the ground under the picture: the least x and z, the greatest x and z
+
+[engine_map_view]
+passage_within = 45           ; metres: a passage to another level so near is in sight, and no mark tells the way to it
+storey = 1.8                  ; metres over the player or under him, from which a mark is of another storey
+moved_by = 0.05               ; metres: a mark that has moved by less stands where it stood
+turned_by = 0.5               ; degrees, the same of its direction

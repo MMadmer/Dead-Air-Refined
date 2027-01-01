@@ -1,0 +1,71 @@
+; Subject: how the effects of the world are played (docs/dead-air/EFFECTS.md): what one costs, when it goes on, who is thinned
+; out. What an effect is stands in its own file. Read by src/xrEffects.
+
+; What a setting an .effect file does not have stands for.
+[engine_effects_silent]
+most = 1000               ; particles of an emitter living at once
+precision = 4096          ; steps of 1 in which the cells of a grid add what is poured into them
+fade = 0.75               ; of `distance`: from there on it gives birth to fewer and fewer
+unseen = 1                ; seconds out of sight before `hidden` takes hold
+warm_rate = 15            ; steps a second of what it lives through before it is seen
+tube_turns = 8            ; sides of a ribbon that is a tube
+strips = 2                ; strips of a ribbon of several that go through its middle
+
+; When an effect without a `tick` of its own goes on.
+[engine_effects_pace]
+longest_tick = 0.1        ; seconds: a longer wait is lived through in several ticks, and nobody waits longer
+most_ticks = 4            ; ticks of one effect in a frame
+warm_ticks = 256          ; ticks at most of one that begins as if it had been there for long
+warm_rate_most = 240      ; steps a second of these at most
+small = 0.04              ; of the picture's height: what is smaller goes on with fewer frames ...
+small_every = 2           ; ... with every so many of them
+tiny = 0.01               ; of the picture's height, the same of what is smaller still
+tiny_every = 4
+unseen_every = 8          ; frames, of what is out of the picture
+
+; What they may cost. The time all of them may take in a frame is the setting of the game.
+[engine_effects_budget]
+most_playing = 16384      ; effects at once
+pressure = 0.05           ; of the time over or under the budget, as much more or less is thinned out with every frame
+relief = 0.5              ; of births and of distance an effect of weight 1 loses at the worst
+usual_cost = 0.05         ; of a frame's cost in the mean that is shown
+
+[engine_effects_sight]
+fades_over = 0.15         ; the last share of the way to where nothing is drawn any more, over which an effect disappears
+shadow_reach = 100        ; metres behind a volume its shadow is looked for in the picture
+
+; Crowds: emitters whose particles go on by pages, the far ones seldom.
+[engine_effects_crowds]
+levels_hold = 0.9, 1.1    ; of its distance, farther and nearer: a page stays at its level until it is so far within another
+unseen_times = 2          ; times the frames a page out of the picture waits for its tick
+gathered_every = 4        ; ticks after which those who have spread are put in order
+gathered_every_levels = 32 ; ticks of the same where pages go on at different times
+spread = 1.1              ; times the size of the pages when they were in order: from there on they have spread
+fresh_part = 8            ; the crowd is put in order when more than one of so many is new
+slowest = 30              ; frames a second: as far a particle may have gone in the box of a page that waits
+
+; Particles that live on the video card. What it has told of them is some frames old.
+[engine_effects_card]
+reach = 5                 ; metres round an effect they are thought to be within before the card has told
+late = 0.1                ; of the box it has told, as much wider it is taken
+most_waiting = 16         ; rounds the card has not done before no more are given to it
+idle_rounds = 128         ; rounds after which memory that is not needed is given back
+most_told = 8192          ; particles that may tell of an event in a round
+
+; How a particle on the card finds what it strikes in the last picture, and whom it meets.
+[engine_effects_card_kernels]
+ray_pixels = 12           ; of the picture from one look at its depth to the next
+ray_steps = 8             ; looks on one way at most
+ray_thickness = 0.4       ; metres a surface is thought to be thick
+ray_slack = 0.01          ; metres before and behind a surface at which one lies on it
+ray_slack_depth = 512     ; the same more by the distance over this
+most_met = 4096           ; others of an emitter that one meets when all meet all
+most_met_of_row = 256     ; others in a row of places that one meets: all of them may be in one place
+most_of_number = 64       ; others looked through for the one a particle is linked with
+
+[engine_effects_ribbons]
+fineness = 60             ; the larger, the more pieces a bend is made of: none departs from it by more than some two pixels of 1000
+
+; An endless effect that is stopped and left alone is over when its last particle is (ParticlesObject.cpp).
+[engine_stopped_effects]
+lives_out = 15000             ; ms: what would stay for good is taken away then

@@ -1,0 +1,10 @@
+; How the picture finds its brightness.
+
+; The brightness of a place in the picture against that of the whole (r__local_exposure).
+[engine_local_exposure]
+mean_rate = 2.5  ; how fast the brightness of the whole is followed, 1 over seconds: slower than a flicker
+
+; The small blurred picture of the meter, which a distortion that blurs what is behind it shows: two bell curves, a wide one and a narrow one.
+[engine_blurred_picture]
+gain = 0.7    ; of each of the two along an axis
+narrower = 3  ; times the second one is narrower than r2_ls_bloom_kernel_g says

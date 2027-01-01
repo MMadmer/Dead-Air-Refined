@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Inventory/UIActorMenuTools.h"
 
+#include "xrCore/Tuning.h"
 #include "xrInterface/Model/Inventory.h"
 #include "xrInterface/Views/Inventory/UIActorMenu.h"
 #include "xrInterface/Views/Inventory/UIActorMenuHotkeys.h"
@@ -16,6 +17,29 @@
 #include "xrUICore/Static/UIShape.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
+
+namespace
+{
+struct BagToolsLook
+{
+    float size, spacing, gap, margin, sort_mode_width, lift, gap_below, glyph_inset, arrow;
+    shared_str button_picture;
+    void Read(const Tuning::Section& in)
+    {
+        in(size, "size");
+        in(spacing, "spacing");
+        in(gap, "gap");
+        in(margin, "margin");
+        in(sort_mode_width, "sort_mode_width");
+        in(lift, "lift");
+        in(gap_below, "gap_below");
+        in(glyph_inset, "glyph_inset");
+        in(arrow, "arrow");
+        in(button_picture, "button_picture");
+    }
+};
+const Tuning::Table<BagToolsLook> g_bag_tools_look{"engine_bag_tools"};
+} // namespace
 
 // A square button of the row: the pictogram takes the colour of its state.
 class CUIToolButton final : public CUI3tButton
@@ -120,17 +144,17 @@ bool CUIInventoryToolbar::Init(CUIXml& xml)
         return false;
 
     const auto number = [&](pcstr name, float usual) { return xml.ReadAttribFlt(tools_root, 0, name, usual); };
-    const float size = number("size", 26.f);
-    const float spacing = number("spacing", 3.f);
-    const float gap = number("gap", 12.f);
+    const float size = number("size", g_bag_tools_look->size);
+    const float spacing = number("spacing", g_bag_tools_look->spacing);
+    const float gap = number("gap", g_bag_tools_look->gap);
     const float sign = number("sign", 0.f);
     const float sign_gap = number("sign_gap", 0.f);
-    const float margin = number("margin", 2.f);
+    const float margin = number("margin", g_bag_tools_look->margin);
     const float overhang = number("overhang", 0.f);
     const bool centred = 0 == xr_strcmp(xml.ReadAttrib(tools_root, 0, "filters", "left"), "center");
     // the list of orders beside the sort button; 0 leaves it out
     const float mode_width = xml.NavigateToNode("inventory_tools:sort_mode", 0) ?
-        xml.ReadAttribFlt("inventory_tools:sort_mode", 0, "width", 96.f) : 0.f;
+        xml.ReadAttribFlt("inventory_tools:sort_mode", 0, "width", g_bag_tools_look->sort_mode_width) : 0.f;
 
     const Fvector2 list_pos = m_list->GetWndPos();
     const Fvector2 list_size = m_list->GetWndSize();
@@ -195,10 +219,10 @@ bool CUIInventoryToolbar::Init(CUIXml& xml)
                 ceiling = std::max(ceiling, r.rb.y);
         }
     }
-    const float top = std::max(list_pos.y - number("lift", 8.f), ceiling + margin);
+    const float top = std::max(list_pos.y - number("lift", g_bag_tools_look->lift), ceiling + margin);
 
     // The grid starts under the buttons and keeps whole rows of cells.
-    const float grid_top = std::max(list_pos.y, top + height + number("gap_below", 4.f));
+    const float grid_top = std::max(list_pos.y, top + height + number("gap_below", g_bag_tools_look->gap_below));
     const int rows_before = iFloor(list_size.y / row + EPS_L);
     const int rows_after = iFloor((list_pos.y + list_size.y - grid_top) / row + EPS_L);
     if (rows_after < 1)
@@ -295,7 +319,7 @@ void CUIInventoryToolbar::InitSortModes(CUIXml& xml, const Fvector2& size)
     const SUIShapeSkin* rows = row ? row.get() : UITheme::Skin("menu_row");
     SUIShapeStyle arrow;
     arrow.kind = SUIShapeStyle::Kind::Chevron;
-    arrow.border = 1.5f;
+    arrow.border = g_bag_tools_look->arrow;
     if (button && menu && rows)
         m_mode->SetLooks(*button, menu->looks[SUIShapeSkin::Normal], *rows, arrow);
 
@@ -319,13 +343,13 @@ CUIToolButton* CUIInventoryToolbar::AddButton(CUIXml& xml, pcstr glyph, pcstr hi
     if (skin)
         button->SetShapeSkin(std::move(skin));
     else
-        button->InitTexture(xml.Read("inventory_tools:button_texture", 0, "ui_inGame2_inventory_button"), false);
+        button->InitTexture(xml.Read("inventory_tools:button_texture", 0, g_bag_tools_look->button_picture.c_str()), false);
     button->m_hint_text = hint;
 
     if (!glyph || !glyph[0])
         return button;
 
-    const float inset = xml.ReadAttribFlt(tools_root, 0, "glyph_inset", 0.14f);
+    const float inset = xml.ReadAttribFlt(tools_root, 0, "glyph_inset", g_bag_tools_look->glyph_inset);
     auto* icon = xr_new<CUIStatic>("glyph");
     icon->SetAutoDelete(true);
     button->AttachChild(icon);

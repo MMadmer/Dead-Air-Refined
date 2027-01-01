@@ -4,10 +4,32 @@
 #pragma once
 
 #include "xrSound/SoundEvent.h"
+#include "xrCore/Tuning.h"
 
 class CGameObject;
 class CInifile;
 class DriveTrain;
+
+// configs\engine\vehicles.ltx
+struct VehicleSound
+{
+    Fvector2 pitch;
+    float pitch_turns;
+    shared_str start, stop;
+    float start_share;
+    Fvector place;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(pitch, "pitch");
+        in(pitch_turns, "pitch_turns");
+        in(start, "start");
+        in(stop, "stop");
+        in(start_share, "start_share");
+        in(place, "place");
+    }
+};
+inline const Tuning::Table<VehicleSound> g_vehicle_sound{"engine_vehicle_sound"};
 
 // What is heard of a vehicle's engine: its start and its end, the gears, and the engine itself between them
 // (docs/dead-air/MODDING.md, "Vehicles"). It follows the engine and is told nothing.
@@ -40,8 +62,8 @@ private:
     // Its numbers and moments.
     u32 m_rpm, m_load, m_speed, m_slip, m_gear;
     u32 m_starts, m_stops, m_shifts;
-    Fvector m_place{0.f, 0.5f, -1.f}; // in the frame of the object
-    float m_start_share{0.25f}; // of the sound of its start, after which the engine itself is heard
+    Fvector m_place{g_vehicle_sound->place}; // in the frame of the object
+    float m_start_share{g_vehicle_sound->start_share}; // of the sound of its start, after which the engine itself is heard
     float m_heard_at{}; // s: when that is
     u32 m_shifted{};
     State m_state{};

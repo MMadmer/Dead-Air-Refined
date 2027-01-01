@@ -1,15 +1,23 @@
 -- NQ runtime: PDA tasks (NQ_ARCHITECTURE §9). Quests declare tasks in `tasks = { <id> = {...} }`;
 -- the runtime drives CGameTask directly (task_manager reads its ltx once and has no registration
--- API). Engine task id: nq.<module>.<quest>.<task>. The runtime keeps qs.tasks[<task>] =
--- "active"|"completed"|"failed" in its own blob (the core's `task_status` cond reads it) and
--- reconciles it with the actor's task registry on every init.
+-- API). Engine task id: nq.<module>.<quest>.<task>.
+--
+-- How a task and its steps stand is the PDA's to say (state_of, step_state_of). The record of the quest, qs.tasks[<task>]
+-- and qs.objectives[<task>][<step>] = "active"|"completed"|"failed", is what the blob keeps of it, for what the PDA
+-- does not have: a task it lost, and the steps, which the engine never saves.
+-- Where the marks point and what the texts say is the quest's to say: qs.retg and qs.texts, and the declaration for
+-- whatever they do not name. Every action writes there, and the PDA is filled from there (target_of, texts_of).
 --
 -- Extra kinds: task.give / task.complete / task.fail / task.remove / task.set_target / task.set_text.
 
 local util = xms_nq_util
 local core = xms_nq
 
-local ICON_DEFAULT = "ui_pda2_mtask_overlay"
+local ICON_DEFAULT = system_ini():r_string("engine_quest_tasks", "icon")
+local STORY_SPOT = system_ini():r_string("engine_quest_tasks", "story_spot")
+local STORY_BLINK = system_ini():r_string("engine_quest_tasks", "story_blink")
+local SIDE_SPOT = system_ini():r_string("engine_quest_tasks", "side_spot")
+local SIDE_BLINK = system_ini():r_string("engine_quest_tasks", "side_blink")
 local NO_OBJECT_ID = 0xffff
 
 local K = {}
@@ -31,8 +39,8 @@ local function decl(ctx, name)
 end
 
 local function spot_of(d)
-	if (d.type == "storyline") then return "storyline_task_location", "ui_storyline_task_blink" end
-	return "secondary_task_location", "ui_secondary_task_blink"
+	if (d.type == "storyline") then return STORY_SPOT, STORY_BLINK end
+	return SIDE_SPOT, SIDE_BLINK
 end
 
 local function set_status(ctx, name, status)
@@ -40,7 +48,6 @@ local function set_status(ctx, name, status)
 	ctx.qs.tasks[name] = status
 	core.mark_dirty()
 end
-
 
 local function send_news(kind, t)
 	local a = actor()
@@ -125,11 +132,6 @@ local function decl_objective(ctx, task_name, oid)
 	return d, o
 end
 
-local function objective_status(ctx, task_name, oid)
-	local per_task = ctx.qs and ctx.qs.objectives and ctx.qs.objectives[task_name]
-	return per_task and per_task[oid] or nil
-end
-
 -- Visibility the quest set by hand. Absent means "as declared": the engine loses the
 -- objectives of a task on save/load, so what the player last saw has to be remembered here.
 local function objective_visible(ctx, task_name, oid, o)
@@ -161,42 +163,141 @@ local function set_objective_status(ctx, task_name, oid, status)
 	core.mark_dirty()
 end
 
--- Node-driven marker overrides (qs.retg): a node with spot_task re-points the task's
--- or one step's marker at the node's target. The engine save keeps task markers, but
--- steps are rebuilt from the declaration on load and give() refreshes a live task from
--- it too - both would quietly put the marker back where the author's static decl says.
--- The override remembers who owns the marker now. A manual task.set_target wins: it
--- clears the override, the author took control back.
-local function retg_key(name, oid) return oid and (name .. "/" .. oid) or name end
+-- ---------------------------------------------------------------------------- how a task stands
+local function word_of(state)
+	if (state == task.in_progress) then return "active" end
+	if (state == task.completed) then return "completed" end
+	if (state == task.fail) then return "failed" end
+	return nil
+end
 
-local function retg_get(ctx, name, oid)
-	local m = ctx.qs and ctx.qs.retg
-	local id = m and m[retg_key(name, oid)]
+-- state.orphans[<uid>][<task>]: the tasks that run for the record while the PDA does not run them, because this script
+-- closed them in a game without their quest. The record waits for the quest to come back. A save made before 1.7.1 has
+-- no such list, and any failed task in it may be one.
+local function is_orphan(uid, name)
+	local st = core.get_state()
+	local orphans = st and st.orphans
+	return not orphans or (orphans[uid] and orphans[uid][name]) == true
+end
+
+local function list_orphan(orphans, uid, name)
+	orphans[uid] = orphans[uid] or {}
+	orphans[uid][name] = true
+end
+
+-- What the PDA says of a task of the quest, and the task itself; nil when it has nothing to say.
+local function pda_state(uid, name)
+	local a = actor()
+	local t = a and get_task(a, task_id(uid, name), false)
+	local state = t and word_of(t:get_state())
+	if not (state) or (state == "failed" and is_orphan(uid, name)) then return nil end
+	return state, t
+end
+
+-- What runs in the PDA runs, and what runs for the record alone has ended as the PDA says. What the quest itself ended
+-- where the PDA had nothing to end stays as recorded.
+local function settled(known, pda)
+	return pda and (pda == "active" or known == "active") and pda or known
+end
+
+local function said_key(name, oid) return oid and (name .. "/" .. oid) or name end
+
+-- A task that is over has nothing said of it: given again, it is as declared.
+local function unsay(qs, name)
+	local prefix = name .. "/"
+	for _, said in ipairs({ qs and qs.retg or {}, qs and qs.texts or {} }) do
+		for key in pairs(said) do
+			if (key == name or string.sub(key, 1, #prefix) == prefix) then said[key] = nil end
+		end
+	end
+	core.mark_dirty()
+end
+
+-- How a task of the quest stands; nil when it was not given or was taken back. The record is brought to the answer.
+function state_of(uid, qs, name)
+	local known = qs and qs.tasks and qs.tasks[name]
+	if not (known) then return nil end
+	local state = settled(known, (pda_state(uid, name)))
+	if (state ~= known) then
+		qs.tasks[name] = state
+		if (state ~= "active") then unsay(qs, name) end
+		core.mark_dirty()
+	end
+	return state
+end
+
+-- The same of one of its steps. A task that ended took the steps along that still ran.
+function step_state_of(ctx, name, oid)
+	local per_task = ctx.qs and ctx.qs.objectives and ctx.qs.objectives[name]
+	local known = per_task and per_task[oid]
+	local whole = known and state_of(ctx.uid, ctx.qs, name)
+	if not (whole) then return known end
+
+	local d = ctx.def and ctx.def.tasks and ctx.def.tasks[name]
+	local o = d and d.objectives and d.objectives[oid]
+	local _, t = pda_state(ctx.uid, name)
+	local pda = nil
+	if (o and t) then
+		pcall(function()
+			if (o.index <= t:get_objectives_cnt(true)) then pda = word_of(t:get_objective(o.index):get_state()) end
+		end)
+	end
+	local state = settled(known, pda)
+	if (state == "active") then state = whole end
+	if (state ~= known) then set_objective_status(ctx, name, oid, state) end
+	return state
+end
+
+-- ---------------------------------------------------------------------------- what was said of a task
+-- Where a node or an action has pointed the mark: an object, false for no mark at all, nil for nothing said.
+local function aimed(ctx, name, oid)
+	local said = ctx.qs and ctx.qs.retg
+	local key = said_key(name, oid)
+	local id = said and said[key]
 	if (id and not util.se_by_id(id)) then
-		m[retg_key(name, oid)] = nil		-- the object died out of sight; the decl takes over
+		said[key] = nil		-- the object died out of sight; the declaration takes over
 		core.mark_dirty()
 		return nil
 	end
 	return id
 end
 
-local function retg_set(ctx, name, oid, id)
+local function aim(ctx, name, oid, id)
 	if not (ctx.qs) then return end
 	ctx.qs.retg = ctx.qs.retg or {}
-	if (ctx.qs.retg[retg_key(name, oid)] ~= id) then
-		ctx.qs.retg[retg_key(name, oid)] = id
+	local key = said_key(name, oid)
+	if (ctx.qs.retg[key] ~= id) then
+		ctx.qs.retg[key] = id
 		core.mark_dirty()
 	end
 end
 
-local function retg_drop_task(ctx, name)
-	local m = ctx.qs and ctx.qs.retg
-	if not (m) then return end
-	local prefix = name .. "/"
-	for key in pairs(m) do
-		if (key == name or string.sub(key, 1, #prefix) == prefix) then m[key] = nil end
-	end
+-- The object the mark of a task, or of its step `o`, points at; nil for no mark.
+local function target_of(ctx, name, o)
+	local oid = o and o.id
+	local id = aimed(ctx, name, oid)
+	if (id ~= nil) then return id or nil end
+	local target = (o or decl(ctx, name)).target
+	return target and target_object_id(ctx, said_key(name, oid), target) or nil
+end
+
+-- `what`: "title" or "descr".
+local function say(ctx, name, oid, what, text)
+	if not (ctx.qs) then return end
+	local key = said_key(name, oid)
+	ctx.qs.texts = ctx.qs.texts or {}
+	ctx.qs.texts[key] = ctx.qs.texts[key] or {}
+	ctx.qs.texts[key][what] = text
 	core.mark_dirty()
+end
+
+-- The title and the description of a task or of its step `o`.
+local function texts_of(ctx, name, o)
+	local said = ctx.qs and ctx.qs.texts and ctx.qs.texts[said_key(name, o and o.id)] or {}
+	local d = o or decl(ctx, name)
+	local title = d.title
+	if not (o or title) then title = name end
+	return said.title or util.format_text(ctx, title), said.descr or util.format_text(ctx, d.descr or "")
 end
 
 -- The engine's objective object, or nil when the task is not in the PDA.
@@ -208,20 +309,26 @@ local function engine_objective(a, tid, index)
 	return t, o
 end
 
-local function apply_objective_target(ctx, task_name, o, obj, spot, blink)
-	if not (obj) then return end
-	local id = retg_get(ctx, task_name, o.id)
-		or (o.target and target_object_id(ctx, task_name .. "/" .. o.id, o.target) or nil)
-	if not (id) then return end
-	pcall(function()
-		obj:set_map_location(spot)
-		obj:set_map_object_id(id)
-	end)
-	ensure_blink(id, blink)
+-- Adds a step to a task, with the text, the mark and the visibility it has now.
+local function add_step(ctx, name, t, o, spot, blink)
+	local obj = SGameTaskObjective(t, o.index)
+	local title, descr = texts_of(ctx, name, o)
+	obj:set_title(title)
+	obj:set_description(descr)
+	apply_objective_visible(obj, objective_visible(ctx, name, o.id, o))
+	local id = target_of(ctx, name, o)
+	if (id) then
+		pcall(function()
+			obj:set_map_location(spot)
+			obj:set_map_object_id(id)
+		end)
+		ensure_blink(id, blink)
+	end
+	t:add_objective(obj)
 end
 
 -- ---------------------------------------------------------------------------- operations
--- Creates or refreshes the PDA task from the declaration.
+-- Creates the PDA task, or refreshes the one that runs.
 function give(ctx, name)
 	local d = decl(ctx, name)
 	local a = actor()
@@ -231,15 +338,16 @@ function give(ctx, name)
 	local t = existing or CGameTask()
 	t:set_id(tid)
 	t:set_type((d.type == "storyline") and task.storyline or task.additional)
-	t:set_title(util.format_text(ctx, d.title or name))
-	t:set_description(util.format_text(ctx, d.descr or ""))
+	local title, descr = texts_of(ctx, name)
+	t:set_title(title)
+	t:set_description(descr)
 	t:set_priority(0)
 	t:set_icon_name(d.icon or ICON_DEFAULT)
 	local spot, blink = spot_of(d)
-	local target = d.target and target_object_id(ctx, name, d.target) or nil
+	local target = target_of(ctx, name)
 	if (existing) then
 		-- a live task only gets its fields refreshed (the engine refuses a second give)
-		if (target and not retg_get(ctx, name, nil)) then
+		if (target) then
 			pcall(function()
 				if (t:get_map_object_id() ~= target) then
 					t:remove_map_locations(false)
@@ -255,16 +363,12 @@ function give(ctx, name)
 		-- the steps of the task, each with its own text and its own map spot;
 		-- built before the task is handed over, the engine numbers them from 1
 		for _, oid in ipairs(d.objective_names or {}) do
-			local o = d.objectives[oid]
-			local obj = SGameTaskObjective(t, o.index)
-			obj:set_title(util.format_text(ctx, o.title))
-			obj:set_description(util.format_text(ctx, o.descr or ""))
-			apply_objective_visible(obj, objective_visible(ctx, name, oid, o))
-			apply_objective_target(ctx, name, o, obj, spot, blink)
-			t:add_objective(obj)
+			add_step(ctx, name, t, d.objectives[oid], spot, blink)
 			set_objective_status(ctx, name, oid, "active")
 		end
 		a:give_task(t, 0, true, 0)
+		local orphans = core.get_state().orphans
+		if (orphans and orphans[ctx.uid]) then orphans[ctx.uid][name] = nil end
 	end
 	if (target) then ensure_blink(target, blink) end
 	set_status(ctx, name, "active")
@@ -274,7 +378,7 @@ end
 local function finish(ctx, name, status)
 	decl(ctx, name)
 	-- already in that state: saying it twice would warn about a PDA that lost nothing
-	if ((ctx.qs and ctx.qs.tasks and ctx.qs.tasks[name]) == status) then return end
+	if (state_of(ctx.uid, ctx.qs, name) == status) then return end
 	local a = actor()
 	if not (a) then error("task." .. status .. ": no actor") end
 	local tid = task_id(ctx.uid, name)
@@ -284,7 +388,7 @@ local function finish(ctx, name, status)
 	else
 		util.warn("%s: task %s is not in the PDA, state '%s' recorded only", ctx.uid, name, status)
 	end
-	retg_drop_task(ctx, name)
+	unsay(ctx.qs, name)
 	set_status(ctx, name, status)
 	-- The actor callback announces completion. Dynamic tasks bypass task_manager, so NQ owns failure news.
 	if (t and status == "failed") then send_news("fail", t) end
@@ -306,7 +410,7 @@ function remove(ctx, name)
 		pcall(a.set_task_state, a, task.fail, tid)
 	end
 	release_anchor(ctx.qs, name)
-	retg_drop_task(ctx, name)
+	unsay(ctx.qs, name)
 	if (ctx.qs) then
 		ctx.qs.tasks[name] = nil
 		core.mark_dirty()
@@ -317,7 +421,6 @@ function set_target(ctx, name, target)
 	local d = decl(ctx, name)
 	local a = actor()
 	if not (a) then error("task.set_target: no actor") end
-	retg_set(ctx, name, nil, nil)
 	local tid = task_id(ctx.uid, name)
 	local t = get_task(a, tid, true)
 	if not (t) then
@@ -335,16 +438,17 @@ function set_target(ctx, name, target)
 	-- unresolvable target is still an error - that is an authoring mistake, not a
 	-- request to hide the marker.
 	if (target == nil) then
+		aim(ctx, name, nil, false)
 		local prev = get_task_target(t)
 		if not (prev) then return end
 		t:remove_map_locations(false)
 		pcall(level.map_remove_object_spot, prev, blink)
-		pcall(level.map_remove_object_spot, prev, spot)
 		send_news("updated", t)
 		return
 	end
 	local id = target_object_id(ctx, name, target)
 	if not (id) then error("task.set_target: target not found") end
+	aim(ctx, name, nil, id)
 	local location = nil
 	pcall(function() location = t:get_map_location() end)
 	if (get_task_target(t) == id and location == spot) then return end
@@ -369,7 +473,7 @@ function retarget(ctx, name, oid, id)
 		local o = d.objectives and d.objectives[oid]
 		if not (o) then error("spot_objective: task '" .. name .. "' has no step '" .. tostring(oid) .. "'") end
 		-- a finished step keeps its outcome; re-pointing it would flip it back to running
-		if (objective_status(ctx, name, oid) ~= "active") then return true end
+		if (step_state_of(ctx, name, oid) ~= "active") then return true end
 		local obj = t:get_objective(o.index)
 		if not (obj) then return false end
 		local cur, loc = nil, nil
@@ -387,7 +491,7 @@ function retarget(ctx, name, oid, id)
 		end
 	end
 	ensure_blink(id, blink)
-	retg_set(ctx, name, oid, id)
+	aim(ctx, name, oid, id)
 	return true
 end
 
@@ -395,24 +499,24 @@ end
 -- points at an object the node is about to release (the reach anchor). Anything else
 -- keeps the marker - like a manual retarget, the next action decides what happens.
 function retarget_clear(ctx, name, oid)
-	retg_set(ctx, name, oid, nil)
 	local a = actor()
-	if not (a) then return end
-	local t = get_task(a, task_id(ctx.uid, name), true)
-	if not (t) then return end
+	local t = a and get_task(a, task_id(ctx.uid, name), true)
+	if not (t) then
+		aim(ctx, name, oid, nil)
+		return
+	end
+	aim(ctx, name, oid, false)
 	if (oid) then
 		local d = decl(ctx, name)
 		local o = d.objectives and d.objectives[oid]
 		local obj = o and t:get_objective(o.index)
 		if (obj) then pcall(function() obj:remove_map_locations(false) end) end
 	else
-		local d = decl(ctx, name)
-		local spot, blink = spot_of(d)
+		local _, blink = spot_of(decl(ctx, name))
 		local prev = get_task_target(t)
 		if not (prev) then return end
 		t:remove_map_locations(false)
 		pcall(level.map_remove_object_spot, prev, blink)
-		pcall(level.map_remove_object_spot, prev, spot)
 	end
 end
 
@@ -426,6 +530,7 @@ function set_text(ctx, name, title, descr)
 	local changed = false
 	if (title ~= nil) then
 		local value = util.format_text(ctx, title)
+		say(ctx, name, nil, "title", value)
 		local current = nil
 		pcall(function() current = t:get_title() end)
 		if (current ~= value) then
@@ -435,6 +540,7 @@ function set_text(ctx, name, title, descr)
 	end
 	if (descr ~= nil) then
 		local value = util.format_text(ctx, descr)
+		say(ctx, name, nil, "descr", value)
 		local current = nil
 		pcall(function() current = t:get_description() end)
 		if (current ~= value) then
@@ -449,7 +555,7 @@ end
 -- Author turns it off with auto_complete = false on the task declaration.
 --
 -- Deliberately hooked on finish_objective and nowhere else. restore_objectives
--- re-applies stored step states after a load by calling set_task_state directly,
+-- re-applies recorded step states after a load by calling set_task_state directly,
 -- so it never comes through here - a save cannot re-complete the task or announce
 -- it to the player a second time. A failed step simply never satisfies the rule:
 -- the task stays open and the author decides what a failure means.
@@ -459,9 +565,9 @@ local function auto_complete_ready(ctx, name)
 	local names = d.objective_names or {}
 	if (#names == 0) then return false end
 	-- only a task that is still running: completed/failed/removed stay as they are
-	if ((ctx.qs and ctx.qs.tasks and ctx.qs.tasks[name]) ~= "active") then return false end
+	if (state_of(ctx.uid, ctx.qs, name) ~= "active") then return false end
 	for _, oid in ipairs(names) do
-		if (objective_status(ctx, name, oid) ~= "completed") then return false end
+		if (step_state_of(ctx, name, oid) ~= "completed") then return false end
 	end
 	return true
 end
@@ -473,10 +579,10 @@ local function warn_stuck(ctx, name)
 	if not (ok) or d.auto_complete == false then return end
 	local names = d.objective_names or {}
 	if (#names == 0) then return end
-	if ((ctx.qs and ctx.qs.tasks and ctx.qs.tasks[name]) ~= "active") then return end
+	if (state_of(ctx.uid, ctx.qs, name) ~= "active") then return end
 	local any_failed = false
 	for _, oid in ipairs(names) do
-		local s = objective_status(ctx, name, oid)
+		local s = step_state_of(ctx, name, oid)
 		if (s ~= "completed" and s ~= "failed") then return end
 		if (s == "failed") then any_failed = true end
 	end
@@ -491,22 +597,23 @@ local function auto_complete_task(ctx, name)
 	if (auto_complete_ready(ctx, name)) then complete(ctx, name) end
 end
 
--- The step is marked in the PDA and remembered in our own state; a step of a task
+-- The step is closed in the PDA and recorded; a step of a task
 -- that is not in the PDA is recorded only, exactly like the task itself.
 local function finish_objective(ctx, name, oid, status)
-	local d, o = decl_objective(ctx, name, oid)
+	local _, o = decl_objective(ctx, name, oid)
 	-- already in that state: repeating it would tell the player the same thing again
-	if (objective_status(ctx, name, oid) == status) then return end
+	if (step_state_of(ctx, name, oid) == status) then return end
 	local a = actor()
 	if not (a) then error("task.objective_" .. status .. ": no actor") end
 	local tid = task_id(ctx.uid, name)
 	local t = get_task(a, tid, true)
-	-- recorded first: whether this step closes the whole task is read off the state,
-	-- and the answer decides what the player is told below
-	set_objective_status(ctx, name, oid, status)
-	local closing = (status == "completed") and auto_complete_ready(ctx, name)
 	if (t) then
 		pcall(a.set_task_state, a, (status == "completed") and task.completed or task.fail, tid, o.index)
+	end
+	set_objective_status(ctx, name, oid, status)
+	-- whether this step closes the whole task decides what the player is told below
+	local closing = (status == "completed") and auto_complete_ready(ctx, name)
+	if (t) then
 		-- A step closing is a change to the task the player can see, and the engine tells the
 		-- game about steps on a callback of their own that nothing listens to. Without this the
 		-- PDA just quietly redraws and the player is told nothing at all. The exception is the
@@ -543,14 +650,12 @@ function spot_finish(ctx, pin, external)
 	if (external or pin ~= "done") then return end
 	if not (p.spot_task) then return end
 	if (p.spot_done == false) then return end
-	local qs = ctx.qs
 	if (p.spot_objective) then
-		local per = qs and qs.objectives and qs.objectives[p.spot_task]
-		local st = per and per[p.spot_objective]
+		local st = step_state_of(ctx, p.spot_task, p.spot_objective)
 		if (st == "completed" or st == "failed") then return end
 		objective_complete(ctx, p.spot_task, p.spot_objective)
 	else
-		local st = qs and qs.tasks and qs.tasks[p.spot_task]
+		local st = state_of(ctx.uid, ctx.qs, p.spot_task)
 		if (st == "completed" or st == "failed") then return end
 		complete(ctx, p.spot_task)
 	end
@@ -565,11 +670,16 @@ function set_objective_target(ctx, name, oid, target)
 	if not (obj) then error("task.set_objective_target: task '" .. tostring(name) .. "' is not active in the PDA") end
 	local spot, blink = spot_of(d)
 	if (target == nil) then
+		aim(ctx, name, oid, false)
 		pcall(obj.remove_map_locations, obj, false)
 		return
 	end
-	local id = target_object_id(ctx, name .. "/" .. oid, target)
+	local id = target_object_id(ctx, said_key(name, oid), target)
 	if not (id) then error("task.set_objective_target: target not found") end
+	-- as in retarget: a mark would set a finished step running again
+	local state = step_state_of(ctx, name, oid)
+	if (state == "completed" or state == "failed") then return end
+	aim(ctx, name, oid, id)
 	pcall(function()
 		obj:remove_map_locations(false)
 		obj:change_map_location(spot, id)
@@ -583,8 +693,16 @@ function set_objective_text(ctx, name, oid, title, descr)
 	if not (a) then error("task.set_objective_text: no actor") end
 	local _, obj = engine_objective(a, task_id(ctx.uid, name), o.index)
 	if not (obj) then error("task.set_objective_text: task '" .. tostring(name) .. "' is not active in the PDA") end
-	if (title ~= nil) then pcall(obj.set_title, obj, util.format_text(ctx, title)) end
-	if (descr ~= nil) then pcall(obj.set_description, obj, util.format_text(ctx, descr)) end
+	if (title ~= nil) then
+		local value = util.format_text(ctx, title)
+		say(ctx, name, oid, "title", value)
+		pcall(obj.set_title, obj, value)
+	end
+	if (descr ~= nil) then
+		local value = util.format_text(ctx, descr)
+		say(ctx, name, oid, "descr", value)
+		pcall(obj.set_description, obj, value)
+	end
 end
 
 -- A hidden step keeps running and can still be completed: it just takes no room in the PDA.
@@ -608,10 +726,9 @@ function set_objective_visible(ctx, name, oid, visible)
 	if (visible and not was and t) then send_news("updated", t) end
 end
 
--- read by the objective_status condition
 function objective_state(ctx, name, oid)
 	decl_objective(ctx, name, oid)
-	return objective_status(ctx, name, oid) or "none"
+	return step_state_of(ctx, name, oid) or "none"
 end
 
 -- ---------------------------------------------------------------------------- kinds
@@ -634,8 +751,7 @@ end
 
 -- The engine writes a task into the save but not its steps: CGameTask serializes only itself,
 -- so a task that came back from a load has an empty objectives vector while the PDA still shows
--- the task. Rebuild the steps from the declaration and put back what the runtime remembers:
--- which ones are done, and which the quest had hidden.
+-- the task. The steps are added again as the record has them, those that ended included.
 local function restore_objectives(ctx, name, t)
 	local d = decl(ctx, name)
 	local names = d.objective_names or {}
@@ -647,22 +763,18 @@ local function restore_objectives(ctx, name, t)
 	local a = actor()
 	if not (a) then return end
 	local spot, blink = spot_of(d)
+	-- the task arrived long before this load, so nothing starts the steps and creates the spots for us
+	local tid = task_id(ctx.uid, name)
 	for _, oid in ipairs(names) do
 		local o = d.objectives[oid]
-		local obj = SGameTaskObjective(t, o.index)
-		obj:set_title(util.format_text(ctx, o.title))
-		obj:set_description(util.format_text(ctx, o.descr or ""))
-		apply_objective_visible(obj, objective_visible(ctx, name, oid, o))
-		apply_objective_target(ctx, name, o, obj, spot, blink)
-		t:add_objective(obj)
+		add_step(ctx, name, t, o, spot, blink)
+		pcall(a.set_task_state, a, task.in_progress, tid, o.index)
 	end
-
-	-- the task arrived long before this load, so nothing creates the spots for us
-	local tid = task_id(ctx.uid, name)
+	local recorded = ctx.qs.objectives[name] or {}
 	local active = nil
 	for _, oid in ipairs(names) do
 		local o = d.objectives[oid]
-		local status = objective_status(ctx, name, oid)
+		local status = recorded[oid]
 		if (status == "completed" or status == "failed") then
 			pcall(a.set_task_state, a, (status == "completed") and task.completed or task.fail, tid, o.index)
 		else
@@ -678,12 +790,25 @@ local function restore_objectives(ctx, name, t)
 	util.info("%s: task %s got its %d steps back after the load", ctx.uid, name, #names)
 end
 
--- Reconcile the runtime's view with the actor's task registry: a task the runtime holds active
--- but the PDA lost (older save, engine registry reset) is recreated from the declaration.
+-- A task the PDA lost (older save, engine registry reset), given again with the steps that ended.
+local function recreate(ctx, name)
+	local recorded = util.copy(ctx.qs.objectives[name] or {})
+	give(ctx, name)
+	local d = decl(ctx, name)
+	for _, oid in ipairs(d.objective_names or {}) do
+		local status = recorded[oid]
+		if (status == "completed" or status == "failed") then
+			local state = (status == "completed") and task.completed or task.fail
+			pcall(actor().set_task_state, actor(), state, task_id(ctx.uid, name), d.objectives[oid].index)
+			set_objective_status(ctx, name, oid, status)
+		end
+	end
+end
+
 -- A PDA task outlives its quest: it lives in the actor's task registry (`.scop`), which the engine
 -- offers no way to delete from. When the quest is gone (module uninstalled, mode no longer
--- matching) nothing would ever close it, so the record is failed once. The runtime's own state is
--- left alone: if the module comes back, the reconcile loop below re-creates the task from it.
+-- matching) nothing would ever close it, so it is failed once. The record of the quest is
+-- left alone: if the module comes back, on_init gives the task again from it.
 local function close_orphan_tasks()
 	local a = actor()
 	local st = core.get_state()
@@ -698,6 +823,7 @@ local function close_orphan_tasks()
 					if (t) then
 						pcall(t.remove_map_locations, t, false)
 						pcall(a.set_task_state, a, task.fail, tid)
+						if (st.orphans) then list_orphan(st.orphans, uid, name) end
 						util.warn("%s: quest is no longer installed, its PDA task %s was closed", uid, name)
 					end
 				end
@@ -706,6 +832,21 @@ local function close_orphan_tasks()
 	end
 end
 
+-- Made anew, so that from here on a failed task the list does not name was failed by the game.
+local function list_orphans()
+	local st = core.get_state()
+	local orphans = {}
+	for uid, qs in pairs(st.quests) do
+		for name, status in pairs(qs.tasks or {}) do
+			if (status == "active" and not pda_state(uid, name)) then list_orphan(orphans, uid, name) end
+		end
+	end
+	st.orphans = orphans
+	core.mark_dirty()
+end
+
+-- The tasks the record holds for running: one the PDA lost is given again, one that ended there ended for the quest too,
+-- and one that runs gets its steps.
 function on_init()
 	close_orphan_tasks()
 	local a = actor()
@@ -716,11 +857,10 @@ function on_init()
 		if (q and qs and qs.status == "active") then
 			for name, status in pairs(qs.tasks) do
 				if (status == "active") then
-					local tid = task_id(uid, name)
-					local t = get_task(a, tid, true)
-					if not (t) then
+					local state, t = pda_state(uid, name)
+					if not (state) then
 						if (q.tasks[name]) then
-							local ok, e = pcall(give, core.make_ctx(uid, nil), name)
+							local ok, e = pcall(recreate, core.make_ctx(uid, nil), name)
 							if (ok) then
 								util.warn("%s: task %s was missing from the PDA, recreated", uid, name)
 							else
@@ -729,6 +869,8 @@ function on_init()
 						else
 							util.warn("%s: task %s is active in the state but no longer declared", uid, name)
 						end
+					elseif (state ~= "active") then
+						util.info("%s: task %s is %s in the PDA", uid, name, tostring(state_of(uid, qs, name)))
 					elseif (q.tasks[name]) then
 						local ok, e = pcall(restore_objectives, core.make_ctx(uid, nil), name, t)
 						if not (ok) then
@@ -737,6 +879,19 @@ function on_init()
 					end
 				end
 			end
+		end
+	end
+	list_orphans()
+end
+
+-- Before the state is encoded: the save gets the record as the PDA has the tasks.
+function on_save()
+	for uid, q in pairs((core.quests())) do
+		local qs = core.quest_state(uid)
+		local ctx = { uid = uid, def = q, qs = qs }
+		for name in pairs(qs and qs.tasks or {}) do
+			state_of(uid, qs, name)
+			for oid in pairs(qs.objectives and qs.objectives[name] or {}) do step_state_of(ctx, name, oid) end
 		end
 	end
 end

@@ -1,0 +1,15 @@
+; The window of the sleep: the picture of the sky in it, and the scale of hours under that.
+
+; The picture: a whole day, and the hours of it that are shown from the last hour of the sleep on. Its texture is named by
+; the layout; sizes are its pixels.
+[engine_sleep_picture]
+width = 2048                  ; pixels of the whole day; what lies beyond is taken from its beginning
+height = 128                  ; pixels
+hour_width = 85               ; pixels to the hour
+hours_shown = 7               ; hours at once
+
+; The scale of hours.
+[engine_sleep_window]
+named_hours = 3               ; one hour of the clock in so many is named, from midnight on
+tick_minutes = 10             ; minutes of the game from one tick to the next, as the layout draws them
+tick_cut = 0.25               ; of a tick: a row of ticks is so much narrower, or rounding might show one more

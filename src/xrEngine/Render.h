@@ -309,6 +309,9 @@ public:
         return false;
     }
     virtual void SetPostProcessParams(const SPPInfo& ppi) = 0;
+    // The commands of the console its swap chain, its targets and its own shaders are made from: a change of one needs
+    // vid_restart (PictureSettings.h).
+    virtual xr_vector<pcstr> SettingsMadeFrom() const { return {}; }
 
     // Constructor/destructor
     virtual ~IRender() {}

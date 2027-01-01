@@ -13,8 +13,72 @@ namespace
 {
 namespace Evidence = fact::Evidence;
 
-// How many days somebody of a step of rank has been here when the world begins: a beginner is new, a veteran came back.
-constexpr u16 days_here[Limits::steps][2]{{1, 30}, {10, 90}, {60, 200}, {120, 300}};
+// configs\engine\life_people.ltx
+struct People
+{
+    std::array<s32, Limits::steps * 2> days_here;
+    Ivector2 shift, dressings, meals, rounds, profile, differs, people_within, hurt_again, hurt, kill_rank,
+        dream_within;
+    s32 needs_met, needs_met_new, name_part, name_most, courage_by_step, courage_by_panic, people_even, people_part,
+        loyalty_by_step, diligence, diligence_by_step, pay_by_greed, no_dressing, hurt_least, fear, robs_from,
+        robs_by_greed, saw, heard, tie_part, hates_part, avenges_from, avenges_by_loyalty, avenges_by_courage,
+        centre, dream_changes;
+    s64 wounded_supplies;
+    Time fresh, tired_after;
+    u8 afraid_steps, afraid_people;
+    u32 wounds_most, wounds_tired;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(days_here, "days_here", 0, 3600);
+        in(shift, "shift", -100, 100);
+        in(dressings, "dressings", 0, 1000);
+        in(meals, "meals", 0, 1000);
+        in(rounds, "rounds", 0, 10000);
+        in(needs_met, "needs_met", 0);
+        in(needs_met_new, "needs_met_new", 0);
+        in(profile, "profile", -1000, 1000);
+        in(differs, "differs", -1000, 1000);
+        in(name_part, "name_part", 1);
+        in(name_most, "name_most", 0);
+        in(courage_by_step, "courage_by_step");
+        in(courage_by_panic, "courage_by_panic");
+        in(people_even, "people_even");
+        in(people_part, "people_part", 1);
+        in(people_within, "people_within", -1000, 1000);
+        in(loyalty_by_step, "loyalty_by_step");
+        in(diligence, "diligence");
+        in(diligence_by_step, "diligence_by_step");
+        in(wounded_supplies, "wounded_supplies", 1);
+        in(pay_by_greed, "pay_by_greed", 0, 10);
+        in(no_dressing, "no_dressing", -1000, 0);
+        in(hurt_again, "hurt_again", 0, 100);
+        in(hurt, "hurt", 1, 100);
+        in(hurt_least, "hurt_least", 1, 100);
+        in(fear, "fear", 0);
+        in(kill_rank, "kill_rank", -100000, 100000);
+        in(robs_from, "robs_from");
+        in(robs_by_greed, "robs_by_greed", 0);
+        read_time(in, fresh, "fresh", minute);
+        in(saw, "saw", 0);
+        in(heard, "heard", 0);
+        in(tie_part, "tie_part", 1);
+        in(hates_part, "hates_part", 1);
+        in(avenges_from, "avenges_from");
+        in(avenges_by_loyalty, "avenges_by_loyalty");
+        in(avenges_by_courage, "avenges_by_courage");
+        in(afraid_steps, "afraid_steps");
+        in(afraid_people, "afraid_people");
+        in(centre, "centre");
+        in(dream_changes, "dream_changes");
+        in(dream_within, "dream_within", 0, 1000);
+        in(wounds_most, "wounds_most");
+        in(wounds_tired, "wounds_tired");
+        read_time(in, tired_after, "tired_after", day);
+    }
+};
+const Tuning::Table<People> g_people{"engine_life_people"};
+
 constexpr u16 no_script = Flags::Held | Flags::Asked | Flags::Protected | Flags::Player | Flags::Foreign;
 
 [[nodiscard]] const PeopleMeasures& measures(const Life& life) { return life.r.measures.people; }
@@ -160,19 +224,20 @@ void homes(Life& life, const Index place)
 // Two men of one profile differ, and both are what their rank, their name and their people make of them.
 void draw_traits(const Life& life, Person& person, Dice& dice, const fact::PersonHere& here, const u8 origin)
 {
-    const s32 step = person.step, name = std::clamp(here.reputation / 40, -25, 25);
+    const People& m = *g_people;
+    const s32 step = person.step, name = std::clamp(here.reputation / m.name_part, -m.name_most, m.name_most);
     const Community* community = community_of(life, person);
     s32 bent[Limits::traits]{};
-    bent[u32(Trait::Courage)] = step * 8 - here.panic * 2 / 5 +
-        (community ? std::clamp((community->breaks_at - 350) / 10, -15, 25) : 0);
+    bent[u32(Trait::Courage)] = step * m.courage_by_step - here.panic * m.courage_by_panic / 5 + (community ?
+        std::clamp((community->breaks_at - m.people_even) / m.people_part, m.people_within.x, m.people_within.y) : 0);
     bent[u32(Trait::Greed)] = -name;
-    bent[u32(Trait::Loyalty)] = name + step * 4;
-    bent[u32(Trait::Diligence)] = step * 6 - 6;
+    bent[u32(Trait::Loyalty)] = name + step * m.loyalty_by_step;
+    bent[u32(Trait::Diligence)] = step * m.diligence_by_step + m.diligence;
     for (u32 i = 0; i < Limits::traits; ++i)
     {
         const s32 of_origin = origin < life.r.origins.size() ? life.r.origins[origin].traits[i] : 0;
-        s32 drawn = dice.between(-50, 50);
-        drawn += dice.between(-40, 40);
+        s32 drawn = roll(dice, m.profile);
+        drawn += roll(dice, m.differs);
         drawn += bent[i] + of_origin;
         person.traits[i] = s8(std::clamp<s32>(here.said_traits >> i & 1 ? here.traits[i] : drawn, -100, 100));
     }
@@ -222,25 +287,27 @@ void begin(Life& life, const Index person, const fact::PersonHere& here, const b
     past.origin = drawn_origin(life, dice, p.community, p.step);
     draw_traits(life, p, dice, here, past.origin);
     p.calling = here.calling < r.callings.size() ? here.calling : drawn_calling(life, dice, p.community, p.step);
-    p.shift = s8(dice.between(-15, 15));
+    p.shift = s8(roll(dice, g_people->shift));
     if (!dice.below(measures(life).night_owls) && !(p.marks & Marks::Service))
         p.marks = u8(p.marks | Marks::NightOwl);
 
     // The past: how long he has been here, by which way he came, what he knows best.
     const bool fresh = newcomer || here.evidence & Evidence::Newborn;
-    const u16(&ago)[2] = days_here[std::min<u32>(p.step, Limits::steps - 1)];
+    const s32* const ago = &g_people->days_here[std::min<u32>(p.step, Limits::steps - 1) * 2];
     const Time days_ago = Time(dice.between(ago[0], ago[1])), moment = dice.below(day);
     past.entered = fresh ? s.now : before(s.now, days_ago * day + moment);
     past.came_by = drawn_source(life, dice, p.community, fresh && company ? company->vertex : none);
     past.left_home = p.home != none ? p.home : company ? company->place : none;
     past.places = past.left_home != none;
-    const u32 dressings = u32(dice.between(1, 2)), meals = u32(dice.between(1, 3)), rounds = u32(dice.between(30, 60));
+    const u32 dressings = u32(roll(dice, g_people->dressings)), meals = u32(roll(dice, g_people->meals)),
+              rounds = u32(roll(dice, g_people->rounds));
     past.loads[0] = packed(0, dressings);
     past.loads[1] = packed(meals, rounds);
 
     // Who has just come is rested and fed; the others are anywhere in their day.
+    const s32 met = fresh ? g_people->needs_met_new : g_people->needs_met;
     for (u32 i = 0; i < Limits::needs; ++i)
-        p.met[i] = before(s.now, dice.below(u32(std::max(part(r.needs_period[i], fresh ? 200 : 700), 1))));
+        p.met[i] = before(s.now, dice.below(u32(std::max(part(r.needs_period[i], met), 1))));
     lies_hurt(life, p);
     life.entered_person(person);
     counted(life, p.community, 1);
@@ -331,7 +398,8 @@ void inherit(Life& life, const Index person)
     const Past& dead = s.pasts[person];
     Past& past = s.pasts[heir];
     const s32 greed = trait(s.people[heir], Trait::Greed);
-    const bool robs = low(dead.loads[0]) && greed > 40 && life.dice(s.people[heir]).chance(greed * 6);
+    const bool robs = low(dead.loads[0]) && greed > g_people->robs_from &&
+        life.dice(s.people[heir]).chance(greed * g_people->robs_by_greed);
     past.loads[0] = packed(low(past.loads[0]) + (robs ? low(dead.loads[0]) : 0),
         high(past.loads[0]) + high(dead.loads[0]));
     past.loads[1] = packed(low(past.loads[1]) + low(dead.loads[1]), high(past.loads[1]) + high(dead.loads[1]));
@@ -339,7 +407,7 @@ void inherit(Life& life, const Index person)
         return;
     for (Index i = s.companies[company].first; i != none; i = s.people[i].next)
         if (i != person && i != heir && read::tie(s, i, s.people[person].serial) >= measures(life).friendship)
-            tie(life, i, s.people[heir].serial, TieKind::Foe, -40);
+            tie(life, i, s.people[heir].serial, TieKind::Foe, g_ties->dead_robbed);
 }
 
 // ---- the dream ------------------------------------------------------------------------------------------------------
@@ -501,7 +569,8 @@ void begin_dream(Life& life, const Index person, const Index company)
         const Company* theirs = other == none ? nullptr : company_of(life, s.people[other]);
         return place != none && theirs && theirs->way == Way::Stays && theirs->place == place;
     }
-    case Dream::Aim::Centre: return level < life.m.levels.size() && life.m.levels[level].from_centre <= 50;
+    case Dream::Aim::Centre:
+        return level < life.m.levels.size() && life.m.levels[level].from_centre <= g_people->centre;
     case Dream::Aim::Region:
         return place != none && life.m.places[place].region == past.dream_object && past.places >= row.amount;
     }
@@ -511,8 +580,9 @@ void begin_dream(Life& life, const Index person, const Index company)
 void pays(Life& life, const Index person, const u32 money)
 {
     Person& p = life.s.people[person];
-    p.purse -= std::min(p.purse, money);
-    life.intend_person(person, intent::Purse{p.purse});
+    const u32 paid = std::min({p.purse, money, u32(most_money)});
+    p.purse -= paid;
+    life.intend_person(person, intent::Purse{-s32(paid)});
 }
 
 // It has come about: told, paid for, and over. Nobody changes his company by it.
@@ -540,25 +610,25 @@ void fulfil(Life& life, const Index person, const Dream& row)
         {
             whom = owed->who;
             owed->kind = TieKind::Friend;
-            tie(life, person, whom, TieKind::Friend, 10);
+            tie(life, person, whom, TieKind::Friend, g_ties->debt_paid);
         }
         if (const Index creditor = s.person(whom); creditor != none)
         {
-            tie(life, creditor, serial, TieKind::Friend, 10);
+            tie(life, creditor, serial, TieKind::Friend, g_ties->debt_paid);
             earn(life, creditor, s32(price));
         }
         break;
     case Dream::Aim::Person:
         whom = object;
-        tie(life, person, whom, TieKind::Friend, 30);
+        tie(life, person, whom, TieKind::Friend, g_ties->found_again);
         if (const Index found = s.person(whom); found != none)
-            tie(life, found, serial, TieKind::Friend, 30);
+            tie(life, found, serial, TieKind::Friend, g_ties->found_again);
         break;
     default: break;
     }
     const Spot spot = spot_of(life, s.people[person]);
-    journal::write(life, {.kind = EntryKind::DreamReached, .weight = 60, .place = spot.place, .vertex = spot.vertex,
-        .who = serial, .whom = whom, .flags = EntryFlags::Seen});
+    journal::write(life, {.kind = EntryKind::DreamReached, .weight = g_weights->dream_reached, .place = spot.place,
+        .vertex = spot.vertex, .who = serial, .whom = whom, .flags = EntryFlags::Seen});
 }
 
 // A company of the faction where he is that would take him; none: he goes on alone.
@@ -592,7 +662,7 @@ void avenge(Life& life, const Index person, const Serial killer, const s32 bond)
     const Person& p = s.people[person];
     const Company* company = company_of(life, p);
     const s32 loyalty = trait(p, Trait::Loyalty);
-    if (!company || loyalty <= measures(life).loyal || bond < 30 || company->way != Way::Stays ||
+    if (!company || loyalty <= measures(life).loyal || bond < g_people->avenges_from || company->way != Way::Stays ||
         company->flags &
             (no_script | Flags::Led | Flags::Household | Flags::Resident | Flags::Awaits | Flags::Captive) ||
         companies::leader(s, *company) != person || std::ranges::contains(s.pursuits, killer, &Pursuit::whom))
@@ -602,7 +672,7 @@ void avenge(Life& life, const Index person, const Serial killer, const s32 bond)
         return;
     if (killer == the_player)
     {
-        if (s.player.step >= p.step + 2 && company->count < 3)
+        if (s.player.step >= p.step + g_people->afraid_steps && company->count < g_people->afraid_people)
             return;
     }
     else
@@ -612,7 +682,8 @@ void avenge(Life& life, const Index person, const Serial killer, const s32 bond)
         if (!theirs || theirs->community == company->community || frame::respects(life, *company, *theirs))
             return;
     }
-    if (life.dice(s.people[person]).chance(loyalty * 5 + trait(p, Trait::Courage) * 2))
+    if (life.dice(s.people[person]).chance(loyalty * g_people->avenges_by_loyalty +
+            trait(p, Trait::Courage) * g_people->avenges_by_courage))
         journal::pursue(life, p.company, killer);
 }
 
@@ -736,13 +807,21 @@ void body(Life& life, const Index person, const fact::Body& now)
         return;
     Person& p = s.people[person];
     p.health = std::clamp<u8>(now.health, 1, 100);
-    p.purse = now.purse;
     if (!(p.marks & Marks::Online))
         lies_hurt(life, p);
-    if (p.rank == now.rank)
+}
+
+void gained(Life& life, const Index person, const fact::Gained& more)
+{
+    State& s = life.s;
+    if (person >= s.people.size() || !s.people[person].alive())
         return;
-    p.rank = now.rank;
-    p.step = life.r.step_of(now.rank);
+    Person& p = s.people[person];
+    p.purse = u32(std::clamp<s64>(s64(p.purse) + more.money, 0, most_money));
+    if (!more.rank)
+        return;
+    p.rank = u16(std::clamp<s64>(s64(p.rank) + more.rank, 0, 0xffff));
+    p.step = life.r.step_of(p.rank);
     if (p.company != none)
         frame::restep(life, p.company);
 }
@@ -779,9 +858,9 @@ namespace
 {
     s64 period = life.r.needs_period[u32(which)];
     if (which == Need::Supplies && person.wounded(at))
-        period /= 2;
+        period /= g_people->wounded_supplies;
     if (which == Need::Pay)
-        period -= period * std::max(trait(person, Trait::Greed), 0) * 4 / whole;
+        period -= period * std::max(trait(person, Trait::Greed), 0) * g_people->pay_by_greed / whole;
     return std::max<s64>(period, minute);
 }
 } // namespace
@@ -899,15 +978,15 @@ void hear(Life& life, const Index person, const Entry& entry, const Part by)
         return;
     const Spot spot = spot_of(life, p);
     const bool is_who = told.who == p.serial, is_whom = told.whom == p.serial;
-    const bool now = since(s.now, told.time) < 10 * minute;
+    const bool now = since(s.now, told.time) < g_people->fresh;
     const bool there = by == Part::Saw || (by == Part::Heard && now && ((told.place != none && told.place == spot.place) ||
         (told.vertex != none && told.vertex == spot.vertex)));
     const Part role = is_who ? (passive(told.kind) ? Part::Suffered : Part::Did) :
         is_whom ? (passive(told.kind) ? Part::Did : Part::Suffered) : there ? Part::Saw : by;
     const s32 of_who = read::tie(s, person, told.who), of_whom = read::tie(s, person, told.whom);
 
-    const s32 share = role == Part::Saw ? 700 : role > Part::Saw ? 400 : whole;
-    const s32 nearness = role > Part::Suffered ? std::max(std::abs(of_who), std::abs(of_whom)) / 4 : 0;
+    const s32 share = role == Part::Saw ? g_people->saw : role > Part::Saw ? g_people->heard : whole;
+    const s32 nearness = role > Part::Suffered ? std::max(std::abs(of_who), std::abs(of_whom)) / g_people->tie_part : 0;
     remember(life, person, told.number, role, u8(std::clamp(part(told.weight, share) + nearness, 1, 100)));
 
     const Community* community = community_of(life, p);
@@ -933,11 +1012,11 @@ void hear(Life& life, const Index person, const Entry& entry, const Part by)
             break;
         if (of_who >= measures(life).friendship && hand != nobody)
         {
-            tie(life, person, hand, TieKind::Foe, -(measures(life).friendship + of_who / 2));
+            tie(life, person, hand, TieKind::Foe, -(measures(life).friendship + of_who / g_people->hates_part));
             avenge(life, person, hand, of_who);
         }
         else if (of_who <= -measures(life).friendship && hand != nobody)
-            tie(life, person, hand, TieKind::Friend, 10);
+            tie(life, person, hand, TieKind::Friend, g_ties->foe_killed);
         lost_object(life, person, told, there);
         break;
     case EntryKind::FoundDead:
@@ -949,9 +1028,10 @@ void hear(Life& life, const Index person, const Entry& entry, const Part by)
     case EntryKind::Wounded:
     case EntryKind::Robbed:
         if (is_who)
-            tie(life, person, told.whom, TieKind::Foe, told.kind == EntryKind::Robbed ? -30 : -15);
+            tie(life, person, told.whom, TieKind::Foe,
+                told.kind == EntryKind::Robbed ? g_ties->robbed : g_ties->wounded);
         else if (!is_whom && of_who >= measures(life).friendship)
-            tie(life, person, hand, TieKind::Foe, -10);
+            tie(life, person, hand, TieKind::Foe, g_ties->friend_hurt);
         break;
     case EntryKind::Saved:
     case EntryKind::Helped:
@@ -963,25 +1043,25 @@ void hear(Life& life, const Index person, const Entry& entry, const Part by)
                 return bond.who == told.who && bond.kind == TieKind::Saviour;
             });
             if (!owes)
-                tie(life, person, told.who, TieKind::Saviour, 40);
+                tie(life, person, told.who, TieKind::Saviour, g_ties->saved);
         }
         else if (of_whom >= measures(life).friendship)
-            tie(life, person, told.who, TieKind::Friend, 5);
+            tie(life, person, told.who, TieKind::Friend, g_ties->friend_saved);
         break;
     case EntryKind::Answered:
         if (is_whom && !tied_today(told.who))
-            tie(life, person, told.who, TieKind::Friend, 15);
+            tie(life, person, told.who, TieKind::Friend, g_ties->heard_met);
         break;
     case EntryKind::Cheated:
         if (is_whom && !tied_today(told.who))
-            tie(life, person, told.who, TieKind::Foe, -25);
+            tie(life, person, told.who, TieKind::Foe, g_ties->heard_cheated);
         break;
     case EntryKind::Fought:
         // Those who stood together, each of every other.
         if (company && there && (in_it(told.who) || in_it(told.whom)))
             for (Index i = company->first; i != none; i = s.people[i].next)
                 if (i != person)
-                    tie(life, person, s.people[i].serial, TieKind::Friend, 10);
+                    tie(life, person, s.people[i].serial, TieKind::Friend, g_ties->stood_together);
         break;
     default: break;
     }
@@ -999,8 +1079,8 @@ void wound(Life& life, const Index person, const Cause cause, const Serial by, c
     const Spot spot = spot_of(life, p);
     const Index where = place != none ? place : spot.place;
     Dice dice = life.dice(p);
-    p.health = u8(p.wounded(s.now) ? std::max(p.health - dice.between(10, 20), 10) :
-        std::min<s32>(p.health, dice.between(30, 60)));
+    p.health = u8(p.wounded(s.now) ? std::max(p.health - roll(dice, g_people->hurt_again), g_people->hurt_least) :
+        std::min<s32>(p.health, roll(dice, g_people->hurt)));
     const bool treated = where < s.places.size() && life.m.places[where].kinds & Kinds::Base &&
         places::friendly(life, p.community, where);
     p.well = s.now + (treated ? life.r.limit.wound_treated : life.r.limit.wound);
@@ -1009,13 +1089,13 @@ void wound(Life& life, const Index person, const Cause cause, const Serial by, c
     if (high(past.loads[0]))
         past.loads[0] = packed(low(past.loads[0]), high(past.loads[0]) - 1);
     else
-        satisfy(life, p, Need::Supplies, -250);
+        satisfy(life, p, Need::Supplies, g_people->no_dressing);
 
     if (!(p.marks & Marks::Online))
         life.intend_person(person, intent::Hurt{p.health});
-    journal::write(life, {.kind = EntryKind::Wounded, .cause = cause, .weight = 20, .place = where,
-        .vertex = vertex != none ? vertex : spot.vertex, .who = p.serial, .whom = by, .about = p.community,
-        .flags = EntryFlags::Community});
+    journal::write(life, {.kind = EntryKind::Wounded, .cause = cause, .weight = g_weights->wounded,
+        .place = where, .vertex = vertex != none ? vertex : spot.vertex, .who = p.serial, .whom = by,
+        .about = p.community, .flags = EntryFlags::Community});
     // He lies down where he is; in a fight and on the way there is no time for it.
     if (const Company* company = company_of(life, p); company && company->way == Way::Stays && company->place != none)
         days::settle(life, person);
@@ -1041,13 +1121,14 @@ bool die(Life& life, const Index person, const Cause cause, const Serial killer,
     // Told while he is still one of them, so that it is known who stood beside him.
     const u32 entry = journal::write(life, {.kind = by_somebody ? EntryKind::Killed : EntryKind::Lost,
         .cause = nameless ? Cause::Person : cause,
-        .weight = u8(std::min(20 + 15 * was.step + (role && was.freedom != Freedom::Free ? 30 : 0), 100)),
+        .weight = u8(std::min(g_weights->killed + g_weights->killed_for_step * was.step +
+            (role && was.freedom != Freedom::Free ? g_weights->killed_with_role : 0), 100)),
         .place = where, .vertex = at, .who = was.serial, .whom = nameless ? nobody : killer,
         .about = was.community, .flags = u8(EntryFlags::Community | (seen ? EntryFlags::Seen : 0)), .eyes = eyes});
     departs(life, person, entry);
     // (The fear a far fight leaves is written by the fight, once for all who fell in it.)
     if (where != none && !(told && by_somebody))
-        places::frighten(life, where, 100);
+        places::frighten(life, where, g_people->fear);
 
     const Index by = s.person(killer);
     if (by != none && by != person)
@@ -1058,7 +1139,7 @@ bool die(Life& life, const Index person, const Cause cause, const Serial killer,
         more(s.pasts[by].people);
         if (told)
         {
-            const s32 gained = life.dice(s.people[by]).between(1, 4);
+            const s32 gained = roll(life.dice(s.people[by]), g_people->kill_rank);
             rise(life, by, gained);
         }
     }
@@ -1084,7 +1165,8 @@ void leave(Life& life, const Index person)
     const Person was = s.people[person];
     const Past past = s.pasts[person];
     const Spot spot = spot_of(life, was);
-    const u32 entry = journal::write(life, {.kind = EntryKind::Left, .weight = u8(15 + 10 * was.step),
+    const u32 entry = journal::write(life, {.kind = EntryKind::Left,
+        .weight = u8(std::min(g_weights->left + g_weights->left_for_step * was.step, 100)),
         .place = spot.place, .vertex = spot.vertex, .who = was.serial, .about = was.community,
         .flags = EntryFlags::Community});
     departs(life, person, entry);
@@ -1124,8 +1206,9 @@ bool turn(Life& life, const Index person)
     const Past before = s.pasts[person];
     const bool role = has_role(life, was, before);
     const Spot spot = spot_of(life, s.people[person]);
-    journal::write(life, {.kind = EntryKind::Turned, .cause = Cause::Hazard, .weight = 55, .place = spot.place,
-        .vertex = spot.vertex, .who = s.people[person].serial, .about = into, .flags = EntryFlags::Community});
+    journal::write(life, {.kind = EntryKind::Turned, .cause = Cause::Hazard, .weight = g_weights->turned,
+        .place = spot.place, .vertex = spot.vertex, .who = s.people[person].serial, .about = into,
+        .flags = EntryFlags::Community});
     days::rise(life, person);
     if (const Index company = s.people[person].company; company != none)
         companies::remove(life, company, person);
@@ -1204,10 +1287,11 @@ void join(Life& life, const Index person, const u8 community, const Index compan
     p.generation = u8(p.generation + 1);
 
     const Serial whom = leader == none ? nobody : s.people[leader].serial;
-    journal::write(life, {.kind = EntryKind::Joined, .weight = u8(another ? 50 : 15), .place = spot.place,
+    journal::write(life, {.kind = EntryKind::Joined,
+        .weight = another ? g_weights->joined_faction : g_weights->joined_company, .place = spot.place,
         .vertex = spot.vertex, .who = p.serial, .whom = whom, .about = community,
         .flags = EntryFlags::Community | EntryFlags::Seen});
-    tie(life, person, whom, TieKind::Leader, 10);
+    tie(life, person, whom, TieKind::Leader, g_ties->leads);
     life.intend_person(person, intent::Join{community, company == none ? u16(0xffff) : s.companies[company].object});
     if (const Dream* row = dream_of(life, person);
         row && row->aim == Dream::Aim::Faction && came_true(life, person, *row))
@@ -1236,11 +1320,12 @@ void rise(Life& life, const Index person, const s32 rank)
         grown = std::min<s32>(grown, std::max<s32>(life.r.steps[above].from - 1, p.rank));
     if (grown == p.rank)
         return;
+    const intent::Rise rises{grown - p.rank};
     p.rank = u16(grown);
     p.step = life.r.step_of(p.rank);
     if (p.step <= was)
     {
-        life.intend_person(person, intent::Rise{p.rank});
+        life.intend_person(person, rises);
         if (p.step != was && p.company != none)
             frame::restep(life, p.company);
         return;
@@ -1259,12 +1344,13 @@ void rise(Life& life, const Index person, const s32 rank)
     }
     if (p.company != none)
         frame::restep(life, p.company);
-    life.intend_person(person, intent::Rise{p.rank});
+    life.intend_person(person, rises);
     // What he wears is changed where the player does not see it.
     if (!online)
         life.intend_person(person, intent::Rise{.kit = true});
     const Spot spot = spot_of(life, p);
-    journal::write(life, {.kind = EntryKind::Rose, .weight = u8(15 + 10 * p.step), .place = spot.place,
+    journal::write(life, {.kind = EntryKind::Rose,
+        .weight = u8(std::min(g_weights->rose + g_weights->rose_for_step * p.step, 100)), .place = spot.place,
         .vertex = spot.vertex, .who = p.serial, .about = p.community,
         .flags = EntryFlags::Community | EntryFlags::Seen, .amount = p.rank});
 }
@@ -1275,11 +1361,11 @@ void earn(Life& life, const Index person, const s32 money)
     if (person >= s.people.size() || !s.people[person].alive())
         return;
     Person& p = s.people[person];
-    const u32 purse = u32(std::clamp<s64>(s64(p.purse) + money, 0, 0x7fffffff));
-    if (purse == p.purse)
+    const s64 before = p.purse, purse = std::clamp<s64>(before + money, 0, most_money);
+    if (purse == before)
         return;
-    p.purse = purse;
-    life.intend_person(person, intent::Purse{purse});
+    p.purse = u32(purse);
+    life.intend_person(person, intent::Purse{s32(std::max<s64>(purse - before, -most_money))});
     if (const Dream* row = money > 0 ? dream_of(life, person) : nullptr; row &&
         (row->aim == Dream::Aim::Savings || row->aim == Dream::Aim::Kit || row->aim == Dream::Aim::Debt) &&
         came_true(life, person, *row))
@@ -1333,7 +1419,8 @@ void dream(Life& life, const Index person)
         // Once in a while somebody wants something else, the less constant the sooner.
         const s32 constancy = trait(p, Trait::Diligence) + trait(p, Trait::Loyalty);
         past.dream_day = u16(day_of(s.now));
-        if (life.dice(p).chance(std::clamp(300 - constancy, 100, 500)))
+        if (life.dice(p).chance(std::clamp(g_people->dream_changes - constancy,
+                g_people->dream_within.x, g_people->dream_within.y)))
         {
             begin_dream(life, person, p.company);
             return;
@@ -1350,6 +1437,7 @@ bool homeward(const Life& life, const Index person)
         return false;
     const Past& past = s.pasts[person];
     // Worn out: wounded again and again, or for a year and more than once.
-    return past.homeward || past.wounds >= 6 || (past.wounds >= 3 && since(s.now, past.entered) >= 365 * day);
+    return past.homeward || past.wounds >= g_people->wounds_most ||
+        (past.wounds >= g_people->wounds_tired && since(s.now, past.entered) >= g_people->tired_after);
 }
 } // namespace life::people

@@ -19,11 +19,6 @@ struct Way
 };
 constexpr Way four_ways[]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
-constexpr float jamb = 0.3f;  // what a wall is uneven by
-constexpr float lean = 1.2f;  // and how far it leaves the square of the grid, a metre of it
-constexpr int wall_enough = 5; // samples of wall on both sides of an opening together: a colonnade's posts are narrower
-constexpr int wall_most = 6;
-
 // The coordinate along the rays of a front, and the one across them.
 int along(const Front& front) { return four_ways[front.way].dx ? front.x : front.z; }
 int across(const Front& front) { return four_ways[front.way].dx ? front.z : front.x; }
@@ -42,7 +37,7 @@ public:
     void look(std::span<const Front* const> row, Openings& found)
     {
         count = int(row.size() * Front::places);
-        if (count < wall_enough + least)
+        if (count < limits.wall_least + least)
             return;
         fronts = row;
         const Way way = four_ways[row.front()->way];
@@ -50,16 +45,16 @@ public:
         in_x = way.dx != 0;
         lowest.assign(size_t(count), no_height);
         line.assign(size_t(count), 0.f);
-        for (size_t height = 0; height < Front::heights.size(); ++height)
+        for (size_t height = 0; height < Front::heights; ++height)
             look_at(height);
         for (int s = 0; s < count; ++s)
         {
             if (lowest[s] == no_height)
                 continue;
             // The sill is under the lowest ray that came in, and over the next one below.
-            const float sill = lowest[s] ? Front::heights[lowest[s] - 1] : 0.f;
+            const float sill = lowest[s] ? limits.heights[lowest[s] - 1] : 0.f;
             const Front& front = *fronts[size_t(s) / Front::places];
-            const Fvector from = front.from(g, u32(s) % Front::places, 0);
+            const Fvector from = front.from(g, u32(s) % Front::places, 0.f);
             const float in = float(side) * line[s];
             found.samples.push_back({in_x ? Fvector2{in, from.z} : Fvector2{from.x, in},
                 std::max(sill - limits.sill, limits.trodden)});
@@ -68,18 +63,18 @@ public:
     }
 
 private:
-    static constexpr size_t no_height = Front::heights.size();
+    static constexpr size_t no_height = Front::heights;
 
-    [[nodiscard]] bool meets(int s) const { return free[s] < Front::reach; }
+    [[nodiscard]] bool meets(int s) const { return free[s] < limits.reach; }
     [[nodiscard]] bool same_wall(int s, int next) const
     {
-        return meets(s) && meets(next) && _abs(depth[next] - depth[s]) <= lean * step + jamb;
+        return meets(s) && meets(next) && _abs(depth[next] - depth[s]) <= limits.lean * step + limits.jamb;
     }
     // The samples of the wall that ends at `s`, back from it (to = -1) or on (to = 1).
     [[nodiscard]] int wall_from(int s, int to) const
     {
         int samples = 1;
-        while (samples < wall_most && s + to >= 0 && s + to < count && same_wall(s, s + to))
+        while (samples < limits.wall_most && s + to >= 0 && s + to < count && same_wall(s, s + to))
         {
             s += to;
             ++samples;
@@ -91,13 +86,13 @@ private:
     [[nodiscard]] bool one_wall(int last, int again) const
     {
         const int before = wall_from(last, -1), after = wall_from(again, 1);
-        if (before + after < wall_enough)
+        if (before + after < limits.wall_least)
             return false;
         // The longer of the two says where it goes.
         const float turn = before >= after ? (depth[last] - depth[last - (before - 1)]) / float(before - 1) :
                                              (depth[again + after - 1] - depth[again]) / float(after - 1);
         const float gap = float(again - last);
-        return _abs(depth[again] - depth[last] - turn * gap) <= jamb + 0.05f * gap;
+        return _abs(depth[again] - depth[last] - turn * gap) <= limits.jamb + limits.slack * gap;
     }
 
     void look_at(size_t height)
@@ -153,8 +148,8 @@ private:
     // Whether the AI walks across the line, from a texel before it to the one behind it.
     [[nodiscard]] bool walked(const Front& front, float wall) const
     {
-        const int outside = texel_at(wall - 0.35f);
-        int inside = texel_at(wall + 0.6f);
+        const int outside = texel_at(wall - limits.step_before);
+        int inside = texel_at(wall + limits.step_behind);
         if (inside == outside)
             inside += side;
         if (!has(front, outside) || !has(front, inside))
@@ -186,11 +181,11 @@ private:
 };
 } // namespace
 
-Fvector Front::from(const Grid& grid, u32 place, u32 height) const
+Fvector Front::from(const Grid& grid, u32 place, float over) const
 {
     const float aside = ((float(place) + 0.5f) / float(places) - 0.5f) * grid.texel;
     const bool in_x = four_ways[way].dx != 0;
-    return {grid.cx(x) + (in_x ? 0.f : aside), y + heights[height], grid.cz(z) + (in_x ? aside : 0.f)};
+    return {grid.cx(x) + (in_x ? 0.f : aside), y + over, grid.cz(z) + (in_x ? aside : 0.f)};
 }
 
 Fvector Front::direction() const { return {float(four_ways[way].dx), 0.f, float(four_ways[way].dz)}; }
@@ -226,7 +221,7 @@ Openings find_openings(const Grid& grid, std::span<const Front> fronts, std::spa
     Openings found;
     WallView wall(grid, roofed, links, numbers);
     // Each front with the nearest one of the next row: an eave runs on aslant, and round the canopy of a porch.
-    const int farthest = iCeil(Front::reach / grid.texel);
+    const int farthest = iCeil(numbers.reach / grid.texel);
     xr_vector<size_t> next(fronts.size(), none);
     xr_vector<u8> follows(fronts.size(), 0);
     const auto same_row = [&](size_t a, size_t b, int apart) {

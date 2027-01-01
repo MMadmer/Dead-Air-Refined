@@ -27,6 +27,8 @@ struct RELATION_REGISTRY
     // Everything together: below 0 for an enemy, above it for a friend.
     static CHARACTER_GOODWILL GetAttitude(const Person& from, const Person& to);
     static ALife::ERelationType GetRelationType(const Person& from, const Person& to);
+    // What an attitude makes of its person, whomever it is of: the one border between enemies, others and friends.
+    static ALife::ERelationType TypeOf(CHARACTER_GOODWILL attitude);
     // Gives the person the goodwill of such a relation; who the two are still counts.
     static void SetRelationType(const Person& from, const Person& to, ALife::ERelationType relation);
 

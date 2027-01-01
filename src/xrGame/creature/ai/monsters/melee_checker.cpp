@@ -9,14 +9,36 @@
 #include "object/PHMovementControl.h"
 #include "object/creature_drive.h"
 #include "object/entity_alive.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 
+namespace
+{
+// configs\engine\beast_blows.ltx
+struct MeleeReach
+{
+    float face_to_face, person, spare;
+    float in_reserve;
+    float nearer, away;
+    u32 patience; // ms
+
+    void Read(const Tuning::Section& in)
+    {
+        in(face_to_face, "face_to_face");
+        in(person, "person");
+        in(spare, "spare");
+        in(in_reserve, "in_reserve");
+        in(nearer, "nearer");
+        in(away, "away");
+        in(patience, "patience");
+    }
+};
+const Tuning::Table<MeleeReach> g_melee_reach{"engine_beast_melee"};
+} // namespace
+
 void CMeleeChecker::learn_reach()
 {
-    // Two bodies stand no nearer than this, and need not.
-    constexpr float face_to_face = 1.f, person = .35f, spare = .1f; // m
-    constexpr float in_reserve = .15f; // m between where a strike is sure to land and where it still does
     const Fbox& box = m_object->character_physics_support()->movement()->Box();
     const float own = std::min(box.vMax.x - box.vMin.x, box.vMax.z - box.vMin.z) / 2.f;
 
@@ -30,27 +52,28 @@ void CMeleeChecker::learn_reach()
         if (anim.get_animation_info(eAnimAttack, index, motion, length))
             m_reach = std::min(m_reach, strikes.lands_within(motion));
     }
-    m_touches = m_reach + in_reserve;
-    m_reach = std::max({m_reach, face_to_face, own + person + spare});
+    m_touches = m_reach + g_melee_reach->in_reserve;
+    m_reach = std::max({m_reach, g_melee_reach->face_to_face, own + g_melee_reach->person + g_melee_reach->spare});
 }
 
 // Whether it still comes nearer to one who is within the distance of the parameters and out of its reach.
 void CMeleeChecker::follow(const CEntityAlive& enemy, const float distance)
 {
-    constexpr float nearer = .05f, away = .3f; // m
-    constexpr u32 patience = 700; // ms
+    const MeleeReach& by = *g_melee_reach;
     const u32 now = Device.dwTimeGlobal;
-    const bool begins = enemy.ID() != m_enemy || now - m_asked_time > patience || distance > m_nearest + away;
+    const bool begins =
+        enemy.ID() != m_enemy || now - m_asked_time > by.patience || distance > m_nearest + by.away;
     m_asked_time = now;
     // While it strikes it does not try to come nearer.
     const bool strikes = !m_kept_off && m_object->anim().m_tAction == ACT_ATTACK;
-    if (begins || strikes || distance < m_nearest - nearer || distance <= m_reach || distance >= m_current_min_distance)
+    if (begins || strikes || distance < m_nearest - by.nearer || distance <= m_reach ||
+        distance >= m_current_min_distance)
     {
         m_enemy = enemy.ID();
         m_nearest = distance;
         m_nearer_time = now;
     }
-    m_kept_off = now - m_nearer_time > patience;
+    m_kept_off = now - m_nearer_time > by.patience;
 }
 
 float CMeleeChecker::distance_to_enemy(const CEntityAlive* enemy)

@@ -29,7 +29,7 @@ public:
         if (!xml.NavigateToNode(path, 0))
             return false;
         CUIXmlInit::InitWindow(xml, path, 0, this);
-        set_hint_delay(xml.ReadAttribInt(path, 0, "hint_delay", 600));
+        set_hint_delay(xml.ReadAttribInt(path, 0, "hint_delay", g_carried_weight->hint_delay));
 
         string256 node;
         const auto look = [&](pcstr child, SUIShapeStyle& style, pcstr fallback)
@@ -55,7 +55,7 @@ public:
             m_colors[i] = UIShape::ParseColor(xml.ReadAttrib(node, 0, "color", zones[i].second), 0xFFFFFFFF);
         }
         // A ruler is lit by its ticks alone.
-        m_tint = xml.ReadAttribFlt(path, 0, "zone_tint", Ruler() ? 0.f : 0.22f);
+        m_tint = xml.ReadAttribFlt(path, 0, "zone_tint", Ruler() ? 0.f : g_carried_weight->over_tint);
         return true;
     }
 
@@ -101,8 +101,9 @@ public:
         // A little taller than the scale.
         if (load.walk < load.over)
         {
-            const float half = 0.75f * UI().get_current_kx();
-            UIShape::Draw(Frect().set(limit - half, rect.lt.y - 2.f, limit + half, rect.rb.y + 2.f), m_mark);
+            const float over = g_carried_weight->mark_over;
+            const float half = g_carried_weight->mark * UI().get_current_kx();
+            UIShape::Draw(Frect().set(limit - half, rect.lt.y - over, limit + half, rect.rb.y + over), m_mark);
         }
     }
 
@@ -169,7 +170,7 @@ void CUIWeightBar::Show(const ui::LoadView& load)
     const xr_string kg = xr_string(" ") + StringTable().translate("st_kg").c_str();
     if (m_weight)
     {
-        m_weight->SetText((ui::decimal(load.weight, 1) + kg).c_str());
+        m_weight->SetText((ui::decimal(load.weight, g_carried_weight->digits) + kg).c_str());
         m_weight->AdjustWidthToText();
 
         u32 color = m_weight_color;
@@ -180,13 +181,13 @@ void CUIWeightBar::Show(const ui::LoadView& load)
     if (m_most)
     {
         m_most->SetVisible(load.most > 0.f);
-        m_most->SetText(("/ " + ui::decimal(load.most, 1) + kg).c_str());
+        m_most->SetText(("/ " + ui::decimal(load.most, g_carried_weight->digits) + kg).c_str());
         m_most->AdjustWidthToText();
     }
 
     if (!m_caption || !m_weight)
         return;
-    constexpr float gap = 5.f;
+    const float gap = g_carried_weight->gap;
     const float weight_at = m_end - m_weight->GetWidth() - gap;
     m_weight->SetWndPos({weight_at, m_weight->GetWndPos().y});
     m_caption->SetWndPos({weight_at - m_caption->GetWidth() - gap, m_caption->GetWndPos().y});

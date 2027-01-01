@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "object/physics_shell_animated.h"
+#include "object/motion_collision.h"
 
 #include "xrPhysics/PhysicsShell.h"
 
@@ -20,7 +21,8 @@ bool physics_shell_animated::update(const Fmatrix& xrorm)
     VERIFY(physics_shell);
 
     if (update_velocity)
-        physics_shell->AnimToVelocityState(Device.fTimeDelta, default_l_limit * 10, default_w_limit * 10);
+        physics_shell->AnimToVelocityState(Device.fTimeDelta, g_free_bodies->fastest * g_motion_collision->let_go_speed,
+            g_free_bodies->fastest_turn * g_motion_collision->let_go_spin);
 
     physics_shell->mXFORM.set(xrorm);
     physics_shell->PKinematics()->CalculateBones();

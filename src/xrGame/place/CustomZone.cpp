@@ -34,9 +34,24 @@
 #include "base/xrMessages.h"
 #include "alife/xrServer_Object_Base.h"
 #include "xrCDB/ICollisionForm.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
+// configs\engine\anomaly_contact.ltx
+struct AnomalyContact
+{
+    float middle, bolt_shows, felt;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(middle, "middle");
+        in(bolt_shows, "bolt_shows", 0.001f);
+        in(felt, "felt");
+    }
+};
+const Tuning::Table<AnomalyContact> g_anomaly_contact{"engine_anomaly_contact"};
+
 const CCF_Shape& shape_of(const CCustomZone& zone) { return *static_cast<const CCF_Shape*>(zone.GetCForm()); }
 
 void set_off(const shared_str& particles, const Fmatrix& place, const Fvector& velocity)
@@ -292,8 +307,8 @@ void CCustomZone::update_screen_effect()
     const IGameObject* viewer = Level().CurrentEntity();
     if (!m_screen_effect || !viewer)
         return;
-    // The middle of the body and not the camera: a crouch beside a campfire must not take one out of its warmth.
-    const Fvector body = Fvector().add(viewer->Position(), Fvector().set(0.f, 0.8f, 0.f));
+    // The middle of the body and not the camera.
+    const Fvector body = Fvector().add(viewer->Position(), Fvector().set(0.f, g_anomaly_contact->middle, 0.f));
     float distance, radius;
     CalcDistanceTo(body, distance, radius);
     m_screen_effect->Update(distance, radius, GetHitType());
@@ -326,7 +341,7 @@ void CCustomZone::entered(IGameObject* thing)
     contact.object = object;
     contact.body = smart_cast<CPhysicsShellHolder*>(object);
     contact.creature = smart_cast<CEntityAlive*>(object);
-    contact.small = object->Radius() < anomaly::Archetype::small_body;
+    contact.small = object->Radius() < anomaly::g_rules->small_body;
     contact.dead = !contact.creature || !contact.creature->g_Alive();
     contact.dosed = Device.dwTimeGlobal;
 
@@ -442,7 +457,7 @@ void CCustomZone::show_bolt()
         XFORM().transform_tiny(middle, part.centre());
 
         const float radius = part.radius();
-        const float count = 10.f * radius;
+        const float count = g_anomaly_contact->bolt_shows * radius;
         const float heading = PI_MUL_2 / count * 2.f * radius;
         const float pitch = PI_DIV_2 / count;
         for (float i = 0.f; i < count; ++i)
@@ -513,8 +528,7 @@ void CCustomZone::CalcDistanceTo(const Fvector& P, float& dist, float& radius) c
 
 void CCustomZone::Strike(Contact& contact, const Fvector& direction, float power)
 {
-    constexpr float felt = 0.01f;
-    if (power <= felt)
+    if (power <= g_anomaly_contact->felt)
         return;
     HitBody(*contact.object, direction, power, kind().impulse * power * contact.body->GetMass(), GetHitType());
 

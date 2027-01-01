@@ -23,9 +23,34 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
 #include "xrNav/Vehicle.h"
+#include "xrCore/Tuning.h"
 
 namespace
 {
+// configs\engine\seats.ltx
+struct DriverOfSeat
+{
+    float sees, sees_unlit, lights_on, lights_off;
+    u32 gives_up;
+    float track_step;
+    u32 track_most;
+    float catches_up, creeps;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(sees, "sees");
+        in(sees_unlit, "sees_unlit");
+        in(lights_on, "lights_on");
+        in(lights_off, "lights_off");
+        in(gives_up, "gives_up");
+        in(track_step, "track_step");
+        in(track_most, "track_most", 1);
+        in(catches_up, "catches_up");
+        in(creeps, "creeps");
+    }
+};
+const Tuning::Table<DriverOfSeat> g_driver_of_seat{"engine_seats_driver"};
+
 // Where a path leads from a point: by the weights of its links, and back only where there is nowhere else.
 u32 point_after(const CPatrolPath::CVertex& point, const u32 before)
 {
@@ -48,7 +73,7 @@ u32 point_after(const CPatrolPath::CVertex& point, const u32 before)
 // How far he sees the ground: into the fog, and in the dark by the lights he drives with.
 float reach_of_sight(const SeatDrive& drive)
 {
-    constexpr float clear = 150.f, unlit = 10.f;
+    const float clear = g_driver_of_seat->sees, unlit = g_driver_of_seat->sees_unlit;
     const float far_off = clear * DaAi::Sense::fog_sight_factor(clear);
     const float lit = std::min(far_off, drive.lights_burn ? std::max(drive.lights, unlit) : unlit);
     return far_off + (lit - far_off) * DaAi::Sense::darkness();
@@ -142,19 +167,17 @@ void SeatDriver::look_along_path()
 
 CPhysicsShellHolder* SeatDriver::look_after_leader()
 {
-    constexpr float apart = 10.f; // metres from one place of the tracks to the next
-    constexpr size_t most = 32;
     IGameObject* leader = Level().Objects.net_Find(m_leader);
     // Who sits is where his seat is.
     if (CEntityAlive* const body = leader ? leader->cast_entity_alive() : nullptr; body && body->sitting().seat())
         leader = &body->sitting().seat()->object();
     if (!leader || leader == m_driven)
         return nullptr;
-    if (leader->Position().distance_to(m_track) > apart)
+    if (leader->Position().distance_to(m_track) > g_driver_of_seat->track_step)
     {
         m_track = leader->Position();
         m_course.add(m_track, 0);
-        if (m_course.left() > most)
+        if (m_course.left() > g_driver_of_seat->track_most)
             pass_over();
     }
     return leader->cast_physics_shell_holder();
@@ -163,19 +186,16 @@ CPhysicsShellHolder* SeatDriver::look_after_leader()
 // As fast as he goes, faster the farther behind, and nowhere when near enough.
 float SeatDriver::pace_after(CPhysicsShellHolder& leader, const SeatDrive& drive) const
 {
-    constexpr float catches_up = .5f; // of what is too much between them, in a second
-    constexpr float creeps = .5f; // metres a second not worth moving for
     const float nose = drive.vehicle.length - drive.vehicle.behind;
     const float between = drive.position.distance_to(leader.Position()) - nose - leader.Radius();
     Fvector velocity{};
     leader.PHGetLinearVell(velocity);
-    const float pace = velocity.magnitude() + (between - m_gap) * catches_up;
-    return pace < creeps ? 0.f : std::min(pace, m_fastest);
+    const float pace = velocity.magnitude() + (between - m_gap) * g_driver_of_seat->catches_up;
+    return pace < g_driver_of_seat->creeps ? 0.f : std::min(pace, m_fastest);
 }
 
 void SeatDriver::turn_to_next()
 {
-    constexpr u32 most_missed = 12;
     if (m_course.left() < 2)
         return;
     if (m_route->take_passed() || m_route->is_there())
@@ -183,7 +203,7 @@ void SeatDriver::turn_to_next()
         m_course.pass(true);
         m_missed = 0;
     }
-    else if (m_route->leads_nowhere() && m_missed < most_missed)
+    else if (m_route->leads_nowhere() && m_missed < g_driver_of_seat->gives_up)
     {
         pass_over();
         ++m_missed;
@@ -199,10 +219,10 @@ void SeatDriver::pass_over()
 // The engine runs, and the lights burn when it is dark.
 static void mind_switches(const SeatDrive& drive, ControlIntent& intent)
 {
-    constexpr float dusk = .35f, day = .2f; // of the darkness
     if (!drive.engine_runs)
         intent.pressed |= ControlIntent::Engine;
     const float darkness = DaAi::Sense::darkness();
+    const float dusk = g_driver_of_seat->lights_on, day = g_driver_of_seat->lights_off;
     if (drive.lights > 0.f && (drive.lights_burn ? darkness < day : darkness > dusk))
         intent.pressed |= ControlIntent::Lights;
 }

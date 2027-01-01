@@ -1,0 +1,88 @@
+; The dead come apart (docs/dead-air/MODDING.md, "Dismemberment").
+
+; A line of a module with the same key in [gore] goes before these.
+[engine_gore]
+strength = 2                  ; the force that tears off a limb of 100 cm2 across
+heaviest = 0.35               ; of the body: a heavier limb is a half of it
+memory = 0.15                 ; seconds in which the living forget half of what a limb has borne
+blast_reach = 1.2             ; metres from the place a blast struck to where half of it is left
+bleeds = 6                    ; seconds
+pieces = 48                   ; on a level
+stab_bleeds = 5               ; seconds
+
+[engine_gore_tearing]
+momentum = 4                  ; N s a unit of the force of a blow has, as that of a bullet and of a charge of buckshot is
+thrown = 5                    ; m/s no limb goes beyond
+joint_least = 0.5             ; of a limb across, how thin at least it is where it breaks
+least_area = 0.5              ; cm2 across, less than any finger
+gives_for = 0.7               ; seconds after the blow that was too much: the skeleton takes a dying body over some frames later
+blast_caught_by = 75          ; cm2 across, a forearm: what is thinner catches less of a blast
+blast_share = 0.4             ; of a blast, what every limb feels,
+blast_luck = 0.9              ; and what luck adds at most
+finger_root = 3               ; radii of a finger from its root, within which a blow to the palm is one to it
+reach_part = 0.35             ; metres from the joint to where half of a blow is felt, of one to what hangs on it
+reach_beside = 0.2            ; the same of one to the trunk right beside it
+reach_trunk = 0.08            ; the same of one elsewhere
+clear_of_walls = 0.08         ; metres from a wall a piece begins at, half as thick as an arm
+leaves_at = 0.2, 0.7          ; m/s out of the wound
+spin = 0.5, 1.5               ; the piece turns with this times its speed over its arm
+spin_speed = 0.5              ; m/s it has for that besides what the blow gave it
+spin_arm = 0.4                ; metres
+
+; A wound is measured by that of an arm. What is a size here is a share of the size of the wound; a pair is the least and the
+; most of a roll.
+[engine_gore_blood]
+arm = 75                      ; cm2 across
+size_least = 0.15             ; of an arm
+size_most = 1.6               ; the same
+finger = 0.45                 ; under it the wound is a small one
+pool_size = 0.45, 0.65        ; the pool that forms at once
+marks = 6                     ; around a wound that bursts
+marks_small = 1               ; around a small one
+marks_aside = 1               ; how far from the way of the wound they scatter
+mark_size = 0.15, 0.45        ; metres, by the size of the wound
+drops = 8                     ; farther off
+drops_small = 2               ; the same, of a finger
+drops_aside = 2               ; how far from straight down they scatter
+drop_size = 0.05, 0.14        ; metres, by the size of the wound
+stains = 7                    ; on the clothes or the skin around the wound
+stains_small = 2              ; the same, of a finger
+stain_from = 0.03             ; where the first one is, back from the wound
+stain_off = 0.25              ; how much farther the last one is
+stain_aside = 0.3             ; metres to the side they come from, of a wound no larger than an arm's
+stain_size = 0.2              ; of the first one
+stain_less = 0.1              ; what the last one has less
+stain_spread = 0.8, 1.2       ; of that size
+drips_every = 0.06, 0.18      ; seconds while it bleeds its most
+drips_least = 0.15            ; of that pace, when the wound dries up
+at_rest = 0.4                 ; m/s: a piece as slow as that gathers a pool under it
+pools_from = 0.3              ; the size of a wound that makes a pool
+pool_under = 0.4, 0.55        ; metres of such a pool, by the size of the wound
+mark_chance = 0.2             ; of a mark with every drip
+mark_aside = 0.5              ; how far from straight down it falls
+mark_least = 0.3              ; the size of the wound it is measured by at least
+mark_under = 0.06, 0.12       ; metres of a mark, by the size of the wound
+mark_fresh = 0.1              ; what it has more while the wound is fresh
+lands_above = 0.1             ; metres over the place a drop of an effect lands at, from where its mark is put there
+drop_under = 0.09             ; metres: a smaller mark is that of a drop
+pools_apart = 0.5             ; metres
+
+; The wounds of a blade. A size is the radius of a mark, metres; a pair is the least and the most of a roll.
+[engine_gore_stabs]
+worn = 0.05                   ; metres over the skin the jet comes from: it has to leave what he wears
+by_blade = 1.5                ; the part of the blade's way in that of the jet, beside one of the straight way out of the skin
+soaks_from = 0.08             ; metres before the wound its cloth is looked for from: a hanging head is no farther
+soaks_lower = 0.5             ; metres more, a metre under the wound: the chest comes forward there
+strike_size = 0.08, 0.11      ; a wound at once
+beside = 3                    ; marks round it, once it bleeds
+beside_off = 0.03, 0.09       ; metres
+beside_size = 0.05, 0.09      ; of a wound that bleeds its most
+runs = 6                      ; marks down him
+runs_every = 0.16, 0.30       ; seconds
+runs_down = 0.34              ; metres to the last one
+runs_aside = 0.03             ; metres
+runs_size = 0.10              ; of the first ones
+runs_less = 0.04              ; what the last one has less
+at_rest = 0.4                 ; metres a second: a body as slow as that gathers a pool under it
+settles = 1.2                 ; seconds before that
+pool_size = 0.40, 0.55        ; metres of the pool, by how much blood comes

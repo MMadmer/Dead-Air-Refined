@@ -12,6 +12,7 @@
 #include "xrInterface/Views/Hud/UIMotionIcon.h"
 #include "xrInterface/Views/Hud/UIZoneMap.h"
 #include "xrInterface/Views/Items/UIItemPicture.h"
+#include "xrInterface/Views/Kit/TunedLook.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrEngine/AddedActions.h"
@@ -27,21 +28,48 @@ namespace
 {
 constexpr u8 maingame_blinks = LA_CYCLIC | LA_ONLYALPHA | LA_TEXTURECOLOR;
 
-struct SSignNode
-{
-    pcstr node, texture;
-    bool blinks; // the faster the worse
-};
-constexpr SSignNode maingame_signs[] = {
-    {"indicator_bleeding", "ui_inGame2_circle_bloodloose", true},
-    {"indicator_radiation", "ui_inGame2_circle_radiation", true},
-    {"indicator_starvation", "ui_inGame2_circle_hunger", false},
-    {"indicator_weapon_broken", "ui_inGame2_circle_Gunbroken", false},
-    {"indicator_helmet_broken", "ui_inGame2_circle_Helmetbroken", false},
-    {"indicator_outfit_broken", "ui_inGame2_circle_Armorbroken", false},
-    {"indicator_overweight", "ui_inGame2_circle_Overweight", false},
-};
+constexpr pcstr maingame_signs[] = {"indicator_bleeding", "indicator_radiation", "indicator_starvation",
+    "indicator_weapon_broken", "indicator_helmet_broken", "indicator_outfit_broken", "indicator_overweight"};
 static_assert(std::size(maingame_signs) == size_t(ui::HudSign::Count));
+
+struct SignLook
+{
+    struct Sign
+    {
+        shared_str texture;
+        bool blinks{}; // the faster the worse
+    };
+    std::array<Sign, size_t(ui::HudSign::Count)> signs;
+    std::array<shared_str, size_t(ui::HudDegree::High)> degrees, blinks; // of the degrees over None
+    float clean_most, disk_fades;
+    int blood_across, blood_down, effect_ends;
+    shared_str effect_ends_blink;
+    std::array<shared_str, ui::HudScriptSign::Worst + 1> script_colors;
+    u32 used_up;
+    void Read(const Tuning::Section& in)
+    {
+        constexpr pcstr names[] = {"bleeding", "radiation", "hunger", "weapon", "helmet", "outfit", "weight"};
+        static_assert(std::size(names) == size_t(ui::HudSign::Count));
+        xr_vector<shared_str> blinking;
+        in(blinking, "blinking");
+        for (size_t i = 0; i < std::size(names); ++i)
+        {
+            in(signs[i].texture, names[i]);
+            signs[i].blinks = std::ranges::any_of(blinking, [name = names[i]](const shared_str& sign) { return !xr_strcmp(sign, name); });
+        }
+        in(degrees, "degrees");
+        in(blinks, "blinks");
+        in(clean_most, "clean_most", 0.f, 0.99f);
+        in(blood_across, "blood_across", 1, 64);
+        in(blood_down, "blood_down", 1, 64);
+        in(effect_ends, "effect_ends");
+        in(effect_ends_blink, "effect_ends_blink");
+        in(script_colors, "script_colors");
+        in(used_up, "used_up", 0, 255);
+        in(disk_fades, "disk_fades", 0.01f);
+    }
+};
+const Tuning::Table<SignLook> g_sign_look{"engine_hud_look_signs"};
 
 constexpr pcstr maingame_boosts[] = {"indicator_booster_psy", "indicator_booster_radia", "indicator_booster_chem",
     "indicator_booster_wound", "indicator_booster_weight", "indicator_booster_health", "indicator_booster_power",
@@ -54,7 +82,7 @@ static_assert(std::size(maingame_boosts) == size_t(ui::HudBoost::Count));
 class CUIMainIngameWnd::Blood final : public CUIStatic
 {
 public:
-    Blood(pcstr name, float clean) : CUIStatic(name), m_clean(std::min(clean, 0.95f)) {}
+    Blood(pcstr name, float clean) : CUIStatic(name), m_clean(std::min(clean, g_sign_look->clean_most)) {}
 
     // The texture is faint: the more blood, the more layers of it.
     void Layers(int count) { Change(m_layers, count); }
@@ -64,7 +92,7 @@ public:
         Fvector2 pixels;
         if (!GetShader()->inited() || !GetShader()->GetBaseTextureResolution(pixels) || pixels.x <= 0.f || pixels.y <= 0.f)
             return;
-        constexpr int across = 16, down = 10;
+        const int across = g_sign_look->blood_across, down = g_sign_look->blood_down;
         // A picture that is no part of a sheet is whole.
         const Frect frame = GetTextureRect().width() > 0.f ? GetTextureRect() : Frect{{0.f, 0.f}, pixels};
         const u32 color = GetTextureColor();
@@ -194,7 +222,7 @@ void CUIMainIngameWnd::InitSigns(CUIXml& xml)
 {
     for (size_t i = 0; i < m_signs.size(); ++i)
     {
-        cpcstr node = maingame_signs[i].node;
+        cpcstr node = maingame_signs[i];
         SSign& sign = m_signs[i];
         if (const float clean = xml.ReadAttribFlt(node, 0, "clean", 0.f); clean > 0.f)
         {
@@ -349,8 +377,7 @@ void CUIMainIngameWnd::SetFlashIconState_(EFlashingIcons type, bool enable)
 
 void CUIMainIngameWnd::ShowSigns(const std::array<ui::HudDegree, size_t(ui::HudSign::Count)>& signs)
 {
-    constexpr pcstr colors[] = {"", "_green", "_yellow", "_red"};
-    constexpr pcstr blinks[] = {"", "ui_slow_blinking_alpha", "ui_medium_blinking_alpha", "ui_fast_blinking_alpha"};
+    const SignLook& tuned = *g_sign_look;
     for (size_t i = 0; i < m_signs.size(); ++i)
     {
         const size_t degree = size_t(signs[i]);
@@ -365,10 +392,10 @@ void CUIMainIngameWnd::ShowSigns(const std::array<ui::HudDegree, size_t(ui::HudS
         if (!seen)
             continue;
         string128 texture;
-        strconcat(texture, maingame_signs[i].texture, colors[degree]);
+        strconcat(texture, tuned.signs[i].texture.c_str(), tuned.degrees[degree - 1].c_str());
         sign.icon->InitTexture(texture);
-        if (maingame_signs[i].blinks)
-            sign.icon->SetColorAnimation(blinks[degree], maingame_blinks);
+        if (tuned.signs[i].blinks)
+            sign.icon->SetColorAnimation(tuned.blinks[degree - 1].c_str(), maingame_blinks);
         if (sign.blood)
             sign.blood->Layers(int(degree));
     }
@@ -376,13 +403,12 @@ void CUIMainIngameWnd::ShowSigns(const std::array<ui::HudDegree, size_t(ui::HudS
 
 void CUIMainIngameWnd::ShowBoost(SBoost& boost, const int left, const int whole)
 {
-    constexpr int ends_in = 5; // seconds
     if (!boost.icon)
         return;
     boost.icon->Show(left > 0);
-    if (const bool ends = left > 0 && left <= ends_in; std::exchange(boost.ends, ends) != ends)
+    if (const bool ends = left > 0 && left <= g_sign_look->effect_ends; std::exchange(boost.ends, ends) != ends)
     {
-        boost.icon->SetColorAnimation(ends ? "ui_slow_blinking_alpha" : nullptr, maingame_blinks);
+        boost.icon->SetColorAnimation(ends ? g_sign_look->effect_ends_blink.c_str() : nullptr, maingame_blinks);
         if (!ends)
             boost.icon->SetTextureColor(boost.color);
     }
@@ -414,15 +440,13 @@ void CUIMainIngameWnd::ShowNamedBoosts(const xr_vector<ui::HudNamedBoost>& boost
 
 void CUIMainIngameWnd::ShowScriptSigns(const xr_vector<ui::HudScriptSign>& signs)
 {
-    constexpr pcstr colors[] = {"text", "text", "warn", "warn", "bad"};
-    static_assert(std::size(colors) == ui::HudScriptSign::Worst + 1);
     for (const SScriptSign& shown : m_script_signs)
     {
         const auto sign = std::ranges::find(signs, shown.name, &ui::HudScriptSign::name);
         shown.icon->Show(sign != signs.end());
         if (sign == signs.end())
             continue;
-        const u32 color = ui::hud_look::Color(colors[sign->degree]);
+        const u32 color = ui::hud_look::Color(g_sign_look->script_colors[size_t(sign->degree)].c_str());
         shown.icon->SetTextureColor(color);
         SUIShapeSkin* const skin = shown.ring ? shown.ring->GetShapeSkin() : nullptr;
         if (!skin)
@@ -467,7 +491,7 @@ void CUIMainIngameWnd::ShowQuickSlots()
         // Of a module that this game is not for.
         shown.key->Show(i < slots.Size() || slots.Size() == 0);
         shown.icon->TextureOn();
-        shown.icon->SetTextureColor(color_rgba(255, 255, 255, !filled ? 0 : slot.count ? 255 : 100));
+        shown.icon->SetTextureColor(color_rgba(255, 255, 255, !filled ? 0 : slot.count ? 255 : g_sign_look->used_up));
         shown.count->Show(filled && slot.count);
         if (!filled)
             continue;
@@ -493,10 +517,9 @@ void CUIMainIngameWnd::ShowDisk()
 {
     if (!m_disk)
         return;
-    constexpr float fades = 1.f; // seconds
     if (FS.dwOpenCounter.exchange(0) > 0)
         m_disk_at = Device.fTimeGlobal;
-    const float left = m_disk_at < 0.f ? 0.f : 1.f - (Device.fTimeGlobal - m_disk_at) / fades;
+    const float left = m_disk_at < 0.f ? 0.f : 1.f - (Device.fTimeGlobal - m_disk_at) / g_sign_look->disk_fades;
     m_disk->Show(left > 0.f);
     if (left > 0.f)
         m_disk->SetTextureColor(color_rgba(255, 255, 255, u32(iFloor(std::min(left, 1.f) * 255.f))));

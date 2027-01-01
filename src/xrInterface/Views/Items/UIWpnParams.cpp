@@ -7,8 +7,25 @@
 #include "xrInterface/Views/Items/UIItemPicture.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
+#include "xrCore/Tuning.h"
 #include "xrUICore/Static/UIShape.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
+
+namespace
+{
+// configs\engine\item_look.ltx
+struct RoundsLook
+{
+    float tick, tick_apart;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(tick, "tick", EPS);
+        in(tick_apart, "tick_apart");
+    }
+};
+const Tuning::Table<RoundsLook> g_rounds_look{"engine_item_look_rounds"};
+} // namespace
 
 bool CUIWpnParams::InitFromXml(CUIXml& xml)
 {
@@ -32,6 +49,7 @@ bool CUIWpnParams::InitFromXml(CUIXml& xml)
     m_ammo = UIHelper::CreateNormalWindow(xml, "wpn_params:ammo", this, false);
     if (m_ammo)
     {
+        m_rounds_apart = m_ammo->GetWndPos().y;
         m_kind_size.set(xml.ReadAttribFlt("wpn_params:ammo", 0, "cell_width", 0.f), xml.ReadAttribFlt("wpn_params:ammo", 0, "cell_height", 0.f));
         m_kind_gap = xml.ReadAttribFlt("wpn_params:ammo", 0, "gap", 0.f);
         m_line_gap = xml.ReadAttribFlt("wpn_params:ammo", 0, "line_gap", m_kind_gap);
@@ -67,6 +85,7 @@ bool CUIWpnParams::InitFromXml(CUIXml& xml)
     m_faults = UIHelper::CreateNormalWindow(xml, "wpn_params:faults", this, false);
     if (m_faults)
     {
+        m_faults_least = m_faults->GetHeight();
         UIHelper::CreateStatic(xml, "wpn_params:faults:sign", m_faults, false);
         m_faults_words = UIHelper::CreateStatic(xml, "wpn_params:faults:words", m_faults, false);
     }
@@ -83,7 +102,7 @@ void CUIWpnParams::ShowWeapon(const ui::ItemCard& card)
         const bool any = card.rounds && !card.rounds->kinds.empty();
         m_ammo->Show(any);
         if (any)
-            bottom = PlaceRounds(*card.rounds, bottom + m_ammo->GetWndPos().y);
+            bottom = PlaceRounds(*card.rounds, bottom + m_rounds_apart);
     }
     else if (card.rounds)
         ShowWords(*card.rounds);
@@ -154,7 +173,7 @@ float CUIWpnParams::PlaceRounds(const ui::ItemRounds& rounds, const float top)
     if (magazine)
     {
         // A tick is a round. Where the pictures leave too little room for them all, the magazine takes a line of its own.
-        constexpr float least_tick = 2.8f;
+        const float least_tick = g_rounds_look->tick;
         const float kx = UICore::get_current_kx();
         const float height = m_magazine->GetHeight();
         if (width - x < std::max(m_magazine_least, least_tick * kx * float(rounds.most)))
@@ -176,7 +195,7 @@ float CUIWpnParams::PlaceRounds(const ui::ItemRounds& rounds, const float top)
         m_magazine->SetWndRect(Frect().set(x, y, right, y + height));
         SUIShapeStyle& ticks = m_magazine->style.Edit();
         ticks.segment = tick;
-        ticks.gap = ticks.segment * 0.38f;
+        ticks.gap = ticks.segment * g_rounds_look->tick_apart;
         ticks.fraction = clampr(float(rounds.left) / float(rounds.most), 0.f, 1.f);
     }
     m_ammo->SetWndRect(Frect().set(0.f, top, width, top + bottom));
@@ -212,7 +231,7 @@ float CUIWpnParams::PlaceFaults(const xr_string& faults, const float top)
     m_faults->Show(!faults.empty());
     if (faults.empty())
         return top;
-    float height = m_faults->GetHeight();
+    float height = m_faults_least;
     if (m_faults_words)
     {
         m_faults_words->SetWidth(GetWidth() - m_faults_words->GetWndPos().x);

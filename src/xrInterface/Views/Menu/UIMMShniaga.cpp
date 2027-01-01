@@ -2,6 +2,7 @@
 #include "xrInterface/Views/Menu/UIMMShniaga.h"
 
 #include "Common/object_broker.h"
+#include "xrCore/Tuning.h"
 #include "xrInterface/Model/Menu.h"
 #include "xrInterface/Stage/PadStage.h"
 #include "xrInterface/Stage/UIDialogHolder.h"
@@ -18,22 +19,35 @@
 #include "xrUICore/ui_base.h"
 #include "xrUICore/ui_focus.h"
 
-#include <array>
 #include <cmath>
 
 namespace
 {
-constexpr u32 FirstRepeat = 400, NextRepeat = 130; // ms
-constexpr u32 MarkBehind = 0x61FFFFFF; // the mark while a question is asked
+// configs\engine\menu_lines.ltx
+struct MenuLines
+{
+    xr_vector<xr_string> start_game;
+    u32 first_repeat, next_repeat;
+    u32 mark_behind, slide_least;
+    float slide, slide_curve;
 
-// What cannot be done while the installation lacks files.
-constexpr std::array<std::string_view, 8> StartsGame{
-    "btn_new_game", "btn_novice", "btn_stalker", "btn_veteran", "btn_master", "btn_spawn", "btn_load", "btn_lastsave"};
+    void Read(const Tuning::Section& in)
+    {
+        in(start_game, "start_game");
+        in(first_repeat, "first_repeat");
+        in(next_repeat, "next_repeat");
+        in(mark_behind, "mark_behind", 0, 255);
+        in(slide_least, "slide_least", 1);
+        in(slide, "slide", 0.f);
+        in(slide_curve, "slide_curve", EPS);
+    }
+};
+const Tuning::Table<MenuLines> g_menu_lines{"engine_menu_lines"};
 
 bool line_can(std::string_view name)
 {
     const ui::Menu& menu = ui::menu();
-    if (menu.blocked && std::ranges::find(StartsGame, name) != StartsGame.end())
+    if (menu.blocked && std::ranges::find(g_menu_lines->start_game, name) != g_menu_lines->start_game.end())
         return false;
     return name == "btn_load" ? bool(menu.saves) : name == "btn_lastsave" ? bool(menu.last) : true;
 }
@@ -325,7 +339,8 @@ void CUIMMShniaga::Select(CUIMenuLine* line, bool slide)
     m_sound->whell_Click();
     m_start_time = Device.dwTimeContinual;
     m_origin = m_shniaga->GetWndPos().y;
-    m_run_time = _max(100u, u32(std::log(1.f + _abs(MarkPlace() - m_origin)) / std::log(GetHeight()) * 300.f));
+    m_run_time = _max(g_menu_lines->slide_least,
+        u32(std::log(1.f + _abs(MarkPlace() - m_origin)) / std::log(GetHeight()) * g_menu_lines->slide));
 }
 
 // Down from the last line the gamepad and the arrows come to what lies under the lines, the links of the corner.
@@ -452,7 +467,7 @@ bool CUIMMShniaga::OnKeyboardAction(int dik, EUIMessages keyboard_action)
             return false;
         if (!pressed && Device.dwTimeContinual < m_repeat_at)
             return true;
-        m_repeat_at = Device.dwTimeContinual + (pressed ? FirstRepeat : NextRepeat);
+        m_repeat_at = Device.dwTimeContinual + (pressed ? g_menu_lines->first_repeat : g_menu_lines->next_repeat);
         return Step(action == kUI_MOVE_UP ? -1 : 1);
 
     default: return false;
@@ -524,7 +539,8 @@ void CUIMMShniaga::Update()
         m_sliding = passed < m_run_time;
         if (!m_sliding)
             m_sound->whell_Stop();
-        const float way = m_sliding ? std::log(1.f + passed * 10.f / m_run_time) / std::log(11.f) : 1.f;
+        const float curve = g_menu_lines->slide_curve;
+        const float way = m_sliding ? std::log(1.f + passed * curve / m_run_time) / std::log(1.f + curve) : 1.f;
         PlaceMark(m_origin + (MarkPlace() - m_origin) * way);
     }
     else
@@ -534,7 +550,7 @@ void CUIMMShniaga::Update()
     auto* dialog = smart_cast<CUIDialogWnd*>(GetTop());
     const bool behind = dialog && dialog->GetHolder() && dialog->GetHolder()->TopInputReceiver() != dialog;
     if (std::exchange(m_behind, behind) != behind)
-        m_shniaga->SetMotion({}, behind ? MarkBehind : 0xFFFFFFFF);
+        m_shniaga->SetMotion({}, behind ? color_rgba(255, 255, 255, g_menu_lines->mark_behind) : 0xFFFFFFFF);
 
     CUIWindow::Update();
 }

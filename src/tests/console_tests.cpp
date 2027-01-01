@@ -12,8 +12,12 @@
 #include "xrEngine/xr_level_controller.h"
 
 #include "console.h"
+#include "engine_data.h"
 
+#include <algorithm>
 #include <array>
+#include <cctype>
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -132,6 +136,69 @@ TEST(console, presets)
             differs |= it != preset.end() && it->second != value;
         }
         CHECK(differs, "%s", setting.c_str());
+    }
+}
+
+// The shaders a release brings compiled are those of the presets: the columns of gvk_shader_options.inl are the numbers of
+// the ladder (configs\engine\quality_presets.ltx) and of the presets' files.
+TEST(console, the_release_brings_the_shaders_of_every_preset)
+{
+    start_console();
+    std::map<std::string, std::map<std::string, int>> columns;
+    const auto column = [&columns](const char* name, const char* picks) {
+        std::istringstream words(picks);
+        for (std::string word; words >> word;)
+            columns[name][word.substr(0, word.find('='))] = std::atoi(word.c_str() + word.find('=') + 1);
+    };
+#define GVK_PRESET(name, picks) column(#name, picks);
+#include "Layers/Vulkan/Shader/gvk_shader_options.inl"
+
+    static constexpr std::array names{"Minimum", "Low", "Default", "High", "Extreme"};
+    CHECK(columns.size() == names.size());
+    const auto of_ladder = [](const char* key, size_t preset) {
+        std::string line = tests::engine_data().r_string("engine_quality_presets", key);
+        std::ranges::replace(line, ',', ' ');
+        std::istringstream numbers(line);
+        int number = -1;
+        for (size_t i = 0; i <= preset; ++i)
+            numbers >> number;
+        return number;
+    };
+    for (size_t i = 0; i < names.size(); ++i)
+    {
+        std::string file = names[i];
+        file[0] = char(std::tolower(file[0]));
+        std::ifstream lines(GRIZZLY_TESTS_FOLDER "/../../packaging/dead-air-x64/compatibility/gamedata/configs/rspec_" + file + ".ltx");
+        std::map<std::string, std::string> settings;
+        for (std::string setting, value; lines >> setting >> value;)
+            settings[setting] = value;
+        // The place of a token in its list, or a switch.
+        const auto of_file = [&settings](const char* command) {
+            const std::string& value = settings[command];
+            CHECK(!value.empty(), "%s", command);
+            const xr_token* token = Console->GetXRToken(command);
+            if (!token)
+                return int(value == "on");
+            while (token->name && value != token->name)
+                ++token;
+            CHECK(token->name != nullptr, "%s %s", command, value.c_str());
+            return token->id;
+        };
+
+        std::map<std::string, int>& packed = columns[names[i]];
+        const auto same = [&](const char* option, int wanted) {
+            CHECK(packed[option] == wanted, "%s of %s: packed %d, asked %d", option, names[i], packed[option], wanted);
+        };
+        same("ShadowMap", of_ladder("sun_map", i));
+        same("LensWater", of_ladder("visor_water", i));
+        same("ScreenShafts", of_ladder("screen_sun_shafts", i));
+        same("Reflections", of_ladder("water_reflection", i));
+        same("ReflectionJitter", of_ladder("water_reflection", i) > 0);
+        same("SunShafts", of_file("r2_sun_shafts"));
+        same("SunQuality", of_file("r2_sun_quality"));
+        same("SoftWater", of_file("r2_soft_water"));
+        same("SoftParticles", of_file("r2_soft_particles"));
+        same("SteepParallax", of_file("r2_steep_parallax"));
     }
 }
 

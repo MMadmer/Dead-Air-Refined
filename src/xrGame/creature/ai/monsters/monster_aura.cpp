@@ -6,6 +6,26 @@
 #include "object/Entity.h"
 #include "object/GameObject.h"
 #include "object/IPlayer.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\aura.ltx
+struct AuraSigns
+{
+    Fvector2 detector_period; // seconds
+    float far_from, far_quickened, shown_from;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(detector_period, "detector_period");
+        in(far_from, "far_from");
+        in(far_quickened, "far_quickened");
+        in(shown_from, "shown_from");
+    }
+};
+const Tuning::Table<AuraSigns> g_aura_signs{"engine_aura"};
+} // namespace
 
 namespace detail::monster_aura
 {
@@ -132,11 +152,13 @@ void monster_aura::play_detector_sound()
     float distance = m_object->Position().distance_to(Actor()->Position());
     if (distance < m_max_distance)
     {
+        const AuraSigns& signs = *g_aura_signs;
+        const Fvector2& period = signs.detector_period;
         float power = get_post_process_factor();
         float freq = (distance / m_max_distance) * (m_max_power / (power ? power : 1.0f));
-        if (distance > 0.65f * m_max_distance)
-            freq *= 0.5f;
-        float cur_period = 0.1f + (2.0f - 0.1f) * freq;
+        if (distance > signs.far_from * m_max_distance)
+            freq *= signs.far_quickened;
+        float cur_period = period.x + (period.y - period.x) * freq;
 
         if (m_detect_snd_time > cur_period)
         {
@@ -179,7 +201,7 @@ void monster_aura::update_schedule()
         return;
     }
 
-    if (pp_factor > 0.01f)
+    if (pp_factor > g_aura_signs->shown_from)
     {
         if (!m_pp_index)
         {

@@ -93,7 +93,7 @@ void Clock::set_speed(const s64 calendar, const s32 now)
 {
     D0 = age(calendar);
     T0 = calendar;
-    speed = std::clamp(now, 0, fastest);
+    speed = std::clamp(now, 0, g_bounds->fastest);
 }
 
 void Clock::set_ceiling(const s64 calendar, const s32 days)

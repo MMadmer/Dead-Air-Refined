@@ -2,6 +2,7 @@
 
 #include "xrInterface/Views/Menu/UIEditKeyBind.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrUICore/Static/UIPadGlyph.h"
@@ -12,6 +13,29 @@
 #include "xrUICore/ui_base.h"
 #include "xrUICore/ui_focus.h"
 #include "xrUICore/Windows/UIWindow.h"
+
+namespace
+{
+// configs\engine\key_page.ltx
+struct KeyField
+{
+    shared_str font;
+    float font_size;
+    xr_vector<shared_str> backs;
+    float cross, cross_line, sign;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(font, "font");
+        in(font_size, "font_size");
+        in(backs, "backs");
+        in(cross, "cross");
+        in(cross_line, "cross_line");
+        in(sign, "sign");
+    }
+};
+const Tuning::Table<KeyField> g_key_field{"engine_key_page_field"};
+} // namespace
 
 CUIEditKeyBind::CUIEditKeyBind(bool primary, bool isGamepadBinds /*= false*/)
     : CUIStatic("CUIEditKeyBind"), m_primary(primary), m_isGamepadBinds(isGamepadBinds)
@@ -54,17 +78,17 @@ void CUIEditKeyBind::InitKeyBind(Fvector2 pos, Fvector2 size)
             SetShapeSkin(std::make_unique<SUIShapeSkin>(*skin));
         else
         {
-            for (const pcstr texture : { "ui_listline2", "ui_options_string", "ui_options_string_back" })
+            for (const shared_str& texture : g_key_field->backs)
             {
                 if (!CUITextureMaster::ItemExist(texture))
                     continue;
-                InitTexture(texture);
+                InitTexture(texture.c_str());
                 break;
             }
         }
     }
     if (!TextItemControl()->GetFont())
-        TextItemControl()->SetFont(UI().Font().Find("letterica18", 14.93f));
+        TextItemControl()->SetFont(UI().Font().Find(g_key_field->font.c_str(), g_key_field->font_size));
     SetStretchTexture(true);
     SetEditMode(false);
 }
@@ -166,15 +190,15 @@ void CUIEditKeyBind::Draw()
     {
         SUIShapeStyle cross;
         cross.kind = SUIShapeStyle::Kind::Cross;
-        cross.border = 1.6f;
+        cross.border = g_key_field->cross_line;
         UITheme::Color("bad", cross.fill);
         const Fvector2 centre = GetAbsoluteCenterPos();
-        const float half = GetHeight() * 0.22f;
+        const float half = GetHeight() * g_key_field->cross;
         const float wide = half * UI().get_current_kx();
         UIShape::Draw(Frect().set(centre.x - wide, centre.y - half, centre.x + wide, centre.y + half), cross);
     }
     else if (m_isGamepadBinds && m_keyboard)
-        UIPadGlyph::Draw(m_keyboard->dik, GetAbsoluteCenterPos(), GetHeight() * 0.8f);
+        UIPadGlyph::Draw(m_keyboard->dik, GetAbsoluteCenterPos(), GetHeight() * g_key_field->sign);
 }
 
 void CUIEditKeyBind::SetEditMode(bool b)
@@ -222,7 +246,7 @@ void CUIEditKeyBind::SetValue()
     else if (m_lost || (m_keyboard && m_isGamepadBinds))
         TextItemControl()->SetText("");
     else
-        SetText(m_keyboard ? m_keyboard->key_local_name.c_str() : nullptr);
+        SetText(m_keyboard ? KeyLocalName(*m_keyboard) : nullptr);
 }
 
 void CUIEditKeyBind::ShowOptValue()

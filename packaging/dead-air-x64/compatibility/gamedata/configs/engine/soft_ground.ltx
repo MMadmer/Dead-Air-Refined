@@ -1,0 +1,54 @@
+; What leaves prints in ground without snow: feet, things in motion, the dead, blasts (docs/dead-air/SNOW.md). How each
+; ground gives is [ground_prints] of dead_air_x64_seasons.ltx; how the prints are kept and close is tracks.ltx.
+
+[engine_soft_ground]
+touch = 0.06                  ; metres over the ground: what is lower stands on it, for the poses are not exact
+bare_snow = 0.01              ; metres of snow, with more of it there is no ground to press
+bare_water = 0.02             ; metres of water, the same
+least_width = 0.03            ; metres, the radius of the narrowest print of a paw or a thing
+widest = 0.4                  ; metres, the radius of the widest print of a thing
+least_area = 0.005            ; square metres a thing stands on at least
+least_press = 0.35            ; a body is soft and heavy: it presses its way whatever its weight a square metre says
+
+; A foot stands while it is slower over the ground than a share of the speed of its body and a sway: in snow too.
+[engine_standing_foot]
+share = 0.35                  ; of the speed of its body
+sway = 0.25                   ; m/s more
+
+[engine_soft_ground_feet]
+slip = 0.06                   ; metres: a foot that has slid so far while it stood prints again
+looks_over = 0.25             ; metres over the sole the ground is looked for from
+looks_down = 0.75             ; metres down from there
+; A man's boot round the bone of the ankle.
+mans_foot = 0.12              ; metres, his foot in the profiles of the snow: a size of 1
+mans_mass = 80                ; kilograms, of one whose own is not known
+boot_half = 0.052             ; metres, half of its width
+boot_heel = -0.02             ; metres, where it begins
+boot_toes = 0.17              ; metres, where it ends
+toes_out = 0.12               ; the turn of its toes outwards, for 1 ahead
+paw = 0.55                    ; of a paw in the profiles of the snow, which have the snow it carries along
+
+[engine_soft_ground_things]
+look_every = 0.2              ; seconds between two looks for things in motion
+look_reach = 40               ; metres from the camera
+look_height = 30              ; metres over and under it
+most = 8                      ; things in motion at once
+stretch = 0.08                ; metres, the pieces a thing lays its way in
+put_there = 1.5               ; metres in a frame, farther than anything goes: it was put there
+carry_within = 0.15           ; metres over the lowest part of it: the parts that carry it
+looks_over = 0.25             ; metres over its lowest point the ground is looked for from
+rolls_on = 0.25               ; of its length what rolls or is dragged touches the ground with
+
+; The hole of a blast, and the smaller ones round it.
+[engine_soft_ground_blast]
+of_radius = 0.3               ; of the radius of the blast
+reach = 0.6, 3                ; metres
+looks_over = 0.2              ; metres over its middle the ground is looked for from
+looks_down = 0.4              ; of its reach, and nothing is thrown off a ground that is lower
+dry = 0.03                    ; metres: a blast throws out hard ground as well
+soaked = 0.08                 ; metres, of soaked ground
+middle = 0.75                 ; of its reach, the radius of the hole
+lobes = 6                     ; holes round it
+lobe_turn = 0.35              ; radians from its place in the round, either way
+lobe_out = 0.35, 0.6          ; of the reach, from the middle
+lobe_size = 0.25, 0.45        ; of the reach

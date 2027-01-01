@@ -29,7 +29,9 @@ public:
     SoundPath() = default;
     explicit SoundPath(u32 seed) : m_random(seed, 0x50617468) {}
 
-    static constexpr u32 TRIES = 6, FIRST_TRIES = 48; // ways round that one look tries
+    // Ways round that one look tries, and the first look of a sound.
+    [[nodiscard]] static u32 usual_tries();
+    [[nodiscard]] static u32 first_tries();
 
     [[nodiscard]] bool looked() const { return m_looked; }
     void look(const SoundGeometry& geometry, const SoundRoutes* routes, const Ends& ends, u32 tries);

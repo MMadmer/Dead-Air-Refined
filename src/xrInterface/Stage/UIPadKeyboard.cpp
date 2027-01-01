@@ -6,6 +6,7 @@
 
 #include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrCore/Text/CodePage.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/GameFont.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
@@ -20,6 +21,21 @@
 
 namespace
 {
+struct KeyboardData
+{
+    float repeat_first, repeat, push;
+    u32 letters_most;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(repeat_first, "repeat_first");
+        in(repeat, "repeat");
+        in(push, "push", 0.f);
+        in(letters_most, "letters_most");
+    }
+};
+const Tuning::Table<KeyboardData> g_keyboard{"engine_window_keyboard"};
+
 // The sign of the gamepad's button that does an action.
 class CUIPadSign final : public CUIWindow
 {
@@ -196,11 +212,12 @@ void CUIPadKeyboard::Write(CUIDialogWnd& window) const
 void CUIPadKeyboard::Move(const Fvector2& way)
 {
     FindAlphabets();
+    const float push = g_keyboard->push;
     // A place without a key is passed by.
     do
     {
-        m_column = (m_column + (way.x > 0.5f) - (way.x < -0.5f) + Columns) % Columns;
-        m_row = (m_row + (way.y > 0.5f) - (way.y < -0.5f) + Rows) % Rows;
+        m_column = (m_column + (way.x > push) - (way.x < -push) + Columns) % Columns;
+        m_row = (m_row + (way.y > push) - (way.y < -push) + Rows) % Rows;
     } while (!m_alphabets[m_alphabet].keyboard.keys[m_row][m_column]);
 }
 
@@ -208,7 +225,7 @@ bool CUIPadKeyboard::Press(CUIDialogWnd& window, int key)
 {
     FindAlphabets();
     m_held = key;
-    m_next_repeat = Device.ContinualSeconds() + 0.4f;
+    m_next_repeat = Device.ContinualSeconds() + g_keyboard->repeat_first;
     switch (GetBindedAction(key, EKeyContext::UI))
     {
     case kUI_ACCEPT: Write(window); break;
@@ -238,7 +255,7 @@ void CUIPadKeyboard::Hold(CUIDialogWnd& window, int key)
         (action != kUI_ACTION_1 && action != kUI_ACCEPT && action != kUI_ACTION_2))
         return;
     Press(window, key);
-    m_next_repeat = Device.ContinualSeconds() + 0.07f;
+    m_next_repeat = Device.ContinualSeconds() + g_keyboard->repeat;
 }
 
 // The end of the line that is being written, as much of it as has room.
@@ -257,8 +274,7 @@ void CUIPadKeyboard::ShowText(CUICustomEdit& edit)
         words.assign(CharacterCount(words), '*');
     size_t from = 0;
     // More never has room, and the rest of a long text is not measured.
-    constexpr size_t most = 160;
-    for (size_t left = CharacterCount(words); left > most; --left)
+    for (size_t left = CharacterCount(words); left > g_keyboard->letters_most; --left)
         from = CharacterAfter(words, from);
 
     const float indent = board.field->TextItemControl()->GetTextOffset().x;

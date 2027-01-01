@@ -14,6 +14,7 @@
 #include "alife/alife_simulator.h"
 #include "alife/alife_group_registry.h"
 #include "alife/alife_object_registry.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/_vector3d_ext.h"
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 #include "creature/ai/monsters/ai_monster_defs.h"
@@ -52,12 +53,32 @@
 using namespace MonsterSpace;
 using namespace MonsterSound;
 
+namespace
+{
+// configs\engine\monster_squad.ltx
+struct BesideLeader
+{
+    Fvector2 offset;
+    u32 changes_every, tries;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(offset, "offset");
+        in(changes_every, "changes_every");
+        in(tries, "tries", 0, 1000);
+    }
+};
+const Tuning::Table<BesideLeader> g_beside_leader{"engine_monster_follow"};
+} // namespace
+
 void CBaseMonster::GenerateNewOffsetFromLeader()
 {
     float const min_squad_offset =
-        READ_IF_EXISTS(pSettings, r_float, "monsters_common", "script_move_min_offset_from_leader", 3.f);
+        READ_IF_EXISTS(pSettings, r_float, "monsters_common", "script_move_min_offset_from_leader",
+            g_beside_leader->offset.x);
     float const max_squad_offset =
-        READ_IF_EXISTS(pSettings, r_float, "monsters_common", "script_move_max_offset_from_leader", 9.f);
+        READ_IF_EXISTS(pSettings, r_float, "monsters_common", "script_move_max_offset_from_leader",
+            g_beside_leader->offset.y);
 
     float const offset_magnitude = min_squad_offset + (max_squad_offset - min_squad_offset) * Random.randF(1.f);
     Fvector offset = Fvector().set(offset_magnitude, 0, 0);
@@ -235,13 +256,13 @@ bool CBaseMonster::bfAssignMovement(CScriptEntityAction* tpEntityAction)
         {
             Fvector const leader_pos = leader->Position();
 
-            if (Device.dwTimeGlobal > m_offset_from_leader_chosen_tick + 5000)
+            if (Device.dwTimeGlobal > m_offset_from_leader_chosen_tick + g_beside_leader->changes_every)
             {
                 GenerateNewOffsetFromLeader();
             }
 
             u32 vertex_id = u32(-1);
-            for (u32 tries = 0; tries < 3; ++tries)
+            for (u32 tries = 0; tries < g_beside_leader->tries; ++tries)
             {
                 vertex_id = ai().level_graph().check_position_in_direction(
                     leader->ai_location().level_vertex_id(), leader_pos, leader_pos + m_offset_from_leader);

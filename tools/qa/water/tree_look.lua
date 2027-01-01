@@ -102,7 +102,6 @@ local function on_update()
 		local wm = level_weathers and level_weathers.get_weather_manager and level_weathers.get_weather_manager()
 		if wm and wm.select_weather then
 			wm.climate_level_set = nil
-			wm.climate_cycle = nil
 			wm:select_weather(true)
 		end
 		say("[qa] tree sky " .. tostring(level.climate_sky and level.climate_sky()) .. " weather " .. tostring(level.get_weather()))

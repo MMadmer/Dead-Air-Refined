@@ -57,6 +57,8 @@ target_sources_grouped(
     FILES
     Load/LoadGraph.cpp
     Load/LoadGraph.h
+    Load/LoadingBar.h
+    Load/LoadingPace.h
 )
 
 target_sources_grouped(
@@ -78,6 +80,8 @@ target_sources_grouped(
     NAME "Engine\\Console"
     FILES
     XR_IOConsole.cpp
+    ConsoleLists.h
+    TunedColour.h
     XR_IOConsole.h
     XR_IOConsole_callback.cpp
     XR_IOConsole_control.cpp
@@ -112,6 +116,7 @@ target_sources_grouped(
     da_season_keys.h
     da_snow_field.cpp
     da_snow_field.h
+    da_snow_materials.h
     xr_ioc_cmd.cpp
     xr_ioc_cmd.h
 )
@@ -428,6 +433,7 @@ target_sources_grouped(
     FILES
     ISheduled.cpp
     ISheduled.h
+    ObjectTurns.h
     xrSheduler.cpp
     xrSheduler.h
 )
@@ -445,6 +451,7 @@ target_sources_grouped(
     Device_mode.cpp
     PerformanceAlert.cpp
     PerformanceAlert.hpp
+    StatisticsLook.h
     PictureSettings.cpp
     PictureSettings.h
     StatGraph.cpp

@@ -6,6 +6,7 @@
 
 #include "GameFont.h"
 #include "ISheduled.h"
+#include "ObjectTurns.h"
 #include "PerformanceAlert.hpp"
 #include "xrCore/Prof.h"
 #include "xrCore/Threading/ScopeLock.hpp"
@@ -187,11 +188,13 @@ void CSheduler::RunRealtime(const u32 now)
     std::erase_if(m_realtime, [this](const Ticket& ticket) { return !Find(ticket); });
 }
 
-// What the entries ask for in the time since the last update, and a quarter more.
+// What the entries ask for in the time since the last update, and somewhat more.
 void CSheduler::SetAllowance(const u32 now, const bool unlimited)
 {
     const u64 passed = _min(now - std::exchange(m_updated, now), 1000u);
-    m_allowance = unlimited ? u64(-1) : std::clamp(m_demand * passed / 1000 * 5 / 4, shortest_allowance, longest_allowance);
+    m_allowance = unlimited ? u64(-1) :
+        std::clamp<u64>(m_demand * passed / 1000 * g_object_turns->allowance_share / 100, g_object_turns->allowance_least,
+            g_object_turns->allowance_most);
 }
 
 // What is due, the most late for its period first and in the order of registration where that is the same. A turn that
@@ -240,7 +243,7 @@ void CSheduler::RunDue(const u32 now)
             continue; // it left in the turn of another
 
         // Whoever is late by a whole period does not wait for a calm frame any more.
-        const u64 limit = candidate.late > 1.f ? _max(m_allowance, longest_allowance) : m_allowance;
+        const u64 limit = candidate.late > 1.f ? _max<u64>(m_allowance, g_object_turns->allowance_most) : m_allowance;
         if (!first && time - start + entry->cost > limit)
         {
             ++m_put_off;
@@ -259,7 +262,7 @@ void CSheduler::RunDue(const u32 now)
             {
                 SchedulerData& data = object->GetSchedulerData();
                 const Prof::Zone zone(*m_kinds[kind].type);
-                object->shedule_Update(clampr(elapsed, 1u, _max(data.t_max, 1000u)));
+                object->shedule_Update(clampr(elapsed, 1u, _max(data.t_max, g_object_turns->told_most)));
                 if (m_turn.load(std::memory_order_relaxed))
                     period = data.Period(object->shedule_Scale());
             }
@@ -315,9 +318,9 @@ void CSheduler::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     const float percentage = 100.f * m_stats.Update.result / Device.GetStats().EngineTotal.result;
     font.OutNext("Object Scheduler:");
     font.OutNext("- update:     %2.2fms, %2.1f%%", m_stats.Update.result, percentage);
-    font.OutNext("- allowance:  %2.2fms", to_ms(_min(m_allowance, longest_allowance)));
-    if (alert && m_stats.Update.result > 3.0f)
-        alert->Print(font, "Update    > 3ms:  %3.1f", m_stats.Update.result);
+    font.OutNext("- allowance:  %2.2fms", to_ms(_min<u64>(m_allowance, g_object_turns->allowance_most)));
+    if (alert && m_stats.Update.result > g_statistics->alert_over)
+        alert->Print(font, "Update    > %gms:  %3.1f", g_statistics->alert_over, m_stats.Update.result);
     m_stats.FrameStart();
 }
 

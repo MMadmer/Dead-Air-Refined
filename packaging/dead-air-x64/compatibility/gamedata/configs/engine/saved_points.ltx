@@ -1,0 +1,57 @@
+; A window of the makers that writes down where the player stands as a point of a level, with what is to stand there
+; (ui_ami_position.script, ami_position.script). Its kinds of points, by their numbers: 1 a mere place, 2 a stash, 3 a box that
+; breaks, 4 a smart terrain, 5 an anomaly, 6 ammunition, 7 a weapon, 8 an outfit, 9 an artefact, 10 a vehicle, 11 a thing,
+; 12 a physical thing, 13 a restrictor.
+
+[engine_saved_points]
+chosen = type_5               ; the kind that stands chosen at first
+health = 100                  ; what the field of the health holds at first
+radius = 5                    ; metres: what the field of the radius holds at first
+indent = 9                    ; units of the screen, 1024 by 768: of a line of the lists from their left edge
+heading_font = graffiti19     ; of a heading among the sections
+heading_size = 17.07          ; units of the screen
+rule_above = 2                ; heights of the rule it stands above the keys of the kind
+headings = st_points_kind_5, st_points_kind_10, st_points_kind_7, st_points_kind_6, st_points_addons, st_points_kind_11, st_points_kind_8, st_points_monsters, st_points_kind_12 ; over the sections, in this order: names of texts
+
+; What a key puts into the fields of a kind before it saves the point: the name of the text that says so, then field:value.
+; The fields are sect, name, profile, script, visual, health, rad_shape, mass, dx, dy, dz. With `read` the key only reads the
+; model of the section. The keys of a kind go from F2 to F12 without a gap.
+[engine_saved_points_keys]
+type_2_f2 = st_points_stash_green_box, sect:inventory_box, visual:dynamics\equipments\green_box
+type_2_f3 = st_points_stash_blue_box, sect:inventory_box, visual:dynamics\equipments\blue_box
+type_2_f4 = st_points_stash_case, sect:inventory_box, visual:dynamics\equipments\case
+type_2_f5 = st_points_stash_sumka1, sect:inventory_box, visual:dynamics\equipments\sumka1
+type_2_f6 = st_points_stash_sumka2, sect:inventory_box, visual:dynamics\equipments\sumka2
+type_2_f7 = st_points_stash_sumka3, sect:inventory_box, visual:dynamics\equipments\sumka3
+type_2_f8 = st_points_stash_sumka4, sect:inventory_box, visual:dynamics\equipments\sumka4
+type_2_f9 = st_points_stash_sumka5, sect:inventory_box, visual:dynamics\equipments\sumka5
+type_2_f10 = st_points_stash_sumka6, sect:inventory_box, visual:dynamics\equipments\sumka6
+type_2_f11 = st_points_stash_sumka7, sect:inventory_box, visual:dynamics\equipments\sumka7
+type_2_f12 = st_points_stash_item_rukzak, sect:inventory_box, visual:dynamics\equipments\item_rukzak
+type_3_f2 = st_points_box_generic, sect:box_paper, visual:dynamics\box\box_paper.ogf, profile:big_box_generic
+type_3_f3 = st_points_box_arsenal, sect:box_wood_01, visual:dynamics\box\box_wood_01.ogf, profile:big_box_arsenal
+type_3_f4 = st_points_box_dungeons, sect:box_metall_01, visual:dynamics\box\box_metall_01.ogf, profile:big_box_dungeons
+type_3_f5 = st_points_box_science, sect:box_paper, visual:dynamics\box\box_paper.ogf, profile:small_box_science
+type_3_f6 = st_points_box_ussr, sect:box_paper, visual:dynamics\box\box_wood_01.ogf, profile:small_box_ussr
+type_3_f7 = st_points_box_nato, sect:box_paper, visual:dynamics\box\box_wood_01.ogf, profile:small_box_nato
+type_5_f2 = st_points_gravi_weak, sect:zone_mine_gravitational_weak, dy:1, rad_shape:3
+type_5_f3 = st_points_gravi_average, sect:zone_mine_gravitational_average, dy:1, rad_shape:3
+type_5_f4 = st_points_gravi_strong, sect:zone_mine_gravitational_strong, dy:1, rad_shape:3
+type_5_f5 = st_points_chemical, sect:zone_mine_chemical_strong, dy:0.05, rad_shape:2
+type_5_f6 = st_points_acidic, sect:zone_mine_acidic_strong, dy:0.05, rad_shape:2
+type_5_f7 = st_points_electric, sect:zone_mine_electric_strong, dy:0, rad_shape:3
+type_5_f8 = st_points_thermal, sect:zone_mine_thermal_strong, dy:0, rad_shape:1
+type_11_f2 = st_points_read, read, dy:0.1
+type_12_f2 = st_points_read, read
+
+; The sections under each heading, in this order. One the game has not is left out.
+[engine_saved_points_sections]
+st_points_kind_5 = campfire, zone_buzz_weak, zone_buzz_average, zone_buzz_strong, zone_field_acidic_weak, zone_field_acidic_average, zone_field_acidic_strong, zone_field_psychic_weak, zone_field_psychic_average, zone_field_psychic_strong, zone_radioactive_weak, zone_radioactive_average, zone_radioactive_strong, zone_field_thermal_weak, zone_field_thermal_average, zone_field_thermal_strong, zone_witches_galantine_weak, zone_witches_galantine_average, zone_witches_galantine_strong, zone_zharka_static_weak, zone_zharka_static_average, zone_zharka_static_strong, zone_mine_electric_weak, zone_mine_electric_average, zone_mine_electric_strong, zone_mine_static_weak, zone_mine_static_average, zone_mine_static_strong, zone_mine_gravitational_weak, zone_mine_gravitational_average, zone_mine_gravitational_strong, zone_mine_field, zone_mine_steam_weak, zone_mine_steam_average, zone_mine_steam_strong, zone_teleport
+st_points_kind_10 = veh_niva, veh_uaz_01, veh_uaz_02, veh_uaz_buhanka, veh_zaz, veh_moskvich, veh_tr13, veh_zil_130, veh_laz, veh_gaz, veh_btr
+st_points_kind_7 = wpn_abakan, wpn_ak74, wpn_ak74u, wpn_beretta, wpn_bm16, wpn_colt1911, wpn_desert_eagle, grenade_f1, wpn_fn2000, wpn_fort, wpn_g36, wpn_gauss, wpn_groza, wpn_hpsa, wpn_knife, wpn_l85, wpn_lr300, wpn_mp5, wpn_pb, wpn_pm, wpn_sig220, wpn_sig550, wpn_spas12, wpn_svd, wpn_svu, wpn_toz34, wpn_usp, wpn_val, wpn_vintorez, wpn_walther, wpn_wincheaster1300
+st_points_kind_6 = ammo_9x18_fmj, ammo_9x18_pmm, ammo_9x19_fmj, ammo_9x19_pbp, ammo_11.43x23_fmj, ammo_11.43x23_hydro, ammo_5.45x39_fmj, ammo_5.45x39_ap, ammo_5.56x45_ss190, ammo_5.56x45_ap, ammo_pkm_100, ammo_7.62x54_7h1, ammo_gauss, ammo_9x39_pab9, ammo_9x39_ap, ammo_12x70_buck, ammo_12x76_zhekan, ammo_vog-25, ammo_m209
+st_points_addons = wpn_addon_scope, wpn_addon_scope_x2.7, wpn_addon_scope_detector, wpn_addon_scope_night, wpn_addon_scope_susat, wpn_addon_scope_susat_x1.6, wpn_addon_scope_susat_custom, wpn_addon_scope_susat_dusk, wpn_addon_scope_susat_night, wpn_addon_silencer, wpn_addon_grenade_launcher, wpn_addon_grenade_launcher_m203
+st_points_kind_11 = device_torch, detector_craft, detector_simple, detector_advanced, detector_elite, detector_scientific, bandage, antirad, medkit, medkit_army, medkit_scientic, drug_booster, drug_coagulant, drug_psy_blockade, drug_antidot, drug_radioprotector, drug_anabiotic, bread, kolbasa, conserva, vodka, energy_drink
+st_points_kind_8 = helm_respirator, helm_hardhat, helm_tactic, helm_battle, novice_outfit, stalker_outfit, svoboda_light_outfit, dolg_outfit, scientific_outfit, cs_heavy_outfit, svoboda_heavy_outfit, specops_outfit, military_outfit, dolg_heavy_outfit, exo_outfit
+st_points_monsters = m_boar_e, boar_normal, boar_strong, m_burer_e, burer_normal, m_chimera_e, chimera_normal, m_controller_e, m_controller_normal, m_crow, m_dog_e, dog_normal, dog_weak, dog_strong, dog_cute, m_flesh_e, flesh_normal, flesh_strong, m_gigant_e, gigant_normal, m_poltergeist_e, m_poltergeist_normal_tele, m_poltergeist_normal_flame, pri_a25_poltergeist, m_pseudodog_e, pseudodog_normal, psy_dog, psy_dog_normal, m_snork_e, snork_weak, snork_normal, snork_strong, snork_indoor_weak, snork_indoor_normal, snork_indoor_strong
+st_points_kind_12 = explosive_fuelcan, explosive_gaz_balon, explosive_tank, explosive_barrel, explosive_dinamit, jup_b43_af_fuzz_kolobok, jup_b43_af_mincer_meat, jup_b41_af_oasis_heart, jup_b41_af_half_artifact, jup_b32_ph_scanner, jup_b209_ph_scanner, pri_a28_actor_hideout, shooting_target_1, balon_01, balon_02, balon_02link, balon_02a, bidon, bochka_close_1, bochka_close_2, bochka_close_3, bochka_close_4, gaz_balon, krisagenerator, ventilator_01, ventilator_02, ventilator_03, ventilator_04, ventilator_05, notebook, priemnik_gorizont, rupor, tv_1, table_lamp_01, god_table_lamp_01, komp_monitor, komp_klava, komp_block, debris_01, wood_fence_1, wood_fence_2, wood_fence_3, wood_fence_4, god_wood_fence_1, god_wood_fence_2, god_wood_fence_3, god_wood_fence_4, banka_kraski_1, vedro_01, axe, hatch_01, lopata, molot, riffler, saw, freezer, bludo, kastrula, kastrula_up, krujka, lojka, miska, tarelka1, tarelka2, teapot_1, gaz_plita, gaz_plita_small, box_1a, box_1b, box_1c, box_bottle_1, box_metall_01, box_wood_01, box_wood_02, box_paper, kolyaska_01, kolyaska_01_braked, kolyaska_wheel_01_braked, med_stolik_01, ognetushitel, fire_vedro, stul_wood_01, child_bench, stul_child_01, stul_school_01, stul_school_01_br, taburet_village, taburet_wood_01

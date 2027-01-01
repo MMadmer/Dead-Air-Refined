@@ -4,6 +4,7 @@
 #define PH_SKELETON_H
 
 #include "xrPhysics/PHDefs.h"
+#include "object/struck_things.h"
 #include "object/PHDestroyableNotificate.h"
 class CPhysicsShellHolder;
 class CSE_ALifePHSkeletonObject;
@@ -18,7 +19,7 @@ class Stabs;
 class CPHSkeleton : public CPHDestroyableNotificate
 {
     bool b_removing;
-    u32 m_existence_time{5000};
+    u32 m_existence_time{g_struck_things->piece_stays};
     u32 m_remove_time;
     PHSHELL_PAIR_VECTOR m_unsplited_shels;
 

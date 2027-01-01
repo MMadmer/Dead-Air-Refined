@@ -31,7 +31,7 @@ void CLensFlareRender::Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL b
     u32 VS_Offset;
     FVF::LIT* pv = (FVF::LIT*)RImplementation.Vertex.Lock(MAX_Flares * 4, hGeom.stride(), VS_Offset);
 
-    float fDistance = FAR_DIST * 0.75f;
+    float fDistance = FAR_DIST * g_sun_flare->distance;
 
     if (bSun)
     {

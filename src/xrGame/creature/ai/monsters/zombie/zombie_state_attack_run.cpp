@@ -13,6 +13,24 @@
 #include "creature/ai/monsters/monster_sound_defs.h"
 #include "creature/CustomMonster.h"
 #include "object/GameObject.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+struct ZombieAttack
+{
+    float way_end;
+    u32 rebuild;
+    float rebuild_metre;
+    void Read(const Tuning::Section& in)
+    {
+        in(way_end, "way_end");
+        in(rebuild, "rebuild");
+        in(rebuild_metre, "rebuild_metre");
+    }
+};
+const Tuning::Table<ZombieAttack> g_zombie_attack{"engine_zombie_attack"};
+} // namespace
 
 void CStateZombieAttackRun::initialize()
 {
@@ -30,8 +48,8 @@ void CStateZombieAttackRun::execute()
     object->path().set_try_min_time(false);
 
     object->path().set_target_point(object->EnemyMan.get_enemy_position(), object->EnemyMan.get_enemy_vertex());
-    object->path().set_rebuild_time(100 + u32(50.f * dist));
-    object->path().set_distance_to_end(2.5f);
+    object->path().set_rebuild_time(g_zombie_attack->rebuild + u32(g_zombie_attack->rebuild_metre * dist));
+    object->path().set_distance_to_end(g_zombie_attack->way_end);
     object->path().set_use_covers(false);
 
     CMonsterSquad* squad = monster_squad().get_squad(object);
@@ -75,8 +93,6 @@ bool CStateZombieAttackRun::check_start_conditions()
 
     return false;
 }
-
-static constexpr TTime zombie_run_time = 10000; // ms
 
 void CStateZombieAttackRun::choose_action()
 {

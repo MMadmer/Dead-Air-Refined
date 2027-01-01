@@ -1,0 +1,61 @@
+; The menu of the modules and the browser of the catalogue. Lengths are units of the screen, 1024 by 768; a colour is a name
+; of the theme of the interface.
+
+; The bumpers of the gamepad beside the tabs.
+[engine_mods_tabs]
+key_size = 22                 ; units
+key_aside = 0.8               ; of that size: from the edge of the tabs to the middle of the sign
+
+; The cards.
+[engine_mods_grid]
+card_gap = 4                  ; units between two of them, where the layout (gap) does not say
+off_colour = text_muted       ; the name of a module that does not work
+
+; The colour of the sign over the picture of a module.
+[engine_mod_signs]
+official = good               ; it is of the game's own
+installed = good              ; it is installed
+update = accent               ; there is a newer version
+restart = accent              ; it works after a restart
+removal = negative            ; it goes with a restart
+unfit = warn                  ; it does not fit this game
+blocked = negative            ; the protection holds it
+failed = negative             ; it was refused, or its loading has failed
+
+; The page of the chosen one.
+[engine_mods_page]
+line_gap = 3                  ; units between two lines, where the layout (gap) does not say
+block_gap = 11                ; units between two blocks, where the layout (block) does not say
+link_gap = 4                  ; units between two links, where the layout (gap) does not say
+link_padding = 6              ; units at each side of the words of a link, where the layout (padding) does not say
+stars_down = 0.1              ; of the height of the line of the votes: how much lower the stars stand
+button_gap = 0.7              ; of block_gap, between two buttons
+good = good                   ; the colour of words that say something good
+news = text                   ; something new
+warn = warn                   ; something to beware of
+bad = negative                ; something bad
+plain = text_dim              ; and anything else
+
+; The list of the tags: the colour of the words of a tag.
+[engine_mods_tags]
+chosen = text                 ; the list is filtered by it
+found = text_dim              ; there are modules with it
+none = text_muted             ; there are none
+
+; The questions and the review.
+[engine_mods_dialogs]
+line_gap = 4                  ; units between two lines of a question, where the layout (gap) does not say
+star_step = 24                ; units from one star of a review to the next, where the layout (step) does not say
+
+; The search: what a word of the query found is worth, the more the higher the module stands in the list.
+[engine_mods_search]
+name = 8                      ; in the name
+tags = 4                      ; in the tags
+author = 3                    ; in the name of the author
+description = 1               ; in the description
+mistyped = 0.6                ; of that, when one letter of it is wrong
+mistyped_from = 5             ; letters: a shorter word has to be written without a mistake
+
+; What the windows show of the work of the services: downloads, installations, the catalog.
+[engine_mods_state]
+looked_every = 200            ; ms between two looks at what has changed: the pace of the scale of a download

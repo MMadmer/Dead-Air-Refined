@@ -32,6 +32,7 @@
 #include "alife/xrServer_Object_Base.h"
 #include "base/xrServer_Space.h"
 #include "xrUICore/Windows/UIWindow.h"
+#include "item/carried_data.h"
 
 #include <algorithm>
 #include <array>
@@ -100,7 +101,8 @@ bool CInventoryOwner::net_Spawn(CSE_Abstract* DC)
     CGameObject* pThis = smart_cast<CGameObject*>(this);
     if (!pThis)
         return FALSE;
-    m_trade_terms = TradeTerms(pSettings->read_if_exists<pcstr>(pThis->cNameSect(), "trade_section", "trade"));
+    m_trade_terms = TradeTerms(
+        pSettings->read_if_exists<pcstr>(pThis->cNameSect(), "trade_section", g_carried_items->trade_section.c_str()));
     CSE_Abstract* E = (CSE_Abstract*)(DC);
 
     CSE_ALifeTraderAbstract* pTrader = nullptr;
@@ -294,11 +296,12 @@ void CInventoryOwner::spawn_supplies()
 
     if (use_bolts())
         Level().spawn_item(
-            "bolt", game_object->Position(), game_object->ai_location().level_vertex_id(), game_object->ID());
+            g_carried_items->bolt.c_str(), game_object->Position(), game_object->ai_location().level_vertex_id(),
+            game_object->ID());
 
     if (!ai().get_alife())
     {
-        CSE_Abstract* abstract = Level().spawn_item("device_pda", game_object->Position(),
+        CSE_Abstract* abstract = Level().spawn_item(g_carried_items->pda.c_str(), game_object->Position(),
             game_object->ai_location().level_vertex_id(), game_object->ID(), true);
         CSE_ALifeItemPDA* pda = smart_cast<CSE_ALifeItemPDA*>(abstract);
         R_ASSERT(pda);
@@ -349,64 +352,49 @@ void CInventoryOwner::SetIcon(const shared_str& icon)
 
 void CInventoryOwner::SetCommunity(CHARACTER_COMMUNITY_INDEX new_community)
 {
-    CEntityAlive* EA = smart_cast<CEntityAlive*>(this);
-    VERIFY(EA);
+    CSE_Abstract* const entity = ai().alife().objects().object(object_id(), false);
+    if (CSE_ALifeTraderAbstract* const person = smart_cast<CSE_ALifeTraderAbstract*>(entity))
+        person->SetCommunity(new_community);
+    else if (entity)
+        ShowCommunity(new_community);
+}
 
-    CSE_Abstract* e_entity = ai().alife().objects().object(EA->ID(), false);
-    if (!e_entity)
-        return;
+void CInventoryOwner::ShowCommunity(const CHARACTER_COMMUNITY_INDEX community)
+{
+    CEntityAlive* const self = smart_cast<CEntityAlive*>(this);
+    VERIFY(self);
+    CharacterInfo().SetCommunity(community);
+    if (self->g_Alive())
+        self->ChangeTeam(CharacterInfo().Community().team(), self->g_Squad(), self->g_Group());
+}
 
-    CharacterInfo().SetCommunity(new_community);
-    if (EA->g_Alive())
-    {
-        EA->ChangeTeam(CharacterInfo().Community().team(), EA->g_Squad(), EA->g_Group());
-    }
-
-    // XXX: special case for trader, investigate if we can get rid of it
-    CSE_ALifeTraderAbstract* trader = smart_cast<CSE_ALifeTraderAbstract*>(e_entity);
-    if (!trader)
-        return;
-    trader->m_community_index = new_community;
+void CInventoryOwner::LearnOf(const CSE_ALifeTraderAbstract& person, const bool joined)
+{
+    CharacterInfo().SetRank(person.m_rank);
+    CharacterInfo().SetReputation(person.m_reputation);
+    if (joined)
+        ShowCommunity(person.m_community_index);
 }
 
 void CInventoryOwner::SetMonsterCommunity() const
 {
     CHARACTER_COMMUNITY community;
-    community.set("monster", true);
+    community.set(g_carried_items->beast_community.c_str(), true);
     if (community.index() != NO_COMMUNITY_INDEX)
         CharacterInfo().SetCommunity(community.index());
 }
 
 void CInventoryOwner::SetRank(CHARACTER_RANK_VALUE rank)
 {
-    CEntityAlive* EA = smart_cast<CEntityAlive*>(this);
-    VERIFY(EA);
-    CSE_Abstract* e_entity = ai().alife().objects().object(EA->ID(), false);
-    if (!e_entity)
-        return;
-    CSE_ALifeTraderAbstract* trader = smart_cast<CSE_ALifeTraderAbstract*>(e_entity);
-    if (!trader)
-        return;
-
-    CharacterInfo().SetRank(rank);
-    trader->m_rank = rank;
+    if (auto* const person = smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(object_id(), false)))
+        person->SetRank(rank);
 }
 
 void CInventoryOwner::ChangeRank(CHARACTER_RANK_VALUE delta) { SetRank(Rank() + delta); }
 void CInventoryOwner::SetReputation(CHARACTER_REPUTATION_VALUE reputation)
 {
-    CEntityAlive* EA = smart_cast<CEntityAlive*>(this);
-    VERIFY(EA);
-    CSE_Abstract* e_entity = ai().alife().objects().object(EA->ID(), false);
-    if (!e_entity)
-        return;
-
-    CSE_ALifeTraderAbstract* trader = smart_cast<CSE_ALifeTraderAbstract*>(e_entity);
-    if (!trader)
-        return;
-
-    CharacterInfo().SetReputation(reputation);
-    trader->m_reputation = reputation;
+    if (auto* const person = smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(object_id(), false)))
+        person->SetReputation(reputation);
 }
 
 void CInventoryOwner::ChangeReputation(CHARACTER_REPUTATION_VALUE delta) { SetReputation(Reputation() + delta); }
@@ -471,8 +459,6 @@ void CInventoryOwner::on_weapon_hide(CWeapon* weapon) {}
 
 namespace
 {
-constexpr u32 delivery_takes = 3000; // milliseconds until the things of one are all there
-
 CSE_ALifeDynamicObject* trade_thing(u16 id)
 {
     const CALifeSimulator* const alife = ai().get_alife();
@@ -589,7 +575,7 @@ bool CInventoryOwner::refill(const CInifile& ini, const shared_str& section, u8 
     const TradeGoods* const goods = trade_goods();
     if (!goods || kind >= TradeGoods::kinds || !ini.section_exist(section))
         return true;
-    if (IsTrading() || !is_alive() || Device.dwTimeGlobal < m_supplied_at + delivery_takes)
+    if (IsTrading() || !is_alive() || Device.dwTimeGlobal < m_supplied_at + g_trade_shelf->delivery_takes)
         return false;
 
     const CGameObject& trader = *cast_game_object();
@@ -636,8 +622,7 @@ u16 CInventoryOwner::trade_base() const
     // Whoever serves and is no person of the life stands where the base is.
     const life::Index level = world.map->level_named(Level().name().c_str());
     const Fvector& position = smart_cast<const CGameObject*>(this)->Position();
-    constexpr float reach = 150.f;
-    float nearest = reach * reach;
+    float nearest = _sqr(g_trade_shelf->base_within);
     life::Index base = life::none;
     for (const life::Store& store : stores)
     {

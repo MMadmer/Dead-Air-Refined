@@ -12,9 +12,29 @@ namespace life::frame
 {
 namespace
 {
-constexpr u8 seasoned = 1, veteran = 2, master = 3; // steps of rank
+// configs\engine\life_world.ltx
+struct Frame
+{
+    u8 game_step, game_step_few, toll_step, respect_steps, join_step;
+    u32 game_people, with_scholars, respect_people;
+    s32 friend_from;
+    Time safe_after;
 
-[[nodiscard]] bool dark(const Time now) { return hour_of(now) >= 22 || hour_of(now) < 5; }
+    void Read(const Tuning::Section& in)
+    {
+        in(game_step, "game_step");
+        in(game_people, "game_people");
+        in(game_step_few, "game_step_few");
+        in(toll_step, "toll_step");
+        in(with_scholars, "with_scholars");
+        in(respect_steps, "respect_steps");
+        in(respect_people, "respect_people", 0, 1000000);
+        in(join_step, "join_step");
+        in(friend_from, "friend_from");
+        read_time(in, safe_after, "safe_after", day);
+    }
+};
+const Tuning::Table<Frame> g_frame{"engine_life_frame"};
 
 // Who goes, as the masks see them.
 struct Party
@@ -22,7 +42,7 @@ struct Party
     u32 people = 0, fit = 0;
     u32 scholars = 0;       // who need a guard each
     u8 leads = 0;           // the step of the leader
-    u8 weakest = master;
+    u8 weakest = u8(Limits::steps - 1);
     bool bound = false;     // somebody of them never leaves his place
     bool homeward = false;  // somebody of them is done with the Zone
     [[nodiscard]] u8 step() const { return std::min<u8>(leads, u8(weakest + 1)); }
@@ -194,9 +214,9 @@ template <typename Function>
     {
     case OutingKind::Trade: // over to a neighbour, by day
     case OutingKind::Missing: // and not far
-        return !dark(s.now) && (place == none || within(life, company, Reach::Near, level));
+        return !g_dark->hours(s.now) && (place == none || within(life, company, Reach::Near, level));
     case OutingKind::Study: // by day, as far as the row of the faction lets it
-        return !dark(s.now);
+        return !g_dark->hours(s.now);
     case OutingKind::Answer: // who asks is one of their own or a neutral (fits_owner), and not far
         return place == none || within(life, company, Reach::Near, level);
     case OutingKind::Visit: // their own
@@ -208,7 +228,7 @@ template <typename Function>
     case OutingKind::Hunt: // what comes to where they live
         return place == none || within(life, company, Reach::Home, level);
     case OutingKind::Toll: // no officer stands by
-        return party.leads < veteran;
+        return party.leads < g_frame->toll_step;
     case OutingKind::Leaving:
         // Whom the faction pays it lets go when his household can spare him; the others stay as long as there is one.
         if (falls_apart(life, company.community))
@@ -276,7 +296,8 @@ template <typename Function>
         const Company& pack = s.companies[i];
         if (pack.family >= life.families() || life.r.families[pack.family].weight < life.r.measures.beasts.large)
             continue;
-        if (party.step() < seasoned || (party.fit < 3 && party.step() < master))
+        if (party.step() < g_frame->game_step ||
+            (party.fit < g_frame->game_people && party.step() < g_frame->game_step_few))
             return false;
     }
     return true;
@@ -328,13 +349,13 @@ template <typename Function>
         const SquadKind& squad = life.r.squads[company.kind];
         if (squad.only_orders || squad.acts[outing] == May::Never ||
             (squad.acts[outing] == May::Asked && !with_others) || (!leaves && party.fit < squad.least) ||
-            (squad.guards_needed && scholars * 2 > people))
+            (squad.guards_needed && scholars * g_frame->with_scholars > people))
             return false;
     }
 
     const Step& step = life.r.steps[party.step()];
     if (step.acts[outing] == May::Never || (step.acts[outing] == May::Asked && !led) ||
-        (!step.night_road && dark(s.now)))
+        (!step.night_road && g_dark->hours(s.now)))
         return false;
     if (const Index level = level_of(life, company); !faction.spared && level != none && hazards::raging(life, level))
         return false;
@@ -467,7 +488,8 @@ bool respects(const Life& life, const Company& a, const Company& b)
         theirs.leads = std::max(theirs.leads, life.s.player.step);
         ++theirs.people;
     }
-    return theirs.leads >= ours.leads + 2 && ours.people < 3 * theirs.people;
+    return theirs.leads >= ours.leads + g_frame->respect_steps &&
+        ours.people < g_frame->respect_people * theirs.people;
 }
 
 bool may_join(const Life& life, const Index person, const u8 community)
@@ -484,7 +506,7 @@ bool may_join(const Life& life, const Index person, const u8 community)
     if (who.community == community)
         return true;
     const Community& faction = life.r.communities[community];
-    if (!(faction.joins & community_bit(who.community)) || who.step < seasoned || !company)
+    if (!(faction.joins & community_bit(who.community)) || who.step < g_frame->join_step || !company)
         return false;
 
     // A reason in his record: a dream, a friend among them, or nobody and nothing left of his own.
@@ -495,7 +517,7 @@ bool may_join(const Life& life, const Index person, const u8 community)
         hostile(life, who.community, s.places[company->home].owner));
     for (const Tie& tie : past.ties)
     {
-        const Index friend_of_his = tie.value >= 30 ? s.person(tie.who) : none;
+        const Index friend_of_his = tie.value >= g_frame->friend_from ? s.person(tie.who) : none;
         reason |= friend_of_his != none && s.people[friend_of_his].community == community;
     }
     if (!reason || company->way != Way::Stays || company->place >= s.places.size())
@@ -547,7 +569,7 @@ bool may_stake(const Life& life, const Index place)
     if (!where.can_fall || where.told || where.kinds & Kinds::Neutral || state.owner >= life.communities() ||
         state.flags & (PlaceFlags::Told | PlaceFlags::Closed | PlaceFlags::Homes | PlaceFlags::Claimed))
         return false;
-    if (state.changed && since(s.now, state.changed) < 2 * day)
+    if (state.changed && since(s.now, state.changed) < g_frame->safe_after)
         return false;
     if (s.populations[state.owner].alive < life.r.limit.least_faction)
         return false;

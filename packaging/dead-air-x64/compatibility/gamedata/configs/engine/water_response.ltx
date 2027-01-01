@@ -1,0 +1,27 @@
+; What water does when something falls into it: puddles, lakes and rivers alike (docs/dead-air/WEATHER.md).
+
+; A line of a module in [water_impact] of dead_air_x64_water.ltx goes before the key of its name here.
+[engine_water_response]
+material = materials\water                                ; of gamemtl, whose pair a bullet plays in a puddle
+mask_threshold = 0.22                                     ; of a full puddle, from which a thing has landed in water
+ring_radius_bullet = 1.4                                  ; metres of the ring a bullet makes
+ring_radius_scale = 0.9                                   ; the ring of a blast, in the radius of the blast
+drain_radius_scale = 0.55                                 ; what a blast dries of a puddle, in the same
+drain_radius_min = 1.5                                    ; metres of it at the least
+drain_radius_max = 4                                      ; metres of it at the most
+deep_threshold = 0.45                                     ; of full water, from which a blast throws a fountain
+mid_threshold = 0.20                                      ; of the same, from which it throws a big splash
+ring_radius_step = 1.6                                    ; metres of the ring a foot makes
+ring_radius_object_min = 0.7                              ; metres of the ring of the smallest thing that falls in
+ring_radius_object_max = 2.4                              ; metres of the ring of the largest
+ring_object_threshold = 1.5                               ; metres a second, a slower thing makes no ring
+ring_object_velocity = 12                                 ; metres a second that make the largest ring
+ring_distance = 45                                        ; metres from the camera within which feet and things make rings
+ps_fountain = amik\hit_fx\hit_water_splash_00             ; particles of a blast in deep water
+ps_hit_big = hit_fx\effects\hit_water_hit_big             ; of one in shallow water
+ps_distort_big = hit_fx\effects\hit_water_hit_distort_big ; its rings in the air
+ps_hit = hit_fx\effects\hit_water_hit                     ; of one in a film of water
+; What [water_impact] has no lines for.
+ice = 0.5         ; of full ice; water under more of it answers as ice, throws no fountain and is not drunk
+sunk = 3          ; metres under a surface at which a thing still lies in that water
+at_surface = 0.05 ; metres off the thing itself the surface is looked for from

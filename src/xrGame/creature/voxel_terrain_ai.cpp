@@ -17,6 +17,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrCommon/xr_unordered_map.h"
 #include "xrCore/Threading/ParallelFor.hpp"
+#include "xrCore/Tuning.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "object/Entity.h"
 #include "object/GameObject.h"
@@ -27,15 +28,43 @@
 
 namespace
 {
-constexpr float kPiece = 8.f;          // metres: what is looked at as a whole
-constexpr float kOnGround = 0.35f;     // a node this near the level's own ground stands on it
-constexpr float kHeadroom = 1.8f;
-constexpr float kMaxSlope = 0.5f;      // the normal's y: 60 degrees, the AI map builder's limit
-constexpr float kStep = 0.6f;          // between two cells at their border
-constexpr float kRough = 0.5f;         // from the plane of a cell to its ground
-constexpr float kCoverReach = 8.f;
-constexpr float kPathReach = 40.f;     // who is near enough to have a path over the place
+constexpr float kPiece = 8.f; // metres: what is looked at as a whole
 constexpr u32 kFloors = 8;
+
+// configs\engine\voxel_navigation.ltx; metres
+struct NavigationData
+{
+    float on_ground, looks_from, headroom;
+    float slope; // the upright part of a normal
+    float step, rough, ground_share;
+    float body_middle;
+    Fvector body_half;
+    float same_height, same_slope;
+    float cover_reach, cover_low, cover_high;
+    int cover_rays;
+    float path_reach;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(on_ground, "on_ground");
+        in(looks_from, "looks_from");
+        in(headroom, "headroom");
+        in(slope, "slope");
+        in(step, "step");
+        in(rough, "rough");
+        in(ground_share, "ground_share", 0.f, 1.f);
+        in(body_middle, "body_middle");
+        in(body_half, "body_half");
+        in(same_height, "same_height");
+        in(same_slope, "same_slope");
+        in(cover_reach, "cover_reach");
+        in(cover_rays, "cover_rays", 1, 16);
+        in(cover_low, "cover_low");
+        in(cover_high, "cover_high");
+        in(path_reach, "path_reach");
+    }
+};
+const Tuning::Table<NavigationData> g_navigation{"engine_voxel_navigation"};
 
 struct Cell
 {
@@ -139,6 +168,7 @@ public:
         m_changed_box.invalidate();
         LevelRoads::changed(box);
         CObjectList& objects = g_pGameLevel->Objects;
+        const float reach = g_navigation->path_reach;
         for (u32 i = 0; i < objects.o_count(); ++i)
         {
             CGameObject* object = smart_cast<CGameObject*>(objects.o_get_by_iterator(i));
@@ -146,8 +176,8 @@ public:
             if (!monster || !monster->g_Alive())
                 continue;
             const Fvector& p = monster->Position();
-            if (p.x > box.min.x - kPathReach && p.x < box.max.x + kPathReach && p.z > box.min.y - kPathReach &&
-                p.z < box.max.y + kPathReach)
+            if (p.x > box.min.x - reach && p.x < box.max.x + reach && p.z > box.min.y - reach &&
+                p.z < box.max.y + reach)
                 monster->movement().on_restrictions_change();
         }
     }
@@ -188,11 +218,13 @@ private:
         const vox_field* const built_on = voxel_terrain(*g_pGameLevel).Built();
         u32 count = vox_floors(built_on, p.x, p.z, 0.f, floors, kFloors);
         floors[count++] = vox_height_at(built_on, p.x, p.z); // a spare's, between two columns of a wall
-        if (std::none_of(floors, floors + count, [&](float y) { return _abs(y - p.y) < kOnGround; }))
+        if (std::none_of(floors, floors + count, [&](float y) { return _abs(y - p.y) < g_navigation->on_ground; }))
             return;
         // A floor just over the ground is the floor's node.
         CDB::MODEL* model = g_pGameLevel->ObjectSpace.GetStaticModel();
-        m_xrc.ray_query(CDB::OPT_CULL, model, Fvector{p.x, p.y + 0.6f, p.z}, Fvector{0.f, -1.f, 0.f}, 0.6f + kOnGround);
+        const float above = g_navigation->looks_from;
+        m_xrc.ray_query(CDB::OPT_CULL, model, Fvector{p.x, p.y + above, p.z}, Fvector{0.f, -1.f, 0.f},
+            above + g_navigation->on_ground);
         float ground = flt_max, built = flt_max;
         for (size_t i = 0; i < m_xrc.r_count(); ++i)
         {
@@ -225,7 +257,7 @@ private:
                 ++columns;
                 const float wx = desc.origin[0] + float(x) * desc.voxel, wz = desc.origin[2] + float(z) * desc.voxel;
                 float floors[kFloors];
-                const u32 n = vox_floors(field, wx, wz, kHeadroom, floors, kFloors);
+                const u32 n = vox_floors(field, wx, wz, g_navigation->headroom, floors, kFloors);
                 if (!n)
                     continue;
                 const float y = *std::min_element(
@@ -233,7 +265,7 @@ private:
                 points[count++].set(wx - at.x, y, wz - at.z);
             }
         Ground ground{at.y, {0.f, 1.f, 0.f}, false};
-        if (count < 3 || count * 4 < columns * 3)
+        if (count < 3 || float(count) < g_navigation->ground_share * float(columns))
         {
             if (count)
                 ground.y = points[0].y;
@@ -260,7 +292,7 @@ private:
         ground.n.set(float(-a), 1.f, float(-b));
         ground.n.normalize();
         ground.y = float(c + std::max(over, 0.));
-        ground.open = ground.n.y >= kMaxSlope && over - under < kRough * 2.f;
+        ground.open = ground.n.y >= g_navigation->slope && over - under < g_navigation->rough * 2.f;
         return ground;
     }
 
@@ -268,7 +300,8 @@ private:
     bool blocked(const Fvector& at)
     {
         CDB::MODEL* model = g_pGameLevel->ObjectSpace.GetStaticModel();
-        m_xrc.box_query(CDB::OPT_FULL_TEST, model, Fvector{at.x, at.y + 1.1f, at.z}, Fvector{0.25f, 0.6f, 0.25f});
+        m_xrc.box_query(CDB::OPT_FULL_TEST, model, Fvector{at.x, at.y + g_navigation->body_middle, at.z},
+            g_navigation->body_half);
         for (size_t i = 0; i < m_xrc.r_count(); ++i)
             if (const CDB::RESULT& hit = m_xrc.r_begin()[i]; u32(hit.id) < u32(model->get_tris_count()) && solid(hit))
                 return true;
@@ -297,7 +330,8 @@ private:
                     Ground ground = read(field, at, cell * 0.5f);
                     Fvector old;
                     pvDecompress(old, graph.vertex(id)->plane());
-                    const bool lies = _abs(ground.y - at.y) < 0.03f && old.dotproduct(ground.n) > 0.999f;
+                    const bool lies = _abs(ground.y - at.y) < g_navigation->same_height &&
+                        old.dotproduct(ground.n) > g_navigation->same_slope;
                     if (lies && (ground.open == m_open[id] || m_barred[id]))
                         continue;
                     ground.open = ground.open && !blocked({at.x, ground.y, at.z});
@@ -332,7 +366,7 @@ private:
             graph.cell_vertices(c.x + (side == 2) - (side == 0), c.z + (side == 1) - (side == 3));
         const float edge = border(graph, id, side);
         u32 best = u32(-1);
-        float least = kStep;
+        float least = g_navigation->step;
         if (m_open[id])
             for (const u32 other : others)
             {
@@ -369,13 +403,15 @@ private:
             for (u32 low = 0; low < 2; ++low)
             {
                 u32 open = 0;
-                constexpr int rays = 3;
+                const int rays = g_navigation->cover_rays;
                 for (int k = 0; k < rays; ++k)
                 {
                     // 0: -x, 1: +z, 2: +x, 3: -z
-                    const float angle = (float(side) + (float(k) - 1.f) / float(rays)) * PI_DIV_2;
+                    const float angle = (float(side) + (float(k) - float(rays - 1) * 0.5f) / float(rays)) * PI_DIV_2;
                     const Fvector dir{-_cos(angle), 0.f, _sin(angle)};
-                    xrc.ray_query(CDB::OPT_ONLYFIRST, model, Fvector{at.x, at.y + (low ? 0.7f : 1.5f), at.z}, dir, kCoverReach);
+                    const float height = low ? g_navigation->cover_low : g_navigation->cover_high;
+                    xrc.ray_query(
+                        CDB::OPT_ONLYFIRST, model, Fvector{at.x, at.y + height, at.z}, dir, g_navigation->cover_reach);
                     open += !xrc.r_count();
                 }
                 (low ? result.low : result.high)[side] = u8(open * 15 / rays);

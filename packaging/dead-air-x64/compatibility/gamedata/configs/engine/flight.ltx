@@ -1,0 +1,17 @@
+; How whatever flies keeps to its way, comes to a seat, leaves it and shies away. How fast it flies and how it turns is its
+; own matter.
+
+[engine_flight]
+no_way_rest = 5000            ; milliseconds after a search in vain for a way to the same place
+look_again = 1000             ; milliseconds between two looks for a better way
+seat_pace = 4                 ; the part of its greatest speed it comes to a seat with: one in so many
+seat_pace_least = 1           ; metres a second, of the same
+seat_reach = 1.25             ; of its turn at that speed: so near to a seat it leaves the way and goes down
+seat_reach_least = 0.5        ; metres, of the same
+seat_turning = 180            ; degrees a second it turns by about the upright while it settles or rises
+seat_levelling = 90           ; degrees a second it levels by meanwhile
+waiting_round = 1.5           ; of its tightest turn, the circle it flies when it is told to stay at a place
+dodge_time = 1.5              ; seconds it flies aside from a threat
+; Of the most its wings may do: it glides with less than the first and beats them again from the second on.
+glide_begins = 0.05
+glide_ends = 0.12

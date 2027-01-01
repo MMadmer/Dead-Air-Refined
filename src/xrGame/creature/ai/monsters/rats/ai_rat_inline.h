@@ -9,6 +9,7 @@
 #pragma once
 
 #include "object/Entity.h"
+#include "creature/ai/monsters/rats/rat_rules.h"
 
 IC void CAI_Rat::vfChangeGoal()
 {
@@ -50,5 +51,5 @@ IC void CAI_Rat::vfChooseNewSpeed()
     m_fSafeSpeed = m_fSpeed;
 };
 
-IC void CAI_Rat::vfUpdateTime(float fTimeDelta) { m_fGoalChangeTime -= fTimeDelta > .1f ? .1f : fTimeDelta; };
+IC void CAI_Rat::vfUpdateTime(float fTimeDelta) { m_fGoalChangeTime -= std::min(fTimeDelta, g_rat->goal_step); }
 IC bool CAI_Rat::use_model_pitch() const { return (!!g_Alive()); }

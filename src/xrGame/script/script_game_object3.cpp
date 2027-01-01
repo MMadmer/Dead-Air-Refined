@@ -1332,6 +1332,18 @@ float CScriptGameObject::GetArtefactBleedingRestoreSpeed()
     return artefact->GetBleedingPower();
 }
 
+void CScriptGameObject::SetArtefactBirthValue(pcstr name, float value)
+{
+    CArtefact* artefact = smart_cast<CArtefact*>(&object());
+    THROW(artefact);
+
+    if (const auto place = artefact_value_named(name))
+        artefact->SetBirthValue(*place, value);
+    else
+        GEnv.ScriptEngine->script_log(
+            LuaMessageType::Error, "set_artefact_birth_value: an artefact has no value [%s]", name);
+}
+
 void CScriptGameObject::SetArtefactHealthRestoreSpeed(float value)
 {
     CArtefact* artefact = smart_cast<CArtefact*>(&object());

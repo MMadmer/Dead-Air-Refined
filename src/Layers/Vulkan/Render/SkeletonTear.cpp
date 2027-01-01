@@ -87,7 +87,7 @@ void CKinematics::make_whole()
 void CKinematics::flesh_surface(ref_shader& into)
 {
     ModelRest::skinned(true);
-    ModelRest::surface(into, "models\\model", "gore\\gore_cut");
+    ModelRest::surface(into, "models\\model", g_torn_limb->flesh.c_str());
     ModelRest::skinned(false);
 }
 
@@ -161,7 +161,8 @@ void CKinematics::LL_Tear(const BoneSet& gone, const std::span<const std::pair<u
     }
     lost |= parted; // the strands stand for them
     // Most models look along Z, and those whose left is where the others have the right look against it.
-    const auto left = std::ranges::find_if(*bones, [](const CBoneData* bone) { return strstr(bone->name.c_str(), "_l_thigh"); });
+    const pcstr left_thigh = g_torn_limb->left_thigh.c_str();
+    const auto left = std::ranges::find_if(*bones, [&](const CBoneData* bone) { return strstr(bone->name.c_str(), left_thigh); });
     const bool turned = left != bones->end() && skeleton[(*left)->GetSelfID()].place.x > 0.f;
     SkinCut cut(skeleton, lost, {0.f, 0.f, turned ? -1.f : 1.f});
     for (xr_vector<CRenderVisual*>* const parts : {&children, &children_invisible})

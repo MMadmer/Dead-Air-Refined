@@ -25,7 +25,7 @@ using doors::door_state;
 
 static float reach_of(Mover const& mover, Fvector const& centre)
 {
-    float result = doors::g_door_length;
+    float result = doors::g_habits->least_reach;
     for (size_t leaf = 0; leaf < mover.leaves.size(); ++leaf)
     {
         for (float const phase : {0.f, .5f, 1.f})
@@ -45,7 +45,7 @@ static float reach_of(Mover const& mover, Fvector const& centre)
 }
 
 door::door(CPhysicObject& object)
-    : m_object(object), m_reach(g_door_length), m_state(door_state_open), m_previous_state(door_state_open),
+    : m_object(object), m_reach(g_habits->least_reach), m_state(door_state_open), m_previous_state(door_state_open),
       m_target_state(door_state_open), m_registered_position(object.Position()), m_locked(false)
 {
     m_object.spatial.type |= STYPE_VISIBLEFORAI;
@@ -93,7 +93,7 @@ float door::phase(door_state const state) { return state == door_state_open ? 1.
 float door::open_time() const
 {
     movers::Moving const* const moving = m_object.mover();
-    return clampr(moving ? moving->travel() : 0.f, g_door_open_time, g_door_longest_open_time);
+    return clampr(moving ? moving->travel() : 0.f, g_habits->least_open_time, g_habits->longest_open_time);
 }
 
 bool door::is_locked(door_state const state) const

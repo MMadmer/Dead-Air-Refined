@@ -6,6 +6,24 @@
 
 namespace xray::render
 {
+namespace
+{
+// configs\engine\surface_textures.ltx.
+struct TerrainDetails
+{
+    shared_str red, green, blue, alpha;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(red, "red");
+        in(green, "green");
+        in(blue, "blue");
+        in(alpha, "alpha");
+    }
+};
+const Tuning::Table<TerrainDetails> g_terrain_details{"engine_surface_textures_terrain"};
+} // namespace
+
 static void CompileTerrainDepthPrepass(
     CBlender_Compile& C, [[maybe_unused]] bool highQuality, [[maybe_unused]] LPCSTR detailName)
 {
@@ -21,10 +39,10 @@ CBlender_BmmD::CBlender_BmmD()
     xr_strcpy(oT2_Name, "$null");
     xr_strcpy(oT2_xform, "$null");
     description.version = 3;
-    xr_strcpy(oR_Name, "detail" DELIMITER "detail_grnd_grass"); //"$null");
-    xr_strcpy(oG_Name, "detail" DELIMITER "detail_grnd_asphalt"); //"$null");
-    xr_strcpy(oB_Name, "detail" DELIMITER "detail_grnd_earth"); //"$null");
-    xr_strcpy(oA_Name, "detail" DELIMITER "detail_grnd_yantar"); //"$null");
+    xr_strcpy(oR_Name, g_terrain_details->red.c_str());
+    xr_strcpy(oG_Name, g_terrain_details->green.c_str());
+    xr_strcpy(oB_Name, g_terrain_details->blue.c_str());
+    xr_strcpy(oA_Name, g_terrain_details->alpha.c_str());
 }
 
 void CBlender_BmmD::Save(IWriter& fs)

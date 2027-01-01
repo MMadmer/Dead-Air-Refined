@@ -167,7 +167,8 @@ struct ScreenDecl
     // The weathers the world goes through, each for `weather_hours` of its clock, in order or shuffled; empty: the
     // game's weather of the menu.
     xr_vector<xr_string> weathers;
-    float weather_hours{3.f};
+    float weather_hours{}; // 0: the module names none
+    [[nodiscard]] float WeatherHours() const;
     bool weather_shuffle{false};
     // Who drives the weather: -1 the game's options, 0 AtmosFear's own graphs, 1 the climate.
     s8 weather_engine{-1};
@@ -224,7 +225,8 @@ struct ScreensRules
 struct CursorDecl
 {
     ScreenLayer picture;  // a texture or a shader; Empty: the module leaves the cursor as it is
-    float size{5.f};      // its height, per cent of the screen's
+    float size{};         // its height, per cent of the screen's; 0: the module names none
+    [[nodiscard]] float Size() const;
     float point_x{0.f}, point_y{0.f}; // the point that clicks, per cent of the picture from its left top corner
 };
 
@@ -440,7 +442,7 @@ void DiscardUnarmedStaged();
 // ---- ledger / report -------------------------------------------------------
 
 void AddConflict(ConflictKind kind, pcstr subject, pcstr loser, pcstr winner);
-const xr_vector<ConflictRow>& Conflicts();
+xr_vector<ConflictRow> Conflicts();
 // How a Name row and its log line call an owner: the module's id, or "game".
 inline pcstr OwnerName(const Module* m) { return m ? m->id.c_str() : "game"; }
 
@@ -498,8 +500,9 @@ void AdoptLevelId(pcstr level_name, u8 id);
 // ---- game modes -------------------------------------------------------------
 
 // Active mode set for the CURRENT game session. Set by the new-game UI (Lua)
-// before starting, restored from the savegame manifest on load.
-void SetActiveModes(pcstr csv);
+// before starting, restored from the savegame manifest on load. What `modifiers`
+// names is no mode and does not enter the set.
+void SetActiveModes(pcstr csv, const xr_vector<xr_string>& modifiers);
 pcstr ActiveModesCsv();
 bool ModeActive(pcstr mode_id);
 // The word of a module's mode list that names the ordinary game: a game started with no mode.
@@ -561,7 +564,7 @@ void ListFilesRelative(pcstr dir, pcstr mask, bool recursive, xr_vector<xr_strin
 // ---- ltx parse context -----------------------------------------------------
 
 // Track the physical file currently parsed by CInifile so the merge policy
-// can attribute sections to layers. Push/pop discipline, cheap.
+// can attribute sections to layers. Push/pop discipline, cheap. Each thread has files of its own.
 void PushLtxFile(pcstr physical_path);
 void PopLtxFile();
 u16 CurrentLtxLayer();

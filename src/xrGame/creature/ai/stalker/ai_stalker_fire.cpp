@@ -91,20 +91,98 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "xrCore/Tuning.h"
 
 using namespace StalkerSpace;
 
-static float const DANGER_DISTANCE = 3.f;
-static u32 const DANGER_INTERVAL = 120000;
+namespace
+{
+// configs\engine\stalker_fire.ltx
+struct FireData
+{
+    float spread; // radians
+    float shaken_spread, line_ahead, line_up;
+    int rounds_to_detour;
+    float mate_margin; // radians
+    float looks_ahead, looks_past_enemy;
 
-static float const PRECISE_DISTANCE = 2.5f;
-static float const FLOOR_DISTANCE = 2.f;
-static float const NEAR_DISTANCE = 2.5f;
-static u32 const FIRE_MAKE_SENSE_INTERVAL = 10000;
+    void Read(const Tuning::Section& in)
+    {
+        in(spread, "spread");
+        in(shaken_spread, "shaken_spread");
+        in(line_ahead, "line_ahead");
+        in(line_up, "line_up");
+        in(rounds_to_detour, "rounds_to_detour", 1);
+        in(mate_margin, "mate_margin");
+        in(looks_ahead, "looks_ahead", EPS);
+        in(looks_past_enemy, "looks_past_enemy");
+        spread = deg2rad(spread);
+        mate_margin = deg2rad(mate_margin);
+    }
+};
+const Tuning::Table<FireData> g_fire{"engine_stalker_fire"};
+
+struct FireSenseData
+{
+    float short_by, floor_apart, way_from;
+    u32 enemy_seen_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(short_by, "short_by");
+        in(floor_apart, "floor_apart");
+        in(way_from, "way_from");
+        in(enemy_seen_within, "enemy_seen_within");
+    }
+};
+const Tuning::Table<FireSenseData> g_fire_sense{"engine_stalker_fire_sense"};
+
+// configs\engine\stalker_grenade.ltx
+struct ThrowData
+{
+    std::array<float, 4> farthest_by_difficulty;
+    float nearest, farthest, no_target_over, no_target_ahead;
+    float dead_hand_down, dead_hand_ahead;
+    Fvector2 misses_by, spread;
+    u32 miss_tries;
+    float target_moved, hand_height;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(farthest_by_difficulty, "farthest_by_difficulty");
+        in(nearest, "nearest");
+        in(farthest, "farthest", EPS);
+        in(no_target_over, "no_target_over", 1.f);
+        in(no_target_ahead, "no_target_ahead", EPS);
+        in(dead_hand_down, "dead_hand_down");
+        in(dead_hand_ahead, "dead_hand_ahead");
+        in(misses_by, "misses_by", 0.f, type_max<float>);
+        in(miss_tries, "miss_tries");
+        in(target_moved, "target_moved");
+        in(hand_height, "hand_height");
+        in(spread, "spread", EPS, type_max<float>);
+    }
+};
+const Tuning::Table<ThrowData> g_throw{"engine_stalker_throw"};
+
+// configs\engine\stalker_danger.ltx
+struct HitCoverData
+{
+    u32 lasts; // ms
+    float around;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(lasts, "hit_cover_for");
+        in(around, "hit_cover_around");
+    }
+};
+const Tuning::Table<HitCoverData> g_hit_cover{"engine_stalker_reaction"};
+} // namespace
 
 float CAI_Stalker::GetWeaponAccuracy() const
 {
-    float base = PI / 180.f;
+    float base = g_fire->spread;
 
     //влияние ранга на меткость
     base *= m_fRankDisperison;
@@ -113,8 +191,7 @@ float CAI_Stalker::GetWeaponAccuracy() const
     base *= DaAi::Tactics::accuracy_mult(*this);
     // [ai:tactics] end accuracy
 
-    constexpr float unsteady = 2.f; // times more right after the hardest blow
-    base *= 1.f + unsteady * sight().arms().shaken();
+    base *= 1.f + g_fire->shaken_spread * sight().arms().shaken();
 
     if (!movement().path_completed())
     {
@@ -161,8 +238,8 @@ combat::Line line_of_eyes(const CAI_Stalker& npc)
     combat::Line line;
     line.direction.setHP(-look.yaw, -look.pitch);
     npc.Center(line.position);
-    line.position.mad(line.direction, .5f);
-    line.position.y += .5f;
+    line.position.mad(line.direction, g_fire->line_ahead);
+    line.position.y += g_fire->line_up;
     return line;
 }
 
@@ -176,11 +253,11 @@ bool primed(const CMissile& missile)
 // further than anybody throws since.
 Fvector thrown_at(const Fvector& target, const Fvector& hand, const Fvector& forward)
 {
-    constexpr float nearest = .5f, farthest = 60.f; // metres
+    const float farthest = g_throw->farthest;
     Fvector way = Fvector().sub(target, hand);
     const float distance = way.magnitude();
-    if (!_valid(distance) || distance < nearest || distance > 10.f * farthest)
-        way.mul(forward, 10.f);
+    if (!_valid(distance) || distance < g_throw->nearest || distance > g_throw->no_target_over * farthest)
+        way.mul(forward, g_throw->no_target_ahead);
     else if (distance > farthest)
         way.mul(farthest / distance);
 
@@ -209,7 +286,8 @@ combat::Line CAI_Stalker::line_of_fire(const Fvector&)
             // It leaves the hand that throws it; out of a dead one it falls.
             m_throw_position = sight().arms().hand();
             if (dead)
-                m_throw_velocity.mad(Fvector().set(0.f, -1.f, 0.f), XFORM().k, .5f);
+                m_throw_velocity.mad(Fvector().set(0.f, -g_throw->dead_hand_down, 0.f), XFORM().k,
+                    g_throw->dead_hand_ahead);
             else
                 m_throw_velocity = thrown_at(m_throw_target_position, m_throw_position, XFORM().k);
             m_throw_actual = false;
@@ -231,7 +309,7 @@ combat::Line CAI_Stalker::line_of_fire(const Fvector&)
         {
             const SRotation& look = movement().m_head.target;
             line.direction =
-                barrel::brought(line.direction, Fvector().setHP(-look.yaw, -look.pitch), barrel::last_reach);
+                barrel::brought(line.direction, Fvector().setHP(-look.yaw, -look.pitch), barrel::g_hold->last_reach);
         }
         VERIFY(!fis_zero(line.direction.square_magnitude()));
         return line;
@@ -332,7 +410,8 @@ void CAI_Stalker::Hit(SHit* pHDS)
                     agent_manager().member().mask(this) :
                     CDangerLocation::squad_mask_type(-1);
                 agent_manager().location().add(
-                    xr_new<CDangerCoverLocation>(cover, Device.dwTimeGlobal, DANGER_INTERVAL, DANGER_DISTANCE, mask));
+                    xr_new<CDangerCoverLocation>(cover, Device.dwTimeGlobal, g_hit_cover->lasts, g_hit_cover->around,
+                        mask));
             }
         }
         // [ai:tactics] end hit_danger_cover
@@ -627,7 +706,7 @@ bool CAI_Stalker::ready_to_detour()
     if (!weapon)
         return (false);
 
-    return (weapon->GetAmmoElapsed() > weapon->GetAmmoMagSize() / 2);
+    return (weapon->GetAmmoElapsed() > weapon->GetAmmoMagSize() / g_fire->rounds_to_detour);
 }
 
 namespace detail::stalker::fire
@@ -718,7 +797,7 @@ void CAI_Stalker::can_kill_entity_from(const Fvector& position, Fvector directio
     if (m_can_kill_member && m_can_kill_enemy)
         return;
 
-    float yaw, pitch, safety_fire_angle = PI_DIV_8 * .125f;
+    float yaw, pitch, safety_fire_angle = g_fire->mate_margin;
     direction.getHP(yaw, pitch);
 
     direction.setHP(yaw, pitch - safety_fire_angle);
@@ -746,12 +825,12 @@ void CAI_Stalker::can_kill_entity_from(const Fvector& position, Fvector directio
 
 IC float CAI_Stalker::start_pick_distance() const
 {
-    float result = 50.f;
+    float result = g_fire->looks_ahead;
     if (!memory().enemy().selected())
         return (result);
 
     // The ray reaches past the enemy as the NPC knows him (W3): exact while seen, the belief otherwise.
-    return (_max(result, DaAi::Know::known_distance(*this, *memory().enemy().selected()) + 1.f));
+    return (_max(result, DaAi::Know::known_distance(*this, *memory().enemy().selected()) + g_fire->looks_past_enemy));
 }
 
 float CAI_Stalker::pick_distance()
@@ -848,13 +927,13 @@ bool CAI_Stalker::fire_make_sense()
     if (!enemy)
         return (false);
 
-    if ((pick_distance() + PRECISE_DISTANCE) < Position().distance_to(enemy->Position()))
+    if ((pick_distance() + g_fire_sense->short_by) < Position().distance_to(enemy->Position()))
         return (false);
 
-    if (_abs(Position().y - enemy->Position().y) > FLOOR_DISTANCE)
+    if (_abs(Position().y - enemy->Position().y) > g_fire_sense->floor_apart)
         return (false);
 
-    if (pick_distance() < NEAR_DISTANCE)
+    if (pick_distance() < g_fire_sense->way_from)
         return (false);
 
     if (memory().visual().visible_right_now(enemy))
@@ -864,7 +943,7 @@ bool CAI_Stalker::fire_make_sense()
     if (last_time_seen == u32(-1))
         return (false);
 
-    if (Device.dwTimeGlobal > last_time_seen + FIRE_MAKE_SENSE_INTERVAL)
+    if (Device.dwTimeGlobal > last_time_seen + g_fire_sense->enemy_seen_within)
         return (false);
 
     // if we do not have a weapon
@@ -984,11 +1063,10 @@ float CAI_Stalker::missile_throw_force()
 
 void CAI_Stalker::compute_throw_miss(u32 const vertex_id)
 {
-    float const throw_miss_radius = ::Random.randF(2.f, 5.f);
-    u32 const try_count = 6;
+    float const throw_miss_radius = ::Random.randF(g_throw->misses_by.x, g_throw->misses_by.y);
 
     CLevelGraph const& level_graph = ai().level_graph();
-    for (u32 i = 0; i < try_count; ++i)
+    for (u32 i = 0; i < g_throw->miss_tries; ++i)
     {
         Fvector const direction = Fvector().random_dir();
         Fvector const check_position = Fvector().mad(m_throw_target_position, direction, throw_miss_radius);
@@ -1005,7 +1083,7 @@ void CAI_Stalker::compute_throw_miss(u32 const vertex_id)
 void CAI_Stalker::throw_target_impl(const Fvector& position, IGameObject* throw_ignore_object)
 {
     float distance_to_sqr = position.distance_to_sqr(m_throw_target_position);
-    m_throw_actual = m_throw_actual && (distance_to_sqr < _sqr(.1f));
+    m_throw_actual = m_throw_actual && (distance_to_sqr < _sqr(g_throw->target_moved));
     m_throw_target_position = position;
     m_throw_ignore_object = throw_ignore_object;
 }
@@ -1066,7 +1144,7 @@ void CAI_Stalker::update_throw_params()
 
         if (!pSettings->line_exist(pMissile->cNameSect(), third_person_offset_id))
         {
-            m_throw_position.y += 2.f;
+            m_throw_position.y += g_throw->hand_height;
 
             if (pMissile)
             {
@@ -1079,10 +1157,8 @@ void CAI_Stalker::update_throw_params()
             m_throw_position.add(pSettings->r_fvector3(pMissile->cNameSect(), third_person_offset_id));
     }
 
-    static float const distances[] = {30.f, 40.f, 50.f, 60.f};
-    constexpr u32 distance_count = sizeof(distances) / sizeof(distances[0]);
-    const u32 difficulty = u32(g_SingleGameDifficulty) < distance_count ? u32(g_SingleGameDifficulty) : distance_count - 1;
-    float const max_distance = distances[difficulty];
+    const auto& distances = g_throw->farthest_by_difficulty;
+    float const max_distance = distances[std::min(size_t(u32(g_SingleGameDifficulty)), distances.size() - 1)];
 
     // computing velocity with minimum magnitude
     m_throw_velocity.sub(m_throw_target_position, m_throw_position);
@@ -1099,7 +1175,7 @@ void CAI_Stalker::update_throw_params()
 
     check_throw_trajectory(time);
 
-    m_throw_velocity.mul(::Random.randF(.99f, 1.01f));
+    m_throw_velocity.mul(::Random.randF(g_throw->spread.x, g_throw->spread.y));
 }
 
 void CAI_Stalker::on_throw_completed()

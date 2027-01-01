@@ -9,6 +9,7 @@
 #include "VoxelTerrain.h"
 
 #include "xrCore/Threading/ParallelFor.hpp"
+#include "xrCore/Tuning.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
 #include <algorithm>
@@ -19,23 +20,54 @@ namespace env
 {
 namespace
 {
-// A question is asked over the asker's own capsule and the roughness of the ground.
-constexpr float sky_above = 0.6f;
-constexpr float wind_above = 0.8f;
-// A roof covers a point from this far above it on, metres; less far, in part.
-constexpr float cover_softness = 0.5f;
-// The lee of an obstacle is whole for five of its heights downwind and gone after fifteen; it is looked for this far, m.
-constexpr float lee_whole = 5.f, lee_gone = 15.f;
-constexpr float lee_range = 12.f;
-constexpr float lee_wind = 0.35f;
-constexpr float leaves_wind = 0.45f;
-// A slit under what stands on the ground that lets no wind through, m.
-constexpr float slit = 0.3f;
-// The sun is looked for from this far above a place, at so many distances from the first to a hundred metres, m.
-constexpr float sun_above = 1.f;
-constexpr int sun_looks = 12;
-constexpr float sun_nearest = 2.f, sun_farther = 1.43f;
-constexpr float leaves_sun = 0.4f;
+struct OpennessLaw
+{
+    int most_texels, ground_looks;
+    float least_texel, leans, slit, over_point, covers_over, under_sky;
+    void Read(const Tuning::Section& in)
+    {
+        in(most_texels, "most_texels", 16, 16384);
+        in(least_texel, "least_texel", 0.01f);
+        in(leans, "leans", 0.f, 1.f);
+        in(slit, "slit", 0.f);
+        in(over_point, "over_point");
+        in(covers_over, "covers_over", 0.001f);
+        in(under_sky, "under_sky");
+        in(ground_looks, "ground_looks", 1, 64);
+    }
+};
+const Tuning::Table<OpennessLaw> g_openness{"engine_openness"};
+
+struct OpennessWind
+{
+    float over_point, lee_whole, lee_gone, looks_for, in_lee, under_leaves, leaves_over;
+    void Read(const Tuning::Section& in)
+    {
+        in(over_point, "over_point");
+        in(lee_whole, "lee_whole", 0.f);
+        in(lee_gone, "lee_gone", lee_whole + 0.001f);
+        in(looks_for, "looks_for", 0.f, 1000.f);
+        in(in_lee, "in_lee", 0.f, 1.f);
+        in(under_leaves, "under_leaves", 0.f, 1.f);
+        in(leaves_over, "leaves_over");
+    }
+};
+const Tuning::Table<OpennessWind> g_openness_wind{"engine_openness_wind"};
+
+struct OpennessSun
+{
+    float over_point, nearest, farther, through_leaves;
+    int looks;
+    void Read(const Tuning::Section& in)
+    {
+        in(over_point, "over_point");
+        in(looks, "looks", 0, 1000);
+        in(nearest, "nearest");
+        in(farther, "farther");
+        in(through_leaves, "through_leaves", 0.f, 1.f);
+    }
+};
+const Tuning::Table<OpennessSun> g_openness_sun{"engine_openness_sun"};
 
 // Texel centres stand at whole numbers of a grid.
 struct RasterGrid
@@ -95,9 +127,11 @@ void OpennessMap::Bake(const OpennessSource& source)
     *this = {};
     if (!source.count || !source.bounds.is_valid())
         return;
+    const OpennessLaw& law = *g_openness;
+    const float leans = law.leans;
     const Fbox& box = source.bounds;
     const float side_x = box.vMax.x - box.vMin.x, side_z = box.vMax.z - box.vMin.z;
-    texel = std::max(min_texel, std::max(side_x, side_z) / float(max_side - 2));
+    texel = std::max(law.least_texel, std::max(side_x, side_z) / float(law.most_texels - 2));
     corner.set(box.vMin.x, box.vMin.z);
     // (Even, so that every block is whole.)
     width = (iCeil(side_x / texel) + 2) & ~1;
@@ -139,13 +173,13 @@ void OpennessMap::Bake(const OpennessSource& source)
             if (length < 1e-8f)
                 continue;
             const float up = normal.y / length;
-            const bool under = up < -0.3f;
+            const bool under = up < -leans;
             raster_centres(fine, a, b, c, [&](size_t at, float y) {
                 raise(roof[at], pack(y));
                 if (under)
                     raise(ceiling[at], pack(y));
             });
-            if (!under && up < 0.3f)
+            if (!under && up < leans)
             {
                 const Height foot = pack(std::min({a.y, b.y, c.y})), top = pack(std::max({a.y, b.y, c.y}));
                 raster_cover(coarse, a, b, c, [&](size_t at) {
@@ -163,7 +197,7 @@ void OpennessMap::Bake(const OpennessSource& source)
     {
         Height low, high;
     };
-    const int clear = iCeil(slit / step);
+    const int clear = iCeil(law.slit / step);
     blocks.resize(parts.size());
     xr_parallel_for("wind: walls", TaskRange<int>(0, block_depth), [&](const TaskRange<int>& rows) {
         for (int z = rows.begin(); z != rows.end(); ++z)
@@ -206,11 +240,12 @@ float OpennessMap::CoverAt(const Fvector& pos) const
         return 0.f;
     const int cx = whole(fx), cz = whole(fz);
     const float tx = fx - float(cx), tz = fz - float(cz);
+    const float covers_over = g_openness->covers_over;
     const auto covered = [&](int x, int z) {
         if (x < 0 || z < 0 || x >= width || z >= depth)
             return 0.f;
         const Height value = roof[size_t(z) * size_t(width) + size_t(x)];
-        return value ? share((Unpack(value) - pos.y) / cover_softness) : 0.f;
+        return value ? share((Unpack(value) - pos.y) / covers_over) : 0.f;
     };
     return (covered(cx, cz) * (1.f - tx) + covered(cx + 1, cz) * tx) * (1.f - tz) +
         (covered(cx, cz + 1) * (1.f - tx) + covered(cx + 1, cz + 1) * tx) * tz;
@@ -232,27 +267,31 @@ float OpennessFrame::Sky(const Fvector& pos) const
 {
     if (!map)
         return 0.f;
-    const Fvector at{pos.x, pos.y + sky_above, pos.z};
+    const OpennessLaw& law = *g_openness;
+    const Fvector at{pos.x, pos.y + law.over_point, pos.z};
     const float cover = map->CoverAt(at);
-    return 1.f - (terrain ? std::max(cover, share((terrain_height(*this, at.x, at.z) - at.y) / cover_softness)) : cover);
+    return 1.f - (terrain ? std::max(cover, share((terrain_height(*this, at.x, at.z) - at.y) / law.covers_over)) : cover);
 }
+
+bool OpennessFrame::UnderSky(const Fvector& pos) const { return Sky(pos) > g_openness->under_sky; }
 
 float OpennessFrame::Wind(const Fvector& pos, float heading, float sky) const
 {
     if (sky <= 0.f)
         return 0.f;
 
+    const OpennessWind law = *g_openness_wind;
     // Upwind from the point, a block at a time: whatever holds the wind at its height.
-    const float y = pos.y + wind_above;
+    const float y = pos.y + law.over_point;
     const float dx = -_sin(heading), dz = -_cos(heading);
     const float stride = 2.f * map->texel;
     const Fvector2 here = map->BlockPlace(pos.x, pos.z);
     const float level = map->Pack(y);
     float shelter = 0.f;
     const auto stand = [&](float top, float distance) {
-        shelter = std::max(shelter, share((lee_gone - distance / std::max(top - y, 1e-3f)) / (lee_gone - lee_whole)));
+        shelter = std::max(shelter, share((law.lee_gone - distance / std::max(top - y, 1e-3f)) / (law.lee_gone - law.lee_whole)));
     };
-    for (float step = 0.5f; step * stride < lee_range && shelter < 1.f; step += 1.f)
+    for (float step = 0.5f; step * stride < law.looks_for && shelter < 1.f; step += 1.f)
     {
         const float distance = step * stride;
         if (const OpennessMap::Block* block = map->BlockAt({here.x + dx * step, here.y + dz * step}))
@@ -269,13 +308,13 @@ float OpennessFrame::Wind(const Fvector& pos, float heading, float sky) const
     }
 
     const OpennessMap::Block* over = map->BlockAt(here);
-    const bool leaves = over && over->crown && map->Unpack(over->crown) > y + 1.f;
-    return sky * (1.f + (lee_wind - 1.f) * shelter) * (leaves ? leaves_wind : 1.f);
+    const bool leaves = over && over->crown && map->Unpack(over->crown) > y + law.leaves_over;
+    return sky * (1.f + (law.in_lee - 1.f) * shelter) * (leaves ? law.under_leaves : 1.f);
 }
 
 Fvector OpennessFrame::OpenGround(float x, float z, float size) const
 {
-    constexpr int looks = 4;
+    const int looks = g_openness->ground_looks;
     float lowest = flt_max;
     for (int row = 0; row < looks; ++row)
         for (int column = 0; column < looks; ++column)
@@ -302,17 +341,18 @@ float OpennessFrame::Sun(const Fvector& pos, const Fvector& to_sun) const
     const float dx = to_sun.x / flat, dz = to_sun.z / flat, rise = to_sun.y / flat;
     const Fvector2 here = map->BlockPlace(pos.x, pos.z);
     const float blocks = 0.5f / map->texel; // of a metre
-    float light = 1.f, distance = sun_nearest;
-    for (int i = 0; i < sun_looks; ++i, distance *= sun_farther)
+    const OpennessSun law = *g_openness_sun;
+    float light = 1.f, distance = law.nearest;
+    for (int i = 0; i < law.looks; ++i, distance *= law.farther)
     {
-        const float ray = pos.y + sun_above + rise * distance;
+        const float ray = pos.y + law.over_point + rise * distance;
         if (const OpennessMap::Block* block = map->BlockAt({here.x + dx * distance * blocks, here.y + dz * distance * blocks}))
         {
             const float level = map->Pack(ray);
             if (float(block->ground) > level || (float(block->high) > level && float(block->low) < level))
                 return 0.f;
             if (float(block->crown) > level)
-                light = leaves_sun;
+                light = law.through_leaves;
         }
         if (terrain && terrain_height(*this, pos.x + dx * distance, pos.z + dz * distance) > ray)
             return 0.f;

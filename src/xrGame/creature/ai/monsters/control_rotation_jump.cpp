@@ -13,6 +13,26 @@
 #include "object/creature_drive.h"
 #include "creature/CustomMonster.h"
 #include "object/GameObject.h"
+#include "xrCore/Tuning.h"
+
+namespace
+{
+// configs\engine\beast_leap.ltx
+struct TurnLeap
+{
+    Ivector2 rest; // ms
+    float behind; // degrees
+    float speed_within;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(rest, "rest");
+        in(behind, "behind");
+        in(speed_within, "speed_within");
+    }
+};
+const Tuning::Table<TurnLeap> g_turn_leap{"engine_beast_turn_leap"};
+} // namespace
 
 void CControlRotationJump::reinit()
 {
@@ -53,7 +73,7 @@ void CControlRotationJump::on_release()
     m_man->release_pure(this);
     m_man->unsubscribe(this, ControlCom::eventAnimationEnd);
 
-    m_time_next_rotation_jump = Device.dwTimeGlobal + Random.randI(ROTATION_JUMP_DELAY_MIN, ROTATION_JUMP_DELAY_MAX);
+    m_time_next_rotation_jump = Device.dwTimeGlobal + Random.randI(g_turn_leap->rest.x, g_turn_leap->rest.y);
 }
 
 bool CControlRotationJump::check_start_conditions()
@@ -70,11 +90,11 @@ bool CControlRotationJump::check_start_conditions()
 
     Fvector enemy_position;
     enemy_position.set(m_object->EnemyMan.known_position());
-    if (m_man->direction().is_face_target(enemy_position, CHECK_YAW))
+    if (m_man->direction().is_face_target(enemy_position, deg2rad(g_turn_leap->behind)))
         return false;
 
     SVelocityParam& velocity_run = m_object->move().get_velocity(MonsterMovement::eVelocityParameterRunNormal);
-    if (!fsimilar(m_man->movement().velocity_current(), velocity_run.velocity.linear, START_SPEED_DELTA))
+    if (!fsimilar(m_man->movement().velocity_current(), velocity_run.velocity.linear, g_turn_leap->speed_within))
         return false;
 
     return true;

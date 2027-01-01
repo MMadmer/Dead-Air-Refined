@@ -1,0 +1,13 @@
+; A thing in a cell: its wear, its number and how it is taken into the hand. Lengths are units of the interface, 768 to
+; the height of the screen. The condition the colours of the wear change at is "worn_from" of [engine_item_card].
+
+[engine_item_cells]
+wear_steps = 13               ; of a scale that is a picture, as the layouts of mods have it
+wear_colors = good, warn, bad ; of ui_theme.xml: little worn, worn, nearly broken
+portions_counted = 12         ; what is left of a thing used in parts is shown part by part up to so many, past that as a share
+portion_step = 6.4            ; from one part to the next at most
+scale_portions = 8            ; the segments of a scale that is a picture, one a part
+plate_around = 0.5            ; of the height of the plate under the number, how far it stands out from it at both sides together
+pale = 90                     ; of 255: the opacity of a thing that is used up, in the hand or not there
+hold_to_carry = 350           ; milliseconds the button of a gamepad is held to take the thing into the hand
+carried_shade = 3, 4          ; of a carried thing: to the right and down

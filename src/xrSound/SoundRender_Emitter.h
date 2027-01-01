@@ -45,7 +45,7 @@ private:
     bool m_missed{};   // had no voice when it mattered
     bool m_unheard{};  // lost its voice for being too quiet
     bool m_moving{};   // this update has taken it on
-    int m_paused{};
+    u32 m_begun{ g_pauseMngr().SoundBegins() }; // by the count of the pauses
     u32 m_number{};
     float m_dt{}; // seconds of this update
     float m_delay{};
@@ -152,7 +152,8 @@ public:
     [[nodiscard]] bool make_room();
     // Over at once, whatever of it is on its way to the listener.
     void end();
-    void pause(bool paused, int id);
+    // By a pause that came after it had begun.
+    [[nodiscard]] bool held() const { return g_pauseMngr().Holds(m_begun); }
 
     // Once a frame: it moves on, with what its voice has told of how long it stood,
     void update(float real_dt, float stood, const SoundAir& air);
@@ -169,12 +170,12 @@ public:
     [[nodiscard]] bool wants_voice() const { return m_audible && !m_missed; }
     [[nodiscard]] SoundSelection::Claim claim();
     // It is not among those that are heard.
-    void miss() { m_missed = m_missed || (short_one() && !m_paused); }
+    void miss() { m_missed = m_missed || (short_one() && !held()); }
     // The voice begins, or begins anew, as playing `id`.
     [[nodiscard]] bool voice_begins() const { return !has_voice() || m_restart; }
     void begin_voice(u32 id, double now, float fade_in);
     void tell_voice(SoundRooms& rooms, const SoundAir& air);
-    void tell_held() { voice.held = m_paused; }
+    void tell_held() { voice.held = held(); }
 
     bool is_2D() override { return b2D; }
     void switch_to_2D() override;

@@ -16,9 +16,6 @@
 
 namespace
 {
-constexpr float legs_before = 0.15f, arms_after = 0.15f; // seconds: the arms go on to protect
-constexpr float man = 75.f, heavy = 150.f; // kg
-
 float left_of(float passed, float lasts)
 {
     if (passed >= lasts)
@@ -28,10 +25,55 @@ float left_of(float passed, float lasts)
 }
 } // namespace
 
-const dying_muscles::Giving dying_muscles::by_body{0.9f, 5.f, 3.f};
-const dying_muscles::Giving dying_muscles::by_leg{0.7f, 5.f, 3.f};
-const dying_muscles::Giving dying_muscles::at_once{0.3f, 1.5f, 0.f};
-const dying_muscles::Giving dying_muscles::of_heavy{1.05f, 5.f, 4.f};
+struct dying_muscles::Data
+{
+    struct Named
+    {
+        shared_str name;
+        Limb limb;
+    };
+
+    Giving by_body, by_leg, at_once, of_heavy;
+    float legs_before, arms_after;
+    float heavy_from, man;
+    float trunk_torque, neck_torque, leg_torque, arm_torque;
+    float looks_a_second;
+    xr_vector<Named> begins; // where the limbs do
+
+    void Read(const Tuning::Section& in)
+    {
+        const auto giving = [&in](Giving& how, const pcstr key) {
+            std::array<float, 3> read{};
+            in(read, key);
+            how = {read[0], read[1], read[2]};
+        };
+        giving(by_body, "by_body");
+        giving(by_leg, "by_leg");
+        giving(at_once, "at_once");
+        giving(of_heavy, "of_heavy");
+        in(legs_before, "legs_before");
+        in(arms_after, "arms_after");
+        in(heavy_from, "heavy_from");
+        in(man, "man", EPS_L);
+        in(trunk_torque, "trunk_torque");
+        in(neck_torque, "neck_torque");
+        in(leg_torque, "leg_torque");
+        in(arm_torque, "arm_torque");
+        in(looks_a_second, "looks_a_second", 1.f);
+        const auto named = [&](const Limb limb, const pcstr key) {
+            xr_vector<shared_str> bones;
+            in(bones, key);
+            for (const shared_str& bone : bones)
+                begins.push_back({bone, limb});
+        };
+        named(Limb::Neck, "neck");
+        named(Limb::LeftLeg, "left_leg");
+        named(Limb::RightLeg, "right_leg");
+        named(Limb::LeftArm, "left_arm");
+        named(Limb::RightArm, "right_arm");
+    }
+};
+const Tuning::Table<dying_muscles::Data> dying_muscles::nature{"engine_dying_muscles"};
 
 float dying_muscles::Motion::moment(float passed) const
 {
@@ -69,19 +111,11 @@ void dying_muscles::look(IKinematicsAnimated& model, const SHit* hit)
     m_model = &model;
     const u16 count = bones.LL_BoneCount();
 
-    struct Named
-    {
-        pcstr name;
-        Limb limb;
-    };
-    static constexpr Named named[] = {{"bip01_neck", Limb::Neck}, {"bip01_head", Limb::Neck},
-        {"bip01_l_thigh", Limb::LeftLeg}, {"bip01_r_thigh", Limb::RightLeg}, {"bip01_l_clavicle", Limb::LeftArm},
-        {"bip01_r_clavicle", Limb::RightArm}, {"bip01_l_upperarm", Limb::LeftArm},
-        {"bip01_r_upperarm", Limb::RightArm}};
-    std::array<u16, std::size(named)> begins;
-    std::ranges::transform(named, begins.begin(), [&](const Named& limb) { return bones.LL_BoneID(limb.name); });
-
+    const xr_vector<Data::Named>& named = nature->begins;
     const ScratchScope scope;
+    ScratchVector<u16> begins(scope);
+    begins.resize(named.size());
+    std::ranges::transform(named, begins.begin(), [&](const Data::Named& limb) { return bones.LL_BoneID(limb.name); });
     ScratchVector<u8> parts(scope);
     parts.resize(count);
     std::ranges::fill(parts, u8(-1));
@@ -181,11 +215,11 @@ float dying_muscles::torque_of(Limb limb)
 {
     switch (limb)
     {
-    case Limb::Trunk: return 250.f;
-    case Limb::Neck: return 30.f;
+    case Limb::Trunk: return nature->trunk_torque;
+    case Limb::Neck: return nature->neck_torque;
     case Limb::LeftLeg:
-    case Limb::RightLeg: return 200.f;
-    default: return 80.f;
+    case Limb::RightLeg: return nature->leg_torque;
+    default: return nature->arm_torque;
     }
 }
 
@@ -196,8 +230,8 @@ float dying_muscles::lasts(Limb limb) const
     case Limb::Trunk:
     case Limb::Neck: return m_giving->lasts;
     case Limb::LeftLeg:
-    case Limb::RightLeg: return m_giving->lasts - legs_before;
-    default: return m_giving->lasts + arms_after;
+    case Limb::RightLeg: return m_giving->lasts - nature->legs_before;
+    default: return m_giving->lasts + nature->arms_after;
     }
 }
 
@@ -207,9 +241,10 @@ void dying_muscles::hold(CPhysicsShell& shell)
         return;
     const float mass = shell.getMass();
     const bool leg = m_struck == Limb::LeftLeg || m_struck == Limb::RightLeg;
-    m_giving = m_at_once ? &at_once : mass > heavy ? &of_heavy : leg ? &by_leg : &by_body;
+    const Data& how = *nature;
+    m_giving = m_at_once ? &how.at_once : mass > how.heavy_from ? &how.of_heavy : leg ? &how.by_leg : &how.by_body;
     m_since = Device.fTimeGlobal;
-    m_weight = mass / man;
+    m_weight = mass / how.man;
     update(shell);
 }
 
@@ -217,7 +252,7 @@ void dying_muscles::fall(CPhysicsShell& shell, const Fvector& way)
 {
     if (!looked())
         return;
-    constexpr float step = 1.f / 30.f;
+    const float step = 1.f / nature->looks_a_second;
     {
         const ScratchScope scope;
         ScratchVector<Fmatrix> now(scope), next(scope);

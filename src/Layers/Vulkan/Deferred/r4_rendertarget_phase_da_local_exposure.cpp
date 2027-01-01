@@ -10,6 +10,7 @@
 #include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/blenders/blender_da_local_exposure.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/NightVision.h"
 #include "xrPhoto/Look.h"
 
@@ -17,8 +18,14 @@ namespace xray::render
 {
 namespace
 {
-// The share of the way to the new mean in a second, as an exponent: slower than a flicker, quicker than the eye minds.
-constexpr float kMeanRate = 2.5f;
+struct LocalExposureLook
+{
+    // The share of the way to the new mean in a second, as an exponent: slower than a flicker, quicker than the eye minds.
+    float mean_rate{};
+
+    void Read(const Tuning::Section& in) { in(mean_rate, "mean_rate", 0.f); }
+};
+const Tuning::Table<LocalExposureLook> g_local_exposure{"engine_local_exposure"};
 } // namespace
 
 void CRenderTarget::da_local_exposure_create()
@@ -69,8 +76,8 @@ void CRenderTarget::phase_da_local_exposure()
     const bool history = m_da_lexp_frame && m_da_lexp_frame + 1 == Device.dwFrame && !da_history_reset();
     if (!history)
         RCache.ClearRT(rt_da_lexp_mean, {});
-    pass(rt_da_lexp_mean, da_lexp_e_mean, 0.f, 0.f,
-        history ? 1.f - std::exp(-std::min(photo::g_look.Seconds(Device.fTimeDelta, Device.fTimeDeltaUnscaled), 0.25f) * kMeanRate) : 1.f);
+    const float passed = std::min(photo::g_look.Seconds(Device.fTimeDelta, Device.fTimeDeltaUnscaled), 0.25f);
+    pass(rt_da_lexp_mean, da_lexp_e_mean, 0.f, 0.f, history ? 1.f - std::exp(-passed * g_local_exposure->mean_rate) : 1.f);
 
     RCache.SetViewport({0.f, 0.f, float(Device.dwRenderWidth), float(Device.dwRenderHeight), 0.f, 1.f});
     m_da_lexp_frame = Device.dwFrame;

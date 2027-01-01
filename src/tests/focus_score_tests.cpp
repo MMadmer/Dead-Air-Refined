@@ -22,13 +22,15 @@ focus::Sight looking(const float down = 0.f)
     return {{0.f, 0.f, 0.f}, {0.f, 1.7f, 0.f}, Fvector{0.f, -std::sin(down), std::cos(down)}};
 }
 
+constexpr float reach = 2.f, beside = 1.f;
+
 int meant_of(const focus::Sight& sight, const std::vector<Fvector>& items, const int meant,
     const std::initializer_list<int> hidden = {})
 {
     focus::BestFew<int, 3> best;
     for (int i = 0; i < int(items.size()); ++i)
     {
-        if (const auto miss = focus::miss(sight, items[i], i + 1 == meant))
+        if (const auto miss = focus::miss(sight, items[i], i + 1 == meant, reach, beside))
             best.offer(i + 1, *miss);
     }
     return best.first([&](const int item) { return std::ranges::find(hidden, item) == hidden.end(); });
@@ -38,10 +40,10 @@ int meant_of(const focus::Sight& sight, const std::vector<Fvector>& items, const
 TEST(focus_score, reach_is_measured_from_the_feet_and_from_the_look)
 {
     const focus::Sight sight = looking();
-    CHECK(focus::miss(sight, {0.f, 1.7f, 1.f}, false).has_value());
-    CHECK(!focus::miss(sight, {0.f, 1.7f, 1.2f}, false), "more than two metres from the feet");
-    CHECK(focus::miss(sight, {0.95f, 1.7f, 0.2f}, false).has_value());
-    CHECK(!focus::miss(sight, {1.05f, 1.65f, 0.2f}, false), "more than a metre beside the look");
+    CHECK(focus::miss(sight, {0.f, 1.7f, 1.f}, false, reach, beside).has_value());
+    CHECK(!focus::miss(sight, {0.f, 1.7f, 1.2f}, false, reach, beside), "more than two metres from the feet");
+    CHECK(focus::miss(sight, {0.95f, 1.7f, 0.2f}, false, reach, beside).has_value());
+    CHECK(!focus::miss(sight, {1.05f, 1.65f, 0.2f}, false, reach, beside), "more than a metre beside the look");
 }
 
 TEST(focus_score, the_nearest_to_the_look_is_meant)

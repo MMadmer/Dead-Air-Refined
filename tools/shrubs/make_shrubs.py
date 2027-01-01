@@ -1124,10 +1124,9 @@ def main():
     out += ['[shrub_levels]'] + ['%s = %s' % kv for kv in sorted(LEVEL_COMM.items())] + ['']
     out += ['[shrub_grass_community]'] + ['%s = %s' % kv for kv in GRASS_TO_SHRUB.items()] + ['']
     out += ['[shrub_class_community]'] + ['%s = %s' % kv for kv in CLASS_TO_SHRUB.items()] + ['']
-    # A conifer bush taller than a juniper grows (3 m and a quarter) is a young pine or spruce: it stays stock until
-    # the trees are replaced.
-    out += ['[shrub_policy]', 'max_top = BUSH:8.5, BUSH_GROUP:8.5, CONIFER_BUSH:4.7, THICKET:10.5', 'min_scale = 0.05',
-            'spacing = 2.6', 'dry_dead = 0.12', 'red_community = %s' % RED_COMMUNITY, '']
+    # (What is measured for all of them stands in [engine_bushes] of configs\engine\bushes.ltx.)
+    out += ['[shrub_policy]', '; The amounts stand in [engine_bushes] of configs\\engine\\bushes.ltx. A line of a module with the same key goes before them.',
+            'red_community = %s' % RED_COMMUNITY, '']
     kinds, fams = kind_lines()
     out += ['[shrub_kinds]'] + kinds + ['', '[shrub_families]'] + fams + ['']
     text = '\r\n'.join(out)

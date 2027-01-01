@@ -20,6 +20,7 @@
 #include "base/game_event.h"
 #include "base/trade_terms.h"
 #include "base/xrMessages.h"
+#include "item/Inventory.h"
 #include "item/InventoryOwner.h"
 #include "object/Entity.h"
 #include "object/GameObject.h"
@@ -27,7 +28,10 @@
 #include "object/script_game_object.h"
 #include "script/script_ini_file.h"
 
+#include "xrLife/Names.h"
+
 #include "xrCommon/xr_map.h"
+#include "xrCore/Tuning.h"
 
 #include <algorithm>
 #include <array>
@@ -43,21 +47,34 @@ namespace
 constexpr u32 kinds_of_loads = 4; // life::Load
 using Counts = std::array<s32, kinds_of_loads>;
 
-constexpr u32 people_a_frame = 48;
-constexpr u32 things_come = 3000;    // milliseconds until whoever came to the level has his things
-constexpr u32 most_made = 8;         // things made for one person at a time
-constexpr u32 shelf_every = 500;     // milliseconds
-constexpr u32 field_again = 5000;    // milliseconds until a field that could not be brought to its count is tried again
-constexpr float field_reach = 250.f; // metres from an anomalous zone to the place whose artefacts it bears
+struct Having
+{
+    u32 people, gone_every, things_come, things_change, most_made, shelf_every, field_again;
+    float field_reach;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(people, "people", 1);
+        in(gone_every, "gone_every", 1);
+        in(things_come, "things_come");
+        in(things_change, "things_change");
+        in(most_made, "most_made");
+        in(shelf_every, "shelf_every");
+        in(field_again, "field_again");
+        in(field_reach, "field_reach");
+    }
+};
+const Tuning::Table<Having> g_having{"engine_life_goods"};
 
 struct Bag // of a person, by the number of his object
 {
     life::Serial serial = life::nobody;
     Counts counts{};      // as the life has them
-    Counts rest{};        // what no thing stands for: owed to him, or below 0 a thing too many
+    Counts rest{};        // what no thing can stand for: owed to him, or below 0 a thing too many
     life::Time told = 0;  // the counts were told then: a state that is no later does not know of them
     u32 online_since = 0; // Device.dwTimeGlobal, 0 he is far away
-    u32 count_at = 0;     // his things change until then; 0 nobody asks
+    u32 inventory = 0;    // the revision of his inventory that was looked at; 0 none
+    u32 count_at = 0;     // his things change until then; 0 they are counted
 };
 
 struct Field // of the player's level
@@ -91,7 +108,7 @@ struct Made
 std::weak_ptr<const life::Map> s_life; // of which all below is
 xr_map<u16, Bag> s_bags;
 xr_vector<Field> s_fields;
-std::array<xr_vector<Offer>, TradeGoods::kinds> s_offers; // the cheap first
+xr_vector<Offer> s_artefacts; // on offer, the cheap first
 size_t s_next_person = 0, s_next_field = 0;
 u16 s_last_bag = 0;
 u32 s_shelf_at = 0;
@@ -178,41 +195,51 @@ Counts counts_in(const life::Past& past)
     return counts;
 }
 
+// The box of rounds for the dearest gun he uses.
+std::optional<Made> rounds_for(const xr_vector<Thing>& things)
+{
+    const Thing* gun = nullptr;
+    for (const Thing& thing : things)
+        if (thing.own && pSettings->line_exist(thing.object->s_name.c_str(), "ammo_class") &&
+            (!gun || gun->count < thing.count))
+            gun = &thing;
+    if (!gun)
+        return std::nullopt;
+    string256 box;
+    _GetItem(pSettings->r_string(gun->object->s_name, "ammo_class"), 0, box);
+    const s32 size = pSettings->section_exist(box) ? READ_IF_EXISTS(pSettings, r_s32, box, "box_size", 0) : 0;
+    if (size <= 0)
+        return std::nullopt;
+    return Made{box, size};
+}
+
+xr_vector<const Offer*> artefacts_for(const s32 lacks)
+{
+    xr_vector<const Offer*> fitting;
+    for (const Offer& offer : s_artefacts)
+        if (offer.cost / 10 > 0 && offer.cost / 10 <= lacks)
+            fitting.push_back(&offer);
+    return fitting;
+}
+
 // Something for so much of a load at most; nothing when all there is would be too much.
 std::optional<Made> something(const xr_vector<Thing>& things, const life::Load load, const s32 lacks)
 {
-    const auto any_of = [](const u8 kind) -> std::optional<Made> {
-        const xr_vector<Offer>& offers = s_offers[kind];
-        if (offers.empty())
-            return std::nullopt;
-        return Made{offers[size_t(Random.randI(s32(offers.size() + 1) / 2))].section, 1};
-    };
     switch (load)
     {
-    case life::Load::Meals: return any_of(life::Goods::Meals);
-    case life::Load::Dressings: return any_of(life::Goods::Dressings);
+    // Food and dressings are those the tables of the base game gave him: the life counts them and makes none.
+    case life::Load::Meals:
+    case life::Load::Dressings: return std::nullopt;
     case life::Load::Rounds:
     {
-        const Thing* gun = nullptr;
-        for (const Thing& thing : things)
-            if (thing.own && pSettings->line_exist(thing.object->s_name.c_str(), "ammo_class") &&
-                (!gun || gun->count < thing.count))
-                gun = &thing;
-        if (!gun)
-            return std::nullopt;
-        string256 box;
-        _GetItem(pSettings->r_string(gun->object->s_name, "ammo_class"), 0, box);
-        const s32 size = pSettings->section_exist(box) ? READ_IF_EXISTS(pSettings, r_s32, box, "box_size", 0) : 0;
-        if (size <= 0 || size > lacks)
-            return std::nullopt;
-        return Made{box, size};
+        std::optional<Made> box = rounds_for(things);
+        if (box && box->count > lacks)
+            box.reset();
+        return box;
     }
     case life::Load::Valuables:
     {
-        xr_vector<const Offer*> fitting;
-        for (const Offer& offer : s_offers[life::Goods::Artefacts])
-            if (offer.cost / 10 > 0 && offer.cost / 10 <= lacks)
-                fitting.push_back(&offer);
+        xr_vector<const Offer*> fitting = artefacts_for(lacks);
         if (fitting.empty())
             return std::nullopt;
         const Offer& offer = *Random.pick(fitting);
@@ -220,6 +247,31 @@ std::optional<Made> something(const xr_vector<Thing>& things, const life::Load l
     }
     }
     return std::nullopt;
+}
+
+// Whether the thing may go for so much of a load too many. What lies in a container would go with it.
+bool may_go(const Thing& thing, const life::Load load, const s32 too_many)
+{
+    return !thing.own && thing.load == load && thing.count <= too_many && thing.object->children.empty();
+}
+
+// The rest of somebody whose things hold already: what the life counts beside them, as far as no thing can stand for it.
+// More than that is not owed: the life has yet to hear of his things.
+s32 rest_of(const xr_vector<Thing>& things, const life::Load load, const s32 lacks)
+{
+    bool stands = false;
+    if (lacks < 0)
+        stands = std::ranges::any_of(things, [&](const Thing& thing) { return may_go(thing, load, -lacks); });
+    else if (load == life::Load::Meals || load == life::Load::Dressings)
+        stands = true;
+    else if (load == life::Load::Rounds)
+    {
+        const std::optional<Made> box = rounds_for(things);
+        stands = box && box->count <= lacks;
+    }
+    else
+        stands = !artefacts_for(lacks).empty();
+    return stands ? 0 : lacks;
 }
 
 void make(const CSE_ALifeDynamicObject& owner, const shared_str& section)
@@ -247,7 +299,7 @@ void settle(CSE_ALifeDynamicObject& owner, const Counts& wanted, Bag& bag)
     for (u32 load = 0; load < wanted.size(); ++load)
     {
         s32 lacks = wanted[load] - there[load];
-        for (u32 made = 0; made < most_made && lacks > 0; ++made)
+        for (u32 made = 0; made < g_having->most_made && lacks > 0; ++made)
         {
             const std::optional<Made> thing = something(things, life::Load(load), lacks);
             if (!thing)
@@ -259,8 +311,7 @@ void settle(CSE_ALifeDynamicObject& owner, const Counts& wanted, Bag& bag)
         {
             if (lacks >= 0)
                 break;
-            // What lies in a container would go with it.
-            if (thing.own || u32(thing.load) != load || thing.count > -lacks || !thing.object->children.empty())
+            if (!may_go(thing, life::Load(load), -lacks))
                 continue;
             lacks += thing.count;
             take_away(*thing.object);
@@ -293,9 +344,19 @@ Counts sum(Counts counts, const Counts& other)
 
 // ---- people ---------------------------------------------------------------------------------------------------------
 
+constexpr std::array of_the_tables{life::Load::Meals, life::Load::Dressings};
+
+Counts as_given(CSE_ALifeDynamicObject& owner, Counts wanted)
+{
+    const Counts there = counted(goods_of(owner));
+    for (const life::Load load : of_the_tables)
+        wanted[u32(load)] = std::min(wanted[u32(load)], there[u32(load)]);
+    return wanted;
+}
+
 void look_at_far(CSE_ALifeHumanAbstract& human, const Counts& of_the_life, const life::Time now, Bag& bag)
 {
-    bag.online_since = bag.count_at = 0;
+    bag.online_since = bag.inventory = bag.count_at = 0;
     if (!human.m_flags.test(CSE_ALifeObject::flThingsHold))
     {
         if (now > bag.told)
@@ -322,37 +383,46 @@ bool look_at_near(CSE_ALifeHumanAbstract& human, const Counts& of_the_life, cons
     const u32 clock = Device.dwTimeGlobal;
     if (!bag.online_since)
         bag.online_since = std::max(clock, 1u);
-    if (clock < bag.online_since + things_come || now <= bag.told || owner->IsTrading())
+    if (clock < bag.online_since + g_having->things_come || now <= bag.told || owner->IsTrading())
         return false;
 
     if (!human.m_flags.test(CSE_ALifeObject::flThingsHold))
     {
-        settle(human, of_the_life, bag);
-        bag.counts = of_the_life;
+        // Of these he keeps what he has, whatever the life has counted.
+        Counts his = of_the_life;
+        const Counts there = counted(goods_of(human));
+        for (const life::Load load : of_the_tables)
+            his[u32(load)] = there[u32(load)];
+        settle(human, his, bag);
+        tell(human.ID, his, bag);
         human.m_flags.set(CSE_ALifeObject::flThingsHold, true);
         return true;
     }
-    if (bag.count_at)
+    if (const u32 inventory = owner->inventory().Revision(); bag.inventory != inventory)
     {
-        if (clock < bag.count_at)
-            return false;
-        bag.count_at = 0;
-        tell(human.ID, sum(counted(goods_of(human)), bag.rest), bag);
-        LifeFacts::Tell(life::fact::Body{
-            .object = human.ID,
-            .health = u8(std::clamp(body->GetfHealth() * 100.f, 0.f, 100.f)),
-            .rank = u16(std::clamp(owner->Rank(), 0, 0xffff)),
-            .purse = owner->get_money(),
-        });
+        bag.inventory = inventory;
+        bag.count_at = clock + g_having->things_change;
     }
-    else if (bag.counts != of_the_life)
+    if (bag.counts != of_the_life)
     {
         // Somebody gave him something, or he dressed a wound: his things follow by the difference.
         Counts wanted = sum(counted(goods_of(human)), bag.rest);
         for (u32 load = 0; load < wanted.size(); ++load)
             wanted[load] = std::max(wanted[load] + of_the_life[load] - bag.counts[load], 0);
-        settle(human, wanted, bag);
+        settle(human, as_given(human, wanted), bag);
         bag.counts = of_the_life;
+        if (bag.count_at)
+            bag.count_at = clock + g_having->things_change;
+    }
+    else if (bag.count_at && clock >= bag.count_at)
+    {
+        // They have changed hands, and the last of them has come.
+        bag.count_at = 0;
+        tell(human.ID, sum(counted(goods_of(human)), bag.rest), bag);
+        LifeFacts::Tell(life::fact::Body{
+            .object = human.ID,
+            .health = u8(std::clamp(body->GetfHealth() * 100.f, 0.f, 100.f)),
+        });
     }
     return false;
 }
@@ -389,18 +459,25 @@ void look_at_person(const LifeView::World& world)
         // One the player has near him already: his things hold, and what he has none of the life says.
         if (human->m_bOnline && human->m_flags.test(CSE_ALifeObject::flThingsHold))
         {
-            const Counts there = counted(goods_of(*human));
-            for (const life::Load load : {life::Load::Meals, life::Load::Dressings, life::Load::Rounds})
-                bag.counts[u32(load)] = there[u32(load)] ? counts[u32(load)] : 0;
+            const xr_vector<Thing> things = goods_of(*human);
+            const Counts there = counted(things);
+            for (const life::Load load :
+                {life::Load::Meals, life::Load::Dressings, life::Load::Rounds, life::Load::Valuables})
+            {
+                const u32 row = u32(load);
+                if (there[row] || load == life::Load::Valuables)
+                    bag.rest[row] = rest_of(things, load, counts[row] - there[row]);
+                else
+                    bag.counts[row] = 0;
+            }
         }
     }
     if (!human->m_bOnline)
         look_at_far(*human, counts, state.now, bag);
     else if (look_at_near(*human, counts, state.now, bag))
     {
-        // Who is short of something goes to a trader first.
-        const auto lacks = [&](const life::Load load) { return !counts[u32(load)]; };
-        if (lacks(life::Load::Meals) || lacks(life::Load::Dressings) || lacks(life::Load::Rounds))
+        // Who has nothing to shoot goes to a trader first.
+        if (!counts[u32(life::Load::Rounds)])
             LifeLua::Do("dead_air_x64_life_goods.lacks", person.object);
     }
 }
@@ -424,7 +501,7 @@ void look_at_gone(const LifeView::World& world)
         return;
     if (human && !human->m_flags.test(CSE_ALifeObject::flThingsHold))
     {
-        settle(*human, bag.counts, bag);
+        settle(*human, as_given(*human, bag.counts), bag);
         human->m_flags.set(CSE_ALifeObject::flThingsHold, true);
     }
     s_bags.erase(next);
@@ -443,7 +520,7 @@ void look_at_field(const LifeView::World& world)
         return;
     field.shown = s32(LifeLua::Number("dead_air_x64_life_goods.field", -1, field.place, wanted));
     if (field.shown != wanted)
-        field.look_at = Device.dwTimeGlobal + field_again;
+        field.look_at = Device.dwTimeGlobal + g_having->field_again;
 }
 
 // ---- trade ----------------------------------------------------------------------------------------------------------
@@ -477,13 +554,12 @@ void take_up(const LifeView::World& world)
         xr_sprintf(row, "life_goods_%s", good.name.c_str());
         rows.emplace_back(row);
     }
-    set_trade_goods(std::make_unique<const TradeGoods>(rows));
+    const life::StoreMeasures& stores = world.rules->measures.stores;
+    set_trade_goods(std::make_unique<const TradeGoods>(rows, stores.least_index, stores.most_index));
 
-    for (xr_vector<Offer>& offers : s_offers)
-        offers.clear();
+    s_artefacts.clear();
     LifeLua::Do("dead_air_x64_life_goods.offer");
-    for (xr_vector<Offer>& offers : s_offers)
-        std::ranges::stable_sort(offers, {}, &Offer::cost);
+    std::ranges::stable_sort(s_artefacts, {}, &Offer::cost);
 
     const life::Index level = world.map->level_named(Level().name().c_str());
     for (size_t i = 0; i < world.map->places.size(); ++i)
@@ -503,11 +579,19 @@ int goods_kind(const pcstr section)
     return kind == TradeGoods::no_kind ? -1 : kind;
 }
 
-// People buy and sell by a list; each section of it that may be made for somebody is named here.
+luabind::object goods_kinds(lua_State* const L)
+{
+    luabind::object kinds = luabind::newtable(L);
+    for (int kind = 0; const pcstr name : life::names::goods)
+        kinds[name] = kind++;
+    return kinds;
+}
+
+// People buy and sell by a list; each section of it is named here, and an artefact may be made for somebody.
 void goods_offer(const pcstr section)
 {
-    if (const int kind = goods_kind(section); kind >= 0)
-        s_offers[size_t(kind)].push_back({ section, READ_IF_EXISTS(pSettings, r_s32, section, "cost", 0) });
+    if (goods_kind(section) == life::Goods::Artefacts)
+        s_artefacts.push_back({ section, READ_IF_EXISTS(pSettings, r_s32, section, "cost", 0) });
 }
 
 int goods_supply(const u16 trader, const u32 kind)
@@ -546,11 +630,11 @@ bool goods_is_kept(const u16 item)
     return thing && CInventoryOwner::is_kept(*thing);
 }
 
-// The things of a person have changed hands: they are counted when the last of them has come.
+// A script says that his things have changed hands, as if his inventory had: they are counted when the last has come.
 void goods_recount(const u16 person)
 {
     if (const auto known = s_bags.find(person); known != s_bags.end())
-        known->second.count_at = Device.dwTimeGlobal + things_come / 2;
+        known->second.inventory = 0;
 }
 
 // The rounds he has with him; -1 when the life does not count his things.
@@ -567,7 +651,7 @@ int goods_field_at(const float x, const float y, const float z)
     if (!world || !world.map || s_life.lock() != world.map)
         return -1;
     const Fvector here{ x, y, z };
-    float nearest = field_reach * field_reach;
+    float nearest = _sqr(g_having->field_reach);
     life::Index found = life::none;
     for (const Field& field : s_fields)
     {
@@ -652,16 +736,16 @@ void LifeTurns::Goods(const LifeView::World& world, const Spent spent)
 
     if (Device.dwTimeGlobal >= s_shelf_at)
     {
-        s_shelf_at = Device.dwTimeGlobal + shelf_every;
+        s_shelf_at = Device.dwTimeGlobal + g_having->shelf_every;
         LifeLua::Do("dead_air_x64_life_goods.shelf");
     }
     if (spent())
         return;
     look_at_field(world);
-    for (u32 i = 0; i < people_a_frame && !spent(); ++i)
+    for (u32 i = 0; i < g_having->people && !spent(); ++i)
     {
         look_at_person(world);
-        if (i % 4 == 0)
+        if (i % g_having->gone_every == 0)
             look_at_gone(world);
     }
 }
@@ -679,6 +763,7 @@ void LifeGoodsExport::script_register(lua_State* luaState)
     module(luaState, "life_engine")
     [
         def("goods_kind", &goods_kind),
+        def("goods_kinds", &goods_kinds),
         def("goods_offer", &goods_offer),
         def("goods_supply", &goods_supply),
         def("goods_base", &goods_base),

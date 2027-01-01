@@ -5,6 +5,7 @@
 #include "xrInterface/Views/Menu/UICommunityPanel.h"
 
 #include "xrCore/Platform/Program.h"
+#include "xrCore/Tuning.h"
 #include "xrCore/Threading/OwnThread.h"
 #include "xrEngine/da_media.h"
 #include "xrInterface/Stage/PadStage.h"
@@ -22,10 +23,18 @@ int g_dar_community_links = 1;
 
 namespace
 {
-// The page's height in CSS pixels on any screen: positions stay where they are as the resolution changes.
-constexpr float PageHeight = 768.f;
-// round a link, for the frame of the focus
-constexpr float LinkMargin = 4.f;
+// configs\engine\menu_lines.ltx
+struct MenuLinks
+{
+    float page_height, focus_margin;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(page_height, "page_height", 1.f);
+        in(focus_margin, "focus_margin");
+    }
+};
+const Tuning::Table<MenuLinks> g_menu_links{"engine_menu_links"};
 
 // the address of the link `element` is in, empty when none
 xr_string link_of(litehtml::element::ptr element)
@@ -145,9 +154,9 @@ struct CUICommunityPanel::Impl
     {
         screen_w = Device.dwWidth;
         screen_h = Device.dwHeight;
-        scale = float(screen_h) / PageHeight;
+        scale = float(screen_h) / g_menu_links->page_height;
         page_w = float(screen_w) / scale;
-        canvas->SetViewport(page_w, PageHeight, scale);
+        canvas->SetViewport(page_w, g_menu_links->page_height, scale);
     }
 
     void layout()
@@ -209,7 +218,7 @@ struct CUICommunityPanel::Impl
         // what is drawn, within the screen
         litehtml::position area = canvas->Measure(doc);
         const float left = std::max(area.x, 0.f), top = std::max(area.y, 0.f);
-        const float right = std::min(area.right(), page_w), bottom = std::min(area.bottom(), PageHeight);
+        const float right = std::min(area.right(), page_w), bottom = std::min(area.bottom(), g_menu_links->page_height);
         area = litehtml::position(left, top, right - left, bottom - top);
         if (area.width <= 0 || area.height <= 0)
         {
@@ -332,8 +341,9 @@ void CUICommunityPanel::PlaceLinks()
         auto* link = xr_new<Link>(*m);
         link->SetAutoDelete(true);
         AttachChild(link);
-        link->SetWndPos({(box.x - LinkMargin) * css.x, (box.y - LinkMargin) * css.y});
-        link->SetWndSize({(box.width + 2 * LinkMargin) * css.x, (box.height + 2 * LinkMargin) * css.y});
+        const float margin = g_menu_links->focus_margin;
+        link->SetWndPos({(box.x - margin) * css.x, (box.y - margin) * css.y});
+        link->SetWndSize({(box.width + 2 * margin) * css.x, (box.height + 2 * margin) * css.y});
         m_links.push_back(link);
     }
 }

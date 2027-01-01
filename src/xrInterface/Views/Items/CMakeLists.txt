@@ -1,4 +1,5 @@
 target_sources(xrInterface PRIVATE
+    ItemCellLook.h
     Screens.cpp
     UICellCustomItems.cpp
     UICellCustomItems.h

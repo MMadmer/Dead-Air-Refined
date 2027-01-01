@@ -4,6 +4,7 @@
 #include "stdafx.h"
 
 #include "xrEngine/IGame_Persistent.h"
+#include "xrCore/Tuning.h"
 
 namespace xray::render
 {
@@ -58,12 +59,20 @@ static void da_cloud_draw_quad(CBackend& cmd_list, ref_geom& g_combine)
     cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 }
 
+struct CloudDeck
+{
+    // By r__clouds_quality, the volumetric tier and the one over it: the temporal blend gives both the rest.
+    std::array<float, 2> steps{};
+
+    void Read(const Tuning::Section& in) { in(steps, "steps", 1.f, 256.f); }
+};
+static const Tuning::Table<CloudDeck> g_cloud_deck{"engine_cloud_deck"};
+
 // The volumetric march's constants.
 static void da_cloud_march_constants(CBackend& cmd_list, int tier, const ref_rt& target, bool history)
 {
     da_cloud_set_camera(cmd_list);
-    // Tier 2 marches 16 steps, tier 3 marches 28; the temporal blend gives both the rest.
-    const float steps = tier >= 3 ? 24.f : 14.f;
+    const float steps = g_cloud_deck->steps[tier >= 3 ? 1 : 0];
     const float blend = history ? ps_r__clouds_temporal : 0.f;
     cmd_list.set_c("da_cloud_temporal", blend, float(g_da_cloud_frame % 4096), history ? 1.f : 0.f, steps);
     cmd_list.set_c("da_cloud_prev_r", g_da_cloud_prev_r);

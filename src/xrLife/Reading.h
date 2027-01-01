@@ -45,6 +45,10 @@ u32 stories(const State& s, Index person, std::span<u32> found);
 [[nodiscard]] s32 tie(const State& s, Index person, Serial other);
 [[nodiscard]] bool captive(const State& s, Serial person); // held by others, or led to where he will be
 
+// Who leads a company, a person; none: of beasts nobody does.
+[[nodiscard]] Index leader(const State& s, const Company& company);
+[[nodiscard]] s32 tally(const Past& past, Tally which);
+
 // Shares of places and people, for factions and counters.
 struct Faction
 {

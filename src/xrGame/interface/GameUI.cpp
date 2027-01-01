@@ -43,6 +43,7 @@
 #include "object/script_game_object.h"
 #include "interface/ui/UIInventoryUtilities.h"
 #include "interface/UITimeDilator.h"
+#include "xrCore/Tuning.h"
 #include "xrEngine/IGame_Level.h"
 #include "base/alife_space.h"
 #include "xrUICore/Lines/UILines.h"
@@ -59,6 +60,16 @@
 // by the backpack script; the engine keeps it so the options screen persists it in user.ltx
 // like every other switch. Off by default - the wait is the point of the scene.
 int g_dar_instant_inventory = 0;
+
+namespace
+{
+struct Answers
+{
+    float shown;
+    void Read(const Tuning::Section& in) { in(shown, "shown"); }
+};
+const Tuning::Table<Answers> g_answers{"engine_hud_answers"};
+} // namespace
 
 struct predicate_find_stat
 {
@@ -153,12 +164,12 @@ void scale_pieces(CUIWindow& hud, int depth = 1)
 void CGameUI::OnFrame()
 {
     CDialogHolder::OnFrame();
-    TimeDilator()->Keep(g_accessibility.game_speed);
+    TimeDilator()->Keep();
     if (Wheel)
     {
         Wheel->Update();
         const float share = Wheel->Share();
-        TimeDilator()->HoldBack(share, Wheel->Slowest());
+        TimeDilator()->HoldBack(UITimeDilator::Wheel, 1.f + (Wheel->Slowest() - 1.f) * share);
         if (share)
             g_pGamePersistent->AskBackdropBlur(Device.dwFrame, share);
     }
@@ -249,7 +260,7 @@ void CGameUI::Render()
         {
             if (GameIndicatorsShown())
                 m_hud_surface.Show(*UIMainIngameWnd);
-            if (g_accessibility.middle_dot || psHUD_Flags.is(HUD_CROSSHAIR | HUD_CROSSHAIR_RT | HUD_CROSSHAIR_RT2))
+            if (g_accessibility.middle_dot || (psHUD_Flags.is(HUD_CROSSHAIR | HUD_CROSSHAIR_RT2) && CrosshairShown()))
                 m_aim_surface.Show(*Aim);
         }
     }
@@ -333,7 +344,7 @@ bool CGameUI::ShowAnswer(pcstr name)
         delete_data(item);
         return true;
     });
-    AddCustomStatic(node, true, 1.5f);
+    AddCustomStatic(node, true, g_answers->shown);
     return true;
 }
 
@@ -542,6 +553,13 @@ void StaticDrawableWrapper::Update()
 {
     if (IsActual() && m_static->IsShown())
         m_static->Update();
+}
+
+void CGameUI::LendEyes(u16 creature, bool lent)
+{
+    std::erase(m_lent_eyes, creature);
+    if (lent)
+        m_lent_eyes.push_back(creature);
 }
 
 void CGameUI::HideShownDialogs()
@@ -850,11 +868,11 @@ void CChangeLevelWnd::Show(bool status)
         m_messageBox->SetText(m_message_str.c_str());
 
         g_block_pause = true;
-        Device.Pause(TRUE, TRUE, TRUE, "CChangeLevelWnd_show");
+        Device.Pause(true, true, true, "change of level");
     }
     else
     {
         g_block_pause = false;
-        Device.Pause(FALSE, TRUE, TRUE, "CChangeLevelWnd_hide");
+        Device.Pause(false, true, true, "change of level");
     }
 }

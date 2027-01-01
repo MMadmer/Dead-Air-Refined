@@ -3,6 +3,8 @@
 #include "stdafx.h"
 #include "Ground.h"
 
+#include "xrCore/Tuning.h"
+
 #include <cmath>
 
 namespace crowd
@@ -10,7 +12,15 @@ namespace crowd
 namespace
 {
 constexpr u32 most_steps = 32;
-constexpr float storey = 2.5f; // metres: farther up or down it is another floor of the house
+
+// configs\engine\crowds.ltx
+struct GroundRules
+{
+    float storey; // metres: farther up or down it is another floor of the house
+
+    void Read(const Tuning::Section& in) { in(storey, "storey"); }
+};
+const Tuning::Table<GroundRules> g_ground{"engine_crowds_ground"};
 } // namespace
 
 Stand stand(const Nav::Floor& floor, u32 node, const Fvector& place)
@@ -49,7 +59,7 @@ Stand stand(const Nav::Floor& floor, u32 node, const Fvector& place)
         is_open = false;
     }
     at.y = floor.height(node, at);
-    if (std::abs(at.y - place.y) > storey)
+    if (std::abs(at.y - place.y) > g_ground->storey)
         if (const Stand other = under(); other.node != Nav::Floor::None && std::abs(other.place.y - place.y) < std::abs(at.y - place.y))
             return other;
     return {node, at, is_open};

@@ -19,6 +19,7 @@
 #include "xrEngine/ObjectRef.h"
 
 #include "creature/ai/monsters/rats/ai_rat_impl.h"
+#include "creature/ai/monsters/rats/rat_rules.h"
 
 using namespace RatSpace;
 
@@ -45,14 +46,15 @@ void CAI_Rat::activate_state_free_active()
     }
 
     if ((fis_zero(m_fSpeed) &&
-            (angle_difference(movement().m_body.target.yaw, movement().m_body.current.yaw) < PI_DIV_6)))
+            (angle_difference(movement().m_body.target.yaw, movement().m_body.current.yaw) <
+                deg2rad(g_rat->faces_within))))
         vfChooseNewSpeed();
 
     vfUpdateTime(m_fTimeUpdateDelta);
 
     set_movement_type(false);
 
-    sound().play(eRatSoundVoice, 45 * 1000, 15 * 1000);
+    sound().play(eRatSoundVoice, g_rat->voice_every.y, g_rat->voice_every.x);
 }
 
 void CAI_Rat::activate_state_free_passive()
@@ -82,7 +84,7 @@ void CAI_Rat::activate_state_free_passive()
     vfAddStandingMember();
     add_active_member();
 
-    sound().play(eRatSoundVoice, 45 * 1000, 15 * 1000);
+    sound().play(eRatSoundVoice, g_rat->voice_every.y, g_rat->voice_every.x);
 }
 
 void CAI_Rat::activate_turn()
@@ -125,7 +127,7 @@ void CAI_Rat::activate_state_attack_range()
         m_attack_rebuild = true;
     }
 
-    if (m_attack_rebuild && Device.dwTimeGlobal - time_attack_rebuild > 5000)
+    if (m_attack_rebuild && Device.dwTimeGlobal - time_attack_rebuild > g_rat->attacks_on_for)
     {
         m_attack_rebuild = false;
     }
@@ -143,7 +145,7 @@ void CAI_Rat::activate_state_free_recoil()
 
     set_movement_type(true, true);
 
-    sound().play(eRatSoundVoice, 45 * 1000, 15 * 1000);
+    sound().play(eRatSoundVoice, g_rat->voice_every.y, g_rat->voice_every.x);
 }
 void CAI_Rat::activate_state_home()
 {
@@ -164,7 +166,7 @@ void CAI_Rat::activate_state_eat()
     Fvector temp_position;
     memory().item().selected()->Center(temp_position);
 
-    if ((Device.dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
+    if ((Device.dwTimeGlobal - m_previous_query_time > g_rat->goes_on_for) || !m_previous_query_time)
         m_tGoalDir.set(temp_position);
 
     vfUpdateTime(m_fTimeUpdateDelta);
@@ -174,7 +176,7 @@ void CAI_Rat::activate_state_eat()
     direction.sub(temp_position, Position());
     float y, p;
     direction.getHP(y, p);
-    if (a && angle_difference(y, -movement().m_body.current.yaw) < PI_DIV_6)
+    if (a && angle_difference(y, -movement().m_body.current.yaw) < deg2rad(g_rat->faces_within))
     {
         m_fSpeed = 0;
         if (Device.dwTimeGlobal - m_previous_query_time > m_dwHitInterval)
@@ -184,7 +186,7 @@ void CAI_Rat::activate_state_eat()
             VERIFY(const_corpse);
             CEntityAlive* corpse = const_cast<CEntityAlive*>(const_corpse);
             VERIFY(corpse);
-            corpse->m_fFood -= m_fHitPower / 10.f;
+            corpse->m_fFood -= m_fHitPower / g_rat->food_bitten;
         }
         m_bFiring = true;
         set_movement_type(false);
