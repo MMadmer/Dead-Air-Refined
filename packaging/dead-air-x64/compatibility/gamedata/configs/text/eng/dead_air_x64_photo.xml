@@ -19,7 +19,28 @@
         <text>Time</text>
     </string>
     <string id="st_photo_hint_hide">
-        <text>Panel</text>
+        <text>Hide</text>
+    </string>
+    <string id="st_photo_hint_leave">
+        <text>Leave</text>
+    </string>
+    <string id="st_photo_key_move">
+        <text>Fly</text>
+    </string>
+    <string id="st_photo_key_turn">
+        <text>Look</text>
+    </string>
+    <string id="st_photo_key_rise">
+        <text>Up, down</text>
+    </string>
+    <string id="st_photo_key_focus">
+        <text>Focus</text>
+    </string>
+    <string id="st_photo_key_choose">
+        <text>Choose</text>
+    </string>
+    <string id="st_photo_key_change">
+        <text>Change</text>
     </string>
     <string id="st_photo_page_camera">
         <text>Camera</text>
@@ -28,7 +49,7 @@
         <text>Focus</text>
     </string>
     <string id="st_photo_page_light">
-        <text>Light and colour</text>
+        <text>Colour</text>
     </string>
     <string id="st_photo_page_film">
         <text>Film</text>

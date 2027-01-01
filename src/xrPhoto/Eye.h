@@ -30,6 +30,9 @@ struct Hands
     bool fast{};
 };
 
+// The part of the way that keeps its end within `reach` of the middle: at the edge the camera slides along it.
+[[nodiscard]] Fvector within_reach(const Fvector& from, const Fvector& way, const Fvector& middle, float reach);
+
 // The camera in flight: it gathers its pace and stops softly, and turns as slowly as its lens is long.
 class Flight
 {

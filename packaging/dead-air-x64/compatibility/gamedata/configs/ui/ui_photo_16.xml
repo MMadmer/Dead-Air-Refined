@@ -6,52 +6,43 @@
         <line height="1.07" fill="$text#73"/>
         <mark height="31.29" fill="#00000000" line="$text" border="1.42"/>
     </frame>
-    <main x="28.8" y="142.22" width="309.33" height="483.56">
-        <auto_static x="1.6" y="4.27" width="306.13" height="445.16" shape="shadow"/>
-        <auto_static x="7.47" y="9.96" width="294.4" height="429.51" shape="case"/>
-        <auto_static x="7.47" y="9.96" width="294.4" height="41.24" shape="net"/>
-        <caption x="19.2" y="9.96" width="270.93" height="41.24">
-            <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
-        </caption>
-        <auto_static x="7.47" y="51.2" width="294.4" height="5.69" shape="bar"/>
-        <hint_strip x="7.47" y="445.16" width="294.4" height="28.44"/>
-        <back x="257.07" y="23.47" width="10.67" height="14.22">
-            <shape kind="chevron" fill="$text_dim" border="2.4" turn="1"/>
-        </back>
-        <on x="279.47" y="23.47" width="10.67" height="14.22">
-            <shape kind="chevron" fill="$text_dim" border="2.4" turn="3"/>
-        </on>
-        <clock x="147.2" y="23.47" width="10.67" height="14.22">
-            <shape kind="clock" fill="$text_dim"/>
-        </clock>
-        <pace x="162.13" y="9.96" width="87.47" height="41.24">
-            <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim"></text>
-        </pace>
-        <pages x="18.13" y="65.42" width="273.07" height="4.27" gap="3.2">
-            <mark x="0" y="0" width="10.67" height="4.27" fill="$tick_off"/>
-        </pages>
-        <rows x="7.47" y="79.64" width="294.4" height="352.71" row_height="44.09">
-            <row x="0" y="0" width="294.4" height="42.67" shape="row">
-                <name x="10.67" y="0" width="133.33" height="42.67">
+    <main x="557.87" y="446.58" width="437.33" height="244.62">
+        <auto_static x="-5.87" y="-5.69" width="449.07" height="260.27" shape="shadow"/>
+        <auto_static x="0" y="0" width="437.33" height="244.62" shape="case"/>
+        <before x="5.33" y="0" width="18.13" height="31.29" sign="18.49" shade="0"/>
+        <tabs x="23.47" y="0" width="390.4" height="31.29" gap="1.07">
+            <tab x="0" y="0" width="48" height="31.29">
+                <shape style="tab"/>
+                <text font="graffiti19" font_size="13.51" align="c" vert_align="c"></text>
+            </tab>
+        </tabs>
+        <after x="418.13" y="0" width="18.13" height="31.29" sign="18.49" shade="0"/>
+        <rows x="0" y="39.82" width="425.6" height="199.11" row_height="39.82">
+            <row x="0" y="0" width="425.6" height="38.4" shape="row">
+                <name x="12.8" y="0" width="147.2" height="38.4">
                     <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
                 </name>
-                <words x="225.07" y="0" width="58.67" height="42.67">
+                <words x="160" y="0" width="56.53" height="38.4">
                     <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$accent"></text>
                 </words>
-                <scale x="144" y="17.07" width="78.93" height="8.53" shape="slider"/>
-                <less x="140.8" y="14.93" width="9.6" height="12.8">
+                <scale x="229.33" y="14.93" width="184.53" height="8.53" shape="slider"/>
+                <less x="228.27" y="12.8" width="9.6" height="12.8">
                     <shape kind="chevron" fill="$text_dim" border="2.4" turn="1"/>
                 </less>
-                <choice x="154.67" y="0" width="115.2" height="42.67">
+                <choice x="243.2" y="0" width="156.8" height="38.4">
                     <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$accent"></text>
                 </choice>
-                <more x="274.13" y="14.93" width="9.6" height="12.8">
+                <more x="404.27" y="12.8" width="9.6" height="12.8">
                     <shape kind="chevron" fill="$text_dim" border="2.4" turn="3"/>
                 </more>
             </row>
         </rows>
-        <notice x="7.47" y="406.76" width="294.4" height="28.44">
-            <text font="letterica18" font_size="13.51" align="c" vert_align="c" color="$good">st_photo_saved</text>
-        </notice>
+        <track x="428.8" y="39.82" width="5.33" height="199.11" shape="scroll_track"/>
+        <thumb x="428.8" y="39.82" width="5.33" height="28.44" shape="scroll_thumb"/>
     </main>
+    <hint_strip x="451.2" y="701.16" width="544" height="28.44"/>
+    <keys x="32" y="567.47" width="224" height="162.13" line="27.02" sign="19.91"/>
+    <notice x="325.33" y="66.84" width="373.33" height="42.67">
+        <text font="graffiti22" font_size="22.04" align="c" vert_align="c" color="$text">st_photo_saved</text>
+    </notice>
 </w>

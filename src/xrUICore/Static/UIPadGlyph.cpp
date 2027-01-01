@@ -89,6 +89,31 @@ public:
         Disc(line);
         Letters(text, text.size() > 1 ? 0.7f : 0.56f, sign);
     }
+    // The left button, the right one, or the wheel between them.
+    void Mouse(int button) const
+    {
+        Part(-0.62f, -0.96f, 0.62f, 0.96f, 0.6f, fill, line);
+        Part(-0.52f, 0.f, 0.52f, 0.06f, 0.f, line);
+        if (button == MOUSE_1)
+            Part(-0.5f, -0.84f, -0.08f, -0.08f, 0.36f, sign);
+        else if (button == MOUSE_2)
+            Part(0.08f, -0.84f, 0.5f, -0.08f, 0.36f, sign);
+        else
+            Part(-0.16f, -0.8f, 0.16f, -0.1f, 0.16f, sign);
+    }
+
+private:
+    // A box of a part of the square, in halves of it.
+    void Part(float left, float top, float right, float bottom, float radius, u32 c, u32 rim = 0) const
+    {
+        SUIShapeStyle style;
+        style.fill = faded(c);
+        style.line = faded(rim);
+        style.border = rim ? m_half * 0.12f : 0.f;
+        style.radius = m_half * radius;
+        UIShape::Draw(Frect().set(m_centre.x + left * m_half * m_kx, m_centre.y + top * m_half,
+            m_centre.x + right * m_half * m_kx, m_centre.y + bottom * m_half), style);
+    }
 };
 } // namespace
 
@@ -98,10 +123,15 @@ bool InUse() { return pInput && pInput->IsCurrentInputTypeController(); }
 
 bool Draw(int key, const Fvector2& centre, float size, float alpha)
 {
-    if (key <= XR_CONTROLLER_BUTTON_INVALID || key >= XR_CONTROLLER_AXIS_MAX || key == XR_CONTROLLER_BUTTON_MAX)
+    if (key <= MOUSE_INVALID || key >= XR_CONTROLLER_AXIS_MAX || key == XR_CONTROLLER_BUTTON_INVALID || key == XR_CONTROLLER_BUTTON_MAX)
         return false;
 
     const Painter p(centre, size, alpha);
+    if (key < MOUSE_MAX)
+    {
+        p.Mouse(key);
+        return true;
+    }
     const GamepadFamily family = pInput->GetGamepadFamily();
     const bool ps = family == GamepadFamily::PlayStation, nx = family == GamepadFamily::Nintendo;
     const u32 green = color("pad_green", 0xFF86BF62), red = color("pad_red", 0xFFD9624F), blue = color("pad_blue", 0xFF6C9FDB),
@@ -164,7 +194,7 @@ bool Draw(int key, const Fvector2& centre, float size, float alpha)
 
 namespace
 {
-bool of_pad(int key) { return key > XR_CONTROLLER_BUTTON_INVALID && key < XR_CONTROLLER_AXIS_MAX; }
+bool is_sign(int key) { return key > MOUSE_INVALID && key < XR_CONTROLLER_AXIS_MAX; }
 
 shared_str name_of(int key)
 {
@@ -207,7 +237,7 @@ void chip(int key, const Fvector2& left, float size, float alpha)
 float Width(int key, float size)
 {
     const float kx = UI().get_current_kx();
-    return of_pad(key) ? size * kx : _max(words_width(name_of(key).c_str()) + size * 0.6f * kx, size * kx);
+    return is_sign(key) ? size * kx : _max(words_width(name_of(key).c_str()) + size * 0.6f * kx, size * kx);
 }
 
 float HintWidth(int key, pcstr text, float size)
@@ -218,7 +248,7 @@ float HintWidth(int key, pcstr text, float size)
 float DrawHint(int key, pcstr text, const Fvector2& left, float size, float alpha)
 {
     const float width = Width(key, size);
-    if (of_pad(key))
+    if (is_sign(key))
         Draw(key, {left.x + width * 0.5f, left.y}, size, alpha);
     else
         chip(key, left, size, alpha);

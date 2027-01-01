@@ -152,7 +152,7 @@ bool ui_takes_all_input()
 
 void CLevel::IR_OnMouseWheel(float x, float y)
 {
-    if (g_bDisableAllInput || g_bDisableAllActions || PhotoMode::Zoom(y))
+    if (g_bDisableAllInput || g_bDisableAllActions || PhotoMode::Opened())
         return;
 
     if (ui_takes_all_input())

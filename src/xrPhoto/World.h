@@ -57,6 +57,8 @@ public:
     [[nodiscard]] virtual Eye Start() const = 0;
     // The width of the screen to its height.
     [[nodiscard]] virtual float Wide() const = 0;
+    // How far from the eye of the player the camera flies, metres.
+    [[nodiscard]] virtual float Reach() const = 0;
 
     // Where the camera comes to that wants to go this way.
     virtual Fvector Go(const Eye& eye, const Fvector& way, bool through_walls) = 0;

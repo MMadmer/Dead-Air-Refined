@@ -29,6 +29,7 @@ public:
     bool Holds() const override;
     photo::Eye Start() const override;
     float Wide() const override;
+    float Reach() const override { return m_reach; }
     Fvector Go(const photo::Eye& eye, const Fvector& way, bool through_walls) override;
     void Show(const photo::Eye& eye) override;
     std::optional<Fvector> Meet(const Fvector& from, const Fvector& ray) const override;
@@ -76,6 +77,7 @@ private:
     Named m_weathers, m_poses;
     u32 m_weather{};
     float m_pace{};
+    float m_reach{20.f};
     std::array<bool, size_t(photo::Cast::Count)> m_shown;
     xr_vector<u16> m_hidden; // the ids of those who were seen before
     photo::Stand m_stand;

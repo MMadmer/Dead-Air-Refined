@@ -32,7 +32,6 @@ void Run();
 
 // A button that goes down: both sticks of the gamepad pressed together open the mode. True: the press is taken.
 bool OpensBy(int key);
-// The mouse turns the camera and the wheel its lens; false: they are the window's.
+// The mouse turns the camera; false: it is the window's.
 bool Turn(float dx, float dy);
-bool Zoom(float steps);
 } // namespace PhotoMode

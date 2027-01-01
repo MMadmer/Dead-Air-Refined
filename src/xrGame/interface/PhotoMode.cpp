@@ -60,7 +60,8 @@ photo::Hands hands_now(Mode& mode)
         axis_of(kJUMP, kCROUCH) + pad.axis.trigger_right.magnitude - pad.axis.trigger_left.magnitude, axis_of(kFWD, kBACK) - way.y);
     hands.turn.set(turn.x, -turn.y);
     hands.drag = std::exchange(mode.drag, Fvector2{});
-    hands.roll = axis_of(kR_LOOKOUT, kL_LOOKOUT);
+    // With the panel in sight the keys of leaning are those of its tabs.
+    hands.roll = mode.panel ? 0.f : axis_of(kR_LOOKOUT, kL_LOOKOUT);
     hands.fast = key_down(kACCEL) || key_down(kSPRINT_TOGGLE) || pInput->iGetAsyncKeyState(XR_CONTROLLER_BUTTON_LEFTSTICK);
     return hands;
 }
@@ -142,15 +143,6 @@ bool Turn(float dx, float dy)
         return false;
     const float scale = psMouseSens * psMouseSensScale / 50.f;
     s_mode->drag.add({dx * scale, (psMouseInvert.test(1) ? dy : -dy) * scale * mouse_pitch_share});
-    return true;
-}
-
-bool Zoom(float steps)
-{
-    if (!s_mode || s_mode->window.OverPanel())
-        return false;
-    if (!fis_zero(steps))
-        s_mode->session.Zoom(steps > 0.f ? 1 : -1);
     return true;
 }
 } // namespace PhotoMode

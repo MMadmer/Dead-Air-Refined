@@ -53,7 +53,6 @@ public:
     void Hasten(int by);
     // The paces of a world that goes, round and round.
     void NextPace();
-    void Zoom(int steps) { Step(Row::Lens, steps); }
     // What lies at the point of the picture becomes sharp.
     void FocusAt(const Fvector2& point);
     void Shoot();

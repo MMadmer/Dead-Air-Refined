@@ -5537,7 +5537,7 @@ dosimeter neither the vibration nor the light of the gamepad tells of radiation.
 assist_off|assist_light|assist_full`, `gamepad_gyro off|gyro_aiming|gyro_always`, `gamepad_gyro_sens`, `gamepad_vibration`,
 `gamepad_trigger_effects`, `gamepad_light`, `gamepad_glyphs glyphs_auto|glyphs_xbox|glyphs_playstation|glyphs_nintendo`.
 `dar_pad` plays a gamepad that is not there, for a check without one: `dar_pad connect xbox`, `dar_pad a 1`, `dar_pad a 0`,
-`dar_pad leftx 0.5`, `dar_pad disconnect`.
+`dar_pad leftx 0.5`, `dar_pad disconnect`. `dar_key f11 1` and `dar_key f11 0` hold a key of the keyboard and let it go.
 
 ## Lessons and notices
 

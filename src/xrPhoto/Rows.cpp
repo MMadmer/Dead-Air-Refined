@@ -48,7 +48,7 @@ constexpr RowInfo act(Page page, pcstr id) { return {page, id, Kind::Act}; }
 constexpr RowInfo rows[] = {
     scale(Page::Camera, "lens", 24.f, 8.f, 300.f, 72, Unit::Millimetres, false),
     scale(Page::Camera, "roll", 0.f, -180.f, 180.f, 360, Unit::Degrees),
-    scale(Page::Camera, "speed", 3.f, 0.1f, 30.f, 40, Unit::MetresASecond, false),
+    scale(Page::Camera, "speed", 3.f, 0.1f, 10.f, 40, Unit::MetresASecond, false),
     toggle(Page::Camera, "walls", false),
     act(Page::Camera, "home"),
 

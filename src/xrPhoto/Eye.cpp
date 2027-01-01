@@ -38,6 +38,15 @@ Fvector Eye::Ray(const Fvector2& at, float wide) const
     return ray.normalize();
 }
 
+Fvector within_reach(const Fvector& from, const Fvector& way, const Fvector& middle, float reach)
+{
+    Fvector out = Fvector().add(from, way).sub(middle);
+    const float length = out.magnitude();
+    if (length <= reach)
+        return way;
+    return out.mul(reach / length).add(middle).sub(from);
+}
+
 Fvector Flight::Fly(Eye& eye, const Hands& hands, float speed, float seconds)
 {
     const float lens = std::tan(deg2rad(eye.fov) * 0.5f);

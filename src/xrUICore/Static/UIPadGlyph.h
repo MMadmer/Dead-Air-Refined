@@ -3,14 +3,14 @@
 
 #pragma once
 
-// The buttons of the gamepad in use as they are printed on it - Xbox, PlayStation or Nintendo -, drawn per pixel by
-// xms_ui_shape. Its colours are the theme's: pad_fill, pad_line, pad_sign, pad_green, pad_red, pad_blue, pad_yellow,
+// The buttons of the gamepad in use as they are printed on it - Xbox, PlayStation or Nintendo -, and the mouse with its
+// button lit, drawn per pixel by xms_ui_shape. Its colours are the theme's: pad_fill, pad_line, pad_sign, pad_green, pad_red, pad_blue, pad_yellow,
 // pad_pink.
 class CUIWindow;
 
 namespace UIPadGlyph
 {
-// In a square of `size` round `centre`, absolute, in layout units. False when `key` is no button of a gamepad.
+// In a square of `size` round `centre`, absolute, in layout units. False when `key` is neither of a gamepad nor of a mouse.
 bool Draw(int key, const Fvector2& centre, float size, float alpha = 1.f);
 
 // Of the sign, in layout units: a key of the keyboard is a chip with its name.

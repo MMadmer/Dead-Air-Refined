@@ -55,6 +55,7 @@ PhotoWorld::PhotoWorld()
     const CInifile rows = read_rows();
     list_weathers(rows);
     list_poses(rows);
+    m_reach = rows.read_if_exists<float>("camera", "reach", m_reach);
     m_actor.SitFor(this);
 }
 

@@ -28,6 +28,7 @@ struct Stage final : photo::World
     bool Holds() const override { return holds; }
     photo::Eye Start() const override { return eye; }
     float Wide() const override { return 16.f / 9.f; }
+    float Reach() const override { return 20.f; }
     Fvector Go(const photo::Eye& from, const Fvector& way, bool) override { return Fvector().add(from.place, way); }
     void Show(const photo::Eye& now) override { seen = now; }
     std::optional<Fvector> Meet(const Fvector&, const Fvector&) const override { return wall; }
@@ -78,6 +79,20 @@ TEST(photo, the_camera_flies_where_it_looks_and_stops_softly)
     for (int i = 0; i < 120; ++i)
         gone = flight.Fly(eye, {.way = {1.f, 1.f, 1.f}}, 3.f, frame);
     CHECK(gone.magnitude() <= 3.f * frame + EPS_L, "%f", gone.magnitude());
+}
+
+TEST(photo, the_camera_stays_within_reach_of_the_player)
+{
+    Stage stage;
+    photo::Session session(stage);
+    session.Step(Row::Speed, 100);
+    pass(session, {.way = {0.f, 0.f, 1.f}, .fast = true}, 300);
+    CHECK(fsimilar(stage.seen.place.distance_to(stage.eye.place), 20.f, 0.01f), "%f", stage.seen.place.distance_to(stage.eye.place));
+    const Fvector edge = stage.seen.place;
+    pass(session, {.way = {1.f, 0.f, 0.f}}, 60);
+    CHECK(stage.seen.place.distance_to(stage.eye.place) < 20.01f && stage.seen.place.x > edge.x + 1.f, "%f", stage.seen.place.x);
+    pass(session, {.way = {0.f, 0.f, -1.f}}, 60);
+    CHECK(stage.seen.place.distance_to(stage.eye.place) < 19.f, "%f", stage.seen.place.distance_to(stage.eye.place));
 }
 
 TEST(photo, a_turn_goes_along_the_picture_and_slows_with_the_lens)

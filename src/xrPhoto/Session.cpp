@@ -70,7 +70,8 @@ bool Session::Frame(const Hands& hands, float seconds)
     // The camera stands while the picture gathers.
     if (!m_shot)
     {
-        const Fvector way = m_flight.Fly(m_eye, hands, ValueOf(Row::Speed), std::min(seconds, 0.1f));
+        const Fvector flown = m_flight.Fly(m_eye, hands, ValueOf(Row::Speed), std::min(seconds, 0.1f));
+        const Fvector way = within_reach(m_eye.place, flown, m_start.place, m_world.Reach());
         value(Row::Roll) = rad2deg(m_eye.roll);
         if (way.square_magnitude() > 0.f)
             m_eye.place = m_world.Go(m_eye, way, ValueOf(Row::Walls) != 0.f);

@@ -19,7 +19,28 @@
         <text>Время</text>
     </string>
     <string id="st_photo_hint_hide">
-        <text>Панель</text>
+        <text>Скрыть</text>
+    </string>
+    <string id="st_photo_hint_leave">
+        <text>Выйти</text>
+    </string>
+    <string id="st_photo_key_move">
+        <text>Полёт</text>
+    </string>
+    <string id="st_photo_key_turn">
+        <text>Обзор</text>
+    </string>
+    <string id="st_photo_key_rise">
+        <text>Выше, ниже</text>
+    </string>
+    <string id="st_photo_key_focus">
+        <text>Фокус</text>
+    </string>
+    <string id="st_photo_key_choose">
+        <text>Выбор</text>
+    </string>
+    <string id="st_photo_key_change">
+        <text>Значение</text>
     </string>
     <string id="st_photo_page_camera">
         <text>Камера</text>
@@ -28,7 +49,7 @@
         <text>Фокус</text>
     </string>
     <string id="st_photo_page_light">
-        <text>Свет и цвет</text>
+        <text>Цвет</text>
     </string>
     <string id="st_photo_page_film">
         <text>Плёнка</text>
