@@ -86,8 +86,8 @@ struct MoveTransition
     bool (*when)(const MoveFacts& facts);
 };
 
-// Whether the gait is a run: the key of the slow one is not down. Leaning out or aiming nobody runs, but in a crouch, on a
-// ladder and off the ground the key alone counts.
+// Whether the gait is a run: the key of the slow one is not down. On a ladder and off the ground the key alone counts.
+// Elsewhere nobody runs while he aims, nor while he leans out, unless he crouches.
 bool isActorAccelerated(u32 state, bool aims);
 
 class PlayerMovement

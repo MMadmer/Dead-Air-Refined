@@ -42,7 +42,7 @@ bool CUIActorMenu::AllowItemDrops(EDDListType from, EDDListType to)
     switch (to)
     {
     case iTrashSlot: return one_of({iActorBag, iActorSlot, iActorBelt, iQuickSlot});
-    case iActorSlot: return one_of({iActorBag, iActorSlot, iActorTrade, iDeadBodyBag});
+    case iActorSlot: return one_of({iActorBag, iActorSlot, iActorTrade, iDeadBodyBag, iActorBelt});
     case iActorBag: return one_of({iActorSlot, iActorBelt, iActorTrade, iDeadBodyBag, iActorBag, iQuickSlot});
     case iActorBelt: return one_of({iActorBag, iActorTrade, iDeadBodyBag, iActorBelt});
     case iActorTrade: return one_of({iActorSlot, iActorBag, iActorBelt, iActorTrade, iQuickSlot});

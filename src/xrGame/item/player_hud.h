@@ -5,9 +5,12 @@
 #include "item/da_hud_hands.h"
 #include "item/da_hud_obstacle.h"
 #include "item/da_hud_sway.h"
+#include "item/hands_offset.h"
 #include "item/HandsDirector.h"
 
 #include "xrEngine/device.h"
+
+#include <optional>
 
 class player_hud;
 class CHudItem;
@@ -70,7 +73,9 @@ struct hud_item_measures
         e_shell_point = (1 << 2)
     };
 
-    Fvector m_hands_offset[2][3]{}; // pos,rot/ normal,aim,GL
+    Fvector m_hands_offset[2][hands_offset::scope]{}; // pos,rot/ normal,aim,GL
+    // Instead of the aim's with the scope of that place on; empty where the section does not say.
+    std::optional<Fvector> m_scope_offset[2][hands_offset::scopes]; // pos,rot
     // The hands at a full lean to the RIGHT, camera space: position in metres, rotation in radians
     // like aim_hud_offset_rot. A left lean mirrors it. Zero (the default) changes nothing.
     Fvector m_lean_offset[2]{};
@@ -85,6 +90,9 @@ struct hud_item_measures
     u16 m_fire_bone2;
     u16 m_shell_bone;
     Flags8 m_prop_flags;
+
+    // `part`: 0 is the position, 1 the rotation; `idx` is one of hands_offset.h.
+    const Fvector& offset(size_t part, u8 idx) const;
 
     Fmatrix load(const shared_str& sect_name, IKinematics* K);
     Fmatrix load_monolithic(const shared_str& sect_name, IKinematics* K, CHudItem* owner);
@@ -177,8 +185,6 @@ public:
     Fvector& hands_attach_rot();
 
     // hands runtime offset
-    Fvector& hands_offset_pos();
-    Fvector& hands_offset_rot();
     // The hands on the way to an offset of the item: `share` of the way, 1 is all of it.
     void offset_hands(u8 idx, float share, Fmatrix& hands) const;
 

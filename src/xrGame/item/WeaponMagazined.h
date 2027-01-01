@@ -107,6 +107,8 @@ public:
     virtual bool Action(u16 cmd, u32 flags) override;
     [[nodiscard]] bool HaveAmmoInMagazine() const;
     virtual void UnloadMagazine(bool spawn_ammo = true);
+    // Of the player's own hands on the magazine in his inventory.
+    void PlayUnloadSound();
 
     ItemBrief Brief() const override;
     ItemBrief::Kinds CarriedOf(const xr_vector<shared_str>& ammunition) const;
@@ -170,6 +172,8 @@ protected:
     virtual void PlayAnimIdle() override;
     virtual void PlayAnimShoot();
     virtual void PlayReloadSound();
+    // One a weapon may go without.
+    void PlayOptionalSound(pcstr alias);
     virtual void PlayAnimAim();
 
     virtual int ShotsFired() override { return m_iShotNum; }

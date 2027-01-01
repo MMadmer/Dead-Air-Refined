@@ -2,6 +2,7 @@
 
 #include "xrUICore/Paint/UICanvas.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "alife/save_components.h"
 #include "item/WeaponAmmo.h"
 
 #include "object/ShootingObject.h"
@@ -137,6 +138,29 @@ struct SWeaponFoulingSaveState
     u16 stress{};
     u16 wear{};
     u16 foulingStage{};
+};
+
+// Which of its scopes is on a weapon: the base game's record says only that one is.
+class ScopeOnWeapon final : public SaveComponents::State
+{
+public:
+    ScopeOnWeapon(u8& place, const WeaponFit& fit) : m_place(place), m_fit(fit) {}
+
+    void save_state(SaveComponents::Writer& record) const override
+    {
+        if (m_place)
+            record.write(m_place);
+    }
+    void load_state(SaveComponents::Reader& record, u16 /*version*/) override
+    {
+        const u8 place = record.read<u8>();
+        if (record.good())
+            m_place = place < m_fit.scopes.size() ? place : u8(0);
+    }
+
+private:
+    u8& m_place;
+    const WeaponFit& m_fit;
 };
 
 class CWeapon : public CHudItemObject, public CShootingObject
@@ -294,6 +318,13 @@ public:
     {
         return m_ammoType < m_ammoTypes.size() ? m_ammoTypes[m_ammoType].c_str() : nullptr;
     }
+    // The kind of ammunition of its magazine, by the place in `ammo_class`, whatever a launcher under the barrel holds.
+    virtual u8 MagazineAmmoType() const { return m_ammoType; }
+    shared_str MagazineAmmo() const
+    {
+        const u8 type = MagazineAmmoType();
+        return type < m_fit.ammo.size() ? m_fit.ammo[type] : shared_str();
+    }
 
     BOOL AutoSpawnAmmo() const { return m_weapon_def->auto_spawn_ammo; }
     bool IsTriStateReload() const { return m_weapon_def->tri_state_reload; }
@@ -392,7 +423,7 @@ protected:
         bool m_bIsZoomModeNow; //когда режим приближения включен
         float m_fCurrentZoomFactor; //текущий фактор приближения
 
-        // Fields of view of the iron sight and of the scope, with the word of the upgrades.
+        // Magnifications of the iron sight and of the scope, with the word of the upgrades.
         float m_fIronSightZoomFactor{};
         float m_fScopeZoomFactor{};
 
@@ -418,8 +449,8 @@ protected:
 
 public:
     IC bool IsZoomEnabled() const { return m_stats.zoom; }
-    virtual void ZoomInc();
-    virtual void ZoomDec();
+    void ZoomInc();
+    void ZoomDec();
     virtual void OnZoomIn();
     virtual void OnZoomOut();
     IC bool IsZoomed() const { return m_zoom_params.m_bIsZoomModeNow; };
@@ -624,16 +655,23 @@ public:
 
     // The place of the scope that is on.
     u8 m_cur_scope;
+    ScopeOnWeapon m_kept_scope{m_cur_scope, m_fit};
 
-    // Last applied state, so the per-frame path costs three comparisons.
-    const void* m_scope_bones_target{};
-    u8 m_scope_bones_scope{ u8(-1) };
-    bool m_scope_bones_attached{};
+    // What the bones of the model in the hands were last set by, so that a frame costs one comparison.
+    struct FitBones
+    {
+        const void* model{};
+        u8 magazine{};
+        u8 scope{};
+        bool scope_on{};
+        bool sighted{};
+        bool operator==(const FitBones&) const = default;
+    } m_fit_bones;
 
-    void UpdateScopeBonesVisibility();
-    void ResetScopeBonesVisibility();
-    void ShowScopeBones();
-    void SetScopeBoneVisible(const shared_str& bone_name, BOOL visible);
+    void UpdateFitBones();
+    void ResetFitBones();
+    void ShowFitBones();
+    void SetFitBoneVisible(const shared_str& bone_name, BOOL visible);
 
     u8 m_ammoType;
     u8 m_set_next_ammoType_on_reload;

@@ -11,6 +11,7 @@
 
 #include "xrInterface/Stage/Audit.h"
 #include "xrInterface/Stage/Screens.h"
+#include "xrInterface/Views/Inventory/UIActorMenu.h"
 #include "xrUICore/Paint/UICanvas.h"
 
 namespace
@@ -61,6 +62,14 @@ TEST(interface_screens, every_screen_is_whole_in_both_formats)
         });
     }
     CHECK(screens > 40, "%zu screens", screens);
+}
+
+TEST(interface_screens, a_thing_of_the_belt_is_dragged_to_its_place_as_well)
+{
+    for (const EDDListType to : {iActorSlot, iActorBag, iActorBelt, iActorTrade, iDeadBodyBag, iTrashSlot})
+        CHECK(CUIActorMenu::AllowItemDrops(iActorBelt, to), "list %d", int(to));
+    for (const EDDListType to : {iQuickSlot, iPartnerTrade, iPartnerTradeBag})
+        CHECK(!CUIActorMenu::AllowItemDrops(iActorBelt, to), "list %d", int(to));
 }
 
 TEST(interface_screens, a_screen_nothing_changes_in_is_not_drawn_again)

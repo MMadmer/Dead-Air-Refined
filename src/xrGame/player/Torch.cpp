@@ -75,6 +75,19 @@ constexpr float BREATH_HEADING = deg2rad(0.1f);
 constexpr float LANDING_DIP = deg2rad(1.2f); // the depth of the dip of a landing
 constexpr float LANDING_DIP_HARD = deg2rad(2.5f);
 } // namespace beam_motion
+
+// The night vision of what he wears: of the helmet, else of the suit, else of the device in its own slot.
+shared_str worn_night_vision(const CInventory& inventory)
+{
+    if (const auto* const helmet = smart_cast<const CHelmet*>(inventory.ItemFromSlot(HELMET_SLOT));
+        helmet && helmet->m_NightVisionSect.size())
+        return helmet->m_NightVisionSect;
+    if (const auto* const outfit = smart_cast<const CCustomOutfit*>(inventory.ItemFromSlot(OUTFIT_SLOT));
+        outfit && outfit->m_NightVisionSect.size())
+        return outfit->m_NightVisionSect;
+    const auto* const device = smart_cast<const CTorch*>(inventory.ItemFromSlot(NVD_SLOT));
+    return device ? device->NightVisionSection() : shared_str{};
+}
 }
 
 // Does an NPC's torch cast a shadow. 0 = no (default), 1 = stock behaviour.
@@ -142,7 +155,8 @@ void CTorch::Load(LPCSTR section)
             config.inertionSpeedMin, pSettings->r_float(section, "torch_inertion_speed_max"));
     }
 
-    m_bNightVisionEnabled = !!pSettings->r_bool(section, "night_vision");
+    m_NightVisionSect = pSettings->read_if_exists<pcstr>(section, "nightvision_sect", "");
+    m_bNightVisionEnabled = m_NightVisionSect.size() || pSettings->r_bool(section, "night_vision");
 
     if (pSettings->line_exist(section, "snd_turn_on"))
         m_sounds.LoadSound(section, "snd_turn_on", "sndTurnOn", false, SOUND_TYPE_ITEM_USING);
@@ -170,7 +184,7 @@ void CTorch::SwitchNightVision(bool vision_on, bool use_sounds)
     if (!m_night_vision)
         m_night_vision = xr_new<CNightVisionEffector>(cNameSect());
 
-    LPCSTR disabled_names = pSettings->r_string(cNameSect(), "disabled_maps");
+    LPCSTR disabled_names = pSettings->read_if_exists<pcstr>(cNameSect(), "disabled_maps", "");
     pcstr curr_map = Level().name().c_str();
     u32 cnt = _GetItemCount(disabled_names);
     bool b_allow = true;
@@ -185,15 +199,8 @@ void CTorch::SwitchNightVision(bool vision_on, bool use_sounds)
         }
     }
 
-    CHelmet* pHelmet = smart_cast<CHelmet*>(pA->inventory().ItemFromSlot(HELMET_SLOT));
-    CCustomOutfit* pOutfit = smart_cast<CCustomOutfit*>(pA->inventory().ItemFromSlot(OUTFIT_SLOT));
-
-    if (pHelmet && pHelmet->m_NightVisionSect.size() && !b_allow)
-    {
-        m_night_vision->OnDisabled(pA, use_sounds);
-        return;
-    }
-    else if (pOutfit && pOutfit->m_NightVisionSect.size() && !b_allow)
+    const shared_str vision = worn_night_vision(pA->inventory());
+    if (vision.size() && !b_allow)
     {
         m_night_vision->OnDisabled(pA, use_sounds);
         return;
@@ -205,17 +212,12 @@ void CTorch::SwitchNightVision(bool vision_on, bool use_sounds)
     {
         if (!bIsActiveNow)
         {
-            if (pHelmet && pHelmet->m_NightVisionSect.size())
+            if (vision.size())
             {
-                m_night_vision->Start(pHelmet->m_NightVisionSect, pA, use_sounds);
+                m_night_vision->Start(vision, pA, use_sounds);
                 return;
             }
-            else if (pOutfit && pOutfit->m_NightVisionSect.size())
-            {
-                m_night_vision->Start(pOutfit->m_NightVisionSect, pA, use_sounds);
-                return;
-            }
-            m_bNightVisionOn = false; // in case if there is no nightvision in helmet and outfit
+            m_bNightVisionOn = false; // nothing he wears has a vision
         }
     }
     else

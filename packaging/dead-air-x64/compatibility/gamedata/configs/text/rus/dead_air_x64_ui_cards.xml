@@ -6,6 +6,9 @@
     <string id="st_item_kcal">
         <text>ккал</text>
     </string>
+    <string id="st_item_filters">
+        <text>Ресурс фильтров</text>
+    </string>
     <string id="st_item_note_absent">
         <text>отсутствует</text>
     </string>

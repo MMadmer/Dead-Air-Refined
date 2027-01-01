@@ -644,7 +644,7 @@ public:
     }
 };
 
-float g_fov = 67.5f;
+float g_fov = 75.f;
 float psHUD_FOV = 0.375f;
 float psHUD_FOV_def = 0.375f;
 int g_pause_in_background = 0;

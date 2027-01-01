@@ -25,6 +25,7 @@ public:
     void SetInitiator(u16 id) override;
     u16 Initiator() override;
 
+    void OnStateSwitch(u32 state, u32 old_state) override;
     void Throw() override;
     bool Action(u16 cmd, u32 flags) override;
     bool Useful() const override;

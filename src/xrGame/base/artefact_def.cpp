@@ -57,6 +57,7 @@ ArtefactDef::ArtefactDef(const CInifile& ini, const shared_str& section)
     read(powers.bleeding, "bleeding_restore_speed");
     read(carry_weight, "additional_inventory_weight");
     read(rank, "af_rank");
+    read(use_energy, "use_energy");
 
     if (const pcstr shares = read.text("hit_absorbation_sect"); ini.section_exist(shares))
     {

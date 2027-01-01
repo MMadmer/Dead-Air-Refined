@@ -85,6 +85,8 @@ public:
 
     PIItem ActiveItem() const { return (m_iActiveSlot == NO_ACTIVE_SLOT) ? nullptr : ItemFromSlot(m_iActiveSlot); }
     PIItem ItemFromSlot(u16 slot) const;
+    // The grenade at hand. Dead Air keeps grenades in the slot of the binoculars, a mod may keep them in their own.
+    PIItem GrenadeInSlot() const;
 
     bool Action(u16 cmd, u32 flags);
     void ActiveWeapon(u16 slot);
@@ -93,6 +95,8 @@ public:
     PIItem Same(const PIItem pIItem, bool bSearchRuck) const;
     // Ищет на поясе IItem для указанного слота
     PIItem SameSlot(const u16 slot, PIItem pIItem, bool bSearchRuck) const;
+    // The first grenade of the rucksack that belongs in the slot, but for the one given.
+    PIItem GrenadeInRuck(u16 slot, const CInventoryItem* besides = nullptr) const;
     // Ищет на поясе или в рюкзаке IItem с указанным именем (cName())
     PIItem Get(const shared_str& section, bool bSearchRuck) const;
     PIItem GetAny(const shared_str& section) const; // search both (ruck and belt)

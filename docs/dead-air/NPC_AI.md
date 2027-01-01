@@ -448,7 +448,8 @@ schemes (zombies, scenes) stay stock.
   the NPC bounds cover to cover toward the belief. A heard enemy reload opens a 2 s push for aggressive profiles.
 - **Grenades.** Grenades are issued at spawn from the profile's `grenade_issue` (DA's NPCs carry none). A throw needs
   a flush trigger (the belief static behind cover, indoors or unreachable), an own seen or heard belief as the target
-  (never a report), the profile's `gren` and a grenade. Warned members and anyone who hears a grenade land near hide
+  (never a report), the profile's `gren` and a grenade at hand: in slot 4, or in the slot of the binoculars (14), where
+  Dead Air's own grenades belong; the next one of any kind for that slot is taken from the rucksack. Warned members and anyone who hears a grenade land near hide
   from it; only members who saw, heard or were warned of it avoid its danger area.
 - **Fatigue.** A winded NPC walks; tired NPCs and exo wearers flank at a walk and are not picked as flankers.
 

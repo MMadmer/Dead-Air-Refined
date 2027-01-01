@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\item_cards_layout.py: change it there. -->
-<!-- What a medicine or a meal does: a sign and a number each. magnitude turns the value of the section into the unit. -->
+<!-- What a medicine or a meal does: a sign and a number each. magnitude turns the value of the section into the unit. filters: how long those of a mask last yet. -->
 <booster_params x="0" y="0" width="206.93" height="42.67" flow="1" row_step="24.18" gap="14.93" rows_top="14.22" bottom="1.42">
     <prop_line x="0" y="2.84" width="206.93" height="1.07" shape="tooltip_rule"/>
     <boost_health_restore x="0" y="0" width="74.67" height="19.91">
@@ -144,4 +144,12 @@
             <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text"></text>
         </value>
     </boost_time>
+    <filters x="0" y="0" width="74.67" height="19.91">
+        <caption x="0" y="0.71" width="12.8" height="17.07">
+            <shape kind="gasmask" fill="$text_dim"/>
+        </caption>
+        <time x="16" y="0" width="58.67" height="19.91">
+            <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text"></text>
+        </time>
+    </filters>
 </booster_params>

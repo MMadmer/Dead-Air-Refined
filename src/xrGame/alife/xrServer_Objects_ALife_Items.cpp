@@ -723,6 +723,14 @@ void CSE_ALifeItemDetector::STATE_Write(NET_Packet& tNetPacket) { inherited::STA
 void CSE_ALifeItemDetector::UPDATE_Read(NET_Packet& tNetPacket) { inherited::UPDATE_Read(tNetPacket); }
 void CSE_ALifeItemDetector::UPDATE_Write(NET_Packet& tNetPacket) { inherited::UPDATE_Write(tNetPacket); }
 
+void keep_condition(CSE_Abstract& entity, const float condition)
+{
+    if (auto* const torch = smart_cast<CSE_ALifeItemTorch*>(&entity))
+        torch->m_fCondition = condition;
+    else if (auto* const detector = smart_cast<CSE_ALifeItemDetector*>(&entity))
+        detector->m_fCondition = condition;
+}
+
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeItemDetector
 ////////////////////////////////////////////////////////////////////////////

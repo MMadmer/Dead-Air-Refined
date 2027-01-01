@@ -19,9 +19,7 @@
 CEffect_Rain::CEffect_Rain()
 {
     state = stIdle;
-    rain_volume = 0.f;
     rain_exposure = 0.f;
-    hemi_factor = 0.f;
 
     // Open sky until the probe says otherwise: a level that starts in the rain must not have
     // its first second silent while the rays come in.
@@ -42,16 +40,13 @@ CEffect_Rain::CEffect_Rain()
 CEffect_Rain::~CEffect_Rain()
 {
     m_sound.destroy();
-    rain_volume = 0.f;
     rain_exposure = 0.f;
 }
 
 void CEffect_Rain::InvalidateState()
 {
     state = stIdle;
-    rain_volume = 0.f;
     rain_exposure = 0.f;
-    hemi_factor = 0.f;
     m_sound.stop();
 
     cover_factor = 1.f;
@@ -131,11 +126,8 @@ bool CEffect_Rain::RayPickThrough(const Fvector& s, const Fvector& d, float& ran
 
 // The sky-cover probe.
 //
-// The stock oracle was the view entity's LIGHTING hemi-cube. It is accumulated from every lamp
-// and campfire nearby as well as from the sky, and it only re-traces when the player moves -
-// once you stand still it holds whatever it had for sixteen to thirty-three seconds. So the
-// rain grew louder in a lit bunker, went quiet outdoors at night, and froze the moment you
-// stepped into a doorway.
+// The light on the view entity (GetVolume) does not answer it: lamps and camp fires nearby light it
+// as well as the sky, and foliage shades it, so the rain would grow louder in a lit bunker.
 //
 // This asks the question the rain actually has: can water reach me from the sky, along the path
 // it takes. Five static rays up the fall axis, one per frame, round robin - five a second beats
@@ -197,27 +189,17 @@ void CEffect_Rain::CoverTick(float dt)
     cover_factor = cover_factor * (1.0f - t) + target * t;
 }
 
-// The lighting hemi-cube of the view entity, exactly as the stock rain read it: the maximum
-// over the five upper faces, smoothed with a one-pole on the frame time. It is a bad cover
-// oracle - every lamp and campfire feeds it, and it only re-traces when the player moves - so
-// nothing in the engine uses it any more. It survives because level.get_rain_volume() is a
-// shipped script export whose consumers were tuned against it; see rain_volume in Rain.h.
-void CEffect_Rain::HemiTick(float dt)
+float da_rain::openness_by_light(const float* hemi_cube)
 {
-    IGameObject* E = g_pWorld->CurrentViewEntity();
-    if (!E || !E->renderable_ROS())
-        return;
+    return clampr(std::max({hemi_cube[0], hemi_cube[1], hemi_cube[2], hemi_cube[3], hemi_cube[5]}), 0.f, 1.f);
+}
 
-    const float* hemi_cube = E->renderable_ROS()->get_luminocity_hemi_cube();
-    float hemi_val = _max(hemi_cube[0], hemi_cube[1]);
-    hemi_val = _max(hemi_val, hemi_cube[2]);
-    hemi_val = _max(hemi_val, hemi_cube[3]);
-    hemi_val = _max(hemi_val, hemi_cube[5]);
-    clamp(hemi_val, 0.f, 1.f);
-
-    float t = dt;
-    clamp(t, 0.001f, 1.0f);
-    hemi_factor = hemi_factor * (1.0f - t) + hemi_val * t;
+// The renderer brings the light of the view entity up to date with every frame it draws (R_dsgraph_structure).
+float CEffect_Rain::GetVolume() const
+{
+    IGameObject* const viewer = g_pWorld ? g_pWorld->CurrentViewEntity() : nullptr;
+    IRender_ObjectSpecific* const light = viewer ? viewer->renderable_ROS() : nullptr;
+    return light ? da_rain::openness_by_light(light->get_luminocity_hemi_cube()) : 0.f;
 }
 
 void CEffect_Rain::OnFrame()
@@ -228,10 +210,7 @@ void CEffect_Rain::OnFrame()
     const float factor = env::frame().weather.rain_density;
 
     if (factor >= EPS_L)
-    {
         CoverTick(Device.fTimeDelta);
-        HemiTick(Device.fTimeDelta);
-    }
 
     switch (state)
     {
@@ -246,7 +225,6 @@ void CEffect_Rain::OnFrame()
         {
             state = stIdle;
             m_sound.stop();
-            rain_volume = 0.f;
             rain_exposure = 0.f;
             return;
         }
@@ -262,16 +240,7 @@ void CEffect_Rain::OnFrame()
     rain_exposure = clampr(factor * cover_factor * (liquid + da_rain::flake_visor_share * (1.f - liquid)), 0.f, 1.f);
 
     if (m_sound.plays())
-    {
         m_sound.update(clampr(factor * liquid, 0.f, 1.f));
-
-        // The script-facing value keeps the daylight term the old one had, and the raw cover
-        // with it. Indoors it is strictly
-        // lower (cover closes), outdoors in daylight it is unchanged, and at night it still
-        // falls away - so no shipped script sees a storm it has never seen before.
-        rain_volume = factor * cover_factor * hemi_factor;
-        clamp(rain_volume, 0.f, 1.f);
-    }
 }
 
 void CEffect_Rain::QaReport() const

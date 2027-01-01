@@ -41,11 +41,11 @@ struct ItemScale
 // its row says how many times larger it is shown and in what units.
 struct ItemFact
 {
-    shared_str row; // boost_health_restore, radiation_immunity, additional_weight: a node of the layout
+    shared_str row; // boost_health_restore, radiation_immunity, additional_weight, filters: a node of the layout
     shared_str name;
     float value{};
     Tone tone{Tone::Plain}; // whether it does good
-    int left{}, whole{}; // seconds it goes on for yet, of how many; 0: it is not one that works now
+    int left{}, whole{}; // seconds it goes on for yet, of how many; 0: it is not one that works now, or it is over
 
     bool operator==(const ItemFact&) const = default;
 };

@@ -27,6 +27,8 @@
 #include "xrPhysics/PHCommander.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "base/game_event.h"
+#include "alife/xrServer_Objects_ALife_Items.h"
+#include "item/inventory_item.h"
 #include "object/GameObject.h"
 #include "base/message_queue.h"
 #include "xrEngine/Frame/WorkQueue.h"
@@ -233,6 +235,8 @@ void CLevel::StateToServer(IGameObject& object, NET_Packet& P)
     u16 type;
     P.r_begin(type);
     xrServer::ReadState(*entity, P, P.B.count - sizeof(type));
+    if (const auto* const item = smart_cast<CInventoryItem*>(&object))
+        keep_condition(*entity, item->GetCondition());
 }
 
 void CLevel::StatesToServer()

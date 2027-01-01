@@ -998,6 +998,13 @@ required = true
 common = true
 help = The engine class the item is made of: what it can do and which other keys it reads. A new item takes it from its base.
 
+[item.collimator_bone]
+families = device, knife, launcher, pda, shotgun, weapon
+type = string
+group = addons
+title = Collimator Bone
+help = A bone of the first-person model shown only while the weapon is at the eye: the mark of a collimator.
+
 [item.condition]
 families = *
 type = float
@@ -1215,9 +1222,8 @@ help = The smallest hit that sets the grenade off.
 families = torch
 type = list
 group = light
-title = Levels Without the Torch
-required = true
-help = Levels where the torch cannot be switched on.
+title = Levels Without Night Vision
+help = Levels where the night vision of the torch or of a device cannot be switched on.
 
 [item.dont_stack]
 families = *
@@ -1806,6 +1812,13 @@ group = protection
 title = Helmet Allowed
 default = true
 help = A helmet can be worn with the outfit, false for outfits with a helmet of their own.
+
+[item.hidden_bones]
+families = device, knife, launcher, pda, shotgun, weapon
+type = list
+group = addons
+title = Hidden Bones
+help = Bones of the first-person model that are never shown, unless an upgrade names them in Shown Bones.
 
 [item.hide_in_explosion]
 families = grenade, item, other
@@ -2501,6 +2514,29 @@ required = G_FAKE, G_RPG7
 default = false
 help = The artefact lights up its surroundings.
 
+[item.magazine_bones]
+families = device, launcher, pda, shotgun, weapon
+type = list
+group = addons
+title = Magazine Bones
+help = A bone of the first-person model for each kind of ammunition, in the order of Ammunition: only that of the kind loaded is shown, and none while the magazine is out. Needs Magazine-Fed.
+
+[item.magazine_x]
+families = device, launcher, pda, shotgun, weapon
+type = int
+group = addons
+title = Magazine Icon X
+default = 0
+help = Where the magazine is drawn on the weapon's icon, in pixels.
+
+[item.magazine_y]
+families = device, launcher, pda, shotgun, weapon
+type = int
+group = addons
+title = Magazine Icon Y
+default = 0
+help = Where the magazine is drawn on the weapon's icon, in pixels.
+
 [item.magazined]
 families = device, launcher, pda, shotgun, weapon
 type = bool
@@ -2508,6 +2544,14 @@ group = weapon
 title = Magazine-Fed
 default = false
 help = A detachable magazine: taking it out leaves the round in the chamber.
+
+[item.magazined_icon]
+families = device, launcher, pda, shotgun, weapon
+type = bool
+group = addons
+title = Magazine on the Icon
+default = false
+help = The picture of the loaded ammunition lies on the weapon's icon while the magazine is in, and the weapon's own addon picture over it. Needs Magazine-Fed.
 
 [item.magnetic_beam_shot]
 families = ammo
@@ -2700,11 +2744,11 @@ required = true
 help = The torch has a night vision mode.
 
 [item.nightvision_sect]
-families = helmet, outfit
+families = helmet, outfit, torch
 type = section
 group = protection
 title = Night Vision
-help = The section of the night vision the outfit or helmet brings (its effector).
+help = The section of the night vision the item brings (its effector): an outfit, a helmet, or a device of the torch's class in the slot of night vision devices (slot = 27).
 
 [item.npc]
 families = *
@@ -3309,6 +3353,20 @@ type = sound
 group = sound
 title = Snd Add Cartridge
 
+[item.snd_aim_in]
+families = device, launcher, pda, shotgun, weapon
+type = sound
+group = sound
+title = Aim Sound
+help = The sound of raising the weapon to the eye.
+
+[item.snd_aim_out]
+families = device, launcher, pda, shotgun, weapon
+type = sound
+group = sound
+title = Aim End Sound
+help = The sound of lowering the weapon from the eye.
+
 [item.snd_bore]
 families = artefact, detector, device, grenade, knife, launcher, other, pda, shotgun, weapon
 type = sound
@@ -3335,7 +3393,7 @@ group = sound
 title = Snd Close Weapon
 
 [item.snd_draw]
-families = detector, device, grenade, knife, launcher, pda, shotgun, weapon
+families = detector, device, grenade, knife, launcher, other, pda, shotgun, weapon
 type = sound
 group = sound
 title = Draw Sound
@@ -3371,7 +3429,7 @@ group = sound
 title = Snd Fly Sound
 
 [item.snd_holster]
-families = detector, device, grenade, knife, launcher, pda, shotgun, weapon
+families = detector, device, grenade, knife, launcher, other, pda, shotgun, weapon
 type = sound
 group = sound
 title = Holster Sound
@@ -3496,6 +3554,13 @@ families = torch
 type = sound
 group = sound
 title = Snd Turn On
+
+[item.snd_unload]
+families = device, launcher, pda, shotgun, weapon
+type = sound
+group = sound
+title = Unload Sound
+help = The sound of unloading the magazine in the inventory.
 
 [item.snd_zoomin]
 families = device, pda
@@ -3881,6 +3946,14 @@ type = bool
 group = condition
 title = Has Condition
 help = The item wears and shows its condition.
+
+[item.use_energy]
+families = artefact
+type = bool
+group = artefact
+title = Needs a Battery
+default = false
+help = From the belt the artefact acts on its wearer only while the slot of the battery (slot = 15) holds something.
 
 [item.use_filters]
 families = helmet
@@ -5306,6 +5379,36 @@ type = vec3
 group = hud
 title = Position
 
+[hud.scope_n_hud_offset_pos]
+families = launcher, shotgun, weapon
+type = vec3
+group = hud
+title = Scope Aim Position
+pattern = scope<N>_hud_offset_pos
+help = How the hands move when aiming with the scope of that place in Attachable Scopes, 1 to 6. Left out: Aim Position.
+
+[hud.scope_n_hud_offset_pos_16x9]
+families = launcher, shotgun, weapon
+type = vec3
+group = hud
+title = Scope N Hud Offset Pos 16x9
+pattern = scope<N>_hud_offset_pos_16x9
+
+[hud.scope_n_hud_offset_rot]
+families = launcher, shotgun, weapon
+type = vec3
+group = hud
+title = Scope Aim Rotation
+pattern = scope<N>_hud_offset_rot
+help = How the hands turn when aiming with the scope of that place in Attachable Scopes, 1 to 6. Left out: Aim Rotation.
+
+[hud.scope_n_hud_offset_rot_16x9]
+families = launcher, shotgun, weapon
+type = vec3
+group = hud
+title = Scope N Hud Offset Rot 16x9
+pattern = scope<N>_hud_offset_rot_16x9
+
 [hud.shell_bone]
 families = artefact, detector, device, grenade, knife, launcher, other, pda, shotgun, weapon
 type = string
@@ -5645,6 +5748,13 @@ type = float
 group = protection
 title = Health Restore Speed
 
+[upgrade.hidden_bones]
+families = device, knife, launcher, pda, shotgun, weapon
+type = list
+group = addons
+title = Hidden Bones
+help = Bones of the first-person model the upgrade takes away.
+
 [upgrade.hit_fraction_actor]
 families = helmet, outfit
 type = float
@@ -5898,6 +6008,18 @@ type = int
 group = addons
 title = Silencer Y
 
+[upgrade.snd_aim_in]
+families = device, launcher, pda, shotgun, weapon
+type = sound
+group = sound
+title = Snd Aim In
+
+[upgrade.snd_aim_out]
+families = device, launcher, pda, shotgun, weapon
+type = sound
+group = sound
+title = Snd Aim Out
+
 [upgrade.snd_draw]
 families = device, launcher, pda, shotgun, weapon
 type = sound
@@ -5976,6 +6098,12 @@ type = sound
 group = sound
 title = Snd Switch
 
+[upgrade.snd_unload]
+families = device, launcher, pda, shotgun, weapon
+type = sound
+group = sound
+title = Snd Unload
+
 [upgrade.sprint_allowed]
 families = *
 type = bool
@@ -6005,6 +6133,13 @@ families = device, knife, launcher, pda, shotgun, weapon
 type = bool
 group = weapon
 title = Use Aim Bullet
+
+[upgrade.visible_bones]
+families = device, knife, launcher, pda, shotgun, weapon
+type = list
+group = addons
+title = Shown Bones
+help = Bones of the first-person model the upgrade brings back, those of the weapon's Hidden Bones above all.
 
 [upgrade.wound_protection]
 families = helmet, outfit

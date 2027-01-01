@@ -1018,7 +1018,14 @@ return {
   4:3 screen and with `_16x9` on a wide one. A section that has one form alone - tuned on one kind of
   screen - is read by that form on both; the game stops only when neither is there. A use scene's
   HUD section reads its `hands_position` and `hands_orientation` the same way, and may leave them
-  out: the hands then stay where the motion puts them.
+  out: the hands then stay where the motion puts them. `gl_hud_offset_pos` and `gl_hud_offset_rot`
+  left out are those of the aim.
+- **The sights of each scope**: `scope1_hud_offset_pos` and `scope1_hud_offset_rot` to
+  `scope6_hud_offset_pos` and `scope6_hud_offset_rot`, plain or `_16x9`, stand in for
+  `aim_hud_offset_pos` and `aim_hud_offset_rot` while that scope is on: the number is its place in
+  the weapon's `scopes_sect`, and a weapon made with a scope has number 1. Sights of different
+  heights then come to the eye on one HUD section. A key left out is that of the aim, and aiming the
+  grenade launcher is by `gl_hud_offset_*` whatever scope is on.
 - **Leaning out**: `lean_hud_offset_pos` (metres) and `lean_hud_offset_rot` (radians, like
   `aim_hud_offset_rot`), plain or `_16x9`, are where the item goes in front of the eye at a full lean
   to the right, on top of everything else; a left lean mirrors them (x of the position, the turn
@@ -2150,6 +2157,58 @@ Rules and limits:
 - Bones are returned to the model default when the weapon leaves the player's hands,
   so a weapon that shares its HUD section with another one never inherits its state.
 
+## The weapon's own HUD bones
+
+The first-person model may also hide bones of its own, show one magazine of several and keep the mark of a collimator
+for an aiming eye. Optional keys, all inert when absent:
+
+| Key | Section | Effect |
+| --- | --- | --- |
+| `hidden_bones` | weapon | list, never shown |
+| `magazine_bones` | weapon with `magazined = true` | one bone for each kind of `ammo_class`, in its order; only that of the kind loaded is shown, and none while the magazine is out |
+| `collimator_bone` | weapon | single bone, shown only while the weapon is at the eye |
+| `hidden_bones` | upgrade | list the upgrade takes away |
+| `visible_bones` | upgrade | list the upgrade brings back |
+
+```ini
+[wpn_custom]
+magazined = true
+ammo_class = ammo_5.45x39_fmj, ammo_5.45x39_ap
+magazine_bones = mag_steel, mag_black
+hidden_bones = stock_folding
+
+[up_custom_stock]                ; the section an upgrade names in `section`
+visible_bones = stock_folding
+hidden_bones = stock_wood
+```
+
+The bones of the weapon are set first, then those of its upgrades in the order they were installed - of two words on one
+bone the later stands - and the rules of the mounted scope last. These keys do not ask for an attachable scope; names,
+absent bones and the world model are treated as above.
+
+## The magazine on the icon
+
+`magazined_icon = true` in the section of a weapon with `magazined = true` draws its magazine on the inventory icon: the
+addon picture (`inv_grid_addon_*`, else `inv_grid_*`) of the ammunition loaded, at `magazine_x`, `magazine_y` pixels, and
+over it the addon picture of the weapon itself. Both are gone while the magazine is out, and weapons that look different
+lie in different cells.
+
+## Fire modes
+
+`fire_modes` lists the rounds of a queue in every mode, `-1` for as long as the trigger is held; the last one is chosen at
+first. The shotguns of the classes `WP_BM16` and `WP_SHOTG` obey it too: `fire_modes = 1, 2` lets the player choose one
+barrel or both. A weapon whose section has no `fire_modes` fires single shots in the player's hands.
+
+## Optional sounds of a weapon
+
+Each may stand in the section of a weapon and, in its place, in that of an upgrade; a weapon without one is silent there.
+
+| Key | Heard |
+| --- | --- |
+| `snd_unload` | as the player unloads the magazine in the inventory, once for a stack; not when the engine or a script unloads |
+| `snd_aim_in` | as the weapon is raised to the eye |
+| `snd_aim_out` | as it is lowered, by a reload or a script too |
+
 ## Weapon misfire ceiling
 
 `misfire_condition_ceiling` is the condition above which a weapon never begins to
@@ -2241,6 +2300,11 @@ values imported with the 1.0 mechanics (0.01 / 0.02 / 0.03 / 0.07 / 0.10 and 0.9
 broken firing parts); the x86 0.98b build used 0.03 / 0.05 / 0.15 for the lesser faults. That
 difference is a 1.0 decision, not a porting defect, and durability never fed the misfire
 chance in either build: misfires come from the fault bits and the ammo's `misfire_chance`.
+
+The rate of fire follows 1.0 as well: a fouled or worn mainspring lengthens the pause between two
+shots by 0.10 or 0.30 of it, a fouled or worn return spring by 0.20 or 0.40 in every mode but the
+single one, each times a random 0.5 to 2.5. A weapon whose pause is 0.3 s or longer is not slowed,
+and no pause grows past 0.3 s.
 
 ## The engine is called Grizzly
 
@@ -2880,6 +2944,8 @@ Every key below may be left out; without it the thing lacks what the key gives. 
 | `af_rank` | the detectors of this rank and above find it: 1 the simple one, 2 the advanced, 3 the elite and the scientific |
 | `particles` | shown all the time it lies on the ground |
 | `lights_enabled`, `trail_light_color`, `trail_light_range`, `idle_light_shadow` | its glow: `r,g,b` from 0 to 1, metres, whether things cast shadows in it |
+| `radiation_restore_speed` | what scripts and the interface tell of its radiation. The dose of every artefact the player carries is given by the scripts of Dead Air; the engine adds none for one on the belt |
+| `use_energy` | `true`: on the belt it acts on the player only while something lies in the slot of the battery. That slot is the 16th: the battery says `slot = 15`, and `[inventory]` needs the lines `slot_persistent_16` and `slot_active_16`. The weight it lets him carry asks for no battery |
 | `can_be_controlled` | `true`: it can keep out of sight and be led along a path by scripts. With an `af_rank` it hides by itself, 5 s after a detector showed it |
 | `det_show_particles`, `particles_bone`, `det_show_snd` | what is seen and heard when such one comes out; now and then the particles alone give it away to a player further than 40 m |
 | `artefact_activation_seq` | the section with its way to an anomaly: `starting`, `flying`, `idle_before_spawning`, `spawning`, each `seconds, "sound", r, g, b, light range, "particles", motion` |
@@ -2935,6 +3001,16 @@ What follows from it:
   long frame leave each at its own moment, along the barrel's line of that moment; more than a tenth of a second is not made
   up for. The two heat numbers of a mounted gun (`overheat_time_quant`, `overheat_decr_quant`) are per frame of a game that
   runs at 60 frames a second, and come to the same at any other rate.
+- `scope_dynamic_zoom = true` lets the player turn a scope while aiming: from `scope_zoom_factor`, the greatest
+  magnification, down to three tenths of it, by steps of `(scope_zoom_factor - 1) * 0.7 / 3`. A scope with a picture magnifies
+  the view once the weapon has come up to the eye.
+- A shot throws the aim up by `cam_dispersion` and, for each one before it in the burst, by `cam_dispersion_inc`. The recoil
+  faults of a worn weapon and `set_actor_recoil_coeff` of a script act on the first of the two; the coefficient holds the
+  throw to the sides as well.
+- `snd_draw` and `snd_holster` of a bolt's section sound as it is taken to hand and put away, like those of a grenade. Without
+  them it makes no sound.
+- `actor_menu_inventory.CWeaponAmmo_GetCost()`, where a script has it, answers with the share of their price that cartridges
+  cost; the box (`box_cost`) keeps its own. It is asked once a second at most, and without it they cost what their section says.
 - `k_ap` of a cartridge against `k_shoot` (fShootFactor) of a material: a bullet gets through a face when `k_ap` is not
   below it and keeps `(k_ap - k_shoot) / k_ap` of its speed; the hit and its impulse go with the speed.
 - **A wall is a solid.** From the face a bullet enters by, the engine finds the face it leaves by: a front and a back pair up
@@ -3383,6 +3459,8 @@ own: every explosion; an anomaly of a section with `blowout_wind`, which draws t
 to others in the air when it goes round what stands between it and the place it was sent to; with 0 it is half the width
 of its model.
 
+The effects of the ambient weather start, and go on, where the player's place is open at least a little:
+`level.get_rain_volume()` is 0.05 or more, so under a canopy, by a wall and in a doorway too.
 An ambient effect with `wind_blast_strength` (`effects.ltx`) moves the air of the whole level towards
 `wind_blast_longitude` while it lasts: it rises over `wind_blast_in_time`, falls over `wind_blast_out_time`, and
 a strength of 1, the most there is, adds 6 m/s and the full gustiness. More than 1 counts as 1.
@@ -3981,8 +4059,9 @@ Everything is parameterised on one number, the rain rate `R` in mm/h, solved fro
 `rain_density` (`da_precip_rate`). Drop count, streak length, splash rate, puddle fill
 and the extinction folded into the fog all come off it, so they cannot disagree with each other.
 `rain_density` itself is untouched as the authored input, the mean of the country; what falls at the eye
-(WEATHER.md, "Where it falls") is what `level.rain_factor()` and `level.get_rain_volume()` mean to the
-dozen scripts that read them. `level.rain_at(place)` and `level.wetness_at(place)` ask for any other place.
+(WEATHER.md, "Where it falls") is what `level.rain_factor()` means to the scripts that read it.
+`level.rain_at(place)` and `level.wetness_at(place)` ask for any other place. `level.get_rain_volume()` tells nothing of the
+rain: it is how open the player's place is, from 0 to 1, in any weather (WEATHER.md, "How open a place is").
 
 `r__rain_quality` is the ladder: how many drops there are at every rung, streak lighting from 3, rain into the
 ripple field at 4.
@@ -4182,15 +4261,11 @@ and the glass lost its water everywhere, all the time, and the hand had no point
 a slow fade in the rain, standing in for the fresh drops that bury a smear.
 
 **The wetting rate is `level.get_rain_exposure()`, not `level.get_rain_volume()`.** The volume
-is a sound level with the old lighting hemi folded in, on purpose: shipped scripts turn it into
-radiation and campfire dousing and were tuned against a number that dies at night. Read as the
-rate the visor is wetted at, it dried the visor in every night storm - the drops came back for
-the length of a lightning flash, which lit the hemi, and went again, and the player watched the
-glass go dry while it poured. The exposure is the rain density times the real sky cover at the
-head and nothing else, kept every frame the rain runs rather than only while the ambient bed has
-feedback. On the rig in the same overcast rain at ten in the morning, on open marsh: volume
-0.53 against exposure 0.82 - the hemi already takes a third off in daylight, and
-by the engine's own comment on `rain_volume` it falls away in the dark.
+is how open the player's place is and is there in a dry weather too; a script that wants the
+strength of the rain from it multiplies it by `level.rain_factor()`. It goes by the light on the
+player, so a lamp in a cellar raises it as the sky does. The exposure is the rain density times
+the real sky cover at the head and nothing else, kept every frame the rain runs rather than only
+while the ambient bed has feedback: 0.82 in an overcast rain on open marsh.
 
 **The sky cover in that exposure is a question about what is overhead.** The shelter test casts
 five static rays from the eye, the axis leaned with the wind and four round it. It used to lean
@@ -4942,6 +5017,19 @@ bag_r = 2.5, 0.3, 20
 
 A bone the model has not and a value that cannot be read are told in the log and change nothing else.
 
+## What a motion of the hands does to the camera
+
+A motion of an item in the hands - the cycle its `anm_*` names, not the name of the key - takes the camera along by the files of
+`anims\camera_effects\weapon`. Each is optional, and two of different kinds work together:
+
+| File | What moves |
+|---|---|
+| `<motion>.anm` | the view, and the hands stay where they are |
+| `<motion>_hud.anm` | the view and the hands with it |
+| `<motion>_cyclic.anm`, `<motion>_hud_cyclic.anm` | the same two, over and over until the next motion |
+
+The next motion of the hands ends what the one before it did to the camera, whether it has a file of its own or not.
+
 ## A motion id belongs to a rig
 
 A player's crash report from 1.4.0 (access violation in `xrGame.dll`, `l01_escape`) ends on one
@@ -5677,7 +5765,8 @@ difference from what is worn, the rounds it fires and its magazine, what it does
 description. A part whose node a layout does not have is not shown, so a layout of Dead Air's nodes
 works as it did. The parts are `wpn_params`, `outfit_info`, `condition_params`, `af_params`,
 `booster_params`, `upgrade_info:properties` and `story`; a child of the first five is one row, named
-after the value. With `columns` in a block of scales and `flow="1"` in a block of numbers the rows flow and stretch with
+after the value. The row `filters` of `booster_params` tells how long the filters of a helmet with `use_filters = true`
+last yet, as its script set it (`set_filters_elapsed`). With `columns` in a block of scales and `flow="1"` in a block of numbers the rows flow and stretch with
 the card; without them each stands where its node puts it. The headings of a description that has lists (`SOME
 CAPITALS:` and lines after it) become signs: the strings `st_item_heads_*` say which heading has which.
 
@@ -6931,6 +7020,12 @@ nothing.
   mod's own night vision included.
 - **A mod adds devices or tunes these** with a file `configs\night_vision_<name>.ltx`: a section per effect name, only
   the keys that differ.
+- **`nightvision_sect` of an item's section names the vision it brings** (the section of its effect): of a helmet, of a
+  suit, and of a device of the class of the torch (`TORCH_S`) in the slot of night vision devices, which is asked last.
+  That slot is the 28th: the device says `slot = 27`, and `[inventory]` needs the lines `slot_persistent_<N>` and
+  `slot_active_<N>` up to it. `disabled_maps` of the device that is switched names the levels it does not work on; without
+  the line it works on all of them. A
+  helmet, a suit or a device taken off switches the vision off.
 
 | Key | Meaning |
 |---|---|

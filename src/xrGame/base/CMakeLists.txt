@@ -152,5 +152,6 @@ xray_game_module(xrGameBase
     combat/WeaponMount.h
     combat/WeaponStats.cpp
     combat/WeaponStats.h
+    combat/ZoomRange.h
     parts/object_kind.h
 )

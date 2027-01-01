@@ -57,7 +57,6 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrEngine/xr_object_list.h"
-#include "base/inventory_space.h"
 
 namespace DaAi::Tactics
 {
@@ -728,7 +727,7 @@ void flank_alternative(CAI_Stalker& npc, TacticsState& state, TacticsSquad& plan
     const u32 now = Device.dwTimeGlobal;
     const int community = community_of(npc);
     const float distance = npc.Position().distance_to(threat);
-    if (feature(Feature::grenades) && profile(npc).gren > 0.f && npc.inventory().ItemFromSlot(GRENADE_SLOT) &&
+    if (feature(Feature::grenades) && profile(npc).gren > 0.f && npc.inventory().GrenadeInSlot() &&
         distance >= c.grenade_min_m && distance <= c.grenade_max_m && dug_in(npc, state, enemy))
     {
         state.flush_order_until = now + ms(c.flush_static_s + c.flush_belief_extra_s);
@@ -1503,7 +1502,7 @@ Role role(const CAI_Stalker& npc)
     if (role_active(*state))
         return state->role;
     // A trained grenadier with a grenade on him is one without an order.
-    if (profile(npc).has_role(Role::grenadier) && npc.inventory().ItemFromSlot(GRENADE_SLOT))
+    if (profile(npc).has_role(Role::grenadier) && npc.inventory().GrenadeInSlot())
         return Role::grenadier;
     return Role::opportunist;
 }
@@ -2202,7 +2201,7 @@ bool grenade_decision(CAI_Stalker& npc, bool started, bool positioned, bool& res
     // The stock conditions: not too often, a grenade on him, a human enemy out of own sight.
     const Config& c = config();
     const u32 now = Device.dwTimeGlobal;
-    if (npc.last_throw_time() + npc.throw_time_interval() >= now || !npc.inventory().ItemFromSlot(GRENADE_SLOT))
+    if (npc.last_throw_time() + npc.throw_time_interval() >= now || !npc.inventory().GrenadeInSlot())
         return true;
     const CEntityAlive* enemy = selected_enemy(npc);
     if (!enemy || !enemy->human_being() || Know::sees_now(npc, enemy))
@@ -2244,7 +2243,7 @@ bool grenade_decision(CAI_Stalker& npc, bool started, bool positioned, bool& res
 
     npc.throw_target(position, vertex, const_cast<CEntityAlive*>(enemy));
     // A grenade already in hand cannot be put back; otherwise the trajectory must be clear.
-    result = npc.inventory().ItemFromSlot(GRENADE_SLOT) == npc.inventory().ActiveItem() || npc.throw_enabled();
+    result = npc.inventory().GrenadeInSlot() == npc.inventory().ActiveItem() || npc.throw_enabled();
     return true;
 }
 

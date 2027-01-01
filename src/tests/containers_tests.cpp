@@ -98,6 +98,13 @@ box_size = 30
 class = W_AK74
 scope_name = lens
 [lens]:item
+[glass]:item
+slot = 13
+[charge]:item
+slot = 13
+[second_charge]:charge
+[own_charge]:charge
+slot = 3
 [lead_box]:item
 visual = a_box
 inv_weight = 2
@@ -202,11 +209,25 @@ struct Thing : CInventoryItem
     bool use_parent_ai_locations() const override { return true; }
 };
 
+struct Charge final : Thing
+{
+    using Thing::Thing;
+    // Asked only whether it is one.
+    CGrenade* cast_grenade() override { return reinterpret_cast<CGrenade*>(size_t(64)); }
+};
+
 struct Pockets final : IInventoryHolder
 {
     // Nobody of these tests asks who it is.
     CGameObject& holder_object() override { return *reinterpret_cast<CGameObject*>(size_t(64)); }
     float MaxCarryWeight() const override { return 50.f; }
+};
+
+// Slots that take what the test puts in them.
+struct Slots final : CInventory
+{
+    explicit Slots(IInventoryHolder& holder) : CInventory(holder) { m_slots.resize(SLOTS_COUNT); }
+    void put(const u16 slot, CInventoryItem* const item) { m_slots[slot].m_pIItem = item; }
 };
 
 struct Carried
@@ -465,4 +486,27 @@ TEST(containers, what_lies_inside_counts)
     const_cast<ItemContents*>(box.Contents())->forget(medusa);
     CHECK(!box.Belt() && !item_container::container_of(medusa) && !carried.find("medusa"));
     CHECK_NEAR(box.Weight(), 2.f, 1e-6f);
+}
+
+TEST(containers, the_grenade_at_hand)
+{
+    start();
+    Thing glass("glass");
+    Charge first("charge"), second("second_charge"), own("own_charge");
+    Pockets pockets;
+    Slots carried(pockets);
+    CHECK(!carried.GrenadeInSlot() && !carried.GrenadeInRuck(BINOCULAR_SLOT));
+
+    for (CInventoryItem* const item : std::initializer_list<CInventoryItem*>{&glass, &first, &second, &own})
+        carried.m_ruck.push_back(item);
+    CHECK(carried.GrenadeInRuck(BINOCULAR_SLOT) == &first, "binoculars are no grenade");
+    CHECK(carried.GrenadeInRuck(BINOCULAR_SLOT, &first) == &second, "the next one may be of another kind");
+    CHECK(carried.GrenadeInRuck(GRENADE_SLOT) == &own && !carried.GrenadeInRuck(GRENADE_SLOT, &own));
+
+    carried.put(BINOCULAR_SLOT, &glass);
+    CHECK(!carried.GrenadeInSlot());
+    carried.put(BINOCULAR_SLOT, &first);
+    CHECK(carried.GrenadeInSlot() == &first);
+    carried.put(GRENADE_SLOT, &own);
+    CHECK(carried.GrenadeInSlot() == &own, "a slot of their own comes first");
 }

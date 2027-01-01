@@ -11,6 +11,9 @@
 #include "base/section_defs.h"
 #include "base/inventory_space.h"
 #include "alife/xrServer_Object_Base.h"
+#include "xrScriptEngine/script_function.hpp"
+
+#include <optional>
 
 void CCartridge::Load(const shared_str& section, u8 LocalAmmoType)
 {
@@ -112,13 +115,28 @@ float CWeaponAmmo::OwnWeight() const
     return m_boxSize ? inherited::OwnWeight() * static_cast<float>(m_boxCurr) / m_boxSize : 0.f;
 }
 
+// The share of the price of rounds that a script asks for. Windows look at prices in every frame: an answer serves a second.
+static float rounds_price_share()
+{
+    constexpr u32 serves = 1000;
+    static CScriptFunction<float> ask("actor_menu_inventory.CWeaponAmmo_GetCost");
+    static float share = 1.f;
+    static std::optional<u32> asked;
+    if (asked && Device.dwTimeContinual - *asked < serves)
+        return share;
+
+    asked = Device.dwTimeContinual;
+    share = ask.find() ? ask() : 1.f;
+    if (!std::isfinite(share) || share < 0.f)
+    {
+        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
+            "actor_menu_inventory.CWeaponAmmo_GetCost is no share of a price: %f", share);
+        share = 1.f;
+    }
+    return share;
+}
+
 u32 CWeaponAmmo::OwnCost() const
 {
-    if (m_ammo_def->costs_by_round)
-    {
-        const u64 total = static_cast<u64>(m_ammo_def->empty_cost) + static_cast<u64>(inherited::OwnCost()) * m_boxCurr;
-        return static_cast<u32>(std::min<u64>(total, std::numeric_limits<u32>::max()));
-    }
-
-    return m_boxSize ? iFloor(inherited::OwnCost() * static_cast<float>(m_boxCurr) / m_boxSize + 0.5f) : 0;
+    return m_ammo_def->price_of(inherited::OwnCost(), m_boxCurr, rounds_price_share());
 }

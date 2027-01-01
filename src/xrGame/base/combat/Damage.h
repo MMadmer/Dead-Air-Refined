@@ -75,7 +75,7 @@ struct Load
     float piercing{};
     ALife::EHitType type{ALife::eHitTypeMax};
     u16 bone{BI_NONE};
-    bool wounds{true};
+    bool wounds{true}; // what is worn alone keeps a wound away, a vest and a hide do not
     float worn_share{1.f}; // of the protection of what is worn, for hits other than a bullet
 };
 

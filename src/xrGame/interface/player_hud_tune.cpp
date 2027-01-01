@@ -29,20 +29,7 @@ void CHudTuner::ResetToDefaultValues()
     }
     else
     {
-        Fvector zero = { 0, 0, 0 };
-        curr_measures.m_hands_attach[0] = zero;
-        curr_measures.m_hands_attach[1] = zero;
-        curr_measures.m_hands_offset[0][0] = zero;
-        curr_measures.m_hands_offset[1][0] = zero;
-        curr_measures.m_hands_offset[0][1] = zero;
-        curr_measures.m_hands_offset[1][1] = zero;
-        curr_measures.m_hands_offset[0][2] = zero;
-        curr_measures.m_hands_offset[1][2] = zero;
-        curr_measures.m_item_attach[0] = zero;
-        curr_measures.m_item_attach[1] = zero;
-        curr_measures.m_fire_point_offset = zero;
-        curr_measures.m_fire_point2_offset = zero;
-        curr_measures.m_shell_point_offset = zero;
+        curr_measures = {};
     }
 
     new_measures = curr_measures;
@@ -125,6 +112,20 @@ void CHudTuner::on_tool_frame()
             ImGui::DragFloat3(hud_adj_modes[HUD_ROT_AIM], (float*)&new_measures.m_hands_offset[1][1], _delta_rot, 0.f, 0.f, "%.7f");
             ImGui::DragFloat3(hud_adj_modes[HUD_POS_GL], (float*)&new_measures.m_hands_offset[0][2], _delta_pos, 0.f, 0.f, "%.7f");
             ImGui::DragFloat3(hud_adj_modes[HUD_ROT_GL], (float*)&new_measures.m_hands_offset[1][2], _delta_rot, 0.f, 0.f, "%.7f");
+            for (size_t place = 0; place < hands_offset::scopes; ++place)
+            {
+                const auto drag = [&](size_t part, pcstr what, float step)
+                {
+                    std::optional<Fvector>& own = new_measures.m_scope_offset[part][place];
+                    if (!own)
+                        return;
+                    string64 label;
+                    xr_sprintf(label, "Hud %s (Scope %zu)", what, place + 1);
+                    ImGui::DragFloat3(label, &own->x, step, 0.f, 0.f, "%.7f");
+                };
+                drag(0, "Position", _delta_pos);
+                drag(1, "Rotation", _delta_rot);
+            }
             ImGui::DragFloat3(hud_adj_modes[ITEM_POS], (float*)&new_measures.m_item_attach[0], _delta_pos, 0.f, 0.f, "%.7f");
             ImGui::DragFloat3(hud_adj_modes[ITEM_ROT], (float*)&new_measures.m_item_attach[1], _delta_rot, 0.f, 0.f, "%.7f");
             ImGui::DragFloat3(hud_adj_modes[FIRE_POINT], (float*)&new_measures.m_fire_point_offset, _delta_pos, 0.f, 0.f, "%.7f");
@@ -160,6 +161,18 @@ void CHudTuner::on_tool_frame()
                     ImGui::LogText("%s", selectable);
                     xr_sprintf(selectable, "gl_hud_offset_rot%s = %f,%f,%f\n", (is_16x9) ? "_16x9" : "", new_measures.m_hands_offset[1][2].x, new_measures.m_hands_offset[1][2].y, new_measures.m_hands_offset[1][2].z);
                     ImGui::LogText("%s", selectable);
+                    for (size_t place = 0; place < hands_offset::scopes; ++place)
+                    {
+                        for (size_t part = 0; part < 2; ++part)
+                        {
+                            const std::optional<Fvector>& own = new_measures.m_scope_offset[part][place];
+                            if (!own)
+                                continue;
+                            xr_sprintf(selectable, "scope%zu_hud_offset_%s%s = %f,%f,%f\n", place + 1, part ? "rot" : "pos",
+                                (is_16x9) ? "_16x9" : "", own->x, own->y, own->z);
+                            ImGui::LogText("%s", selectable);
+                        }
+                    }
                     xr_sprintf(selectable, "item_position = %f,%f,%f\n", new_measures.m_item_attach[0].x, new_measures.m_item_attach[0].y, new_measures.m_item_attach[0].z);
                     ImGui::LogText("%s", selectable);
                     xr_sprintf(selectable, "item_orientation = %f,%f,%f\n", new_measures.m_item_attach[1].x, new_measures.m_item_attach[1].y, new_measures.m_item_attach[1].z);

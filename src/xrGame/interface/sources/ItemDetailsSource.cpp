@@ -224,6 +224,15 @@ xr_vector<ui::ItemFact> worth_of(CInventoryItem& item)
     return made;
 }
 
+// How long the filters of a mask last yet.
+xr_vector<ui::ItemFact> filters_of(CInventoryItem& item)
+{
+    xr_vector<ui::ItemFact> made;
+    if (const CHelmet* const helmet = smart_cast<CHelmet*>(&item); helmet && helmet->UseFilters())
+        made.push_back({.row = "filters", .name = told_as("st_item_filters"), .left = helmet->GetFiltersElapsed()});
+    return made;
+}
+
 // What it does to who eats, drinks or injects it: the lines of its section.
 xr_vector<ui::ItemFact> effect_of(const shared_str& section)
 {
@@ -493,7 +502,7 @@ ui::ItemCard card_now(CInventoryItem& item)
     card.scales = scales_of(told, card.kind);
     card.facts = card.kind == ui::ItemCard::Kind::Worth ? worth_of(told) :
         told.cast_eatable_item()                        ? effect_of(told.object().cNameSect()) :
-                                                          xr_vector<ui::ItemFact>{};
+                                                          filters_of(told);
     CWeapon* const weapon = card.kind == ui::ItemCard::Kind::Weapon ? told.cast_weapon() : nullptr;
     if (weapon)
         card.rounds = rounds_of(*weapon);
@@ -565,6 +574,12 @@ u32 state_of(const u16 id)
         add(inside->object_id());
     if (const CEatableItem* const eaten = item->cast_eatable_item())
         add(eaten->GetRemainingUses());
+    if (const CHelmet* const helmet = smart_cast<CHelmet*>(item); helmet && helmet->UseFilters())
+    {
+        // No oftener than the words of the card change.
+        const int left = helmet->GetFiltersElapsed();
+        add(left < 60 ? left : left / 60 * 60);
+    }
     if (CWeapon* const weapon = item->cast_weapon())
     {
         add(weapon->GetAmmoElapsed());

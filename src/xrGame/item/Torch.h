@@ -133,9 +133,12 @@ public:
     void SwitchNightVision(bool light_on, bool use_sounds = true);
 
     bool NightVisionEnabled() const { return m_bNightVisionEnabled; }
+    // The effect of a device that brings a vision of its own; it does so from the slot of night vision devices.
+    const shared_str& NightVisionSection() const { return m_NightVisionSect; }
     bool GetNightVisionStatus() const { return m_bNightVisionOn; }
     CNightVisionEffector* GetNightVision() { return m_night_vision; }
 protected:
+    shared_str m_NightVisionSect;
     bool m_bNightVisionEnabled;
     bool m_bNightVisionOn;
 

@@ -64,3 +64,12 @@ AmmoDef::AmmoDef(const CInifile& ini, const shared_str& section)
     else if (box_size)
         round_weight = weight / box_size;
 }
+
+u32 AmmoDef::price_of(const u32 price, const u32 rounds, const float share) const
+{
+    if (!costs_by_round)
+        return box_size ? u32(iFloor(float(price) * float(rounds) / box_size * share + 0.5f)) : 0;
+
+    const double total = empty_cost + double(price) * rounds * share + 0.5;
+    return static_cast<u32>(std::min<double>(total, std::numeric_limits<u32>::max()));
+}

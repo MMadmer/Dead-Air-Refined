@@ -18,4 +18,11 @@ struct CameraRecoil
     float StepAngleHorz{};
     bool ReturnMode{};
     bool StopReturn{};
+
+    // How far up a shot throws the aim after `shots` others of its burst: the throw itself by one share, what each of
+    // those before it adds by another.
+    [[nodiscard]] float climb(int shots, float share, float growth_share) const
+    {
+        return Dispersion * share + DispersionInc * growth_share * float(shots);
+    }
 };

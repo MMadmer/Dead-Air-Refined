@@ -174,6 +174,7 @@ meanwhile a save asks the state itself, afterwards the record waits for the obje
 | 3 | Seats | 1 | `u16` count, then as many pairs of `u16` seat and `u16` id of who sits in it, or sat in it as he left the level and has not been back since. Every object with seats has one; nobody sits: a count of 0. The base game's record of the player names the car he is in; which seat of it is his, this record says, and without it he is in the first one, the driver's before the others. |
 | 4 | Torn | 1 | `f32` how strong the creature is that it was (`gore_strength` of its section), read for a piece alone, then `u16` count and as many `u16`: the first bones of what has come off, in the high byte the number of the finger from 1 when several are on that bone and one has gone; a piece names its own first bone before them, for the body it came off is gone from it. Only a body that has lost something has one. Without it the body falls apart as the base game's record of its bones says, uncut. |
 | 5 | Lessons | 1 | `u16` count, then as many lessons (`ui_lessons.xml`) this playthrough has shown: `s16` how often, -1 when it is over for good, `u16` length and the letters of its id. Only the player has one, and only after the first of them. Without it every lesson is new. |
+| 8 | Scope | 1 | `u8`: which scope of `scopes_sect` is on the weapon, counted from 0; the base game's record says only that one is. Only a weapon with another than the first has one. Without it, and where the list has become shorter than that, it is the first. |
 
 ## What a module brings
 

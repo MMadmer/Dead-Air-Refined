@@ -36,3 +36,4 @@
 #define eCEDOF ((ECamEffectorType)(cefNext + 16))
 #define eCEWeaponAction ((ECamEffectorType)(cefNext + 17))
 #define eCEActorMoving ((ECamEffectorType)(cefNext + 18))
+#define eCEWeaponActionHud ((ECamEffectorType)(cefNext + 19))

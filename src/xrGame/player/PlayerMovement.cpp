@@ -61,9 +61,9 @@ bool isActorAccelerated(u32 state, bool aims)
 {
     if (state & mcAccel)
         return false;
-    if (state & (mcCrouch | mcClimb | mcJump | mcLanding | mcLanding2))
+    if (state & (mcClimb | mcJump | mcLanding | mcLanding2))
         return true;
-    return !(state & mcLookout) && !aims;
+    return !aims && ((state & mcCrouch) || !(state & mcLookout));
 }
 
 std::span<const MoveTransition> PlayerMovement::Transitions() { return move_transitions; }

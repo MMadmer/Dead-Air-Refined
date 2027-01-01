@@ -377,6 +377,27 @@ TEST(entities, packets)
     tests::golden_list("entities/packets.txt", out);
 }
 
+TEST(entities, a_torch_and_a_detector_keep_what_they_have_left)
+{
+    start();
+    int spending = 0;
+    for (const CObjectItemAbstract* item : Factory::items())
+    {
+        const std::string name = class_name(*item);
+        const Entity e(*item, "qa_" + name);
+        const auto* const thing = e.entity ? smart_cast<CSE_ALifeInventoryItem*>(e.entity) : nullptr;
+        if (!thing)
+            continue;
+        const bool spends = name == "D_TORCH" || name == "D_SIMDET" || name == "D_ADVANC" || name == "D_ELITE" ||
+            name == "D_SCIENT";
+        const float was = thing->m_fCondition;
+        keep_condition(*e.entity, 0.25f);
+        CHECK(thing->m_fCondition == (spends ? 0.25f : was), "%s: %g", name.c_str(), thing->m_fCondition);
+        spending += spends;
+    }
+    CHECK(spending == 5, "%d", spending);
+}
+
 TEST(entities, a_text_nobody_gave_is_empty)
 {
     start();

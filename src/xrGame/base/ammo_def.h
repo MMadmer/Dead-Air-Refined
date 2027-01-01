@@ -31,4 +31,8 @@ public:
     u32 empty_cost{};
     // An empty box is worth keeping.
     bool keep_empty{};
+
+    // The price of a box with that many rounds in it: `price` is what the item says, `share` is the part of it that is asked
+    // for the rounds; the box itself is at its full price.
+    [[nodiscard]] u32 price_of(u32 price, u32 rounds, float share) const;
 };

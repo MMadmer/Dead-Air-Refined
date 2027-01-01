@@ -32,7 +32,7 @@ public:
     virtual void RestHands(bool cut_clip) = 0;
     virtual void OnMovementChanged(ACTOR_DEFS::EMoveCommand cmd) = 0;
 
-    // Which of the offsets of its section moves the hands: 0 - none, 1 - the aim's, 2 - the grenade launcher's.
+    // Which of the offsets of its section moves the hands (hands_offset.h).
     virtual u8 GetCurrentHudOffsetIdx() { return 0; }
     virtual void UpdateHudAdditonal(Fmatrix& /*hands*/) {}
     // 0 at the hip, 1 raised to aim (a weapon's zoom rotation); what fades the lean offset out.

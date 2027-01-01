@@ -492,4 +492,8 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_ALifeItem);
 };
 
+// What a torch or a detector has left of its condition: both spend it as they work, and their updates do not carry it. An
+// entity of any other class stays as it is.
+void keep_condition(CSE_Abstract& entity, float condition);
+
 #endif

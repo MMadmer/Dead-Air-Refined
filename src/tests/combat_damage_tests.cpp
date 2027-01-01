@@ -2,7 +2,8 @@
 // Released under the MIT licence, see License.txt
 //
 // The damage of release 1.6.8, branch by branch as its Hit functions had it, against combat::through_* and combat::harm. A
-// number that content or a script reads may not change in its last bit.
+// number that content or a script reads may not change in its last bit. Whether a hit wounds is apart: a vest and a hide
+// stop a bullet, but not the wound.
 #include "xrCore/xrCore.h"
 
 #include "xrGame/base/alife_space.h"
@@ -27,7 +28,6 @@ struct Outcome
 // CAI_Stalker::Hit
 Outcome released_vest(Load hit, float rank, bool dressed, float armour, float share, bool npc, bool newer, bool wounded)
 {
-    bool add_wound = true;
     float hit_power = hit.power * rank;
     if (dressed && hit.type == eHitTypeFireWound)
     {
@@ -50,7 +50,6 @@ Outcome released_vest(Load hit, float rank, bool dressed, float armour, float sh
                 else
                 {
                     hit_power *= share;
-                    add_wound = false;
                 }
             }
         }
@@ -68,7 +67,6 @@ Outcome released_vest(Load hit, float rank, bool dressed, float armour, float sh
             else
             {
                 hit_power *= share;
-                add_wound = false;
             }
         }
         else
@@ -77,13 +75,12 @@ Outcome released_vest(Load hit, float rank, bool dressed, float armour, float sh
             hit_power = reduced < hit.power * share ? hit.power * share : reduced;
         }
     }
-    return {hit_power, add_wound, false};
+    return {hit_power, true, false};
 }
 
 // CBaseMonster::Hit
 Outcome released_hide(Load hit, float armour, float share)
 {
-    bool add_wound = true;
     float hit_power = hit.power;
     if (hit.type == eHitTypeFireWound)
     {
@@ -98,10 +95,9 @@ Outcome released_hide(Load hit, float armour, float share)
         else
         {
             hit_power *= share;
-            add_wound = false;
         }
     }
-    return {hit_power, add_wound, false};
+    return {hit_power, true, false};
 }
 
 // CCustomOutfit::HitThroughArmor and CHelmet::HitThroughArmor
@@ -287,6 +283,30 @@ TEST(combat_damage, a_suit_and_a_helmet_take_what_they_took)
                     hit.power, hit.piercing, worn.armour);
             }
     });
+}
+
+TEST(combat_damage, only_what_is_worn_keeps_a_wound_away)
+{
+    const Load shot{.power = 1.f, .piercing = 0.1f, .type = eHitTypeFireWound, .bone = 3};
+    const combat::Flesh flesh;
+
+    Load load = shot;
+    combat::through_hide(load, 0.5f, 0.2f);
+    CHECK_NEAR(load.power, 0.2f, 1e-6f);
+    CHECK(combat::harm(load, flesh).wounds);
+
+    const combat::Vest vest{.armour = 0.5f, .least_share = 0.2f};
+    load = shot;
+    combat::through_vest(load, 1.f, &vest);
+    CHECK_NEAR(load.power, 0.2f, 1e-6f);
+    CHECK(combat::harm(load, flesh).wounds);
+
+    combat::through_worn(load, {.least_share = 0.2f, .armour = 0.5f});
+    CHECK(!combat::harm(load, flesh).wounds);
+
+    load = shot;
+    load.type = eHitTypeBurn;
+    CHECK(!combat::harm(load, flesh).wounds);
 }
 
 TEST(combat_damage, a_suit_softens_a_fall_by_a_share_of_what_it_takes_from_a_strike)

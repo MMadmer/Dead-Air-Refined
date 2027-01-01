@@ -33,6 +33,7 @@ enum EHandDependence : u8
 class CSE_Abstract;
 class CGameObject;
 class CMissile;
+class CGrenade;
 class CHudItem;
 class CWeaponAmmo;
 class CWeapon;
@@ -263,6 +264,7 @@ public:
     virtual CEatableItem* cast_eatable_item() { return 0; }
     virtual CWeapon* cast_weapon() { return 0; }
     virtual CMissile* cast_missile() { return 0; }
+    virtual CGrenade* cast_grenade() { return nullptr; }
     virtual CHudItem* cast_hud_item() { return 0; }
     virtual CWeaponAmmo* cast_weapon_ammo() { return 0; }
     virtual CGameObject* cast_game_object() { return 0; }

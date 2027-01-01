@@ -252,7 +252,10 @@ void CGrenade::PutNextToSlot()
     {
         CGrenade* pNext = smart_cast<CGrenade*>(m_pInventory->Same(this, true));
         if (!pNext)
-            pNext = smart_cast<CGrenade*>(m_pInventory->SameSlot(GRENADE_SLOT, this, true));
+        {
+            if (const PIItem other = m_pInventory->GrenadeInRuck(BaseSlot(), this))
+                pNext = other->cast_grenade();
+        }
 
         VERIFY(pNext != this);
 

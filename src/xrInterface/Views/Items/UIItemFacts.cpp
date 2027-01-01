@@ -112,6 +112,8 @@ void CUIItemFacts::Place(const SRow& row, const bool number)
             row.value->AdjustWidthToText();
             length = row.value->GetWndPos().x + row.value->GetWidth();
         }
+        if (row.time)
+            length = std::max(length, row.time->GetWndPos().x + row.time->GetWidth());
     }
     m_shown.push_back({row.cell, length});
 }

@@ -76,8 +76,8 @@ public:
     void RenderFlares();
     void RenderLast();
 
-    float GetRainVolume();
-    // The rain arriving at the head: density x sky cover, no daylight term. See Rain.h.
+    float GetRainVolume() const; // how open the place of the view entity is, whatever falls. See Rain.h.
+    // The rain arriving at the head: density x sky cover.
     float GetRainExposure() const;
     float GetRainCover() const; // the sky cover at the eye the exposure carries, 1 in the open
     void QaRainReport() const;

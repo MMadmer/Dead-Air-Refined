@@ -73,6 +73,7 @@ public:
     static void ForgetOverrideSaveState(const CSE_Abstract& serverObject);
 
     u8 GetAfRank() const { return m_artefact_def->rank; }
+    bool Works(bool has_battery) const { return m_artefact_def->works(has_battery); }
 
     // Off its owner and, stage by stage, into the anomaly its section names.
     void ActivateArtefact();

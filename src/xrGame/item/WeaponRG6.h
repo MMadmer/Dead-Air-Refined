@@ -16,6 +16,8 @@ public:
     bool net_Spawn(CSE_Abstract* DC) override;
     void Load(LPCSTR section) override;
     pcstr shot_rule() const override { return "launch"; }
+    // A press of the trigger launches one round.
+    int GetCurrentFireMode() override { return 1; }
     void OnEvent(const GameEvent& event) override;
 
 protected:

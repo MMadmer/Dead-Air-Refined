@@ -288,7 +288,6 @@ void CAI_Stalker::Hit(SHit* pHDS)
     //хит может меняться в зависимости от ранга (новички получают больше хита, чем ветераны)
     combat::through_vest(load, m_fRankImmunity, meets_vest ? &vest : nullptr);
     HDS.power = load.power;
-    HDS.add_wound = load.wounds;
 
     if (g_Alive())
     {

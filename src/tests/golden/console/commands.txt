@@ -123,7 +123,7 @@ effects_reread		(no arguments)
 env_time_pin		env_time_pin [h:m[:s]|-1] - hold or release the weather clock
 fall_roll_test		(no arguments)
 flush		(no arguments)
-fov	67.5	float value in range [5.000,180.000]
+fov	75.	float value in range [5.000,180.000]
 g_autopickup	on	'on/off' or '1/0'
 g_backrun	on	'on/off' or '1/0'
 g_crouch_toggle	off	'on/off' or '1/0'
@@ -150,7 +150,7 @@ g_spawn		valid name of an entity or item that can be spawned
 g_spawn_to_inventory		valid name of an item that can be spawned
 g_unlimitedammo	off	'on/off' or '1/0'
 g_unload_ammo_after_pick_up	0	integer value in range [0,1]
-g_use_tracers	on	'on/off' or '1/0'
+g_use_tracers	off	'on/off' or '1/0'
 gamepad_aim_assist	assist_full	assist_off/assist_light/assist_full
 gamepad_aim_look	0.6	float value in range [0.200,1.500]
 gamepad_cursor_autohide_time	1.5	float value in range [0.500,3.000]
@@ -179,7 +179,7 @@ hud_crosshair_weapon		has no effect
 hud_cycle_match		has no effect
 hud_draw	on	'on/off' or '1/0'
 hud_draw_info	on	'on/off' or '1/0'
-hud_draw_map	on	'on/off' or '1/0'
+hud_draw_map	off	'on/off' or '1/0'
 hud_fov	0.375	float value in range [0.100,1.000]
 hud_info	on	'on/off' or '1/0'
 hud_left_handed	off	'on/off' or '1/0'

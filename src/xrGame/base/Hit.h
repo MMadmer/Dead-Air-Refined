@@ -59,7 +59,6 @@ struct SHit
 
     ALife::EHitType hit_type;
     float armor_piercing;
-    bool add_wound;
     bool aim_bullet;
     float worn_share{1.f}; // of the protection of what is worn, that counts against it
 };

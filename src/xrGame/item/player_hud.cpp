@@ -112,22 +112,10 @@ void player_hud_motion_container::load(IKinematicsAnimated* model, const shared_
 Fvector& attachable_hud_item::hands_attach_pos() { return m_measures.m_hands_attach[0]; }
 Fvector& attachable_hud_item::hands_attach_rot() { return m_measures.m_hands_attach[1]; }
 
-Fvector& attachable_hud_item::hands_offset_pos()
-{
-    const u8 idx = m_parent_hud_item->GetCurrentHudOffsetIdx();
-    return m_measures.m_hands_offset[0][idx];
-}
-
-Fvector& attachable_hud_item::hands_offset_rot()
-{
-    u8 idx = m_parent_hud_item->GetCurrentHudOffsetIdx();
-    return m_measures.m_hands_offset[1][idx];
-}
-
 void attachable_hud_item::offset_hands(u8 idx, float share, Fmatrix& hands) const
 {
-    Fvector place = m_measures.m_hands_offset[0][idx];
-    Fvector turn = m_measures.m_hands_offset[1][idx];
+    Fvector place = m_measures.offset(0, idx);
+    Fvector turn = m_measures.offset(1, idx);
     place.mul(share);
     turn.mul(share);
     hud_move(hands, {place, turn});
@@ -255,7 +243,7 @@ static Fvector read_by_shape(const shared_str& sect_name, pcstr key, bool is_16x
 }
 
 // The same for a placement a section may leave out altogether.
-static Fvector read_by_shape_or_zero(const shared_str& sect_name, pcstr key, bool is_16x9)
+static std::optional<Fvector> read_by_shape_if_there(const shared_str& sect_name, pcstr key, bool is_16x9)
 {
     string128 asked, other;
     strconcat(asked, key, is_16x9 ? "_16x9" : "");
@@ -264,7 +252,15 @@ static Fvector read_by_shape_or_zero(const shared_str& sect_name, pcstr key, boo
         return pSettings->r_fvector3(sect_name, asked);
     if (pSettings->line_exist(sect_name, other))
         return pSettings->r_fvector3(sect_name, other);
-    return Fvector{0.f, 0.f, 0.f};
+    return std::nullopt;
+}
+
+const Fvector& hud_item_measures::offset(size_t part, u8 idx) const
+{
+    if (idx < hands_offset::scope)
+        return m_hands_offset[part][idx];
+    const std::optional<Fvector>& own = m_scope_offset[part][idx - hands_offset::scope];
+    return own ? *own : m_hands_offset[part][hands_offset::aim];
 }
 
 Fmatrix hud_item_measures::load(const shared_str& sect_name, IKinematics* K)
@@ -317,11 +313,20 @@ Fmatrix hud_item_measures::load(const shared_str& sect_name, IKinematics* K)
     m_hands_offset[0][1] = read_by_shape(sect_name, "aim_hud_offset_pos", is_16x9);
     m_hands_offset[1][1] = read_by_shape(sect_name, "aim_hud_offset_rot", is_16x9);
 
-    m_hands_offset[0][2] = read_by_shape(sect_name, "gl_hud_offset_pos", is_16x9);
-    m_hands_offset[1][2] = read_by_shape(sect_name, "gl_hud_offset_rot", is_16x9);
+    m_hands_offset[0][2] = read_by_shape_if_there(sect_name, "gl_hud_offset_pos", is_16x9).value_or(m_hands_offset[0][1]);
+    m_hands_offset[1][2] = read_by_shape_if_there(sect_name, "gl_hud_offset_rot", is_16x9).value_or(m_hands_offset[1][1]);
 
-    m_lean_offset[0] = read_by_shape_or_zero(sect_name, "lean_hud_offset_pos", is_16x9);
-    m_lean_offset[1] = read_by_shape_or_zero(sect_name, "lean_hud_offset_rot", is_16x9);
+    for (size_t place = 0; place < hands_offset::scopes; ++place)
+    {
+        string64 key;
+        xr_sprintf(key, "scope%zu_hud_offset_pos", place + 1);
+        m_scope_offset[0][place] = read_by_shape_if_there(sect_name, key, is_16x9);
+        xr_sprintf(key, "scope%zu_hud_offset_rot", place + 1);
+        m_scope_offset[1][place] = read_by_shape_if_there(sect_name, key, is_16x9);
+    }
+
+    m_lean_offset[0] = read_by_shape_if_there(sect_name, "lean_hud_offset_pos", is_16x9).value_or(Fvector{});
+    m_lean_offset[1] = read_by_shape_if_there(sect_name, "lean_hud_offset_rot", is_16x9).value_or(Fvector{});
 
     R_ASSERT2(pSettings->line_exist(sect_name, "fire_point") == pSettings->line_exist(sect_name, "fire_bone"),
         sect_name.c_str());
@@ -394,8 +399,9 @@ Fmatrix hud_item_measures::load_monolithic(const shared_str& sect_name, IKinemat
         m_shell_point_offset = {};
     }
 
-    m_lean_offset[0] = read_by_shape_or_zero(sect_name, "lean_hud_offset_pos", UICore::is_widescreen());
-    m_lean_offset[1] = read_by_shape_or_zero(sect_name, "lean_hud_offset_rot", UICore::is_widescreen());
+    const bool is_16x9 = UICore::is_widescreen();
+    m_lean_offset[0] = read_by_shape_if_there(sect_name, "lean_hud_offset_pos", is_16x9).value_or(Fvector{});
+    m_lean_offset[1] = read_by_shape_if_there(sect_name, "lean_hud_offset_rot", is_16x9).value_or(Fvector{});
 
     load_inertion_params(sect_name);
 
@@ -602,22 +608,26 @@ u32 attachable_hud_item::anim_play(
     IPlayer* const current_actor = m_parent_hud_item->HoldingActor();
     if (current_actor && &current_actor->body() == Level().CurrentEntity())
     {
-        string_path ce_path;
-        string_path anm_name;
-        strconcat(anm_name, "camera_effects" DELIMITER "weapon" DELIMITER, M.name.c_str(), ".anm");
-        if (FS.exist(ce_path, "$game_anims$", anm_name))
+        CameraRig& cameras = current_actor->Cameras();
+        cameras.RemoveCamEffector(eCEWeaponAction);
+        cameras.RemoveCamEffector(eCEWeaponActionHud);
+        const auto start = [&](pcstr suffix, ECamEffectorType type, bool with_hands, bool looped)
         {
-            CEffectorCam* ec = current_actor->Cameras().GetCamEffector(eCEWeaponAction);
-            if (ec)
-                current_actor->Cameras().RemoveCamEffector(eCEWeaponAction);
-
-            CAnimatorCamEffector* e = xr_new<CAnimatorCamEffector>();
-            e->SetType(eCEWeaponAction);
-            e->SetHudAffect(false);
-            e->SetCyclic(false);
-            e->Start(anm_name);
-            current_actor->Cameras().AddCamEffector(e);
-        }
+            string_path file, name;
+            strconcat(name, "camera_effects" DELIMITER "weapon" DELIMITER, M.name.c_str(), suffix);
+            if (!FS.exist(file, "$game_anims$", name))
+                return;
+            auto* const motion = xr_new<CAnimatorCamEffector>();
+            motion->SetType(type);
+            motion->SetHudAffect(with_hands);
+            motion->SetCyclic(looped);
+            motion->Start(name);
+            cameras.AddCamEffector(motion);
+        };
+        start(".anm", eCEWeaponAction, false, false);
+        start("_hud.anm", eCEWeaponActionHud, true, false);
+        start("_cyclic.anm", eCEWeaponAction, false, true);
+        start("_hud_cyclic.anm", eCEWeaponActionHud, true, true);
     }
     return ret;
 }
@@ -1597,12 +1607,27 @@ void player_hud::attach_item(InHands* item)
     pi->m_parent_hud_item = item;
 }
 
+// A looping motion of the camera ends with the next motion of the hands, and empty hands have none.
+static void stop_looping_camera()
+{
+    IPlayer* const player = g_pGameLevel ? player_of(Level().CurrentEntity()) : nullptr;
+    if (!player)
+        return;
+    for (const ECamEffectorType type : {eCEWeaponAction, eCEWeaponActionHud})
+    {
+        const auto* const motion = smart_cast<CAnimatorCamEffector*>(player->Cameras().GetCamEffector(type));
+        if (motion && motion->Cyclic())
+            player->Cameras().RemoveCamEffector(type);
+    }
+}
+
 void player_hud::detach_item_idx(u16 idx)
 {
     if (nullptr == attached_item(idx))
         return;
 
     m_attached_items[idx]->m_parent_hud_item->on_b_hud_detach();
+    stop_looping_camera();
 
     m_attached_items[idx]->m_parent_hud_item = nullptr;
     m_attached_items[idx] = nullptr;

@@ -847,6 +847,25 @@ TEST(player, a_gait_is_a_share_of_the_walk)
     CHECK_NEAR(gait.Share(mcFwd, true, wet), 2.f * 0.7f * 0.5f, 1e-5f);
 }
 
+TEST(player, nobody_runs_with_the_sights_up_while_he_has_ground_under_him)
+{
+    for (const u32 low : {0u, u32(mcCrouch)})
+    {
+        CHECK(isActorAccelerated(mcFwd | low, false));
+        CHECK(!isActorAccelerated(mcFwd | low, true));
+        CHECK(!isActorAccelerated(mcFwd | low | mcAccel, false));
+    }
+    // Leaning out slows a crouched one no more than he is.
+    CHECK(!isActorAccelerated(mcFwd | mcRLookout, false));
+    CHECK(isActorAccelerated(mcFwd | mcCrouch | mcRLookout, false));
+    CHECK(!isActorAccelerated(mcFwd | mcCrouch | mcRLookout, true));
+    for (const u32 off_the_ground : {mcClimb, mcJump, mcLanding, mcLanding2})
+    {
+        CHECK(isActorAccelerated(mcFwd | off_the_ground, true));
+        CHECK(!isActorAccelerated(mcFwd | off_the_ground | mcAccel, false));
+    }
+}
+
 // Of the run, less what is in the hands, or by the gear's own factors of the walk.
 TEST(player, a_sprint_goes_by_the_section_of_the_actor)
 {

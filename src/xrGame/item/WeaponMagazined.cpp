@@ -43,7 +43,7 @@ CWeaponMagazined::CWeaponMagazined(ESoundTypes eSoundType)
 
     m_bFireSingleShot = false;
     m_iShotNum = 0;
-    m_iQueueSize = WEAPON_ININITE_QUEUE;
+    m_iQueueSize = 1;
 }
 
 CWeaponMagazined::~CWeaponMagazined()
@@ -96,6 +96,12 @@ bool CWeaponMagazined::TakeSounds(const shared_str& section, const bool test)
             .optional = true},
         {.key = "snd_reload_misfire", .alias = "sndReloadMisfire", .noise = SOUND_TYPE_WEAPON_RECHARGING,
             .rule = "reload", .optional = true},
+        {.key = "snd_unload", .alias = "sndUnload", .noise = SOUND_TYPE_WEAPON_RECHARGING, .rule = "reload",
+            .optional = true},
+        {.key = "snd_aim_in", .alias = "sndAimIn", .noise = SOUND_TYPE_ITEM_TAKING, .rule = "handling",
+            .optional = true},
+        {.key = "snd_aim_out", .alias = "sndAimOut", .noise = SOUND_TYPE_ITEM_TAKING, .rule = "handling",
+            .optional = true},
         {.key = "snd_silncer_shot", .alias = "sndSilencerShot", .noise = SOUND_TYPE_WEAPON_SHOOTING,
             .rule = "shot_suppressed", .optional = true, .exclusive = false, .layered = true},
     };
@@ -222,7 +228,9 @@ bool CWeaponMagazined::TryReload()
                 ammo = GetAmmoForReload(m_ammoTypes[i]);
                 if (ammo)
                 {
-                    m_set_next_ammoType_on_reload = i;
+                    // The type the player has asked for stays his choice.
+                    if (m_set_next_ammoType_on_reload == undefined_ammo_type)
+                        m_set_next_ammoType_on_reload = i;
                     SetPending(true);
                     SwitchState(eReload);
                     return true;
@@ -512,19 +520,7 @@ float CWeaponMagazined::IntervalAfterShot()
     else if (ParentIsActor())
         interval = m_stats.actor_interval;
 
-    float delay_penalty = 0.f;
-    if (m_condition_type & 0x4)
-        delay_penalty += 0.3f;
-    if (m_condition_type & 0x8)
-        delay_penalty += 0.6f;
-    if (mode == -1)
-    {
-        if (m_condition_type & 0x10)
-            delay_penalty += 0.2f;
-        if (m_condition_type & 0x20)
-            delay_penalty += 0.4f;
-    }
-    return interval * (1.f + ::Random.randF(0.5f, 2.5f) * delay_penalty);
+    return combat::worn_interval(interval, mode == 1, m_condition_type, ::Random.randF(0.5f, 2.5f));
 }
 
 void CWeaponMagazined::state_Fire(float dt)
@@ -923,6 +919,19 @@ void CWeaponMagazined::switch2_Fire()
 void CWeaponMagazined::switch2_Empty()
 {
 }
+
+void CWeaponMagazined::PlayOptionalSound(const pcstr alias)
+{
+    if (m_sounds.FindSoundItem(alias, false))
+        PlaySound(alias, get_LastFP());
+}
+
+void CWeaponMagazined::PlayUnloadSound()
+{
+    if (m_sounds_enabled)
+        PlayOptionalSound("sndUnload");
+}
+
 void CWeaponMagazined::PlayReloadSound()
 {
     if (m_sounds_enabled)
@@ -1224,6 +1233,10 @@ void CWeaponMagazined::OnZoomIn()
 {
     inherited::OnZoomIn();
 
+    // One that is being loaded out of a save has been at the eye all along.
+    if (H_Parent())
+        PlayOptionalSound("sndAimIn");
+
     if (GetState() == eIdle)
         PlayAnimIdle();
 
@@ -1243,6 +1256,8 @@ void CWeaponMagazined::OnZoomOut()
         return;
 
     inherited::OnZoomOut();
+
+    PlayOptionalSound("sndAimOut");
 
     if (GetState() == eIdle)
         PlayAnimIdle();
@@ -1313,15 +1328,8 @@ void CWeaponMagazined::OnFireModeChanged()
 
 void CWeaponMagazined::OnH_A_Chield()
 {
-    if (HasFireModes())
-    {
-        if (!player_of(H_Parent()))
-            SetQueueSize(-1);
-        else
-            SetQueueSize(GetCurrentFireMode());
-    }
-    else if (!m_fit.fire_modes.empty())
-        SetQueueSize(GetCurrentFireMode());
+    // Whoever is not the player says himself how many rounds he fires.
+    SetQueueSize(HasFireModes() && !player_of(H_Parent()) ? WEAPON_ININITE_QUEUE : GetCurrentFireMode());
     inherited::OnH_A_Chield();
 }
 
