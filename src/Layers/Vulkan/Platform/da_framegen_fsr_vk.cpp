@@ -477,14 +477,12 @@ public:
         if (m_wanted == active)
             return;
         m_wanted = active;
-        gvk::RunNative(HW.get_context(CHW::IMM_CTX_ID), [this, active](gvk::Context*) {
-            m_active = active;
-            if (active)
-                m_resetNext = true;
-            // Off at once: the next Present shows the rendered frame alone. On waits for Prepare.
-            else
+        // Off at once: the next Present shows the rendered frame alone. On comes with the next frame prepared (Record).
+        if (!active)
+            gvk::RunNative(HW.get_context(CHW::IMM_CTX_ID), [this](gvk::Context*) {
+                m_active = false;
                 Configure(false, nullptr);
-        });
+            });
     }
 
     void Prepare(const FrameGenFrame& frame) override
@@ -501,8 +499,9 @@ private:
     void Record(gvk::Context* imm, const FrameGenFrame& frame)
     {
         const ffxFunctions* ffx = da_ffx_vk();
+        // Just wanted, or switched off by a frame that failed: that one alone is shown without a generated one.
         if (!m_active)
-            return;
+            m_active = m_resetNext = true;
         if (frame.displayW != m_displayW || frame.displayH != m_displayH || frame.renderW > m_displayW ||
             frame.renderH > m_displayH)
         {

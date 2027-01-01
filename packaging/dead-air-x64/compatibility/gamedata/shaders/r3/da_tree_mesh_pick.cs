@@ -42,15 +42,11 @@ bool	pick_seen	(float3 c, float r)
 	return seen && !hzb_sphere_hidden(c, r);
 }
 
-// What hangs at a place of the model (off from it, world) within r of it: a tree's by the sway its bounding sphere allows
-// for, a bush's where its axis has bent it to - a body parts a bush by more than any margin.
-static float	pick_sway;
+// What hangs at a place of the model (off from it, world) within r of it, where the wind and the bodies have moved it to.
 bool	pick_at	(shrub_inst I, float3 at, float3 off, float r, uint word)
 {
 	const float3 base = shrub_world(I, at);
 	float3 q = base + off, n = float3(0.0f, 1.0f, 0.0f), t = float3(1.0f, 0.0f, 0.0f);
-	if (I.tree)
-		return pick_seen(q, r + pick_sway);
 	tree_mesh_move(q, n, t, I, word, shrub_root_height(I, base), false);
 	return pick_seen(q, r);
 }
@@ -93,9 +89,9 @@ void	main	(uint3 gid : SV_GroupID, uint lane : SV_GroupIndex)
 	const float3x3 m = (float3x3)I.xf;
 	const float size = sqrt(max(max(dot(m._m00_m10_m20, m._m00_m10_m20), dot(m._m01_m11_m21, m._m01_m11_m21)),
 		dot(m._m02_m12_m22, m._m02_m12_m22)));
-	if (!pick_seen(mul(I.xf, float4(B.xyz, 1.0f)), B.w * size * CUT_SWAY))
+	const float3 middle = mul(I.xf, float4(B.xyz, 1.0f));
+	if (!pick_seen(middle, B.w * size * CUT_SWAY + shrub_tree_reach(I, shrub_root_height(I, middle) + B.w * size)))
 		return;
-	pick_sway = B.w * size * (CUT_SWAY - 1.0f);
 	const float u = tree_mesh_scale(item.y);
 	const float4 K0 = shrub_seas_lead(I.species, I.lead);
 	for (uint k = pieces.x + lane; k < pieces.x + pieces.y; k += PICK_LANES)

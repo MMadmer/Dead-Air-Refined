@@ -64,9 +64,26 @@ void UILoadingScreen::Initialize()
     m_screen->SetAutoDelete(true);
     AttachChild(m_screen);
 
-    CUIXml uiXml;
-    uiXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_mm_loading_screen.xml");
+    // A mod's layout that cannot be read takes only what it draws: the game starts without it.
+    if (CUIXml uiXml; uiXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_mm_loading_screen.xml", false))
+        InitLayout(uiXml);
+    else
+        Msg("! ui_mm_loading_screen.xml cannot be read: the loading screen has no layout");
 
+    // The game's start screen: a layout of its own over the rest, hidden but while the game starts
+    CUIXml startXml;
+    if (startXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_mm_start_screen.xml", false) && startXml.NavigateToNode("background"))
+    {
+        m_start = xr_new<CUIWindow>("UIStartScreen");
+        m_start->SetAutoDelete(true);
+        AttachChild(m_start);
+        CUIXmlInit::InitWindow(startXml, "background", 0, m_start);
+        m_start->Show(false);
+    }
+}
+
+void UILoadingScreen::InitLayout(CUIXml& uiXml)
+{
     pcstr xmlNode = "background";
 
     string64 temp;
@@ -114,17 +131,6 @@ void UILoadingScreen::Initialize()
         m_level_face = uiXml.ReadAttrib("loading_level:text", 0, "face", "");
         m_level_size = uiXml.ReadAttribFlt("loading_level:text", 0, "size", g_loading_picture->level_size);
         m_level_shader = uiXml.ReadAttrib("loading_level:text", 0, "shader", "");
-    }
-
-    // The game's start screen: a layout of its own over the rest, hidden but while the game starts
-    CUIXml startXml;
-    if (startXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_mm_start_screen.xml", false) && startXml.NavigateToNode("background"))
-    {
-        m_start = xr_new<CUIWindow>("UIStartScreen");
-        m_start->SetAutoDelete(true);
-        AttachChild(m_start);
-        CUIXmlInit::InitWindow(startXml, "background", 0, m_start);
-        m_start->Show(false);
     }
 }
 

@@ -87,6 +87,7 @@ public:
     ~UILoadingScreen() override;
 
     void Initialize() override;
+    void InitLayout(CUIXml& uiXml);
 
     void Show(bool show) override;
 

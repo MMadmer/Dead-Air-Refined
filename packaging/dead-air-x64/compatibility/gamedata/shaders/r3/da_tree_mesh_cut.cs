@@ -25,7 +25,7 @@ RWByteAddressBuffer	da_tree_mesh_args	: register(u1);		// the pass's indexed dra
 uniform float4	da_tree_mesh_cut;			// x the first row of the pass, y its rows
 uniform float4	da_tree_cut_planes[6];		// the pass's planes (world): out where dot(n, p) + w > r
 
-// The sphere's margin for the sway: the wind bends a crown about its trunk by a part of its size.
+// The sphere's margin for the sway of the limbs and the leaves; the trunk's own is shrub_tree_reach of the crown's top.
 #define CUT_SWAY	1.1f
 #define CUT_LANES	64u
 
@@ -50,7 +50,7 @@ void	main	(uint3 gid : SV_GroupID, uint lane : SV_GroupIndex)
 		const float3 c = mul(I.xf, float4(B.xyz, 1.0f));
 		const float axis = sqrt(max(max(dot(m._m00_m10_m20, m._m00_m10_m20), dot(m._m01_m11_m21, m._m01_m11_m21)),
 			dot(m._m02_m12_m22, m._m02_m12_m22)));
-		const float r = B.w * axis * CUT_SWAY;
+		const float r = B.w * axis * CUT_SWAY + shrub_tree_reach(I, shrub_root_height(I, c) + B.w * axis);
 		bool in_view = true;
 		[unroll] for (uint p = 0u; p < 6u; ++p)
 			in_view = in_view && dot(da_tree_cut_planes[p].xyz, c) + da_tree_cut_planes[p].w <= r;

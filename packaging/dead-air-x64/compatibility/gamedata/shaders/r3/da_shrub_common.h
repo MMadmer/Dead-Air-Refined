@@ -580,6 +580,13 @@ float3	shrub_tree_sway	(float3 q, shrub_inst I, float h, bool prev, uint motors)
 	const float drop = hh - sqrt(max(hh * hh - dot(d, d), 0.0f));
 	return q + float3(d.x, -drop, d.y);
 }
+// How far that takes a tree's point h above its root at the most, for what is cut before it is moved. None of a bush.
+float	shrub_tree_reach	(shrub_inst I, float h)
+{
+	const float H = max(I.tree_h, 1.0f), hh = max(h, 0.0f);
+	const float lim = max(hh * da_trunk_bend_share(H), 1e-3f), len = length(I.tpush) * hh * saturate(hh / H);
+	return !I.tree ? 0.0f : shrub_motors(I, false) != 0u && da_wm_any(false) ? lim : lim * tanh(len / lim);
+}
 float3	shrub_tree_sway	(float3 q, shrub_inst I, float h, bool prev)	{ return shrub_tree_sway(q, I, h, prev, da_wm_all_bits); }
 
 // The height of a world point above the instance's root (a tree's trunk sway).

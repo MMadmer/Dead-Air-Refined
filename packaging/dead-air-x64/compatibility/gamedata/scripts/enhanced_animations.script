@@ -118,6 +118,8 @@ end
 function anim_prepare()
 	game.only_allow_movekeys(true)
 	held.movekeys = true
+	-- the device of the last scene may be on its way back to the left hand still: this one brings it back at its own end
+	RemoveTimeEvent("ea_slot_returner", "call_my_slot_back")
 	hide_det()
 	anim_exist_tm = nil
 	-- The weapon is put away by BLOCKING the slots (hide_weapon), not by switching to the empty
@@ -156,8 +158,6 @@ function skin(obj, done)
 	used_monster = obj
 	after_skinning = done
 	skinning_since = time_global()
-	-- the device of the last scene may be on its way back to the left hand still
-	RemoveTimeEvent("ea_slot_returner", "call_my_slot_back")
 	game.only_allow_movekeys(true)
 	-- The camera is turned onto the carcass (recalc_actor_campos) and stays there: the
 	-- look-at keeps steering back until the view reaches the point, so a player who walks

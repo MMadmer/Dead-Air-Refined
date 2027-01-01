@@ -246,8 +246,9 @@ vertices all the same. Once a frame, before the view's cut, one dispatch asks ea
 once: worn by its plant at all, inside the view's planes, not behind the vegetation stage's depth pyramid. A group is a
 job of up to 2 048 pieces of one plant. What is seen goes into the run's place in one list as a word - the plant's number
 in the run, 12 bits, and the piece, 20 -, and the run's indirect draws, 16 384 squares each, take their count; the vertex
-shaders read the word instead of the instance (`tree_mesh_picked`). A tree's leaf is tested with the sway its bounding
-sphere allows for, a bush's where its axis has bent it. Runs drawn as single triangles are far and small, and keep the
+shaders read the word instead of the instance (`tree_mesh_picked`). A leaf is tested where the wind and the bodies have
+moved it, as its vertices will be (`tree_mesh_move`); a whole tree, here and in the view's cut, by its bounding sphere and
+how far its top sways (`shrub_tree_reach`). Runs drawn as single triangles are far and small, and keep the
 plain draw.
 
 **Parts.** A level is drawn in `kStParts` (4) parts by `z`; a part's index count is what its nearest tree wears, so the
