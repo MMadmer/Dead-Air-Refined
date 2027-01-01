@@ -186,6 +186,8 @@ target_sources_grouped(
     SettingsFile.h
     xr_ini.cpp
     xr_ini.h
+    Tuning.cpp
+    Tuning.h
 )
 
 target_sources_grouped(

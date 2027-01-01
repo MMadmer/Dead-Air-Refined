@@ -16,6 +16,7 @@ class CSE_Abstract;
 #pragma include_alias("ai_space.h", "xrGame/base/ai_space.h")
 
 #include "xrCore/Compression/rt_compressor.h"
+#include "xrCore/Tuning.h"
 #include "xrGame/base/xrMessages.h"
 #include "xrGame/alife/xrServer_Objects_ALife.h"
 #include "xrGame/alife/xrServer_Objects_ALife_Monsters.h"
@@ -89,6 +90,7 @@ struct Installation
                 FS.r_close(source);
             }
         }
+        Tuning::Compose(*system);
         pSettings = system;
         pSettingsGrizzly = settings(GRIZZLY_INI_FILE);
         pGameIni = settings("game.ltx");

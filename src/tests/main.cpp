@@ -15,6 +15,7 @@
 #include "xrCore/Platform/System.h"
 
 #include "check.h"
+#include "engine_data.h"
 #include "xrXms/Layers.h"
 
 #include <chrono>
@@ -522,7 +523,7 @@ static int run(int argc, char** argv)
     XMS::Install();
     Core.Initialize("GrizzlyTests", "", false);
     Platform::set_fault_handlers(&stops);
-    const int code = run_here(chosen);
+    const int code = read_engine_data() ? run_here(chosen) : broken;
     fflush(stdout);
     leave_nothing_behind();
     // (The modules' statics were never started as a game: their destructors are not run.)

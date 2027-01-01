@@ -6,16 +6,108 @@
 #include "LightAnimLibrary.h"
 #include "env/Lightning.h"
 
+#include "xrCore/Tuning.h"
+
 namespace env
 {
 namespace
 {
-constexpr float hidden_share = 0.4f; // of the discharges stays in the cloud
 constexpr u32 curve_samples = 64;
-constexpr float brightest = 1.6f; // of the authored white, at a stroke
-constexpr float most_stroke_part = 0.85f;
-constexpr float speed_of_sound = 343.f; // m/s
-constexpr float farthest_cloud = 12000.f; // metres along the sight line
+
+// configs\engine\lightning.ltx. A pair is the least and the most of a roll.
+struct Look
+{
+    float hidden_share, hidden_height, channel_height, farthest_cloud, lowest_sight, life_spread, heading_spread;
+    Fvector2 hidden_life, hidden_pitch, deck_length;
+    float deck_bend, deck_bend_height;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(hidden_share, "hidden_share", 0.f, 1.f);
+        in(hidden_height, "hidden_height");
+        in(channel_height, "channel_height");
+        in(farthest_cloud, "farthest_cloud");
+        in(lowest_sight, "lowest_sight", EPS);
+        in(life_spread, "life_spread");
+        in(heading_spread, "heading_spread");
+        in(hidden_life, "hidden_life");
+        in(hidden_pitch, "hidden_pitch");
+        in(deck_length, "deck_length");
+        in(deck_bend, "deck_bend");
+        in(deck_bend_height, "deck_bend_height");
+    }
+};
+const Tuning::Table<Look> g_look{"engine_lightning"};
+
+struct Strokes
+{
+    Ivector2 count, pulse_count;
+    Fvector2 at, width, weight, pulse_at, pulse_width;
+    float brightest, most_part;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(count, "count", 1, Discharge::max_strokes);
+        in(at, "at");
+        in(width, "width");
+        in(weight, "weight");
+        in(brightest, "brightest");
+        in(most_part, "most_part", 0.f, 1.f);
+        in(pulse_count, "pulse_count", 1, Discharge::max_strokes);
+        in(pulse_at, "pulse_at");
+        in(pulse_width, "pulse_width");
+    }
+};
+const Tuning::Table<Strokes> g_strokes{"engine_lightning_strokes"};
+
+struct Channel
+{
+    float aside, aside_finer, middle_spread, thinner_to_ground, top_width, top_width_growth;
+    int fewest_branches;
+    Ivector2 branch_root;
+    Fvector2 branch_length, branch_slope, branch_width;
+    float branch_aside, branch_light;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(aside, "aside");
+        in(aside_finer, "aside_finer", 0.f, 1.f);
+        in(middle_spread, "middle_spread", 0.f, 0.5f);
+        in(thinner_to_ground, "thinner_to_ground", 0.f, 1.f);
+        in(top_width, "top_width");
+        in(top_width_growth, "top_width_growth");
+        in(fewest_branches, "fewest_branches", 0, Discharge::max_branches);
+        in(branch_root, "branch_root", 0, Discharge::trunk_vertices - 1);
+        in(branch_length, "branch_length");
+        in(branch_slope, "branch_slope");
+        in(branch_width, "branch_width");
+        in(branch_aside, "branch_aside");
+        in(branch_light, "branch_light");
+    }
+};
+const Tuning::Table<Channel> g_channel{"engine_lightning_channel"};
+
+struct Thunder
+{
+    float speed_of_sound, hidden_volume, hidden_frequency;
+    Fvector2 delay;
+    std::array<float, 2> higher_at, higher_volume, higher_frequency;
+
+    void Read(const Tuning::Section& in)
+    {
+        in(speed_of_sound, "speed_of_sound", 1.f);
+        in(hidden_volume, "hidden_volume");
+        in(hidden_frequency, "hidden_frequency");
+        in(delay, "delay");
+        in(higher_at, "higher_at", 0.f, 0.999f);
+        in(higher_volume, "higher_volume");
+        in(higher_frequency, "higher_frequency");
+    }
+};
+const Tuning::Table<Thunder> g_thunder{"engine_lightning_thunder"};
+
+float Roll(RandomStream& dice, const Fvector2& between) { return dice.randF(between.x, between.y); }
+u32 Roll(RandomStream& dice, const Ivector2& between) { return u32(dice.randI(between.x, between.y + 1)); }
 
 float CurveLight(const CLAItem& curve, float share)
 {
@@ -37,15 +129,16 @@ void RollStrokes(RandomStream& dice, const CLAItem& curve, Discharge& now)
     for (u32 i = 0; i < curve_samples; ++i)
         whole += light[i] = CurveLight(curve, (float(i) + 0.5f) / float(curve_samples));
 
-    now.stroke_count = u32(dice.randI(2, 5));
+    now.stroke_count = Roll(dice, g_strokes->count);
     u32 sample = 0;
     float passed = 0.f;
     for (u32 i = 0; i < now.stroke_count; ++i)
     {
-        const float wanted = whole * (float(i) + dice.randF(0.05f, 0.45f)) / float(now.stroke_count);
+        const float wanted = whole * (float(i) + Roll(dice, g_strokes->at)) / float(now.stroke_count);
         while (sample + 1 < curve_samples && passed + light[sample] < wanted)
             passed += light[sample++];
-        now.strokes[i] = {float(sample) / float(curve_samples), dice.randF(0.06f, 0.14f), i ? dice.randF(0.5f, 1.f) : 1.f};
+        now.strokes[i] = {float(sample) / float(curve_samples), Roll(dice, g_strokes->width),
+            i ? Roll(dice, g_strokes->weight) : 1.f};
     }
 
     std::array<float, curve_samples> strokes{};
@@ -59,18 +152,18 @@ void RollStrokes(RandomStream& dice, const CLAItem& curve, Discharge& now)
     if (struck <= EPS)
         return;
     now.stroke_scale = whole / struck;
-    now.stroke_part = most_stroke_part;
+    now.stroke_part = g_strokes->most_part;
     for (u32 i = 0; i < curve_samples; ++i)
         if (const float over = now.stroke_scale * strokes[i] - 1.f; over > 0.f && light[i] > 0.f)
-            now.stroke_part = std::min(now.stroke_part, std::max(brightest / light[i] - 1.f, 0.f) / over);
+            now.stroke_part = std::min(now.stroke_part, std::max(g_strokes->brightest / light[i] - 1.f, 0.f) / over);
 }
 
 // The flicker of a discharge in the cloud: a few narrow bells in a longer life.
 void RollPulses(RandomStream& dice, Discharge& now)
 {
-    now.stroke_count = u32(dice.randI(2, 6));
+    now.stroke_count = Roll(dice, g_strokes->pulse_count);
     for (u32 i = 0; i < now.stroke_count; ++i)
-        now.strokes[i] = {dice.randF(0.05f, 0.95f), dice.randF(0.035f, 0.11f), 1.f};
+        now.strokes[i] = {Roll(dice, g_strokes->pulse_at), Roll(dice, g_strokes->pulse_width), 1.f};
 }
 
 // Where the sight line enters the deck - just inside its base for a channel to look at, in the body of it for one that
@@ -78,15 +171,16 @@ void RollPulses(RandomStream& dice, Discharge& now)
 void RollDeck(RandomStream& dice, const Storm& storm, Discharge& now)
 {
     const Fvector3 dir = now.direction;
-    const float height = storm.cloud_base + storm.cloud_thickness * (now.hidden ? 0.4f : 0.12f);
-    const float range = clampr((height - storm.eye.y) / std::max(dir.y, 0.08f), 0.f, farthest_cloud);
-    const float heading = dice.randF(PI_MUL_2), length = dice.randF(1500.f, 4500.f), bend = dice.randFs(0.35f);
+    const float height = storm.cloud_base + storm.cloud_thickness * (now.hidden ? g_look->hidden_height : g_look->channel_height);
+    const float range = clampr((height - storm.eye.y) / std::max(dir.y, g_look->lowest_sight), 0.f, g_look->farthest_cloud);
+    const float heading = dice.randF(PI_MUL_2), length = Roll(dice, g_look->deck_length);
+    const float bend = dice.randFs(g_look->deck_bend);
     const Fvector3 along{_sin(heading), 0.f, _cos(heading)}, side{along.z, 0.f, -along.x};
     auto& [start, middle, end] = now.deck;
     start.set(storm.eye.x + dir.x * range, height, storm.eye.z + dir.z * range);
     now.direction.sub(start, storm.eye).normalize(); // the clouds end before the horizon: a low way meets them higher
     middle.mad(start, along, length * 0.5f).mad(side, length * bend);
-    middle.y += storm.cloud_thickness * 0.12f;
+    middle.y += storm.cloud_thickness * g_look->deck_bend_height;
     end.mad(start, along, length);
 }
 
@@ -129,12 +223,12 @@ struct Sight
 template <size_t size>
 void Displace(RandomStream& dice, std::array<Fvector2, size>& line, float aside)
 {
-    for (size_t step = size - 1; step > 1; step /= 2, aside *= 0.55f)
+    for (size_t step = size - 1; step > 1; step /= 2, aside *= g_channel->aside_finer)
         for (size_t at = 0; at + step < size; at += step)
         {
             const Fvector2 &from = line[at], &to = line[at + step];
             const float thrown = dice.randFs(aside);
-            const float middle = 0.5f + dice.randFs(0.2f);
+            const float middle = 0.5f + dice.randFs(g_channel->middle_spread);
             line[at + step / 2].set((from.x + to.x) * 0.5f + thrown, from.y + (to.y - from.y) * middle);
         }
 }
@@ -147,25 +241,27 @@ void RollChannel(RandomStream& dice, const Storm& storm, Discharge& now)
     std::array<Fvector2, Discharge::trunk_vertices> trunk;
     trunk.front().set(0.f, 0.f);
     trunk.back().set(0.f, 1.f);
-    Displace(dice, trunk, 0.14f);
+    Displace(dice, trunk, g_channel->aside);
     for (const Fvector2& place : trunk)
-        *vertex++ = {sight.At(place), place.y, 1.f - 0.25f * place.y, std::min(0.1f + 20.f * place.y, 1.f)};
+        *vertex++ = {sight.At(place), place.y, 1.f - g_channel->thinner_to_ground * place.y,
+            std::min(g_channel->top_width + g_channel->top_width_growth * place.y, 1.f)};
 
-    now.branch_count = u32(dice.randI(2, Discharge::max_branches + 1));
+    now.branch_count = Roll(dice, Ivector2{g_channel->fewest_branches, Discharge::max_branches});
     for (u32 i = 0; i < now.branch_count; ++i)
     {
-        const Fvector2& root = trunk[u32(dice.randI(5, 44))];
-        const float length = (1.f - root.y) * dice.randF(0.25f, 0.6f);
+        const Fvector2& root = trunk[Roll(dice, g_channel->branch_root)];
+        const float length = (1.f - root.y) * Roll(dice, g_channel->branch_length);
         const float side = dice.randI(2) ? 1.f : -1.f;
-        const float slope = side * dice.randF(0.4f, 1.1f);
+        const float slope = side * Roll(dice, g_channel->branch_slope);
         std::array<Fvector2, Discharge::branch_vertices> branch;
         branch.front() = root;
         branch.back().set(root.x + slope * length, root.y + length);
-        Displace(dice, branch, 0.2f * length);
+        Displace(dice, branch, g_channel->branch_aside * length);
         for (u32 k = 0; k < Discharge::branch_vertices; ++k)
         {
             const float left = 1.f - float(k) / float(Discharge::branch_vertices - 1);
-            *vertex++ = {sight.At(branch[k]), branch[k].y, 0.15f + 0.45f * left, 0.6f * left};
+            *vertex++ = {sight.At(branch[k]), branch[k].y, g_channel->branch_width.x + g_channel->branch_width.y * left,
+                g_channel->branch_light * left};
         }
     }
 }
@@ -175,30 +271,25 @@ void RollChannel(RandomStream& dice, const Storm& storm, Discharge& now)
 // air is the sound scene's: a delay here is behind the crack.
 void RollThunder(const Storm& storm, const Fvector3& near_end, float distance, Discharge& now)
 {
-    constexpr float later = 1.6f; // seconds from piece to piece at the most
     const auto sound = [&now](const Fvector3& pos, float at, float delay, float volume, float frequency)
     {
         now.thunder[now.thunder_count++] = {pos, at, delay, volume, frequency};
     };
     if (now.hidden)
     {
-        sound(near_end, distance, 0.f, 0.75f, 0.7f);
+        sound(near_end, distance, 0.f, g_thunder->hidden_volume, g_thunder->hidden_frequency);
         return;
     }
     sound(near_end, distance, 0.f, 1.f, 1.f);
-    constexpr struct
-    {
-        u32 vertex;
-        float volume, frequency;
-    } higher[] = {{Discharge::trunk_vertices * 2 / 3, 0.45f, 0.8f}, {Discharge::trunk_vertices / 3, 0.3f, 0.65f}};
-    for (const auto& piece : higher)
+    for (size_t i = 0; i < g_thunder->higher_at.size(); ++i)
     {
         Fvector3 way;
-        way.sub(now.channel[piece.vertex].pos, storm.eye);
-        const float behind = std::max(way.magnitude() - distance, 0.f) / speed_of_sound;
-        const float delay = now.thunder[now.thunder_count - 1].delay + clampr(behind, 0.25f, later);
+        way.sub(now.channel[u32(Discharge::trunk_vertices * g_thunder->higher_at[i])].pos, storm.eye);
+        const float behind = std::max(way.magnitude() - distance, 0.f) / g_thunder->speed_of_sound;
+        const float delay = now.thunder[now.thunder_count - 1].delay + clampr(behind, g_thunder->delay.x, g_thunder->delay.y);
         // Heard from that side of the sky, at the crack's distance: the volume says how far it is.
-        sound(Fvector3().mad(storm.eye, way.normalize_safe(), distance), distance, delay, piece.volume, piece.frequency);
+        sound(Fvector3().mad(storm.eye, way.normalize_safe(), distance), distance, delay, g_thunder->higher_volume[i],
+            g_thunder->higher_frequency[i]);
     }
 }
 } // namespace
@@ -222,11 +313,11 @@ float Discharge::Reach(float share) const { return hidden || share >= strokes[0]
 Discharge RollDischarge(RandomStream& dice, const Storm& storm, const CLAItem& curve, GroundRay ground)
 {
     Discharge now;
-    now.hidden = dice.randF() < hidden_share;
-    now.life = now.hidden ? dice.randF(0.6f, 1.8f) : storm.duration * (1.f + dice.randFs(0.5f));
+    now.hidden = dice.randF() < g_look->hidden_share;
+    now.life = now.hidden ? Roll(dice, g_look->hidden_life) : storm.duration * (1.f + dice.randFs(g_look->life_spread));
     // A channel stands in a wide arc about the storm's cell; what stays in the cloud is anywhere in the sky.
-    const float heading = now.hidden ? dice.randF(PI_MUL_2) : storm.heading + dice.randFs(0.9f);
-    const float height = now.hidden ? dice.randF(0.12f, 1.1f) : dice.randF(storm.altitude.x, storm.altitude.y);
+    const float heading = now.hidden ? dice.randF(PI_MUL_2) : storm.heading + dice.randFs(g_look->heading_spread);
+    const float height = now.hidden ? Roll(dice, g_look->hidden_pitch) : dice.randF(storm.altitude.x, storm.altitude.y);
     now.direction.setHP(heading, height);
 
     const float distance = storm.far_plane * dice.randF(storm.near_share, storm.far_share);

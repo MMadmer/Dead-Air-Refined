@@ -3,6 +3,7 @@
 #include "GameConfig.h"
 
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
+#include "xrCore/Tuning.h"
 #include "xrXms/xms_catalog.h"
 #include "xrXms/xms_core.h"
 #include "xrXms/xms_ltx.h"
@@ -96,6 +97,7 @@ void ComposeGameConfig()
     lay_over(settings, "dead_air_x64_animations.ltx");
     lay_over(settings, "dead_air_x64_life.ltx");
     lay_over(settings, "dead_air_x64_gore.ltx");
+    Tuning::Compose(settings);
     set_keys(settings, "dead_air_x64_aim_zoom.ltx");
     set_keys(settings, "dead_air_x64_lamps.ltx");
     set_keys(settings, "dead_air_x64_carried.ltx");
@@ -106,15 +108,20 @@ void ComposeGameConfig()
     engine.xms_apply_file_patches();
 
     AnimationBlend::LoadSettings(pSettings);
+    const xr_string troubles = Tuning::ReadAll(settings);
+    CHECK_OR_EXIT(troubles.empty(), make_string("The data of the engine are not whole (configs\\engine):%s", troubles.c_str()));
 }
 
 void TuneGameConfig(const pcstr section, const pcstr key, const pcstr value)
 {
     const_cast<CInifile*>(pSettings)->xms_set_line(section, key, value, nullptr, 0);
+    if (const xr_string troubles = Tuning::ReadAll(*pSettings); !troubles.empty())
+        Msg("! [config] the data of the engine after the change:%s", troubles.c_str());
 }
 
 void DropGameConfig()
 {
+    Tuning::ForgetAll();
     xr_delete(const_cast<CInifile*&>(pSettings));
     xr_delete(const_cast<CInifile*&>(pSettingsGrizzly));
     xr_delete(pGameIni);

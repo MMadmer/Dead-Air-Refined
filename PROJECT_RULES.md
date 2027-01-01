@@ -297,7 +297,8 @@ The full binary contract and evolution rules are described in
   no copy of what the engine knows.
 - The design is data-driven: what decides how a thing looks, sounds, costs, moves or behaves - a number, a name, a list,
   a table of cases - stands in the data of the thing and is read from one key. Code holds the mechanism only. A number
-  that stays in the code is a constant of mathematics, of a format or of the platform.
+  that stays in the code is a constant of mathematics, of a format or of the platform. What goes where, and how the
+  code reads it: `docs/dead-air/DATA.md`.
 - The order of the modules and the names that have one place are held by `tools/check/layers.py`; its list of
   debts only shrinks.
 - `python tools/check.py` passes before every commit: it runs the checks whose files changed

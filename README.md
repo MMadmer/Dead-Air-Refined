@@ -351,6 +351,7 @@ checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person 
 - [`DEVICES.md`](docs/dead-air/DEVICES.md) — the keyboard, the mouse, the gamepads and the outputs of sound: their threads,
   events and lags.
 - [`ENGINE_SURFACE.md`](docs/dead-air/ENGINE_SURFACE.md) — what of the engine is this project's own and what is stock.
+- [`DATA.md`](docs/dead-air/DATA.md) — what stands in the data of the engine and what in its code, and who owns a state.
 - [`LUA_RUNTIME.md`](docs/dead-air/LUA_RUNTIME.md) — the collector, the JIT and the bindings.
 - [`OPTIMIZATION_PLAN.md`](docs/dead-air/OPTIMIZATION_PLAN.md) — what was made faster, how it was measured and what
   was refused.

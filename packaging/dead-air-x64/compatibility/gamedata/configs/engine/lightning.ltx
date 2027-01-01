@@ -1,0 +1,53 @@
+; Lightning: where a discharge stands, how it looks and how it is heard. A pair is the least and the most of a roll.
+
+[engine_lightning]
+hidden_share = 0.4            ; of the discharges stays in the cloud
+hidden_height = 0.4           ; where such a one lies, of the cloud's thickness above its base
+channel_height = 0.12         ; where a channel leaves the cloud, the same
+farthest_cloud = 12000        ; metres along the sight line
+lowest_sight = 0.08           ; the sine of the lowest way the deck is looked for along
+life_spread = 0.5             ; of a channel's life, either way
+heading_spread = 0.9          ; radians from the storm's cell, either way
+hidden_life = 0.6, 1.8        ; seconds
+hidden_pitch = 0.12, 1.1      ; radians over the horizon
+deck_length = 1500, 4500      ; metres along the deck
+deck_bend = 0.35              ; of that length, either way
+deck_bend_height = 0.12       ; of the cloud's thickness
+
+; The strokes of a channel stand where the authored curve has its light; what stays in the cloud flickers by pulses.
+[engine_lightning_strokes]
+count = 2, 4
+at = 0.05, 0.45               ; of a stroke's own share of the light
+width = 0.06, 0.14            ; of the discharge's life
+weight = 0.5, 1               ; of the first stroke's
+brightest = 1.6               ; of the authored white
+most_part = 0.85              ; of the light the strokes hold
+pulse_count = 2, 5
+pulse_at = 0.05, 0.95         ; of the discharge's life
+pulse_width = 0.035, 0.11     ; the same
+
+; Shares of the angle the channel is seen under.
+[engine_lightning_channel]
+aside = 0.14                  ; how far the middle of the channel is thrown
+aside_finer = 0.55            ; of that for every half
+middle_spread = 0.2           ; where the thrown point lies between its ends, from the middle either way
+thinner_to_ground = 0.25
+top_width = 0.1               ; of the whole width, where the channel leaves the cloud
+top_width_growth = 20         ; for the whole way down
+fewest_branches = 2
+branch_root = 5, 43           ; the points of the trunk a branch may leave, of 65
+branch_length = 0.25, 0.6     ; of the way left to the ground
+branch_slope = 0.4, 1.1       ; aside for its length
+branch_aside = 0.2            ; of its length
+branch_width = 0.15, 0.45     ; at its end, and what its root adds
+branch_light = 0.6            ; at its root, of the trunk's
+
+; The crack of the nearest end, then the rumble of what is higher up the channel.
+[engine_lightning_thunder]
+speed_of_sound = 343          ; m/s
+hidden_volume = 0.75
+hidden_frequency = 0.7
+delay = 0.25, 1.6             ; seconds from piece to piece
+higher_at = 0.6667, 0.3334    ; of the channel from the cloud down
+higher_volume = 0.45, 0.3
+higher_frequency = 0.8, 0.65

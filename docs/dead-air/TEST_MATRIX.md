@@ -334,6 +334,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `transitions_bench` | the times of `transitions` | bench | 1 | - |
 | `trigger` | Who is inside of the volumes that listen (xrGame/object/triggers/TriggerWorld.h): the order they hear of it in, what a frame is too long for, things and volumes that go, and a crowd against asking everybody about everything. | unit | 10 | - |
 | `trigger_bench` | the times of `trigger` | bench | 1 | - |
+| `tuning` | The data of the engine (xrCore/Tuning.h): the tables and what stands in configs\engine agree, and a module changes a key. | unit | 4 | - |
 | `ui` | The texts of the interface (xrUICore/Lines) with the engine's fonts: where they break and where their letters stand on screens of different sizes. Up to 1440 lines a font is the picture of its letters, above that their outlines. The drawing list of the interface (Render/ui_draw_list.h) and the texts it shows: runs join only where the picture stays the same, a text is read in its encoding, a key has its sign. | unit | 13 | - |
 | `ui_bench` | the times of `ui` | bench | 1 | - |
 | `updates` | What an update is made of: the bytes of a release kept between two starts of the game, the pack that says the cheapest way to a file, the patch between two builds of a program, and the journal that makes an update one step. | unit | 31 | - |
@@ -404,7 +405,6 @@ They run, show and measure; what they say is read by a person.
 | `tools/qa/stand/Invoke-StandPerf.ps1` | A/B performance batch on the stand |
 | `tools/qa/stand/Measure-ForeignGpu.ps1` | GPU load that other programs put on the stand's GPU: what the user runs meanwhile (an editor viewport, a game, a video) adds to a perf run |
 | `tools/qa/stand/Measure-Presets.ps1` | The ladder of the quality presets in numbers: a run of the stand for each, the same save and views, and a table of the GPU's time, the frame rate and the video memory (tools\qa\water\preset_view.lua) |
-| `tools/qa/water/ao_bands.lua` | The occlusion of the screen without ray tracing, from inside a house and from four sides outside, and the targets that lie over one another in the video memory; with `-vkdebug -vksync` no hazard is named |
 | `tools/qa/stand/Measure-StandThreads.ps1` | Samples the CPU time of the rig's xrEngine.exe once a second until it exits (or -MaxSeconds pass): the whole process and every thread |
 | `tools/qa/stand/Measure-StandVram.ps1` | Samples the dedicated and shared GPU memory of the rig's xrEngine.exe every 2 s until it exits (or -MaxSeconds pass) and writes the peaks, the last value and the samples |
 | `tools/qa/stand/Show-StandRuns.ps1` | One line per stand run |
