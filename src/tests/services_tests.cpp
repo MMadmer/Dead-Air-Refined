@@ -1,21 +1,29 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// What the services make of the files a release publishes, and what they tell the player of a failure. The files come from outside:
+// What the services make of the files a release publishes, which of several addresses they take a file from, and what they tell the
+// player of a failure. The files come from outside:
 // whatever they hold, nothing of them reaches a path or a package that the author did not name.
 
 #include "xrCore/xrCore.h"
 #include "xrServices/BugReportService.h"
+#include "xrServices/Mirrors.h"
 #include "xrServices/ModCatalog.h"
 #include "xrServices/ModRelease.h"
 #include "xrServices/ModUpdateService.h"
 
 #include "rule_cases.h"
 
+#include <algorithm>
+#include <atomic>
+#include <condition_variable>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <mutex>
 #include <set>
+#include <stdexcept>
+#include <thread>
 
 namespace
 {
@@ -42,6 +50,16 @@ bool index_read(std::string_view records, xr_string& error)
 xr_string file(std::string_view numbers, std::string_view path)
 {
     return "file " + xr_string(Digest) + " " + xr_string(numbers) + " " + xr_string(path) + "\n";
+}
+
+// An address that never says a word.
+bool keep_silent(const std::stop_token& stop)
+{
+    std::mutex lock;
+    std::condition_variable_any never;
+    std::unique_lock guard(lock);
+    never.wait(guard, stop, [] { return false; });
+    return false;
 }
 
 // Every kind of failure up to `last` has a string of its own in both languages.
@@ -135,4 +153,67 @@ TEST(services, a_failure_tells_the_player_what_to_do)
     check_advice(BugReportService::Advice, BugReportService::Failure::Unexpected, "dead_air_x64.xml");
     check_advice(ModUpdateService::Advice, ModUpdateService::Failure::Unexpected, "dead_air_x64_mods.xml");
     check_advice(ModCatalog::Advice, ModCatalog::PostFailure::Unexpected, "dead_air_x64_mods.xml");
+    check_advice(ModCatalog::Advice, ModCatalog::Trouble::Unexpected, "dead_air_x64_mods.xml");
+}
+
+TEST(services, an_author_cannot_call_a_mod_official)
+{
+    const auto& tags = ModRelease::TagVocabulary();
+    CHECK(!tags.empty() && std::ranges::find(tags, xr_string("official")) == tags.end());
+}
+
+TEST(services, a_file_comes_from_the_first_address_that_gives_it)
+{
+    using namespace std::chrono_literals;
+    std::atomic<unsigned> asked{}, stopped{};
+    const Mirrors::Ask ask = [&](size_t index, const std::function<void()>&, const std::stop_token& stop)
+    {
+        ++asked;
+        switch (index)
+        {
+        case 0: return false;
+        case 1: throw std::runtime_error("no memory");
+        case 2:
+            keep_silent(stop);
+            ++stopped;
+            return false;
+        default: return true;
+        }
+    };
+    CHECK(Mirrors::First(4, ask, {}, {20ms, 60s}) == size_t{3});
+    CHECK(asked == 4 && stopped == 1);
+    CHECK(!Mirrors::First(2, ask, {}) && asked == 6);
+    CHECK(!Mirrors::First(0, ask, {}));
+}
+
+TEST(services, an_address_that_speaks_is_not_hurried)
+{
+    using namespace std::chrono_literals;
+    std::atomic<unsigned> asked{};
+    const Mirrors::Ask ask = [&](size_t, const std::function<void()>& heard, const std::stop_token&)
+    {
+        ++asked;
+        for (int piece = 0; piece != 40; ++piece)
+        {
+            std::this_thread::sleep_for(10ms);
+            heard();
+        }
+        return true;
+    };
+    CHECK(Mirrors::First(2, ask, {}, {300ms, 60s}) == size_t{0} && asked == 1);
+}
+
+TEST(services, silent_addresses_are_given_up)
+{
+    using namespace std::chrono_literals;
+    const Mirrors::Ask silent = [](size_t, const std::function<void()>&, const std::stop_token& stop) { return keep_silent(stop); };
+    CHECK(!Mirrors::First(3, silent, {}, {5ms, 20ms}));
+
+    std::stop_source cancel;
+    const Mirrors::Ask cancelling = [&cancel](size_t, const std::function<void()>&, const std::stop_token& stop)
+    {
+        cancel.request_stop();
+        return keep_silent(stop);
+    };
+    CHECK(!Mirrors::First(3, cancelling, cancel.get_token(), {60s, 60s}));
 }

@@ -248,10 +248,13 @@ std::string mod_tagged_asset_url(const xr_string& repository, const xr_string& t
 }
 
 // a small text asset, whole, into memory
-Net::Fetch mod_fetch_text(Net::Client& client, std::string url, size_t limit, std::string& body, ModReason& reason)
+Net::Fetch mod_fetch_text(Net::Client& client, const std::string& url, size_t limit, std::string& body, ModReason& reason)
 {
+    constexpr unsigned Attempts = 3;
     std::string error;
-    const Net::Fetch fetched = Net::FetchText(client, {.url = std::move(url)}, limit, body, error, mod_stop_token());
+    Net::Fetch fetched = Net::FetchText(client, {.url = url}, limit, body, error, mod_stop_token());
+    for (unsigned failures = 1; fetched == Net::Fetch::Failed && failures != Attempts && client.Pause(failures, mod_stop_token()); ++failures)
+        fetched = Net::FetchText(client, {.url = url}, limit, body, error, mod_stop_token());
     if (fetched == Net::Fetch::Refused || fetched == Net::Fetch::Failed)
         reason = {fetched == Net::Fetch::Refused ? Failure::Server : Failure::Network, xr_string(error)};
     return fetched;

@@ -42,8 +42,20 @@
     <string id="st_mods_catalog_loading">
         <text>Loading the Mod Browser...</text>
     </string>
-    <string id="st_mods_catalog_failed">
-        <text>The Mod Browser could not be loaded. Check the connection and open it again.</text>
+    <string id="st_mods_catalog_fail_server">
+        <text>The mod browser server is not responding. Try again later.</text>
+    </string>
+    <string id="st_mods_catalog_fail_network">
+        <text>Check your internet connection. If you use a VPN or a proxy, choose another server.</text>
+    </string>
+    <string id="st_mods_catalog_fail_secure">
+        <text>A secure connection could not be established. Check the date and time on this computer.</text>
+    </string>
+    <string id="st_mods_catalog_fail_outdated">
+        <text>Update the game to view the mod browser.</text>
+    </string>
+    <string id="st_mods_catalog_fail_unexpected">
+        <text>An unexpected error occurred. Try again.</text>
     </string>
     <string id="st_mods_empty">
         <text>No mods installed. Find some in the Mod Browser.</text>
@@ -51,8 +63,14 @@
     <string id="st_mods_empty_search">
         <text>Nothing matches the search. Try other words or turn the tag filters off.</text>
     </string>
+    <string id="st_mods_empty_catalog">
+        <text>There are no mods in the mod browser yet.</text>
+    </string>
     <string id="st_mods_select_hint">
         <text>Select a mod to see it here</text>
+    </string>
+    <string id="st_mods_tag_official">
+        <text>Official</text>
     </string>
     <string id="st_mods_tag_story">
         <text>Story</text>

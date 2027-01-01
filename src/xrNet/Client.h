@@ -47,8 +47,9 @@ struct Answer
 };
 
 // A request with its whole answer, whatever the status: a service explains a refusal in the body. An answer that weighs more than
-// `limit` is given up, and none of it is kept.
-Failure Exchange(Client& client, Request request, std::size_t limit, Answer& answer, const std::stop_token& cancel = {});
+// `limit` is given up, and none of it is kept. `heard` is called with every sign of life from the server.
+Failure Exchange(Client& client, Request request, std::size_t limit, Answer& answer, const std::stop_token& cancel = {},
+    const std::function<void()>& heard = {});
 
 enum class Fetch : std::uint8_t
 {

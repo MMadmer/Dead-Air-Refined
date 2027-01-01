@@ -13,5 +13,5 @@ inline std::string GameAgent() { return std::string("Dead Air Refined/") + DeadA
 
 inline Net::Client GameClient(const Net::Timeouts& timeouts) { return Net::Client({{.agent = GameAgent(), .timeouts = timeouts}}); }
 
-// Releases of modules, the mod catalog, VirusTotal and the review inbox.
-inline constexpr Net::Timeouts ModTimeouts{std::chrono::seconds(5), std::chrono::seconds(10), std::chrono::seconds(15), std::chrono::seconds(60)};
+// Releases of modules, VirusTotal and the review inbox.
+inline constexpr Net::Timeouts ModTimeouts{std::chrono::seconds(5), std::chrono::seconds(10), std::chrono::seconds(15), std::chrono::seconds(30)};

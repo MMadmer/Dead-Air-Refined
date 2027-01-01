@@ -64,6 +64,7 @@ struct Entry
     xr_string listed;     // the listing date
     xr_string minVersion; // the lowest listed version
     xr_string revoked;    // the reason, empty when the module is not revoked
+    bool official{};      // the signed index names it among the game's own modules
     bool hasCard{};       // a card signed by the module's author key is known
     ModRelease::Descriptor release;
     xr_string thumbnailTexture; // "xms_thumbs\<sha256>" once the picture is published, else empty
@@ -80,10 +81,25 @@ enum class Status : u8
     Failed   // no mirror answered and nothing is cached
 };
 
+// Why no mirror gave the catalog. The technical reasons go to the log; the player is told what to do. When the mirrors failed
+// in different ways, the last of these speaks.
+enum class Trouble : u8
+{
+    None,
+    Server,     // a mirror answers, and not with the catalog
+    Connection, // the connection brings nothing
+    Secure,     // a certificate is not trusted, or not at the time this computer shows
+    Outdated,   // the catalog is of a newer format than this game reads
+    Unexpected
+};
+// The string that tells the player what to do about it.
+pcstr Advice(Trouble trouble);
+
 struct Snapshot
 {
     Status status{Status::Idle};
-    xr_string error;
+    Trouble trouble{Trouble::None};
+    xr_string error; // behind Offline and Failed, in words for the log
     u64 serial{};
     bool reviewsWritable{};
     u32 generation{}; // grows whenever anything here changes
@@ -94,8 +110,8 @@ struct Snapshot
 
 // Loads the catalog again: the index from the mirrors, verified and accepted (rollback refused),
 // then cards, VirusTotal results and ratings. The cached copy is shown at once and while no
-// mirror answers.
-void Refresh();
+// mirror answers. A quiet one changes nothing that is shown until the answer is here.
+void Refresh(bool quiet = false);
 std::shared_ptr<const Snapshot> Current();
 
 // The worker fetches the thumbnail of a listed module when asked; the UI thread publishes what

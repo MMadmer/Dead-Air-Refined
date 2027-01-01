@@ -41,6 +41,7 @@ struct ModView
 {
     xr_string id, name, author;
     xr_string picture; // a texture; none: the first letter of the name stands for it
+    xr_string tags; // ready to show
     ModSign sign{ModSign::None};
     bool installed{};
     bool works{true}; // in this session
@@ -129,8 +130,8 @@ enum class CatalogState : u8
 {
     Loading,
     Ready,
-    Stored, // no connection: the copy of the last time
-    Missing, // no connection and no copy
+    Stored, // it did not come: the copy of the last time
+    Missing, // it did not come, and there is no copy
 };
 
 // What a question about a mod shows.
@@ -146,6 +147,7 @@ struct Mods final : Model
 {
     Field<bool> browser{*this}; // which of the two lists is open
     Field<CatalogState> catalog{*this};
+    Field<xr_string> trouble{*this}; // why the catalog did not come and what to do, ready to show
     List<ModView> mods{*this};
     Field<bool> filtered{*this}; // by words or tags
     Field<xr_string> query{*this};

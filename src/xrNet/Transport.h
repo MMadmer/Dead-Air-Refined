@@ -60,7 +60,11 @@ enum class Failure : std::uint8_t
     None,
     Unavailable, // the system's client did not start
     Address,     // not an address, or one the client's rule refuses
+    Name,        // the server's name leads nowhere
     Connect,
+    Secure,      // the handshake broke off
+    Certificate, // the server's is not trusted, or not at the time this computer shows
+    Silence,     // nothing came in time
     Request,     // sent, and never answered
     Transfer,    // the answer broke off
     TooLarge,

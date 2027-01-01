@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <charconv>
 #include <fstream>
+#include <set>
 
 using tests::Server;
 using tests::client_of;
@@ -281,6 +282,27 @@ TEST(net, the_client_refuses_before_it_sends)
     CHECK(server.requests.empty());
     CHECK(Net::Exchange(client, {.url = kUrl}, 100, answer) == Net::Failure::None && answer.body == kAsset);
     CHECK(Net::Exchange(client, {.url = kUrl}, 10, answer) == Net::Failure::TooLarge && answer.body.empty());
+}
+
+TEST(net, a_sign_of_life_is_told_at_once)
+{
+    Server server{kAsset, {{.status = 200}, {.status = 500}, {.status = 0}}};
+    Net::Client client = client_of(server);
+    Net::Answer answer;
+    unsigned heard = 0;
+    const auto hear = [&heard] { ++heard; };
+    CHECK(Net::Exchange(client, {.url = kUrl}, 100, answer, {}, hear) == Net::Failure::None && heard > 2);
+    heard = 0;
+    CHECK(Net::Exchange(client, {.url = kUrl}, 100, answer, {}, hear) == Net::Failure::None && answer.status == 500 && heard);
+    heard = 0;
+    CHECK(Net::Exchange(client, {.url = kUrl}, 100, answer, {}, hear) == Net::Failure::Connect && !heard);
+}
+
+TEST(net, every_failure_has_words_of_its_own)
+{
+    std::set<std::string> words;
+    for (int kind = 0; kind <= static_cast<int>(Net::Failure::Cancelled); ++kind)
+        CHECK(words.insert(Net::Describe(static_cast<Net::Failure>(kind))).second, "%d", kind);
 }
 
 TEST(net, a_length_is_judged_where_a_body_follows_it)

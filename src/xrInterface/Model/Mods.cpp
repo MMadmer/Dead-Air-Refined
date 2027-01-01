@@ -103,6 +103,13 @@ xr_vector<xr_string> mods_split_tags(const xr_string& text)
     return tags;
 }
 
+// Of the game's own mods. Only the game gives it: an author's tags are those of the vocabulary, which has no such word.
+constexpr pcstr OfficialTag = "official";
+
+// A catalog that did not come is asked for again by itself, less and less often, ms.
+constexpr u32 FirstPatience = 15'000;
+constexpr u32 LongestPatience = 60'000;
+
 xr_string mods_tag_name(const xr_string& tag) { return mods_text(("st_mods_tag_" + tag).c_str()); }
 
 // What an installed mod says of the games it is for: every game, the ordinary game, its own mode, a mode of the game,
@@ -175,6 +182,7 @@ private:
         xr_vector<xr_string> tags;
         xr_string links[XMS::LinkKinds];
         bool network{};
+        bool official{}; // the signed index names it among the game's own
         xr_string date;
         bool withdrawn{}; // installed from the browser, then taken out of it by its author: no update of it is accepted
         xr_string revoked; // why an installed mod without an entry was revoked
@@ -199,6 +207,7 @@ private:
 
     void Command();
     void Gather();
+    void AskAgain(bool news);
     void FromModule(Item& item, const XMS::Module& module);
     void FromCard(Item& item, const ModCatalog::Entry& entry) const;
     void Show();
@@ -245,8 +254,8 @@ private:
     std::unordered_map<std::string, bool> m_enabled, m_leaves; // as the disk says, while nothing changed it
     xr_string m_reviewed; // the one whose reviews were asked for
     u32 m_asked{};
+    u32 m_again{}, m_patience{FirstPatience}; // when the catalog that did not come is asked for again, the wait after that
     bool m_dirty{true}, m_gather{true};
-    bool m_catalog_asked{};
     bool m_follows_news{true}; // until the player chooses, the page of the installed is that of the first with news
 };
 
@@ -346,6 +355,7 @@ void ModsSource::FromCard(Item& item, const ModCatalog::Entry& entry) const
     if (XMS::ValidGithubRepo(entry.github.c_str()))
         item.links[size_t(XMS::LinkKind::GitHub)] = "https://github.com/" + entry.github;
     item.network = card.network;
+    item.official = entry.official;
     item.mode = mods_card_mode(card);
     item.date = entry.listed;
 }
@@ -379,13 +389,22 @@ void ModsSource::Gather()
                 FromCard(m_items.emplace_back(), *entry);
     }
 
+    // of what is on the disk, its files are the proof
+    for (Item& item : m_items)
+        if (const ModuleStatus* status = StatusOf(item); item.official || (status && status->official))
+            item.tags.insert(item.tags.begin(), OfficialTag);
+
     const Filter& filter = Now();
     xr_vector<ui::ModTag> tags;
-    for (const xr_string& tag : ModRelease::TagVocabulary())
+    const auto offer = [&](const xr_string& tag)
+    {
         tags.push_back({tag, mods_tag_name(tag), std::ranges::find(filter.tags, tag) != filter.tags.end(),
             std::ranges::any_of(m_items, [&tag](const Item& item) {
                 return std::ranges::find(item.tags, tag) != item.tags.end();
             })});
+    };
+    offer(OfficialTag);
+    std::ranges::for_each(ModRelease::TagVocabulary(), offer);
     m_model.tags.Set(std::move(tags));
 
     // the folded text outlives the words that point into it
@@ -479,7 +498,7 @@ ModSign ModsSource::SignOf(const Item& item, const ModuleStatus* status, bool le
         return ModSign::Installed;
     if (item.module && item.module->disabled)
         return ModSign::Off;
-    return status && status->official ? ModSign::Official : ModSign::None;
+    return item.official || (status && status->official) ? ModSign::Official : ModSign::None;
 }
 
 void ModsSource::Show()
@@ -495,11 +514,15 @@ void ModsSource::Show()
     switch (m_catalog->status)
     {
     case ModCatalog::Status::Ready: m_model.catalog = ui::CatalogState::Ready; break;
-    case ModCatalog::Status::Offline: m_model.catalog = ui::CatalogState::Stored; break;
+    case ModCatalog::Status::Offline:
+        m_model.catalog = m_catalog->entries.empty() ? ui::CatalogState::Missing : ui::CatalogState::Stored;
+        break;
     case ModCatalog::Status::Failed: m_model.catalog = ui::CatalogState::Missing; break;
     // the copy of the last time is shown while the catalog is on its way
     default: m_model.catalog = m_catalog->entries.empty() ? ui::CatalogState::Loading : ui::CatalogState::Ready; break;
     }
+    m_model.trouble = m_catalog->trouble == ModCatalog::Trouble::None ? xr_string() :
+                                                                        mods_text(ModCatalog::Advice(m_catalog->trouble));
 
     xr_vector<ui::ModView> rows;
     rows.reserve(m_items.size());
@@ -514,6 +537,7 @@ void ModsSource::Show()
         row.name = item.name;
         row.author = item.author;
         row.picture = Picture(item);
+        row.tags = item.tagsText;
         row.sign = SignOf(item, status, leaves, enabled);
         row.installed = item.module != nullptr;
         row.works = !item.module || !item.module->disabled;
@@ -754,6 +778,30 @@ ui::ModOffer ModsSource::Offer(const Item& item) const
 
 // ---- the source and the commands --------------------------------------------------------------------
 
+// While the browser is looked at, a catalog that did not come is asked for again, and nothing on the screen changes until it
+// is here. `news`: the services have just said how the last attempt ended.
+void ModsSource::AskAgain(const bool news)
+{
+    using ModCatalog::Status;
+    const ModCatalog::Snapshot& catalog = *m_catalog;
+    const u32 now = Device.dwTimeContinual;
+    if (catalog.status == Status::Ready)
+        m_patience = FirstPatience;
+    if (catalog.status != Status::Offline && catalog.status != Status::Failed)
+        return;
+    if (news)
+    {
+        m_again = now + m_patience;
+        m_patience = std::min(m_patience * 2, LongestPatience);
+    }
+    // a game too old for the catalog stays too old
+    else if (m_model.browser && catalog.trouble != ModCatalog::Trouble::Outdated && static_cast<s32>(now - m_again) >= 0)
+    {
+        m_again = now + LongestPatience;
+        ModCatalog::Refresh(true);
+    }
+}
+
 void ModsSource::Follow()
 {
     // the services work by themselves; five looks a second are enough for a scale of a hundred steps
@@ -768,12 +816,17 @@ void ModsSource::Follow()
     const bool other_catalog = !m_catalog || catalog->generation != m_catalog->generation;
     const bool other_installs =
         !std::ranges::equal(snapshot.installs, m_snapshot.installs, {}, &ModuleStatus::id, &ModuleStatus::id);
+    const bool other_officials =
+        !std::ranges::equal(snapshot.modules, m_snapshot.modules, {}, &ModuleStatus::official, &ModuleStatus::official);
     const bool other_reviews = !m_reviewed.empty() && ModCatalog::GetReviews(m_reviewed.c_str()) != m_reviews;
     if (!m_dirty && !other_catalog && !other_reviews && switches == m_switches &&
         snapshot.modules == m_snapshot.modules && snapshot.installs == m_snapshot.installs &&
         snapshot.restartPrompt == m_snapshot.restartPrompt)
+    {
+        AskAgain(false);
         return;
-    m_gather |= other_catalog || other_installs;
+    }
+    m_gather |= other_catalog || other_installs || other_officials;
     if (m_dirty ||
         !std::ranges::equal(snapshot.modules, m_snapshot.modules, {}, &ModuleStatus::state, &ModuleStatus::state))
         m_leaves.clear();
@@ -783,6 +836,7 @@ void ModsSource::Follow()
     if (m_gather)
         Gather();
     Show();
+    AskAgain(other_catalog);
 }
 
 void ModsSource::Command()
@@ -798,9 +852,9 @@ void ModsSource::Command()
     m_model.browse.Set([this](bool browser) -> pcstr
     {
         m_model.browser = browser;
-        // the catalog loads when the browser is first looked at; the cached copy shows meanwhile
-        if (browser && !std::exchange(m_catalog_asked, true))
-            ModCatalog::Refresh();
+        // the catalog loads when the browser is first looked at, and again while it did not come; the cached copy shows meanwhile
+        if (const ModCatalog::Status status = ModCatalog::Current()->status; browser && status != ModCatalog::Status::Ready)
+            ModCatalog::Refresh(status == ModCatalog::Status::Offline);
         DirtyList();
         return nullptr;
     });

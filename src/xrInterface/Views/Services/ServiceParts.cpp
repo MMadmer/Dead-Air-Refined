@@ -17,6 +17,22 @@
 #include "xrUICore/XML/UIXmlInitBase.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 
+namespace
+{
+// A picture keeps its shape and fills its window: what does not fit is cut off, on both sides alike.
+void cut_to_window(CUIStatic& picture)
+{
+    Fvector2 size{}, window{};
+    UI().ClientToScreenScaled(window, picture.GetWidth(), picture.GetHeight());
+    if (!picture.GetShader()->GetBaseTextureResolution(size) || size.x < 1.f || size.y < 1.f || window.x < 1.f || window.y < 1.f)
+        return;
+    const float aspect = window.x / window.y;
+    const Fvector2 part{std::min(size.x, size.y * aspect), std::min(size.y, size.x / aspect)};
+    const Fvector2 at{(size.x - part.x) * 0.5f, (size.y - part.y) * 0.5f};
+    picture.SetTextureRect(Frect().set(at.x, at.y, at.x + part.x, at.y + part.y));
+}
+} // namespace
+
 CUIStatic* ServiceParts::CreateSign(CUIXml& xml, pcstr path, CUIWindow* parent)
 {
     CUIStatic* sign = UIHelper::CreateStatic(xml, path, parent, false);
@@ -172,11 +188,16 @@ xr_string ServiceParts::Initial(const xr_string& name)
 
 void ServiceParts::SetPicture(CUIStatic* picture, CUIStatic* initial, const xr_string& texture, const xr_string& name)
 {
-    const bool shown = picture && !texture.empty() && picture->InitTexture(texture.c_str(), false);
+    bool shown = false;
     if (picture)
     {
+        // Its answer is whether the picture is a part of a sheet, not whether there is one.
+        const bool of_sheet = !texture.empty() && picture->InitTexture(texture.c_str(), false);
+        shown = !texture.empty() && picture->GetShader()->inited();
         if (!shown)
             picture->GetShader()->destroy();
+        else if (!of_sheet)
+            cut_to_window(*picture);
         picture->Show(shown);
     }
     if (initial)

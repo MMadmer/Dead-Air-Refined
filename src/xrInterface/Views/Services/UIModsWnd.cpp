@@ -137,6 +137,7 @@ bool CUIModsWnd::Init()
         ServiceParts::CreateSign(xml, "main:catalog:globe", m_catalog);
         m_catalogCross = ServiceParts::CreateSign(xml, "main:catalog:cross", m_catalog);
         m_catalogText = UIHelper::CreateStatic(xml, "main:catalog:text", m_catalog, false);
+        m_catalogReason = UIHelper::CreateStatic(xml, "main:catalog:reason", m_catalog, false);
         m_catalogScale = UIHelper::CreateProgressBar(xml, "main:catalog:progress", m_catalog, false);
         m_catalogRetry = ServiceParts::CreateButton(xml, "main:catalog:retry", m_catalog);
     }
@@ -188,6 +189,7 @@ bool CUIModsWnd::Init()
         m_grid.ToBegin();
     });
     m_binder.Bind(m_model.catalog, [this](ui::CatalogState) { ShowParts(); });
+    m_binder.Bind(m_model.trouble, [this](const xr_string&) { ShowParts(); });
     m_binder.Watch(m_model.mods, [this] { ShowParts(); });
     m_binder.Bind(m_model.query, [this](const xr_string& words)
     {
@@ -336,6 +338,11 @@ void CUIModsWnd::ShowParts()
             m_catalogCross->Show(lost);
         if (m_catalogText)
             m_catalogText->Show(lost);
+        if (m_catalogReason)
+        {
+            m_catalogReason->Show(lost);
+            m_catalogReason->SetText(m_model.trouble->c_str());
+        }
         if (m_catalogScale)
             m_catalogScale->Show(!lost);
         if (m_catalogRetry)
@@ -351,9 +358,9 @@ void CUIModsWnd::ShowParts()
         return;
     pcstr said = nullptr;
     if (missing)
-        said = state == CatalogState::Missing ? "st_mods_catalog_failed" : "st_mods_catalog_loading";
+        said = state == CatalogState::Missing ? "st_services_no_net" : "st_mods_catalog_loading";
     else if (m_model.mods.Empty())
-        said = m_model.filtered || m_model.browser ? "st_mods_empty_search" : "st_mods_empty";
+        said = m_model.filtered ? "st_mods_empty_search" : m_model.browser ? "st_mods_empty_catalog" : "st_mods_empty";
     m_listStatus->Show(said && !instead);
     if (said)
         ServiceParts::SetWords(m_listStatus, said);

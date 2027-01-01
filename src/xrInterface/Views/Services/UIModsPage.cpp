@@ -257,7 +257,7 @@ void CUIModsPage::ShowPage(const ui::ModPage& page)
 void CUIModsPage::Lay()
 {
     const float words = ServiceParts::Flow(
-        {m_name, m_author, m_version, m_status, m_verdict, m_mode, m_tags, m_network}, m_top, m_gap);
+        {m_name, m_author, m_tags, m_version, m_status, m_verdict, m_mode, m_network}, m_top, m_gap);
     if (m_version && m_news && m_news->IsShown())
     {
         const float y = m_version->GetWndPos().y;

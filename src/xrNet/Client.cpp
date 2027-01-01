@@ -30,9 +30,12 @@ bool one_line(std::string_view text) { return text.find_first_of(std::string_vie
 bool carries_body(const Net::Request& request) { return request.method != "HEAD"; }
 
 // `carried`: the length the answer names is of the body that follows.
-Net::Failure read_whole(Net::Response& response, bool carried, std::size_t limit, std::string& body)
+Net::Failure read_whole(
+    Net::Response& response, bool carried, std::size_t limit, std::string& body, const std::function<void()>& heard = {})
 {
     body.clear();
+    if (heard)
+        heard();
     if (carried && response.ContentLength() > limit)
         return Net::Failure::TooLarge;
     while (true)
@@ -49,6 +52,8 @@ Net::Failure read_whole(Net::Response& response, bool carried, std::size_t limit
             return failure;
         }
         body.append(reinterpret_cast<const char*>(piece.data()), piece.size());
+        if (heard)
+            heard();
     }
 }
 } // namespace
@@ -60,7 +65,11 @@ const char* Net::Describe(Failure failure)
     case Failure::None: return "";
     case Failure::Unavailable: return "the HTTP client could not start";
     case Failure::Address: return "the address cannot be asked";
+    case Failure::Name: return "the name of the server was not found";
     case Failure::Connect: return "could not connect";
+    case Failure::Secure: return "the secure connection broke off";
+    case Failure::Certificate: return "the certificate of the server is not trusted";
+    case Failure::Silence: return "nothing came in time";
     case Failure::Request: return "the request failed";
     case Failure::Transfer: return "the transfer was interrupted";
     case Failure::TooLarge: return "the answer is larger than allowed";
@@ -123,15 +132,15 @@ bool Net::Client::Pause(unsigned failures, const std::stop_token& cancel) const
     return !cancel.stop_requested();
 }
 
-Net::Failure Net::Exchange(
-    Client& client, Request request, std::size_t limit, Answer& answer, const std::stop_token& cancel)
+Net::Failure Net::Exchange(Client& client, Request request, std::size_t limit, Answer& answer, const std::stop_token& cancel,
+    const std::function<void()>& heard)
 {
     Failure failure{};
     const bool carried = carries_body(request);
     const std::unique_ptr<Response> response = client.Send(std::move(request), cancel, failure);
     if (!response)
         return failure;
-    failure = read_whole(*response, carried, limit, answer.body);
+    failure = read_whole(*response, carried, limit, answer.body, heard);
     answer.status = response->status;
     answer.headers = std::move(response->headers);
     return failure;

@@ -47,6 +47,7 @@ private:
     CUIStatic* m_off{};
     CUIStatic* m_name{};
     CUIStatic* m_author{};
+    CUIStatic* m_tags{};
     CUIStatic* m_star{};
     CUIStatic* m_rating{};
     CUIStatic* m_sign{};

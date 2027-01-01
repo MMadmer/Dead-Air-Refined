@@ -239,7 +239,10 @@ sig = ...
   serial below the highest it has accepted (rollback protection). A copy kept from before, where
   the newer one could not be written, serves until that one is fetched again.
 - `mirrors`: base URLs (`https://`, ending in `/`) the client also tries, after the ones
-  built into the game. This is how the catalog moves host without a game release.
+  built into the game (section 13). This is how the catalog moves host without a game release.
+- `official` (optional): the ids of the listed modules that are the game's own, `<id>, <id>`. The
+  browser gives them the tag of 6.2. The index is signed by the catalog alone, so an author cannot
+  put his module there. A game before 1.7.1 ignores the key.
 - `[virustotal]`: section 11.
 - `[mods]`: `<module id> = <owner/repo>, <author key>, <lowest listed version>, <date>`.
   A release below the lowest listed version is not offered. `<date>` is the day the module
@@ -350,6 +353,13 @@ the author picks.
 A comma list from this vocabulary; other words are ignored:
 `story`, `quests`, `gameplay`, `weapons`, `equipment`, `npcs`, `mutants`, `locations`,
 `graphics`, `audio`, `interface`, `fixes`.
+
+The Mods window shows the tags on the card of a module, on its page and in the filter.
+
+**Official** is no word of the vocabulary: an author who writes it has it dropped like any other unknown word.
+The game itself gives this tag, first among the others, to an installed module whose files are a release of the
+signed list of official modules (MOD_UPDATES 4.1), and to a module the browser offers when the signed index
+names it in `official` (5.2).
 
 ## 7. Listing requirements
 
@@ -933,10 +943,25 @@ control characters and the UI's colour codes are removed.
 ## 13. Reliability
 
 - Free static hosting only: GitHub Pages, jsDelivr and raw.githubusercontent.com serve the
-  same `public/` folder. The game tries the built-in mirrors, then the signed `mirrors`.
-  Moving the catalog is pushing the same files elsewhere and adding the URL.
+  same `public/` folder. Moving the catalog is pushing the same files elsewhere and adding the URL.
+- All three may stand behind one network (Fastly's, when this was written), so what blocks or slows that network
+  takes them together. The last built-in mirror is therefore the same folder through `api.github.com`, which is
+  GitHub's own network. It answers an address 60 times an hour, and everybody behind a VPN has one address: it is
+  asked after all the others.
+- Every file of the catalog - the index, the cards, the thumbnails, the reviews - is asked for in the same way
+  (`src/xrServices/Mirrors.h`). The mirror that served last is asked first, then the built-in ones, then the signed
+  `mirrors`. One that fails hands over at once; one that is silent for 2 seconds has the next one asked beside it,
+  and is given up after 20 seconds of silence. The first good answer is taken: an index has to be signed, readable
+  and not older than the accepted one, a thumbnail has to have the hash its card names.
+- The connection goes through the proxy of the system (Windows: the proxy settings of the user, automatic ones
+  included, HTTP proxies only; Linux: the variables of the environment). IPv4 is tried soon after an IPv6 address
+  that does not answer (Windows 10 1903 and later; always on Linux).
+- When no mirror gives the index, the window says what to do about it: check the connection, check the date and time
+  (a certificate is not trusted), try later (the server answers with something else), update the game (a newer
+  format). The log has a line for every mirror with the technical reason. While the browser is open the catalog is
+  asked for again by itself after 15, 30 and then every 60 seconds; **Try again** and opening the browser again ask at once.
 - The game keeps the last accepted catalog, cards and thumbnails in `modules\.catalog\`
-  and shows them when every mirror is down. Installing needs only the module's own GitHub
+  and shows them at once, and for as long as every mirror is down. Installing needs only the module's own GitHub
   release, as updating always did.
 - If the maintainer stops, nothing stops: submissions and withdrawals are judged and
   carried out; updates come from the authors' releases; VirusTotal results, the
@@ -965,8 +990,8 @@ The Mods window gains a **Browser** switch. In browser mode: a search field that
 as it is typed - every word must match the start of a word of the name, author, tags or
 description, a word of five letters or more tolerates one typo, case and `ё`/`е` do not
 matter, the name weighs most - tag filters, sorting by relevance, rating, date or name, and per
-module its thumbnail, name, author, version, target mode, rating, badges (installed,
-update, VirusTotal verdict). The details show the full card, the rating and the reviews,
+module its thumbnail, name, author, tags, rating and badge (installed, update, VirusTotal verdict). A catalog
+without modules says so, in other words than a search that found nothing. The details show the full card, the rating and the reviews,
 **Write a review**, the website (AP-PRO/ModDB), the VirusTotal report and **Install**. An
 installed module that the catalog lists shows the same rating and reviews. The installed list gains **Enable/Disable** and
 **Remove** (with a confirmation naming the module; applied at the next start like an

@@ -98,6 +98,7 @@ private:
     CUIWindow* m_catalog{}; // in place of both panes while there is no catalog
     CUIWindow* m_catalogCross{};
     CUIStatic* m_catalogText{};
+    CUIStatic* m_catalogReason{};
     CUIProgressBar* m_catalogScale{};
     CUIButton* m_catalogRetry{};
     CUIWindow* m_pane{}; // the steel between the panes
