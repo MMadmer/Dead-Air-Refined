@@ -5,7 +5,7 @@ endif()
 
 include(XRay.Kernels)
 set(_modules xrAICore xrAssets xrCDB xrCore xrCrowd xrDevices xrEffects xrEngine xrInterface xrLife xrLocalization
-    xrMaterialSystem xrNav xrPhysics xrScriptEngine xrServices xrSound xrUICore)
+    xrMaterialSystem xrNav xrPhysics xrScriptEngine xrServices xrSound xrUICore xrXms)
 foreach (_folder IN LISTS _modules ITEMS xrGame xrContentSync xrNet xrVoxel utils Layers xr_3da tests)
     add_subdirectory(${_folder})
 endforeach()

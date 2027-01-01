@@ -4,7 +4,7 @@
 // Which name a module may go by (docs/dead-air/XMS_ARCHITECTURE.md) and what the next start does with the staged ones: a
 // removal or an update touches the folders of its own module alone.
 #include "xrCore/xrCore.h"
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 
 #include "check.h"
 

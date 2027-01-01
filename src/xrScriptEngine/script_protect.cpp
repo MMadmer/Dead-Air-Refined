@@ -5,7 +5,7 @@
 
 #include "script_protect.hpp"
 #include "xrCore/DiskFiles.h"
-#include "xrCore/XMS/xms_catalog.h"
+#include "xrXms/xms_catalog.h"
 
 #include <algorithm>
 #include <string_view>

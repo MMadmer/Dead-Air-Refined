@@ -6,11 +6,11 @@
 // and two that must stay out. All the readers made of them is a golden.
 #include "xrCore/xrCore.h"
 #include "xrCore/XML/XMLDocument.hpp"
-#include "xrCore/XMS/xms_assets.h"
-#include "xrCore/XMS/xms_core.h"
-#include "xrCore/XMS/xms_level_edits.h"
-#include "xrCore/XMS/xms_level_things.h"
-#include "xrCore/XMS/xms_ltx.h"
+#include "xrXms/xms_assets.h"
+#include "xrXms/xms_core.h"
+#include "xrXms/xms_level_edits.h"
+#include "xrXms/xms_level_things.h"
+#include "xrXms/xms_ltx.h"
 
 #include "check.h"
 

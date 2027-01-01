@@ -7,7 +7,7 @@
 #include "TextMarks.h"
 
 #include "xrCore/XML/XMLDocument.hpp"
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 
 #include <algorithm>
 

@@ -17,8 +17,8 @@
 #include "xrCore/Platform/System.h"
 #include "xrCore/ProductVersion.h"
 #include "xrCore/Threading/OwnThread.h"
-#include "xrCore/XMS/xms_catalog.h"
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_catalog.h"
+#include "xrXms/xms_core.h"
 #include "xrNet/Hash.h"
 #include "xrNet/Text.h"
 

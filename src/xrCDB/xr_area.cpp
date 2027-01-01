@@ -5,8 +5,8 @@
 #include "Include/xrAPI/xrAPI.h"
 #include "ISpatial.h"
 #include "xrCore/DiskFiles.h"
-#include "xrCore/XMS/xms_core.h"
-#include "xrCore/XMS/xms_level_edits.h"
+#include "xrXms/xms_core.h"
+#include "xrXms/xms_level_edits.h"
 
 //----------------------------------------------------------------------
 // Class	: CObjectSpaceData

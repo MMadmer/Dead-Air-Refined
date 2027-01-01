@@ -4,7 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Services/UIModsWnd.h"
 
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrInterface/Views/Services/ServiceParts.h"

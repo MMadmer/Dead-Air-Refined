@@ -13,7 +13,7 @@
 #include "base/relation_rules.h"
 #include "item/upgrade_rules.h"
 #include "creature/ai/monsters/brain_plan.h"
-#include "xrCore/XMS/xms_catalog.h"
+#include "xrXms/xms_catalog.h"
 #include "xrScriptEngine/script_protect.hpp"
 #include "xrScriptEngine/Functor.hpp"
 #include "object/script_game_object.h"

@@ -15,6 +15,7 @@
 #include "xrCore/Platform/System.h"
 
 #include "check.h"
+#include "xrXms/Layers.h"
 
 #include <chrono>
 #include <cstdarg>
@@ -518,6 +519,7 @@ static int run(int argc, char** argv)
             g_log.pop_front();
     }, nullptr));
     xrDebug::Initialize("");
+    XMS::Install();
     Core.Initialize("GrizzlyTests", "", false);
     Platform::set_fault_handlers(&stops);
     const int code = run_here(chosen);

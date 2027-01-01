@@ -4,7 +4,7 @@
 #include "StdAfx.h"
 #include "base/upgrade_graph.h"
 
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 
 #include <format>
 

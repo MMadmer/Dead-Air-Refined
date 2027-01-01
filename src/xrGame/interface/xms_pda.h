@@ -18,7 +18,7 @@
 // every PDA the level builds.
 // Contract: docs/dead-air/MODDING.md, "PDA layouts".
 
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 
 class CUIPdaLayout;
 struct lua_State;

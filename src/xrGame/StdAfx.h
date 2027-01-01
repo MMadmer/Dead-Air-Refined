@@ -26,7 +26,7 @@
 #include "xrCore/_vector3d_ext.h"
 #include "xrCore/PostProcess/PPInfo.hpp"
 #include "xrCore/XML/XMLDocument.hpp"
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 #include "xrCore/xrPool.h"
 
 #include "Include/xrRender/animation_blend.h"

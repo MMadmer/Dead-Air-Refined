@@ -48,13 +48,13 @@ MODULES = [
     ("game base", ["src/xrGame/StdAfx.h", "src/xrGame/pch_script.h"]),
 ] + [(name, [f"src/{name}/*"]) for name in (
     "xrNet", "xrContentSync", "xrAssets", "xrLocalization", "xrMaterialSystem", "xrDevices", "xrSound", "xrScriptEngine",
-    "xrVoxel", "xrServices", "xrCDB", "xrEffects", "xrNav", "xrCrowd", "xrLife", "xrAICore", "xrPhysics", "xrEngine", "xrUICore",
+    "xrXms", "xrVoxel", "xrServices", "xrCDB", "xrEffects", "xrNav", "xrCrowd", "xrLife", "xrAICore", "xrPhysics", "xrEngine", "xrUICore",
     "xrInterface", "xr_3da")]
 
 # From the module all stand on to the ones nothing stands on.
 ORDER = [
     "xrNet", "xrContentSync",                                                                  # platform: without the engine
-    "xrCore", "Include", "world",                                                              # base and platform
+    "xrCore", "Include", "world", "xrXms",                                                              # base and platform
     "xrAssets", "xrLocalization", "xrMaterialSystem", "xrDevices", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices",  # services
     "xrCDB",                                                                                   # scene
     "animation", "xrEffects", "xrNav", "xrCrowd", "xrLife", "xrAICore", "xrPhysics",         # simulation
@@ -66,8 +66,9 @@ ORDER = [
 ]
 
 # What a module includes at all, where that is less than its place in ORDER allows. The life of the world is worked out from facts
-# on any thread, for the game, for its tests and for a leap of time alike: it knows no object, no script and no device.
-ALONE = {"xrLife": ("xrCore",)}
+# on any thread, for the game, for its tests and for a leap of time alike: it knows no object, no script and no device. The modules
+# of mods are read before there is an engine, and answer the kernel by FileLayers.
+ALONE = {"xrXms": ("xrCore", "xrNet"), "xrLife": ("xrCore",)}
 
 # Where a module's files look for a header beside their own folder and src, as its CMakeLists.txt says.
 SEARCH = {

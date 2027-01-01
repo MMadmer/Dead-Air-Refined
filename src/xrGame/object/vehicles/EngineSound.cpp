@@ -7,7 +7,7 @@
 #include "object/GameObject.h"
 #include "object/carried_sounds.h"
 #include "object/vehicles/DriveTrain.h"
-#include "xrCore/XMS/xms_assets.h"
+#include "xrXms/xms_assets.h"
 
 namespace
 {

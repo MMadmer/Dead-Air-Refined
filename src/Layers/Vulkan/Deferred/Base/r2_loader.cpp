@@ -7,9 +7,9 @@
 #include "Common/LevelStructure.hpp"
 #include "xrAssets/Lane.h"
 #include "xrEngine/IGame_Persistent.h"
-#include "xrCore/XMS/xms_core.h"
-#include "xrCore/XMS/xms_level_edits.h"
-#include "xrCore/XMS/xms_level_things.h"
+#include "xrXms/xms_core.h"
+#include "xrXms/xms_level_edits.h"
+#include "xrXms/xms_level_things.h"
 #include "Layers/Vulkan/Render/xms_glows.h"
 #include "xrCore/_fbox2.h"
 

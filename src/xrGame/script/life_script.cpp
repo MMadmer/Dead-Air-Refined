@@ -8,7 +8,7 @@
 #include "alife/life_facts.h"
 #include "alife/life_view.h"
 #include "xrCore/FTimer.h"
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrLocalization/StringTable.h"

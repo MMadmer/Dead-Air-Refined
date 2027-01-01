@@ -22,10 +22,8 @@
 //   void put(node, key, value, from)       the key takes the value of the parent `from`
 //   void take(node, key)                   the key goes
 
-namespace XMS
-{
 template <class Model>
-void PropagateKey(Model& model, const typename Model::Name& changed, const typename Model::Name& key, int depth = 0)
+void propagate_key(Model& model, const typename Model::Name& changed, const typename Model::Name& key, int depth = 0)
 {
     // a chain is never this long; a loop that removing and making sections again could tie ends here
     if (depth >= 64)
@@ -58,7 +56,6 @@ void PropagateKey(Model& model, const typename Model::Name& changed, const typen
             model.put(*node, key, value, *from);
         else
             model.take(*node, key);
-        PropagateKey(model, child, key, depth + 1);
+        propagate_key(model, child, key, depth + 1);
     }
 }
-} // namespace XMS

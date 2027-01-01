@@ -5,7 +5,7 @@
 #include "ModRelease.h"
 
 #include "xrCore/Text/CodePage.h"
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 #include "xrNet/Text.h"
 
 #include <array>

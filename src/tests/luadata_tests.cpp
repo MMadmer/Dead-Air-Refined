@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The reader of what a module describes (xrCore/XMS/xms_luadata.h): characters, items and the descriptions of textures,
+// The reader of what a module describes (xrXms/xms_luadata.h): characters, items and the descriptions of textures,
 // sounds and models are read by it.
 #include "xrCore/stdafx.h"
 
-#include "xrCore/XMS/xms_luadata.h"
+#include "xrXms/xms_luadata.h"
 
 #include "check.h"
 

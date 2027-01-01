@@ -7,12 +7,12 @@
 #include "xrCore/stdafx.h"
 
 #include "xrCore/Text/CodePage.h"
-#include "xrCore/XMS/xms_core.h"
-#include "xrCore/XMS/xms_cut_clip.h"
-#include "xrCore/XMS/xms_level_things.h"
-#include "xrCore/XMS/xms_ltx.h"
-#include "xrCore/XMS/xms_ltxp.h"
-#include "xrCore/XMS/xms_netrule.h"
+#include "xrXms/xms_core.h"
+#include "xrXms/xms_cut_clip.h"
+#include "xrXms/xms_level_things.h"
+#include "xrXms/xms_ltx.h"
+#include "xrXms/xms_ltxp.h"
+#include "xrXms/xms_netrule.h"
 #include "xrInterface/Views/Pda/PdaButton.h"
 
 #include "rule_cases.h"

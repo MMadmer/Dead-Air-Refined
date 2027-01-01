@@ -9,7 +9,7 @@
 #include "xrEngine/xr_ioc_cmd.h"
 
 #include "xrCore/Text/CodePage.h"
-#include "xrCore/XMS/xms_catalog.h"
+#include "xrXms/xms_catalog.h"
 #include "xrCore/os_clipboard.h"
 
 #include <algorithm>

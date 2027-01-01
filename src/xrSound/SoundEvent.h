@@ -6,7 +6,7 @@
 #include "Sound.h"
 #include "xrCore/AnyButLast.h"
 
-#include "xrCore/XMS/xms_assets.h"
+#include "xrXms/xms_assets.h"
 
 // A sound that follows what its thing does: loops laid over one another by the thing's numbers - an engine's turns, its
 // load, its speed - and sounds of its moments, a start or a change of gear. A module describes one in a .sndevent

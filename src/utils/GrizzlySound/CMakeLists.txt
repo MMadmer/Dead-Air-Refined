@@ -35,6 +35,7 @@ target_link_libraries(GrizzlySound PRIVATE
     xrMaterialSystem
     xrSound
     xrVoxel
+    xrXms
     OpenAL::OpenAL
     Ogg::Ogg
     Vorbis::Vorbis

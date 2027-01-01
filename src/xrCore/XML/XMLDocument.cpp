@@ -3,7 +3,7 @@
 #include "XMLDocument.hpp"
 #include "ModScript.h"
 #include "XmlLayers.h"
-#include "xrCore/XMS/xms_xml.h"
+#include "xrCore/FileLayers.h"
 
 pcstr UI_PATH = UI_PATH_DEFAULT;
 pcstr UI_PATH_WITH_DELIMITER = UI_PATH_DEFAULT_WITH_DELIMITER;
@@ -198,7 +198,7 @@ bool XMLDocument::Load(pcstr path, pcstr xml_filename, bool fatal)
 
     LayMods(path, xml_filename);
     // XMS module DOM patches ride on the parsed document
-    XMS::ApplyXmlPatches(*this, xml_filename);
+    file_layers().Patch(*this, xml_filename);
     return true;
 }
 

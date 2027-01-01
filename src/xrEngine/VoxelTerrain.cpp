@@ -6,7 +6,7 @@
 #include "IGame_Level.h"
 #include "VoxelTerrainEdits.h"
 #include "xrCDB/xr_area.h"
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
 namespace

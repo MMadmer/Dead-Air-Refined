@@ -8,8 +8,8 @@
 // What the catalog trusts - the index, its keys, protected mode - is XMS::Catalog in xrCore.
 
 #include "ModRelease.h"
-#include "xrCore/XMS/xms_catalog.h"
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_catalog.h"
+#include "xrXms/xms_core.h"
 
 #include <memory>
 #include <optional>

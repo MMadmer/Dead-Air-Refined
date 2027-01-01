@@ -6,7 +6,7 @@
 #include "check.h"
 
 #include "xrCore/xrCore.h"
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrLocalization/Languages.h"
 #include "xrLocalization/StringTable.h"

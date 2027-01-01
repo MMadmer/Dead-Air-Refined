@@ -23,7 +23,7 @@
 #include "script_protect.hpp"
 #include "xrCore/Hitches.h"
 #include "xrCore/XML/ModScript.h"
-#include "xrCore/XMS/xms_catalog.h"
+#include "xrXms/xms_catalog.h"
 
 #include <luabind/class_info.hpp>
 

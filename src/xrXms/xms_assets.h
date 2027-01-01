@@ -13,6 +13,7 @@
 // Contract: docs/dead-air/MODDING.md, "A module's models, textures and sounds".
 
 #include "xrCore/xrCore.h"
+#include "xrCore/FileLayers.h"
 #include "xrCommon/xr_map.h"
 #include "xrCommon/xr_vector.h"
 
@@ -124,13 +125,7 @@ struct Bone
     xr_string material;
 };
 
-struct Animation
-{
-    xr_string name;
-    bool has_speed{false};
-    float speed{1.f};
-    u16 set{0}, clear{0}; // motion flags (esm*) to raise and to drop
-};
+using Animation = MotionChange;
 
 struct Model
 {

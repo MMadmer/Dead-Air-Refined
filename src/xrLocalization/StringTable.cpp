@@ -9,8 +9,8 @@
 #include "TextFiles.h"
 
 #include "xrCommon/xr_set.h"
-#include "xrCore/XMS/xms_core.h"
-#include "xrCore/XMS/xms_names.h"
+#include "xrXms/xms_core.h"
+#include "xrXms/xms_names.h"
 
 #include <algorithm>
 #include <limits>

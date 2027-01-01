@@ -10,7 +10,7 @@
 #include "object/script_game_object.h"
 
 #include "Include/xrRender/Kinematics.h"
-#include "xrCore/XMS/xms_assets.h"
+#include "xrXms/xms_assets.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
 

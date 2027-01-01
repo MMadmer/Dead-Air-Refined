@@ -14,8 +14,8 @@
 #include "alife/xrServer_Objects_Alife_Smartcovers.h" // CSE_SmartCover: animpoint description
 #include "alife/xms_world.h"
 #include "xrCore/Platform/File.h"
-#include "xrCore/XMS/xms_core.h"
-#include "xrCore/XMS/xms_names.h"
+#include "xrXms/xms_core.h"
+#include "xrXms/xms_names.h"
 #include "alife/server_entity_wrapper.h"
 #include "base/alife_space.h"
 #include "base/ShapeData.h"

@@ -3,7 +3,7 @@
 #include <luabind/copy_policy.hpp>
 
 #include "xrCore/LocatorAPI.h"
-#include "xrCore/XMS/xms_catalog.h"
+#include "xrXms/xms_catalog.h"
 #include "xrScriptEngine/script_protect.hpp"
 
 #include "base/alife_space.h"

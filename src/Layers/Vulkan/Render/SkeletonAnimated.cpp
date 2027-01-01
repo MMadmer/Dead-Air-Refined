@@ -10,7 +10,7 @@
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/Threading/ScopeLock.hpp"
-#include "xrCore/XMS/xms_assets.h"
+#include "xrXms/xms_assets.h"
 #include "xrCore/xr_token.h"
 
 #include <algorithm>

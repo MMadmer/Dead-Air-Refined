@@ -9,7 +9,7 @@
 #include "FHierrarhyVisual.h"
 #include "ModelRest.h"
 #include "xrCore/FMesh.hpp"
-#include "xrCore/XMS/xms_assets.h"
+#include "xrXms/xms_assets.h"
 
 namespace xray::render
 {

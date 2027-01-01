@@ -6,7 +6,7 @@
 
 #include "level/level_tiles.h"
 
-#include "xrCore/XMS/xms_level_things.h"
+#include "xrXms/xms_level_things.h"
 
 #include <cmath>
 #include <memory>

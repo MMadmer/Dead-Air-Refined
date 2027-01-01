@@ -4,7 +4,7 @@
 #include "object/Level.h"
 #include "level/level_sounds.h"
 #include "object/carried_sounds.h"
-#include "xrCore/XMS/xms_level_things.h"
+#include "xrXms/xms_level_things.h"
 #include "object/SoundLayers.h"
 
 //-----------------------------------------------------------------------------

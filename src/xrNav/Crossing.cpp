@@ -4,7 +4,7 @@
 
 #include "Crossing.h"
 
-#include "xrCore/XMS/xms_level_things.h"
+#include "xrXms/xms_level_things.h"
 
 namespace Nav
 {

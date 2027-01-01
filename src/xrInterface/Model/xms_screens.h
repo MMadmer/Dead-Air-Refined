@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 #include "xrSound/Sound.h"
 
 // Which screen and which music one showing of the loading screen or the menu gets. The modules declare both in their

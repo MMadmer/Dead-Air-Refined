@@ -6,7 +6,7 @@
 #pragma once
 
 #include "xrCommon/xr_vector.h"
-#include "xrCore/XMS/xms_luadata.h"
+#include "xrXms/xms_luadata.h"
 #include "xrVoxel/xrVoxel.h"
 
 struct CVoxelTerrainEdits

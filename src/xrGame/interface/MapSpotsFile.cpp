@@ -5,7 +5,7 @@
 #include "interface/MapSpotsFile.h"
 
 #include "level/map_manager.h"
-#include "xrCore/XMS/xms_xml.h"
+#include "xrXms/xms_xml.h"
 #include "xrUICore/ui_base.h"
 #include "xrUICore/ui_defs.h"
 

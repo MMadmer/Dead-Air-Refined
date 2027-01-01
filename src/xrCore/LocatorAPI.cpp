@@ -22,7 +22,7 @@
 
 constexpr size_t VFS_STANDARD_FILE = CLocatorAPI::ON_DISK;
 
-#include "xrCore/XMS/xms_core.h"
+#include "FileLayers.h"
 #include "xrCore/Content/ContentPin.h"
 constexpr u32 VFS_INDEX_CACHE_MAGIC = 0x31494656;
 constexpr u32 VFS_INDEX_CACHE_VERSION = 6; // after it the archive's full path, in this version and any later
@@ -860,7 +860,7 @@ void CLocatorAPI::_initialize(pcstr fs_name)
 
     // XMS modules mount on top of everything fsgame.ltx brought in
     if (!strstr(Core.Params, "-no_xms"))
-        XMS::InitializeAndMount();
+        file_layers().Mount();
 }
 
 void CLocatorAPI::_destroy()
@@ -1149,7 +1149,7 @@ CLocatorAPI::Place CLocatorAPI::place_of(const file& desc) const
     if (desc.vfs == VFS_STANDARD_FILE)
     {
         // A file of a module's overlay lies in the module's folder and not at the path it is known by.
-        const pcstr of_module = XMS::ResolvePhysical(desc.name);
+        const pcstr of_module = file_layers().PlaceOf(desc.name);
         return {.on_disk = of_module ? of_module : desc.name};
     }
     const archive& A = m_archives[desc.vfs];
@@ -1255,13 +1255,13 @@ void CLocatorAPI::r_close(IReader*& fs)
 // instead of leaving a silent divergence.
 static bool xms_deny_write(pcstr fname)
 {
-    if (XMS::LayerOfPath(fname))
+    if (file_layers().LayerOf(fname))
     {
         Msg("! XMS: refused write into module folder: %s", fname);
         return true;
     }
     if (const CLocatorAPI::file* desc = FS.GetFileDesc(fname))
-        if (XMS::ResolvePhysical(desc->name))
+        if (file_layers().PlaceOf(desc->name))
             Msg("~ XMS: writing to '%s' which an XMS overlay shadows - reads will still see the module", fname);
     return false;
 }
@@ -1501,7 +1501,7 @@ void CLocatorAPI::rescan_path(pcstr full_path, bool bRecurse)
     bNoRecurse = !bRecurse;
     Recurse(full_path);
     // re-assert module overlays that the erase pass above dropped
-    XMS::OnRescanPath(full_path);
+    file_layers().Rescanned(full_path);
 
     if (FS_Path* configs = nullptr; get_path("$game_config$", &configs))
     {

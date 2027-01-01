@@ -8,7 +8,7 @@
 #include "Buttons/UIBtnHint.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/da_media.h"
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 
 void CUICursor::InitInternal()
 {

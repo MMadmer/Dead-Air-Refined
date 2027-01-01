@@ -20,7 +20,7 @@
 
 #include <memory>
 #include "object/PHMovementControl.h"
-#include "xrCore/XMS/xms_luadata.h"
+#include "xrXms/xms_luadata.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
 #include "xrVoxel/xrVoxel.h"

@@ -5,7 +5,7 @@
 #include "SoundRules.h"
 
 #include "xrCore/Text/CodePage.h"
-#include "xrCore/XMS/xms_assets.h"
+#include "xrXms/xms_assets.h"
 
 u32 snd_device_id = 0;
 u32 psSoundRange = 0;

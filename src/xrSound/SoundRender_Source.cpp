@@ -6,7 +6,7 @@
 #include "SoundRender_Source.h"
 
 #include "xrCore/Hitches.h"
-#include "xrCore/XMS/xms_assets.h"
+#include "xrXms/xms_assets.h"
 
 // A module's description of a sound wins over what its .ogg states. A distance or a volume that only repeats the
 // recording is no word of the author: the rule holds it like that of a sound nobody describes.

@@ -11,8 +11,8 @@
 // base GUID never change, so existing saves and the base all.spawn stay valid.
 
 #include "alife/xms_game.h"
-#include "xrCore/XMS/xms_core.h"
-#include "xrCore/XMS/xms_names.h"
+#include "xrXms/xms_core.h"
+#include "xrXms/xms_names.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "xrAICore/Navigation/game_graph.h"
 #include "Common/LevelStructure.hpp"

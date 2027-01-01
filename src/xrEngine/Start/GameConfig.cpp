@@ -3,9 +3,9 @@
 #include "GameConfig.h"
 
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
-#include "xrCore/XMS/xms_catalog.h"
-#include "xrCore/XMS/xms_core.h"
-#include "xrCore/XMS/xms_ltx.h"
+#include "xrXms/xms_catalog.h"
+#include "xrXms/xms_core.h"
+#include "xrXms/xms_ltx.h"
 
 CInifile* pGameIni = nullptr;
 

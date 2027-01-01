@@ -268,7 +268,7 @@ sig = ...
   in memory only, so a lifted hold enables it again.
 
 The game carries the public catalog key(s) in code (`kMaintainerKeys` in
-`src/xrCore/XMS/xms_catalog.cpp`); changing them is a game release. Several keys may be
+`src/xrXms/xms_catalog.cpp`); changing them is a game release. Several keys may be
 built in; any one of them may sign.
 
 ### 5.3 Changes by the rules and by hand

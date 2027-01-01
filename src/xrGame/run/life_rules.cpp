@@ -14,7 +14,7 @@
 
 #include "xrCommon/xr_map.h"
 #include "xrCommon/xr_set.h"
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 
 #include <algorithm>
 #include <array>

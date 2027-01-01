@@ -12,7 +12,7 @@
 #include "xr_efflensflare.h"
 
 #include "Common/LevelGameDef.h"
-#include "xrCore/XMS/xms_level_things.h"
+#include "xrXms/xms_level_things.h"
 
 float psVisDistance = 1.f;
 

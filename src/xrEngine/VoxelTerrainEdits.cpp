@@ -3,7 +3,7 @@
 #include "stdafx.h"
 #include "VoxelTerrainEdits.h"
 
-#include "xrCore/XMS/xms_level_edits.h"
+#include "xrXms/xms_level_edits.h"
 
 namespace
 {

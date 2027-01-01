@@ -4,7 +4,7 @@
 #pragma once
 
 #include "xrUICore/Windows/UIWindow.h"
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 
 class CUIStatic;
 

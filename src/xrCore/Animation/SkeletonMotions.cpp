@@ -5,7 +5,7 @@
 #include "SkeletonMotions.hpp"
 #include "LoopSeam.h"
 #include "xrCore/Hitches.h"
-#include "xrCore/XMS/xms_assets.h"
+#include "xrCore/FileLayers.h"
 
 #include "AnimationBlendSettings.hpp"
 #include "FMesh.hpp"
@@ -261,10 +261,7 @@ private:
         xr_string stem = m_name;
         if (const size_t dot = stem.rfind('.'); dot != xr_string::npos)
             stem.erase(dot);
-        const XMS::Assets::Model* const described = XMS::Assets::FindModel(stem.c_str());
-        if (!described)
-            return;
-        for (const XMS::Assets::Animation& row : described->animations)
+        for (const MotionChange& row : file_layers().MotionsOf(stem.c_str()))
         {
             for (u32 motion = 0; motion < m_count; ++motion)
             {

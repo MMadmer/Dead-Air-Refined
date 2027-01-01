@@ -8,7 +8,7 @@
 #include "SoundNames.h"
 #include "SoundTable.h"
 
-#include "xrCore/XMS/xms_assets.h"
+#include "xrXms/xms_assets.h"
 
 float psSoundVVoices = 1.f;
 float psSoundVAmbience = 1.f;

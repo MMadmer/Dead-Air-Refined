@@ -11,7 +11,7 @@
 #include "xr_ioc_cmd.h"
 
 #include "xrCore/Text/CodePage.h"
-#include "xrCore/XMS/xms_catalog.h"
+#include "xrXms/xms_catalog.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrScriptEngine/script_protect.hpp"
 

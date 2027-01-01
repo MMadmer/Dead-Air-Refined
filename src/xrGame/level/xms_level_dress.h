@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-#include "xrCore/XMS/xms_level_things.h"
+#include "xrXms/xms_level_things.h"
 #include "level/level_sounds.h"
 
 #include <span>

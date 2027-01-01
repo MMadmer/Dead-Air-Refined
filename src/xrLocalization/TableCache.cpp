@@ -6,7 +6,7 @@
 
 #include "TextFiles.h"
 
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 
 #include <algorithm>
 

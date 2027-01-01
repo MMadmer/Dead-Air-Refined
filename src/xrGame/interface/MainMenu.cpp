@@ -31,7 +31,7 @@
 #include "xrInterface/Views/Menu/UIXmsScreenLayers.h"
 #include "xrInterface/Model/xms_screens.h"
 #include "level/xms_net.h"
-#include "xrCore/XMS/xms_catalog.h"
+#include "xrXms/xms_catalog.h"
 
 #include "Common/object_broker.h"
 

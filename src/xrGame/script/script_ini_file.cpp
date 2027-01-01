@@ -11,8 +11,8 @@
 #include "xrScriptEngine/script_engine.hpp"
 #include "base/object_factory.h"
 #include "xrCore/xrDebug.h"
-#include "xrCore/XMS/xms_ltx.h"
-#include "xrCore/XMS/xms_catalog.h"
+#include "xrXms/xms_ltx.h"
+#include "xrXms/xms_catalog.h"
 #include "xrScriptEngine/script_protect.hpp"
 #include "script/script_token_list.h"
 

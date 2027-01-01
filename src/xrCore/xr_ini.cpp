@@ -4,9 +4,8 @@
 #include "FileSystem.h"
 #include "xrCommon/xr_hash.h"
 #include "xrCore/xr_token.h"
-#include "xrCore/XMS/xms_core.h"
-#include "xrCore/XMS/xms_inherit.h"
-#include "xrCore/XMS/xms_ltx.h"
+#include "FileLayers.h"
+#include "IniInherit.h"
 
 #include <atomic>
 #include <format>
@@ -195,7 +194,7 @@ void CInifile::Sect::xms_note_own(const shared_str& key)
 
 namespace
 {
-// The config as XMS::PropagateKey asks it.
+// The config as propagate_key asks it.
 struct IniInheritance
 {
     using Name = shared_str;
@@ -303,9 +302,9 @@ CInifile::CInifile(pcstr fileName, bool readOnly, bool loadAtStart, bool saveAtE
             if (sect_count)
                 DATA.reserve(sect_count);
             xms_note_file(fileName);
-            XMS::PushLtxFile(fileName);
+            file_layers().Enter(fileName);
             Load(R, path.c_str());
-            XMS::PopLtxFile();
+            file_layers().Leave();
             FS.r_close(R);
             // what modules patch of these files, once they are read whole - never into an ini the game
             // writes back, which would save the patch into the player's file
@@ -398,7 +397,7 @@ static void xms_merge_section(CInifile::Sect* dst, CInifile::Sect* src, xr_vecto
             snprintf(winner, sizeof winner, "layer %u = %s", u32(old_layer),
                 dst->Data[index].second.c_str() ? dst->Data[index].second.c_str() : "");
         }
-        XMS::AddConflict(XMS::ConflictKind::LtxKey, subject, loser, winner);
+        file_layers().KeyDisputed(subject, loser, winner);
     }
     dst->xms_layer = std::max(dst->xms_layer, src_layer);
     xr_delete(src);
@@ -417,7 +416,7 @@ void CInifile::insert_section(Sect* section)
     });
     section->Data.shrink_to_fit();
     section->rebuild_index();
-    section->xms_layer = XMS::CurrentLtxLayer();
+    section->xms_layer = file_layers().LayerNow();
 
     if (Sect* existing = find_section(section->Name.c_str()))
     {
@@ -425,19 +424,12 @@ void CInifile::insert_section(Sect* section)
         // the section is one the module's item made and its own overlay says
         // more of; different layers = the XMS cross-mod merge path
         const bool same_layer = existing->xms_layer == section->xms_layer;
-        if (!XMS::LtxMergeEnabled() || (same_layer && !existing->xms_item && !existing->xms_rows))
+        if (!file_layers().Merges() || (same_layer && !existing->xms_item && !existing->xms_rows))
             xrDebug::Fatal(DEBUG_INFO, "Duplicate section '%s' found.", section->Name.c_str());
         else
         {
             if (same_layer && existing->xms_item)
-            {
-                const XMS::Module* owner = XMS::ModuleOfLayer(section->xms_layer);
-                pcstr file = XMS::CurrentLtxFile();
-                if (owner && 0 == xr_strnicmp(file, owner->root.c_str(), owner->root.size()))
-                    file += owner->root.size();
-                Msg("! XMS: [%s] section [%s] is defined by an item and by %s: the file's keys win",
-                    owner ? owner->id.c_str() : "?", section->Name.c_str(), file);
-            }
+                file_layers().ItemSaidAgain(section->Name, section->xms_layer);
             // a second file of the module defining it again is the data bug it always was
             existing->xms_item = existing->xms_rows = false;
             xr_vector<shared_str> keys;
@@ -453,16 +445,13 @@ void CInifile::insert_section(Sect* section)
     m_sectionIndex.insert(section);
     xms_note_child(*section);
     if (section->xms_layer)
-        XMS::NoteSectionCreated(*this, section->Name, section->xms_layer);
+        file_layers().SectionMade(*this, section->Name, section->xms_layer);
 }
 
 void CInifile::xms_note_file(pcstr path)
 {
-    if (!XMS::WantLtxFiles())
-        return;
-    xr_string relative;
-    if (XMS::ConfigRelative(path, relative))
-        m_xmsFiles.emplace_back(std::move(relative));
+    if (xr_string name = file_layers().PatchedName(path); !name.empty())
+        m_xmsFiles.emplace_back(std::move(name));
 }
 
 void CInifile::xms_note_child(const Sect& section)
@@ -485,17 +474,17 @@ void CInifile::xms_reach_children(const Sect& changed, const shared_str& key)
     if (m_xmsChildren.empty() || !key.c_str())
         return;
     IniInheritance model{m_xmsChildren, m_sectionIndex};
-    XMS::PropagateKey(model, changed.Name, key);
+    propagate_key(model, changed.Name, key);
 }
 
 void CInifile::xms_apply_file_patches()
 {
     own_sections();
-    if (m_xmsFiles.empty() || !XMS::HasFilePatches())
+    if (m_xmsFiles.empty())
         return;
     std::sort(m_xmsFiles.begin(), m_xmsFiles.end());
     m_xmsFiles.erase(std::unique(m_xmsFiles.begin(), m_xmsFiles.end()), m_xmsFiles.end());
-    if (XMS::ApplyFilePatches(*this, m_xmsFiles))
+    if (file_layers().Patch(*this, m_xmsFiles))
         m_xmsPatched = true;
 }
 
@@ -586,7 +575,7 @@ void CInifile::Load(IReader* F, pcstr path)
 
     bool bInsideSTR = false;
     // what a section inherits and what it says itself matter only to a module's later change
-    const bool track = XMS::Active();
+    const bool track = file_layers().Tracks();
 
     while (!F->eof())
     {
@@ -647,9 +636,9 @@ void CInifile::Load(IReader* F, pcstr path)
                     }
                     R_ASSERT3(I, "Can't find include file:", name);
                     xms_note_file(_fn);
-                    XMS::PushLtxFile(_fn);
+                    file_layers().Enter(_fn);
                     Load(I, inc_path);
-                    XMS::PopLtxFile();
+                    file_layers().Leave();
                     FS.r_close(I);
                 };
 
@@ -1161,7 +1150,7 @@ bool CInifile::xms_set_line(pcstr S, pcstr L, pcstr V, shared_str* old_value, u1
 {
     own_sections();
     if (layer == XmsFileLayer)
-        layer = XMS::CurrentLtxLayer();
+        layer = file_layers().LayerNow();
     Sect* section = find_section(S);
     if (!section)
     {
@@ -1173,7 +1162,7 @@ bool CInifile::xms_set_line(pcstr S, pcstr L, pcstr V, shared_str* old_value, u1
         DATA.insert(position, section);
         m_sectionIndex.insert(section);
         if (layer)
-            XMS::NoteSectionCreated(*this, section->Name, layer);
+            file_layers().SectionMade(*this, section->Name, layer);
     }
     const shared_str key(L);
     bool existed = false;
@@ -1231,7 +1220,7 @@ bool CInifile::xms_remove_section(pcstr S)
     if (!section)
         return false;
     m_sectionIndex.erase(section);
-    XMS::NoteSectionCreated(*this, section->Name, 0);
+    file_layers().SectionMade(*this, section->Name, 0);
     const auto it = std::find(DATA.begin(), DATA.end(), section);
     if (it != DATA.end())
         DATA.erase(it);
@@ -1246,7 +1235,7 @@ bool CInifile::xms_create_section(pcstr S, pcstr parents_csv, u16 layer)
         return true;
     Sect* section = xr_new<Sect>();
     section->Name = S;
-    section->xms_layer = layer == XmsFileLayer ? XMS::CurrentLtxLayer() : layer;
+    section->xms_layer = layer == XmsFileLayer ? file_layers().LayerNow() : layer;
     section->xms_rows = m_xmsItemStage;
     if (parents_csv && parents_csv[0])
     {
@@ -1272,7 +1261,7 @@ bool CInifile::xms_create_section(pcstr S, pcstr parents_csv, u16 layer)
     m_sectionIndex.insert(section);
     xms_note_child(*section);
     if (section->xms_layer)
-        XMS::NoteSectionCreated(*this, section->Name, section->xms_layer);
+        file_layers().SectionMade(*this, section->Name, section->xms_layer);
     return true;
 }
 
@@ -1293,9 +1282,9 @@ void CInifile::xms_load_overlay(pcstr physical_path)
     const xr_string dir = xr_path_folder(physical_path);
     IReader reader(text.data(), text.size());
     xms_note_file(physical_path);
-    XMS::PushLtxFile(physical_path);
+    file_layers().Enter(physical_path);
     Load(&reader, dir.c_str());
-    XMS::PopLtxFile();
+    file_layers().Leave();
 }
 
 // VFS flavour: overlay a file that lives inside the game archives (the physical-path
@@ -1312,9 +1301,9 @@ void CInifile::xms_load_overlay(IReader* R, pcstr name, pcstr base_dir)
         strconcat(sizeof full, full, base_dir, name);
         xms_note_file(full);
     }
-    XMS::PushLtxFile(name);
+    file_layers().Enter(name);
     Load(R, base_dir);
-    XMS::PopLtxFile();
+    file_layers().Leave();
 }
 
 void CInifile::w_u8(pcstr S, pcstr L, u8 V, pcstr comment)

@@ -5,7 +5,7 @@
 // animated ones, the colours. No screen is asked.
 #include "ui_paper.h"
 
-#include "xrCore/XMS/xms_xml.h"
+#include "xrXms/xms_xml.h"
 #include "xrUICore/ui_base.h"
 #include "xrUICore/Static/UIAnimatedStatic.h"
 #include "xrUICore/XML/UITextureMaster.h"

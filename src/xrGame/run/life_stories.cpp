@@ -7,8 +7,8 @@
 
 #include "xrCore/DiskFiles.h"
 #include "xrCore/Text/CodePage.h"
-#include "xrCore/XMS/xms_core.h"
-#include "xrCore/XMS/xms_luadata.h"
+#include "xrXms/xms_core.h"
+#include "xrXms/xms_luadata.h"
 #include "xrLocalization/StringTable.h"
 
 #include "xrLife/Names.h"

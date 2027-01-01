@@ -9,7 +9,7 @@
 #include "SoundRender_Scene.h"
 #include "SoundRender_Source.h"
 
-#include "xrCore/XMS/xms_assets.h"
+#include "xrXms/xms_assets.h"
 
 #include <mutex>
 

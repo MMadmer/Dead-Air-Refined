@@ -13,7 +13,7 @@
 #include "alife/InfoPortion.h"
 #include "item/Inventory.h"
 #include "item/CustomDetector.h"
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "alife/alife_registry_wrapper.h"
 #include "base/definitions.h"

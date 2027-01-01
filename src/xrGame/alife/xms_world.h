@@ -13,7 +13,7 @@
 // composer, level changers, scripted level changes - and by Lua through xms.world.
 // Contract: docs/dead-air/MODDING.md, "World rules".
 
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 
 class CInifile;
 class CLevelChanger;

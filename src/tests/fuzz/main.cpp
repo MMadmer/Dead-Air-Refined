@@ -9,6 +9,7 @@
 //
 // --log prints what the engine writes into its log.
 #include "fuzz.h"
+#include "xrXms/Layers.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -63,6 +64,7 @@ extern "C" int LLVMFuzzerInitialize(int* argc, char*** argv)
     _set_invalid_parameter_handler([](const wchar_t*, const wchar_t*, const wchar_t*, unsigned, uintptr_t) { std::abort(); });
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
     _putenv_s("GRIZZLY_UNATTENDED", "1");
+    XMS::Install();
     Core.Initialize("GrizzlyFuzz", "", false);
     // The first call stack reads the program's database for seconds, which are not the first broken input's.
     xrDebug::LogStackTrace("The search begins");

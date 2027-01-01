@@ -6,7 +6,7 @@
 #include "SoundDevice.h"
 #include "SoundVoice.h"
 
-#include "xrCore/XMS/xms_play_order.h"
+#include "xrXms/xms_play_order.h"
 
 #include <array>
 

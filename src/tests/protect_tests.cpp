@@ -3,7 +3,7 @@
 //
 // Protected mode (docs/dead-air/MOD_CATALOG.md, 9.3): where a script may write while a module of the mod catalog is enabled.
 #include "xrCore/xrCore.h"
-#include "xrCore/XMS/xms_catalog.h"
+#include "xrXms/xms_catalog.h"
 
 #include "check.h"
 

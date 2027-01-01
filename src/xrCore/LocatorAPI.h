@@ -208,7 +208,7 @@ public:
     u32 ContentChecksum(pcstr path);
 
     // XMS overlay: registers a virtual path whose bytes live elsewhere on disk
-    // (XMS::ResolvePhysical supplies the real location on open).
+    // (FileLayers::PlaceOf supplies the real location on open).
     const file* xms_register(pcstr vpath, u32 size, u32 modif);
 
     FileStatus exist(pcstr N, FSType fsType = FSType::Virtual);

@@ -11,7 +11,7 @@
 #include "alife/alife_object_snapshot.h"
 #include "alife/server_entity_loading.h"
 #include "alife/xms_game.h"
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 #include "alife/xrServer_Objects_ALife_Items.h"
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 

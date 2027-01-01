@@ -2,16 +2,16 @@
 // Released under the MIT licence, see License.txt
 //
 // What a module says of the game's configs, read without a game: the directives of a .ltxp with its #file lines
-// (xrCore/XMS/xms_ltxp.h), the rule a change follows into the sections that inherit it (xms_inherit.h), what an .itemasset
+// (xrXms/xms_ltxp.h), the rule a change follows into the sections that inherit it (xms_inherit.h), what an .itemasset
 // and the traders, loot tables and recipes ask of the configs (xms_items.h, xms_tables.h) and who keeps a name of the whole
 // game two owners take (xms_names.h).
 #include "xrCore/stdafx.h"
 
-#include "xrCore/XMS/xms_inherit.h"
-#include "xrCore/XMS/xms_items.h"
-#include "xrCore/XMS/xms_ltxp.h"
-#include "xrCore/XMS/xms_names.h"
-#include "xrCore/XMS/xms_tables.h"
+#include "xrCore/IniInherit.h"
+#include "xrXms/xms_items.h"
+#include "xrXms/xms_ltxp.h"
+#include "xrXms/xms_names.h"
+#include "xrXms/xms_tables.h"
 
 #include "check.h"
 
@@ -67,14 +67,14 @@ struct Config
         sections[name].data[key] = value;
         if (!sections[name].parents.empty())
             sections[name].own.insert(key);
-        XMS::PropagateKey(*this, name, key);
+        propagate_key(*this, name, key);
     }
     void remove(const xr_string& name, const xr_string& key)
     {
         sections[name].data.erase(key);
         if (!sections[name].parents.empty())
             sections[name].own.insert(key);
-        XMS::PropagateKey(*this, name, key);
+        propagate_key(*this, name, key);
     }
     xr_string value(const xr_string& name, const xr_string& key)
     {
@@ -83,7 +83,7 @@ struct Config
         return it == data.end() ? "<none>" : it->second;
     }
 
-    // the model PropagateKey asks
+    // the model propagate_key asks
     using Name = xr_string;
     using Node = Section;
     using Value = xr_string;

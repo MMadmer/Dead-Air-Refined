@@ -27,7 +27,7 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrCore/Prof.h"
 #include "xrCore/Threading/TaskManager.hpp"
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 #include "xrEngine/device.h"
 
 #include "xrLife/Record.h"

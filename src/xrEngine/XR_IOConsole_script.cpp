@@ -5,7 +5,7 @@
 #include "xr_ioc_cmd.h"
 
 #include "xrScriptEngine/script_space.hpp"
-#include "xrCore/XMS/xms_catalog.h"
+#include "xrXms/xms_catalog.h"
 
 void CConsole::script_register(lua_State* luaState)
 {

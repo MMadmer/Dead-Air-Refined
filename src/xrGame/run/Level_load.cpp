@@ -17,7 +17,7 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/VoxelTerrain.h"
 #include "level/da_snow_bake.h"
-#include "xrCore/XMS/xms_level_things.h"
+#include "xrXms/xms_level_things.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "Common/LevelStructure.hpp"
 #include "xrSound/SoundRender_Environment.h"

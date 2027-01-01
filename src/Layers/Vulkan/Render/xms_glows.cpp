@@ -6,7 +6,7 @@
 #include "xms_glows.h"
 
 #include "Layers/Vulkan/Render/ResourceManager.h"
-#include "xrCore/XMS/xms_level_things.h"
+#include "xrXms/xms_level_things.h"
 #include "xrCDB/xr_area.h"
 #include "xrEngine/IGame_Level.h"
 

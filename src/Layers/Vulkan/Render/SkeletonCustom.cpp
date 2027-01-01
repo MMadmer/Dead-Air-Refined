@@ -11,7 +11,7 @@
 #include "da_impostors.h"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/Math/SurfaceSampler.h"
-#include "xrCore/XMS/xms_assets.h"
+#include "xrXms/xms_assets.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrCDB/Intersect.hpp"
 #include "xrCore/Threading/ScopeLock.hpp"

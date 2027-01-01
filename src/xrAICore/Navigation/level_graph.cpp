@@ -9,8 +9,8 @@
 #include "pch.hpp"
 #include "level_graph.h"
 #include "path_query_log.h"
-#include "xrCore/XMS/xms_core.h"
-#include "xrCore/XMS/xms_level_edits.h"
+#include "xrXms/xms_core.h"
+#include "xrXms/xms_level_edits.h"
 
 
 CLevelGraph::CLevelGraph(const char* fileName)

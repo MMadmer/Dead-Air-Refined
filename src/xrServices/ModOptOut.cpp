@@ -3,7 +3,7 @@
 
 #include "stdafx.h"
 #include "ModOptOut.h"
-#include "xrCore/XMS/xms_core.h"
+#include "xrXms/xms_core.h"
 
 namespace
 {

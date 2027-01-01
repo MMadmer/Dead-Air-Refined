@@ -43,8 +43,8 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 | Layer | Modules | Holds |
 |---|---|---|
 | base | `xrCommon`, `Common`, `xrCore` (types, maths, containers, strings, memory, threading, log), `src/Include` (the faces the renderer shows to those below it), `src/Common/world` (the contracts of section 5) | jobs, arenas, handles, clocks, random streams |
-| platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync`, `xrNet` (addresses, HTTP, hashes, signatures, JSON; the standard library and the system alone, so both stand before the base) | the virtual file system, asynchronous reads, atomic writes, the network |
-| services | `xrAssets`, `xrLocalization` (the languages and the texts, [`LOCALIZATION.md`](LOCALIZATION.md)), `xrMaterialSystem`, `xrDevices` (what a person holds, wears or presses, [`DEVICES.md`](DEVICES.md)), `xrSound`, `xrScriptEngine`, `xrVoxel`, `xrServices` (the updates, the Mod Browser's catalog, the content, the remote documents, the bug reports) | each knows its data, none knows the game: a window polls a service through its snapshot and acts for it on the engine |
+| platform | `xrCore` (files, archives, ini, content, crash handling), `xrContentSync`, `xrNet` (addresses, HTTP, hashes, signatures, JSON; the standard library and the system alone, so both stand before the base) | the virtual file system, asynchronous reads, atomic writes, the network |
+| services | `xrXms` (the modules of mods: their registry, their order, what they lay over the files of the game), `xrAssets`, `xrLocalization` (the languages and the texts, [`LOCALIZATION.md`](LOCALIZATION.md)), `xrMaterialSystem`, `xrDevices` (what a person holds, wears or presses, [`DEVICES.md`](DEVICES.md)), `xrSound`, `xrScriptEngine`, `xrVoxel`, `xrServices` (the updates, the Mod Browser's catalog, the content, the remote documents, the bug reports) | each knows its data, none knows the game: a window polls a service through its snapshot and acts for it on the engine |
 | scene | `xrCDB` (static collision, the spatial index, sectors) | where things are |
 | simulation | `xrPhysics`, `xrCore/Animation`, `xrNav` / `xrAICore`, `xrEffects`, `xrCrowd`, `xrLife` | how things move and what the world is about |
 | kernel | `xrEngine` (the frame schedule, the scheduler, the object list, input, the console, the device) | when things happen |
@@ -56,6 +56,13 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 `xrCore/xrCore.h` brings the base and nothing of the engine. Who asks the engine for its renderer, its sound or its scripts
 includes `Include/xrAPI/xrAPI.h`, where `GEnv` names them; `xrEngine/device.h` and `xrSound/Sound.h` do it for theirs.
 `xrCommon`, `Common` and `xrCore` are three folders of one module, and no two of its headers include each other.
+
+`xrXms` is the modules of mods ([`XMS_ARCHITECTURE.md`](XMS_ARCHITECTURE.md)): who is there and in what order, what each lays
+over files, configs, layouts and models, the characters, items and tables they describe. It links `xrCore` and `xrNet` alone,
+which `ALONE` in `tools/check/layers.py` holds. The kernel reads files without knowing of it: it asks `FileLayers`
+(`xrCore/FileLayers.h`), which `xrXms/Layers.cpp` answers once a program has called `XMS::Install` before the files start; a
+program that does not has the game alone. What a module does to objects, levels and windows is the game's own part, in the
+folder of `src/xrGame` it belongs to.
 
 `xrEffects` is the language, the compiler and the player of all effects, `xrCrowd` the ground, the ways, the places and
 the lanes of crowds ([`EFFECTS.md`](EFFECTS.md)). Both link `xrCore` alone and know neither the renderer nor the game:

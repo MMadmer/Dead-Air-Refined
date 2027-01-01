@@ -14,13 +14,14 @@
 #include "xrCore/DiskFiles.h"
 #include "xrCore/Platform/Shortcuts.h"
 #include "xrCore/Threading/TaskManager.hpp"
-#include "xrCore/XMS/xms_catalog.h"
+#include "xrXms/xms_catalog.h"
 
 #include "IGame_Persistent.h"
 #include "LightAnimLibrary.h"
 #include "XR_IOConsole.h"
 #include "discord_presence.h"
 #include "grizzly_splash.h"
+#include "xrXms/Layers.h"
 
 #include <array>
 #include <filesystem>
@@ -64,6 +65,7 @@ void start_core()
         else
             scan(value, until(" ", fsgame));
     }
+    XMS::Install();
     Core.Initialize("Grizzly", s_command_line, true, *fsgame ? fsgame : nullptr);
     StartupProfileLogReady();
 }

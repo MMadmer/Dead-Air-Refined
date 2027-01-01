@@ -169,6 +169,9 @@ target_sources_grouped(
     DiskFiles.h
     FileIndex.cpp
     FileIndex.h
+    FileLayers.cpp
+    FileLayers.h
+    IniInherit.h
     LocatorAPI.cpp
     LocatorAPI.h
     LocatorAPI_defs.cpp
@@ -183,44 +186,6 @@ target_sources_grouped(
     SettingsFile.h
     xr_ini.cpp
     xr_ini.h
-)
-
-target_sources_grouped(
-    TARGET xrCore
-    NAME "XMS"
-    FILES
-    XMS/xms_assets.cpp
-    XMS/xms_assets.h
-    XMS/xms_catalog.cpp
-    XMS/xms_catalog.h
-    XMS/xms_characters.cpp
-    XMS/xms_characters.h
-    XMS/xms_core.cpp
-    XMS/xms_core.h
-    XMS/xms_cut_clip.cpp
-    XMS/xms_cut_clip.h
-    XMS/xms_inherit.h
-    XMS/xms_items.cpp
-    XMS/xms_items.h
-    XMS/xms_level_edits.cpp
-    XMS/xms_level_edits.h
-    XMS/xms_level_things.cpp
-    XMS/xms_level_things.h
-    XMS/xms_ltx.cpp
-    XMS/xms_ltx.h
-    XMS/xms_netmark.cpp
-    XMS/xms_netmark.h
-    XMS/xms_netrule.h
-    XMS/xms_play_order.cpp
-    XMS/xms_play_order.h
-    XMS/xms_tables.cpp
-    XMS/xms_tables.h
-    XMS/xms_ltxp.cpp
-    XMS/xms_ltxp.h
-    XMS/xms_luadata.cpp
-    XMS/xms_luadata.h
-    XMS/xms_xml.cpp
-    XMS/xms_xml.h
 )
 
 target_sources_grouped(
