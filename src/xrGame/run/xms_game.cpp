@@ -14,6 +14,7 @@
 #include "alife/save_files.h"
 #include "object/dialog_definitions.h"
 #include "script/life_script.h"
+#include "run/mod_api.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrXms/xms_core.h"
 #include "xrNet/Text.h"
@@ -3433,19 +3434,16 @@ function xms.load_registrars()
         end
     end
 end
--- guarded: one module's broken registrar must not take the bootstrap with it
-local ok_reg, reg_err = pcall(xms.load_registrars)
-if not ok_reg then xms.log("! xms.load_registrars: " .. tostring(reg_err)) end
-
 
 xms.log("bootstrap ready, api " .. tostring(xms.api))
 )xms";
 
 void run_bootstrap(lua_State* L)
 {
-    // The table of the life is there in a game without modules too, and before the first script of any.
+    // The life and the parts of the game are there in a game without modules too, and before the first script of any.
+    LifeScript::Enter(L);
     if (!XMS::Active())
-        return LifeScript::Enter(L);
+        return ModApi::Enter(L);
 
     // Loose override for iteration: gamedata\scripts\xms.script wins - but only
     // a REAL loose file does. Module gamedata is mounted into the same virtual
@@ -3460,12 +3458,11 @@ void run_bootstrap(lua_State* L)
         if (!from_module)
         {
             GEnv.ScriptEngine->process_file_if_exists("xms", false);
-            return LifeScript::Enter(L);
+            return ModApi::Enter(L);
         }
         Msg("! XMS: a module ships scripts\\xms.script - ignored, the bootstrap is not overridable by modules");
     }
 
-    LifeScript::Enter(L);
     if (0 != luaL_loadbuffer(L, kXmsBootstrap, xr_strlen(kXmsBootstrap), "@xms_bootstrap"))
     {
         Msg("! XMS: bootstrap load error: %s", lua_tostring(L, -1));
@@ -3475,6 +3472,19 @@ void run_bootstrap(lua_State* L)
     if (0 != lua_pcall(L, 0, 0, 0))
     {
         Msg("! XMS: bootstrap run error: %s", lua_tostring(L, -1));
+        lua_pop(L, 1);
+        return;
+    }
+    ModApi::Enter(L);
+
+    // One module's broken registrar must not take the others with it.
+    constexpr pcstr registrars = R"xms(
+local ok, why = pcall(xms.load_registrars)
+if not ok then xms.log("! xms.load_registrars: " .. tostring(why)) end
+)xms";
+    if (luaL_loadstring(L, registrars) || lua_pcall(L, 0, 0, 0))
+    {
+        Msg("! XMS: registrars: %s", lua_tostring(L, -1));
         lua_pop(L, 1);
     }
 }

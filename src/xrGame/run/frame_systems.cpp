@@ -17,6 +17,7 @@
 #include "object/light_fixture.h"
 #include "creature/movers.h"
 #include "creature/stalker_matcher.h"
+#include "base/ModEvents.h"
 #include "base/mt_config.h"
 #include "item/player_hud.h"
 #include "object/presence.h"
@@ -188,6 +189,7 @@ constexpr System game_systems[]{
     // An entity whose class is Lua's reads the state of its object by it.
     {"network", Phase::Beside, &run_network, Data::Clock | Data::Objects | Data::Minds, Data::Scripts | Data::Offline},
 
+    {"events for mods", Phase::End, &ModEvents::Flush, Data::Clock | Data::Objects, rules},
     {"paths", Phase::End, [] { paths.deliver(Device.dwTimeGlobal); }, Data::Clock | Data::Objects, Data::Minds},
     {"air", Phase::End, &LevelAir::update, Data::Objects, Data::Minds, "paths"},
     {"surfaces", Phase::End, &LevelSurfaces::update, Data::Objects, Data::Minds, "paths"},

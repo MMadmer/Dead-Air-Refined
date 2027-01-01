@@ -3,6 +3,7 @@
 
 #include "pch_script.h"
 #include "script/life_script.h"
+#include "script/callback_names.h"
 
 #include "alife/life_evidence.h"
 #include "alife/life_facts.h"
@@ -2170,56 +2171,16 @@ void watch_the_clock()
 
 // ---- before the scripts of modules ----------------------------------------------------------------------------------
 
-constexpr pcstr known_name = "actor_on_update"; // in the table of names whatever a mod did to it
-
-// The table is an upvalue of the functions of axr_main; of a wrapper round one of them it is one level deeper. Looks in
-// the function on the top of the stack, and puts the table there in its place.
-bool find_names(lua_State* const L, const int deeper)
-{
-    const int function = lua_gettop(L);
-    for (int i = 1; lua_getupvalue(L, function, i); ++i)
-    {
-        bool found = false;
-        if (lua_istable(L, -1))
-        {
-            push_field(L, lua_gettop(L), known_name);
-            found = lua_istable(L, -1);
-            lua_pop(L, 1);
-        }
-        else if (deeper && lua_isfunction(L, -1) && !lua_iscfunction(L, -1))
-            found = find_names(L, deeper - 1);
-        if (found)
-        {
-            lua_replace(L, function);
-            lua_settop(L, function);
-            return true;
-        }
-        lua_settop(L, function);
-    }
-    return false;
-}
-
 void enter_names(lua_State* const L)
 {
-    if (luaL_loadstring(L, "return axr_main and axr_main.callback_set") || lua_pcall(L, 0, 1, 0))
-    {
-        const pcstr error = lua_tostring(L, -1);
-        Msg("! [LIFE] axr_main: %s", error ? error : "failed without a word");
-        return;
-    }
-    if (!lua_isfunction(L, -1) || !find_names(L, 2))
+    if (!CallbackNames::Push(L))
     {
         Msg("! [LIFE] axr_main has no table of callbacks that is known: life_on_... reach nobody");
         return;
     }
     const int names = lua_gettop(L);
     for (const pcstr name : callbacks)
-        if (!has(L, names, name))
-        {
-            lua_pushstring(L, name);
-            lua_newtable(L);
-            lua_rawset(L, names);
-        }
+        CallbackNames::Add(L, names, name);
     const auto listen = [&](const pcstr name, const lua_CFunction function) {
         push_field(L, names, name);
         if (lua_istable(L, -1))

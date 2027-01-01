@@ -45,6 +45,8 @@ xray_game_module(xrGameRun
     object_factory_register.cpp
     object_factory_spawner.cpp
     save_extension_gameplay.cpp
+    mod_api.cpp
+    mod_api.h
     xms_game.cpp
     xms_world.cpp
     xrGame.cpp

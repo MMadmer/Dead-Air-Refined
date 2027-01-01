@@ -30,7 +30,11 @@ xray_game_module(xrGameScript
     item_script.cpp
     ItemContainerScript.cpp
     ItemContainerScript.h
+    callback_names.cpp
+    callback_names.h
     life_script.cpp
+    mod_events_script.cpp
+    mod_events_script.h
     memory_space_script.cpp
     object_factory_script.cpp
     particle_params_script.cpp

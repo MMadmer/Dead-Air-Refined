@@ -72,11 +72,9 @@ local function da_random_float(lo, hi)
 end
 
 -- Anomaly lets an addon declare a new callback name; Dead Air's list (axr_main.intercepts) is
--- closed. The name is remembered and nothing more: the call sits at file level in the addons
--- and must not fail.
-local declared = {}
+-- closed, and the engine opens it. The call sits at file level in the addons and must not fail.
 local function da_add_script_callback(name)
-	if (name) then declared[name] = true end
+	if (name and xms and xms.events) then xms.events.declare(name) end
 end
 
 -- Console value by kind: 1 integer, 2 float, 3 bool, else string (the Anomaly convention).

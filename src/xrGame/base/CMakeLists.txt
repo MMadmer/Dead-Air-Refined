@@ -65,6 +65,9 @@ xray_game_module(xrGameBase
     memory_space.h
     memory_space_impl.h
     message_queue.cpp
+    ModApi.h
+    ModEvents.cpp
+    ModEvents.h
     message_queue.h
     min_obb.cpp
     movement_manager_space.h
