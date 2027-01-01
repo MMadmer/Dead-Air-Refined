@@ -324,7 +324,7 @@ for a section with parents. Every XMS change of a key (`xms_set_line`, `xms_remo
 merge, a section made with parents) recomputes that key in the sections naming the changed one as a parent,
 through a child index (parent -> children) made at the first change: a child that does not say the key takes
 it from its LAST parent that has it, or loses it when none has; a child whose value did not change stops the
-walk (`XMS::PropagateKey`, `xms_inherit.h`). No ledger row is written for a child.
+walk (`propagate_key`, `src/xrCore/IniInherit.h`). No ledger row is written for a child.
 
 **`#file`.** The reader (`xms_ltxp.cpp`) tags every directive with the config it patches (its path under
 `configs`, lower case, `\`). A directive of the system config - no `#file`, or a file the system config is

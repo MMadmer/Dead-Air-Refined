@@ -52,7 +52,7 @@ local function on_update()
 		if w then db.actor:move_to_slot(w, 3) end
 		db.actor:activate_slot(3)
 		go(2)
-	elseif stage == 2 and after(3000) then
+	elseif stage == 2 and after(7000) then
 		plain = device().fov
 		early = plain
 		level.press_action(act("wpn_zoom"))
@@ -60,8 +60,11 @@ local function on_update()
 	elseif stage == 3 and not after(60) then
 		early = math.min(early, device().fov)
 	elseif stage == 3 and after(2000) then
+		local held = db.actor:active_item()
+		check("the scoped rifle is in the hands", held and held:section() == scoped and 1 or 0, 1, 0.5)
 		check("the view while the weapon comes up", early, plain, 2)
 		whole = width()
+		check("the scope magnifies", math.tan(math.rad(plain) / 2) / whole, 4, 1.5)
 		tap("wpn_zoom_dec")
 		go(4)
 	elseif stage == 4 and after(400) then

@@ -38,6 +38,7 @@ public:
     Scripts()
     {
         tests::start_file_system();
+        tests::set_settings("[lua_scripting]\n");
         GEnv.ScriptEngine = xr_new<CScriptEngine>();
         GEnv.ScriptEngine->init([](lua_State*) {}, true);
         lua_State* const L = GEnv.ScriptEngine->lua();

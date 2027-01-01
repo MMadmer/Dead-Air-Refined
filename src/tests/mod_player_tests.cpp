@@ -35,6 +35,9 @@ void start_game()
             "[action.lamp]\ncaption = The lamp\ngroup = Light\nkey = kF6\nkey_alt = kW\n"
             "[action.held]\nkey = kINSERT\nrelease = true\n"
             "[quick_slots]\ncount = 6\nkey_5 = kF7\ncount_of = 3\n";
+        const std::filesystem::path configs = tests::scratch_path() / "gamedata/configs";
+        std::filesystem::create_directories(configs);
+        std::ofstream(configs / "default_controls.ltx", std::ios::binary) << "bind forward kW\r\n";
         pInput = xr_new<CInput>();
         tests::start_console();
         ModuleActions::Register();

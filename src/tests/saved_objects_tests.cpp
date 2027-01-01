@@ -264,7 +264,7 @@ TEST(saved_objects, a_weapon_keeps_the_scope_chosen_for_it)
     CHECK(visit(three_scopes) == 2);
 
     const SaveExtensionContainer::ChunkList save = saved();
-    CHECK(save.size() == 1 && save.front().type == (SaveExtensionChunkIds::ComponentFamily | 6));
+    CHECK(save.size() == 1 && save.front().type == (SaveExtensionChunkIds::ComponentFamily | SaveComponents::Scope.id));
     SaveComponents::clear();
     SaveComponents::stage(save);
     CHECK(visit(three_scopes) == 2);
