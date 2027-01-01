@@ -280,7 +280,7 @@ TEST(mod_world, a_model_stands_where_the_table_says)
     };
     AttachedVisuals::Look look = read("nil");
     CHECK(!wrong && look.shadow);
-    CHECK_NEAR(look.offset._11, 1.f, 1e-6f);
+    CHECK_NEAR(look.offset.i.x, 1.f, 1e-6f);
 
     look = read("{ pos = { 0, 0.1, -0.2 }, rot = { 90, 0, 0 }, scale = 2, shadow = false }");
     CHECK(!wrong && !look.shadow);

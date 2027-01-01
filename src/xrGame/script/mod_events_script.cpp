@@ -6,6 +6,7 @@
 
 #include "base/ModEvents.h"
 #include "script/callback_names.h"
+#include "xrEngine/IGame_Persistent.h"
 
 namespace
 {

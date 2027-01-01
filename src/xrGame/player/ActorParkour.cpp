@@ -10,6 +10,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "item/Inventory.h"
 #include "item/player_hud.h"
+#include "level/Actor_Flags.h"
 #include "object/CharacterPhysicsSupport.h"
 #include "object/Level.h"
 #include "object/PHMovementControl.h"

@@ -13,6 +13,7 @@
 #include "xrGame/creature/ai/monsters/skills.h"
 #include "xrGame/creature/ai/monsters/state_defs.h"
 #include "xrGame/creature/blow_feel.h"
+#include "xrGame/object/script_game_object.h"
 #include "xrGame/object/script_hit.h"
 #include "xrGame/script/mod_creatures_script.h"
 #include "xrGame/script/mod_events_script.h"

@@ -4,6 +4,7 @@
 #include "Render.h"
 #include "thunderbolt.h"
 #include "da_snow_field.h"
+#include "env/Weather.h"
 #include "env/Wind.h"
 
 #include "IGame_Persistent.h"

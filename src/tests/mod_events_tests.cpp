@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // The events of mods: who hears what, in which order, and what a handler that fails or refuses does to the rest.
+#include "Include/xrAPI/xrAPI.h"
 #include "xrCore/xrCore.h"
 #include "xrScriptEngine/script_engine.hpp"
 

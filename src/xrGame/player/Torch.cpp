@@ -524,7 +524,7 @@ void CTorch::OnMoveToRuck(const SInvItemPlace& prev)
 Fvector2 CTorch::UpdateBeam(CActor& actor, const Fvector2& look)
 {
     const TorchExtendedConfig& config = torch_extended_config(this);
-    const BeamMotion& motion = config.beam;
+    const ::BeamMotion& motion = config.beam;
 
     const Fvector2 turn = {
         angle_difference_signed(look.x, m_beam.look.x), angle_difference_signed(look.y, m_beam.look.y) };

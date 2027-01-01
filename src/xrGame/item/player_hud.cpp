@@ -1140,15 +1140,15 @@ void player_hud::announce_hands(const shared_str& sect)
 void player_hud::read_scene_seat()
 {
     const bool is_16x9 = UICore::is_widescreen();
-    m_scene_hands_pos = read_by_shape_or_zero(m_scene_sect, "hands_position", is_16x9);
-    m_scene_hands_rot = read_by_shape_or_zero(m_scene_sect, "hands_orientation", is_16x9);
+    m_scene_hands_pos = read_by_shape_if_there(m_scene_sect, "hands_position", is_16x9).value_or(Fvector{});
+    m_scene_hands_rot = read_by_shape_if_there(m_scene_sect, "hands_orientation", is_16x9).value_or(Fvector{});
 }
 
 void player_hud::read_body_seat()
 {
     const bool is_16x9 = UICore::is_widescreen();
-    m_body_cycle.pos = read_by_shape_or_zero(m_body_cycle.section, "hands_position", is_16x9);
-    m_body_cycle.rot = read_by_shape_or_zero(m_body_cycle.section, "hands_orientation", is_16x9);
+    m_body_cycle.pos = read_by_shape_if_there(m_body_cycle.section, "hands_position", is_16x9).value_or(Fvector{});
+    m_body_cycle.rot = read_by_shape_if_there(m_body_cycle.section, "hands_orientation", is_16x9).value_or(Fvector{});
 }
 
 void player_hud::take_body_item(const shared_str& sect)

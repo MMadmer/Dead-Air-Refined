@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // What modules add to the interface: the rows of their mod.ltx, the menu of a thing in Lua, the boosters with names.
+#include "Include/xrAPI/xrAPI.h"
 #include "xrCore/xrCore.h"
 #include "xrScriptEngine/script_engine.hpp"
 

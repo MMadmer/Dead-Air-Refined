@@ -957,8 +957,8 @@ void parse_manifest(Module& m, char* text)
                 xr_vector<xr_string> names;
                 split_list(xr_lowered(value).c_str(), names);
                 for (const xr_string& name : names)
-                    if (const u32 rule = WorldRules::FromKey(name.c_str()); rule < WorldRules::Count)
-                        w.player_choice[rule] = true;
+                    if (const u32 chosen = WorldRules::FromKey(name.c_str()); chosen < WorldRules::Count)
+                        w.player_choice[chosen] = true;
             }
         }
     }, true);

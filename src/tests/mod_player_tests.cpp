@@ -3,7 +3,8 @@
 //
 // What modules add to the player and his keys: the actions and the quick slots of a mod.ltx, whose keys they get, what the
 // settings file keeps of them, and the numbers of the handling.
-#include "xrCore/xrCore.h"
+#include "xrEngine/stdafx.h"
+
 #include "xrCore/xr_ini.h"
 #include "xrEngine/AddedActions.h"
 #include "xrEngine/KeptBindings.h"
