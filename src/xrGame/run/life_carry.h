@@ -99,9 +99,9 @@ void Word(const LifeView::World& world, Spent spent);
 void Air(const LifeView::World& world, Spent spent);    // lines that wait until the player has an ear for them
 
 // life_births.cpp: what only the scripts can say of the places and of the communities, for the census of a composition
-// or of a load (LifeFacts::Census tells who is there): fact::Owner, fact::Lines and fact::Relations. A world with a
-// state is one that was loaded: its relations are put back into the game first. Every terrain is asked at once: behind
-// the loading screen alone.
+// or of a load (LifeFacts::Census tells who is there): fact::Owner, fact::Lines and fact::Relations. Every pair of
+// communities is told of: the game keeps the relations and saves them, and the life has only what it was told. Every
+// terrain is asked at once: behind the loading screen alone.
 void CensusOfPlaces(const LifeView::World& world, life::Time now, xr_vector<life::Fact>& facts);
 
 // A life begins or ends: the scripts of the life are up, or what was remembered goes.

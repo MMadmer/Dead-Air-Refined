@@ -9,6 +9,9 @@
 #include "xrGame/object/relation_registry.h"
 #include "xrGame/base/relation_rules.h"
 #include "xrGame/base/relations.h"
+#include "xrGame/run/life_carry.h"
+#include "xrLife/Team.h"
+#include "xrLife/World.h"
 
 #include "check.h"
 
@@ -237,6 +240,56 @@ TEST(relations, who_leaves_the_game_leaves_no_relations)
     CHECK(made.person(3, 1) == 40 && made.community(5, 3) == 60 && made.community(2, 1) == 70, "a community has the number of a person");
     CHECK(made.keep([](u16 id) { return id == 3; }) == 2, "what is about others is dropped");
     CHECK(made.size() == 1 && made.community(5, 3) == 60, "%zu records left", made.size());
+}
+
+// The life begins with what the game has, be it of the config or a change of this game, and no state of a save, whatever
+// it says, moves the relations of the game.
+TEST(relations, the_life_takes_them_from_the_game_and_leaves_them_as_they_are)
+{
+    if (!mount())
+        return;
+    const RelationTable& table = factions().communities;
+    const int count = table.size();
+    const auto rules = std::make_shared<life::Rules>();
+    for (int i = 0; i < count; ++i)
+        rules->communities.emplace_back().name = table.name(i).c_str();
+    rules->pairs.resize(size_t(count) * count);
+    for (int i = 0; i < count * count; ++i)
+        rules->pairs[i].relation = s16(table.relation(i / count, i % count));
+    xr_vector<xr_string> faults;
+    rules->settle(faults);
+    set_relation(0, 1, table.relation(0, 1) + 7);
+
+    const auto wrong_of = [&](const life::State& state) {
+        int wrong = state.relations.size() == size_t(count) * count ? 0 : count * count;
+        for (int i = 0; !wrong && i < count * count; ++i)
+            wrong += state.relations[i].value != table.relation(i / count, i % count);
+        return wrong;
+    };
+    int hostile = 0;
+    for (int i = 0; i < count * count; ++i)
+        hostile += table.relation(i / count, i % count) < rules->limit.hostile_below;
+    CHECK(hostile, "nobody is anybody's enemy in the config");
+
+    life::Alone alone;
+    const std::string before = text_of(communities());
+    LifeView::World fresh{.rules = rules, .map = std::make_shared<life::Map>()};
+    xr_vector<life::Fact> census;
+    LifeTurns::CensusOfPlaces(fresh, life::day, census);
+    life::World begun(fresh.rules, fresh.map);
+    begun.compose({.seed = 1, .now = life::day, .fresh = true}, census, alone);
+    CHECK(!wrong_of(*begun.publish()), "the relations of a life that begins");
+
+    // What 1.7.0 saved: a state that knows of no relation at all.
+    const auto saved = std::make_shared<life::State>(*begun.publish());
+    std::ranges::fill(saved->relations, life::Relation{.at = life::day});
+    LifeView::World loaded{.state = saved, .rules = rules, .map = std::make_shared<life::Map>()};
+    census.clear();
+    LifeTurns::CensusOfPlaces(loaded, life::day, census);
+    CHECK(text_of(communities()) == before, "a load has changed the relations of the game");
+    life::World resumed(loaded.rules, loaded.map);
+    resumed.resume(life::State(*saved), census, alone);
+    CHECK(!wrong_of(*resumed.publish()), "the relations of a life that goes on");
 }
 
 TEST(relations, a_config_with_mistakes_is_read_as_far_as_it_goes)
