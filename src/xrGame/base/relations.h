@@ -15,8 +15,15 @@ public:
     void set_person(u16 from, u16 to, int goodwill) { m_people[key(from, to)] = goodwill; }
     void set_community(int from, u16 to, int goodwill) { m_communities[key(to, from)] = goodwill; }
 
+    void clear();
     // Everything about one person, and what he thinks of others.
     void forget(u16 id);
+    // What those `is_one(id)` answers true for think of anybody, and anybody of them; what communities think of them stays.
+    template <typename One>
+    void forget_people(One&& is_one)
+    {
+        erase_if(m_people, [&](const auto& record) { return is_one(owner(record.first)) || is_one(u16(other(record.first))); });
+    }
     // The same for everybody `is_known(id)` answers false for; answers how much was dropped.
     template <typename Known>
     size_t keep(Known&& is_known);

@@ -23,14 +23,14 @@ void tell_debug()
             xr_string name = "Something ";
             name.append(std::to_string(i).c_str());
             table.rows.push_back({.key = name, .name = name, .section = "section", .badge = "3", .note = "small", .sign = "money",
-                .on = i % 3 ? std::nullopt : std::optional(i % 2 == 0), .category = u16(1 + i % 2)});
+                .on = i % 3 ? std::nullopt : std::optional(i % 2 == 0), .mark = i % 5 ? std::nullopt : std::optional(i % 2 == 0), .category = u16(1 + i % 2)});
         }
         return table;
     });
     debug.describe.Set([](const xr_string&, const xr_string& key)
     {
         return ui::DebugCard{.title = key, .sub = "section", .body = "What it is, in a line or two.", .state = "It is here",
-            .weight = 1.5f, .counts = true, .count_max = 50, .buttons = {"Give", "Take", "Show"}};
+            .weight = 1.5f, .counts = true, .count_max = 50, .quick = {"One", "Two", "Three"}, .quick_now = 1, .buttons = {"Give", "Take", "Show"}};
     });
 }
 

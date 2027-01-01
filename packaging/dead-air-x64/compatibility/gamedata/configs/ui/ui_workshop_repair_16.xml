@@ -90,6 +90,9 @@
             <progress>
                 <shape style="wear"/>
             </progress>
+            <percent x="55.47" y="-5.69" width="29.87" height="15.64">
+                <text font="letterica18" font_size="13.51" align="r" vert_align="c" color="$text"></text>
+            </percent>
         </wear>
     </cell>
     <cell_tall x="0" y="0" width="106.67" height="210.49">
@@ -101,6 +104,9 @@
             <progress>
                 <shape style="wear"/>
             </progress>
+            <percent x="55.47" y="-5.69" width="29.87" height="15.64">
+                <text font="letterica18" font_size="13.51" align="r" vert_align="c" color="$text"></text>
+            </percent>
         </wear>
     </cell_tall>
     <part x="0" y="0" width="83.2" height="110.93">

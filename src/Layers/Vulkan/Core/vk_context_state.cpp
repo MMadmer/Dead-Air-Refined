@@ -515,7 +515,7 @@ bool Context::ReadTooLate(const Resource* r) const
     return r->heldSince == m_device->frame.load(std::memory_order_relaxed);
 }
 
-void Context::TakeMemory(Resource* r, VkAccessFlags2 access)
+void Context::TakeMemory(Resource* r, VkPipelineStageFlags2 wanted, VkAccessFlags2 access)
 {
     if (!IsWriteAccess(access) && !r->told && ReadTooLate(r))
     {
@@ -525,6 +525,16 @@ void Context::TakeMemory(Resource* r, VkAccessFlags2 access)
     }
     r->heap->Take(*r);
     r->heldSince = m_device->frame.load(std::memory_order_relaxed);
+    // The image's own barrier covers what was written through it alone, and a driver may leave out the caches that an image
+    // of its usage is never written through: what the earlier holders wrote would land on the new contents later.
+    if (const ImageState& earlier = r->states[0]; earlier.writeAccess)
+    {
+        memoryBarrier.srcStageMask |= earlier.writeStages;
+        memoryBarrier.srcAccessMask |= earlier.writeAccess;
+        memoryBarrier.dstStageMask |= wanted;
+        memoryBarrier.dstAccessMask |= access;
+        memoryBarrierPending = true;
+    }
     for (StageBindings& sb : stages)
     {
         for (u32 m = sb.shader ? sb.srvOutputs & sb.shader->iface.srvMask : 0; m; m &= m - 1)

@@ -1,0 +1,124 @@
+-- The engine holds the relations of factions and people, saves them (REL1 and the relation registry) and answers
+-- relation_registry.*. Dead Air's scripts kept a second copy of some of them in the save of the player and put it over the
+-- engine's twice a minute: here the copy of an older save is taken over once, and no other is made.
+
+local ini = ini_file("dead_air_x64_relations.ltx")
+
+local function number(file, section, key, otherwise)
+	return file:line_exist(section, key) and tonumber(file:r_string(section, key)) or otherwise
+end
+
+-- Each record `rel_<faction>_to_<faction of the player>` with its number, taken out of the save.
+local function take_copies()
+	local st = db.actor and db.storage[db.actor:id()]
+	local store, taken = st and st.pstor, {}
+	for name, value in pairs(store or {}) do
+		local from, to = string.match(type(name) == "string" and name or "", "^rel_(.+)_to_(actor.*)$")
+		if from and tonumber(value) then taken[#taken + 1] = { name = name, from = from, to = to, value = tonumber(value) } end
+	end
+	for _, copy in ipairs(taken) do store[copy.name] = nil end
+	return taken
+end
+
+local function adopt()
+	for _, copy in ipairs(take_copies()) do
+		relation_registry.set_community_relation(copy.from, copy.to, copy.value)
+	end
+end
+
+-- ---- who there is ----------------------------------------------------------------------------------------------------
+function player()
+	return alife():actor():community()
+end
+
+-- The factions of the config in its order, without those of the player and those that are none.
+function factions()
+	local found, place = {}, 0
+	for name in string.gmatch(system_ini():r_string("game_relations", "communities"), "[^,%s]+") do
+		place = place + 1
+		if place % 2 == 1 and not string.find(name, "^actor") and not ini:line_exist("relation_hidden", name) then
+			found[#found + 1] = name
+		end
+	end
+	return found
+end
+
+-- "enemy", "neutral" or "friend": as the engine judges two people who have nothing but this between them.
+function level_of(value)
+	if value < number(system_ini(), "game_relations", "attitude_neutal_threshold", -999) then return "enemy" end
+	return value < number(system_ini(), "game_relations", "attitude_friend_threshold", 999) and "neutral" or "friend"
+end
+
+function value_of(level)
+	return number(ini, "relation_levels", level, 0)
+end
+
+-- ---- what they think of each other -----------------------------------------------------------------------------------
+function relation(from, to)
+	return relation_registry.community_relation(from, to)
+end
+
+function first_relation(from, to)
+	return to == player() and number(ini, "relation_to_player", from) or relation_registry.first_community_relation(from, to)
+end
+
+function goodwill(from)
+	return relation_registry.community_goodwill(from, db.actor:id())
+end
+
+function first_goodwill(from)
+	local first = number(ini, "goodwill_to_player", from, 0)
+	return IsSurvivalMode() and number(ini, "goodwill_to_player_survival", from, first) or first
+end
+
+function set_goodwill(from, value)
+	relation_registry.set_community_goodwill(from, db.actor:id(), value)
+end
+
+-- The game turns a faction against the player, or back, by what it thinks of him: that may not say the opposite of this.
+function set_relation(from, to, value)
+	relation_registry.set_community_relation(from, to, value)
+	if to ~= player() then return end
+	local thought = goodwill(from)
+	if level_of(value) == "enemy" and thought > 0 or level_of(value) ~= "enemy" and thought < 0 then set_goodwill(from, 0) end
+end
+
+-- A squad of a story may have a relation of its own.
+local function squads_again(faction)
+	for _, squad in pairs(SIMBOARD and SIMBOARD.squads or {}) do
+		if squad.relationship and (not faction or squad.player_id == faction) then squad:set_squad_relation() end
+	end
+end
+
+-- The player and the people of the faction know nothing of each other.
+function reset_goodwill(from)
+	relation_registry.forget_people(from)
+	set_goodwill(from, first_goodwill(from))
+	squads_again(from)
+end
+
+-- What the faction thinks of everybody, and everybody of it, as a new game begins.
+function reset_faction(faction)
+	for _, other in ipairs(factions()) do
+		set_relation(faction, other, first_relation(faction, other))
+		set_relation(other, faction, first_relation(other, faction))
+	end
+	set_relation(faction, player(), first_relation(faction, player()))
+	reset_goodwill(faction)
+end
+
+-- The same of everybody.
+function reset()
+	take_copies()
+	relation_registry.reset()
+	for _, faction in ipairs(factions()) do
+		set_relation(faction, player(), first_relation(faction, player()))
+		set_goodwill(faction, first_goodwill(faction))
+	end
+	squads_again()
+end
+
+function on_game_start()
+	game_relations.load_actor_relations = adopt
+	game_relations.save_actor_relations = function() end
+end

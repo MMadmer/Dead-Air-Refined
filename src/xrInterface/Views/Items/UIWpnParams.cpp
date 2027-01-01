@@ -36,6 +36,7 @@ bool CUIWpnParams::InitFromXml(CUIXml& xml)
         m_kind_gap = xml.ReadAttribFlt("wpn_params:ammo", 0, "gap", 0.f);
         m_line_gap = xml.ReadAttribFlt("wpn_params:ammo", 0, "line_gap", m_kind_gap);
         m_magazine_least = xml.ReadAttribFlt("wpn_params:ammo", 0, "magazine_least", 0.f);
+        m_tick_most = xml.ReadAttribFlt("wpn_params:ammo", 0, "tick_most", 0.f);
         m_pale = color_argb(xml.ReadAttribInt("wpn_params:ammo", 0, "pale", 255), 255, 255, 255);
         if (xml.NavigateToNode("wpn_params:ammo:loaded", 0))
         {
@@ -164,9 +165,17 @@ float CUIWpnParams::PlaceRounds(const ui::ItemRounds& rounds, const float top)
         }
         else
             y += (m_kind_size.y - height) * 0.5f;
-        m_magazine->SetWndRect(Frect().set(x, y, width, y + height));
+        float tick = std::max(least_tick, (width - x) / kx / float(rounds.most));
+        float right = width;
+        // two rounds are two ticks and not two slabs
+        if (m_tick_most > 0.f && tick > m_tick_most)
+        {
+            tick = m_tick_most;
+            right = x + tick * kx * float(rounds.most);
+        }
+        m_magazine->SetWndRect(Frect().set(x, y, right, y + height));
         SUIShapeStyle& ticks = m_magazine->style.Edit();
-        ticks.segment = std::max(least_tick, (width - x) / kx / float(rounds.most));
+        ticks.segment = tick;
         ticks.gap = ticks.segment * 0.38f;
         ticks.fraction = clampr(float(rounds.left) / float(rounds.most), 0.f, 1.f);
     }
@@ -223,5 +232,6 @@ bool CUIConditionParams::InitFromXml(CUIXml& xml)
     SRow& row = AddRow("condition");
     row.sign = UIHelper::CreateStatic(xml, "condition_params:caption", row.cell, false);
     ReadBar(xml, "condition_params:progress_state", row);
+    ReadValue(xml, "condition_params:cap_condition2", row, " %");
     return true;
 }

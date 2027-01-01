@@ -44,6 +44,8 @@ void CUIInventoryUpgradeWnd::Repair::Read(CUIXml& xml, pcstr path, CUIWindow* pa
     }
     if (has("scale"))
         scale = UIHelper::CreateShape(xml, node, pane);
+    if (has("percent"))
+        percent = UIHelper::CreateStatic(xml, node, pane, false);
     if (has("btn_repair"))
     {
         button = UIHelper::Create3tButton(xml, node, pane, false);
@@ -64,6 +66,13 @@ void CUIInventoryUpgradeWnd::Repair::Show(const ui::BenchView& bench) const
         style.fraction = float(_max(bench.condition, 0)) / 100.f;
         const pcstr color = bench.condition > 66 ? "good" : bench.condition > 33 ? "warn" : "bad";
         UITheme::Color(color, style.fill);
+    }
+    if (percent)
+    {
+        percent->Show(bench.condition >= 0);
+        string16 text;
+        xr_sprintf(text, "%d %%", bench.condition);
+        percent->SetText(text);
     }
     if (button)
         button->Enable(bench.repair);

@@ -203,7 +203,9 @@ renderers are removed. The documents of its features are in `render-features/`.
 - **Memory shared by turns (`vk_transient.cpp`, `CreateTransientHeap`).** Textures the renderer places over one another
   in one allocation. One takes its bytes by being used while it does not hold them, in the order of the commands:
   whoever held some of them loses its contents, and the new holder's first barrier goes from no layout and waits for
-  the last work on those bytes. What is bound of a texture that lost its bytes reads as zeros, and the log names once a
+  the last work on those bytes. A memory barrier goes with it for what the earlier holders wrote: a barrier of an image
+  covers the writes through that image, and the drivers of Radeon cards keep to that (the colour caches of GCN cards lie
+  beside the L2, so what a compute pass or a copy left there is written over the next target and its compression data). What is bound of a texture that lost its bytes reads as zeros, and the log names once a
   texture that is read out of its turn, or used in a pass of the frame (`SetFramePass`) that its place was not planned
   for. A texture gives its share back when the card is done with it, the memory goes with the last of them.
 - **Native API.** What Direct3D 11 had no word for, in a header for each subject: indirect draws with a GPU count,
@@ -450,6 +452,7 @@ with `r__gpu_log` 0 only `frame` and the passes ahead of the anatomy are timed. 
 | `-vklabels` | debug labels for capture tools |
 | `-vk_no_async`, `-vk_no_transfer`, `-vk_no_eds3`, `-vk_no_vertex_input`, `-vk_no_rebar`, `-vk_no_vrs`, `-vk_no_rt`, `-vk_no_gpl`, `-vk_no_multidraw`, `-vk_no_d24`, `-vk_no_rthread` | switch a capability off to test its fallback |
 | `-vk_no_marks` | the card marks no passes: the account of a hang does not name the pass it stands in, and the marks' price can be measured (`vulkan-native/ARCHITECTURE.md`, 5.5) |
+| `-vk_no_shared_memory` | every texture of the frame has memory of its own: a fault of the picture that goes with it is one of the memory shared by turns (section 2) |
 | `-dxc_plain`, `-dxc_debug` | engine shaders without the wave and 16-bit paths; with debug information (section 3) |
 | `-no_streamline` | Streamline is not started: no DLSS, DLSS frame generation or Reflex |
 | `-vsync_strict` | every vsync'd present waits for the previous one (for pacing comparisons) |

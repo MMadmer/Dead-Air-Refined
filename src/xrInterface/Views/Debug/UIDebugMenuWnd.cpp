@@ -14,6 +14,7 @@
 #include "xrInterface/Views/Services/ModSearch.h"
 #include "xrLocalization/Languages.h"
 #include "xrUICore/Buttons/UI3tButton.h"
+#include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/EditBox/UIEditBox.h"
 #include "xrUICore/ScrollView/UIScrollView.h"
 #include "xrUICore/Static/UIPadGlyph.h"
@@ -251,6 +252,8 @@ private:
     Frect m_picture_box;
     Fvector2 m_name_at;
     float m_bare; // where a name without a picture begins
+    float m_check_x;
+    bool m_marks{};
     float m_right;
     shared_str m_item;
     bool m_pictured{};
@@ -287,6 +290,7 @@ CUIDebugRow::CUIDebugRow(CUIDebugMenuWnd& owner, CUIXml& xml, pcstr path) : CUIW
     m_name_color = m_name->GetTextColor();
     UITheme::Color("text_muted", m_dead_color);
     m_bare = xml.ReadAttribFlt(path, 0, "bare", m_name_at.x);
+    m_check_x = m_check->GetWndPos().x;
     m_right = m_alone->GetWndRect().rb.x;
     UI().Focus().RegisterFocusable(this);
 }
@@ -329,12 +333,18 @@ void CUIDebugRow::Take(const ui::DebugRow* row, size_t shown, bool chosen, bool 
 
     // The right end: a switch, a mark, or a state over a note; one of these two alone stands in the middle.
     const bool alone = row->badge.empty() != row->note.empty() || !m_badge;
-    m_check->SetVisible(row->on == false);
-    m_check_on->SetVisible(row->on == true);
+    // A box to mark it stands at the left, one that switches it at the right.
+    m_marks = row->mark.has_value();
+    const std::optional<bool> box = m_marks ? row->mark : row->on;
+    for (CUIWindow* part : {m_check, m_check_on})
+    {
+        part->SetVisible(box == (part == m_check_on));
+        part->SetWndPos({m_marks ? m_bare : m_check_x, part->GetWndPos().y});
+    }
     m_now->SetVisible(!row->on && row->now);
     m_dead->SetVisible(!row->on && !row->now && row->dead);
     const bool marked = row->on || row->now || row->dead;
-    float right = marked ? m_check->GetWndPos().x : m_right;
+    float right = marked ? m_check_x : m_right;
     const auto show_end = [&](CUIStatic* window, const xr_string& text, bool visible)
     {
         if (!window)
@@ -351,7 +361,7 @@ void CUIDebugRow::Take(const ui::DebugRow* row, size_t shown, bool chosen, bool 
     show_end(m_note, row->note, !alone);
 
     const bool two = m_section && !row->section.empty() && row->section != row->name;
-    const float left = m_pictured || faced || signed_ ? m_name_at.x : m_bare;
+    const float left = m_pictured || faced || signed_ ? m_name_at.x : m_marks ? m_bare * 1.7f + m_check->GetWidth() : m_bare;
     const float width = right - left - m_bare * 0.7f;
     m_name->SetWndPos({left, two || !m_section ? m_name_at.y : (GetHeight() - m_name->GetHeight()) * 0.5f});
     m_name->SetWidth(width);
@@ -370,6 +380,11 @@ bool CUIDebugRow::OnMouseDown(int button)
 {
     if (button != MOUSE_1 || m_shown == size_t(-1))
         return CUIWindow::OnMouseDown(button);
+    if (Frect name; m_marks && !UIPadGlyph::InUse() && (m_name->GetAbsoluteRect(name), GetUICursor().GetCursorPosition().x < name.lt.x))
+    {
+        m_owner.OnRowMarked(m_shown);
+        return true;
+    }
     // the gamepad chose it by stepping on it: its button is the deed
     m_owner.OnRowClicked(m_shown, m_chosen && UIPadGlyph::InUse());
     return true;
@@ -722,6 +737,14 @@ void CUIDebugMenuWnd::MakeCard(CUIXml& xml)
         c.buttons[i] = UIHelper::Create3tButton(xml, buttons[i], c.all);
     for (CUIWindow* button : {c.minus, c.plus, c.buttons[0], c.buttons[1], c.buttons[2]})
         button->SetMessageTarget(this);
+    // a layout of before has no node of theirs
+    const pcstr quick_node = xml.NavigateToNode("main:card:quick", 0) ? "main:card:quick" : sides[0];
+    for (CUIDebugToggle*& quick : c.quick)
+    {
+        quick = part_of(c.all, xr_new<CUIDebugToggle>());
+        CUIXmlInit::Init3tButton(xml, quick_node, 0, quick);
+        quick->SetMessageTarget(this);
+    }
 }
 
 void CUIDebugMenuWnd::MakeTabs()
@@ -952,6 +975,12 @@ void CUIDebugMenuWnd::OnRowClicked(size_t shown, bool twice)
         Act(0);
 }
 
+void CUIDebugMenuWnd::OnRowMarked(size_t shown)
+{
+    OnRowClicked(shown, false);
+    Act(ui::debug_press::mark);
+}
+
 void CUIDebugMenuWnd::Choose(size_t entry, bool scroll_to)
 {
     Tab& tab = *Current();
@@ -1007,6 +1036,8 @@ void CUIDebugMenuWnd::Describe()
         m_card.body->ScrollToBegin();
         tab.carded = true;
     }
+    else if (tab.card.counts && tab.card.count_reset)
+        tab.count = tab.card.count_default; // what the deed has made of it
     ShowCard();
 }
 
@@ -1038,6 +1069,20 @@ void CUIDebugMenuWnd::ShowCard()
         rise(!card.buttons[i].empty(), {c.buttons[i]});
     }
     rise(card.counts, {c.minus, c.count, c.plus});
+    const size_t quick = std::min(card.quick.size(), std::size(c.quick));
+    for (size_t i = 0; i != std::size(c.quick); ++i)
+    {
+        c.quick[i]->Show(i < quick);
+        if (i >= quick)
+            continue;
+        const float width = c.buttons[0]->GetWidth() / float(quick);
+        c.quick[i]->SetText(card.quick[i].c_str());
+        c.quick[i]->on = int(i) == card.quick_now;
+        c.quick[i]->SetWidth(width);
+        c.quick[i]->SetWndPos({c.buttons[0]->GetWndPos().x + width * float(i), low - c.gap - c.quick[i]->GetHeight()});
+    }
+    if (quick)
+        low -= c.gap + c.quick[0]->GetHeight();
     for (size_t i = 0; i != std::size(c.side); ++i)
         c.side[i]->SetText(card.choice[i].c_str());
     rise(!card.choice[0].empty(), {c.side[0], c.side[1]});
@@ -1170,22 +1215,29 @@ void CUIDebugMenuWnd::SetCount(int count)
     m_card.count->SetText(text);
 }
 
-// By one below ten, by a tenth above.
+// By the step of the card, or by one below ten and by a tenth above.
 void CUIDebugMenuWnd::StepCount(int way)
 {
     const int now = atoi(m_card.count->GetText());
-    const int step = now > 10 || (now == 10 && way > 0) ? now / 10 : 1;
+    const int given = Current()->card.count_step;
+    const int step = given > 0 ? given : now > 10 || (now == 10 && way > 0) ? now / 10 : 1;
     SetCount(now + way * step);
 }
 
-void CUIDebugMenuWnd::Act(size_t button)
+void CUIDebugMenuWnd::Act(const int press)
 {
+    using namespace ui::debug_press;
     Tab& tab = *Current();
-    if (tab.chosen >= tab.entries.size() || button >= std::size(tab.card.buttons) || tab.card.buttons[button].empty())
+    if (tab.chosen >= tab.entries.size())
+        return;
+    const bool given = press < quick ? !tab.card.buttons[press].empty() :
+        press < mark                 ? size_t(press - quick) < tab.card.quick.size() :
+                                       tab.entries[tab.chosen].row.mark.has_value();
+    if (!given)
         return;
     if (tab.card.counts)
         SetCount(atoi(m_card.count->GetText()));
-    tab.answer = ui::debug().act(tab.id, tab.entries[tab.chosen].row.key, int(button), tab.count, tab.choice);
+    tab.answer = ui::debug().act(tab.id, tab.entries[tab.chosen].row.key, press, tab.count, tab.choice);
     tab.answered_until = Device.dwTimeContinual + 4000;
     if (tab.answer.close)
     {
@@ -1270,7 +1322,9 @@ void CUIDebugMenuWnd::SendMessage(CUIWindow* window, s16 message, void* data)
         else if (const auto side = std::ranges::find(c.side, window); side != std::end(c.side))
             SetSide(int(side - std::begin(c.side)));
         else if (const auto button = std::ranges::find(c.buttons, window); button != std::end(c.buttons))
-            Act(size_t(button - std::begin(c.buttons)));
+            Act(int(button - std::begin(c.buttons)));
+        else if (const auto quick = std::ranges::find(c.quick, window); quick != std::end(c.quick))
+            Act(ui::debug_press::quick + int(quick - std::begin(c.quick)));
         else if (const auto row = std::ranges::find(m_category_rows, window); row != m_category_rows.end())
             SetCategory(size_t(row - m_category_rows.begin()) + (Current()->all ? 0 : 1));
         else
@@ -1354,7 +1408,11 @@ void CUIDebugMenuWnd::Run(pcstr command)
     else if (verb == "choice")
         SetSide(number - 1);
     else if (verb == "press")
-        Act(given == "second" ? 1 : given == "third" ? 2 : 0);
+        Act(given == "second"       ? ui::debug_press::second :
+            given == "third"        ? ui::debug_press::third :
+            given == "mark"         ? ui::debug_press::mark :
+            given.starts_with("quick") ? ui::debug_press::quick + std::clamp(atoi(given.c_str() + 5) - 1, 0, ui::debug_press::quick_most - 1) :
+                                      ui::debug_press::primary);
 
     if (verb == "state" || verb == "press" || verb == "search")
         LogState();

@@ -45,6 +45,18 @@ end
 local medkit_ru = string.char(0xEC, 0xE5, 0xE4, 0xEA, 0xE8, 0xF2)
 local aptechka = string.char(0xE0, 0xEF, 0xF2, 0xE5, 0xF7, 0xEA, 0xE0)
 
+local function between(from, to) return relation_registry.community_relation(from, to) end
+
+-- What the config says of two peoples the player has done nothing to, and of the bandits a new game begins with.
+local function relations_back(name)
+	return function()
+		local function of(from) return between(from, mark.community) end
+		local kept = utils.load_var(db.actor, "rel_monolith_to_" .. mark.community, nil)
+		check(name, of("monolith") <= -1000 and of("zombied") <= -1000 and of("bandit") == -900 and kept == nil,
+			string.format("monolith %d, zombied %d, bandit %d, army %d, kept %s", of("monolith"), of("zombied"), of("bandit"), of("army"), tostring(kept)))
+	end
+end
+
 local plan = {
 	function() cmd("g_god on"); cmd("dar_debug_menu 1"); cmd("dar_debug_menu_open") end,
 	function() dbg("state") end,
@@ -63,6 +75,29 @@ local plan = {
 	function() check("toggle_ammo", get_console():get_bool("g_unlimitedammo") ~= mark.ammo, tostring(get_console():get_bool("g_unlimitedammo")))
 		dbg("press primary"); dbg("pick_key money"); dbg("count 12345"); mark.money = db.actor:money(); dbg("press primary") end,
 	function() check("money", db.actor:money() == mark.money + 12345, db.actor:money() .. " vs " .. mark.money) end,
+	-- A save of 1.7.0 after a load: everybody is neutral, and so says the copy the scripts of the game kept.
+	function() mark.community = alife():actor():community()
+		for _, name in ipairs({ "monolith", "zombied", "bandit", "army" }) do
+			relation_registry.set_community_relation(name, mark.community, 0)
+			utils.save_var(db.actor, "rel_" .. name .. "_to_" .. mark.community, 0)
+		end
+		dbg("tab relations"); dbg("pick_key *>*"); dbg("state"); dbg("press second") end,
+	relations_back("relations"),
+	function() mark.until_time = time_global() + 33000 end,
+	function() if time_global() < mark.until_time then step = step - 1 end end,
+	relations_back("relations_stay"),
+	-- one of them, both ways; two marked ones at once; a number; one faction back
+	function() dbg("pick_key bandit>dolg"); dbg("choice 1"); dbg("press quick3") end,
+	function() check("relation_both_ways", between("bandit", "dolg") == 1500 and between("dolg", "bandit") == 1500, between("bandit", "dolg"))
+		dbg("pick_key army>@player"); dbg("press mark"); dbg("pick_key army>stalker"); dbg("press mark"); dbg("choice 2"); dbg("press quick1") end,
+	function() say("[qa] SHOT 01_relations") end,
+	function() check("relation_marked", between("army", mark.community) == -1500 and between("army", "stalker") == -1500, between("army", mark.community))
+		dbg("press mark"); dbg("pick_key army>@player"); dbg("press mark"); dbg("pick_key ecolog>@goodwill"); dbg("count 300"); dbg("press primary") end,
+	function() local thought = relation_registry.community_goodwill("ecolog", db.actor:id())
+		check("relation_number", thought == 300, thought)
+		dbg("pick_key bandit>*"); dbg("press second") end,
+	function() check("relation_one_back", between("bandit", "dolg") == relation_registry.first_community_relation("bandit", "dolg")
+			and between("army", mark.community) == -1500, between("bandit", "dolg")) end,
 	function() dbg("tab world"); dbg("pick_key time:12"); dbg("press primary") end,
 	function() check("time", level.get_time_hours() == 12, level.get_time_hours() .. ":" .. level.get_time_minutes())
 		dbg("tab story"); dbg("search escape"); dbg("pick 0"); dbg("state") end,

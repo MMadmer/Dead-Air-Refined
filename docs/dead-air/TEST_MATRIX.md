@@ -277,7 +277,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `rain_field` | The rain of a place (env/RainField.h): the mean of a country is what its weather asks for, a shower stands under the cloud the sky shows, moves with it, and comes to the eye over seconds. | unit | 9 | - |
 | `random` | Random numbers and the tables of noise: sequences by a seed are those of the released engine, ranges are even, and every thread has a stream of its own. | golden | 6 | `random/noise.txt`, `random/sequences.txt` |
 | `readers` | The readers of packed data, of lines and of chunks: the same bytes in, the same out as of the released engine, for a file that was cut off as well. | golden | 3 | `readers/chunks.txt`, `readers/lines.txt`, `readers/lzh.txt` |
-| `relations` | Who is whose friend: the lists of the original game's configs, what they make of two people, what is remembered of deeds and how a save holds it. | golden, gamedata | 6 | `relations/original.txt`, `relations/save.txt` |
+| `relations` | Who is whose friend: the lists of the original game's configs, what they make of two people, what is remembered of deeds and how a save holds it. | golden, gamedata | 7 | `relations/original.txt`, `relations/save.txt` |
 | `release_script` | Those that are taken out of the world for good (safe_release_manager.script), over a small world of Lua: when the server object of one may go, and what the scripts keep of him until then. | unit | 1 | - |
 | `render` | The arithmetic of the renderer without a device: skinning, the rooms a thing is in, leaves by distance, the record of a draw, the places in a buffer and on the pages of the lamps' shadows, the order of a mesh's triangles, the sight of a lamp and the places of a frame's targets in memory. | unit | 33 | - |
 | `retro` | What returns the light of a lamp to the one who bears it (RetroLight.h, RetroConfig.h): the lobe, what is left out without a look at the pixels, the disc of an eye, and the config, the game's own among them. | unit | 12 | - |
@@ -404,6 +404,7 @@ They run, show and measure; what they say is read by a person.
 | `tools/qa/stand/Invoke-StandPerf.ps1` | A/B performance batch on the stand |
 | `tools/qa/stand/Measure-ForeignGpu.ps1` | GPU load that other programs put on the stand's GPU: what the user runs meanwhile (an editor viewport, a game, a video) adds to a perf run |
 | `tools/qa/stand/Measure-Presets.ps1` | The ladder of the quality presets in numbers: a run of the stand for each, the same save and views, and a table of the GPU's time, the frame rate and the video memory (tools\qa\water\preset_view.lua) |
+| `tools/qa/water/ao_bands.lua` | The occlusion of the screen without ray tracing, from inside a house and from four sides outside, and the targets that lie over one another in the video memory; with `-vkdebug -vksync` no hazard is named |
 | `tools/qa/stand/Measure-StandThreads.ps1` | Samples the CPU time of the rig's xrEngine.exe once a second until it exits (or -MaxSeconds pass): the whole process and every thread |
 | `tools/qa/stand/Measure-StandVram.ps1` | Samples the dedicated and shared GPU memory of the rig's xrEngine.exe every 2 s until it exits (or -MaxSeconds pass) and writes the peaks, the last value and the samples |
 | `tools/qa/stand/Show-StandRuns.ps1` | One line per stand run |

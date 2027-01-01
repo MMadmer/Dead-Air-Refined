@@ -73,6 +73,7 @@ def card(p):
                 p.words(size=19, color=color, x_=num(26 * U * p.kx))
         for i, tag in enumerate(('choice_a', 'choice_b')):
             p.button(tag, 12 + i * (w / 2 + 1), 0, w / 2 - 1, h=layout.TAB, style='tab')
+        p.button('quick', 12, 0, w / 3, h=layout.TAB, style='tab')
         p.button('count_minus', 12, 0, 70, '-', h=44)
         with p.node('count', 90, 0, w - 156, 44, shape='field', num_only=1, max_symb_count=7):
             p.words(align='c')
@@ -120,5 +121,5 @@ layout.write('ui_debug_menu.xml', menu, keeps=[
     *('main:list:%s:%s' % (r, n) for r in ('row', 'row_low') for n in ('picture', 'face', 'sign', 'name', 'alone', 'check', 'check_on', 'now', 'dead', 'rule')),
     *('main:list:row:%s' % n for n in ('sec', 'badge', 'note')),
     *('main:card:%s' % n for n in ('picture', 'face', 'title', 'title_small', 'weight', 'packs', 'sub', 'state', 'ammo', 'rule', 'foot', 'said',
-                                   'refused', 'choice_a', 'choice_b', 'count_minus', 'count', 'count_plus', 'primary', 'second', 'third')),
+                                   'refused', 'choice_a', 'choice_b', 'quick', 'count_minus', 'count', 'count_plus', 'primary', 'second', 'third')),
 ])

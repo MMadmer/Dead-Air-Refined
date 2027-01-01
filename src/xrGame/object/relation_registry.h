@@ -64,6 +64,11 @@ struct RELATION_REGISTRY
     // And of a dead one, whatever the relation was.
     static const shared_str& GetDeadSpotName();
 
+    // As the config says, with nothing that has happened since.
+    static void Reset();
+    // What the people of a community think of others for what has happened, and others of them.
+    static void ForgetPeople(CHARACTER_COMMUNITY_INDEX community);
+
     // The fights of a game whose objects go, and the relations of a level without the simulation.
     static void ForgetLevel();
 };

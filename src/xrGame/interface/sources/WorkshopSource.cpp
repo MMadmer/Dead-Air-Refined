@@ -302,7 +302,7 @@ ui::BenchView bench_view(const CInventoryItem& item)
     if (const UpgradeGraph::Item* const tree = s_workshop.upgrades ? bench_tree(item) : nullptr)
         bench.scheme = tree->scheme;
     if (item.IsUsingCondition())
-        bench.condition = iFloor(clampr(item.GetCondition(), 0.f, 1.f) * 100.f + .5f);
+        bench.condition = iFloor(clampr(item.GetCondition(), 0.f, 1.f) * 100.f + .01f);
     bench.faults = (bench_faults(item) & ~u32(eWeaponConditionMagazineRemoved)) != 0;
     bench.repair = bench_needs_repair(item);
     return bench;
@@ -322,7 +322,7 @@ void fill_workshop()
     {
         now.graph = upgrade_graph().get();
         now.installed = item->upgardes().size();
-        now.condition = iFloor(item->GetCondition() * 100.f + .5f);
+        now.condition = iFloor(item->GetCondition() * 100.f + .01f);
         now.faults = bench_faults(*item);
         now.money = Actor()->get_money();
         now.words = CStringTable::Revision();

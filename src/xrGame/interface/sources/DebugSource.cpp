@@ -193,6 +193,7 @@ ui::DebugTable debug_table(const xr_string& tab)
         row.face = face_at(entry);
         row.sign = string_at(entry, "sign").c_str();
         row.on = flag_at(entry, "on");
+        row.mark = flag_at(entry, "mark");
         row.now = flag_at(entry, "now").value_or(false);
         row.dead = flag_at(entry, "dead").value_or(false);
         row.category = u16(std::clamp(integer_at(entry, "cat", 0), 0, int(table.categories.size())));
@@ -236,7 +237,17 @@ ui::DebugCard debug_card(const xr_string& tab, const xr_string& key)
         card.count_max = std::max(integer_at(count, "max", 100), card.count_min);
         card.count_default = std::clamp(integer_at(count, "default", 1), card.count_min, card.count_max);
         card.count_reset = integer_at(count, "reset", 0) != 0;
+        card.count_step = integer_at(count, "step", 0);
     }
+    each_of(given["quick"], LUA_TSTRING, [&](const object& words)
+    {
+        if (card.quick.size() == ui::debug_press::quick_most)
+            return;
+        const xr_string id = luabind::object_cast<pcstr>(words);
+        xr_string& shown = card.quick.emplace_back(id);
+        StringTable().TranslateIfId(id, shown);
+    });
+    card.quick_now = integer_at(given, "quick_now", 0) - 1;
     card.buttons[0] = words_at(given, "primary");
     card.buttons[1] = words_at(given, "second");
     card.buttons[2] = words_at(given, "third");
@@ -245,7 +256,8 @@ ui::DebugCard debug_card(const xr_string& tab, const xr_string& key)
 
 ui::DebugAnswer debug_act(const xr_string& tab, const xr_string& key, int button, int count, int choice)
 {
-    static constexpr pcstr names[] = {"primary", "second", "third"};
+    static constexpr pcstr names[] = {"primary", "second", "third", "quick1", "quick2", "quick3", "quick4", "mark"};
+    static_assert(std::size(names) == ui::debug_press::mark + 1);
     ui::DebugAnswer answer;
     const object given = ask_script("act", tab.c_str(), key.c_str(), names[button], count, choice + 1);
     if (is_of(given, LUA_TTABLE))

@@ -110,8 +110,10 @@ void CActorMenuOutfit::ReadGrid(CUIXml& xml, CUIDragDropListEx* const list, cons
         return;
 
     const CUIProgressBar* const wear = list->GetConditionIndicator();
+    const CUIStatic* const number = wear ? wear->Percent() : nullptr;
     const SPlace usual{.at = list->GetWndPos(), .size = list->GetWndSize(),
-        .wear = wear ? wear->GetWndPos() : Fvector2{0.f, 0.f}, .cell = list->CellSize(),
+        .wear = wear ? wear->GetWndPos() : Fvector2{0.f, 0.f},
+        .percent = number ? number->GetWndPos() : Fvector2{0.f, 0.f}, .cell = list->CellSize(),
         .cells = list->CellsCapacity(), .upright = list->GetVerticalPlacement()};
     std::optional<SPlace> bench;
     string256 path;
@@ -132,6 +134,9 @@ void CActorMenuOutfit::ReadGrid(CUIXml& xml, CUIDragDropListEx* const list, cons
             place.wear = {now.x + (place.size.x - wear->GetWidth()) * 0.5f,
                 now.y + place.size.y - (usual.size.y - (usual.wear.y - was.y))};
         }
+        // The places are narrower there: the number stands over the scale.
+        if (number)
+            place.percent = {(wear->GetWidth() - number->GetWidth()) * 0.5f, -number->GetHeight()};
     }
     m_grids.push_back({.list = list, .usual = usual, .bench = bench});
 }
@@ -178,7 +183,11 @@ void CActorMenuOutfit::PlaceGrids(bool bench)
         else
             grid.list->InitDragDropList(place.at, place.size); // with the scroll bar
         if (CUIProgressBar* const wear = grid.list->GetConditionIndicator())
+        {
             wear->SetWndPos(place.wear);
+            if (CUIStatic* const number = wear->Percent())
+                number->SetWndPos(place.percent);
+        }
     }
     if (!m_bench_tools)
         return;

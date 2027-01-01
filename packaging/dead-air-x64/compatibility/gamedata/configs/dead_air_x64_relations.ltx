@@ -1,0 +1,30 @@
+; What a new game adds to the relations of creatures\game_relations.ltx before the player has done anything
+; (xr_actor.actor_on_first_update, ui_mm_faction_select). dead_air_x64_relations.reset() returns to both.
+
+[relation_to_player]                ; of a faction to the faction of the player
+bandit   = -900
+
+[goodwill_to_player]                ; of a faction to the player himself
+stalker  = 50
+dolg     = 25
+freedom  = 50
+ecolog   = 25
+bandit   = 10
+
+[goodwill_to_player_survival]       ; the same in the survival mode, over the lines above
+zombied  = -5000
+monolith = -5000
+
+; The tab "Relations" of the debug menu: what its words stand for and how far its number goes. Below
+; attitude_neutal_threshold of creatures\game_relations.ltx is an enemy, from attitude_friend_threshold on a friend.
+[relation_levels]
+enemy    = -1500
+neutral  = 0
+friend   = 1500
+least    = -5000
+most     = 5000
+step     = 100
+
+[relation_hidden]                   ; communities of the config that are no faction: the tab does not list them
+monster
+arena_enemy

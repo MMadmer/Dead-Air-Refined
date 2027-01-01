@@ -145,6 +145,8 @@ bool QueryTransientNeeds(gvk::Device* device, const gvk::Texture2DDesc& desc, Tr
     needs.size = asked.size;
     needs.alignment = asked.alignment;
     needs.typeBits = asked.memoryTypeBits;
+    if (Device::From(device)->disabledFeatures & NativeFeatureSharedMemory)
+        needs.alone = true;
     return true;
 }
 

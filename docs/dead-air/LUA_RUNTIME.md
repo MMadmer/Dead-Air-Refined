@@ -238,6 +238,13 @@ thread's saving is the Lua line.
 - Userdata die in a slightly different order within a cycle once some were set aside. Finalizers of luabind objects do
   not depend on each other's order.
 - A metatable with `__gc` set on a luabind object of a trivial class through `debug.setmetatable` is not honoured.
+- The engine alone holds the relations of factions and people. The copy of them which `game_relations` kept in the save of the
+  player (`rel_<faction>_to_<faction>`) and put back every half a minute is taken over once at the load of an older save and
+  erased; `save_actor_relations` and `load_actor_relations` stay callable. `relation_registry.reset()` returns to the relations
+  of the config with nothing that has happened since, `first_community_relation(from, to)` is the config's number for two
+  communities, and `forget_people(community)` drops what its people think of others and others of them.
+  `dead_air_x64_relations.reset()` and `reset_faction(name)` return to what a new game begins with
+  (`dead_air_x64_relations.ltx`); the tab "Relations" of the debug menu is made of them.
 - `relation_registry.community_relation`, `community_goodwill`, `set_community_relation`, `set_community_goodwill`
   and `change_community_goodwill` asked about a community the game has not (a name a script made from somebody
   else's data, an empty one, `nil`) no longer stop the game: the name is said once in the log, a question is

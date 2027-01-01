@@ -465,6 +465,16 @@ bool CUIXmlInitBase::InitProgressBar(CUIXml& xml_doc, pcstr path, int index, CUI
     InitAutoStaticGroup(xml_doc, path, index, pWnd);
 
     string256 buf;
+    strconcat(buf, path, ":percent");
+    if (!pWnd->m_percent && xml_doc.NavigateToNode(buf, index))
+    {
+        pWnd->m_percent = xr_new<CUIStatic>("Percent");
+        pWnd->m_percent->SetAutoDelete(true);
+        pWnd->AttachChild(pWnd->m_percent);
+        InitStatic(xml_doc, buf, index, pWnd->m_percent);
+        pWnd->ShowPercent(-1.f);
+    }
+
     Fvector2 pos, size;
     pos.x = xml_doc.ReadAttribFlt(path, index, "x");
     pos.y = xml_doc.ReadAttribFlt(path, index, "y");

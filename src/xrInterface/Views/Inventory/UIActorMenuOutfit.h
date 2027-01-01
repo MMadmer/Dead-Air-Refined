@@ -20,7 +20,7 @@ class CActorMenuOutfit
     // A grid's place in the window and before a technician, where only what he can work on is shown.
     struct SPlace
     {
-        Fvector2 at, size, wear; // wear: of the scale inside the grid
+        Fvector2 at, size, wear, percent; // wear: of the scale inside the grid; percent: of the number by the scale
         Ivector2 cell, cells;
         bool upright;
     };

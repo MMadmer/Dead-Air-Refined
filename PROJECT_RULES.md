@@ -291,6 +291,13 @@ The full binary contract and evolution rules are described in
   answers it in one thin file. `xrLife`, `xrInterface`, `xrEffects`, `xrDevices` and `xrPhoto` are such. Only what
   changes a subject that already has a home goes to that home. A feature spread over `xrEngine` and `xrGame` is not
   finished.
+- Every state has one owner, and it is the only source of truth: the relations, the time, the weather, the condition of
+  a thing are held, changed and saved in one place. Everybody else asks the owner or is told by it. What is kept beside
+  it is either derived - made anew out of the owner's state and never written back - or it is a mistake. Scripts hold
+  no copy of what the engine knows.
+- The design is data-driven: what decides how a thing looks, sounds, costs, moves or behaves - a number, a name, a list,
+  a table of cases - stands in the data of the thing and is read from one key. Code holds the mechanism only. A number
+  that stays in the code is a constant of mathematics, of a format or of the platform.
 - The order of the modules and the names that have one place are held by `tools/check/layers.py`; its list of
   debts only shrinks.
 - `python tools/check.py` passes before every commit: it runs the checks whose files changed

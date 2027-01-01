@@ -2,7 +2,7 @@
 -- fit, nodes off the screen, controls over one another.
 --
 --   tools\qa\stand\Invoke-Stand.ps1 -Name interface -Scenario interface -Save <any> -WindowShots -Seconds 240
---       -Globals 'qa_part = "items"'         (hud, scratch, effects, items, talk, workshop, pda, services, first, menu, options, colors, walk, monkey;
+--       -Globals 'qa_part = "items"'         (hud, scratch, effects, items, cards, talk, workshop, pda, services, first, menu, options, colors, walk, monkey;
 --       several by a space; all without it but menu, walk and monkey)
 --
 -- qa_pad = "xbox" plays the same with a gamepad in the hands: the frame of the choice, the hints of its buttons.
@@ -237,6 +237,46 @@ if part("talk") then
 		shot("talk_scrolled", 300)
 	end
 	step(0, function() cmd("dar_ui_key kESCAPE") end)
+	hide()
+end
+
+-- The cards of what is worn, each on its own thing, and the same things on the bench of a technician.
+if part("cards") then
+	local worn = {}
+	step(0, function()
+		for _, slot in ipairs({ 2, 7, 12 }) do
+			local item = db.actor:item_in_slot(slot)
+			if item then
+				item:set_condition(0.637)
+				worn[#worn + 1] = item:section()
+			end
+		end
+		cmd("dar_ui_open inventory")
+	end)
+	local function over(index, name)
+		step(1200, function() if worn[index] then cmd("dar_ui_cursor_item " .. worn[index]) end end)
+		shot(name, 1500)
+	end
+	over(1, "card_weapon")
+	over(2, "card_suit")
+	over(3, "card_helmet")
+	step(1000, function()
+		local plain
+		db.actor:iterate_inventory(function(_, item)
+			if item:section():find("addon", 1, true) then plain = item:section() end
+		end, nil)
+		cmd("dar_ui_cursor_item " .. (plain or "device_torch"))
+	end)
+	shot("card_plain", 1500)
+	hide()
+	step(0, function() cmd("dar_ui_open upgrade") end)
+	for index, name in ipairs({ "bench_weapon", "bench_suit" }) do
+		step(1500, function()
+			if worn[index] then cmd("dar_ui_cursor_item " .. worn[index]) end
+			cmd("dar_ui_click left")
+		end)
+		shot(name, 1500)
+	end
 	hide()
 end
 

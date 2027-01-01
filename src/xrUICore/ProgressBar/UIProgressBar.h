@@ -42,6 +42,7 @@ protected:
     void UpdateProgressBar();
     void ShowTicks(float share);
     bool m_ticks{};
+    CUIStatic* m_percent{}; // <percent>: the same in a number, beside the bar
 
 public:
     CUIStatic m_UIProgressItem;
@@ -72,6 +73,10 @@ public:
     [[nodiscard]]
     bool IsShownBackground() const { return m_UIBackgroundItem.GetVisible(); }
     void ShowBackground(bool status) { m_UIBackgroundItem.SetVisible(status); }
+
+    // What the number says, 0 to 1; less than 0: nothing.
+    void ShowPercent(float share);
+    CUIStatic* Percent() const { return m_percent; }
 
     void UseGradient(bool status)
     {

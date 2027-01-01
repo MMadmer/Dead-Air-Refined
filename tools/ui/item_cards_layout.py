@@ -37,6 +37,11 @@ def scale(p, tag, x, y, w, h=16):
         p.leaf('color_more', color='$good')
 
 
+def left(p):
+    """How much of it is left, in a number: it stands at the right end of the row, and the scale ends before it."""
+    p.text('cap_condition2', 0, 0, 58, 26, size=20, align='r')
+
+
 # ---- the parts of a card
 WEAPON = (('condition', 'wrench'), ('reliability', 'gear'), ('accuracy', 'crosshair'), ('handling', 'hand'), ('damage', 'burst'), ('rpm', 'gauge'))
 GUARDS = (('burn', 'flame'), ('shock', 'bolt'), ('chemical_burn', 'biohazard'), ('radiation', 'trefoil'), ('telepatic', 'psi'),
@@ -56,8 +61,9 @@ def weapon(p):
         for name, kind in WEAPON:
             shape(p, 'static_' + name, 0, 1, SIGN, SIGN, kind)
             scale(p, 'progress_' + name, SCALE, 5, COLUMN - SCALE)
+        left(p)
         with p.node('ammo', 0, 6, INNER, 60, cell_width=across(p, 44), cell_height=num(44 * U), gap=across(p, 14), line_gap=num(14 * U),
-                    magazine_least=across(p, 150), pale=102):
+                    magazine_least=across(p, 150), tick_most=9, pale=102):
             p.leaf('loaded', 0, 46, 88, 3, fill='$accent')
             p.leaf('magazine', 0, 0, 150, 22, kind='ticks', fill='$tip_bar', line='$tick_off')
         with p.node('faults', 0, 0, INNER, 32):
@@ -71,6 +77,7 @@ def worn(p):
         rule(p, 'prop_line', 4)
         shape(p, 'static_condition', 0, 1, SIGN, SIGN, 'wrench')
         scale(p, 'progress_condition', SCALE, 5, COLUMN - SCALE)
+        left(p)
         for name, kind in GUARDS:
             with p.node(name + '_immunity', 0, 1, SIGN, SIGN):
                 p.leaf('shape', kind=kind, fill='$text_dim')
@@ -83,6 +90,7 @@ def plain(p):
         rule(p, 'prop_line', 4)
         shape(p, 'caption', 0, 1, SIGN, SIGN, 'wrench')
         scale(p, 'progress_state', SCALE, 5, COLUMN - SCALE)
+        left(p)
 
 
 def flow(p):

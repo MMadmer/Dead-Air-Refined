@@ -19,6 +19,7 @@ QUICK, BELT, STATE = 522, 614, 698
 RACK = 584                      # before a technician: where the places of what he works on begin
 WORKING = {name for name, *_ in EFFECT if name not in ('boost_satiety', 'boost_bleeding', 'boost_radiation', 'boost_anabiotic', 'boost_time')}
 COMB, COMB_H = 76, 7            # the scale of the wear between its brackets
+LEFT = 52                       # the same in a number, beside it
 
 # The place, its node, the scale of its wear, the light over it, its cover, the sign while it is empty.
 PLACES = {
@@ -127,7 +128,7 @@ class Window:
         with p.node(node, x, y, w - 8, h - 8, custom_placement=0, a=0, virtual_cells=1, vc_vert_align='c', vc_horiz_align='c', **given):
             self.looks(sign, turn=1 if upright else None)
         if wear:
-            self.comb(wear, x + (w - 8 - COMB) / 2, y + h - 8 - 14)
+            self.comb(wear, x + (w - 8 - COMB - LEFT) / 2, y + h - 8 - 14)
         p.leaf(light, x - 4, y - 4, w, h, shape='slot_related')
         if cover:
             with p.node(cover, x - 4, y - 4, w, h, shape='blocker'):
@@ -145,6 +146,7 @@ class Window:
                         p.leaf('shape', fill='$text_muted#CC')
             with p.node('progress'):
                 p.leaf('shape', style='wear')
+            p.text('percent', inner + foot, (COMB_H - 3 - 22) / 2, LEFT, 22, size=18, align='c')
 
     def load(self, who, x, y, w):
         """One number and one scale, notched where the overload begins; both limits are in its hint. A narrow place has no scale."""

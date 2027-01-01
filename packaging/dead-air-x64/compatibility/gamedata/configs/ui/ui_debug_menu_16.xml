@@ -176,6 +176,10 @@
                 <shape style="tab"/>
                 <text font="graffiti19" font_size="17.07" align="c" vert_align="c"></text>
             </choice_b>
+            <quick x="6.4" y="0" width="71.82" height="31.29">
+                <shape style="tab"/>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c"></text>
+            </quick>
             <count_minus x="6.4" y="0" width="37.33" height="31.29">
                 <shape style="button"/>
                 <text font="graffiti19" font_size="17.07" align="c" vert_align="c">-</text>

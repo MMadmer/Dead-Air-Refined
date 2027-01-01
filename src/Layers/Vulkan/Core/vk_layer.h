@@ -1707,7 +1707,7 @@ public:
     // A target comes or goes: what the graphics stages read of its resource, and in which layout, follows.
     void TargetChanged(const View* target);
     // An image takes its share of a TransientHeap for an access. What the stages read of such images follows.
-    void TakeMemory(Resource* resource, VkAccessFlags2 access);
+    void TakeMemory(Resource* resource, VkPipelineStageFlags2 stages, VkAccessFlags2 access);
     bool ReadTooLate(const Resource* resource) const;
     // An image whose bytes another one holds: nothing of it can be read.
     bool Homeless(Resource* resource) const;

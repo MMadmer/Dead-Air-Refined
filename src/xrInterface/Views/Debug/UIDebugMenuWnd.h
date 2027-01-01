@@ -45,11 +45,12 @@ public:
 
     // For QA (dar_debug_menu_do), run by the open window on its next frame: "tab <id>", "category <n>" (0: all),
     // "search <text>", "pick <n>" (the n-th row shown, from 0) or "pick_key <key>", "count <n>", "choice <1|2>",
-    // "press <primary|second|third>", "state" (the window's state to the log).
+    // "press <primary|second|third|quick1..4|mark>", "state" (the window's state to the log).
     static void Command(pcstr command);
 
     // Of the rows of the list.
     void OnRowClicked(size_t shown, bool twice);
+    void OnRowMarked(size_t shown);
     void OnListScrolled();
 
 private:
@@ -96,7 +97,7 @@ private:
     void ShowCard();
     void ShowCardPicture(float& y, float bottom);
     void ShowBody(float y, float bottom);
-    void Act(size_t button);
+    void Act(int press);
     void SetCount(int count);
     void StepCount(int way);
     void SetSide(int side);
@@ -133,6 +134,7 @@ private:
         CUI3tButton *minus{}, *plus{};
         CUIEditBox* count{};
         CUI3tButton* buttons[3]{};
+        CUIDebugToggle* quick[ui::debug_press::quick_most]{};
         Frect picture_box{}, face_box{}, place_box{};
         float largest_cell{}, gap{};
     } m_card;

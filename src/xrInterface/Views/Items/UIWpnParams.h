@@ -38,7 +38,7 @@ private:
     CUIShape* m_loaded_look{};
     CUIShape* m_magazine{};
     Fvector2 m_kind_size{};
-    float m_kind_gap{}, m_line_gap{}, m_magazine_least{};
+    float m_kind_gap{}, m_line_gap{}, m_magazine_least{}, m_tick_most{};
     u32 m_pale{0xFFFFFFFF};
 
     // The same in words and with a place for each picture.

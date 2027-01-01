@@ -42,6 +42,7 @@ def thing(p, tag, x, y, w, h, most, margin=0, count=None, gain=False, wear=None)
                     p.leaf('auto_static', 0, 0, wear, 6, shape='bar_track')
                 with p.node('progress'):
                     p.leaf('shape', style='wear')
+                p.text('percent', wear, -8, 56, 22, size=19, align='r')
         if count:
             with p.node('count', w - 8 - 24, h - 30, 24, 22):
                 p.leaf('shape', style='badge')

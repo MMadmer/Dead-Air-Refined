@@ -179,6 +179,22 @@ void CUIProgressBar::Draw()
         m_UIProgressItem.Paint();
         UI().PopScissor();
     }
+
+    if (m_percent && m_percent->GetVisible())
+        m_percent->Paint();
+}
+
+void CUIProgressBar::ShowPercent(const float share)
+{
+    if (!m_percent)
+        return;
+    m_percent->Show(share >= 0.f);
+    if (share < 0.f)
+        return;
+    string16 text;
+    // a whole one only when nothing of it is lost
+    xr_sprintf(text, "%d %%", iFloor(share * 100.f + 0.01f));
+    m_percent->SetText(text);
 }
 
 void CUIProgressBar::FillDebugInfo()

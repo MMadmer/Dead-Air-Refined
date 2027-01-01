@@ -403,7 +403,7 @@ void StateTracker::Require(Resource* r, const SubRange& range, VkImageLayout lay
             if (!(r->passes & m_context->framePass) && !r->told)
                 m_context->TellUnplanned(r);
             if (!r->held)
-                m_context->TakeMemory(r, access);
+                m_context->TakeMemory(r, stages, access);
         }
         if (r->states.empty())
             r->states.assign(1, ImageState{});

@@ -56,10 +56,18 @@ Releases still go on (a key held as it opened lets go); the screenshot key works
 | Characters | factions (`st_faction_*`), mutants | squad sections (`faction` + `npc_random`/`npc`); simulation squads first, named by faction and rank | Spawn ahead / beside (`create_npc` + `setup_squad_and_group`, they come online at once) |
 | Teleport | levels (`level_maps_single`, the current first) | smart terrains (`smart_names`), level changers | Teleport: `set_actor_position` on this level, `ChangeLevel` to another; the window closes |
 | Player | modes, condition, money, character | god mode, unlimited ammo, ignored by AI, no clipping, full recovery, money, weight limit | Turn on/off, Apply, Give/Take, Set |
+| Relations (1.7.1) | all factions, then each of them: whose relation | of whom: everybody at once, the player, the personal reputation of the player, each faction | Enemies / Neutral / Friends, Set (a number), Default (of a new game), Mark; both ways or one way |
 | World | time, weather, events, season, time speed | the 24 hours, every weather file, climate weather, emission and psy storm start/stop, the months and the PC calendar, x1..x100 | Apply (a weather pins the sky until "Climate weather") |
 | Story | the `[info_portions]` files, undeclared | every declared info portion and those the actor holds | Give / Remove |
 | Nearby | stalkers, mutants, items, other | online objects within 80 m, nearest first | Teleport to it, Kill, Remove |
 | Loadouts (1.6.2) | standard, own, actions | the sets of `configs/dead_air_x64_loadouts.ltx`, then the player's own; a new set from the worn gear, the deleted standard ones back | Give / Replace (the choice), Equip, Edit contents (Add / Remove / Set amount), Delete |
+
+## Relations
+
+The tab shows and changes what the engine holds (`relation_registry`); the deeds are `dead_air_x64_relations`, its data
+`configs/dead_air_x64_relations.ltx`. A deed on a marked row goes to all the marked rows of that faction, on another row to
+it alone. **Default** of "All at once" under "All factions" is a new game's relations for everybody: factions, single people
+and the reputation of the player. It is the way out of a save of 1.7.0 in which everybody has stayed neutral.
 
 ## Loadouts
 
@@ -92,8 +100,8 @@ build(tab)                           -- { all = true, categories = { caption, ..
                                      --   note, cat, icon, face, person, sign, on, now, dead }, ... } }
 describe(tab, key)                   -- { title, sub, body, icon, face, person, place, things, weight, packs, ammo, state,
                                      --   choice = { a, b }, choice_default, count = { min, max, default, reset },
-                                     --   primary, second, third }
-act(tab, key, button, count, choice) -- { msg, rebuild = true, close = true, failed = true } or the message alone
+                                     --   quick = { a, b, ... }, quick_now, primary, second, third }
+act(tab, key, button, count, choice) -- "primary", "second", "third", "quick1" .. "quick4" or "mark"; { msg, rebuild = true, close = true, failed = true } or the message alone
 add_tab(id, caption, provider)       -- a mod's own tab: provider.build(), describe(key), act(key, button, count, choice)
 ```
 
@@ -105,6 +113,9 @@ Everything but the names and the keys may be left out:
 | `face` | a row, a card | a described texture (`ui_ingame2_*`), or `{ file, x, y, w, h }` of a sheet |
 | `person` | a row, a card | the spawn section of a character: the portrait of its profile |
 | `sign` | a row | a kind of the shapes (`ui_theme.xml`) or `plus` in place of a picture |
+| `mark` | a row | `true` or `false`: a box at its left end; a click on it is `act(..., "mark")` |
+| `quick`, `quick_now` | a card | up to four deeds abreast; the number of the one that is so already |
+| `count.step` | a card | how far - and + go in place of one or a tenth |
 | `on` | a row | `true` or `false`: a check box in place of the words at the end |
 | `now`, `dead` | a row | `true`: a tick at what is in force; a cross, the name dimmed |
 | `place` | a card | `{ level, x, z }`: a piece of that level's map with a mark |
@@ -120,7 +131,7 @@ what the player holds change while it is closed) and after a button asks for it.
 
 - `dar_debug_menu_open` toggles the window whatever the option says; `dar_debug_menu_do <command>` drives the open
   window: `tab <id>`, `category <n>`, `search <text>`, `pick <n>`, `pick_key <key>`, `count <n>`, `choice <1|2>`,
-  `press <primary|second|third>`, `state` (logged as `* [debug menu] ...`).
+  `press <primary|second|third|quick1..4|mark>`, `state` (logged as `* [debug menu] ...`).
 - `tools/qa/water/debug_menu.lua` (Run-WaterQa): every tab driven and checked in the game's state - spawn into the
   inventory and in front, a squad, a mode, money, the time, the story, nearby, a teleport.
 - `tools/qa/water/debug_menu_typing.lua`: slot keys, the inventory and letters pressed into the open window

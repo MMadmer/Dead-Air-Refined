@@ -107,7 +107,10 @@
             <color_less color="$bad"/>
             <color_more color="$good"/>
         </progress_rpm>
-        <ammo x="0" y="4.27" width="206.93" height="42.67" cell_width="23.47" cell_height="31.29" gap="7.47" line_gap="9.96" magazine_least="80" pale="102">
+        <cap_condition2 x="0" y="0" width="30.93" height="18.49">
+            <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text"></text>
+        </cap_condition2>
+        <ammo x="0" y="4.27" width="206.93" height="42.67" cell_width="23.47" cell_height="31.29" gap="7.47" line_gap="9.96" magazine_least="80" tick_most="9" pale="102">
             <loaded x="0" y="32.71" width="46.93" height="2.13" fill="$accent"/>
             <magazine x="0" y="0" width="80" height="15.64" kind="ticks" fill="$tip_bar" line="$tick_off"/>
         </ammo>
@@ -136,6 +139,9 @@
             <color_less color="$bad"/>
             <color_more color="$good"/>
         </progress_condition>
+        <cap_condition2 x="0" y="0" width="30.93" height="18.49">
+            <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text"></text>
+        </cap_condition2>
         <burn_immunity x="0" y="0.71" width="12.8" height="17.07">
             <shape kind="flame" fill="$text_dim"/>
             <progress_immunity x="18.13" y="3.56" width="79.47" height="11.38" horz="1">
@@ -270,6 +276,9 @@
             <color_less color="$bad"/>
             <color_more color="$good"/>
         </progress_state>
+        <cap_condition2 x="0" y="0" width="30.93" height="18.49">
+            <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text"></text>
+        </cap_condition2>
     </condition_params>
 #include "ui\af_params_16.xml"
 #include "ui\booster_params_16.xml"

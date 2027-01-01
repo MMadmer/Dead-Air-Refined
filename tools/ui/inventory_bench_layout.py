@@ -149,7 +149,8 @@ def pane(p):
             with p.node('work', 0, IH - 118, BENCH, 118):
                 p.rail(0, 0, BENCH)
                 wrench(p, 22, 46)
-                scale(p, 84, 47, BENCH - 384, 38)
+                scale(p, 84, 47, BENCH - 384 - 88, 38)
+                p.text('percent', BENCH - 384, 47, 84, 38, size=28, align='r', stencil=True)
                 p.button('btn_repair', BENCH - 264, 38, 248, 'ui_inv_repair', h=56, accel='ui_action_1')
 
         p.comment('The thing above its tree. `least`, `most` and `room` are heights of the pane of the picture.')
@@ -164,7 +165,8 @@ def pane(p):
         with p.node('work', RX, 300, RW, 180):
             p.rail(0, 0, RW)
             wrench(p, 18, 32)
-            scale(p, 74, 34, RW - 92, 36)
+            scale(p, 74, 34, RW - 92 - 84, 36)
+            p.text('percent', RW - 98, 34, 80, 36, size=28, align='r', stencil=True)
             p.button('btn_repair', 16, 100, RW - 32, 'ui_inv_repair', h=56, accel='ui_action_1')
             p.bar(0, 172, RW)
         card(p, RX)

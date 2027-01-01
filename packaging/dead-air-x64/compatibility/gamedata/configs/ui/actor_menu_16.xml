@@ -249,7 +249,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_pistol>
-    <progess_bar_weapon1 x="404.8" y="322.84" width="34.13" height="2.84" horz="1" min="0" max="1" pos="0">
+    <progess_bar_weapon1 x="390.93" y="322.84" width="34.13" height="2.84" horz="1" min="0" max="1" pos="0">
         <background x="0" y="0" width="34.13" height="2.84">
             <auto_static x="-3.2" y="-0.71" width="1.07" height="4.98" stretch="1">
                 <shape fill="$text_muted#CC"/>
@@ -267,6 +267,9 @@
         <progress>
             <shape style="wear"/>
         </progress>
+        <percent x="37.33" y="-6.4" width="27.73" height="15.64">
+            <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text"></text>
+        </percent>
     </progess_bar_weapon1>
     <inv_slot2_highlight x="382.93" y="106.67" width="77.87" height="228.98" shape="slot_related"/>
     <dragdrop_sidearm x="385.07" y="344.18" width="73.6" height="56.89" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="31" cell_height="41" rows_num="1" cols_num="2">
@@ -282,7 +285,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_sidearm>
-    <progess_bar_sidearm x="404.8" y="391.11" width="34.13" height="2.84" horz="1" min="0" max="1" pos="0">
+    <progess_bar_sidearm x="390.93" y="391.11" width="34.13" height="2.84" horz="1" min="0" max="1" pos="0">
         <background x="0" y="0" width="34.13" height="2.84">
             <auto_static x="-3.2" y="-0.71" width="1.07" height="4.98" stretch="1">
                 <shape fill="$text_muted#CC"/>
@@ -300,6 +303,9 @@
         <progress>
             <shape style="wear"/>
         </progress>
+        <percent x="37.33" y="-6.4" width="27.73" height="15.64">
+            <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text"></text>
+        </percent>
     </progess_bar_sidearm>
     <sidearm_highlight x="382.93" y="341.33" width="77.87" height="62.58" shape="slot_related"/>
     <dragdrop_helmet x="467.2" y="41.24" width="94.93" height="92.44" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="31" cell_height="41" rows_num="2" cols_num="2">
@@ -315,7 +321,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_helmet>
-    <progess_bar_helmet x="497.6" y="123.73" width="34.13" height="2.84" horz="1" min="0" max="1" pos="0">
+    <progess_bar_helmet x="483.73" y="123.73" width="34.13" height="2.84" horz="1" min="0" max="1" pos="0">
         <background x="0" y="0" width="34.13" height="2.84">
             <auto_static x="-3.2" y="-0.71" width="1.07" height="4.98" stretch="1">
                 <shape fill="$text_muted#CC"/>
@@ -333,6 +339,9 @@
         <progress>
             <shape style="wear"/>
         </progress>
+        <percent x="37.33" y="-6.4" width="27.73" height="15.64">
+            <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text"></text>
+        </percent>
     </progess_bar_helmet>
     <helmet_slot_highlight x="465.07" y="38.4" width="99.2" height="98.13" shape="slot_related"/>
     <helmet_over x="465.07" y="38.4" width="99.2" height="98.13" shape="blocker">
@@ -353,7 +362,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_outfit>
-    <progess_bar_outfit x="497.6" y="281.6" width="34.13" height="2.84" horz="1" min="0" max="1" pos="0">
+    <progess_bar_outfit x="483.73" y="281.6" width="34.13" height="2.84" horz="1" min="0" max="1" pos="0">
         <background x="0" y="0" width="34.13" height="2.84">
             <auto_static x="-3.2" y="-0.71" width="1.07" height="4.98" stretch="1">
                 <shape fill="$text_muted#CC"/>
@@ -371,6 +380,9 @@
         <progress>
             <shape style="wear"/>
         </progress>
+        <percent x="37.33" y="-6.4" width="27.73" height="15.64">
+            <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text"></text>
+        </percent>
     </progess_bar_outfit>
     <outfit_slot_highlight x="465.07" y="142.22" width="99.2" height="152.18" shape="slot_related"/>
     <dragdrop_backpack x="467.2" y="302.93" width="94.93" height="98.13" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="31" cell_height="41" rows_num="2" cols_num="2">
@@ -386,7 +398,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_backpack>
-    <progess_bar_backpack x="497.6" y="391.11" width="34.13" height="2.84" horz="1" min="0" max="1" pos="0">
+    <progess_bar_backpack x="483.73" y="391.11" width="34.13" height="2.84" horz="1" min="0" max="1" pos="0">
         <background x="0" y="0" width="34.13" height="2.84">
             <auto_static x="-3.2" y="-0.71" width="1.07" height="4.98" stretch="1">
                 <shape fill="$text_muted#CC"/>
@@ -404,6 +416,9 @@
         <progress>
             <shape style="wear"/>
         </progress>
+        <percent x="37.33" y="-6.4" width="27.73" height="15.64">
+            <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text"></text>
+        </percent>
     </progess_bar_backpack>
     <backpack_slot_highlight x="465.07" y="300.09" width="99.2" height="103.82" shape="slot_related"/>
     <backpack_over x="465.07" y="300.09" width="99.2" height="103.82" shape="blocker">
@@ -438,7 +453,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_automatic>
-    <progess_bar_weapon2 x="590.4" y="322.84" width="34.13" height="2.84" horz="1" min="0" max="1" pos="0">
+    <progess_bar_weapon2 x="576.53" y="322.84" width="34.13" height="2.84" horz="1" min="0" max="1" pos="0">
         <background x="0" y="0" width="34.13" height="2.84">
             <auto_static x="-3.2" y="-0.71" width="1.07" height="4.98" stretch="1">
                 <shape fill="$text_muted#CC"/>
@@ -456,6 +471,9 @@
         <progress>
             <shape style="wear"/>
         </progress>
+        <percent x="37.33" y="-6.4" width="27.73" height="15.64">
+            <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text"></text>
+        </percent>
     </progess_bar_weapon2>
     <inv_slot3_highlight x="568.53" y="106.67" width="77.87" height="228.98" shape="slot_related"/>
     <dragdrop_knife x="570.67" y="344.18" width="73.6" height="56.89" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="31" cell_height="41" rows_num="1" cols_num="2">
@@ -471,7 +489,7 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_knife>
-    <progess_bar_knife x="590.4" y="391.11" width="34.13" height="2.84" horz="1" min="0" max="1" pos="0">
+    <progess_bar_knife x="576.53" y="391.11" width="34.13" height="2.84" horz="1" min="0" max="1" pos="0">
         <background x="0" y="0" width="34.13" height="2.84">
             <auto_static x="-3.2" y="-0.71" width="1.07" height="4.98" stretch="1">
                 <shape fill="$text_muted#CC"/>
@@ -489,6 +507,9 @@
         <progress>
             <shape style="wear"/>
         </progress>
+        <percent x="37.33" y="-6.4" width="27.73" height="15.64">
+            <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text"></text>
+        </percent>
     </progess_bar_knife>
     <knife_highlight x="568.53" y="341.33" width="77.87" height="62.58" shape="slot_related"/>
     <dragdrop_quick_slots x="398.8" y="413.16" width="232" height="41" cell_width="31" cell_height="41" a="0" rows_num="1" cols_num="4" cell_sp_x="36" cell_sp_y="0" custom_placement="1">

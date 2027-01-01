@@ -270,6 +270,23 @@ void RELATION_REGISTRY::FightRegister(u16 attacker, u16 defender)
         g_fights.push_back({attacker, defender, now});
 }
 
+void RELATION_REGISTRY::Reset()
+{
+    factions().communities.forget_changes();
+    relations().clear();
+    g_fights.clear();
+}
+
+void RELATION_REGISTRY::ForgetPeople(const CHARACTER_COMMUNITY_INDEX community)
+{
+    if (!ai().get_alife())
+        return;
+    relations().forget_people([&](const u16 id) {
+        const auto* person = smart_cast<const CSE_ALifeTraderAbstract*>(ai().alife().objects().object(id, true));
+        return person && person->Community() == community;
+    });
+}
+
 void RELATION_REGISTRY::ForgetLevel()
 {
     g_fights.clear();

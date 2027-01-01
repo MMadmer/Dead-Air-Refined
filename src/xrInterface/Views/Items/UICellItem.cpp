@@ -191,6 +191,7 @@ void CUICellItem::ShowWear(CUIProgressBar& bar, const ui::ItemView& view, float 
 
     const float share = portions ? std::clamp(float(view.uses) / float(view.uses_most), 0.f, 1.f) : view.condition;
     bar.UseGradient(!portions);
+    bar.ShowPercent(portions ? -1.f : share);
     if (SUIShapeStyle* comb = comb_of(fill))
     {
         const bool counted = portions && view.uses_most <= COUNTED_PORTIONS;

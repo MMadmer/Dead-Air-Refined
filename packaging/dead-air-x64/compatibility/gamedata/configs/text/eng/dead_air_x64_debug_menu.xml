@@ -202,6 +202,75 @@
 	<string id="st_dbg_set">
 		<text>Set</text>
 	</string>
+	<string id="st_dbg_tab_relations">
+		<text>Relations</text>
+	</string>
+	<string id="st_dbg_rel_everybody">
+		<text>All factions</text>
+	</string>
+	<string id="st_dbg_rel_every">
+		<text>All at once</text>
+	</string>
+	<string id="st_dbg_rel_player">
+		<text>Player</text>
+	</string>
+	<string id="st_dbg_rel_goodwill">
+		<text>Player's personal reputation</text>
+	</string>
+	<string id="st_dbg_rel_enemy">
+		<text>Enemies</text>
+	</string>
+	<string id="st_dbg_rel_neutral">
+		<text>Neutral</text>
+	</string>
+	<string id="st_dbg_rel_friend">
+		<text>Friends</text>
+	</string>
+	<string id="st_dbg_rel_mixed">
+		<text>Mixed</text>
+	</string>
+	<string id="st_dbg_rel_both">
+		<text>Both ways</text>
+	</string>
+	<string id="st_dbg_rel_one_way">
+		<text>One way</text>
+	</string>
+	<string id="st_dbg_rel_default">
+		<text>Default</text>
+	</string>
+	<string id="st_dbg_rel_mark">
+		<text>Mark</text>
+	</string>
+	<string id="st_dbg_rel_unmark">
+		<text>Unmark</text>
+	</string>
+	<string id="st_dbg_rel_now">
+		<text>Now</text>
+	</string>
+	<string id="st_dbg_rel_answer">
+		<text>In return</text>
+	</string>
+	<string id="st_dbg_rel_first">
+		<text>In a new game</text>
+	</string>
+	<string id="st_dbg_rel_marked_fmt">
+		<text>Marked: %d</text>
+	</string>
+	<string id="st_dbg_rel_changed">
+		<text>Relations changed</text>
+	</string>
+	<string id="st_dbg_rel_reset">
+		<text>Relations reset</text>
+	</string>
+	<string id="st_dbg_rel_reset_hint">
+		<text>"Default" returns the relations of all factions and people to those a new game begins with, and what they think of the player as well.</text>
+	</string>
+	<string id="st_dbg_rel_reset_one_hint">
+		<text>"Default" returns the relations of this faction with all the others and with the player to those a new game begins with.</text>
+	</string>
+	<string id="st_dbg_rel_goodwill_hint">
+		<text>What the faction thinks of the player for his deeds. "Default" erases what single people remember as well.</text>
+	</string>
 	<string id="st_dbg_healed">
 		<text>Condition restored</text>
 	</string>

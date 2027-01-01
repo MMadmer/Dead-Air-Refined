@@ -118,8 +118,12 @@ void CUIItemScales::ShowScales(const std::span<const ui::ItemScale> scales)
             const float x = float(placed % m_columns) * (column + m_gap), y = m_rule.Below() + float(placed / m_columns) * m_step;
             cell.SetWndRect(Frect().set(x, y, x + column, y + m_step));
             m_rows_bottom = y + m_step;
+            // the number takes the right end of the row, the scale what is left
+            const float number = row->value ? row->value->GetWidth() : 0.f;
+            if (row->value)
+                row->value->SetWndPos({column - number, row->value->GetWndPos().y});
             if (row->bar)
-                row->bar->SetBarWidth(column - row->bar->BarLeft());
+                row->bar->SetBarWidth(column - row->bar->BarLeft() - number);
         }
         else if (row->stacked)
         {

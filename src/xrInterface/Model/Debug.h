@@ -32,6 +32,7 @@ struct DebugRow
     DebugFace face;
     shared_str sign; // a kind of the shapes in place of a picture
     std::optional<bool> on; // it is switched on and off
+    std::optional<bool> mark; // it may be marked, so that a deed is done to all the marked ones
     bool now{}, dead{}; // what is in force; who no longer lives
     u16 category{}; // from 1; 0: only among all of them
 };
@@ -71,8 +72,17 @@ struct DebugCard
     int choice_default{};
     bool counts{}, count_reset{};
     int count_min{1}, count_max{1}, count_default{1};
+    int count_step{}; // 0: by one, by a tenth over ten
+    xr_vector<xr_string> quick; // deeds abreast, four at most
+    int quick_now{-1};          // which of them is so already
     xr_string buttons[3]; // the main one, the second, the third
 };
+
+// What was pressed: the buttons of the card, its quick deeds, the mark of the row.
+namespace debug_press
+{
+constexpr int primary = 0, second = 1, third = 2, quick = 3, quick_most = 4, mark = quick + quick_most;
+}
 
 struct DebugAnswer
 {
@@ -85,7 +95,7 @@ struct Debug final : Model
     Query<xr_vector<DebugTab>> tabs;
     Query<DebugTable, const xr_string& /*tab*/> build;
     Query<DebugCard, const xr_string& /*tab*/, const xr_string& /*key*/> describe;
-    Query<DebugAnswer, const xr_string& /*tab*/, const xr_string& /*key*/, int /*button*/, int /*count*/, int /*choice*/> act;
+    Query<DebugAnswer, const xr_string& /*tab*/, const xr_string& /*key*/, int /*debug_press*/, int /*count*/, int /*choice*/> act;
 };
 Debug& debug();
 } // namespace ui

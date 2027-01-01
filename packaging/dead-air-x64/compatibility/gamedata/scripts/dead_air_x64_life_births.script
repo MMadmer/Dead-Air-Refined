@@ -238,16 +238,11 @@ function own(id, name)
 	end
 end
 
--- What one community thinks of another. Towards the player's own the game keeps it in the save and reads it back every
--- half a minute, so it goes the way the game itself takes.
+-- What one community thinks of another.
 function relate(from, to, value)
-	if (game_relations.get_factions_community(from, to) == value) then return end
-	if (db.actor and alife():actor():community() == to) then
-		for _, name in ipairs(game_relations.factions_list) do
-			if (name == from) then return game_relations.change_actor_relation(from, value) end
-		end
+	if (relation_registry.community_relation(from, to) ~= value) then
+		game_relations.set_factions_community_num(from, to, value)
 	end
-	game_relations.set_factions_community_num(from, to, value)
 end
 
 -- ============================================================================ the turn of a terrain

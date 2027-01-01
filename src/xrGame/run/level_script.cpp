@@ -768,6 +768,21 @@ void g_set_community_relation(LPCSTR comm_from, LPCSTR comm_to, int value)
     RELATION_REGISTRY().SetCommunityRelation(community_from.index(), community_to.index(), value);
 }
 
+int g_first_community_relation(LPCSTR comm_from, LPCSTR comm_to)
+{
+    CHARACTER_COMMUNITY from, to;
+    if (!script_community(comm_from, from, "first_community_relation") || !script_community(comm_to, to, "first_community_relation"))
+        return 0;
+    return factions().communities.first_relation(from.index(), to.index());
+}
+
+void g_forget_people(LPCSTR name)
+{
+    CHARACTER_COMMUNITY community;
+    if (script_community(name, community, "forget_people"))
+        RELATION_REGISTRY::ForgetPeople(community.index());
+}
+
 int g_get_general_goodwill_between(u16 from, u16 to)
 {
     CHARACTER_GOODWILL presonal_goodwill = RELATION_REGISTRY().GetGoodwill(from, to);
@@ -1405,7 +1420,10 @@ void CLevel::script_register(lua_State* luaState)
 
         def("community_relation", &g_get_community_relation),
         def("set_community_relation", &g_set_community_relation),
-        def("get_general_goodwill_between", &g_get_general_goodwill_between)
+        def("get_general_goodwill_between", &g_get_general_goodwill_between),
+        def("first_community_relation", &g_first_community_relation),
+        def("forget_people", &g_forget_people),
+        def("reset", &RELATION_REGISTRY::Reset)
     ];
 
     module(luaState, "game")

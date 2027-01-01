@@ -61,6 +61,7 @@ u32 xrRender_vulkan_disabled_features()
         {"-vk_no_d24", gvk::NativeFeatureDepth24},
         {"-vk_no_rt", gvk::NativeFeatureRayQuery},
         {"-vk_no_marks", gvk::NativeFeatureMarks},
+        {"-vk_no_shared_memory", gvk::NativeFeatureSharedMemory},
     };
     u32 bits = 0;
     for (const Switch& s : switches)

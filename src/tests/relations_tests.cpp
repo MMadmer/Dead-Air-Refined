@@ -292,6 +292,19 @@ TEST(relations, the_life_takes_them_from_the_game_and_leaves_them_as_they_are)
     CHECK(!wrong_of(*resumed.publish()), "the relations of a life that goes on");
 }
 
+TEST(relations, a_reset_leaves_the_config_alone)
+{
+    if (!mount())
+        return;
+    const std::string before = text_of(communities());
+    set_relation(0, 1, factions().communities.relation(0, 1) + 7);
+    RELATION_REGISTRY::SetCommunityGoodwill(1, 0, -500);
+    RELATION_REGISTRY::SetGoodwill(5, 0, -500);
+    RELATION_REGISTRY::Reset();
+    CHECK(text_of(communities()) == before, "what a game has made of the communities is still there");
+    CHECK(!RELATION_REGISTRY::GetCommunityGoodwill(1, 0) && !RELATION_REGISTRY::GetGoodwill(5, 0), "the player is still remembered");
+}
+
 TEST(relations, a_config_with_mistakes_is_read_as_far_as_it_goes)
 {
     tests::set_settings(R"([story_ids]

@@ -28,6 +28,12 @@ RelationRecords in_order(const xr_flat_hash_map<u64, int>& records)
 int Relations::person(u16 from, u16 to) const { return goodwill_of(m_people, key(from, to)); }
 int Relations::community(int from, u16 to) const { return goodwill_of(m_communities, key(to, from)); }
 
+void Relations::clear()
+{
+    m_people.clear();
+    m_communities.clear();
+}
+
 void Relations::forget(u16 id)
 {
     erase([id](u16 other) { return other == id; });
@@ -77,8 +83,7 @@ void Relations::save(IWriter& stream)
 
 void Relations::load(IReader& stream)
 {
-    m_people.clear();
-    m_communities.clear();
+    clear();
     for (u32 owners = stream.r_u32(); owners; --owners)
     {
         const u16 id = stream.r_u16();

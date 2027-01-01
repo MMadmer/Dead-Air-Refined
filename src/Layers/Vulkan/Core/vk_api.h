@@ -60,6 +60,7 @@ enum NativeFeature : u32
     NativeFeatureDepth24 = 1u << 8,        // -vk_no_d24: D32S8 for every D24S8 depth
     NativeFeatureRayQuery = 1u << 9,       // -vk_no_rt: no ray queries, no ray traced effects
     NativeFeatureMarks = 1u << 10,         // -vk_no_marks: the card marks no passes for the account of a hang
+    NativeFeatureSharedMemory = 1u << 11,  // -vk_no_shared_memory: every texture of the frame has memory of its own
 };
 
 struct DeviceCreateInfo
@@ -178,6 +179,7 @@ using impl::NativeFeatureMultiDraw;
 using impl::NativeFeatureDepth24;
 using impl::NativeFeatureRayQuery;
 using impl::NativeFeatureMarks;
+using impl::NativeFeatureSharedMemory;
 using impl::DeviceCreateInfo;
 using impl::CreateDevice;
 using impl::CreateSwapChainForWindow;

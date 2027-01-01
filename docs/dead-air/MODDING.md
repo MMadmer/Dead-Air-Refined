@@ -6351,7 +6351,8 @@ item picked for a comparison, and `dim`, an item that cannot join it (`<picked/>
 item is the theme's `cell_tick` with `cell_tick_sign` on it.
 
 What a cell shows over the picture - the number of a stack (`cell_item_text`), the sign of an upgrade
-(`cell_item_upgrade`), the comb of wear (`condition_progress_bar`) - is `actor_menu_cell.xml`, written by
+(`cell_item_upgrade`), the comb of wear (`condition_progress_bar`; a child `<percent>` with the attributes of a static
+says the same in a number beside any bar of wear) - is `actor_menu_cell.xml`, written by
 `tools\ui\cells_layout.py`. A node of the same name in a mod's own `actor_menu_item.xml`, where Dead Air kept them
 (there the comb is `condition_progess_bar`), is taken first.
 
@@ -6665,7 +6666,8 @@ description. A part whose node a layout does not have is not shown, so a layout 
 works as it did. The parts are `wpn_params`, `outfit_info`, `condition_params`, `af_params`,
 `booster_params`, `upgrade_info:properties` and `story`; a child of the first five is one row, named
 after the value. The row `filters` of `booster_params` tells how long the filters of a helmet with `use_filters = true`
-last yet, as its script set it (`set_filters_elapsed`). With `columns` in a block of scales and `flow="1"` in a block of numbers the rows flow and stretch with
+last yet, as its script set it (`set_filters_elapsed`). The condition is a scale and a number: the node `cap_condition2`
+of `wpn_params`, `outfit_info` and `condition_params`, which takes the right end of the row. With `columns` in a block of scales and `flow="1"` in a block of numbers the rows flow and stretch with
 the card; without them each stands where its node puts it. The headings of a description that has lists (`SOME
 CAPITALS:` and lines after it) become signs: the strings `st_item_heads_*` say which heading has which.
 

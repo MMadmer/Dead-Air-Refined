@@ -16,7 +16,10 @@
             <work x="0" y="573.16" width="786.49" height="83.91">
                 <auto_static x="0" y="0" width="786.49" height="9.96" shape="rail"/>
                 <wrench x="15.64" y="32.71" width="28.44" height="28.44" kind="wrench" fill="$text_dim" broken="$warn"/>
-                <scale x="59.73" y="33.42" width="513.42" height="27.02" kind="ticks" fill="$good" line="$tick_off" every="5" segment="4.98" gap="2.13"/>
+                <scale x="59.73" y="33.42" width="450.84" height="27.02" kind="ticks" fill="$good" line="$tick_off" every="5" segment="4.98" gap="2.13"/>
+                <percent x="513.42" y="33.42" width="59.73" height="27.02">
+                    <text font="graffiti22" font_size="19.91" align="r" vert_align="c" color="$text"></text>
+                </percent>
                 <btn_repair x="598.76" y="27.02" width="176.36" height="39.82" accel="ui_action_1">
                     <shape style="button"/>
                     <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_inv_repair</text>
@@ -74,7 +77,10 @@
         <work x="435.2" y="213.33" width="351.29" height="128">
             <auto_static x="0" y="0" width="351.29" height="9.96" shape="rail"/>
             <wrench x="12.8" y="22.76" width="28.44" height="28.44" kind="wrench" fill="$text_dim" broken="$warn"/>
-            <scale x="52.62" y="24.18" width="285.87" height="25.6" kind="ticks" fill="$good" line="$tick_off" every="5" segment="4.98" gap="2.13"/>
+            <scale x="52.62" y="24.18" width="226.13" height="25.6" kind="ticks" fill="$good" line="$tick_off" every="5" segment="4.98" gap="2.13"/>
+            <percent x="281.6" y="24.18" width="56.89" height="25.6">
+                <text font="graffiti22" font_size="19.91" align="r" vert_align="c" color="$text"></text>
+            </percent>
             <btn_repair x="11.38" y="71.11" width="328.53" height="39.82" accel="ui_action_1">
                 <shape style="button"/>
                 <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_inv_repair</text>

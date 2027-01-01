@@ -506,6 +506,179 @@ add_tab("player", "st_dbg_tab_player", {
 	end,
 })
 
+-- ---- relations -------------------------------------------------------------------------------------------------------
+-- A row is `<who>><of whom>`: who is a faction or EVERY, of whom is a faction, the player, GOODWILL (what the faction thinks
+-- of him for what he has done) or EVERY. A deed goes to the chosen row, or to all the marked ones when it is one of them.
+local EVERY, PLAYER, GOODWILL = "*", "@player", "@goodwill"
+local rel_marked = {}
+local rel_levels = { "enemy", "neutral", "friend" }
+
+local function rel_sides(key)
+	local who, whom = string.match(key, "^(.-)>(.+)$")
+	return who, whom
+end
+
+local function rel_name(side)
+	if side == EVERY then return tr("st_dbg_rel_every") end
+	if side == PLAYER then return tr("st_dbg_rel_player") end
+	if side == GOODWILL then return tr("st_dbg_rel_goodwill") end
+	return faction_name(side)
+end
+
+-- Every pair of the row, both ways when asked.
+local function rel_pairs(key, back)
+	local r = dead_air_x64_relations
+	local who, whom = rel_sides(key)
+	local found = {}
+	for _, from in ipairs(who == EVERY and r.factions() or { who }) do
+		if whom == EVERY or whom == PLAYER then found[#found + 1] = { from, r.player() } end
+		if whom ~= PLAYER then
+			for _, to in ipairs(whom == EVERY and r.factions() or { whom }) do
+				found[#found + 1] = { from, to }
+				if back and from ~= to then found[#found + 1] = { to, from } end
+			end
+		end
+	end
+	return found
+end
+
+-- The one number of them all, or nothing.
+local function rel_value(key)
+	local r = dead_air_x64_relations
+	local who, whom = rel_sides(key)
+	local one
+	local function take(value)
+		if one == nil then one = value end
+		return one == value
+	end
+	if whom == GOODWILL then
+		for _, from in ipairs(who == EVERY and r.factions() or { who }) do
+			if not take(r.goodwill(from)) then return end
+		end
+		return one
+	end
+	for _, pair in ipairs(rel_pairs(key)) do
+		if pair[1] ~= pair[2] or who == whom then
+			if not take(r.relation(pair[1], pair[2])) then return end
+		end
+	end
+	return one
+end
+
+local function rel_keys(key)
+	if not rel_marked[key] then return { key } end
+	local keys = {}
+	for marked in pairs(rel_marked) do keys[#keys + 1] = marked end
+	return keys
+end
+
+local function rel_default(key, back)
+	local r = dead_air_x64_relations
+	local who, whom = rel_sides(key)
+	if whom == EVERY then
+		if who == EVERY then r.reset() else r.reset_faction(who) end
+	elseif whom == GOODWILL then
+		for _, from in ipairs(who == EVERY and r.factions() or { who }) do r.reset_goodwill(from) end
+	else
+		for _, pair in ipairs(rel_pairs(key, back)) do r.set_relation(pair[1], pair[2], r.first_relation(pair[1], pair[2])) end
+	end
+end
+
+local function rel_set(key, value, back)
+	local r = dead_air_x64_relations
+	local who, whom = rel_sides(key)
+	if whom == GOODWILL then
+		for _, from in ipairs(who == EVERY and r.factions() or { who }) do r.set_goodwill(from, value) end
+		return
+	end
+	for _, pair in ipairs(rel_pairs(key, back)) do
+		-- a faction quarrels with itself only when it is asked by name
+		if pair[1] ~= pair[2] or who == whom then r.set_relation(pair[1], pair[2], value) end
+	end
+end
+
+add_tab("relations", "st_dbg_tab_relations", {
+	build = function()
+		local r = dead_air_x64_relations
+		local factions = r.factions()
+		local sides = { EVERY }
+		for _, f in ipairs(factions) do sides[#sides + 1] = f end
+		local cats, entries = {}, {}
+		for cat, who in ipairs(sides) do
+			cats[cat] = who == EVERY and "st_dbg_rel_everybody" or faction_name(who)
+			local whom = { EVERY, PLAYER, GOODWILL }
+			for _, f in ipairs(factions) do whom[#whom + 1] = f end
+			for _, to in ipairs(whom) do
+				local key = who .. ">" .. to
+				local value = rel_value(key)
+				entries[#entries + 1] = { key = key, cat = cat, name = rel_name(to),
+					sec = to == PLAYER and r.player() or string.find(to, "^[%a_]") and to or nil,
+					badge = to ~= GOODWILL and (value and "st_dbg_rel_" .. r.level_of(value) or "st_dbg_rel_mixed") or nil,
+					note = value and string.format("%d", value) or to == GOODWILL and "st_dbg_rel_mixed" or " ",
+					mark = rel_marked[key] == true }
+			end
+		end
+		return { all = false, categories = cats, entries = entries }
+	end,
+	describe = function(key)
+		local r = dead_air_x64_relations
+		local who, whom = rel_sides(key)
+		if not who then return {} end
+		local value, lines = rel_value(key), {}
+		local function line(id, number) lines[#lines + 1] = tr(id) .. ": " .. string.format("%d", number) end
+		if value then line("st_dbg_rel_now", value) end
+		if who ~= EVERY and whom == GOODWILL then
+			line("st_dbg_rel_first", r.first_goodwill(who))
+		elseif who ~= EVERY and whom ~= EVERY then
+			if whom ~= PLAYER and whom ~= who then line("st_dbg_rel_answer", r.relation(whom, who)) end
+			line("st_dbg_rel_first", r.first_relation(who, whom == PLAYER and r.player() or whom))
+		end
+		if whom == EVERY then
+			lines[#lines + 1] = tr(who == EVERY and "st_dbg_rel_reset_hint" or "st_dbg_rel_reset_one_hint")
+		elseif whom == GOODWILL then
+			lines[#lines + 1] = tr("st_dbg_rel_goodwill_hint")
+		end
+		local marked = #rel_keys(key)
+		local card = { title = (who == EVERY and tr("st_dbg_rel_everybody") or faction_name(who)) .. " " .. string.char(151) .. " " .. rel_name(whom),
+			body = table.concat(lines, "\\n"), state = rel_marked[key] and fmt("st_dbg_rel_marked_fmt", marked) or nil,
+			count = { min = r.value_of("least"), max = r.value_of("most"), step = r.value_of("step"), default = value or 0, reset = 1 },
+			primary = "st_dbg_set", second = "st_dbg_rel_default", third = rel_marked[key] and "st_dbg_rel_unmark" or "st_dbg_rel_mark" }
+		if whom ~= GOODWILL then
+			card.quick = {}
+			for i, level in ipairs(rel_levels) do
+				card.quick[i] = "st_dbg_rel_" .. level
+				if value and r.level_of(value) == level then card.quick_now = i end
+			end
+			if whom ~= PLAYER and who ~= whom then card.choice = { "st_dbg_rel_both", "st_dbg_rel_one_way" } end
+		end
+		return card
+	end,
+	act = function(key, button, count, choice)
+		if button == "mark" or button == "third" then
+			-- the marks of another faction are not in sight
+			local who = rel_sides(key)
+			for other in pairs(rel_marked) do
+				if rel_sides(other) ~= who then rel_marked = {} break end
+			end
+			rel_marked[key] = not rel_marked[key] or nil
+			return { rebuild = true }
+		end
+		local back = choice == 1
+		local level = rel_levels[tonumber(string.match(button, "^quick(%d)$") or "")]
+		for _, one in ipairs(rel_keys(key)) do
+			if button == "second" then
+				rel_default(one, back)
+			elseif level then
+				local _, whom = rel_sides(one)
+				if whom ~= GOODWILL then rel_set(one, dead_air_x64_relations.value_of(level), back) end
+			else
+				rel_set(one, count, back)
+			end
+		end
+		return { msg = button == "second" and "st_dbg_rel_reset" or "st_dbg_rel_changed", rebuild = true }
+	end,
+})
+
 -- ---- the world -------------------------------------------------------------------------------------------------------
 local world
 local months = { "january", "february", "march", "april", "may", "june", "july", "august", "september", "october",

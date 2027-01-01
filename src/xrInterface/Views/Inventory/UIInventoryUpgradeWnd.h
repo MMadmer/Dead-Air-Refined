@@ -50,6 +50,7 @@ private:
     {
         CUIWindow* pane{};
         CUIShape *wrench{}, *scale{};
+        CUIStatic* percent{};
         CUI3tButton* button{};
         u32 whole{}, broken{}; // the colours of the wrench
         void Read(CUIXml& xml, pcstr path, CUIWindow* parent, CUIWindow* target);

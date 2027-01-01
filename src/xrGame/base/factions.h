@@ -28,6 +28,8 @@ public:
 
     int relation(int from, int to) const { return has(from) && has(to) ? m_relations[from * size() + to] : 0; }
     void set_relation(int from, int to, int relation);
+    // As the config has it, whatever a game has made of it.
+    int first_relation(int from, int to) const { return has(from) && has(to) ? m_read[from * size() + to] : 0; }
 
     // What a game has made of it, and back to what the config says.
     struct Change

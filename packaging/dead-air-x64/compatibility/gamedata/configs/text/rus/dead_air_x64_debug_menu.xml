@@ -202,6 +202,75 @@
 	<string id="st_dbg_set">
 		<text>Установить</text>
 	</string>
+	<string id="st_dbg_tab_relations">
+		<text>Отношения</text>
+	</string>
+	<string id="st_dbg_rel_everybody">
+		<text>Все группировки</text>
+	</string>
+	<string id="st_dbg_rel_every">
+		<text>Все сразу</text>
+	</string>
+	<string id="st_dbg_rel_player">
+		<text>Игрок</text>
+	</string>
+	<string id="st_dbg_rel_goodwill">
+		<text>Личная репутация игрока</text>
+	</string>
+	<string id="st_dbg_rel_enemy">
+		<text>Враги</text>
+	</string>
+	<string id="st_dbg_rel_neutral">
+		<text>Нейтралы</text>
+	</string>
+	<string id="st_dbg_rel_friend">
+		<text>Друзья</text>
+	</string>
+	<string id="st_dbg_rel_mixed">
+		<text>Разные</text>
+	</string>
+	<string id="st_dbg_rel_both">
+		<text>Взаимно</text>
+	</string>
+	<string id="st_dbg_rel_one_way">
+		<text>В одну сторону</text>
+	</string>
+	<string id="st_dbg_rel_default">
+		<text>По умолчанию</text>
+	</string>
+	<string id="st_dbg_rel_mark">
+		<text>Отметить</text>
+	</string>
+	<string id="st_dbg_rel_unmark">
+		<text>Снять отметку</text>
+	</string>
+	<string id="st_dbg_rel_now">
+		<text>Сейчас</text>
+	</string>
+	<string id="st_dbg_rel_answer">
+		<text>Встречное отношение</text>
+	</string>
+	<string id="st_dbg_rel_first">
+		<text>В новой игре</text>
+	</string>
+	<string id="st_dbg_rel_marked_fmt">
+		<text>Отмечено: %d</text>
+	</string>
+	<string id="st_dbg_rel_changed">
+		<text>Отношения изменены</text>
+	</string>
+	<string id="st_dbg_rel_reset">
+		<text>Отношения сброшены</text>
+	</string>
+	<string id="st_dbg_rel_reset_hint">
+		<text>Кнопка «По умолчанию» возвращает отношения всех группировок и людей к тем, с которых начинается новая игра, вместе с личной репутацией игрока.</text>
+	</string>
+	<string id="st_dbg_rel_reset_one_hint">
+		<text>Кнопка «По умолчанию» возвращает отношения этой группировки со всеми остальными и с игроком к тем, с которых начинается новая игра.</text>
+	</string>
+	<string id="st_dbg_rel_goodwill_hint">
+		<text>Что группировка думает об игроке из-за его поступков. Кнопка «По умолчанию» стирает и память отдельных людей.</text>
+	</string>
 	<string id="st_dbg_healed">
 		<text>Состояние восстановлено</text>
 	</string>
