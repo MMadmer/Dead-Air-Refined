@@ -1,4 +1,4 @@
 # The profile the Release program is laid out by, build\profile\xrEngine.pgd (some 150 MB, not in the repository). train_profile.ps1
 # writes this file beside a new one, and a release is made with the profile it names.
-sha256 = ddea8bef38fbbed8320efa6df55a7028baa44e48a76ee48c5ef68cf73088e733
-made = 2026-12-31
+sha256 = 4ccc1c9ca98c195dfa4ccc51e4e7a9c54efd0677e7a3287118d792a5134b27a6
+made = 2027-01-02
