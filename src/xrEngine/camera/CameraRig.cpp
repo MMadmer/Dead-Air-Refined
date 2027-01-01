@@ -480,7 +480,9 @@ void CameraRig::update(const CameraPose& pose, const void* camera, ViewOf whose,
     sweep();
 }
 
-void CameraRig::show(const CameraPose& view, SPPInfo picture) const
+void CameraRig::Look(const CameraPose& view) { show(view, pp_identity); }
+
+void CameraRig::show(const CameraPose& view, SPPInfo picture)
 {
     const Fmatrix frame = view.matrix();
     Device.mView.build_camera_dir(frame.c, frame.k, frame.j);

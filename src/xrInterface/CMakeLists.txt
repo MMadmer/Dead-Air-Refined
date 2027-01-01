@@ -44,6 +44,6 @@ set_source_files_properties(${_painter} PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON
 
 target_precompile_headers(xrInterface PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/pch.hpp>")
 
-foreach (_folder IN ITEMS Model Stage Views/Hud Views/Items Views/Inventory Views/Pda Views/Talk Views/Menu Views/Services Views/Lessons Views/Debug Views/Kit)
+foreach (_folder IN ITEMS Model Stage Views/Hud Views/Items Views/Inventory Views/Pda Views/Talk Views/Menu Views/Services Views/Lessons Views/Debug Views/Photo Views/Kit)
     add_subdirectory(${_folder})
 endforeach()

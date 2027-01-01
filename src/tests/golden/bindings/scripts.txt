@@ -4461,6 +4461,7 @@ key_bindings.kPDA_TAB3	= 86
 key_bindings.kPDA_TAB4	= 87
 key_bindings.kPDA_TAB5	= 88
 key_bindings.kPDA_TAB6	= 89
+key_bindings.kPHOTO_MODE	= 170
 key_bindings.kPREV_SLOT	= 59
 key_bindings.kQUICK_LOAD	= 67
 key_bindings.kQUICK_SAVE	= 66

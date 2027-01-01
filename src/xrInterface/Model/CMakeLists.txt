@@ -28,6 +28,8 @@ target_sources(xrInterface PRIVATE
     PdaPages.cpp
     PdaPages.h
     Person.cpp
+    Photo.cpp
+    Photo.h
     Person.h
     Services.cpp
     Services.h

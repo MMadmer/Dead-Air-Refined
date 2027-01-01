@@ -168,3 +168,4 @@ vehicle_camera	166
 vehicle_next_seat	167
 auto_walk	168
 tell_around	169
+photo_mode	170

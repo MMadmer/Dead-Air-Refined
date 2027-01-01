@@ -2,6 +2,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/NightVision.h"
+#include "xrPhoto/Look.h"
 #include "Layers/Vulkan/Render/EnvironmentRender.h"
 #include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/SceneOutput.h"
@@ -466,6 +467,23 @@ void CRenderTarget::pass_motion_blur(const FrameEnd& end)
     phase_da_mblur(end.previous);
 }
 
+// The lens, the light and the film of the photo mode (da_photo.h).
+static void set_photo_constants()
+{
+    const photo::Look& look = photo::g_look;
+    const float fov = Device.fFOV;
+    RCache.set_c("da_photo0", look.on ? 1.f : 0.f, look.CircleScale(fov), look.focus, photo::Look::FocalLength(fov));
+    if (!look.on)
+        return;
+    // Enough samples for the eye while the camera flies, and for a print in the picture itself.
+    constexpr float quick = 72.f, fine = 320.f;
+    RCache.set_c("da_photo1", look.focus_at.x, look.focus_at.y, photo::Look::WidestCircle, float(look.blades));
+    RCache.set_c("da_photo2", look.fringes, std::exp2(look.exposure), look.bloom, look.fine ? fine : quick);
+    RCache.set_c("da_photo3", look.contrast, look.highlights, look.shadows, look.saturation);
+    RCache.set_c("da_photo4", look.warmth, look.tint, look.vignette, look.grain);
+    RCache.set_c("da_photo5", float(u32(look.film)), look.film_share, float(Device.dwFrame % 61) / 61.f, 0.f);
+}
+
 // Combine everything + perform AA: into the back buffer itself, or into the image phase_pp reads while there is
 // something to change in it. At the display size either way: over an upscaler's output the G-buffer, the bloom
 // and the distortion mask are read by uv, and the viewport has to follow the size.
@@ -494,9 +512,11 @@ void CRenderTarget::pass_display(FrameEnd& end)
             g_aa_AA, {w, h}, {.5f / w, .5f / h}, {(w + .5f) / w, (h + .5f) / h}, 1.f / w, 1.f / h);
 
         //	Set up variable
+        // (The photo mode has a lens of its own.)
+        const float dof_kernel_size = photo::g_look.on ? 0.f : ps_r2_dof_kernel_size;
         Fvector2 vDofKernel;
         vDofKernel.set(0.5f / Device.dwWidth, 0.5f / Device.dwHeight);
-        vDofKernel.mul(ps_r2_dof_kernel_size);
+        vDofKernel.mul(dof_kernel_size);
 
         // Draw COLOR
         RCache.set_Element(end.final_pass);
@@ -509,6 +529,7 @@ void CRenderTarget::pass_display(FrameEnd& end)
         // Everything below that belongs to a mask - its dirt and the water on it - exists only
         // while there is glass in front of the eye.
         const bool visor_glass = env::frame().visor.Glass();
+        set_photo_constants();
         // x: the float the older mask drivers write, which the visor's edge reflection keys on.
         // y: the visor's dirt glowing round bright light (USE_LENS_DIRT); r2_lensdirt only turns
         // it off for the session.
@@ -548,8 +569,8 @@ void CRenderTarget::pass_display(FrameEnd& end)
         Fvector3 dof;
         g_pGamePersistent->GetCurrentDof(dof);
         RCache.set_c("dof_params", dof.x, dof.y, dof.z, ps_r2_dof_sky);
-        RCache.set_c("dof_kernel", vDofKernel.x, vDofKernel.y, ps_r2_dof_kernel_size,
-            g_pGamePersistent->GetScopeDofRadius());
+        RCache.set_c("dof_kernel", vDofKernel.x, vDofKernel.y, dof_kernel_size,
+            photo::g_look.on ? 0.f : g_pGamePersistent->GetScopeDofRadius());
 
         RCache.set_Geometry(g_aa_AA);
         RCache.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);

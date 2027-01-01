@@ -4,6 +4,8 @@
 #include "stdafx.h"
 
 #include "NightVision.h"
+
+#include "xrPhoto/Look.h"
 #include "xrCore/Text/PathParts.h"
 
 CNightVision g_night_vision;
@@ -106,6 +108,10 @@ void CNightVision::Disturb(float strength)
 
 const CNightVision::SState& CNightVision::Current()
 {
+    // The camera of the photo mode is not the player's eye.
+    static const SState none;
+    if (photo::g_look.on)
+        return none;
     // Nobody asks while the game is paused: the picture stays as it stands.
     if (m_state_frame == Device.dwFrame || Device.Paused())
         return m_state;

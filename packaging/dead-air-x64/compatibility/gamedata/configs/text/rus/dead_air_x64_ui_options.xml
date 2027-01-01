@@ -738,6 +738,12 @@
     <string id="ui_mm_acc_contrast_hint">
         <text>Чёрные окна, белый текст, жёлтые выделения. Выбранная тема сохраняется.</text>
     </string>
+    <string id="kb_photo_mode">
+        <text>Фоторежим</text>
+    </string>
+    <string id="kb_photo_mode_hint">
+        <text>Свободная камера, свет, фокус и плёнка. Интерфейс в снимок не попадает.</text>
+    </string>
     <string id="kb_tell_around">
         <text>Что вокруг</text>
     </string>

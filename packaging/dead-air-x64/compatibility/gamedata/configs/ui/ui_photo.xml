@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\photo_layout.py: change it there. -->
+<w under_mods="whole">
+    <frame>
+        <bar fill="#000000FF"/>
+        <line height="1.07" fill="$text#73"/>
+        <mark height="31.29" fill="#00000000" line="$text" border="1.42"/>
+    </frame>
+    <main x="38.4" y="142.22" width="412.44" height="483.56">
+        <auto_static x="2.13" y="4.27" width="408.18" height="445.16" shape="shadow"/>
+        <auto_static x="9.96" y="9.96" width="392.53" height="429.51" shape="case"/>
+        <auto_static x="9.96" y="9.96" width="392.53" height="41.24" shape="net"/>
+        <caption x="25.6" y="9.96" width="361.24" height="41.24">
+            <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
+        </caption>
+        <auto_static x="9.96" y="51.2" width="392.53" height="5.69" shape="bar"/>
+        <hint_strip x="9.96" y="445.16" width="392.53" height="28.44"/>
+        <back x="342.76" y="23.47" width="14.22" height="14.22">
+            <shape kind="chevron" fill="$text_dim" border="2.4" turn="1"/>
+        </back>
+        <on x="372.62" y="23.47" width="14.22" height="14.22">
+            <shape kind="chevron" fill="$text_dim" border="2.4" turn="3"/>
+        </on>
+        <clock x="196.27" y="23.47" width="14.22" height="14.22">
+            <shape kind="clock" fill="$text_dim"/>
+        </clock>
+        <pace x="216.18" y="9.96" width="116.62" height="41.24">
+            <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim"></text>
+        </pace>
+        <pages x="24.18" y="65.42" width="364.09" height="4.27" gap="4.27">
+            <mark x="0" y="0" width="14.22" height="4.27" fill="$tick_off"/>
+        </pages>
+        <rows x="9.96" y="79.64" width="392.53" height="352.71" row_height="44.09">
+            <row x="0" y="0" width="392.53" height="42.67" shape="row">
+                <name x="14.22" y="0" width="177.78" height="42.67">
+                    <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
+                </name>
+                <words x="300.09" y="0" width="78.22" height="42.67">
+                    <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$accent"></text>
+                </words>
+                <scale x="192" y="17.07" width="105.24" height="8.53" shape="slider"/>
+                <less x="187.73" y="14.93" width="12.8" height="12.8">
+                    <shape kind="chevron" fill="$text_dim" border="2.4" turn="1"/>
+                </less>
+                <choice x="206.22" y="0" width="153.6" height="42.67">
+                    <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$accent"></text>
+                </choice>
+                <more x="365.51" y="14.93" width="12.8" height="12.8">
+                    <shape kind="chevron" fill="$text_dim" border="2.4" turn="3"/>
+                </more>
+            </row>
+        </rows>
+        <notice x="9.96" y="406.76" width="392.53" height="28.44">
+            <text font="letterica18" font_size="13.51" align="c" vert_align="c" color="$good">st_photo_saved</text>
+        </notice>
+    </main>
+</w>

@@ -284,6 +284,13 @@ The full binary contract and evolution rules are described in
 - A warning of the engine's own code is an error in the Release and Dev builds. What the old code gives is
   waived by module and number in `cmake/XRay.Warnings.cmake`; the list only shrinks: mend the code, do not
   add a number.
+- A feature of the engine that is a subject of its own - it has state, rules and a life apart from what calls it -
+  is a module of its own: a folder of `src` with a target, a place in `ORDER` of `tools/check/layers.py`, a line in
+  section 2 of `docs/dead-air/ENGINE_ARCHITECTURE.md`, a document and tests that run without the game. It includes
+  the least it can (`ALONE`), asks the rest of the world by an interface of its own, and the engine or the game
+  answers it in one thin file. `xrLife`, `xrInterface`, `xrEffects`, `xrDevices` and `xrPhoto` are such. Only what
+  changes a subject that already has a home goes to that home. A feature spread over `xrEngine` and `xrGame` is not
+  finished.
 - The order of the modules and the names that have one place are held by `tools/check/layers.py`; its list of
   debts only shrinks.
 - `python tools/check.py` passes before every commit: it runs the checks whose files changed

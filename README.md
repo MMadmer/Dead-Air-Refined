@@ -5,7 +5,7 @@ project provides a native 64-bit runtime for Windows and Linux, improves stabili
 performance, modernizes the engine dependency stack, and adds integrated
 installation, diagnostics, bug reporting, and automatic updates.
 
-Current release: **1.7.0**
+Current release: **1.7.1**
 
 Game: **Dead Air 0.98b or Dead Air Revolution II**; without one the installer
 downloads Dead Air 0.98b itself
@@ -369,6 +369,7 @@ checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person 
 - [`LIFE.md`](docs/dead-air/LIFE.md) — the life of the world: people, squads, factions, mutants, the day, goods, the age of the Zone
   and its speed; how it is decided, carried out, saved and tested.
 - [`PDA_3D.md`](docs/dead-air/PDA_3D.md) — the PDA in the hands.
+- [`PHOTO_MODE.md`](docs/dead-air/PHOTO_MODE.md) — the photo mode: its controls, its module and how a row, a weather or a pose is added.
 
 **Rendering**
 

@@ -11,6 +11,7 @@
 #include "xr_input.h"
 #include "PerformanceAlert.hpp"
 #include "xrCore/Threading/TaskManager.hpp"
+#include "xrPhoto/Look.h"
 
 int g_ErrorLineCount = 15;
 Flags32 g_stats_flags = {};
@@ -80,6 +81,9 @@ static void DumpSoundStatistics(IGameFont& font)
 
 void CStats::Show()
 {
+    // The frame is a photograph.
+    if (photo::g_look.fine)
+        return;
     auto& font = *statsFont;
     PerformanceAlert alertInstance(font.GetHeight(), {300, 300});
     auto alertPtr = g_bDisableRedText ? nullptr : &alertInstance;

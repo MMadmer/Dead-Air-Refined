@@ -744,6 +744,12 @@
     <string id="ui_mm_acc_contrast_hint">
         <text>Black windows, white text, yellow highlights. The chosen theme is kept.</text>
     </string>
+    <string id="kb_photo_mode">
+        <text>Photo mode</text>
+    </string>
+    <string id="kb_photo_mode_hint">
+        <text>A free camera, light, focus and film. The interface is not in the picture.</text>
+    </string>
     <string id="kb_tell_around">
         <text>Surroundings</text>
     </string>

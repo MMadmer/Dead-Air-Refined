@@ -190,6 +190,7 @@ luabind::object key_binding_actions(lua_State* L)
         { "kb_grp_weapons", "kb_weapon_wheel", "weapon_wheel", false },
         { "kb_grp_inventory", "kb_map", "map", false },
         { "kb_grp_common", "kb_tell_around", "tell_around", false },
+        { "kb_grp_common", "kb_photo_mode", "photo_mode", false },
         { "kb_grp_common", "kb_debug_menu", "debug_menu", false },
         { "kb_grp_aiming", "kb_aim_lean_left", "aim_lean_left", true },
         { "kb_grp_aiming", "kb_aim_lean_right", "aim_lean_right", true },

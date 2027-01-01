@@ -1,0 +1,390 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="ui_mm_quick_save">
+        <text>Quick save</text>
+    </string>
+    <string id="ui_mm_photo_mode">
+        <text>Photo mode</text>
+    </string>
+    <string id="st_photo_not_now">
+        <text>Photo mode is not available now.</text>
+    </string>
+    <string id="st_photo_saved">
+        <text>Picture saved</text>
+    </string>
+    <string id="st_photo_hint_shoot">
+        <text>Shoot</text>
+    </string>
+    <string id="st_photo_hint_time">
+        <text>Time</text>
+    </string>
+    <string id="st_photo_hint_hide">
+        <text>Panel</text>
+    </string>
+    <string id="st_photo_page_camera">
+        <text>Camera</text>
+    </string>
+    <string id="st_photo_page_focus">
+        <text>Focus</text>
+    </string>
+    <string id="st_photo_page_light">
+        <text>Light and colour</text>
+    </string>
+    <string id="st_photo_page_film">
+        <text>Film</text>
+    </string>
+    <string id="st_photo_page_world">
+        <text>World</text>
+    </string>
+    <string id="st_photo_page_scene">
+        <text>Scene</text>
+    </string>
+    <string id="st_photo_page_lamps">
+        <text>Lamps</text>
+    </string>
+    <string id="st_photo_page_frame">
+        <text>Frame</text>
+    </string>
+    <string id="st_photo_lens">
+        <text>Lens</text>
+    </string>
+    <string id="st_photo_roll">
+        <text>Roll</text>
+    </string>
+    <string id="st_photo_speed">
+        <text>Flight speed</text>
+    </string>
+    <string id="st_photo_walls">
+        <text>Through walls</text>
+    </string>
+    <string id="st_photo_home">
+        <text>Return the camera</text>
+    </string>
+    <string id="st_photo_aperture">
+        <text>Aperture</text>
+    </string>
+    <string id="st_photo_focus">
+        <text>Distance</text>
+    </string>
+    <string id="st_photo_blades">
+        <text>Highlights shape</text>
+    </string>
+    <string id="st_photo_fringes">
+        <text>Colour fringes</text>
+    </string>
+    <string id="st_photo_exposure">
+        <text>Exposure</text>
+    </string>
+    <string id="st_photo_contrast">
+        <text>Contrast</text>
+    </string>
+    <string id="st_photo_highlights">
+        <text>Highlights</text>
+    </string>
+    <string id="st_photo_shadows">
+        <text>Shadows</text>
+    </string>
+    <string id="st_photo_saturation">
+        <text>Saturation</text>
+    </string>
+    <string id="st_photo_warmth">
+        <text>Warmth</text>
+    </string>
+    <string id="st_photo_tint">
+        <text>Tint</text>
+    </string>
+    <string id="st_photo_bloom">
+        <text>Bloom</text>
+    </string>
+    <string id="st_photo_film">
+        <text>Film</text>
+    </string>
+    <string id="st_photo_film_share">
+        <text>Film strength</text>
+    </string>
+    <string id="st_photo_vignette">
+        <text>Vignette</text>
+    </string>
+    <string id="st_photo_grain">
+        <text>Grain</text>
+    </string>
+    <string id="st_photo_pace">
+        <text>Time</text>
+    </string>
+    <string id="st_photo_moment">
+        <text>Step forward</text>
+    </string>
+    <string id="st_photo_hour">
+        <text>Time of day</text>
+    </string>
+    <string id="st_photo_weather">
+        <text>Weather</text>
+    </string>
+    <string id="st_photo_fog">
+        <text>Fog</text>
+    </string>
+    <string id="st_photo_player">
+        <text>Character</text>
+    </string>
+    <string id="st_photo_weapon">
+        <text>Weapon</text>
+    </string>
+    <string id="st_photo_pose">
+        <text>Pose</text>
+    </string>
+    <string id="st_photo_pose_moment">
+        <text>Pose moment</text>
+    </string>
+    <string id="st_photo_turn">
+        <text>Turn</text>
+    </string>
+    <string id="st_photo_place">
+        <text>Place here</text>
+    </string>
+    <string id="st_photo_people">
+        <text>People</text>
+    </string>
+    <string id="st_photo_monsters">
+        <text>Mutants</text>
+    </string>
+    <string id="st_photo_lamp">
+        <text>Lamp</text>
+    </string>
+    <string id="st_photo_lamp_on">
+        <text>On</text>
+    </string>
+    <string id="st_photo_lamp_brightness">
+        <text>Brightness</text>
+    </string>
+    <string id="st_photo_lamp_colour">
+        <text>Colour</text>
+    </string>
+    <string id="st_photo_lamp_range">
+        <text>Range</text>
+    </string>
+    <string id="st_photo_lamp_angle">
+        <text>Angle</text>
+    </string>
+    <string id="st_photo_lamp_shadow">
+        <text>Shadows</text>
+    </string>
+    <string id="st_photo_lamp_place">
+        <text>Place here</text>
+    </string>
+    <string id="st_photo_aspect">
+        <text>Aspect ratio</text>
+    </string>
+    <string id="st_photo_guides">
+        <text>Grid</text>
+    </string>
+    <string id="st_photo_reset">
+        <text>Reset all</text>
+    </string>
+    <string id="st_photo_on">
+        <text>Yes</text>
+    </string>
+    <string id="st_photo_off">
+        <text>No</text>
+    </string>
+    <string id="st_photo_focus_auto">
+        <text>Auto</text>
+    </string>
+    <string id="st_photo_blades_round">
+        <text>Round</text>
+    </string>
+    <string id="st_photo_blades_5">
+        <text>5 blades</text>
+    </string>
+    <string id="st_photo_blades_6">
+        <text>6 blades</text>
+    </string>
+    <string id="st_photo_blades_8">
+        <text>8 blades</text>
+    </string>
+    <string id="st_photo_film_usual">
+        <text>Standard</text>
+    </string>
+    <string id="st_photo_film_mono">
+        <text>Black and white</text>
+    </string>
+    <string id="st_photo_film_sepia">
+        <text>Sepia</text>
+    </string>
+    <string id="st_photo_film_faded">
+        <text>Faded</text>
+    </string>
+    <string id="st_photo_film_silver">
+        <text>Silver</text>
+    </string>
+    <string id="st_photo_film_cold">
+        <text>Cold</text>
+    </string>
+    <string id="st_photo_film_slide">
+        <text>Slide</text>
+    </string>
+    <string id="st_photo_pace_stands">
+        <text>Stopped</text>
+    </string>
+    <string id="st_photo_pace_tenth">
+        <text>1/10</text>
+    </string>
+    <string id="st_photo_pace_quarter">
+        <text>1/4</text>
+    </string>
+    <string id="st_photo_pace_half">
+        <text>1/2</text>
+    </string>
+    <string id="st_photo_pace_usual">
+        <text>Normal</text>
+    </string>
+    <string id="st_photo_colour_white">
+        <text>White</text>
+    </string>
+    <string id="st_photo_colour_warm">
+        <text>Warm</text>
+    </string>
+    <string id="st_photo_colour_fire">
+        <text>Fire</text>
+    </string>
+    <string id="st_photo_colour_cold">
+        <text>Cold</text>
+    </string>
+    <string id="st_photo_colour_moon">
+        <text>Moon</text>
+    </string>
+    <string id="st_photo_colour_red">
+        <text>Red</text>
+    </string>
+    <string id="st_photo_colour_amber">
+        <text>Amber</text>
+    </string>
+    <string id="st_photo_colour_green">
+        <text>Green</text>
+    </string>
+    <string id="st_photo_colour_cyan">
+        <text>Cyan</text>
+    </string>
+    <string id="st_photo_colour_blue">
+        <text>Blue</text>
+    </string>
+    <string id="st_photo_colour_violet">
+        <text>Violet</text>
+    </string>
+    <string id="st_photo_aspect_screen">
+        <text>Screen</text>
+    </string>
+    <string id="st_photo_guides_thirds">
+        <text>Thirds</text>
+    </string>
+    <string id="st_photo_guides_golden">
+        <text>Golden ratio</text>
+    </string>
+    <string id="st_photo_guides_centre">
+        <text>Centre</text>
+    </string>
+    <string id="st_photo_unit_stops">
+        <text>%s EV</text>
+    </string>
+    <string id="st_photo_unit_degrees">
+        <text>%s°</text>
+    </string>
+    <string id="st_photo_unit_millimetres">
+        <text>%s mm</text>
+    </string>
+    <string id="st_photo_unit_metres">
+        <text>%s m</text>
+    </string>
+    <string id="st_photo_unit_metres_a_second">
+        <text>%s m/s</text>
+    </string>
+    <string id="st_photo_weather_usual">
+        <text>As in the game</text>
+    </string>
+    <string id="st_photo_weather_clear">
+        <text>Clear</text>
+    </string>
+    <string id="st_photo_weather_partly">
+        <text>Partly cloudy</text>
+    </string>
+    <string id="st_photo_weather_cloudy">
+        <text>Overcast</text>
+    </string>
+    <string id="st_photo_weather_foggy">
+        <text>Foggy</text>
+    </string>
+    <string id="st_photo_weather_veryfoggy">
+        <text>Dense fog</text>
+    </string>
+    <string id="st_photo_weather_rain">
+        <text>Rain</text>
+    </string>
+    <string id="st_photo_weather_storm">
+        <text>Thunderstorm</text>
+    </string>
+    <string id="st_photo_weather_snow">
+        <text>Snow</text>
+    </string>
+    <string id="st_photo_weather_blizzard">
+        <text>Blizzard</text>
+    </string>
+    <string id="st_photo_pose_usual">
+        <text>As in the game</text>
+    </string>
+    <string id="st_photo_pose_stands">
+        <text>Standing</text>
+    </string>
+    <string id="st_photo_pose_pistol">
+        <text>With a pistol</text>
+    </string>
+    <string id="st_photo_pose_rifle">
+        <text>With a rifle</text>
+    </string>
+    <string id="st_photo_pose_shotgun">
+        <text>With a shotgun</text>
+    </string>
+    <string id="st_photo_pose_greets">
+        <text>Greeting</text>
+    </string>
+    <string id="st_photo_pose_hands_up">
+        <text>Hands up</text>
+    </string>
+    <string id="st_photo_pose_arms_crossed">
+        <text>Arms crossed</text>
+    </string>
+    <string id="st_photo_pose_arms_crossed_2">
+        <text>Arms crossed 2</text>
+    </string>
+    <string id="st_photo_pose_sentry">
+        <text>Sentry</text>
+    </string>
+    <string id="st_photo_pose_guard">
+        <text>Guard</text>
+    </string>
+    <string id="st_photo_pose_commander">
+        <text>Commander</text>
+    </string>
+    <string id="st_photo_pose_sits">
+        <text>Sitting</text>
+    </string>
+    <string id="st_photo_pose_sits_2">
+        <text>Sitting 2</text>
+    </string>
+    <string id="st_photo_pose_sits_3">
+        <text>Sitting 3</text>
+    </string>
+    <string id="st_photo_pose_cover">
+        <text>In cover</text>
+    </string>
+    <string id="st_photo_pose_sleeps">
+        <text>Sleeping</text>
+    </string>
+    <string id="st_photo_pose_wounded">
+        <text>Wounded</text>
+    </string>
+    <string id="st_photo_pose_psi">
+        <text>Psi strike</text>
+    </string>
+    <string id="st_photo_pose_prisoner">
+        <text>Prisoner</text>
+    </string>
+</string_table>

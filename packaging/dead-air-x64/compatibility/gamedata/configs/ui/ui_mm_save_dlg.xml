@@ -57,11 +57,11 @@
             <shape style="menu_line"/>
             <text font="graffiti22" font_size="19.91" align="c" vert_align="c">ui_mm_save</text>
         </btn_save>
-        <btn_delete x="38.4" y="243.2" width="163.56" height="39.82" accel="ui_action_1">
+        <btn_delete x="38.4" y="242.49" width="163.56" height="39.82" accel="ui_action_1">
             <shape style="menu_line"/>
             <text font="graffiti22" font_size="19.91" align="c" vert_align="c">ui_mm_delete</text>
         </btn_delete>
-        <btn_cancel x="38.4" y="293.69" width="163.56" height="39.82" accel="ui_back">
+        <btn_cancel x="38.4" y="292.27" width="163.56" height="39.82" accel="ui_back">
             <shape style="menu_line"/>
             <text font="graffiti22" font_size="19.91" align="c" vert_align="c">ui_mm_back</text>
         </btn_cancel>

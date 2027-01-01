@@ -918,7 +918,8 @@ void CActor::UpdateCL()
 
     cam_Update(float(Device.dwTimeDelta) / 1000.0f, currentFOV());
 
-    if (Level().CurrentViewEntity() == this)
+    // Whoever he sits for looks from a place of their own.
+    if (Level().CurrentViewEntity() == this && !SitsFor())
         Device.OnCameraUpdated();
 
     m_focus.Update(m_bPickupMode ? m_fPickupInfoRadius : 0.f);

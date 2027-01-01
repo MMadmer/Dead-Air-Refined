@@ -8,6 +8,7 @@
 #include "alife/saved_group.h"
 #include "base/alife_space.h"
 #include "interface/MainMenu.h"
+#include "interface/PhotoMode.h"
 #include "xrInterface/Model/xms_screens.h"
 #include "object/game_cl_base.h"
 #include "player/Actor.h"
@@ -15,6 +16,7 @@
 #include "xrCore/Platform/System.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrLocalization/StringTable.h"
+#include "xrScriptEngine/script_engine.hpp"
 #include "xrInterface/Model/Menu.h"
 #include "xrServices/ContentService.h"
 #include "xrServices/ModOptOut.h"
@@ -139,6 +141,30 @@ pcstr ask_menu_music(const SoundMusicList& own)
     MainMenu()->AskMusic(music);
     return nullptr;
 }
+
+void leave_menu()
+{
+    if (MainMenu()->IsActive())
+        MainMenu()->Activate(false);
+}
+
+// What the key does: the script counts the quick saves and knows where the game forbids them.
+pcstr ask_quick_save()
+{
+    leave_menu();
+    luabind::functor<bool> save;
+    if (GEnv.ScriptEngine->functor("level_input.action_quick_save", save))
+        save();
+    else
+        Console->Execute("save");
+    return nullptr;
+}
+
+pcstr ask_photo()
+{
+    leave_menu();
+    return PhotoMode::Open() ? nullptr : "st_photo_not_now";
+}
 } // namespace
 
 void sources::attach_menu()
@@ -164,6 +190,8 @@ void sources::attach_menu()
     menu.music.Set(ask_menu_music);
     menu.mods.Set([]() -> pcstr { MainMenu()->ShowModsDialog(); return nullptr; });
     menu.report.Set([]() -> pcstr { MainMenu()->ShowBugReportDialog(); return nullptr; });
+    menu.quick_save.Set(ask_quick_save);
+    menu.photo.Set(ask_photo);
 }
 
 void sources::detach_menu()
@@ -176,4 +204,6 @@ void sources::detach_menu()
     menu.music.Set({});
     menu.mods.Set({});
     menu.report.Set({});
+    menu.quick_save.Set({});
+    menu.photo.Set({});
 }

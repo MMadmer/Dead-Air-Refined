@@ -7,6 +7,7 @@
 #include "interface/MainMenu.h"
 #include "xrInterface/Views/Hud/UISaveIndicator.h"
 #include "interface/GameUI.h"
+#include "interface/PhotoMode.h"
 #include "xrUICore/Buttons/UIBtnHint.h"
 #include "xrUICore/ComboBox/UIComboBox.h"
 #include "xrUICore/Cursor/UICursor.h"
@@ -90,6 +91,16 @@ void CHUDManager::Tell_Scene(bool actor_shadow)
 
     CActor* A = smart_cast<CActor*>(viewer);
     m_hands_among_things = A && A->HandsHoldOn();
+    if (const CActor::Sitter* const sitter = A ? A->SitsFor() : nullptr)
+    {
+        A->update_shadow_caster(sitter->Casts());
+        if (sitter->Seen())
+        {
+            for (const ScenePart& part : A->shadow_parts())
+                m_body_parts.add(*part.owner, part.visual, part.xform, part.flags);
+        }
+        return;
+    }
     if (A)
     {
         // The legs mesh stays off while a script owns the camera (the ledge climb): the camera leaves
@@ -210,7 +221,7 @@ void CHUDManager::RenderUI()
     {
         if (pUIGame)
             pUIGame->Render();
-        if (MainMenu())
+        if (MainMenu() && !PhotoMode::Opened())
             MainMenu()->SaveIndicator().Render();
 
         // pda3d_dbg 2: blit $user$ui fullscreen over the frame - a pixel-for-pixel view of

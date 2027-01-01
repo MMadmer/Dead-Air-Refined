@@ -60,6 +60,9 @@ void attach_tutorials();
 // the menu of debugging
 void attach_debug();
 void detach_debug();
+// the photo mode
+void attach_photo();
+void detach_photo();
 
 void attach();
 void detach();

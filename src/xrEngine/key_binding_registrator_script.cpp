@@ -239,7 +239,8 @@ void key_binding_registrator::script_register(lua_State* luaState)
                 value("kVEHICLE_CAMERA",            int(kVEHICLE_CAMERA)),
                 value("kVEHICLE_NEXT_SEAT",         int(kVEHICLE_NEXT_SEAT)),
                 value("kAUTO_WALK",                 int(kAUTO_WALK)),
-                value("kTELL_AROUND",               int(kTELL_AROUND))
+                value("kTELL_AROUND",               int(kTELL_AROUND)),
+                value("kPHOTO_MODE",                int(kPHOTO_MODE))
             ],
 
         class_<KeyBindingRegistrator>("DIK_keys")

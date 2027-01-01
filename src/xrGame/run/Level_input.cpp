@@ -11,6 +11,7 @@
 #include "player/Actor.h"
 #include "object/seats/Seat.h"
 #include "interface/GameUI.h"
+#include "interface/PhotoMode.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_object.h"
@@ -24,6 +25,7 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/Windows/UIWindow.h"
+#include "xrPhoto/Session.h"
 
 // A script scene keeps only movement and the always-available keys (game.only_allow_movekeys).
 extern bool g_da_block_all_except_movement;
@@ -150,7 +152,7 @@ bool ui_takes_all_input()
 
 void CLevel::IR_OnMouseWheel(float x, float y)
 {
-    if (g_bDisableAllInput || g_bDisableAllActions)
+    if (g_bDisableAllInput || g_bDisableAllActions || PhotoMode::Zoom(y))
         return;
 
     if (ui_takes_all_input())
@@ -191,7 +193,7 @@ void CLevel::IR_OnMouseHold(int btn) { IR_OnKeyboardHold(btn); }
 
 void CLevel::IR_OnMouseMove(float dx, float dy)
 {
-    if (g_bDisableAllInput)
+    if (g_bDisableAllInput || PhotoMode::Turn(dx, dy))
         return;
 
     if (ui_takes_all_input())
@@ -248,12 +250,16 @@ void CLevel::IR_OnKeyboardPress(int key)
     const int told_key = script_key(key, use);
     if (ui_takes_all_input())
     {
-        if (_curr == kSCREENSHOT)
+        if (_curr == kSCREENSHOT && PhotoMode::Opened())
+            PhotoMode::Session()->Shoot();
+        else if (_curr == kSCREENSHOT)
             GEnv.Render->Screenshot();
         else
             CurrentGameUI()->IR_UIOnKeyboardPress(key);
         return;
     }
+    if (PhotoMode::OpensBy(key))
+        return;
     const bool of_window = s_keys[key].window = is_window_button(key);
     const bool actionDisabled = is_action_disabled(_curr);
 
@@ -306,6 +312,10 @@ void CLevel::IR_OnKeyboardPress(int key)
     {
     case kSCREENSHOT:
         GEnv.Render->Screenshot();
+        return;
+
+    case kPHOTO_MODE:
+        PhotoMode::Open();
         return;
 
     case kCONSOLE:
