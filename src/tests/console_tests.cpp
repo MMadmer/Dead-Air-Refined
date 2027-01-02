@@ -31,7 +31,7 @@ using tests::start_console;
 // Commands whose value or choice is a device of this machine or a thing of the running game: only their name is held.
 bool asks_what_is_not_here(const char* name)
 {
-    for (const char* n : {"snd_device", "ui_style", "vid_mode", "vid_monitor"})
+    for (const char* n : {"r__caps", "snd_device", "ui_style", "vid_mode", "vid_monitor"})
     {
         if (!strcmp(name, n))
             return true;

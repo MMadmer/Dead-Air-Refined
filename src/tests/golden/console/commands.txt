@@ -450,7 +450,7 @@ r__autolod_stats		(no arguments)
 r__bloom	0.3	float value in range [0.000,4.000]
 r__bloom_knee	0.5	float value in range [0.050,8.000]
 r__bloom_threshold	0.5	float value in range [0.000,8.000]
-r__caps	dlss=0;dlssg=0;dlssg_max=0;dlssg_next=0;fsr=1;fsrfg=0;xess=0;hags=0;lowlat=0;rt=0;rt_tier=0;vrs_tier=0;vrs_tile=0;vrs=0;sm=50;wave=0;fp16=0;acq=0;dxc=0;hdr=0	(no arguments)
+r__caps	(asks the machine or the running game)	
 r__capture		record a frame sequence: <seconds> [fps]
 r__clear_models_on_unload		has no effect
 r__cloud_map_dump		(no arguments)
